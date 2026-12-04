@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
  * reaches that `finally`, so the shared DB would keep the E2E pattern and every spec that creates a
  * project without a client segment would fail (project_number_client_segment_required).
  *
- * Used as Playwright globalSetup (self-heals a previous killed run before any test starts) and as
+ * It also sweeps the disposable job-role profiles the run retired (support/jobRole.ts). Used as Playwright globalSetup (self-heals a previous killed run before any test starts) and as
  * globalTeardown (restores after a normal or Ctrl-C'd run). The seed default is NULL
  * (the system pattern PRJ-{YY}-{SEQ4}), which no spec intends to leave changed.
  */
@@ -37,4 +37,8 @@ export default async function resetProjectNumberPattern(): Promise<void> {
   }
   const admin = createClient(url, key, { auth: { persistSession: false } });
   await resetPatternForOrg(admin as unknown as OrgUpdateClient, process.env.E2E_ORG_ID ?? SEED_ORG_ID);
+  // Disposable job-role users are retired during the run and deleted here, when no worker is left to read them (also heals a killed run).
+  // Loaded here, not at the top: it pulls Playwright and extensionless imports that plain node --test cannot resolve.
+  const { sweepRetiredProfiles } = await import('./support/jobRole');
+  await sweepRetiredProfiles(admin);
 }

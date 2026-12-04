@@ -82,6 +82,23 @@ check_dir() {
     echo "  isVisible/isHidden/isEnabled with a timeout never waits — use a web-first expect:" >&2
     echo "$hits" | sed 's/^/    /' >&2; rc=1
   fi
+  # ⚑ Profile deletes race other journeys (2026-12-04, CI round 6, AC-PAR-013): a submit for approval reads every Admin/
+  # Project Manager/Finance/Executive profile and then inserts one notice each in one transaction; a cleanup that deletes a
+  # profile in between fails the OTHER journey's submit (notifications_owner_id_fkey). support/jobRole.ts's cleanup retires the
+  # profile from the recipient lists and waits before it deletes, so disposable users come from jobRoleUser/roleJobUser. A file
+  # that deletes a profile or login itself must be on support/profile-delete-allowlist.txt (a ratchet: shrink it, never grow
+  # it); a listed file that no longer deletes one fails too, so the list cannot go stale.
+  local allow="$root/e2e/support/profile-delete-allowlist.txt" listed hit p
+  listed=$(grep -vE '^\s*(#|$)' "$allow" 2>/dev/null || true)
+  hit=$(grep -rlE "from\(['\"]profiles['\"]\)\s*\.delete\(|auth\.admin\.deleteUser" "$root/e2e" --include='*.ts' || true)
+  while IFS= read -r p; do
+    [[ -z "$p" || "${p#"$root"/e2e/}" == support/jobRole.ts ]] && continue
+    grep -qxF "${p#"$root"/e2e/}" <<<"$listed" || { echo "  deletes a profile/login itself (use jobRoleUser's cleanup, which retires it from recipient lists first; or list it in support/profile-delete-allowlist.txt): $p" >&2; rc=1; }
+  done <<<"$hit"
+  while IFS= read -r p; do
+    [[ -z "$p" ]] && continue
+    grep -qxF "$root/e2e/$p" <<<"$hit" || { echo "  stale profile-delete allowlist entry (file no longer deletes a profile/login): $p" >&2; rc=1; }
+  done <<<"$listed"
   return $rc
 }
 
@@ -111,6 +128,15 @@ if [[ "${1:-}" == "--self-test" ]]; then
   printf 'await page.getByRole("menu").isVisible({ timeout: 2000 });\n' > "$tmp/e2e/support/nowait.ts"
   if check_dir "$tmp" >/dev/null 2>&1; then echo "self-test FAIL: non-waiting isVisible with timeout not caught" >&2; exit 1; fi
   rm "$tmp/e2e/support/nowait.ts"
+  printf '// @e2e-isolation: self-isolated\nawait db.auth.admin.deleteUser(id);\n' > "$tmp/e2e/del.spec.ts"
+  if check_dir "$tmp" >/dev/null 2>&1; then echo "self-test FAIL: direct login delete not caught" >&2; exit 1; fi
+  printf 'del.spec.ts\n' > "$tmp/e2e/support/profile-delete-allowlist.txt"
+  check_dir "$tmp" >/dev/null 2>&1 || { echo "self-test FAIL: allowlisted delete flagged" >&2; exit 1; }
+  printf '// @e2e-isolation: self-isolated\nawait admin.from("profiles").delete().eq("id", id);\n' > "$tmp/e2e/del.spec.ts"
+  check_dir "$tmp" >/dev/null 2>&1 || { echo "self-test FAIL: allowlisted profile delete flagged" >&2; exit 1; }
+  printf '// @e2e-isolation: self-isolated\n' > "$tmp/e2e/del.spec.ts"
+  if check_dir "$tmp" >/dev/null 2>&1; then echo "self-test FAIL: stale allowlist entry not caught" >&2; exit 1; fi
+  rm "$tmp/e2e/del.spec.ts" "$tmp/e2e/support/profile-delete-allowlist.txt"
   echo "self-test OK"; exit 0
 fi
 
