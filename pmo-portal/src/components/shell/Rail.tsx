@@ -411,11 +411,16 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       const active = focused instanceof HTMLElement && focused !== region && region.contains(focused)
         ? focused
         : region.querySelector<HTMLElement>('a[aria-current="page"]');
-      if (!active) return false;
+      if (!active) return;
+      // #3392: a link already inside the rail needs no scroll; the call forced a layout during commit.
+      const box = region.getBoundingClientRect();
+      const link = active.getBoundingClientRect();
+      if (link.top >= box.top && link.bottom <= box.bottom) return;
       active.scrollIntoView?.({ block: 'nearest' });
-      return true;
     };
-    reveal();
+    // After paint, so it never sits between navigation and the page's first reads.
+    const frame = requestAnimationFrame(reveal);
+    return () => cancelAnimationFrame(frame);
   }, [location.pathname, location.search, role, userViews?.length, safetyEnabled, leaveEnabled, clearanceEnabled, railFeatureShape, collapsedGroups, railActiveOverride, mayOrderPurchases, canViewStatements, hasEligibleTimesheets, functionKey]);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
