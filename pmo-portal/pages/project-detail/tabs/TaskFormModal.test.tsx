@@ -79,7 +79,7 @@ describe('TaskFormModal assignee picker leaves out people who have left', () => 
   it('does not offer disabled people, but a disabled current assignee still shows, marked inactive', async () => {
     h.profiles = { data: people, isPending: false, isError: false };
     const user = userEvent.setup();
-    render(<TaskFormModal task={{ id: 't1', name: 'Pour', assignee_id: 'p3' } as never} projectId="project-1" allTasks={[]}
+    render(<TaskFormModal task={{ id: 't1', name: 'Pour', assignee_id: 'p3', dependencies: [] } as never} projectId="project-1" allTasks={[]}
       onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
     await user.click(screen.getByRole('combobox', { name: 'Assignee' }));
     expect(await screen.findByRole('option', { name: /Sari Active/ })).toBeInTheDocument();

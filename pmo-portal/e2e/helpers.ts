@@ -266,7 +266,7 @@ export async function pickComboboxOption(
     const listbox = page.getByRole('listbox');
     await expect(listbox).toBeVisible({ timeout: 30_000 });
 
-    if (search) await listbox.getByRole('combobox', { name: /^(search|cari) /i }).fill(search);
+    if (search) await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(search);
 
     const target =
       option === 'first'
