@@ -290,6 +290,8 @@
   "targets": {
     "/@390@exec@acme.test": 0,
     "/@1440@exec@acme.test": 0,
+    "/material-requests@390@exec@acme.test": 0,
+    "/material-requests@1440@exec@acme.test": 0,
     "/approvals@1440@exec@acme.test": 0,
     "/sales@1440@exec@acme.test": 0,
     "/finance/payables@1440@exec@acme.test": 0,

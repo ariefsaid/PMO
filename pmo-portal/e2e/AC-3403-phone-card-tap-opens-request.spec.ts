@@ -1,16 +1,17 @@
-// @e2e-isolation: self-isolated — creates its own work order, item, site location and request per run (stock and request history are append-only, so none is deleted); sets the org's material-request chain as the other material-request journeys do.
+// @e2e-isolation: self-isolated — creates its own work order, item, site location and DRAFT request per run (stock and request history are append-only, so none is deleted); it sets no org-wide state, so it cannot race the journeys that configure the request chain.
 /** #3403 — goal: on a phone, a tap in the middle of a material-request card opens the request — the
  *  work-order number link is a bounded line at the card's foot, off the centre, and still opens the
  *  work order when tapped itself. */
 import { test, expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { signIn, waitForFonts } from './helpers';
 import { SEED_PROJECT_ID, makeItem, runSuffix, userClient } from './support/stockFixture';
-import { submittedRequest } from './support/mrqJobFixture';
+import { inDays } from './support/jobJourney';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test.setTimeout(180_000);
 
-/** An issued work order on the seed project plus a submitted request against it, findable by its unique work-order number. */
+/** An issued work order on the seed project, a DRAFT request against it by the engineer (no approval chain, so no org-wide state), findable by its unique work-order number. */
 async function fixture() {
   const sfx = runSuffix();
   const admin = await userClient('admin@acme.test');
@@ -27,13 +28,17 @@ async function fixture() {
   if (issue.error) throw new Error('work order issue: ' + issue.error.message);
   const wo = await admin.from('work_orders').select('id, title, wo_number').eq('id', draft.data.id).single();
   if (wo.error) throw new Error('work order: ' + wo.error.message);
-  const chain = await admin.rpc('mrq_set_chain', { p_steps: [{ role: 'Engineer', label: 'Engineer check', only_over_plan: false }] });
-  if (chain.error) throw new Error('chain: ' + chain.error.message);
   // A delivery location of the project's own, so the request always names one.
   const site = await admin.from('stock_warehouses').insert({ code: `E2E-34${sfx}`, name: `E2E 3403 site ${sfx}`, kind: 'site', project_id: SEED_PROJECT_ID }).select('id').single();
   if (site.error) throw new Error('site warehouse: ' + site.error.message);
-  const requestId = await submittedRequest('engineer@acme.test', wo.data.id, item.id);
-  return { wo: wo.data as { id: string; wo_number: string }, requestId };
+  const engineer = await userClient('engineer@acme.test');
+  const saved = await engineer.rpc('mrq_save_draft', {
+    p_request_id: null,
+    p_header: { work_order_id: wo.data.id, needed_by: inDays(3), to_warehouse_id: site.data.id, note: null },
+    p_lines: [{ item_id: item.id, quantity: '2', over_plan_reason: null }], p_client_request_id: randomUUID(),
+  });
+  if (saved.error) throw new Error('draft: ' + saved.error.message);
+  return { wo: wo.data as { id: string; wo_number: string }, requestId: saved.data as string };
 }
 
 /** The element a tap at (x, y) would land on, and whether it sits inside a card and on a control. */
