@@ -19,6 +19,7 @@
 import type { Repositories } from './types';
 import { lazyRepository } from './lazyRepository';
 import { orgDefaultsRepository } from './orgDefaults';
+import { externalDomainOwnershipRepository } from './externalDomainOwnership';
 
 // BLOCK 2 (MONEY-CRITICAL): `newCommandIntent()` lives in ./commandIntent (a leaf module) and is
 // re-exported here so the public seam is unchanged — see that file for the full rationale.
@@ -90,7 +91,7 @@ export const repositories: Repositories = {
   budget: lazyRepository(() => import('./budget').then((module) => module.budgetRepository),
     { importLine: true, deriveProjectBudget: true, getActivationMode: true, precheckActivation: true, listOrgDrafts: true, listArchiveLiveTargets: true, listLegacyArchiveLiveTargets: true, listArchiveTargets: true, listVersions: true, createLineItem: true, updateLineItem: true, deleteLineItem: true, createVersion: true, getDistribution: true, saveDistribution: true, switchDraftMode: true, findImportTargetDraft: true, findImportedLine: true, cloneVersion: true, activateVersion: true, returnVersion: true, resubmitVersion: true, archiveVersion: true, deleteDraftVersion: true, listDocumentLinks: true, addDocumentLink: true, removeDocumentLink: true }),
   task: lazyRepository(() => import('./tasks').then((module) => module.taskRepository),
-    { listTab: true, list: true, listOpenByWorkOrder: true, listDueRows: true, listCalendar: true, listByMeeting: true, listByAssignee: true, get: true, listByIds: true, create: true, createTree: true, update: true, updateStatus: true, delete: true, archive: true, unarchive: true, linkedRecords: true, findOpenForRecord: true, sourceIssues: true, addDependency: true, removeDependency: true }),
+    { listTab: true, list: true, listOpenByWorkOrder: true, countByWorkOrder: true, listDueRows: true, listCalendar: true, listByMeeting: true, listByAssignee: true, get: true, listByIds: true, create: true, createTree: true, update: true, updateStatus: true, delete: true, archive: true, unarchive: true, linkedRecords: true, findOpenForRecord: true, sourceIssues: true, addDependency: true, removeDependency: true }),
   taskProof: lazyRepository(() => import('./taskProofs').then((module) => module.taskProofRepository),
     { list: true, add: true, remove: true, url: true }),
   thirdPartyInspection: lazyRepository(() => import('./thirdPartyInspections').then((module) => module.thirdPartyInspectionRepository),
@@ -130,17 +131,17 @@ export const repositories: Repositories = {
   quantityChange: lazyRepository(() => import('./quantityChanges').then((module) => module.quantityChangeRepository),
     { list: true, get: true, overContract: true, workOrderBudget: true, approvalState: true, versions: true, raise: true, updateDraft: true, submit: true, approve: true, returnRequest: true, withdraw: true, recordSent: true, recordDecision: true, recordForecast: true, getLimit: true, setLimit: true, getApproverRoles: true, setApproverRoles: true, uploadFile: true, archiveFile: true, fileUrl: true }),
   stock: lazyRepository(() => import('./stock').then((module) => module.stockRepository),
-    { master: { listItemTagNames: true, listUnits: true, listItems: true, listWarehouses: true, listKeepers: true, listMyDefaultKept: true, listMySupervisedSites: true, listKeptLocations: true, createUnit: true, updateUnit: true, createItem: true, updateItem: true, createWarehouse: true, updateWarehouse: true, archive: true, setKeeper: true }, documents: { list: true, count: true, get: true, create: true, saveDraft: true, post: true, costs: true, cancel: true, erpState: true, releaseHold: true, issuableWorkItems: true, issueLines: true }, reports: { onHand: true, onHandPage: true, ledgerPage: true, ledgerAll: true, atRisk: true }, consumption: { report: true }, allowances: { list: true, set: true, clear: true }, reorder: { suggestion: true, worklist: true, setLevel: true } }),
+    { master: { listItemTagNames: true, listUnits: true, listItems: true, listItemsPage: true, listMaterialCategories: true, listWarehouses: true, listKeepers: true, listMyDefaultKept: true, listMySupervisedSites: true, listKeptLocations: true, createUnit: true, updateUnit: true, createItem: true, updateItem: true, createWarehouse: true, updateWarehouse: true, archive: true, setKeeper: true }, documents: { list: true, count: true, get: true, create: true, saveDraft: true, post: true, costs: true, cancel: true, erpState: true, releaseHold: true, issuableWorkItems: true, issueLines: true }, reports: { onHand: true, onHandPage: true, ledgerPage: true, ledgerAll: true, atRisk: true }, consumption: { report: true }, allowances: { list: true, set: true, clear: true }, reorder: { suggestion: true, worklist: true, setLevel: true } }),
   stockOpening: lazyRepository(() => import('./stockOpening').then((module) => module.stockOpeningRepository),
     { preview: true, load: true }),
   workOrderAcceptance: lazyRepository(() => import('./workOrders').then((module) => module.workOrderAcceptanceRepository),
     { listByProject: true, listByWorkOrder: true, listAwaitingConfirmation: true, listLines: true, listScope: true, listBoq: true, listProjectLines: true, createLine: true, updateLine: true, deleteLine: true, prepare: true, withdraw: true, confirm: true }),
   procurementFiles: lazyRepository(() => import('./procurement').then((module) => module.procurementFilesRepository),
     { list: true, listForParents: true, prepareUpload: true, confirmUpload: true, confirmMicrosoftUpload: true, archive: true, getSignedUrl: true, cleanupObject: true }),
-  expenseClaim: lazyRepository(() => import('./expenses').then((module) => module.expenseClaimRepository),
-    { list: true, page: true, count: true, get: true, lines: true, create: true, update: true, addLine: true, updateLine: true, removeLine: true, transition: true, recordReturn: true, outstanding: true, routes: true, aging: true, agingTotals: true }),
+  expenseClaim: lazyRepository(() => import('./expenseClaims').then((module) => module.expenseClaimRepository),
+    { list: true, page: true, listAll: true, count: true, get: true, lines: true, create: true, update: true, addLine: true, updateLine: true, removeLine: true, transition: true, recordReturn: true, outstanding: true, routes: true, aging: true, agingTotals: true }),
   imprest: lazyRepository(() => import('./imprest').then((module) => module.imprestRepository),
-    { listFloats: true, countFloats: true, getFloat: true, getPosition: true, getPlanUsage: true, floatChoices: true, listPlans: true, listPlanLines: true, getOpenRequests: true, listReplenishments: true, listCounts: true, listPostingStates: true, setCashAccount: true, listFloatChanges: true, getRequesterRoute: true, getRequesterRoutes: true, listFloatClaims: true, listAwaitingImprest: true, getProcurementLimit: true, setClaimFloat: true, createPlan: true, savePlanLine: true, deletePlanLine: true, setProcurementLimit: true, establishFloat: true, proposeFloatAmount: true, decideFloatChange: true, transitionPlan: true, requestReplenishment: true, transitionReplenishment: true, recordCount: true }),
+    { listFloats: true, listAllFloats: true, countFloats: true, getFloat: true, getPosition: true, getPlanUsage: true, floatChoices: true, listPlans: true, listPlanLines: true, getOpenRequests: true, listReplenishments: true, listCounts: true, listPostingStates: true, setCashAccount: true, listFloatChanges: true, getRequesterRoute: true, getRequesterRoutes: true, listFloatClaims: true, listAwaitingImprest: true, getProcurementLimit: true, setClaimFloat: true, createPlan: true, savePlanLine: true, deletePlanLine: true, setProcurementLimit: true, establishFloat: true, proposeFloatAmount: true, decideFloatChange: true, transitionPlan: true, requestReplenishment: true, transitionReplenishment: true, recordCount: true }),
   journal: lazyRepository(() => import('./journals').then((module) => module.journalRepository),
     { list: true, get: true, mayApprove: true, ledgerSetup: true, saveDraft: true, submit: true, approve: true, returnToMaker: true, requestReversal: true, setDeskJournal: true, post: true }),
   equipment: lazyRepository(() => import('./equipment').then((module) => module.equipmentRepository),
@@ -169,6 +170,8 @@ export const repositories: Repositories = {
     { list: true, listAll: true, listPage: true, count: true, listByCompany: true, get: true, create: true, update: true, archive: true, delete: true, listActivities: true, listActivitiesForContacts: true, listActivitiesPage: true, listActivitiesForContactsPage: true, createActivity: true, updateActivity: true, deleteActivity: true }),
   meeting: lazyRepository(() => import('./meetings').then((module) => module.meetingRepository),
     { list: true, listPage: true, count: true, listForContact: true, get: true, create: true, update: true, archive: true, restore: true, delete: true, listAttendees: true, addAttendee: true, removeAttendee: true, listGrants: true, addGrant: true, revokeGrant: true }),
+  savedListView: lazyRepository(() => import('./savedViews').then((module) => module.savedListViewRepository),
+    { list: true, create: true, update: true, delete: true }),
   userView: lazyRepository(() => import('./admin').then((module) => module.userViewRepository),
     { list: true, get: true, create: true, update: true, archive: true, delete: true }),
   operator: lazyRepository(() => import('./admin').then((module) => module.operatorRepository),
@@ -182,8 +185,8 @@ export const repositories: Repositories = {
     { getSetupWorkflowsEnabled: true, setSetupWorkflowsEnabled: true, getDefaultCurrency: true, getLocaleDefaults: true, getLifecycleState: true, getProjectNumberPattern: true, getProjectNumberTimezone: true, setProjectNumberPattern: true, getWithholdingAccounts: true, setWithholdingAccounts: true, getVendorTaxAccounts: true, setVendorTaxAccounts: true, getDownPaymentItem: true, getProcurementGates: true, setProcurementGates: true, setDownPaymentItem: true, getProjectClassificationOptions: true, setProjectClassificationOptions: true, getTaxDefault: true, setTaxDefault: true, getFiscalYearSetting: true, setFiscalYearStartMonth: true, listSpendApprovers: true, addSpendApprover: true, removeSpendApprover: true }),
   credits: lazyRepository(() => import('./admin').then((module) => module.creditsRepository),
     { getOrgBalance: true, grant: true }),
-  externalDomainOwnership: lazyRepository(() => import('./admin').then((module) => module.externalDomainOwnershipRepository),
-    { listOwn: true }),
+  // A tiny boot prerequisite for choosing the home's invoice read path; importing performs no read.
+  externalDomainOwnership: externalDomainOwnershipRepository,
   erpSnapshots: lazyRepository(() => import('./reporting').then((module) => module.erpSnapshotsRepository),
     { actuals: true, apAging: true, arAging: true }),
   companyCollections: lazyRepository(() => import('./companyCollections').then((module) => module.companyCollectionsRepository),

@@ -165,3 +165,21 @@ export function buildRollups<T extends RollupInput>(tasks: readonly T[]): Map<st
   }
   return out;
 }
+
+export function compareTaskUrgency(a: TaskWithRefs, b: TaskWithRefs): number {
+  const aDone = a.status === 'Done';
+  const bDone = b.status === 'Done';
+  if (aDone !== bDone) return aDone ? 1 : -1;
+  if (a.end_date && b.end_date) return a.end_date.localeCompare(b.end_date);
+  if (a.end_date) return -1;
+  if (b.end_date) return 1;
+  return 0;
+}
+
+/** Urgency-ordered rows (done last, then by due date), hierarchy order as the tiebreak. */
+export function orderedTasks(tasks: TaskWithRefs[]): TaskWithRefs[] {
+  return buildTaskRenderOrder(tasks)
+    .map((entry, index) => ({ task: entry.task, index }))
+    .sort((a, b) => compareTaskUrgency(a.task, b.task) || a.index - b.index)
+    .map(({ task }) => task);
+}

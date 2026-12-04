@@ -33,7 +33,12 @@ describe('organisation switch registry (#2746)', () => {
     it('AC-OSM-007 reads the column of the one visible organisation row', async () => {
       select.mockReturnValue({ limit: () => Promise.resolve({ data: [{ clearance_checklist_enabled: true }], error: null }) });
       await expect(orgSwitchRepository.read('clearance')).resolves.toBe(true);
-      expect(select).toHaveBeenCalledWith('clearance_checklist_enabled');
+      expect(select).toHaveBeenCalledTimes(1);
+      const selectedColumns = (select.mock.calls[0]?.[0] as string).split(',');
+      expect(selectedColumns).toEqual(expect.arrayContaining([
+        'clearance_checklist_enabled', 'default_currency', 'default_locale', 'default_number_locale',
+        'default_timezone', 'lifecycle_state', 'leave_requests_enabled', 'leave_approver_role', 'module_people_crews',
+      ]));
     });
 
     it('AC-OSM-007 a module is read and written as its own organizations column (#2746)', async () => {

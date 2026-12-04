@@ -8,9 +8,31 @@ export type StockItemRow = Tables<'stock_items'> & { tag?: { name: string } | nu
 export type StockWarehouseRow = Tables<'stock_warehouses'>;
 export type StockKeeperRow = Tables<'stock_warehouse_keepers'>;
 export interface StockUnitInput { code: string; name: string; wholeOnly: boolean }
-export interface StockItemInput { code: string; name: string; description: string | null; unitId: string; leadTimeDays: number | null; tagId?: string | null; consumable?: boolean }
+export interface StockItemInput { code: string; name: string; description: string | null; unitId: string; leadTimeDays: number | null; tagId?: string | null; consumable?: boolean; needsQualityCheck?: boolean; needsHeatNumber?: boolean }
 export interface StockWarehouseInput { code: string; name: string; kind: 'central' | 'site' | 'yard' | 'staging' | 'vendor'; projectId: string | null; coverValue: string | null; vendorCompanyId?: string | null }
 export interface StockItemFilters { includeArchived?: boolean; tagId?: string; tagIds?: string[]; limit?: number }
+
+/** #3275: one server page of the material master list, with the exact matching total. */
+export interface StockItemPageFilter {
+  includeArchived?: boolean;
+  /** Code or name contains this text (case-insensitive), matched server-side. */
+  search?: string;
+  categoryId?: string;
+  /** Only items whose receipt needs a quality check. */
+  needsQualityCheck?: boolean;
+  /** Server-side order (default: code, ascending). */
+  sortKey?: 'code' | 'name' | 'lead_time_days';
+  sortDir?: 'asc' | 'desc';
+  /** Only items whose receipt needs a heat number (#3292). */
+  needsHeatNumber?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+export interface StockItemPageRow extends StockItemRow { category?: { name: string } | null }
+export interface StockItemPage { rows: StockItemPageRow[]; total: number }
+
+/** #3275: the material categories an item can carry (the owner-material import's own list). */
+export interface StockMaterialCategoryRow { id: string; code: string; name: string }
 
 const PAGE = 500;                 // below PostgREST max_rows (1000); a 1,203-row list is three pages, never truncated
 const MAX_PAGES = 40;             // 20,000 rows; beyond that the call throws instead of silently truncating
@@ -53,6 +75,41 @@ export const listStockItems = (filters: boolean | StockItemFilters = false): Pro
 };
 export interface StockItemTagName { itemId: string; tagName: string }
 export type ReadStockItemTags = () => Promise<StockItemTagName[]>;
+
+/** One page of the material master list (#3275), filtered and searched on the server. The row carries
+ *  its category name in the same read, so the list needs no second lookup. */
+export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<StockItemPage> {
+  const page = Math.max(1, Math.trunc(f.page ?? 1));
+  const pageSize = Math.min(200, Math.max(1, Math.trunc(f.pageSize ?? 50)));
+  let q = supabase
+    .from('stock_items')
+    .select('*, tag:stock_tags(name), category:stock_material_categories(name)', { count: 'exact' });
+  if (!f.includeArchived) q = q.is('archived_at', null);
+  if (f.categoryId) q = q.eq('material_category_id', f.categoryId);
+  if (f.needsQualityCheck) q = q.eq('needs_quality_check', true);
+  if (f.needsHeatNumber) q = q.eq('needs_heat_number', true);
+  // PostgREST `or` takes its own syntax: strip the separators a typed term could smuggle in.
+  const term = (f.search ?? '').trim().replace(/[,()%]/g, ' ').trim();
+  if (term) q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%`);
+  const from = (page - 1) * pageSize;
+  const sortKey = f.sortKey === 'name' || f.sortKey === 'lead_time_days' ? f.sortKey : 'code';
+  const { data, error, count } = await q.order(sortKey, { ascending: f.sortDir !== 'desc' }).order('id').range(from, from + pageSize - 1);
+  if (error) throw toAppError(error);
+  return { rows: (data ?? []) as unknown as StockItemPageRow[], total: count ?? 0 };
+}
+
+/** The material categories a list can filter by (owner-material import's list, read-only here). */
+export async function listStockMaterialCategories(): Promise<StockMaterialCategoryRow[]> {
+  const { data, error } = await supabase
+    .from('stock_material_categories')
+    .select('id, code, name')
+    .is('archived_at', null)
+    .order('code')
+    // A bounded org list by design; the limit keeps the read honest for the unpaged-read guard.
+    .limit(500);
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
 
 /** Start the tag read now and hand back its promise, so a screen's balance read and its tag read go out together. A read nobody awaits
  * (empty balances, a failed balance read) is not an unhandled rejection; `withStockItemTags` still treats a failed tag read as no tags. */
@@ -127,6 +184,8 @@ export async function createStockItem(i: StockItemInput): Promise<StockItemRow> 
   const { data, error } = await supabase.from('stock_items').insert({
     code: i.code.trim(), name: i.name.trim(), description: i.description?.trim() || null, unit_id: i.unitId, lead_time_days: i.leadTimeDays,
     ...(i.tagId !== undefined ? { tag_id: i.tagId } : {}),
+    ...(i.needsQualityCheck !== undefined ? { needs_quality_check: i.needsQualityCheck } : {}),
+    ...(i.needsHeatNumber !== undefined ? { needs_heat_number: i.needsHeatNumber } : {}),
     ...consumableColumn(i),
   }).select('*').single();
   if (error) throw toAppError(error);
@@ -136,6 +195,8 @@ export async function updateStockItem(id: string, i: StockItemInput): Promise<vo
   const { data, error } = await supabase.from('stock_items').update({
     code: i.code.trim(), name: i.name.trim(), description: i.description?.trim() || null, unit_id: i.unitId, lead_time_days: i.leadTimeDays,
     ...(i.tagId !== undefined ? { tag_id: i.tagId } : {}),
+    ...(i.needsQualityCheck !== undefined ? { needs_quality_check: i.needsQualityCheck } : {}),
+    ...(i.needsHeatNumber !== undefined ? { needs_heat_number: i.needsHeatNumber } : {}),
     ...consumableColumn(i),
   }).eq('id', id).select('id');
   if (error) throw toAppError(error);

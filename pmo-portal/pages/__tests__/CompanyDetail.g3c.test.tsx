@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
@@ -149,6 +149,7 @@ const renderPage = (role: Role = 'Admin') => {
     <ToastProvider>
       <MemoryRouter initialEntries={['/companies/co1']}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<div>Companies index</div>} />
           <Route path="/contacts/:contactId" element={<div>Contact page</div>} />
@@ -296,9 +297,8 @@ describe('CompanyDetail — type-independent procurement (AC-G3C-CD-3)', () => {
       { id: 'pr-1', title: 'IT Hardware', status: 'Ordered' },
     ];
     renderPage();
-    // Procurement card heading should appear
-    const heading = screen.getByText(/^Procurement$/i);
-    expect(heading).toBeInTheDocument();
+    // The record's Procurement tab opens its list.
+    fireEvent.click(screen.getByRole('tab', { name: /^Procurement/ }));
     // And the PR should be listed
     expect(screen.getByRole('link', { name: /IT Hardware/i })).toBeInTheDocument();
   });

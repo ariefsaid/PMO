@@ -170,7 +170,7 @@ describe('billing claim invoice (AC-PB-006)', () => {
       { item_code: 'STATION', qty: 1, rate: 100000, description: 'Station build (unit)' },
       { item_code: 'DP-ITEM', qty: 1, rate: -40000 },
     ]);
-    expect(bodyText).toBe('{"customer":"Synthetic Customer","items":[{"item_code":"SURVEY","qty":4,"rate":50000,"description":"Route survey (km)"},{"item_code":"STATION","qty":1,"rate":100000,"description":"Station build (unit)"},{"item_code":"DP-ITEM","qty":1,"rate":-40000}],"project":"ERP-PROJ-001","currency":"IDR","taxes":[{"charge_type":"On Net Total","account_head":"VAT - SC","description":"VAT","rate":10}],"remarks":"pb-test-key"}');
+    expect(bodyText).toBe('{"company":"Synthetic Co","customer":"Synthetic Customer","items":[{"item_code":"SURVEY","qty":4,"rate":50000,"description":"Route survey (km)"},{"item_code":"STATION","qty":1,"rate":100000,"description":"Station build (unit)"},{"item_code":"DP-ITEM","qty":1,"rate":-40000}],"project":"ERP-PROJ-001","currency":"IDR","taxes":[{"charge_type":"On Net Total","account_head":"VAT - SC","description":"VAT","rate":10}],"remarks":"pb-test-key"}');
   });
 
   it('AC-1820 a progress line ERPNext would round away from its signed amount is sent as 1 x the signed amount', async () => {

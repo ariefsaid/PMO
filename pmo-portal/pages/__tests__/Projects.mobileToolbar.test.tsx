@@ -1,4 +1,3 @@
-import '@/test/stubGetAnimations';
 /**
  * AC-PRJUX-001 through AC-PRJUX-006 — Projects phone-width mobile toolbar.
  *
@@ -50,6 +49,15 @@ const { projectsState, clientsState, managersState, roleBox } = vi.hoisted(() =>
 }));
 
 vi.mock('../projects/projectExportData', () => ({ readProjectExportData: async () => ({ money: {}, delivery: {} }) }));
+// This suite tests the mobile toolbar disclosure lifecycle (close + focus restore on Export),
+// not exceljs workbook serialization — mocking useExport avoids a ~930KB dynamic exceljs cold import in jsdom.
+vi.mock('@/src/components/export', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/export')>();
+  return {
+    ...actual,
+    useExport: () => ({ exportXlsx: vi.fn().mockResolvedValue(undefined), busy: false }),
+  };
+});
 vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('../../components/ProjectStatusControl', () => ({ default: () => null }));

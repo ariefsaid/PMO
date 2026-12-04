@@ -11,8 +11,9 @@ import * as orgs from '@/src/lib/db/orgs';
 import * as domains from '@/src/lib/db/externalDomainOwnership';
 import {
   profileRepository, operatorRepository, usageRepository, userViewRepository, orgFeatureRepository,
-  orgSettingsRepository, creditsRepository, externalDomainOwnershipRepository,
+  orgSettingsRepository, creditsRepository,
 } from './admin';
+import { externalDomainOwnershipRepository } from './externalDomainOwnership';
 import { itDelegates } from './__tests__/delegation';
 
 vi.mock('@/src/lib/db/profiles');

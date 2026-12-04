@@ -68,8 +68,9 @@ export const PushStateBadge: React.FC<PushStateBadgeProps> = ({
         <span className="text-control text-muted-foreground">{copy.message}</span>
       )}
       {/* A withheld Retry must never be a silent withholding: the operator's next act IS the remedy,
-          so it takes the button's place rather than leaving a gap where an affordance used to be. */}
-      {needsAttention && !copy.retryable && copy.remedy && (
+          so it takes the button's place rather than leaving a gap where an affordance used to be.
+          A Retry that waits on a setting (no ERP company) shows its remedy beside the button. */}
+      {needsAttention && copy.remedy && (
         <span data-testid="push-error-remedy" className="text-control text-muted-foreground">
           {copy.remedy}
         </span>

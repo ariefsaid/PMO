@@ -83,6 +83,10 @@ export interface ProcurementBlockProps {
   rowFilter?: (row: ProcurementWithRefs) => boolean;
   /** Overrides the default newest-created order for route-owned work queues. */
   rowOrder?: (a: ProcurementWithRefs, b: ProcurementWithRefs) => number;
+  /** Optional native table grouping owned by the host collection. */
+  groupBy?: (row: ProcurementWithRefs) => string;
+  groupOrder?: readonly string[];
+  groupLabel?: (key: string) => React.ReactNode;
   /** False when the host page already shows "New procurement" as its primary action. */
   showCreate?: boolean;
   /** The host page renders the search and filters itself (one filter bar above all its views). */
@@ -266,7 +270,7 @@ function ProcurementBudgetLeft({
 /** Amber means waiting on someone: a request left undecided for over a month. A purchase order that has been open a long time is not an exception by itself. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, showCreate = true, filtersOutside = false, onClearFilters, onCountChange }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, onClearFilters, onCountChange }) {
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
@@ -953,6 +957,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         bareEmpty={!hasUnfilteredRows}
         accessibleName={projectId ? t('projectDetail.procurement.table.accessibleName', 'Project procurement') : t('procurement.table.accessibleName', 'Procurement')}
         rowMenu={(row) => rowMenu(row)}
+        groupBy={groupBy}
+        groupOrder={groupOrder}
+        groupLabel={groupLabel}
         // The phone card names the requester in its details, so its title carries no context line.
         mobileCardTitle={(row) => titleCell(row, false)}
         mobileCardDetails={(row) => {

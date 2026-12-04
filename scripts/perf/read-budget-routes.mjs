@@ -46,7 +46,8 @@ export function resolveIds() {
 
 /** Every route a signed-in person can open (App.tsx appRouteConfig + preload rules). Legacy redirect-only paths
  * (/home, /reports, /sales-invoices, /incoming-payments, /revenue-by-project, /financial-statements, /sales/:id) are
- * left out: they measure their target. A detail route with no seed row is listed with id=null and is not measured. */
+ * left out: they measure their target. Clearance and expiring-document aliases are catalogued at their canonical paths.
+ * A detail route with no seed row is listed with id=null and is not measured. */
 export function buildRoutes(id) {
   const R = [];
   const add = (p, label = p, ...needs) => R.push({ path: p, label, missing: needs.length > 0 && !needs[0] });
@@ -54,9 +55,9 @@ export function buildRoutes(id) {
     '/purchase-types/settings', '/equipment-plans', '/equipment-plans/settings', '/timesheets', '/timesheets/review', '/approvals',
     '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
     '/expenses', '/expenses/new', '/material-requests', '/material-requests/new', '/material-requests/settings', '/work-orders',
-    '/safety', '/imprest', '/equipment', '/equipment/assets', '/equipment/expiring', '/equipment/availability', '/site-reports',
+    '/safety', '/imprest', '/equipment', '/equipment/assets', '/expiring-documents', '/equipment/availability', '/site-reports',
     '/site-reports/crews', '/quantity-changes', '/crews', '/leave', '/subcontract-certificates',
-    '/administration/users', '/administration/people', '/administration/clearance', '/administration/integrations',
+    '/administration/users', '/administration/people', '/clearance', '/administration/integrations',
     '/administration/accounting', '/administration/projects', '/administration/credits', '/administration/exchange-rates',
     '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
     '/administration/modules', '/administration/plan', '/administration/document-types', '/administration/document-categories',
@@ -82,7 +83,7 @@ export function buildRoutes(id) {
     ['/work-orders/', id.wo, ':id'], ['/safety-days/', id.safetyDay, ':dayId'], ['/imprest/', id.imprest, ':floatId'],
     ['/equipment/assets/', id.asset, ':assetId'], ['/site-reports/', id.siteReport, ':reportId'],
     ['/quantity-changes/', id.qcr, ':requestId'], ['/subcontract-certificates/', id.cert, ':certificateId'],
-    ['/equipment/people/', id.person, ':personId'], ['/administration/clearance/', id.person, ':personId'],
+    ['/equipment/people/', id.person, ':personId'], ['/clearance/', id.person, ':personId'],
     ['/sales-invoices/', id.invoice, ':invoiceId'], ['/incoming-payments/', id.receipt, ':receiptId'],
     ['/views/', id.view, ':viewId'], ['/stock/documents/', id.stockDoc, ':documentId'],
     ['/stock/transfers/', id.transfer, ':transferId'], ['/stock/work-order-transfer/', id.woTransfer, ':transferId'],

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ rpc: vi.fn(), result: { data: null as unknown, error: null as unknown } }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc } }));
 
-import { getProjectsMoneyCollection } from './projectMoney';
+import { getProjectBudgetPositions, getProjectsMoneyCollection } from './projectMoney';
 
 beforeEach(() => {
   h.rpc.mockReset().mockImplementation(() => Promise.resolve(h.result));
@@ -145,5 +145,18 @@ describe('getProjectBudgetPositions', () => {
 
     h.result = { data: null, error: { message: 'denied', code: '42501' } };
     await expect(getProjectBudgetPositions(['p1'])).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('AC-S20: the money reads hand the caller\'s abort signal to the request', () => {
+  it.each([
+    ['get_projects_money_collection', getProjectsMoneyCollection],
+    ['project_budget_positions', getProjectBudgetPositions],
+  ] as const)('%s', async (_name, read) => {
+    const abortSignal = vi.fn(() => Promise.resolve(h.result));
+    h.rpc.mockImplementation(() => Object.assign(Promise.resolve(h.result), { abortSignal }));
+    const { signal } = new AbortController();
+    await read(['p1'], signal);
+    expect(abortSignal).toHaveBeenCalledWith(signal);
   });
 });

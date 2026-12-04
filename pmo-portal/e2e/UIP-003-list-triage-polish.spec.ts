@@ -4,7 +4,7 @@ import { managedProject } from './support/managedProject';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { login } from './helpers';
-import { addBuilderFilter, builderChip } from './support/filter-builder';
+import { addBuilderFilter, builderChip, builderFilter } from './support/filter-builder';
 
 // No shared seed row or org setting is mutated. Closed award values and row-local locations need no setup change.
 test('UIP-003: classify same-prefix records, open them, and retain classifications on return', async ({ page }) => {
@@ -28,22 +28,15 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
     for (const route of ['projects', 'sales']) {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`/${route}?view=table`);
-      // Projects filters through the one filter builder (#1983); the Pipeline keeps its Classification disclosure.
-      const triggerName = 'Classification';
-      const disclosure = page.getByRole('button', { name: new RegExp(`^${triggerName}`) });
       if (route === 'projects') {
         await addBuilderFilter(page, 'Award type', { option: 'Tender' });
         await addBuilderFilter(page, 'Location', { operator: 'contains', text: location });
         await expect(builderChip(page, 'Location')).toBeVisible();
       } else {
-        await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-        await disclosure.click();
-        await page.getByLabel('Filter by award type').selectOption('tender');
-        await page.getByLabel('Filter by location').fill(location);
-        // Open the record directly from expanded filters: outside dismissal must not move
-        // the target between pointer-down and click.
-        await expect(disclosure).toHaveAccessibleName(`${triggerName} 2`);
-        await expect(page.getByText(`Location: ${location}`, { exact: true })).toBeVisible();
+        await addBuilderFilter(page, 'Award type', { option: 'Tender' });
+        await addBuilderFilter(page, 'Location', { operator: 'contains', text: location });
+        await expect(builderFilter(page, 'Award type', 'Tender')).toBeVisible();
+        await expect(builderFilter(page, 'Location', location)).toBeVisible();
       }
       await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe(location);
       const intended = route === 'projects'
@@ -55,8 +48,8 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
       }
       const narrowed = page.url();
       await intended.click();
-      // The pipeline row opens the deal preview first (#1426); the user continues with "Open deal".
-      if (route === 'sales') await page.getByRole('dialog').getByRole('button', { name: 'Open deal' }).click();
+      // The pipeline row opens the deal preview first (#1426); the user continues with "Open full page".
+      if (route === 'sales') await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
       await expect(page).toHaveURL(new RegExp(`/projects/${ids[route === 'projects' ? 1 : 3]}$`));
       await expect(page.getByTestId('record-header')).toContainText(names[1]);
       if (route === 'projects') await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects', exact: true }).click();
@@ -69,14 +62,14 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
         await page.getByTestId('project-filter-builder').getByRole('button', { name: 'Clear all', exact: true }).click();
         await expect(builderChip(page, 'Location')).toHaveCount(0);
       } else {
-        await expect(disclosure).toHaveAccessibleName(`${triggerName} 2`);
-        await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-        await disclosure.click();
-        await expect(page.getByLabel('Filter by award type')).toHaveValue('tender');
-        await expect(page.getByLabel('Filter by location')).toHaveValue(location);
-        await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Clear classifications' }).click();
-        await expect(disclosure).toHaveAccessibleName(triggerName);
+        await expect(builderFilter(page, 'Award type', 'Tender')).toBeVisible();
+        await expect(builderFilter(page, 'Location', location)).toBeVisible();
+        await builderChip(page, 'Award type').click();
+        await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
+        await builderChip(page, 'Location').click();
+        await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
+        await expect(builderChip(page, 'Award type')).toHaveCount(0);
+        await expect(builderChip(page, 'Location')).toHaveCount(0);
       }
       await expect.poll(() => new URL(page.url()).searchParams.has('location')).toBe(false);
     }

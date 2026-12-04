@@ -101,6 +101,16 @@ function Probe() {
 }
 
 describe('AuthProvider', () => {
+  it('settles signed out when an expired session cannot refresh', async () => {
+    state.sessionPromise = Promise.reject(new Error('refresh failed'));
+    function SessionProbe() {
+      const { loading, session, currentUser } = useAuth();
+      return <span>{loading ? 'waiting' : `${session === null}|${currentUser === null}`}</span>;
+    }
+    render(<AuthProvider><SessionProbe /></AuthProvider>);
+    expect(await screen.findByText('true|true')).toBeInTheDocument();
+  });
+
   it('exposes profile and role from the session (AC-AUTH-007)', async () => {
     // This test is also the canonical unit-level coverage for AC-AUTH-007.
     state.session = { user: { id: '00000000-0000-0000-0000-0000000000a2' } };
@@ -365,6 +375,24 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
     state.profile = { ...profileFor('u-role', 'en'), role: 'Admin' };
     await act(async () => state.authChange?.('USER_UPDATED', { user: { id: 'u-role' } }));
     expect(queryClient.getQueryData(['former-role'])).toBeUndefined();
+  });
+
+  it('AC-S20: sign-out cancels in-flight queries before the cache is cleared', async () => {
+    const { queryClient } = await import('@/src/lib/queryClient');
+    state.session = { user: { id: 'u-cancel' } };
+    state.profile = profileFor('u-cancel', 'en');
+    render(<AuthProvider><RefreshProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en'));
+    const calls: string[] = [];
+    const cancel = vi.spyOn(queryClient, 'cancelQueries').mockImplementation(async () => { calls.push('cancel'); });
+    const clear = vi.spyOn(queryClient, 'clear').mockImplementation(() => { calls.push('clear'); });
+    try {
+      await act(async () => state.authChange?.('SIGNED_OUT', null));
+      expect(calls.slice(0, 2)).toEqual(['cancel', 'clear']);
+    } finally {
+      cancel.mockRestore();
+      clear.mockRestore();
+    }
   });
 
   it('a same-session SIGNED_IN notification does not reload the shell on navigation or tab focus', async () => {

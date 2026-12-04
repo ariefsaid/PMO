@@ -59,8 +59,6 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
   'Task templates', // #3194: an Admin-only setup destination
-  // #2707: Clearance front door (enabled by default per migration 1670).
-  'Clearance',
   'Cost attribution',
   // #2746: All settings overview route front door for an Admin viewer.
   'All settings',

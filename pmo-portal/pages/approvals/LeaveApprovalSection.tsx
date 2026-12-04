@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/ui';
 import { useLeaveRequests } from '@/src/hooks/useLeave';
 import { LeaveRequestList } from '../leave/LeaveRequestList';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 /** "Leave requests awaiting you" on /approvals (#2708). Renders nothing while leave is off or nothing waits for the viewer. */
 export const LeaveApprovalSection: React.FC = () => {
   const { t } = useTranslation('crews');
   const { data } = useLeaveRequests();
-  const rows = (data ?? []).filter((r) => r.can_decide);
+  const search = useApprovalSearch();
+  const rows = (data ?? []).filter((r) => r.can_decide && matchesApprovalSearch(search, r.person_name, r.type_name, r.reason, r.status, r.start_date, r.end_date, ...r.waiting_for_names));
   if (rows.length === 0) return null;
   return (
     <section aria-label={t('crews:leave.sectionLabel', 'Leave requests awaiting you')} className="mb-4">

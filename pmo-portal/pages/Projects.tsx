@@ -3,10 +3,11 @@ import { ProjectListActions } from './projects/ProjectListActions';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ListPage,
+  ListBody,
+  CardGrid,
   ListState,
   DataTable,
   FigureScope,
@@ -15,31 +16,36 @@ import {
   Button,
   Icon,
   useToast,
-  cn,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
   type RowMenuItem,
+  type SortState,
 } from '@/src/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { usePrefetchProject } from '@/src/hooks/usePrefetchProject';
+import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { useAuth } from '@/src/auth/useAuth';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { companyDisplayName } from '@/src/lib/companyDisplayName';
+import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { trackProjectDetailOpened } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectCard from '../components/ProjectCard';
 import ProjectCalendarView from '../components/ProjectCalendarView';
 import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
-import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
 import { readProjectExportData } from './projects/projectExportData';
 
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();
   useFigureReport(reason ? [{ label: t('projects:columns.spent', 'Spent'), reason, link: setupLink }] : []);
-  return <FigureHiddenLine className="mb-2 text-control text-muted-foreground" />;
+  return <FigureHiddenLine />;
 };
 
 /**
@@ -49,8 +55,11 @@ const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to:
  * Ongoing / Completed / at-risk (AC-IXD-DASH-W5-C2A: drill destination from dashboard KPIs).
  */
 
+type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
+
 const Projects: React.FC = () => {
   const { t } = useTranslation();
+  const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
   const { toast } = useToast();
@@ -80,8 +89,9 @@ const Projects: React.FC = () => {
     })
     : null;
   const displayFiltered = secondaryReadUnavailable && cachedFiltered ? cachedFiltered : filtered;
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(displayFiltered.length / pageSize)));
-  const pageRows = displayFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const [groupByMode, setGroupByMode] = useState<ProjectGroupBy>('none');
+  const handleSort = (key: string) => setSort((current) => cycleSort(current, key));
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
   const displayIsAtRiskActual = (project: ProjectWithRefs) => {
@@ -102,8 +112,6 @@ const Projects: React.FC = () => {
       byProjectId: new Map<string, boolean>(all.map((project) => [project.id, isAtRiskActual(project)] as const)),
     };
   }, [all, currentUser?.id, isAtRiskActual, moneyError, moneyPending]);
-  // The desktop toolbar (one row) and the header-line controls switch at the same width.
-  const isWideToolbar = useIsDesktop(1280);
   const { openRecord } = useListReturn({ list: 'projects', contentReady: !isPending && !isError });
   const { updateHeader, archive } = useProjectMutations();
 
@@ -164,6 +172,29 @@ const Projects: React.FC = () => {
     filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
+  const columnVisibility = useColumnVisibility('projects-list', tableColumns, currentUser?.id);
+  const sortedFiltered = useMemo(
+    () => (sort ? sortTableRows(displayFiltered, tableColumns, sort) : displayFiltered),
+    [displayFiltered, tableColumns, sort],
+  );
+  const groupByFn = useMemo<((p: ProjectWithRefs) => string) | undefined>(() => {
+    if (groupByMode === 'status') return (p) => statusLabel(p.status);
+    if (groupByMode === 'pm') {
+      return (p) =>
+        projectManagerLabel({
+          managerId: p.project_manager_id,
+          fullName: p.pm?.full_name,
+          unassignedLabel: t('projects.unassigned', 'Unassigned'),
+          unnamedUserLabel: t('projects.unnamedUser', 'Unnamed user'),
+        });
+    }
+    if (groupByMode === 'client') {
+      return (p) => (p.client ? companyDisplayName(p.client) : t('projects:groupBy.noClient', 'No client'));
+    }
+    return undefined;
+  }, [groupByMode, statusLabel, t]);
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedFiltered.length / pageSize)));
+  const pageRows = sortedFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const prepareExport = async () => {
     const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney);
     const { exportColumns } = projectTableColumns({
@@ -252,18 +283,58 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
-  const { headerControls, ...toolbar } = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
+  const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
     <ListPage
       title={t('projects.title', 'Projects')}
-      primaryAction={isWideToolbar ? <span className="flex items-center gap-2">{headerControls}{primaryAction}</span> : primaryAction}
-      mobileToolbarBreakpoint={1280}
+      count={all.length}
+      primaryAction={primaryAction}
+      toolbarBreakpoint={1280}
       banner={<ProjectsFinding health={health} filter={filter} t={t}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
+      groupConfig={{
+        label: t('projects:groupBy.label', 'Group by'),
+        value: groupByMode,
+        onChange: (next) => setGroupByMode(next as ProjectGroupBy),
+        hidden: view !== 'table',
+        options: [
+          { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
+          { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
+          { value: 'pm', label: t('projects:groupBy.pm', 'Group: PM') },
+          { value: 'client', label: t('projects:groupBy.client', 'Group: Client') },
+        ],
+      }}
+      columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
+      pagination={view === 'cards' && displayFiltered.length > 0 && !secondaryReadUnavailable
+        ? { page: currentPage, pageSize, onPageChange: setPage }
+        : undefined}
+      paginationTotal={view === 'cards' ? displayFiltered.length : undefined}
+      paginationShown={view === 'cards' ? pageRows.length : undefined}
       {...toolbar}
     >
-      {/* Body */}
+      <ListBody
+        data-testid={view === 'table' ? 'projects-table-container' : undefined}
+        onPointerOver={view === 'table' ? (e) => {
+          const tr = (e.target as HTMLElement).closest('tr');
+          if (tr?.id) prefetchProject(tr.id);
+        } : undefined}
+        onFocusCapture={view === 'table' ? (e) => {
+          const tr = (e.target as HTMLElement).closest('tr');
+          if (tr?.id) prefetchProject(tr.id);
+        } : undefined}
+        notes={view === 'table' && (
+          <>
+            <FigureScope>
+              <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
+            </FigureScope>
+            {sharedBasis && canViewMoney && <p>{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
+            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
+          </>
+        )}
+        footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
+        after={<WorkInHandSummary testId="projects-work-in-hand" />}
+      >
       {projectScopeRead && tasksError && (
         <ListState variant="error" title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")} onRetry={() => void refetchTasks()} />
       )}
@@ -302,29 +373,17 @@ const Projects: React.FC = () => {
           }}
         />
       ) : view === 'table' ? (
-        <div
-          data-testid="projects-table-container"
-          onPointerOver={(e) => {
-            const tr = (e.target as HTMLElement).closest('tr');
-            if (tr?.id) prefetchProject(tr.id);
-          }}
-          onFocusCapture={(e) => {
-            const tr = (e.target as HTMLElement).closest('tr');
-            if (tr?.id) prefetchProject(tr.id);
-          }}
-        >
-          <FigureScope>
-            <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
-          </FigureScope>
-          {sharedBasis && canViewMoney && <p className="mb-2 text-control text-muted-foreground md:hidden">{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
-          {sharedManager && <p className="mb-2 text-control text-muted-foreground">{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           <DataTable<ProjectWithRefs>
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
             columns={tableColumns}
-            // A shared contract basis hangs under its header: the head row makes room for that second line.
-            className={cn('[--table-row-min-height:40px]', sharedBasis && canViewMoney && '[--table-head-height:64px]')}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            groupBy={groupByFn}
+            sort={sort}
+            onSort={handleSort}
+            onSortChange={setSort}
+            engine="grid"
             compactRows
             mobileCardTitle={mobileCardTitle}
             mobileCardDetails={mobileCardDetails}
@@ -339,10 +398,6 @@ const Projects: React.FC = () => {
             emptySub={emptyState.sub}
             emptyAction={emptyState.action}
           />
-          {absenceNote && displayFiltered.length > 0 && (
-            <p data-testid="projects-absence-note" className="mt-2 text-control text-muted-foreground">{absenceNote}</p>
-          )}
-        </div>
       ) : displayFiltered.length === 0 && !secondaryReadUnavailable ? (
         <ListState
           variant="empty"
@@ -352,11 +407,7 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
-        <>
-        <div
-          className="grid gap-3.5"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
-        >
+        <CardGrid>
           {pageRows.map((p) => (
             <div
               key={p.id}
@@ -374,9 +425,7 @@ const Projects: React.FC = () => {
               />
             </div>
           ))}
-        </div>
-        <PaginationFooter pagination={{ page: currentPage, pageSize, onPageChange: setPage }} total={displayFiltered.length} shown={pageRows.length} />
-        </>
+        </CardGrid>
       )}
 
       <ProjectListActions
@@ -396,8 +445,7 @@ const Projects: React.FC = () => {
           toast(headline, detail, 'warning');
         }}
       />
-      {/* M8: Work in hand value and capacity-based months under Projects for eligible roles. */}
-      <WorkInHandSummary testId="projects-work-in-hand" className="mt-6 [--panel-inset:var(--table-cell-inset)]" />
+      </ListBody>
     </ListPage>
   );
 };

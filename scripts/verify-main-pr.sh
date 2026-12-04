@@ -97,7 +97,7 @@ CI=true npx playwright test --project=chromium
 echo "[verify-main-pr] run the served-function boundary smoke"
 cd "$REPO"
 served_rc=0
-scripts/serve-functions.sh -- bash -c 'cd pmo-portal && CI=true npx playwright test served-fn-smoke --project=chromium' || served_rc=$?
+scripts/serve-functions.sh -- bash -c 'cd pmo-portal && CI=true E2E_NO_WEBSERVER=1 npx playwright test served-fn-smoke --project=chromium' || served_rc=$?
 
 # serve-functions removes its temporary edge-runtime container and Kong keeps
 # routing functions/v1 to it — restart before later Playwright lanes. The wrapper's

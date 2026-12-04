@@ -3,6 +3,7 @@ import type * as dal from '@/src/lib/db/imprest';
 
 export interface ImprestRepository {
   listFloats: typeof dal.listFloats;
+  listAllFloats: typeof dal.listAllFloats;
   countFloats: typeof dal.countFloats;
   getFloat: typeof dal.getFloat;
   getPosition: typeof dal.getPosition;

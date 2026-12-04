@@ -115,7 +115,9 @@ export default defineConfig({
       fullyParallel: false,
     }] : []),
   ],
-  webServer: [
+  // #3391: the served-fn smoke is Node fetch only; the app builds write dist/ inside the tree the
+  // function server watches, restarting its runtime mid-check. E2E_NO_WEBSERVER=1 skips them.
+  webServer: process.env.E2E_NO_WEBSERVER === '1' ? [] : [
     {
       command: e2eServer === 'build'
         ? `bash ../scripts/e2e-build-cache.sh dist && npx vite preview --port ${appPort} --strictPort`

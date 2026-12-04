@@ -1,3 +1,25 @@
+import { TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage, ExecutiveDashboard,
+  Projects, ProjectNew, ProjectDetail, SalesPipeline, ProcurementPage, ProcurementDetails, ProcurementCreate,
+  TimesheetsPage, TimesheetReviewPage, ImprestFloatsPage, WorkOrdersPage, WorkOrderDetailPage,
+  ImprestFloatDetailPage, MaterialRequestsPage, MaterialRequestNewPage, MaterialRequestDetailPage,
+  DeliveryNotePrintPage, PurchaseOrderPrintPage, MaterialRequestSettingsPage, PurchaseTypeSettingsPage,
+  EquipmentPlansPage, EquipmentPlanSettingsPage, EquipmentHomePage, EquipmentAvailabilityPage,
+  EquipmentAssetsPage, ExpiringDocumentsPage, PersonDetailPage, EquipmentAssetDetailPage, SiteReportsPage,
+  SiteReportDetailPage, CrewPunctualityPage, SafetyDayFormPage, SafetySummaryPage, QuantityChangesPage,
+  QuantityChangeDetailPage, CrewsPage, LeaveRequestsPage, SubcontractCertificatesPage,
+  SubcontractCertificateDetailPage, ApprovalsPage, CompaniesPage, MasterDataPage, CompanyDetailPage,
+  ContactsPage, ContactDetailPage, IncidentsPage, ClosingTimeReportPage, IncidentDetailPage,
+  AdministrationPage, PersonClearancePage, AllSettingsPage, IntegrationsPage, MyTasksPage, CalendarPage,
+  NotFoundPage, UserViewRenderer, MyViewsPage, ViewBuilderPage, MeetingsPage, MeetingDetailPage,
+  MeetingCreatePage, ExpenseClaimsPage, ExpenseClaimNewPage, ExpenseClaimDetailPage, SalesInvoicesPage,
+  IncomingPaymentsPage, ErpPurchasesPage, FinancialStatementsPage, JournalsPage, ManagementPackPage,
+  FinanceHubPage, ReceivablesPage, BillingBoardPage, BillingPlanPage, PayablesPage, WorkInHandPage,
+  OpeningBalancesPage, ProfileSettingsPage, StockSetupPage, StockOnHandPage, StockDocumentsPage,
+  StockDocumentDetailPage, StockLedgerPage, StockMovementFormPage, StockCountPage, StockReorderPage,
+  StockTransfersPage, StockTransferSendPage, StockTransferDetailPage, WorkOrderMaterialCompletionPage,
+  StockTransferPrintPage, StockWorkOrderTransferPage, StockWorkOrderTransferDetailPage, UsageStandardsPage,
+  StockAtRiskPage, StockOpeningHistoryPage, PeoplePage, ClearancePage, MaterialsPage, TaskDetailPage, preloadForPath as preloadRouteCode, preloadRuleForPath,
+  normalizePath, namespacesForPath } from './routePreload';
 import { isPriceVisibilityResolved, subscribeHidePrices } from '@/src/lib/priceReadPath';
 import type { ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -16,14 +38,14 @@ import {
   type RouterState,
 } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
-import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
+import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
-import { AuthProvider } from '@/src/auth/AuthProvider';
-import { I18nProvider } from '@/src/lib/i18n/I18nProvider';
+import { DEFAULT_NS } from '@/src/lib/i18n';
+import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
 import { RequireAuth } from '@/src/auth/RequireAuth';
 import { RequireInviteAccepted } from '@/src/auth/RequireInviteAccepted';
 import { AnalyticsProvider } from '@/src/lib/analytics';
@@ -44,7 +66,7 @@ import {
   recordStatusGroupForPath,
   deriveRailActiveOverride,
 } from '@/src/components/shell';
-import type { BreadcrumbPart } from '@/src/components/shell';
+import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { ShellSyncs, EligibleImpersonationProvider } from '@/src/components/shell/ShellSyncs';
@@ -67,9 +89,6 @@ import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
 import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
-import { preloadNamespaces } from '@/src/lib/i18n';
-import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
-import { preloadAdministrationSection } from './pages/admin/panels';
 import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 // A2 (ADR-0040): AssistantPanel + provider + hotkey — flag-gated, absent when off.
 import { AgentRuntimeProvider } from '@/src/lib/agent/runtime/AgentRuntimeProvider';
@@ -92,158 +111,6 @@ import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY, usePriceVisibilitySync } f
 //    the chunk downloads in parallel with the route's data instead of after it) ─
 // Perf: the palette and cmdk are needed only once ⌘K / Search is first used. Own chunk, mounted on first open, then kept mounted.
 const CommandPaletteHost = lazyWithPreload(() => import('@/src/components/shell/CommandPaletteHost').then((m) => ({ default: m.CommandPaletteHost })));
-const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
-const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
-const ResetPasswordPage = lazyWithPreload(() => import('@/src/auth/ResetPasswordPage'));
-const UpdatePasswordPage = lazyWithPreload(() => import('@/src/auth/UpdatePasswordPage'));
-const OAuthConsentPage = lazyWithPreload(() => import('@/src/auth/OAuthConsentPage'));
-const ExecutiveDashboard = lazyWithPreload(() => import('./pages/ExecutiveDashboard'));
-const Projects = lazyWithPreload(() => import('./pages/Projects'));
-const ProjectNew = lazyWithPreload(() => import('./pages/ProjectNew'));
-const ProjectDetail = lazyWithPreload(() => import('./pages/project-detail/ProjectDetail'));
-const SalesPipeline = lazyWithPreload(() => import('./pages/SalesPipeline'));
-const ProcurementPage = lazyWithPreload(() => import('./pages/Procurement'));
-const ProcurementDetails = lazyWithPreload(() => import('./pages/ProcurementDetails'));
-const ProcurementCreate = lazyWithPreload(() => import('./pages/ProcurementCreate'));
-const TimesheetsPage = lazyWithPreload(() => import('./pages/Timesheets'));
-const TimesheetReviewPage = lazyWithPreload(() => import('./pages/TimesheetReview'));
-const ImprestFloatsPage = lazyWithPreload(() => import('./pages/ImprestFloats'));
-const WorkOrdersPage = lazyWithPreload(() => import('./pages/WorkOrders'));
-const WorkOrderDetailPage = lazyWithPreload(() => import('./pages/WorkOrderDetail'));
-const ImprestFloatDetailPage = lazyWithPreload(() => import('./pages/ImprestFloatDetail'));
-const MaterialRequestsPage = lazyWithPreload(() => import('./pages/MaterialRequests'));
-const MaterialRequestNewPage = lazyWithPreload(() => import('./pages/MaterialRequestNew'));
-const MaterialRequestDetailPage = lazyWithPreload(() => import('./pages/MaterialRequestDetail'));
-const DeliveryNotePrintPage = lazyWithPreload(() => import('./pages/DeliveryNotePrint'));
-const PurchaseOrderPrintPage = lazyWithPreload(() => import('./pages/PurchaseOrderPrint'));
-const MaterialRequestSettingsPage = lazyWithPreload(() => import('./pages/MaterialRequestSettings'));
-const PurchaseTypeSettingsPage = lazyWithPreload(() => import('./pages/PurchaseTypeSettings'));
-const EquipmentPlansPage = lazyWithPreload(() => import('./pages/EquipmentPlans'));
-const EquipmentPlanSettingsPage = lazyWithPreload(() => import('./pages/EquipmentPlanSettings'));
-const EquipmentHomePage = lazyWithPreload(() => import('./pages/equipment/EquipmentHome'));
-const EquipmentAvailabilityPage = lazyWithPreload(() => import('./pages/equipment/EquipmentAvailability'));
-const EquipmentAssetsPage = lazyWithPreload(() => import('./pages/equipment/EquipmentAssets'));
-const ExpiringDocumentsPage = lazyWithPreload(() => import('./pages/equipment/ExpiringDocuments'));
-const PersonDetailPage = lazyWithPreload(() => import('./pages/equipment/PersonDetail'));
-const EquipmentAssetDetailPage = lazyWithPreload(() => import('./pages/equipment/EquipmentAssetDetail'));
-const SiteReportsPage = lazyWithPreload(() => import('./pages/siteReports/SiteReports'));
-const SiteReportDetailPage = lazyWithPreload(() => import('./pages/siteReports/SiteReportDetail'));
-const CrewPunctualityPage = lazyWithPreload(() => import('./pages/siteReports/CrewPunctuality'));
-const SafetyDayFormPage = lazyWithPreload(() => import('./pages/safetyDays/SafetyDayForm'));
-const SafetySummaryPage = lazyWithPreload(() => import('./pages/SafetySummary'));
-const QuantityChangesPage = lazyWithPreload(() => import('./pages/quantityChanges/QuantityChanges'));
-const QuantityChangeDetailPage = lazyWithPreload(() => import('./pages/quantityChanges/QuantityChangeDetail'));
-const CrewsPage = lazyWithPreload(() => import('./pages/crews/Crews'));
-const LeaveRequestsPage = lazyWithPreload(() => import('./pages/leave/LeaveRequests'));
-const SubcontractCertificatesPage = lazyWithPreload(() => import('./pages/subcontractCertificates/SubcontractCertificates'));
-const SubcontractCertificateDetailPage = lazyWithPreload(() => import('./pages/subcontractCertificates/SubcontractCertificateDetail'));
-const ApprovalsPage = lazyWithPreload(() => import('./pages/Approvals'));
-const CompaniesPage = lazyWithPreload(() => import('./pages/Companies'));
-const MasterDataPage = lazyWithPreload(() => import('./pages/MasterData'));
-const CompanyDetailPage = lazyWithPreload(() => import('./pages/CompanyDetail'));
-const ContactsPage = lazyWithPreload(() => import('./pages/Contacts'));
-const ContactDetailPage = lazyWithPreload(() => import('./pages/ContactDetail'));
-const IncidentsPage = lazyWithPreload(() => import('./pages/Incidents'));
-const ClosingTimeReportPage = lazyWithPreload(() => import('./pages/incidents/ClosingTimeReport'));
-const IncidentDetailPage = lazyWithPreload(() => import('./pages/IncidentDetail'));
-const AdministrationPage = lazyWithPreload(() => import('./pages/Administration'));
-const PersonClearancePage = lazyWithPreload(() => import('./pages/admin/PersonClearance'));
-const AllSettingsPage = lazyWithPreload(() => import('./pages/admin/AllSettings'));
-const IntegrationsPage = lazyWithPreload(() => import('./pages/Integrations'));
-const MyTasksPage = lazyWithPreload(() => import('./pages/MyTasks'));
-const CalendarPage = lazyWithPreload(() => import('./pages/Calendar'));
-const NotFoundPage = lazyWithPreload(() => import('./pages/NotFound'));
-const UserViewRenderer = lazyWithPreload(() => import('./pages/UserViewRenderer'));
-const MyViewsPage = lazyWithPreload(() => import('./pages/MyViewsPage'));
-const ViewBuilderPage = lazyWithPreload(() => import('./pages/ViewBuilderPage'));
-const MeetingsPage = lazyWithPreload(() => import('./pages/Meetings'));
-const MeetingDetailPage = lazyWithPreload(() => import('./pages/MeetingDetail'));
-const MeetingCreatePage = lazyWithPreload(() => import('./pages/MeetingCreate'));
-const ExpenseClaimsPage = lazyWithPreload(() => import('./pages/ExpenseClaims'));
-const ExpenseClaimNewPage = lazyWithPreload(() => import('./pages/ExpenseClaimNew'));
-const ExpenseClaimDetailPage = lazyWithPreload(() => import('./pages/ExpenseClaimDetail'));
-const SalesInvoicesPage = lazyWithPreload(() => import('./pages/SalesInvoices'));
-const IncomingPaymentsPage = lazyWithPreload(() => import('./pages/IncomingPayments'));
-const ErpPurchasesPage = lazyWithPreload(() => import('./pages/ErpPurchases'));
-const FinancialStatementsPage = lazyWithPreload(() => import('./pages/FinancialStatements'));
-const JournalsPage = lazyWithPreload(() => import('./pages/Journals'));
-const ManagementPackPage = lazyWithPreload(() => import('./pages/ManagementPack'));
-const FinanceHubPage = lazyWithPreload(() => import('./pages/finance/FinanceHubRoute'));
-const ReceivablesPage = lazyWithPreload(() => import('./pages/finance/ReceivablesPage'));
-const BillingBoardPage = lazyWithPreload(() => import('./pages/BillingBoard'));
-const BillingPlanPage = lazyWithPreload(() => import('./pages/BillingPlan'));
-const PayablesPage = lazyWithPreload(() => import('./pages/finance/PayablesPage'));
-const WorkInHandPage = lazyWithPreload(() => import('./pages/finance/WorkInHand'));
-const OpeningBalancesPage = lazyWithPreload(() => import('./pages/finance/OpeningBalances'));
-const ProfileSettingsPage = lazyWithPreload(() => import('./pages/ProfileSettings'));
-const StockSetupPage = lazyWithPreload(() => import('./pages/stock/StockSetup'));
-const StockOnHandPage = lazyWithPreload(() => import('./pages/stock/StockOnHand'));
-const StockDocumentsPage = lazyWithPreload(() => import('./pages/stock/StockDocuments'));
-const StockDocumentDetailPage = lazyWithPreload(() => import('./pages/stock/StockDocumentDetail'));
-const StockLedgerPage = lazyWithPreload(() => import('./pages/stock/StockLedger'));
-const StockMovementFormPage = lazyWithPreload(() => import('./pages/stock/StockNewEntry'));
-const StockCountPage = lazyWithPreload(() => import('./pages/stock/StockCount'));
-const StockReorderPage = lazyWithPreload(() => import('./pages/stock/StockReorder'));
-const StockTransfersPage = lazyWithPreload(() => import('./pages/stock/StockTransfers'));
-const StockTransferSendPage = lazyWithPreload(() => import('./pages/stock/StockTransferSend'));
-const StockTransferDetailPage = lazyWithPreload(() => import('./pages/stock/StockTransferDetail'));
-const WorkOrderMaterialCompletionPage = lazyWithPreload(() => import('./pages/stock/WorkOrderMaterialCompletion'));
-const StockTransferPrintPage = lazyWithPreload(() => import('./pages/stock/StockTransferPrint'));
-const StockWorkOrderTransferPage = lazyWithPreload(() => import('./pages/stock/StockWorkOrderTransfer'));
-const StockWorkOrderTransferDetailPage = lazyWithPreload(() => import('./pages/stock/StockWorkOrderTransferDetail'));
-const UsageStandardsPage = lazyWithPreload(() => import('./pages/stock/UsageStandards'));
-const StockAtRiskPage = lazyWithPreload(() => import('./pages/stock/StockAtRisk'));
-const StockOpeningHistoryPage = lazyWithPreload(() => import('./pages/stock/StockOpeningHistory'));
-
-// ── Route-entry + nav-link preloads (#1834) ──────────────────────────────────
-/** Anything with the lazyWithPreload preload() handle (structural — the rules
- * below mix route chunks and in-page chunks of different prop types). */
-interface PreloadableRouteChunk {
-  preload: () => Promise<unknown>;
-}
-
-/** The lazy chunks the contract deep-link tab pulls in one go (see lazyProjectChunks). */
-const PROJECT_TAB_CHUNKS_BY_PATH: Record<string, PreloadableRouteChunk[]> = Object.fromEntries(
-  Object.entries(PROJECT_TAB_CHUNKS).map(([area, chunks]) => [
-    `/projects/:projectId/${area}`,
-    [ProjectDetail, ...(chunks ?? [])],
-  ]),
-);
-
-/**
- * What code each destination needs BEFORE its data can render, keyed by the same
- * path patterns as `appRouteConfig` (first match wins — literals before params).
- * Redirect routes list the TARGET's chunks so the code starts downloading at the
- * old URL instead of one render later.
- *
- * `preloadForPath` fires each chunk's idempotent `preload()` from:
- *  - a router subscription starts the route's code and data on navigation,
- *    including deep links, Back/Forward and ⌘K Navigate.
- *  - rail nav links on hover, focus and pointerdown (the `onPreloadHref` prop).
- *
- * Late IN-PAGE chunks ride along: the meeting routes include the MinutesEditor
- * chunk; project overview leaves its chart behind a Suspense boundary, while named tabs include
- * only their own chunks, so a data response never gates a second download.
- */
-/**
- * #2097 — the namespaces a destination's FIRST PAINT needs, loaded by `preloadForPath` in parallel
- * with its code chunk. i18next boots with `common` alone, so without this a page's catalogue would
- * start downloading only when its component mounts (after the chunk) and the first frame would show
- * English source strings. Each entry is the PAGE's own catalogue(s), not the transitive import
- * graph: components lower down declare theirs (`useTranslation('<ns>')`) or are covered by
- * `parseMissingKeyHandler`'s on-demand load. Keep it to what the route renders immediately — the
- * point is a smaller boot, and a needless catalogue is the cost this change removed.
- */
-const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
-  orders: ['project', 'workOrderPva', 'workOrders', 'status', 'commonPages'],
-  budget: ['project', 'commonPages'],
-  procurement: ['project', 'procurement', 'commonPages'],
-  materials: ['project', 'stock', 'commonPages'],
-  tasks: ['project', 'commonPages'],
-  documents: ['project', 'documentViewer', 'commonPages'],
-  contract: ['project', 'projectTabs', 'stock', 'timeAndMaterials', 'commonPages'],
-};
-
 interface RouteDataContext {
   overviewAccess?: ProjectOverviewAccess;
   orgId: string;
@@ -256,13 +123,6 @@ interface RouteDataContext {
 
 interface PreloadRule {
   path: string;
-  chunks: PreloadableRouteChunk[];
-  namespaces?: readonly string[];
-  /**
-   * Path-only code to start with the route's chunks. Unlike `data` it needs no signed-in context, so it
-   * fires on the very first navigation — the point for a chunk that depends on a URL segment (#3243).
-   */
-  preload?: (params: Readonly<Record<string, string | undefined>>) => void;
   data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
 }
 
@@ -274,218 +134,73 @@ const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId, tab 
 };
 
 const PRELOAD_RULES: PreloadRule[] = [
-  { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home'] },
-  { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
-  { path: '/projects/new', chunks: [ProjectNew], namespaces: ['projects'] },
-  {
-    path: '/projects/:projectId/orders',
-    chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/orders'],
-    namespaces: PROJECT_TAB_NAMESPACES.orders,
-    data: (params, context, search) => {
-      const { projectId } = params;
-      preloadProjectEntry(params, context, search);
-      if (projectId) preloadProjectOrders(context.client, context.orgId, projectId, context.canViewWorkOrderPlan === true, context.viewer);
+    {
+        path: '/projects/:projectId/orders',
+        data: (params, context, search) => {
+            const { projectId } = params;
+            preloadProjectEntry(params, context, search);
+            if (projectId)
+                preloadProjectOrders(context.client, context.orgId, projectId, context.canViewWorkOrderPlan === true, context.viewer);
+        }
     },
-  },
-  ...['contract', 'billing', 'work-orders'].map((tab): PreloadRule => ({
-    path: `/projects/:projectId/${tab}`,
-    chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/contract'],
-    namespaces: PROJECT_TAB_NAMESPACES.contract,
-    data: (params, context, search) => {
-      const { projectId } = params;
-      const { client, orgId, canReadClaims, canViewBilling, viewer } = context;
-      preloadProjectEntry(params, context, search);
-      if (projectId && tab === 'contract') {
-        preloadContractProject(client, orgId, projectId, canViewBilling === true, viewer);
-      }
-      const id = search.get('open');
-      const type = search.get('openType');
-      if (!projectId || !id) return;
-      if (canReadClaims && (type === 'billingClaim' || type === 'workOrderClaim')) {
-        preloadClaimDrawer(client, orgId, projectId, id);
-      }
-      if (canViewBilling && type === 'workOrder') {
-        preloadOrderReconciliation(client, orgId, projectId, id, viewer);
-      }
-    },
-  })),
-  ...Object.entries(PROJECT_TAB_CHUNKS_BY_PATH)
-    .filter(([path]) => path !== '/projects/:projectId/orders' && path !== '/projects/:projectId/contract')
-    .map(([path, chunks]) => ({
-      path,
-      chunks,
-      namespaces: PROJECT_TAB_NAMESPACES[path.split('/').pop() ?? ''] ?? ['project', 'commonPages'],
-      data: preloadProjectEntry,
+    ...['contract', 'billing', 'work-orders'].map((tab): PreloadRule => ({
+        path: `/projects/:projectId/${tab}`,
+        data: (params, context, search) => {
+            const { projectId } = params;
+            const { client, orgId, canReadClaims, canViewBilling, viewer } = context;
+            preloadProjectEntry(params, context, search);
+            if (projectId && tab === 'contract') {
+                preloadContractProject(client, orgId, projectId, canViewBilling === true, viewer);
+            }
+            const id = search.get('open');
+            const type = search.get('openType');
+            if (!projectId || !id)
+                return;
+            if (canReadClaims && (type === 'billingClaim' || type === 'workOrderClaim')) {
+                preloadClaimDrawer(client, orgId, projectId, id);
+            }
+            if (canViewBilling && type === 'workOrder') {
+                preloadOrderReconciliation(client, orgId, projectId, id, viewer);
+            }
+        }
     })),
-  { path: '/projects/:projectId/overview', data: ({ projectId }, { client, orgId, overviewAccess }) => { if (projectId) preloadProjectOverview(client, orgId, projectId, overviewAccess); }, chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
-  { path: '/projects/:projectId/:tab', data: preloadProjectEntry, chunks: [ProjectDetail], namespaces: ['project', 'supplyRisk', 'workOrders', 'status', 'commonPages'] },
-  { path: '/projects/:projectId', data: ({ projectId }, { client, orgId, overviewAccess }) => { if (projectId) preloadProjectOverview(client, orgId, projectId, overviewAccess); }, chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
-  { path: '/sales', chunks: [SalesPipeline], namespaces: ['sales'] },
-  // /sales/:id redirects to /projects/:projectId — start that download now.
-  { path: '/sales/:opportunityId', chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
-
-  { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList'] },
-  { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
-  { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'] },
-  { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages'] },
-  { path: '/procurement/:procurementId', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages'] },
-  { path: '/purchase-types/settings', chunks: [PurchaseTypeSettingsPage], namespaces: ['purchaseTypes'] },
-  { path: '/equipment-plans', chunks: [EquipmentPlansPage], namespaces: ['equipmentPlans'] },
-  { path: '/equipment-plans/settings', chunks: [EquipmentPlanSettingsPage], namespaces: ['equipmentPlans'] },
-  { path: '/timesheets/review', chunks: [TimesheetReviewPage], namespaces: ['timesheets'] },
-  { path: '/timesheets', chunks: [TimesheetsPage], namespaces: ['timesheets'] },
-  // The triage queue renders one section per approval domain; all four are static imports.
-  { path: '/approvals', chunks: [ApprovalsPage], namespaces: ['procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages'] },
-  { path: '/companies', chunks: [CompaniesPage], namespaces: ['crm'] },
-  { path: '/master-data/:kind', chunks: [MasterDataPage], namespaces: ['administration'] },
-  { path: '/companies/:companyId', chunks: [CompanyDetailPage], namespaces: ['crm', 'supplyRisk', 'commonPages'] },
-  { path: '/contacts', chunks: [ContactsPage], namespaces: ['crm', 'commonPages'] },
-  { path: '/contacts/:contactId', chunks: [ContactDetailPage], namespaces: ['crm', 'commonPages'] },
-  { path: '/incidents', chunks: [IncidentsPage], namespaces: ['incidents'] },
-  { path: '/incidents/closing-time', chunks: [ClosingTimeReportPage], namespaces: ['incidents'] },
-  { path: '/incidents/:incidentId', chunks: [IncidentDetailPage], namespaces: ['incidents'] },
-  { path: '/my-tasks', chunks: [MyTasksPage], namespaces: ['tasks'] },
-  { path: '/calendar', chunks: [CalendarPage], namespaces: ['calendar'] },
-  { path: '/meetings', chunks: [MeetingsPage], namespaces: ['meetings'] },
-  { path: '/meetings/new', chunks: [MeetingCreatePage, { preload: preloadMinutesEditor }], namespaces: ['meetingCreate', 'meetings', 'commonPages'] },
-  { path: '/meetings/:meetingId', chunks: [MeetingDetailPage, { preload: preloadMinutesEditor }], namespaces: ['meetings', 'commonPages'] },
-  { path: '/expenses', chunks: [ExpenseClaimsPage], namespaces: ['expenseClaims'] },
-  { path: '/expenses/new', chunks: [ExpenseClaimNewPage], namespaces: ['expenseClaims', 'imprest'] },
-  { path: '/expenses/:claimId', chunks: [ExpenseClaimDetailPage], namespaces: ['imprest', 'procurement'] },
-  { path: '/material-requests/settings', chunks: [MaterialRequestSettingsPage], namespaces: ['materialRequests'] },
-  { path: '/material-requests/new', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'] },
-  { path: '/material-requests/:requestId/edit', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'] },
-  { path: '/material-requests/:requestId/delivery-note', chunks: [DeliveryNotePrintPage], namespaces: ['materialRequests', 'stock'] },
-  { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock'] },
-  { path: '/material-requests', chunks: [MaterialRequestsPage], namespaces: ['materialRequests'] },
-  { path: '/work-orders', chunks: [WorkOrdersPage], namespaces: ['workOrders', 'status'] },
-  { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => { if (id) preloadWorkOrder(client, orgId, id); }, chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals'] },
-  { path: '/safety-days/:dayId', chunks: [SafetyDayFormPage], namespaces: ['safety', 'status'] },
-  { path: '/safety', chunks: [SafetySummaryPage], namespaces: ['safety'] },
-  { path: '/imprest', chunks: [ImprestFloatsPage], namespaces: ['imprest'] },
-  { path: '/imprest/:floatId', chunks: [ImprestFloatDetailPage], namespaces: ['imprest'] },
-  { path: '/equipment', chunks: [EquipmentHomePage], namespaces: ['equipment'] },
-  { path: '/equipment/assets', chunks: [EquipmentAssetsPage], namespaces: ['equipment'] },
-  { path: '/equipment/expiring', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
-  { path: '/equipment/availability', chunks: [EquipmentAvailabilityPage], namespaces: ['equipment'] },
-  { path: '/equipment/assets/:assetId', chunks: [EquipmentAssetDetailPage], namespaces: ['equipment'] },
-  { path: '/site-reports', chunks: [SiteReportsPage], namespaces: ['siteReport'] },
-  { path: '/site-reports/crews', chunks: [CrewPunctualityPage], namespaces: ['siteReport'] },
-  { path: '/site-reports/:reportId', chunks: [SiteReportDetailPage], namespaces: ['siteReport', 'commonPages'] },
-  { path: '/quantity-changes', chunks: [QuantityChangesPage], namespaces: ['quantityChanges', 'status'] },
-  { path: '/quantity-changes/:requestId', chunks: [QuantityChangeDetailPage], namespaces: ['quantityChanges', 'status', 'commonPages'] },
-  { path: '/crews', chunks: [CrewsPage], namespaces: ['crews', 'crewTools'] },
-  { path: '/subcontract-certificates', chunks: [SubcontractCertificatesPage], namespaces: ['subcontractCertificates'] },
-  { path: '/subcontract-certificates/:certificateId', chunks: [SubcontractCertificateDetailPage], namespaces: ['subcontractCertificates'] },
-  { path: '/leave', chunks: [LeaveRequestsPage], namespaces: ['crews'] },
-  { path: '/equipment/people/:personId', chunks: [PersonDetailPage], namespaces: ['equipment', 'administration'] },
-  { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
-  { path: '/administration/all-settings', chunks: [AllSettingsPage] },
-  // #3243: the section's panel is its own chunk, so the URL starts BOTH downloads here rather than the
-  // panel's one render after the shell — a cold open fetches shell and panel together.
-  { path: '/administration/scheduled-reports', preload: () => { preloadAdministrationSection('scheduled-reports'); }, chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
-  { path: '/administration/:section', preload: ({ section }) => { preloadAdministrationSection(section); }, chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
-  { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
-  { path: '/finance', chunks: [FinanceHubPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
-  { path: '/finance/billing-board', chunks: [BillingBoardPage], namespaces: ['finance', 'financeHub', 'billingSteps'] },
-  { path: '/finance/billing-plan', chunks: [BillingPlanPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/finance/payables', chunks: [PayablesPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/finance/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/projects/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub'] },
-  { path: '/finance/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub'] },
-  { path: '/finance/opening-balances', chunks: [OpeningBalancesPage], namespaces: ['financeHub'] },
-  { path: '/finance/statements', chunks: [FinancialStatementsPage], namespaces: ['finance'] },
-  { path: '/journals', chunks: [JournalsPage], namespaces: ['journals'] },
-  { path: '/sales-invoices/:invoiceId', chunks: [SalesInvoicesPage], namespaces: ['finance', 'commonPages'] },
-  { path: '/sales-invoices', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
-  { path: '/incoming-payments/:receiptId', chunks: [IncomingPaymentsPage], namespaces: ['finance'] },
-  { path: '/incoming-payments', chunks: [PayablesPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/revenue-by-project', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/erp-purchases', chunks: [ErpPurchasesPage], namespaces: ['finance'] },
-  { path: '/financial-statements', chunks: [FinancialStatementsPage], namespaces: ['finance'] },
-  { path: '/integrations', chunks: [IntegrationsPage], namespaces: ['administration'] },
-  // A view is user-composed from arbitrary panels: there is no fixed catalogue set to preload, and
-  // each panel's own hook/deep key fetches its catalogue on mount.
-  { path: '/views', chunks: [MyViewsPage] },
-  { path: '/views/new', chunks: [ViewBuilderPage], namespaces: ['viewBuilder'] },
-  { path: '/views/:viewId/edit', chunks: [ViewBuilderPage], namespaces: ['viewBuilder'] },
-  { path: '/views/:viewId', chunks: [UserViewRenderer] },
-  { path: '/settings/profile', chunks: [ProfileSettingsPage], namespaces: ['profilePreferences'] },
-  { path: '/stock/setup', chunks: [StockSetupPage], namespaces: ['stock'] },
-  { path: '/stock/documents/:documentId/edit', chunks: [StockCountPage], namespaces: ['stock'] },
-  { path: '/stock/documents/:documentId', chunks: [StockDocumentDetailPage], namespaces: ['stock'] },
-  { path: '/stock/documents', chunks: [StockDocumentsPage], namespaces: ['stock'] },
-  { path: '/stock/ledger', chunks: [StockLedgerPage], namespaces: ['stock'] },
-  { path: '/stock/reorder', chunks: [StockReorderPage], namespaces: ['stock'] },
-  { path: '/stock/transfers/new', chunks: [StockTransferSendPage], namespaces: ['stock'] },
-  { path: '/stock/transfers/:transferId/print', chunks: [StockTransferPrintPage], namespaces: ['stock'] },
-  { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'] },
-  { path: '/stock/transfers/:transferId', chunks: [StockTransferDetailPage], namespaces: ['stock'] },
-  { path: '/stock/transfers', chunks: [StockTransfersPage], namespaces: ['stock'] },
-  { path: '/stock/work-order-transfer/:transferId', chunks: [StockWorkOrderTransferDetailPage], namespaces: ['stock', 'workOrders'] },
-  { path: '/stock/work-order-transfer', chunks: [StockWorkOrderTransferPage], namespaces: ['stock'] },
-  { path: '/stock/usage-standards', chunks: [UsageStandardsPage], namespaces: ['stock', 'usageStandards'] },
-  { path: '/stock/at-risk', chunks: [StockAtRiskPage], namespaces: ['stock'] },
-  { path: '/stock/opening', chunks: [StockOpeningHistoryPage], namespaces: ['stock', 'import'] },
-  { path: '/stock/new/:kind', chunks: [StockMovementFormPage], namespaces: ['stock'] },
-  { path: '/stock', chunks: [StockOnHandPage], namespaces: ['stock'] },
-  { path: '*', chunks: [NotFoundPage] },
+    ...Object.keys(PROJECT_TAB_CHUNKS)
+      .map((area) => `/projects/:projectId/${area}`)
+      .filter((path) => path !== '/projects/:projectId/orders' && path !== '/projects/:projectId/contract')
+      .map((path) => ({ path, data: preloadProjectEntry })),
+    { path: '/projects/:projectId/overview', data: ({ projectId }, { client, orgId, overviewAccess }) => {
+            if (projectId)
+                preloadProjectOverview(client, orgId, projectId, overviewAccess);
+        } },
+    { path: '/projects/:projectId/:tab', data: preloadProjectEntry },
+    { path: '/projects/:projectId', data: ({ projectId }, { client, orgId, overviewAccess }) => {
+            if (projectId)
+                preloadProjectOverview(client, orgId, projectId, overviewAccess);
+        } },
+    { path: '/work-orders/:id/:area', data: ({ id }, { orgId, client }) => {
+            if (id)
+                preloadWorkOrder(client, orgId, id);
+        } },
+    { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => {
+            if (id)
+                preloadWorkOrder(client, orgId, id);
+        } },
+    { path: '/tasks/:id', data: ({ id }, { orgId, client }) => {
+            if (id)
+                preloadTask(client, orgId, id);
+        } }
 ];
 
-/** Same semantics the router applies: `:param` matches one segment, `*` matches
- * the rest, literals compare exactly; the pattern must consume the whole path. */
-function routePatternMatches(pattern: string, pathname: string): boolean {
-  const patternParts = pattern.split('/').filter(Boolean);
-  const pathParts = pathname.split('/').filter(Boolean);
-  let index = 0;
-  for (; index < patternParts.length; index++) {
-    if (patternParts[index] === '*') return true;
-    const segment = pathParts[index];
-    if (segment === undefined) return false;
-    if (patternParts[index].startsWith(':')) continue;
-    if (patternParts[index] !== segment) return false;
-  }
-  return index === pathParts.length;
-}
-
-/** The chunks `preloadForPath` will fire for this pathname (unit-test seam). */
-// eslint-disable-next-line react-refresh/only-export-components -- preload rules are shared with the rail (onPreloadHref) and route-entry tests
-export function preloadsForPath(pathname: string): PreloadableRouteChunk[] {
-  return preloadRuleForPath(pathname)?.chunks ?? [];
-}
-
-function normalizePath(pathname: string): string {
-  return pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
-}
-
-function preloadRuleForPath(pathname: string): PreloadRule | undefined {
-  return PRELOAD_RULES.find((rule) => routePatternMatches(rule.path, normalizePath(pathname)));
-}
-
-/**
- * The translation namespaces this destination's first paint renders (#2097). i18next boots with
- * `common` only, so these are what keep a route from painting English source strings while its
- * catalogue is still in flight.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- same preload rules, consumed by the route-entry effect and tests
-export function namespacesForPath(pathname: string): readonly string[] {
-  return preloadRuleForPath(pathname)?.namespaces ?? [];
-}
-
-/** Start the destination's code, translation namespaces and available data together. */
-// eslint-disable-next-line react-refresh/only-export-components -- same preload rules, consumed by the rail prop and the route-entry effect
+/** Start code immediately; identity-scoped data is available only inside the authenticated shell. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared navigation entry point
 export function preloadForPath(pathname: string, context?: RouteDataContext): void {
-  const rule = preloadRuleForPath(pathname);
-  if (!rule) return;
-  if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
-  for (const chunk of rule.chunks) void chunk.preload();
-  const match = matchPath(rule.path, normalizePath(pathname));
-  if (match && rule.preload) rule.preload(match.params);
-  if (match && context && rule.data) {
+  preloadRouteCode(pathname);
+  const codeRule = preloadRuleForPath(pathname);
+  const rule = PRELOAD_RULES.find((candidate) => candidate.path === codeRule?.path);
+  if (context && rule?.data) {
+    const match = matchPath(rule.path, normalizePath(pathname));
     const [, search] = pathname.split('#', 1)[0].split('?', 2);
-    rule.data(match.params, context, new URLSearchParams(search));
+    if (match) rule.data(match.params, context, new URLSearchParams(search));
   }
 }
 
@@ -567,6 +282,12 @@ const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   return <>{children}</>;
 };
 
+/** #3275: the old Administration clearance record address keeps its person id when it redirects to HR. */
+const ClearancePersonRedirect: React.FC = () => {
+  const { personId } = useParams();
+  return <Navigate to={personId ? `/clearance/${personId}` : '/clearance'} replace />;
+};
+
 export const FinanceLegacyRedirect: React.FC<{ to: string; paymentsView?: boolean }> = ({ to, paymentsView = false }) => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -629,18 +350,23 @@ export const appRouteConfig: RouteObject[] = [
   // #1504 S5 (FR-ODC-111): the Odoo directories, read from PMO's mirror. Reached from the Odoo card.
   { path: '/master-data/:kind', element: <MasterDataPage /> },
   // CW-4b: /companies/:id — the routable Company record page (retires the drawer-as-record).
+  { path: '/companies/:companyId/:tab', element: gated('crm', <CompanyDetailPage />) },
   { path: '/companies/:companyId', element: gated('crm', <CompanyDetailPage />) },
   { path: '/contacts', element: gated('crm', <ContactsPage />) },
   // CW-4b: /contacts/:id — the routable Contact record page (retires the drawer-as-record).
+  { path: '/contacts/:contactId/:tab', element: gated('crm', <ContactDetailPage />) },
   { path: '/contacts/:contactId', element: gated('crm', <ContactDetailPage />) },
   // Incidents is hidden behind the interim `incidents` UI feature flag (UI-hide-first):
   //   FeatureRoute renders the page when enabled, else redirects deep-links to home instead of
   //   404. CW-4a: /incidents/:id is the routable detail page when the module is on.
   { path: '/incidents', element: <FeatureRoute feature="incidents" element={<IncidentsPage />} /> },
   { path: '/incidents/closing-time', element: <FeatureRoute feature="incidents" element={<ClosingTimeReportPage />} /> },
+  { path: '/incidents/:incidentId/:tab', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   { path: '/incidents/:incidentId', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   // B-1 (AC-W2-IXD-001/002): My Tasks — IC-scoped own-assigned cross-project task list.
   { path: '/my-tasks', element: <MyTasksPage /> },
+  // #3281: Task record page — RLS enforces read scope; absent or unreadable id renders not-found.
+  { path: '/tasks/:id', element: <TaskDetailPage /> },
   // #1982: Calendar — tasks by due date + milestones by target date across projects (RLS-scoped reads, every role).
   { path: '/calendar', element: <CalendarPage /> },
   // #526: Meetings — minuted meetings with attendees, action items and view-only shares.
@@ -648,6 +374,7 @@ export const appRouteConfig: RouteObject[] = [
   //   exist for every role; the detail renders a calm not-found for an unshared meeting.
   { path: '/meetings', element: <MeetingsPage /> },
   { path: '/meetings/new', element: <MeetingCreatePage /> },
+  { path: '/meetings/:meetingId/:tab', element: <MeetingDetailPage /> },
   { path: '/meetings/:meetingId', element: <MeetingDetailPage /> },
   // #775: expense claims and cash advances.
   { path: '/expenses', element: <ExpenseClaimsPage /> },
@@ -663,6 +390,7 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/material-requests/:requestId/delivery-note', element: <DeliveryNotePrintPage /> },
   { path: '/material-requests/:requestId', element: <MaterialRequestDetailPage /> },
   { path: '/work-orders', element: <WorkOrdersPage /> },
+  { path: '/work-orders/:id/:area', element: <WorkOrderDetailPage /> },
   { path: '/work-orders/:id', element: <WorkOrderDetailPage /> },
   // #2596: daily safety records per work order and day, and the monthly safety summary.
   { path: '/safety-days/:dayId', element: <SafetyDayFormPage /> },
@@ -672,7 +400,9 @@ export const appRouteConfig: RouteObject[] = [
   // #1519: equipment usage grid, asset reference and per-asset costing.
   { path: '/equipment', element: <EquipmentHomePage /> },
   { path: '/equipment/assets', element: <EquipmentAssetsPage /> },
-  { path: '/equipment/expiring', element: <ExpiringDocumentsPage /> },
+  // #3275: expiring documents moved under HR; the old Equipment address keeps working.
+  { path: '/expiring-documents', element: <ExpiringDocumentsPage /> },
+  { path: '/equipment/expiring', element: <Navigate to="/expiring-documents" replace /> },
   { path: '/equipment/availability', element: <EquipmentAvailabilityPage /> },
   { path: '/equipment/assets/:assetId', element: <EquipmentAssetDetailPage /> },
   // #1522: daily site reports per work order and the QS validation queue.
@@ -681,8 +411,12 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/site-reports/:reportId', element: <SiteReportDetailPage /> },
   { path: '/quantity-changes', element: <QuantityChangesPage /> },
   { path: '/quantity-changes/:requestId', element: <QuantityChangeDetailPage /> },
+  // #3275: the HR group — the people register, crews and clearance.
+  { path: '/people', element: <PeoplePage /> },
   // #2528: crews, the roster per work order and the daily attendance tick.
   { path: '/crews', element: <CrewsPage /> },
+  { path: '/clearance', element: <ClearancePage /> },
+  { path: '/clearance/:personId', element: <PersonClearancePage /> },
   // #2708: leave and sick requests; the rail entry appears only where the organisation switched them on.
   { path: '/leave', element: <LeaveRequestsPage /> },
   // #2584: subcontractor progress certificates and the subcontractor rate card (gated by the procurement plan switch).
@@ -693,8 +427,9 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/administration', element: <AdministrationEntryRedirect /> },
   { path: '/administration/users', element: <AdministrationPage /> },
   { path: '/administration/people', element: <AdministrationPage /> },
-  { path: '/administration/clearance', element: <AdministrationPage /> },
-  { path: '/administration/clearance/:personId', element: <PersonClearancePage /> },
+  // #3275: Clearance lives under HR now; the Administration address keeps working.
+  { path: '/administration/clearance', element: <Navigate to="/clearance" replace /> },
+  { path: '/administration/clearance/:personId', element: <ClearancePersonRedirect /> },
   { path: '/administration/all-settings', element: <AllSettingsPage /> },
   { path: '/administration/integrations', element: <AdministrationPage /> },
   { path: '/administration/accounting', element: <AdministrationPage /> },
@@ -745,6 +480,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/settings/profile', element: <ProfileSettingsPage /> },
   // Stock (#1512). Every segment is static or under /documents, so none can shadow another.
   { path: '/stock', element: gated('stock', <StockOnHandPage />) },
+  // #3275: the material master list, Stock's item list (setup keeps units and locations only).
+  { path: '/stock/materials', element: gated('stock', <MaterialsPage />) },
   { path: '/stock/setup', element: gated('stock', <StockSetupPage />) },
   { path: '/stock/documents', element: gated('stock', <StockDocumentsPage />) },
   { path: '/stock/documents/:documentId', element: gated('stock', <StockDocumentDetailPage />) },
@@ -767,7 +504,9 @@ export const appRouteConfig: RouteObject[] = [
 
 // memo: ShellChrome re-renders on every record-cache settle; the routes only depend on the location.
 export const AppRoutes: React.FC = React.memo(function AppRoutes() {
-  return <Suspense fallback={<LoadingFallback />}>{useRoutes(appRouteConfig)}</Suspense>;
+  const location = useLocation();
+  const routes = useRoutes(appRouteConfig);
+  return <Suspense fallback={<LoadingFallback />}><RouteCatalogues namespaces={namespacesForPath(location.pathname)}>{routes}</RouteCatalogues></Suspense>;
 });
 
 // ── Shell chrome (inside the workspace provider + AgentRuntimeProvider) ───────
@@ -998,12 +737,33 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     // deal is absent from both the open-pipeline cache and the active-projects cache, so it must be
     // unioned in here or its crumb resolves to "Projects > Not found".
     const recordLabel = recordLabelForPath(pathname, cachedLists);
-    const orderId = /^\/work-orders\/([^/]+)$/.exec(pathname)?.[1];
+    const orderId = /^\/work-orders\/([^/]+)(?:\/[^/]+)?$/.exec(pathname)?.[1];
     const safetyDay = /^\/safety-days\/([^/]+)$/.test(pathname) ? cachedLists.safetyDays?.[0] : undefined;
+    const taskId = /^\/tasks\/([^/]+)$/.exec(pathname)?.[1];
+    const taskRecord = taskId ? cachedLists.tasks?.find((item) => item.id === taskId) : undefined;
     const order = orderId
       ? cachedLists.workOrders?.find((item) => item.id === orderId)
-      : safetyDay ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id) : undefined;
-    const parentProject = order?.project_id ? cachedLists.projects?.find((item) => item.id === order.project_id) : undefined;
+      : safetyDay
+        ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id)
+        : taskRecord?.work_order_id
+          ? cachedLists.workOrders?.find((item) => item.id === taskRecord.work_order_id)
+          : undefined;
+    const resolvedProjectId = order?.project_id ?? taskRecord?.project_id ?? undefined;
+    const parentProject = resolvedProjectId
+      ? cachedLists.projects?.find((item) => item.id === resolvedProjectId)
+      : undefined;
+    const taskMeeting = taskRecord?.meeting_id
+      ? cachedLists.meetings?.find((item) => item.id === taskRecord.meeting_id)
+      : undefined;
+    const taskTrail: TaskTrailContext | undefined = taskRecord
+      ? {
+          projectId: taskRecord.project_id ?? null,
+          workOrderId: taskRecord.work_order_id ?? null,
+          workOrder: order ? { id: order.id, label: order.wo_number ?? order.title } : undefined,
+          meetingId: taskRecord.meeting_id ?? null,
+          meeting: taskMeeting ? { id: taskMeeting.id, title: taskMeeting.title } : undefined,
+        }
+      : undefined;
     const parts = breadcrumbForPath(
       pathname,
       recordLabel,
@@ -1016,6 +776,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       location.search,
       parentProject ? { id: parentProject.id, name: projectDisplayName(parentProject) } : undefined,
       safetyDay ? { id: safetyDay.work_order_id, label: order?.wo_number ?? order?.title } : undefined,
+      taskTrail,
     );
     const contractualName = recordContractualNameForPath(pathname, cachedLists);
     const stageGroup = recordStatusGroupForPath(pathname, { projects, opportunities });
@@ -1226,7 +987,7 @@ export const createAppRouter = (): DataRouter => createBrowserRouter([
   },
 ]);
 
-// ── Root (eager — auth layer is never lazy-split) ─────────────────────────
+// ── Routed application (auth provider lives in the eager Startup boundary) ─────────────────────────
 export interface AppProps {
   /**
    * The router instance, created once by the entry point outside React. Tests that mount the root
@@ -1235,25 +996,21 @@ export interface AppProps {
   router?: DataRouter;
 }
 
-const App: React.FC<AppProps> = ({ router: injectedRouter }) => {
+export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
+  const { currentUser } = useAuth();
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
   return (
     <>
       {/* Non-prod backend ribbon (renders null in prod) — see VITE_APP_ENV in docs/environments.md. */}
       <EnvBadge />
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          {/* Locale resolution + i18next. Below AuthProvider because it needs the profile; above
-              the router because every string-rendering subtree sits under it (FR-L10N-003). */}
-          <I18nProvider>
-            <AppRouterContext.Provider value={router}>
-              <RouterProvider router={router} />
-            </AppRouterContext.Provider>
-          </I18nProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <Suspense fallback={<LoadingFallback />}>
+        <RouteCatalogues namespaces={currentUser ? [DEFAULT_NS, 'home'] : [DEFAULT_NS]}>
+          <AppRouterContext.Provider value={router}>
+            <RouterProvider router={router} />
+          </AppRouterContext.Provider>
+        </RouteCatalogues>
+      </Suspense>
     </>
   );
 };
 
-export default App;

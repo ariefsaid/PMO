@@ -8,8 +8,40 @@
     "scrollRight": "Scroll tabs right"
   },
   "table": {
-    "scrollLeft": "Scroll table left",
-    "scrollRight": "Scroll table right"
+    "columns": "Columns",
+    "resetColumns": "Reset columns",
+    "group": "Group",
+    "export": "Export",
+    "exportImport": "Export & import",
+    "options": "Options",
+    "summary": "Summary",
+    "grid": {
+      "sortAscending": "Sort ascending",
+      "sortDescending": "Sort descending",
+      "pinColumnStart": "Pin to left",
+      "pinColumnEnd": "Pin to right",
+      "moveColumnStart": "Move to left",
+      "moveColumnEnd": "Move to right",
+      "columnsMenu": "Columns",
+      "unpinColumn": "Unpin {{column}} column",
+      "toggleColumns": "Show or hide columns",
+      "selectRow": "Select row",
+      "selectAll": "Select all",
+      "expandRow": "Expand group",
+      "collapseRow": "Collapse group",
+      "loading": "Loading…",
+      "empty": "Nothing here yet",
+      "allRowsLoaded": "All records loaded",
+      "rowActions": "Row actions",
+      "resizeColumn": "Resize {{column}} column"
+    }
+  },
+  "listPage": {
+    "groupBy": "Group by",
+    "noGrouping": "No grouping",
+    "searchPlaceholder": "Search…",
+    "searchAria": "Search this list",
+    "groupNone": "No group"
   },
   "pageSave": {
     "save": "Save",
@@ -17,5 +49,12 @@
   },
   "errorBoundary": {
     "more": "More recovery options"
+  },
+  "recordShell": {
+    "trail": "Record trail",
+    "back": "Back",
+    "overview": "Overview",
+    "openFullPage": "Open full page",
+    "updated": "Updated {{when}}"
   }
 }

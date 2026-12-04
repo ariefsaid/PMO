@@ -33,8 +33,6 @@ test('JOB-PC12 the issuer captures a Draft and attaches the client document', as
   await form.getByLabel('Client reference').fill(`${run}/WO/001`);
   await form.getByLabel(/^Title/).fill(`${run} site works`);
   await form.getByTestId('wo-order-value').fill('150000000');
-  await form.getByTestId('wo-tax-treatment').selectOption('exclusive');
-  await form.getByTestId('wo-tax-amount').fill('0');
   await form.getByRole('button', { name: 'Create draft' }).click();
   await expect(page).toHaveURL(/\/work-orders\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await expect(page.getByText(`Client PO ${run}/WO/001`)).toBeVisible({ timeout: 20_000 });
@@ -167,8 +165,6 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
     .getByLabel(/^Title/)
     .fill(`${run} withdrawn scope`);
   await page.getByRole('dialog').getByTestId('wo-order-value').fill('1000000');
-  await page.getByRole('dialog').getByTestId('wo-tax-treatment').selectOption('exclusive');
-  await page.getByRole('dialog').getByTestId('wo-tax-amount').fill('0');
   await page.getByRole('dialog').getByRole('button', { name: 'Create draft' }).click();
   await expect(page).toHaveURL(/\/work-orders\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await page.getByRole('button', { name: 'More actions' }).click();
@@ -183,7 +179,5 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
     'Cancelled because: The client withdrew this scope before award',
     { timeout: 20_000 },
   );
-  await expect(
-    page.getByRole('main').getByText(`${run} withdrawn scope`, { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByTestId('record-header').getByText(`${run} withdrawn scope`, { exact: true })).toBeVisible();
 });

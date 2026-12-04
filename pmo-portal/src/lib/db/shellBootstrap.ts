@@ -21,7 +21,7 @@ import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY } from '@/src/hooks/useHide
  */
 export interface ShellBootstrap {
   profile: { id: string; org_id: string | null } & Record<string, unknown> | null;
-  org?: { default_locale: string | null; default_number_locale: string | null; default_timezone: string | null; default_currency?: string | null; lifecycle_state?: string; leave_requests_enabled?: boolean; leave_approver_role?: string | null; module_people_crews?: boolean } | null;
+  org?: { default_locale: string | null; default_number_locale: string | null; default_timezone: string | null; default_currency?: string | null; lifecycle_state?: string; leave_requests_enabled?: boolean; leave_approver_role?: string | null; module_people_crews?: boolean; module_site_day?: boolean; clearance_checklist_enabled?: boolean } | null;
   safety_records_enabled?: boolean;
   may_order_purchases?: boolean;
   ownership?: Pick<ExternalDomainOwnershipDbRow, 'id' | 'org_id' | 'external_tier' | 'domain'>[];

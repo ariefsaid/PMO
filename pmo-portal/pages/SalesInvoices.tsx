@@ -15,6 +15,10 @@ import {
   ListPage,
   ListState,
   DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type SortState,
   Button,
   Icon,
   useToast,
@@ -51,7 +55,8 @@ import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnersh
 import { useOdooRevenueCommandsForInvoices } from '@/src/hooks/useOdooRevenue';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
 
-import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
+import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 type InvoiceGroupMode = 'none' | 'client' | 'project';
 
@@ -389,7 +394,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   }, [all, canApproveDraft, currentUser?.id, search, organizationToday, projectOptionsById, searchParams, statusFilter]);
 
   // FIN-S1: "Overdue only" is also the oldest-overdue-first view, so it needs no separate sort control.
-  const sortedInvoices = useMemo(() => {
+  const sortedInvoicesBase = useMemo(() => {
     if (searchParams.get('overdue') !== 'true') return filtered;
     return filtered
       .map((invoice, index) => ({
@@ -407,13 +412,13 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const sharedTaxBasis = useMemo(() => {
     if (!embedded) return null;
     const counts = new Map<string, number>();
-    for (const inv of sortedInvoices) {
+    for (const inv of sortedInvoicesBase) {
       if (inv.amount == null || !isTaxTreatment(inv.tax_treatment)) continue;
       counts.set(inv.tax_treatment, (counts.get(inv.tax_treatment) ?? 0) + 1);
     }
     const [majority] = [...counts.entries()].sort((left, right) => right[1] - left[1]);
     return majority && isTaxTreatment(majority[0]) ? majority[0] : null;
-  }, [embedded, sortedInvoices]);
+  }, [embedded, sortedInvoicesBase]);
 
   // ONE memo unit (#2102): a toast, a menu open or an unrelated re-render must not rebuild the
   // columns; every input that changes what a cell paints is a dependency. Above the early
@@ -422,6 +427,42 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     () => salesInvoiceColumns({ t, all, embedded, native, actionsPending: mode === undefined, location, orgCurrency, sharedTaxBasis, projectOptionsById, projectsById, profilesById, invoiceStatus }),
     [t, all, embedded, native, mode, location, orgCurrency, sharedTaxBasis, projectOptionsById, projectsById, profilesById, invoiceStatus],
   );
+  const columnVisibility = useColumnVisibility('sales-invoices-list', displayColumns, currentUser?.id);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const sortedInvoices = useMemo(
+    () => (sort ? sortTableRows(sortedInvoicesBase, displayColumns, sort) : sortedInvoicesBase),
+    [sortedInvoicesBase, displayColumns, sort],
+  );
+
+  const invoiceFilterDefs = useMemo<ListFilterDef[]>(() => {
+    const customerMap = new Map<string, string>();
+    for (const opt of customerOptionsQuery.data ?? []) customerMap.set(opt.value, opt.label);
+    for (const inv of all) {
+      if (inv.customer_id && inv.customer_name && !customerMap.has(inv.customer_id)) {
+        customerMap.set(inv.customer_id, inv.customer_name);
+      }
+    }
+    const customerOpts = [...customerMap.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const projectOpts = (projectOptions ?? []).map((o) => ({ value: o.value, label: o.label }));
+    return [
+      { key: 'customer', label: t('financeCopy.customer', 'Customer'), kind: 'select', options: customerOpts },
+      { key: 'project', label: t('financeCopy.project', 'Project'), kind: 'select', options: projectOpts },
+      {
+        key: 'overdue',
+        label: t('uxs05.overdueOnly', 'Overdue only'),
+        kind: 'select',
+        options: [{ value: 'true', label: t('uxs05.overdueOnly', 'Overdue only') }],
+      },
+      {
+        key: 'attribution',
+        label: t('finance:invoiceProject.attribution', 'Project attribution'),
+        kind: 'select',
+        options: [{ value: 'unassigned', label: t('invoiceProject.unassignedFilter', 'Unassigned invoices') }],
+      },
+    ];
+  }, [all, customerOptionsQuery.data, projectOptions, t]);
 
   // #2197 A3: the rows gate on the invoice read alone; the revenue mode only holds the action cells (`actionsPending`).
   const state: 'loading' | 'empty' | 'error' | undefined = isPending
@@ -478,6 +519,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const rowMenu = mode === undefined
     ? () => [{ label: t('ui.listState.loading', 'Loading…'), onClick: () => undefined, disabled: true }]
     : builtRowMenu;
+  const toolbarPending = state === 'loading' || mode === undefined;
 
   const panelPayments = panelInvoice
     ? paymentRows.filter((payment) => (!payment.pmo_native && payment.sales_invoice_id === panelInvoice.id)
@@ -505,9 +547,29 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     });
   };
 
-  const filtersNode = state !== 'loading' && (
+  const filtersNode = (
+          <div className="flex min-w-0 flex-wrap items-center gap-2" aria-busy={toolbarPending ? 'true' : undefined}>
+          <ListFilterChips
+            defs={invoiceFilterDefs}
+            values={{
+              customer: requestedCustomerId ?? '',
+              project: contextualProjectId ?? '',
+              overdue: searchParams.get('overdue') === 'true' ? 'true' : '',
+              attribution: searchParams.get('attribution') === 'unassigned' ? 'unassigned' : '',
+            }}
+            onChange={(next) => setSearchParams((current) => {
+              const updated = new URLSearchParams(current);
+              for (const key of ['customer', 'project', 'overdue', 'attribution'] as const) {
+                if (next[key]) updated.set(key, next[key]);
+                else updated.delete(key);
+              }
+              return updated;
+            }, { replace: true })}
+            testId="sales-invoices-filters"
+          />
           <SalesInvoicesFilters
             embedded={embedded}
+            hideSearchStatus
             isDesktop={isDesktop}
             statusFilters={statusFilters}
             statusPending={mode === undefined}
@@ -534,19 +596,19 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
             groupMode={groupMode}
             onGroupChange={(value) => setQueryValue('group', value === 'none' ? '' : value)}
           />
+          </div>
         );
-  const exportNode = state !== 'loading' && !(searchParams.get('overdue') === 'true' && !organizationToday) && (
-          embedded && localSelectedKeys.size > 0
-            ? <BulkBar count={localSelectedKeys.size} onClear={() => handleSelectionChange(new Set())}>
-              <ExportButton
-                rows={all.filter((invoice) => localSelectedKeys.has(invoice.id))}
-                columns={exportColumns}
-                entity="Sales Invoices"
-                label={t('finance:bulk.exportSelected', 'Export selected')}
-              />
-            </BulkBar>
-            : <ExportButton rows={sortedInvoices} columns={exportColumns} entity="Sales Invoices" />
-        );
+  const canExport = state !== 'loading' && !(searchParams.get('overdue') === 'true' && !organizationToday);
+  const bulkExportNode = embedded && localSelectedKeys.size > 0 ? (
+    <BulkBar count={localSelectedKeys.size} onClear={() => handleSelectionChange(new Set())}>
+      <ExportButton
+        rows={all.filter((invoice) => localSelectedKeys.has(invoice.id))}
+        columns={exportColumns}
+        entity="Sales Invoices"
+        label={t('finance:bulk.exportSelected', 'Export selected')}
+      />
+    </BulkBar>
+  ) : undefined;
 
   return (
     <ListPage
@@ -561,9 +623,48 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           {t('financeCopy.newInvoice', "New Invoice")}</Button>
       ) : undefined}
       hideHeader={embedded}
-      filters={filtersNode}
-      exportAction={exportNode}
-      desktopToolbarClassName={embedded ? '!mb-0 min-w-0 !flex-nowrap overflow-x-auto !rounded-none !border-x-0 !border-t-0 border-b !bg-transparent !px-0 py-2' : undefined}
+      searchConfig={{
+        value: search,
+        onChange: (value) => updateListParam('q', value),
+        placeholder: t('financeCopy.searchInvoices', 'Search invoices…'),
+        ariaLabel: t('financeCopy.searchSalesInvoices', 'Search sales invoices'),
+        searchSurface: 'sales-invoices-list',
+        module: 'salesInvoices',
+        resultCount: filtered.length,
+        pending: toolbarPending,
+      }}
+      viewsConfig={{
+        options: statusFilters.map((value) => ({ value, label: salesInvoiceStatusLabel(value, t) })),
+        value: statusFilter,
+        onChange: (value) => {
+          updateListParam('status', value);
+          trackFilterApplied('status', statusFilters.length, 'salesInvoices');
+        },
+        ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
+        semantics: 'tabs',
+        pending: toolbarPending,
+        pendingTestId: mode === undefined ? 'status-filters-pending' : undefined,
+        horizontal: true,
+      }}
+      filterBuilder={filtersNode}
+      filterBuilderPending={toolbarPending}
+      groupConfig={{
+        label: t('finance:receivables.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('finance:receivables.groupNone', 'None') },
+          { value: 'client', label: t('finance:receivables.groupClient', 'Client') },
+          { value: 'project', label: t('finance:receivables.groupProject', 'Project') },
+        ],
+        value: groupMode,
+        onChange: (value) => setQueryValue('group', value === 'none' ? '' : value),
+        pending: toolbarPending,
+      }}
+      columnsConfig={{ ...columnVisibility.columnsConfig, pending: toolbarPending }}
+      showing={{ shown: sortedInvoices.length, total: all.length }}
+      bulkBar={bulkExportNode}
+      exportImport={canExport ? {
+        content: <ExportButton rows={sortedInvoices} columns={exportColumns} entity="Sales Invoices" />,
+      } : undefined}
     >
       {/* Body */}
       {contextError && (
@@ -630,6 +731,9 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         <DataTable<SalesInvoiceRow>
           rows={sortedInvoices}
           columns={displayColumns}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          sort={sort}
+          onSort={(key) => setSort((current) => cycleSort(current, key))}
           rowKey={(inv) => inv.id}
           rowMenu={rowMenu}
           onActivate={embedded ? openInvoicePanel : undefined}

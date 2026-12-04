@@ -1,22 +1,17 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
-import { projectDisplayName, sortProjectOptions } from '@/src/lib/projectDisplayName';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ListPage,
-  SearchMini,
-  Combobox,
   ListState,
   DataTable,
   ConfirmDialog,
   useToast,
   Button,
   Icon,
-  StatusPill,
-  Switch,
-  type Column,
   type RowMenuItem,
 } from '@/src/components/ui';
+import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -24,12 +19,18 @@ import { useMeetingsPages, useMeetingMutations } from '@/src/hooks/useMeetings';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { trackFilterApplied } from '@/src/lib/analytics';
+import { sortProjectOptions, projectDisplayName } from '@/src/lib/projectDisplayName';
+import { ExportButton } from '@/src/components/export';
 import { useListReturn } from '@/src/hooks/useListReturn';
-import { formatClockTime, formatDay } from '@/src/lib/format';
 import type { MeetingListItem } from '@/src/lib/db/meetings';
+import { ListFilterChips } from './lists/ListFilterChips';
+import { meetingColumns, meetingFilterDefs, meetingGroupOf, meetingGroupOptions, meetingViewOptions } from './meetings/list/meetingListConfig';
 
 /**
- * Meetings — the reverse-chronological list (#526, FR-MTG-028..030).
+ * Meetings — the reverse-chronological list (#526, FR-MTG-028..030) on the assembled list block
+ * (#3278, #3284 phase B): the block draws the header, the search, the view pills, the chips, the Group
+ * control, the Columns chooser and the Export & import menu; this module keeps the page's own reads, row
+ * actions and states.
  *
  * Reads are RLS-scoped (attendance ∪ author ∪ grant ∪ Admin — FR-MTG-031): this list shows only
  * the meetings the caller may read, so an empty list is a normal state for a member who attends
@@ -57,6 +58,8 @@ const Meetings: React.FC = () => {
     search: search.trim() || undefined,
     includeArchived: showArchived,
   });
+  // While a filter narrows the list, the denominator stays the UNFILTERED total: the reader sees
+  // "0 of 12", not "0 of …", so a zero-match narrow reads as narrowing, not as an empty world.
   const unfiltered = useMeetingsPages({ includeArchived: showArchived });
   const rows = useMemo(() => data?.pages.flatMap((page) => page.rows) ?? [], [data]);
   // A search whose full-text leg failed loaded only the substring matches: an exact count would
@@ -75,53 +78,18 @@ const Meetings: React.FC = () => {
   const { archive, restore, remove } = useMeetingMutations();
   const [archiveTarget, setArchiveTarget] = useState<MeetingListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MeetingListItem | null>(null);
+  const [groupMode, setGroupMode] = useState('none');
 
   const canCreate = may('create', 'meeting');
-
 
   const projectOptions = useMemo(
     () => sortProjectOptions(projects ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })),
     [projects],
   );
-  // Spec decision 6: a `?project=` naming no project this user can see stays the ACTIVE choice —
-  // the control agrees with the URL and the zero-match state offers Clear filters — rather than
-  // the select silently showing "All projects". Filter-only: the create form never offers it.
-  const projectFilterOptions = useMemo(() => {
-    const options = [...projectOptions];
-    if (projectFilter && projectFilter !== 'All' && !options.some((o) => o.value === projectFilter)) {
-      options.push({
-        value: projectFilter,
-        // Until the projects have loaded the choice may yet resolve, so it is not called unavailable.
-        label: projects ? t('meetings.filters.unavailableProject', 'Unavailable project') : '…',
-      });
-    }
-    return options;
-  }, [projectFilter, projectOptions, projects, t]);
-
-  const allProjectsOption = useMemo(
-    () => ({ value: '', label: t('meetings.filters.allProjects', 'All projects') }),
-    [t],
+  const filterDefs = useMemo(
+    () => meetingFilterDefs(t, projectOptions, projectFilter, Boolean(projects)),
+    [t, projectOptions, projectFilter, projects],
   );
-  const projectPickerOptions = useMemo(
-    () => [allProjectsOption, ...projectFilterOptions],
-    [allProjectsOption, projectFilterOptions],
-  );
-  const selectedProjectOption = projectPickerOptions.find((option) => option.value === projectFilter)
-    ?? allProjectsOption;
-  const loadProjectOptions = useCallback(
-    async () => projectPickerOptions,
-    [projectPickerOptions],
-  );
-  const hasActiveFilters = Boolean(
-    searchInput.trim() || (projectFilter && projectFilter !== 'All') || showArchived,
-  );
-
-  const handleFilterChange = (key: string, value: string) => {
-    setFilter(key, value);
-    if (key === 'project') {
-      trackFilterApplied('project', (projects ?? []).length + 1, 'meetings');
-    }
-  };
 
   // Filter/search state changes keep the previous rows on screen (placeholderData in the hook),
   // so 'loading' (which also hides the toolbar) is only the true first load; a kept-previous empty
@@ -140,39 +108,8 @@ const Meetings: React.FC = () => {
   // `state === undefined` (the collection-empty case is the `state === 'empty'` branch below), so
   // a zero-match result there is always a filtered zero-match.
 
-  const columns: Column<MeetingListItem>[] = [
-    {
-      key: 'title',
-      header: t('meetings.columns.title', 'Meeting'),
-      cell: (m) => (
-        <span className="flex min-w-0 items-center gap-2" title={m.title}>
-          <span className={m.archived_at ? 'truncate font-semibold text-muted-foreground' : 'truncate font-semibold'}>
-            {m.title}
-          </span>
-          {m.archived_at && <StatusPill variant="neutral">{tMeetings('pill.archived', 'Archived')}</StatusPill>}
-        </span>
-      ),
-      exportValue: (m) => m.title,
-    },
-    {
-      key: 'occurred_at',
-      header: t('meetings.columns.when', 'When'),
-      cell: (m) => <span className={m.archived_at ? 'whitespace-nowrap text-muted-foreground' : 'whitespace-nowrap'}>{formatDay(m.occurred_at)}, {formatClockTime(new Date(m.occurred_at))}</span>,
-      exportValue: (m) => m.occurred_at,
-    },
-    {
-      key: 'project',
-      header: t('meetings.columns.project', 'Project'),
-      cell: (m) => <span className={m.archived_at ? 'truncate text-muted-foreground' : 'truncate'} title={m.project?.name}>{m.project ? projectDisplayName(m.project) : '—'}</span>,
-      exportValue: (m) => m.project?.name ?? '',
-    },
-    {
-      key: 'location',
-      header: t('meetings.columns.location', 'Location'),
-      cell: (m) => <span className={m.archived_at ? 'truncate text-muted-foreground' : 'truncate'}>{m.location ?? '—'}</span>,
-      exportValue: (m) => m.location ?? '',
-    },
-  ];
+  const columns: ReturnType<typeof meetingColumns> = useMemo(() => meetingColumns(t, tMeetings), [t, tMeetings]);
+  const columnVisibility = useColumnVisibility('meetings', columns, currentUserId ?? undefined);
 
   const rowMenu = (m: MeetingListItem): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -259,64 +196,59 @@ const Meetings: React.FC = () => {
   return (
     <ListPage
       title={t('meetings.title', 'Meetings')}
+      count={data && !isPending && !isError && !isPlaceholderData ? rows.length : undefined}
+      total={((search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total) ?? '…'}
       primaryAction={
-        canCreate && state !== 'loading' && state !== 'empty' && (
+        state !== 'loading' && state !== 'empty' && canCreate && (
           <Button variant="primary" onClick={() => openRecord('/meetings/new')}>
             <Icon name="plus" />
             {t('meetings.actions.new', 'New meeting')}
           </Button>
         )
       }
-      count={data && !isPending && !isError && !isPlaceholderData ? rows.length : undefined}
-      total={(search || (projectFilter && projectFilter !== 'All') ? unfiltered.total : total) ?? '…'}
-      filters={
-        state !== 'loading' && (
-          <>
-            <Combobox
-              className="w-full min-w-0 sm:w-[350px] sm:shrink-0 sm:flex-row sm:items-center sm:gap-2 sm:[&>span:first-child]:shrink-0 sm:[&>span:first-child]:whitespace-nowrap sm:[&>div.relative]:min-w-0 sm:[&>div.relative]:flex-1 sm:[&_[role=combobox]]:min-h-[var(--control-height)] sm:[&_[role=combobox]]:min-w-0"
-              compact
-              label={t('meetings.filters.projectLabel', 'Filter by project')}
-              value={selectedProjectOption.value}
-              selectedOption={selectedProjectOption}
-              onChange={(value) => handleFilterChange('project', value)}
-              loadOptions={loadProjectOptions}
-              placeholder={allProjectsOption.label}
-              noun={t('meetings.columns.project', 'Project').toLowerCase()}
-              nounPlural={t('projects.title', 'Projects').toLowerCase()}
-            />
-            <div className="inline-flex min-h-[var(--control-height)] shrink-0 items-center gap-2 max-[640px]:min-h-11">
-              <span id="meetings-show-archived-label" className="whitespace-nowrap text-control font-medium">
-                {tMeetings('filters.showArchived', 'Show archived')}
-              </span>
-              <Switch
-                checked={showArchived}
-                onChange={(archived) => setFilter('archived', archived ? '1' : '')}
-                labelledBy="meetings-show-archived-label"
-              />
-            </div>
-            {hasActiveFilters && rows.length > 0 && (
-              <button
-                type="button"
-                onClick={clear}
-                className="min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 text-control text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[var(--control-height)]"
-              >
-                {tMeetings('filters.clear', 'Clear all')}
-              </button>
-            )}
-          </>
-        )
+      exportImport={
+        state !== 'loading' && state !== 'empty'
+          // The read is cursor-paged with an optional exact total, so Export covers the rows loaded.
+          ? { content: <ExportButton rows={rows} columns={columns} entity={t('meetings.title', 'Meetings')} /> }
+          : undefined
       }
-      search={
-        state !== 'loading' && (
-          <SearchMini
-            aria-label={t('meetings.search.ariaLabel', 'Search meetings')}
-            placeholder={t('meetings.search.placeholder', 'Search notes and titles…')}
-            value={searchInput}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto"
-          />
-        )
-      }
+      searchConfig={{
+        value: searchInput,
+        onChange: setSearch,
+        placeholder: t('meetings.search.placeholder', 'Search notes and titles…'),
+        ariaLabel: t('meetings.search.ariaLabel', 'Search meetings'),
+        searchSurface: 'meetings-list',
+        module: 'meetings',
+        resultCount: rows.length,
+      }}
+      viewsConfig={{
+        options: meetingViewOptions(t, tMeetings),
+        value: showArchived ? 'archived' : '',
+        onChange: (view) => setFilter('archived', view === 'archived' ? '1' : ''),
+        ariaLabel: tMeetings('filters.showArchived', 'Show archived'),
+        semantics: 'toggle',
+      }}
+      filterBuilder={(
+        <ListFilterChips
+          defs={filterDefs}
+          values={{ project: projectFilter }}
+          onChange={(next) => {
+            setFilter('project', next.project ?? '');
+            if (next.project) trackFilterApplied('project', (projects ?? []).length + 1, 'meetings');
+          }}
+          testId="meetings-filter-chips"
+        />
+      )}
+      groupConfig={{
+        label: tMeetings('group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setGroupMode(next),
+        options: meetingGroupOptions(t),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      mobileToolbarTestId="meetings-mobile-toolbar"
+      desktopToolbarTestId="meetings-toolbar-row"
+      mobileCountTestId="meetings-mobile-count"
     >
       {(state === 'loading' || (state === undefined && awaitingRows)) && (
         <div className="rounded-lg border border-border bg-card">
@@ -351,6 +283,8 @@ const Meetings: React.FC = () => {
         <DataTable<MeetingListItem>
           rows={rows}
           columns={columns}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          groupBy={groupMode === 'none' ? undefined : (m) => meetingGroupOf(groupMode, m) ?? ''}
           rowKey={(m) => m.id}
           // list-working-set-return (#683, AC-LRC-008): capture the current filtered/searched
           // Meetings URL + scroll position as return context instead of a bare navigate.
@@ -365,7 +299,7 @@ const Meetings: React.FC = () => {
           emptyTitle={t('meetings.table.emptyTitle', 'No meetings match')}
           emptyActionVariant="outline"
             emptyAction={{ label: t('meetings.table.clearFilters', 'Clear filters'), onClick: clear }}
-          tableId="meetings-table"
+          tableId="meetings"
         />
       )}
 

@@ -1,7 +1,8 @@
 import React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import type { BoardRow } from '@/src/lib/billingBoard';
 
 const state = vi.hoisted(() => ({

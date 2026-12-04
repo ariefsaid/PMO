@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pickOption } from '@/test/pickOption';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
@@ -143,7 +143,7 @@ describe('Procurement index — IA-3 (real data)', () => {
     const user = userEvent.setup();
     refs.project.refetch.mockResolvedValueOnce({ isError: true, error: new Error('offline') });
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: entry }));
     expect(await screen.findByText(/couldn't refresh references/i)).toBeVisible();
     expect(screen.queryByTestId('bulk-refs')).not.toBeInTheDocument();
@@ -157,21 +157,21 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(refs.vendor.refetch).toHaveBeenCalledTimes(3);
   });
 
-  it('closes the More disclosure when an import wizard opens (1201)', async () => {
+  it('closes the Export & import disclosure when an import wizard opens (1201)', async () => {
     const user = userEvent.setup();
     renderPage();
-    const more = screen.getByRole('button', { name: 'More' });
-    await user.click(more);
-    expect(more).toHaveAttribute('aria-expanded', 'true');
+    const disclosure = screen.getByRole('button', { name: 'Export & import' });
+    await user.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
     await user.click(screen.getByRole('button', { name: 'Import cycle data' }));
     expect(await screen.findByTestId('cycle-refs')).toBeInTheDocument();
-    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('does not start an import when the supplier refresh returns an error alongside cached data', async () => {
     refs.vendor.refetch.mockResolvedValueOnce({ data: refs.vendor.data, error: new Error('offline'), isError: false });
     const user = userEvent.setup(); renderPage();
-    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: 'Import procurements' }));
     expect(await screen.findByText(/couldn't refresh references/i)).toBeVisible();
     expect(screen.queryByTestId('bulk-refs')).not.toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('Procurement index — IA-3 (real data)', () => {
     let resolveProjects!: (value: { data: { value: string; label: string }[]; isError: boolean }) => void;
     refs.project.refetch.mockReturnValueOnce(new Promise((resolve) => { resolveProjects = resolve; }));
     const user = userEvent.setup(); const view = renderPage();
-    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: 'Import cycle data' }));
     expect(screen.getByText(/loading references/i)).toBeVisible();
     expect(screen.queryByTestId('cycle-refs')).not.toBeInTheDocument();
@@ -194,7 +194,7 @@ describe('Procurement index — IA-3 (real data)', () => {
 
   it('closes an open bulk import if the real role becomes unavailable', async () => {
     const user = userEvent.setup(); const view = renderPage();
-    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: 'Import procurements' }));
     expect(await screen.findByTestId('bulk-refs')).toBeInTheDocument();
     effRole.value = null;
@@ -206,7 +206,7 @@ describe('Procurement index — IA-3 (real data)', () => {
   it('disables imports while references load but keeps export available', async () => {
     refs.project.isPending = true;
     const user = userEvent.setup(); renderPage();
-    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     expect(screen.getByRole('button', { name: 'Import procurements' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeDisabled();
     expect(screen.getByText(/loading references/i)).toBeVisible();
@@ -248,23 +248,26 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(within(row).queryByRole('list', { name: /Lifecycle:/i })).not.toBeInTheDocument();
   });
 
-  it('AC-S19-002: status, search, create, and More transfer tools are accessible', async () => {
+  it('AC-S19-002: status, search, create, and the Export & import tools are accessible', async () => {
     renderPage();
     const header = within(screen.getByTestId('list-page-header'));
     const create = header.getByRole('button', { name: /new procurement/i });
+    const viewSwitch = screen.getByRole('tablist', { name: 'Procurement view' });
     const filter = screen.getByRole('tab', { name: /^All/ });
     const search = screen.getByLabelText(/search procurement/i);
-    const more = header.getByRole('button', { name: 'More' });
+    const menu = header.getByRole('button', { name: 'Export & import' });
 
     const follows = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    // Create, then the list filter, then search, in reading/tab order. More (Export/Import) now sits in
-    // the page header beside Create (#1404), so it is no longer after search.
-    expect(follows(create, filter)).toBe(true);
-    expect(follows(filter, search)).toBe(true);
+    // The header holds the view switch, Export & import and Create, in that order; the block's toolbar
+    // (search, chips) follows it; the scope tabs come after the toolbar.
+    expect(follows(viewSwitch, menu)).toBe(true);
+    expect(follows(menu, create)).toBe(true);
+    expect(follows(create, search)).toBe(true);
+    expect(follows(search, filter)).toBe(true);
     expect(screen.queryByRole('button', { name: 'Export list' })).not.toBeInTheDocument();
 
-    await userEvent.click(more);
+    await userEvent.click(menu);
     expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeInTheDocument();
@@ -276,41 +279,42 @@ describe('Procurement index — IA-3 (real data)', () => {
   it('#1155: Escape closes More and returns focus to its trigger', async () => {
     const user = userEvent.setup();
     renderPage();
-    const more = screen.getByRole('button', { name: 'More' });
-    await user.click(more);
-    expect(more).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('button', { name: 'Export & import' });
+    await user.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
 
-    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Export list' })).not.toBeInTheDocument();
-    expect(more).toHaveFocus();
+    expect(menu).toHaveFocus();
   });
 
   it('#1155: an outside click closes More without disturbing the status filter or rows', async () => {
     const user = userEvent.setup();
     renderPage('/procurement?tab=all&view=grouped&status=Paid');
-    const more = screen.getByRole('button', { name: 'More' });
-    await user.click(more);
+    const menu = screen.getByRole('button', { name: 'Export & import' });
+    await user.click(menu);
     expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
 
     // a neutral outside target (a row click would navigate away, which is a different goal)
     await user.click(within(screen.getByTestId('list-page-header')).getByRole('heading'));
 
-    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Import procurements' })).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Paid');
+    // The status choice rides the chips builder: the chip names the selected segment.
+    expect(screen.getByTestId('procurement-filter-chips')).toHaveTextContent('Paid');
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
   });
 
   it('#1155: reopening More still offers Export, Import and Import cycle data', async () => {
     const user = userEvent.setup();
     renderPage();
-    const more = screen.getByRole('button', { name: 'More' });
-    await user.click(more);
+    const menu = screen.getByRole('button', { name: 'Export & import' });
+    await user.click(menu);
     await user.keyboard('{Escape}');
-    await user.click(more);
+    await user.click(menu);
     expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeInTheDocument();
@@ -344,7 +348,7 @@ describe('Procurement index — IA-3 (real data)', () => {
 
   it('status filter narrows the list (Paid only)', async () => {
     renderPage('/procurement?tab=all&view=grouped');
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     // The pick writes the address; the router commits that as a transition, so the narrowed list lands a beat later.
     await waitFor(() => expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument());
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
@@ -356,7 +360,7 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(screen.getByText('Workstations & AV')).toBeInTheDocument();
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
 
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     // The pick writes the address; the router commits that as a transition, so the narrowed list lands a beat later.
     await waitFor(() => expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument());
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
@@ -460,8 +464,8 @@ describe('Procurement list working set — AC-LRC-001/002', () => {
 
   it('AC-LRC-001: renders the URL-backed working set (status + search + view) and refresh/copy reproduces it', () => {
     renderPage('/procurement?status=Paid&q=Crane&view=grouped');
-    // The URL-driven status choice is selected.
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Paid');
+    // The URL-driven status choice rides the chips builder: the chip names the selected segment.
+    expect(screen.getByTestId('procurement-filter-chips')).toHaveTextContent('Paid');
     // The URL-driven search is present in the search box.
     expect(screen.getByLabelText(/Search procurements/i)).toHaveValue('Crane');
     // Only the matching row renders.
@@ -471,7 +475,7 @@ describe('Procurement list working set — AC-LRC-001/002', () => {
 
   it('AC-LRC-001: a control change writes ONE replace of the list URL (no history entry per click)', async () => {
     renderPage('/procurement?view=grouped');
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
     // View change persists AND writes the URL in one event (board renders, the status set moments
     // earlier survives untouched — it is not a keystroke this event should drop).

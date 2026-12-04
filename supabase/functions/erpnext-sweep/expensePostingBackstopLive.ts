@@ -100,6 +100,16 @@ export function expenseResolveDepsLive(serviceClient: SupabaseClient, org: OrgBi
   };
 }
 
+/** What a failed posting attempt records: `held` for a hold, and for the org's missing ERP company (a setting no retry
+ *  fixes — the sweep stops there), `failed` for anything else. The reason is the code, or the message when there is none. */
+export function classifyExpenseFailure(err: unknown): ExpenseOutcome {
+  const code = (err as { code?: unknown } | null)?.code;
+  return {
+    state: code === 'command-held' || code === 'erp-company-unset' ? 'held' : 'failed',
+    reason: typeof code === 'string' ? code : err instanceof Error ? err.message : String(err),
+  };
+}
+
 /** Why an existing outbox row that 0131 no longer offers is parked: what an operator must look at. */
 export function expenseOutboxHoldReason(state: string): string {
   if (state === 'confirmed') return 'expense-posting-mirror-diverged';
@@ -148,13 +158,7 @@ export function expensePostingBackstopDepsLive(
         { postingIdentity: row.posting_identity, reason: outcome.reason });
     }
   };
-  const classify = (err: unknown): ExpenseOutcome => {
-    const code = (err as { code?: unknown } | null)?.code;
-    return {
-      state: code === 'command-held' ? 'held' : 'failed',
-      reason: typeof code === 'string' ? code : err instanceof Error ? err.message : String(err),
-    };
-  };
+  const classify = classifyExpenseFailure;
   return {
     // Round robin (NFR-EXP-013): never-attempted first, then least recently attempted — index-served (0270 §3).
     // 0358: a failed posting is queued again only after its retry delay (2^n minutes, capped at an hour).

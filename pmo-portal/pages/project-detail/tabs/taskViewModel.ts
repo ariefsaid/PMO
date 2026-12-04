@@ -6,7 +6,7 @@
  * views share so their behavior tests have one home. Pure module — no React.
  */
 import type { TaskWithRefs, TaskStatus, TaskPatch } from '@/src/lib/db/tasks';
-import { buildTaskRenderOrder, type TaskRollup } from '@/src/lib/tasks/taskTree';
+import { compareTaskUrgency, type TaskRollup } from '@/src/lib/tasks/taskTree';
 
 // ── Status vocabulary ───────────────────────────────────────────────────────
 // The four task_status enum values. The pill variant comes from the single status
@@ -21,6 +21,7 @@ import { buildTaskRenderOrder, type TaskRollup } from '@/src/lib/tasks/taskTree'
 // (it also covers doc status, procurement stages and pipeline stages) -- not this file's.
 export type ViewMode = 'list' | 'board' | 'timeline' | 'calendar';
 export type TaskScope = 'mine' | 'all';
+export type TaskStatusFilter = TaskStatus | 'all' | 'open';
 /** How the project's task list is grouped (#3192). */
 export type GroupMode = 'phase' | 'workOrder';
 export type BulkAction = 'status' | 'assignee' | 'due' | 'archive' | null;
@@ -40,23 +41,7 @@ export function isOverdue(task: Pick<TaskWithRefs, 'status' | 'end_date'>, today
   return task.status !== 'Done' && !!task.end_date && task.end_date < today;
 }
 
-function compareTaskUrgency(a: TaskWithRefs, b: TaskWithRefs): number {
-  const aDone = a.status === 'Done';
-  const bDone = b.status === 'Done';
-  if (aDone !== bDone) return aDone ? 1 : -1;
-  if (a.end_date && b.end_date) return a.end_date.localeCompare(b.end_date);
-  if (a.end_date) return -1;
-  if (b.end_date) return 1;
-  return 0;
-}
-
-/** Urgency-ordered rows (done last, then by due date), hierarchy order as the tiebreak. */
-export function orderedTasks(tasks: TaskWithRefs[]): TaskWithRefs[] {
-  return buildTaskRenderOrder(tasks)
-    .map((entry, index) => ({ task: entry.task, index }))
-    .sort((a, b) => compareTaskUrgency(a.task, b.task) || a.index - b.index)
-    .map(({ task }) => task);
-}
+export { orderedTasks } from '@/src/lib/tasks/taskTree';
 
 /**
  * #2807 outline: the visible rows of one list section in tree order. Roots (a task whose parent is not in `tasks`)

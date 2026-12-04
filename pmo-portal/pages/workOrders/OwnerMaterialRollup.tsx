@@ -173,7 +173,7 @@ const Locations: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
           <th scope="row" className={`${td} sticky left-0 bg-card text-left font-normal`}>
             <span className="block pl-6 text-foreground">{locationLabel(s.code, s.name)}</span>
             <span className="block pl-6"><Partial n={s.skippedSourceRows} scope="location" /></span>
-            <Link to={`/work-orders/${workOrderId}?section=${s.sectionId}#wo-material`} className="inline-flex min-h-8 items-center pl-6 text-control text-primary-text hover:underline">
+            <Link to={`/work-orders/${workOrderId}/material?section=${s.sectionId}`} className="inline-flex min-h-8 items-center pl-6 text-control text-primary-text hover:underline">
               {t('rollup.openStages', 'Open stages')}
             </Link>
           </th>
@@ -232,7 +232,7 @@ const RollupCard: React.FC<{ row: MaterialRollupRow; names: OrderNames; expanded
             <div key={s.sectionId} className="py-3" data-testid={`omr-location-${s.sectionId}`}>
               <p className="text-foreground">{locationLabel(s.code, s.name)}</p>
               <Partial n={s.skippedSourceRows} scope="location" />
-              <Link to={`/work-orders/${row.workOrderId}?section=${s.sectionId}#wo-material`} className="inline-flex min-h-11 items-center text-control text-primary-text hover:underline">{t('rollup.openStages', 'Open stages')}</Link>
+              <Link to={`/work-orders/${row.workOrderId}/material?section=${s.sectionId}`} className="inline-flex min-h-11 items-center text-control text-primary-text hover:underline">{t('rollup.openStages', 'Open stages')}</Link>
               <StageList s={s} step={s.step ? `${s.step} · ${pct(s.stepPct)}` : t('notStarted', 'Not started')} testPrefix="omr-loc-" />
             </div>
           ))}

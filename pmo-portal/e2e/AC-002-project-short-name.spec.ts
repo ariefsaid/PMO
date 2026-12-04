@@ -76,7 +76,7 @@ test('AC-002 #1325: create, find, edit, reload and clear a project alias without
     // match the substring too. The card itself carries the deal name as its accessible name.
     const openDeal = page.getByRole('button', { name: initialAlias, exact: true });
     await openDeal.click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Open deal' }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u);
     await page.getByRole('button', { name: /^Edit$/i }).click();
     const editDialog = page.getByRole('dialog');

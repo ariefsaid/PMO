@@ -83,7 +83,7 @@ describe('useProjectsMoneyCollection', () => {
     const { result } = renderHook(() => useProjectsMoneyCollection(['p2', 'p1']), { wrapper: wrapper(client()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(repo.collection).toHaveBeenCalledTimes(1);
-    expect(repo.collection).toHaveBeenCalledWith(['p1', 'p2']);
+    expect(repo.collection).toHaveBeenCalledWith(['p1', 'p2'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
     expect(result.current.data).toEqual(data);
   });
 
@@ -113,5 +113,19 @@ describe('useProjectsMoneyCollection', () => {
     const { result } = renderHook(() => useProjectsMoneyCollection([]), { wrapper: wrapper(client()) });
     expect(result.current.fetchStatus).toBe('idle');
     expect(repo.collection).not.toHaveBeenCalled();
+  });
+
+  it('AC-S20: a collection read that completes after the query was cancelled writes no row cache', async () => {
+    repo.collection.mockReset();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    repo.collection.mockImplementation(async (ids: string[]) => { await gate; return Object.fromEntries(ids.map(id => [id, { id }])); });
+    const queryClient = client();
+    renderHook(() => useProjectsMoneyCollection(['p1']), { wrapper: wrapper(queryClient) });
+    await waitFor(() => expect(repo.collection).toHaveBeenCalledTimes(1));
+    await queryClient.cancelQueries();
+    release();
+    await act(async () => { await gate; });
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['projects-money', 'org-1', 'row-cache'] })).toHaveLength(0);
   });
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import ProjectClassificationFilters from '../../components/ProjectClassificationFilters';
 import { ExportButton } from '@/src/components/export';
 import {
-  Button, SelectField, Combobox, Drawer, FigureHiddenLine, FigureScope, Icon, LifecycleStepper, SearchMini, StatTiles, StatusPill, TaxBasisLabel, ViewToggle,
+  Button, SelectField, Combobox, FigureHiddenLine, FigureScope, Icon, LifecycleStepper, RecordHeader, RecordShell, SearchMini, StatTiles, StatusPill, TaxBasisLabel, ViewToggle, type SortState,
 } from '@/src/components/ui';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
@@ -169,16 +169,30 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
 };
 
 /** The deals body: board / table / phone stage list, with every state (the default page's component). */
-export const DealResults: React.FC<{ m: SalesModel; view?: PipelineView; onOpen?: (p: PipelineProject) => void }> = ({ m, view, onOpen }) => (
+export const DealResults: React.FC<{
+  m: SalesModel;
+  view?: PipelineView;
+  onOpen?: (p: PipelineProject) => void;
+  filtered?: PipelineProject[];
+  kanbanFiltered?: PipelineProject[];
+  hiddenColumns?: ReadonlySet<string>;
+  sort?: SortState;
+  onSort?: (key: string) => void;
+  groupBy?: (row: PipelineProject) => string;
+}> = ({ m, view, onOpen, filtered, kanbanFiltered, hiddenColumns, sort, onSort, groupBy }) => (
   <PipelineResults
     state={m.state}
     view={view ?? m.view}
     isDesktop={m.isDesktop}
     scope={m.scope}
     scopeCount={m.scopeRows.length}
-    filtered={m.filtered}
-    kanbanFiltered={m.boardRows}
+    filtered={filtered ?? m.filtered}
+    kanbanFiltered={kanbanFiltered ?? m.boardRows}
     tableColumns={m.tableColumns}
+    hiddenColumns={hiddenColumns}
+    sort={sort}
+    onSort={onSort}
+    groupBy={groupBy}
     onOpen={onOpen ?? m.onOpen}
     stageIndex={m.stageIndex}
     selectedStatus={m.selectedStatus}
@@ -197,49 +211,57 @@ export const DealResults: React.FC<{ m: SalesModel; view?: PipelineView; onOpen?
   />
 );
 
-/** Quick-view of one deal: read first, one filled action to open the record. */
+/**
+ * Quick-view of one deal (map #3277 rule 8): the same record the project page shows, so the panel is the
+ * record shell's panel — its trail, header, Overview, a Back that closes it and "Open full page" to the page.
+ */
 export const DealPreview: React.FC<{ m: SalesModel; deal: PipelineProject | null; onClose: () => void }> = ({ m, deal, onClose }) => {
   const { t } = m;
   const journeyStepLabel = useStageJourneyStepLabel();
+  if (!deal) return null;
   return (
-    <Drawer
-      open={deal !== null}
-      onClose={onClose}
-      title={deal?.name ?? ''}
-      status={deal ? <StatusPill record="project" state={deal.status} /> : undefined}
-      footer={deal ? (
-        <Button variant="primary" onClick={() => { const d = deal; onClose(); m.onOpen(d); }}>
-          {t('sales:options.openDeal', 'Open deal')}
-        </Button>
-      ) : undefined}
-    >
-      {deal && (
-        <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            {deal.client_name ?? dash}
-            {deal.end_client_name && <> · {t('sales:pipeline.endCustomerLine', 'for {{name}}', { name: deal.end_client_name })}</>}
-          </p>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-            <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.value', 'Value')}</dt>
-              <dd className="tabular text-base font-semibold">{deal.contract_value == null ? dash : formatCurrency(deal.contract_value, deal.currency)}</dd>
-              <dd className="text-control text-muted-foreground"><TaxBasisLabel treatment={deal.tax_treatment} taxRate={deal.tax_rate} taxBaseNumerator={deal.tax_base_numerator} taxBaseDenominator={deal.tax_base_denominator} /></dd></div>
-            <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.weighted', 'Weighted')}</dt>
-              <dd className="tabular text-base font-semibold">{deal.contract_value == null || (deal.go_probability ?? deal.win_probability) == null ? dash : formatCurrency(weightedValue(deal), deal.currency)}</dd></div>
-            <div><dt className="text-control text-muted-foreground">{t('sales:goProbability', '% Go')}</dt>
-              <dd className="tabular">{formatPercent(deal.go_probability ?? deal.win_probability)}</dd></div>
-            <div><dt className="text-control text-muted-foreground">{t('sales:getProbability', '% Get')}</dt>
-              <dd className="tabular">{formatPercent(deal.get_probability ?? 1)}</dd></div>
-            <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.owner', 'Owner')}</dt>
-              <dd>{deal.pm_name ?? t('projectDetail.pipeline.notSet', 'Not set')}</dd></div>
-            <div><dt className="text-control text-muted-foreground">{t('sales:options.lastUpdate', 'Last update')}</dt>
-              <dd>{deal.last_update ? formatDay(deal.last_update) : dash}</dd></div>
-          </dl>
-          {(isNeedsAttention(deal) || isStaleBid(deal)) && (
-            <p role="status" className="text-sm text-foreground">{attentionReason(m, deal)}</p>
-          )}
-          <LifecycleStepper variant="bar" steps={dealJourneySteps(deal.status, journeyStepLabel)} aria-label={t('projectDetail.pipeline.journeyAriaLabel', 'Project stage journey')} className="[&_span]:text-control" />
-        </div>
+    <RecordShell
+      variant="panel"
+      trail={[{ label: t('shell.nav.sales', 'Sales Pipeline'), href: '/sales' }, { label: deal.name }]}
+      header={(variant) => (
+        <RecordHeader
+          variant={variant}
+          name={deal.name}
+          status={<StatusPill record="project" state={deal.status} />}
+          meta={<span>{deal.client_name ?? dash}{deal.end_client_name && <> · {t('sales:pipeline.endCustomerLine', 'for {{name}}', { name: deal.end_client_name })}</>}</span>}
+        />
       )}
-    </Drawer>
+      panel={{
+        title: deal.name,
+        onBack: onClose,
+        openFullPageHref: `/projects/${deal.id}`,
+        // Opened through the list's own return seam, so the project's Back comes back to this
+        // filtered pipeline (map #3277 rule 9: list filters are kept).
+        onOpenFullPage: () => { m.openRecord(`/projects/${deal.id}`, 'projects'); },
+        backLabel: t('ui:recordShell.back', 'Back'),
+      }}
+    >
+      <div className="space-y-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.value', 'Value')}</dt>
+            <dd className="tabular text-base font-semibold">{deal.contract_value == null ? dash : formatCurrency(deal.contract_value, deal.currency)}</dd>
+            <dd className="text-control text-muted-foreground"><TaxBasisLabel treatment={deal.tax_treatment} taxRate={deal.tax_rate} taxBaseNumerator={deal.tax_base_numerator} taxBaseDenominator={deal.tax_base_denominator} /></dd></div>
+          <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.weighted', 'Weighted')}</dt>
+            <dd className="tabular text-base font-semibold">{deal.contract_value == null || (deal.go_probability ?? deal.win_probability) == null ? dash : formatCurrency(weightedValue(deal), deal.currency)}</dd></div>
+          <div><dt className="text-control text-muted-foreground">{t('sales:goProbability', '% Go')}</dt>
+            <dd className="tabular">{formatPercent(deal.go_probability ?? deal.win_probability)}</dd></div>
+          <div><dt className="text-control text-muted-foreground">{t('sales:getProbability', '% Get')}</dt>
+            <dd className="tabular">{formatPercent(deal.get_probability ?? 1)}</dd></div>
+          <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.owner', 'Owner')}</dt>
+            <dd>{deal.pm_name ?? t('projectDetail.pipeline.notSet', 'Not set')}</dd></div>
+          <div><dt className="text-control text-muted-foreground">{t('sales:options.lastUpdate', 'Last update')}</dt>
+            <dd>{deal.last_update ? formatDay(deal.last_update) : dash}</dd></div>
+        </dl>
+        {(isNeedsAttention(deal) || isStaleBid(deal)) && (
+          <p role="status" className="text-sm text-foreground">{attentionReason(m, deal)}</p>
+        )}
+        <LifecycleStepper variant="bar" steps={dealJourneySteps(deal.status, journeyStepLabel)} aria-label={t('projectDetail.pipeline.journeyAriaLabel', 'Project stage journey')} className="[&_span]:text-control" />
+      </div>
+    </RecordShell>
   );
 };

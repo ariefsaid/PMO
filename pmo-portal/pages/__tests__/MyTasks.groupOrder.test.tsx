@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -91,10 +91,7 @@ beforeEach(() => {
 describe('My tasks — worst first (judging move 2)', () => {
   it('move 2: the group holding the most overdue task comes first', () => {
     renderMyTasks();
-    // The queue's groups, in reading order: the level-2 heading of each project section.
-    // (Not `getAllByRole('region')`: the ToastProvider's Toaster root is itself a labelled
-    // `<section>` — a region — so "every region on the page" is 5 entries, not the 4 groups.)
-    const groupNames = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    const groupNames = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.textContent);
     // Beta holds the most overdue task (2024-01-01), Alpha the next (2025-06-01); neither Gamma nor
     // Delta is overdue, so they follow by soonest due date (2099-01-01 before 2099-06-01).
     expect(groupNames).toEqual(['Beta Works', 'Alpha Works', 'Gamma Works', 'Delta Works']);
@@ -109,7 +106,7 @@ describe('My tasks — worst first (judging move 2)', () => {
       task('alpha-late', 'Alpha late', 'p-alpha', 'Alpha Works', '2024-06-01'),
     ];
     renderMyTasks();
-    const groupNames = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    const groupNames = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.textContent);
     // Beta before Yankee: equal keys keep the order the read handed over, so the order is never arbitrary.
     expect(groupNames).toEqual(['Beta Works', 'Yankee Works', 'Zulu Works', 'Alpha Works']);
   });
@@ -122,21 +119,15 @@ describe('My tasks — worst first (judging move 2)', () => {
       task('bravo-soon', 'Bravo soon', 'p-bravo', 'Bravo Works', '2099-01-01'),
     ];
     renderMyTasks();
-    const groupNames = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    const groupNames = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.textContent);
     // Alpha and Bravo share the soonest date, so the read decides between them (Alpha was read first).
     expect(groupNames).toEqual(['Alpha Works', 'Bravo Works', 'Charlie Works', 'Undated Works']);
   });
 
   it('move 2: the worst row is the first row of the leading group', () => {
     renderMyTasks();
-    const [leading, ...rest] = screen.getAllByRole('region');
-    const leadingNames = within(leading).getAllByRole('link').map((link) => link.textContent);
-    expect(leadingNames).toContain('Worst of all');
-    const worst = screen.getByText('Worst of all');
-    const runnerUp = screen.getByText('Alpha late');
-    // Everything in the leading group is read before the next group's rows.
-    expect(worst.compareDocumentPosition(runnerUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(rest.some((group) => within(group).queryByText('Worst of all'))).toBe(false);
+    const rowIds = screen.getAllByTestId(/^my-task-row-/).map((row) => row.getAttribute('data-testid'));
+    expect(rowIds.slice(0, 3)).toEqual(['my-task-row-beta-worst', 'my-task-row-beta-soon', 'my-task-row-alpha-late']);
   });
 
   it('move 2: the one emphasised late row is the worst task, not another late row', () => {
@@ -152,10 +143,9 @@ describe('My tasks — worst first (judging move 2)', () => {
 
   it('move 2: within a group the worst row still comes first', () => {
     renderMyTasks();
-    const alpha = screen.getByRole('region', { name: 'Alpha Works' });
-    const names = within(alpha).getAllByRole('link').map((link) => link.textContent);
-    const lateIndex = names.indexOf('Alpha late');
-    const soonIndex = names.indexOf('Alpha soon');
+    const rowIds = screen.getAllByTestId(/^my-task-row-/).map((row) => row.getAttribute('data-testid'));
+    const lateIndex = rowIds.indexOf('my-task-row-alpha-late');
+    const soonIndex = rowIds.indexOf('my-task-row-alpha-soon');
     expect(lateIndex).toBeGreaterThanOrEqual(0);
     expect(soonIndex).toBeGreaterThanOrEqual(0);
     expect(lateIndex).toBeLessThan(soonIndex);

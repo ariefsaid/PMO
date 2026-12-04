@@ -36,6 +36,7 @@ test('AC-ITR-011: several tasks and a root cause survive closing the issue', asy
 
   await page.getByRole('link', { name: new RegExp(`open ${run} issue`, 'i') }).click();
   await page.getByTestId('incident-make-task').click();
+  await page.getByRole('tab', { name: /^Tasks/ }).click();
   await expect(page.getByRole('link', { name: `${run} first task` })).toBeVisible({ timeout: 20_000 });
 
   const second = `${run} second task`;
@@ -44,6 +45,7 @@ test('AC-ITR-011: several tasks and a root cause survive closing the issue', asy
   await page.getByRole('dialog').getByRole('button', { name: 'Add a task' }).click();
   await expect(page.getByRole('link', { name: second })).toBeVisible({ timeout: 20_000 });
 
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await page.getByTestId('incident-root-cause-add').click();
   await page.getByLabel('Root cause').fill('Wrong fixing spec');
   await page.getByTestId('incident-root-cause-save').click();
@@ -58,7 +60,9 @@ test('AC-ITR-011: several tasks and a root cause survive closing the issue', asy
   await expect(page.getByTestId('incident-pills')).toHaveAttribute('data-status', 'Closed', { timeout: 20_000 });
 
   await page.reload();
+  await page.getByRole('tab', { name: /^Tasks/ }).click();
   await expect(page.getByRole('link', { name: `${run} first task` })).toBeVisible();
   await expect(page.getByRole('link', { name: second })).toBeVisible();
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.getByTestId('incident-root-cause')).toContainText('Wrong fixing spec');
 });

@@ -78,19 +78,19 @@ beforeEach(() => {
   tasksState.refetch.mockClear();
 });
 
-describe('AC-JR-T25: MyTasks task name links carry #task-<id> anchor', () => {
-  it('AC-JR-T25: task name link points to /projects/:projectId/tasks#task-<taskId>', () => {
+describe('#3281: MyTasks task name links open ?open=<id> drawer', () => {
+  it('task name link opens ?open=<taskId>', () => {
     renderMyTasks();
     const link = screen.getByRole('link', { name: 'Install panels' });
-    expect(link).toHaveAttribute('href', '/projects/proj-xyz/tasks#task-t-abc-123');
+    expect(link).toHaveAttribute('href', '/my-tasks?open=t-abc-123');
   });
 
-  it('AC-JR-T25: each task name link carries its own anchor fragment', () => {
+  it('each task name link carries its own ?open=<id> query parameter', () => {
     renderMyTasks();
     const link1 = screen.getByRole('link', { name: 'Install panels' });
     const link2 = screen.getByRole('link', { name: 'Inspect foundations' });
-    expect(link1).toHaveAttribute('href', '/projects/proj-xyz/tasks#task-t-abc-123');
-    expect(link2).toHaveAttribute('href', '/projects/proj-xyz/tasks#task-t-def-456');
+    expect(link1).toHaveAttribute('href', '/my-tasks?open=t-abc-123');
+    expect(link2).toHaveAttribute('href', '/my-tasks?open=t-def-456');
   });
 
   it('AC-JR-T25: project-header link still points to /projects/:projectId/tasks (no anchor)', () => {

@@ -17,7 +17,7 @@ test('JOB-WO1 the issuer creates a work order from the Work orders page by choos
     for (const name of [`${run} harbour`, `${run} depot`]) {
       projectIds.push(need('project', await svc.from('projects').insert({
         org_id: ORG_ID, name, status: 'Ongoing Project', currency: 'USD',
-        contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 0,
+        contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: 0,
       }).select('id').single()).id as string);
     }
 
@@ -29,8 +29,6 @@ test('JOB-WO1 the issuer creates a work order from the Work orders page by choos
     // No project chosen yet: the draft cannot be created.
     await form.getByLabel(/^Title/).fill(`${run} site works`);
     await form.getByTestId('wo-order-value').fill('150000000');
-    await form.getByTestId('wo-tax-treatment').selectOption('exclusive');
-    await form.getByTestId('wo-tax-amount').fill('0');
     await expect(form.getByRole('button', { name: 'Create draft' })).toBeDisabled();
 
     await form.getByRole('combobox', { name: /Project/ }).click();

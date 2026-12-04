@@ -94,6 +94,10 @@ insert into auth.users (id, email) values
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('a6120000-0000-4000-8000-0000000000a1', 'a6120000-0000-4000-8000-00000000000a',
    'Isolation Proof A', 'isolation-proof-a@example.invalid', 'Admin', 'active');
+-- A personal saved view supplies the by-id read and update probes.
+insert into public.saved_list_views (id, org_id, user_id, list_key, name) values
+  ('a6120000-0000-4000-8000-000000000117', 'a6120000-0000-4000-8000-00000000000a',
+   'a6120000-0000-4000-8000-0000000000a1', 'isolation-proof', 'Isolation proof');
 -- The seed org carries no journal, so the copy leaves the three journal tables empty and their by-id read and update
 -- probes would skip. Give A one draft journal (one line, one author) so every probe on them runs.
 insert into public.journal_entries (id, org_id, kind, entry_date, memo, status, maker_id)

@@ -86,7 +86,7 @@ test('JOB-F21 the project administrator enters consumables on the daily report a
     const link = queue.getByRole('link', { name: new RegExp(`${run} pipe run`) });
     await expect(link).toBeVisible({ timeout: 15_000 });
     await link.click();
-    await page.getByRole('button', { name: 'Validate' }).click();
+    await page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 20_000 });
 
     // 3. Goal: the stock issue posts to the work order.

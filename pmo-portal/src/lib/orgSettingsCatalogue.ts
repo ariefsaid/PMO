@@ -70,7 +70,7 @@ export const ORG_SETTINGS = {
   purchaseOrderPrint: { group: 'purchasing', alwaysOn: true, writers: ['Admin'], route: '/administration/accounting#po-print-settings-heading', manage: 'orgAccounting', covers: ['purchase_order_settings', 'usePurchaseOrderSettings'] },
   paymentChannels: { group: 'purchasing', alwaysOn: true, writers: ['Admin'], route: '/administration/accounting#payment-channels-heading', manage: 'orgAccounting', covers: ['org_payment_channel_settings', 'usePaymentChannelsOn'] },
   spendApprovalTiers: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#spend-approvers', manage: 'orgAccounting', covers: ['spend_approval_settings'] },
-  hidePrices: { group: 'purchasing', writers: ['Admin'], route: '/administration/clearance#org-hide-prices', manage: 'orgAccounting', covers: ['organizations.hide_prices_from_requesters', 'useHidePricesEnabled'] },
+  hidePrices: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#org-hide-prices', manage: 'orgAccounting', covers: ['organizations.hide_prices_from_requesters', 'useHidePricesEnabled'] },
   materialRequests: { group: 'purchasing', writers: ['Admin'], route: '/material-requests/settings', manage: 'approvalChain', covers: ['material_request_settings', 'useMaterialRequestSetting', 'useDeliveryNoteSettings', 'useApproverInboxSetting'] },
   procurementGates: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#procurement-gates-heading', manage: 'orgAccounting', covers: [] },
   billingPlan: { group: 'money', writers: ['Admin', 'Finance'], route: '/finance/billing-plan', covers: ['org_billing_plan_settings', 'useBillingPlanSettings'] },

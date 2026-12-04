@@ -21094,6 +21094,54 @@ export type Database = {
           },
         ]
       }
+      saved_list_views: {
+        Row: {
+          config: Json
+          created_at: string
+          id: string
+          list_key: string
+          name: string
+          org_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          id?: string
+          list_key: string
+          name: string
+          org_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          id?: string
+          list_key?: string
+          name?: string
+          org_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_list_views_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_list_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scheduled_report_runs: {
         Row: {
           created_at: string
@@ -22034,6 +22082,7 @@ export type Database = {
           lead_time_days: number | null
           material_category_id: string | null
           name: string
+          needs_heat_number: boolean
           needs_quality_check: boolean
           org_id: string
           tag_id: string | null
@@ -22049,6 +22098,7 @@ export type Database = {
           lead_time_days?: number | null
           material_category_id?: string | null
           name: string
+          needs_heat_number?: boolean
           needs_quality_check?: boolean
           org_id?: string
           tag_id?: string | null
@@ -22064,6 +22114,7 @@ export type Database = {
           lead_time_days?: number | null
           material_category_id?: string | null
           name?: string
+          needs_heat_number?: boolean
           needs_quality_check?: boolean
           org_id?: string
           tag_id?: string | null
@@ -33297,6 +33348,10 @@ export type Database = {
           p_scope_epoch: string
         }
         Returns: Json
+      }
+      fail_outbox_setup_refusal: {
+        Args: { p_error: string; p_generation: number; p_id: string }
+        Returns: number
       }
       fail_refused_payment_claim: {
         Args: { p_error: string; p_id: string }

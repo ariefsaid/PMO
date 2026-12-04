@@ -48,8 +48,8 @@ test('AC-WORP-003 a project work-order row opens the work-order page', async ({ 
 
     await signIn(page, 'finance@acme.test');
     await page.route('**/api/resource/**', (route) => route.abort());
-    await page.goto('/projects/' + projectId + '/contract');
-    await page.getByTestId('wo-page-link-' + workOrderId).click();
+    await page.goto('/projects/' + projectId + '/orders');
+    await page.getByRole('table', { name: 'Work order', exact: true }).getByRole('link', { name: new RegExp('Open ' + number) }).click();
 
     await expect(page).toHaveURL((url) => url.pathname === '/work-orders/' + workOrderId);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(number);

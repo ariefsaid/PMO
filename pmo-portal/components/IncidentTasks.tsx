@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, EntityFormModal, FormGrid, StatusPill, TextField, useEntityForm, type ComboboxOption } from '@/src/components/ui';
+import { Button, Combobox, DataTable, EntityFormModal, FormGrid, ListPage, TextField, useEntityForm, type ComboboxOption } from '@/src/components/ui';
+import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
+import { INCIDENT_TASKS_ID, incidentTasksCollection } from '@/pages/incidentCollections';
 import { DateField } from '@/src/components/ui/DateField';
-import { formatDay } from '@/src/lib/format';
 import type { IncidentTaskLine } from '@/src/lib/db/incidents';
 
 interface FormValues {
@@ -96,50 +96,28 @@ export const IncidentTasks: React.FC<{
   const { t } = useTranslation('incidents');
   const [open, setOpen] = useState(false);
   const names = useMemo(() => new Map(assigneeOptions.map((o) => [o.value, o.label])), [assigneeOptions]);
+  const heading = t('tasks.heading', 'Tasks');
+  const list = useEmbeddedList({ id: INCIDENT_TASKS_ID, rows: lines, exportEntity: heading, ...incidentTasksCollection(t, names) });
 
   return (
-    <div data-testid="incident-tasks" className="flex flex-col gap-3">
-      {lines.length === 0 ? (
-        <p className="text-control text-muted-foreground">{t('tasks.none', 'No task yet.')}</p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-border">
-          {lines.map((line, index) => {
-            const task = line.tasks;
-            if (!task) {
-              return (
-                <li key={`hidden-${index}`} className="py-2 text-control text-muted-foreground">
-                  {t('tasks.hidden', 'A task you cannot view')}
-                </li>
-              );
-            }
-            return (
-              <li key={task.id} data-testid="incident-task-row" className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <Link
-                    className="text-control font-medium text-primary underline-offset-2 hover:underline"
-                    to={`/projects/${task.project_id}/tasks?open=${encodeURIComponent(task.id)}`}
-                  >
-                    {task.name}
-                  </Link>
-                  <div className="text-control text-muted-foreground">
-                    {[task.assignee_id ? names.get(task.assignee_id) ?? '…' : null, task.end_date ? t('tasks.dueOn', 'Due {{date}}', { date: formatDay(task.end_date) }) : null]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
-                  </div>
-                </div>
-                <StatusPill record="task" state={task.status} />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {canAdd && (
-        <div>
+    <div data-testid="incident-tasks">
+      {/* The issue's tasks are a collection: the shared list block draws its header, search, filter,
+          group, columns, export and pager; each row opens its task (#3278). */}
+      <ListPage
+        embedded
+        title={heading}
+        primaryAction={canAdd ? (
           <Button variant="outline" size="sm" data-testid="incident-add-task" onClick={() => setOpen(true)}>
             {t('tasks.add', 'Add a task')}
           </Button>
-        </div>
-      )}
+        ) : undefined}
+        {...list.pageProps}
+      >
+        <DataTable<IncidentTaskLine> {...list.tableProps}
+          rowKey={(line) => line.tasks?.id ?? `hidden-${lines.indexOf(line)}`}
+          emptyTitle={t('tasks.none', 'No task yet.')}
+          emptySub={canAdd ? t('tasks.noneSub', 'Add the first task for this issue.') : undefined} />
+      </ListPage>
       {open && (
         <AddTaskModal
           assigneeOptions={assigneeOptions}

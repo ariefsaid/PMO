@@ -65,7 +65,7 @@ import type { MilestoneRepository, ProgressBillingRepository, WorkOrderAcceptanc
 export const milestoneRepository: MilestoneRepository = {
   list: (projectId) => wrap(() => listMilestones(projectId)),
   deliveryForProjects: (ids) => wrap(() => getProjectsDelivery(ids)),
-  deliverySummaryForProjects: (ids) => wrap(() => getProjectsDeliverySummary(ids)),
+  deliverySummaryForProjects: (ids, signal) => wrap(() => getProjectsDeliverySummary(ids, signal)),
   managementOverviewForProjects: (ids) => wrap(() => getProjectMilestoneOverview(ids)),
   milestoneDatesForProjects: (ids) => wrap(() => getProjectsMilestoneDates(ids)),
   create: (input, projectId) => wrap(() => createMilestone(input, projectId)),

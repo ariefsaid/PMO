@@ -204,7 +204,13 @@
       "button": "Invoice supplier baru"
     },
     "openBills": "Buka tagihan dan pencocokan",
-    "openingBalances": "Saldo awal"
+    "openingBalances": "Saldo awal",
+    "group": {
+      "label": "Kelompokkan",
+      "none": "Kelompok: Tanpa",
+      "supplier": "Kelompok: Pemasok",
+      "project": "Kelompok: Proyek"
+    }
   },
   "nav": {
     "finance": "Keuangan",

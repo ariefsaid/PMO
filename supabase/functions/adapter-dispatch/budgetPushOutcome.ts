@@ -39,5 +39,8 @@ export type BudgetPushOutcome =
 export function classifyBudgetPushOutcome(code: string | null | undefined): BudgetPushOutcome {
   if (code === COMMAND_IN_FLIGHT_FOR_RECORD) return { record: false };
   if (code === 'command-held') return { record: true, pushState: 'held' };
+  // The org's own setting (no ERP company) refused the push before any ERP call. No retry can fix it, so it waits as
+  // `held` for a person (the backstop excludes `held`); their Retry lands once an Admin has chosen the company.
+  if (code === 'erp-company-unset') return { record: true, pushState: 'held' };
   return { record: true, pushState: 'failed' };
 }

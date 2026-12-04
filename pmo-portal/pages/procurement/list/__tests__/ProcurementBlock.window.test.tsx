@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ const row = (id: string, status: string) => ({
 const many = Array.from({ length: 120 }, (_, i) => ({ ...row(String(i + 1).padStart(3, '0'), 'Ordered'), title: `Purchase PR-${String(i + 1).padStart(3, '0')}`, code: `PR-${String(i + 1).padStart(3, '0')}`, created_at: new Date(Date.UTC(2026, 9, 1) - i * 60_000).toISOString() }));
 const procState = { data: many, isPending: false, isError: false, refetch: vi.fn() };
 
+vi.mock('@/src/hooks/useOrderJobRoles', () => ({ useMayOrderPurchases: () => false }));
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => ({ data: [], isError: false, refetch: vi.fn() }),
@@ -30,7 +31,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1
 
 const Where = () => <output data-testid="where">{useLocation().search}</output>;
 const renderBlock = (url = '/procurement') => render(
-  <QueryClientProvider client={new QueryClient()}>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[url]} useTransitions={false}><ToastProvider><ProcurementBlock showCreate={false} /><Where /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
@@ -70,7 +71,7 @@ describe('ProcurementBlock company list is numbered pages of 50 over the whole s
   });
   it('Buyer finds a purchase by number that lies on page 3 by search, and a search starts again at page 1', async () => {
     renderBlock('/procurement?page=2');
-    await userEvent.type(screen.getByRole('searchbox'), 'PR-110');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'PR-110' } });
     expect(await screen.findByRole('button', { name: 'Open Purchase PR-110' })).toBeInTheDocument();
     expect(screen.getByTestId('where')).not.toHaveTextContent('page=');
   });

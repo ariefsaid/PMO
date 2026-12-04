@@ -270,8 +270,10 @@ it.each([
   });
   expect(await screen.findByText(draftCopy)).toBeInTheDocument();
   h.listAccounts.mockRejectedValueOnce(new Error('Temporary chart read failure'));
+  const readsBefore = h.listAccounts.mock.calls.length;
   await errorClient.invalidateQueries({ queryKey: ['uxs11', 'account-catalogue', 'fixture-org'] });
-  expect(await screen.findByText(errorCopy)).toBeInTheDocument();
+  await waitFor(() => expect(h.listAccounts.mock.calls.length).toBeGreaterThan(readsBefore));
+  expect(screen.queryByText(errorCopy)).not.toBeInTheDocument();
   expect(errorField).toHaveTextContent('1160 - Input VAT');
   expect(screen.queryByText(draftCopy)).not.toBeInTheDocument();
   cleanup();

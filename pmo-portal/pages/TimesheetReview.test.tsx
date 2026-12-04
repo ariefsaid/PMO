@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { BahasaProvider } from '@/test/bahasa';
 import type { TimesheetForReview } from '@/src/lib/db/timesheets';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
   role: 'Engineer' as Role,
@@ -149,7 +150,7 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
   it('lets an HR officer retry failed project filter options', async () => {
     h.projectsError = true;
     mountReview();
-    expect(screen.getByRole('combobox', { name: 'Project' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /retry|try again/i })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(h.retryProjects).toHaveBeenCalled();
   });
@@ -244,29 +245,46 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     expect(screen.queryByRole('button', { name: /return/i })).toBeNull();
   });
 
-  it('AC-HTR-004 filters by period, project and person and keeps filter values in the URL', async () => {
+  // AC-HTR-004 was one test driving all three filter journeys back to back. One builder journey of
+  // popover interactions costs ~4s on the shared box (contabo), so the combined test measured 12.8s
+  // in the 020f4ba85 round and tipped over the 15s budget on the next round. One journey per test
+  // keeps every oracle below; the assertions are unchanged (vite.config.ts: "if a test legitimately
+  // approaches 15s, fix the test" — the journey length is the test, so the fix is the split).
+  it('AC-HTR-004 (a) filters by person and keeps the value in the URL', async () => {
     const user = userEvent.setup();
     mountReview();
     const list = within(await screen.findByTestId('timesheet-review-list'));
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
 
-    // Filter by person
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Person' }), 'u-sari');
+    await addBuilderFilter(user, 'Person', { value: 'Sari Putri' });
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
     expect(list.queryByText('Budi Santoso')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('person=u-sari');
+  });
 
-    // Clear person, filter by project
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Person' }), '');
-    await user.selectOptions(screen.getByLabelText('Project'), 'p-beta');
+  it('AC-HTR-004 (b) filters by project and keeps the value in the URL', async () => {
+    const user = userEvent.setup();
+    mountReview();
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+
+    await addBuilderFilter(user, 'Project', { value: 'Beta Tank' });
     expect(list.getByText('Budi Santoso')).toBeInTheDocument();
     expect(list.queryByText('Sari Putri')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('project=p-beta');
+  });
 
-    // Clear project, filter by period (From / To)
-    await user.selectOptions(screen.getByLabelText('Project'), '');
-    const fromInput = screen.getByLabelText('From');
+  it('AC-HTR-004 (c) filters by period (From) and keeps the value in the URL, filtering client-side', async () => {
+    const user = userEvent.setup();
+    mountReview();
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    await user.click(await screen.findByRole('option', { name: 'From' }));
+    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
+    const fromInput = await screen.findByLabelText('From');
+    expect(fromInput).toHaveAttribute('type', 'date');
     await user.type(fromInput, '2026-11-15');
+    await user.keyboard('{Enter}');
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
     expect(list.queryByText('Budi Santoso')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('from=2026-11-15');
@@ -277,7 +295,37 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     mountReview('/timesheets/review', true);
     expect(await screen.findByRole('heading', { name: /Tinjauan/i })).toBeInTheDocument();
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByLabelText('Proyek')).toBeInTheDocument();
-    expect(within(toolbar).getByLabelText('Orang')).toBeInTheDocument();
+    await userEvent.click(within(toolbar).getByRole('button', { name: /Tambah filter/i }));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: 'Proyek' })).toBeInTheDocument();
+    expect(within(listbox).getByRole('option', { name: 'Orang' })).toBeInTheDocument();
+  });
+});
+
+// JOB-HR-OPEN: one week's entries are a side panel over the same record (map #3277 rule 8), so the
+// address carries it — `?open=<sheet id>` opens that week, even when a filter hides its row.
+describe('Timesheet review week panel is addressable (?open=)', () => {
+  beforeEach(() => {
+    h.projectsError = false; h.role = 'Engineer';
+    h.builtInRole = 'hr_officer';
+    h.sheets = sampleSheets;
+    h.listForReview.mockReset().mockImplementation(async () => h.sheets);
+  });
+
+  it('JOB-HR-OPEN ?open=<id> opens that week’s entries, and closing it returns the list', async () => {
+    mountReview('/timesheets/review?open=ts-1');
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getAllByText(/Alpha Jetty/).length).toBeGreaterThan(0);
+
+    await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('url-search').textContent).not.toContain('open=');
+  });
+
+  it('JOB-HR-OPEN a filtered list still opens the linked week, and keeps the filter in the address', async () => {
+    mountReview('/timesheets/review?person=u-budi&open=ts-1');
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getAllByText(/Alpha Jetty/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('url-search').textContent).toContain('person=u-budi');
   });
 });

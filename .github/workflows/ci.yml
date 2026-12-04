@@ -1445,7 +1445,7 @@ jobs:
         # making the following POSTs transiently return 503.
         run: |
           printf '%s\n' "$SUPABASE_SECRETS" > supabase/functions/.env.local
-          scripts/serve-functions.sh -- bash -c 'cd pmo-portal && npx playwright test served-fn-smoke --project=chromium --no-deps'
+          scripts/serve-functions.sh -- bash -c 'cd pmo-portal && E2E_NO_WEBSERVER=1 npx playwright test served-fn-smoke --project=chromium --no-deps'
 
       - name: Require served smoke outcome
         if: ${{ always() }}
@@ -1930,7 +1930,16 @@ jobs:
           cache: npm
           cache-dependency-path: pmo-portal/package-lock.json
       - run: npm ci --prefix pmo-portal
-      - run: npx --prefix pmo-portal playwright install --with-deps chromium
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pmo-portal/package-lock.json') }}
+      # Same pattern as the integration jobs: browser download only on a cache miss, system deps always.
+      - name: Install Playwright (browsers on cache miss; system deps always)
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then npx --prefix pmo-portal playwright install-deps chromium; else npx --prefix pmo-portal playwright install --with-deps chromium; fi
       - name: Start isolated local stack
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329

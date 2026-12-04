@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LateText, ListState, PageHeader, SearchMini, StatusPill, SelectField, Icon, buttonClasses, useToast, ViewToggle, isMostUrgentLateRow } from '@/src/components/ui';
+import { Button, DataTable, LateText, ListPage, ListState, StatusPill, SelectField, Icon, buttonClasses, useToast, isMostUrgentLateRow, parsePageParam, useClampPage, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { useMyTasks, useMyTaskMutations } from '@/src/hooks/useMyTasks';
 import { useTaskLinkedRecords } from '@/src/hooks/useTaskLinkedRecords';
 import { useTaskSourceIssues } from '@/src/hooks/useTaskSourceIssues';
@@ -10,11 +11,14 @@ import { SourceIssueLink } from '@/src/components/tasks/SourceIssueLink';
 import { recordLinkOf } from '@/src/lib/db/tasks';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { TaskCommentsDrawer } from '@/src/components/comments/TaskCommentsDrawer';
+import { MyTasksDrawerHost } from './my-tasks/MyTasksDrawerHost';
 import { formatDay, formatCalendarDayInTimeZone, formatDaysOverdue } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import type { TaskPriority, TaskStatus } from '@/src/lib/db/tasks';
+import type { MyTask, TaskPriority, TaskStatus } from '@/src/lib/db/tasks';
 import { statusLabel } from '@/src/lib/status/statusMap';
+import { MY_TASKS_LIST_ID, myTaskSearchMatches, MY_TASK_STATUSES, MY_TASK_PRIORITIES } from './my-work/myTasksList';
+import { ListFilterChips } from './lists/ListFilterChips';
 
 /** AC-IFW-TASKS-01 / PGA03-008: Today's calendar date string (YYYY-MM-DD) in user's timezone. */
 function todayIso(timezone = getActiveOrgTimezone()): string {
@@ -126,26 +130,7 @@ const TASK_STATUS_OPTIONS: TaskStatus[] = ['To Do', 'In Progress', 'Done', 'Bloc
  * A row below the first screen skips layout and paint until it nears the viewport; find-in-page, anchors and focus still
  * reach it, and `auto` makes the browser remember the real height once drawn.
  */
-const ROW_BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_5rem]';
-
-/** N10: the rows drawn at once on open, and the slice added per setTimeout(0) step until the whole queue is on screen. */
-const FIRST_ROWS = 24;
-const ROW_SLICE = 24;
-
-/**
- * How many rows of a long queue to draw now. A 250-row queue drawn in one commit blocks the page for 0.4 s at full speed
- * and 2 s on a slow phone; the first screenful is drawn at once and the rest in setTimeout(0) slices (each a separate
- * task, so a tap or a scroll is never kept waiting). Every row ends up in the page, so find-in-page, Tab and screen readers reach them.
- */
-function useRowBudget(total: number): number {
-  const [budget, setBudget] = React.useState(FIRST_ROWS);
-  React.useEffect(() => {
-    if (budget >= total) return undefined;
-    const timer = window.setTimeout(() => React.startTransition(() => setBudget((current) => current + ROW_SLICE)), 0);
-    return () => window.clearTimeout(timer);
-  }, [budget, total]);
-  return budget;
-}
+const MY_TASKS_PAGE_SIZE = 50;
 
 const ROW_ACTION_CLASS = `${buttonClasses('ghost')} whitespace-nowrap max-sm:min-h-11`;
 
@@ -160,26 +145,41 @@ const MyTasks: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const dueThisWeekOnly = searchParams.get('due') === 'week';
   const dueBy = dueThisWeekOnly && today ? weekEndDate(today) : null;
-  const clearDueFilter = () => setSearchParams((current) => {
-    const next = new URLSearchParams(current);
-    next.delete('due');
-    return next;
-  }, { replace: true });
-  const [workOrderFilter, setWorkOrderFilter] = React.useState('all');
+  const [projectFilter, setProjectFilter] = React.useState('all');
+  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [priorityFilter, setPriorityFilter] = React.useState('all');
+  const [groupBy, setGroupBy] = React.useState<'project' | 'workOrder' | 'priority'>('project');
   const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus } | null>(null);
   // R2: queue and search are URL-owned like the due=week drill, so Back/refresh keep them;
   // defaults stay out of the URL (empty = open queue, no search).
-  const setParam = (key: string, value: string) => setSearchParams((current) => {
+  const setParams = (patch: Record<string, string>) => setSearchParams((current) => {
     const next = new URLSearchParams(current);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
     return next;
   }, { replace: true });
+  // The work-order filter and the open task are URL-owned too (#3281): Back/refresh keep them.
+  const workOrderFilter = searchParams.get('wo') ?? 'all';
+  const openTaskId = searchParams.get('open');
+  const taskOpenSearch = React.useCallback((taskId: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('open', taskId);
+    return `?${next.toString()}`;
+  }, [searchParams]);
   const queue = searchParams.get('queue') === 'completed' ? 'completed'
     : searchParams.get('queue') === 'overdue' ? 'overdue' : 'open';
-  const setQueue = (next: 'open' | 'overdue' | 'completed') => setParam('queue', next === 'open' ? '' : next);
+  const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });
   const search = searchParams.get('q') ?? '';
-  const setSearch = (value: string) => setParam('q', value);
+  const setSearch = (value: string) => setParams({ q: value, page: '' });
+  const page = parsePageParam(searchParams.get('page') ?? '');
+  const setPage = (next: number, options?: { replace?: boolean }) => setSearchParams((current) => {
+    const params = new URLSearchParams(current);
+    if (next > 1) params.set('page', String(next));
+    else params.delete('page');
+    return params;
+  }, options);
   const { data: tasks, isPending, isError, refetch } = useMyTasks();
   const { updateStatus } = useMyTaskMutations();
   // JOB-F17: the issue each task was made from — one read for the page, keyed by the sorted ids.
@@ -193,37 +193,38 @@ const MyTasks: React.FC = () => {
   // Display labels for the DB `task_status` enum. The VALUES stay the raw enum strings (they are
   // persisted); only the labels are translated. Static keys, one per member — a computed
   // `t(`task.status.${s}`)` would be invisible to i18next-parser and so to the completeness gate.
-  const statusLabels: Record<TaskStatus, string> = {
+  const statusLabels: Record<TaskStatus, string> = React.useMemo(() => ({
     'To Do': statusLabel('task', 'To Do', t),
     'In Progress': statusLabel('task', 'In Progress', t),
     Done: statusLabel('task', 'Done', t),
     Blocked: statusLabel('task', 'Blocked', t),
-  };
+  }), [t]);
 
   // C13 (DS my-tasks #4): the priority the record holds, said in words. An UNSET priority prints
   // nothing at all — "Normal" is a real, chosen value, so it must never stand in for "not set".
-  const priorityLabels: Record<TaskPriority, string> = {
+  const priorityLabels: Record<TaskPriority, string> = React.useMemo(() => ({
     Urgent: t('myTasks.priority.urgent', 'Priority: Urgent'),
     High: t('myTasks.priority.high', 'Priority: High'),
     Normal: t('myTasks.priority.normal', 'Priority: Normal'),
     Low: t('myTasks.priority.low', 'Priority: Low'),
-  };
+  }), [t]);
 
   const visibleTasks = React.useMemo(() => {
     if (!tasks) return [];
-    const normalizedSearch = search.trim().toLocaleLowerCase();
     return tasks.filter((task) => {
       if (workOrderFilter === 'none' ? task.work_order_id != null : workOrderFilter !== 'all' && task.work_order_id !== workOrderFilter) return false;
+      if (projectFilter !== 'all' && task.project_id !== projectFilter) return false;
+      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
+      if (priorityFilter !== 'all' && task.priority !== priorityFilter) return false;
       const isCompleted = task.status === 'Done';
       if (queue === 'completed' ? !isCompleted : isCompleted) return false;
       // M6: the Overdue queue is every open task past its deadline — the set a manager chases.
       if (queue === 'overdue' && !isOverdueTask(task, today)) return false;
       // #1461 due=week: open tasks due by the end of this week (the figure's counted set).
       if (dueBy && !isCompleted && !(task.end_date !== null && task.end_date <= dueBy)) return false;
-      if (!normalizedSearch) return true;
-      return `${task.name} ${task.project_name ?? ''} ${task.project_contractual_name ?? ''}`.toLocaleLowerCase().includes(normalizedSearch);
+      return myTaskSearchMatches(task, search);
     });
-  }, [tasks, queue, search, dueBy, workOrderFilter, today]);
+  }, [tasks, queue, search, dueBy, workOrderFilter, projectFilter, statusFilter, priorityFilter, today]);
 
   // Unknown (list not loaded) is null: the open-task figure is a fact only once the read has
   // landed, and it never renders as a fabricated 0 (unknown-as-zero audit F19).
@@ -279,319 +280,231 @@ const MyTasks: React.FC = () => {
     return groups;
   }, [tasks, visibleTasks, t, today]);
 
-  const rowBudget = useRowBudget(visibleTasks.length);
-  const drawn = React.useMemo(() => {
-    let left = rowBudget;
-    return grouped.map((group) => {
-      const items = group.items.slice(0, left);
-      left -= items.length;
-      return { ...group, items };
-    }).filter((group) => group.items.length > 0);
-  }, [grouped, rowBudget]);
+  const projectOptions = [...new Map((tasks ?? []).filter((task) => task.project_id && task.project_name)
+    .map((task) => [task.project_id!, task.project_name!] as const)).entries()]
+    .map(([value, label]) => ({ value, label }));
+  const workOrderOptions = [...new Map((tasks ?? []).filter((task) => task.work_order_id && task.work_order_name)
+    .map((task) => [task.work_order_id!, task.work_order_name!] as const)).entries()]
+    .map(([value, label]) => ({ value, label }));
+  const hasActiveFilters = Boolean(search.trim() || dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
+  useClampPage(page, visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
+  const orderedTasks = React.useMemo(() => [...visibleTasks].sort((a, b) => {
+    const urgency = urgencyKey(a, today) - urgencyKey(b, today);
+    if (urgency !== 0) return urgency;
+    if (a.end_date === b.end_date) return 0;
+    if (!a.end_date) return 1;
+    if (!b.end_date) return -1;
+    return a.end_date.localeCompare(b.end_date);
+  }), [visibleTasks, today]);
+  const pageStart = (page - 1) * MY_TASKS_PAGE_SIZE;
+  const pageRows = orderedTasks.slice(pageStart, pageStart + MY_TASKS_PAGE_SIZE);
+
+  const columns = React.useMemo<Column<MyTask>[]>(() => [
+    {
+      key: 'task', header: tasksT('myTasks.columns.task', 'Task'), kind: 'primary', rowHeader: true,
+      cell: (task) => (
+        <div data-testid={`my-task-row-${task.id}`} className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            {/* #3281: the name opens the shared ?open=<id> drawer, keeping the active filters; Open full page goes to /tasks/<id>. */}
+            <Link to={{ pathname: '/my-tasks', search: taskOpenSearch(task.id) }}
+              className="min-w-0 break-words font-medium hover:underline" title={task.name}>{task.name}</Link>
+            {task.archived_at && <StatusPill variant="neutral">{t('myTasks.archived', 'Archived')}</StatusPill>}
+            {task.priority && <StatusPill variant={task.priority === 'Urgent' ? 'overdue' : task.priority === 'High' ? 'warn' : 'neutral'}>{priorityLabels[task.priority]}</StatusPill>}
+          </div>
+          {sourceIssues?.get(task.id) && <SourceIssueLink incidentId={sourceIssues.get(task.id)!} className="inline-block text-control font-medium text-primary underline-offset-2 hover:underline" />}
+          <LinkedRecordLine className="flex flex-wrap items-center gap-x-2 gap-y-1 text-control" task={{
+            procurement_id: task.procurement_id ?? null,
+            expense_claim_id: task.expense_claim_id ?? null,
+            material_request_id: task.material_request_id ?? null,
+            closed_by_record_type: task.closed_by_record_type ?? null,
+            closed_by_record_status: task.closed_by_record_status ?? null,
+          }} linked={linkedRecords?.get(task.id)} />
+        </div>
+      ),
+      sortValue: (task) => task.name,
+      exportValue: (task) => task.name,
+    },
+    {
+      key: 'workOrder', header: tasksT('myTasks.columns.workOrder', 'Work order'), kind: 'meta',
+      cell: (task) => task.work_order_id && task.work_order_name
+        ? <Link to={`/work-orders/${task.work_order_id}`} className="text-primary hover:underline">{task.work_order_name}</Link>
+        : '—',
+      sortValue: (task) => task.work_order_name,
+      exportValue: (task) => task.work_order_name ?? '',
+    },
+    {
+      key: 'due', header: tasksT('myTasks.columns.due', 'Due'), kind: 'date',
+      cell: (task) => <div className="space-y-1 text-control text-muted-foreground">
+        {task.end_date && <span className="block">{t('myTasks.due', 'Due {{date}}', { date: formatDay(task.end_date) })}</span>}
+        {task.start_date && <span className="block">{t('myTasks.start', 'Start {{date}}', { date: formatDay(task.start_date) })}</span>}
+        {isOverdueTask(task, today) && <LateText data-testid={`my-task-late-status-${task.id}`} emphasis={isMostUrgentLateRow(lateTasks, task)}>
+          {formatDaysOverdue(task.end_date, tStatus) ?? t('myTasks.overdue', 'Overdue')}
+        </LateText>}
+      </div>,
+      sortValue: (task) => task.end_date,
+      exportValue: (task) => task.end_date ?? '',
+      exportType: 'date',
+    },
+    {
+      key: 'status', header: tasksT('myTasks.columns.status', 'Status'), kind: 'status',
+      cell: (task) => <SelectField hideLabel label={`${t('myTasks.changeStatusOf', 'Change status of')} ${task.name}`}
+        value={task.status} disabled={updateStatus.isPending}
+        onChange={(value) => updateStatus.mutate({ id: task.id, projectId: task.project_id, status: value as TaskStatus }, {
+          onError: (error) => { const { headline, detail } = classifyMutationError(error); toast(headline, detail, 'warning'); },
+        })}
+        options={TASK_STATUS_OPTIONS.map((status) => ({ value: status, label: statusLabels[status] }))}
+        className="w-full min-w-[120px] sm:w-auto max-sm:[&_button]:min-h-11" />,
+      sortValue: (task) => task.status,
+      exportValue: (task) => task.status,
+    },
+    {
+      key: 'actions', header: tasksT('myTasks.actions', 'Actions'), kind: 'actions', sortable: false, hideable: false,
+      cell: (task) => <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-label={`${t('comments.open', 'Comments')} ${task.name}`} title={t('comments.open', 'Comments')}
+          onClick={() => setCommentsTask({ id: task.id, name: task.name, status: task.status })} className={`${ROW_ACTION_CLASS} max-lg:px-0`}>
+          <Icon name="message" className="size-4" />{t('comments.open', 'Comments')}
+        </button>
+        {task.project_id && <Link to={`/timesheets?project=${task.project_id}`} aria-label={t('myTasks.logTime', 'Log time')}
+          title={t('myTasks.logTime', 'Log time')} className={ROW_ACTION_CLASS}>
+          <Icon name="clock" className="size-4" />{t('myTasks.logTime', 'Log time')}
+        </Link>}
+      </div>,
+      exportValue: () => '',
+    },
+  ], [t, tasksT, statusLabels, priorityLabels, sourceIssues, linkedRecords, today, tStatus, lateTasks, updateStatus, toast, taskOpenSearch]);
+  const columnVisibility = useColumnVisibility(MY_TASKS_LIST_ID, columns);
+  const exportColumns = React.useMemo(() => columns.filter((column) => column.key !== 'actions'), [columns]);
+  const viewOptions = [
+    { value: 'open', label: t('tasks:myTasks.openTasksShort', 'Open'), ariaLabel: t('myTasks.openTasks', 'Open tasks'), count: openTaskCount ?? undefined },
+    { value: 'overdue', label: t('tasks:myTasks.overdueShort', 'Overdue'), count: tasks ? lateTasks.length : undefined },
+    { value: 'completed', label: t('myTasks.completed', 'Completed'), count: tasks?.filter((task) => task.status === 'Done').length },
+  ];
+  const groupOptions = [
+    { value: 'project', label: tasksT('myTasks.columns.project', 'Project') },
+    { value: 'workOrder', label: tasksT('myTasks.columns.workOrder', 'Work order') },
+    { value: 'priority', label: tasksT('myTasks.columns.priority', 'Priority') },
+  ];
+  const filterBuilder = <>
+    <ListFilterChips
+      defs={[
+        { key: 'workOrder', label: tasksT('workOrderFilter.label', 'Filter by work order'), kind: 'select', options: [
+          { value: 'none', label: tasksT('workOrderFilter.none', 'No work order'), exclusive: true },
+          ...workOrderOptions,
+        ] },
+        { key: 'project', label: tasksT('myTasks.filters.project', 'Project'), kind: 'select', options: projectOptions },
+        { key: 'status', label: tasksT('myTasks.columns.status', 'Status'), kind: 'select', options: MY_TASK_STATUSES.map((status) => ({ value: status, label: statusLabels[status] })) },
+        { key: 'priority', label: tasksT('myTasks.columns.priority', 'Priority'), kind: 'select', options: MY_TASK_PRIORITIES.map((priority) => ({ value: priority, label: priorityLabels[priority] })) },
+        { key: 'due', label: tasksT('myTasks.columns.due', 'Due'), kind: 'select', options: [{ value: 'week', label: tasksT('thisWeek', 'This week') }] },
+      ]}
+      values={{
+        ...(workOrderFilter !== 'all' ? { workOrder: workOrderFilter } : {}),
+        ...(projectFilter !== 'all' ? { project: projectFilter } : {}),
+        ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+        ...(priorityFilter !== 'all' ? { priority: priorityFilter } : {}),
+        ...(dueThisWeekOnly ? { due: 'week' } : {}),
+      }}
+      onChange={(next) => {
+        setProjectFilter(next.project ?? 'all');
+        setStatusFilter(next.status ?? 'all');
+        setPriorityFilter(next.priority ?? 'all');
+        setParams({
+          wo: next.workOrder && next.workOrder !== 'all' ? next.workOrder : '',
+          due: next.due ?? '',
+          page: '',
+        });
+      }}
+    />
+    {search && <Button variant="ghost" size="sm" onClick={() => setSearch('')}>{t('myTasks.clearSearch', 'Clear search')}</Button>}
+    {hasActiveFilters && <Button variant="ghost" size="sm" onClick={() => {
+      setProjectFilter('all'); setStatusFilter('all'); setPriorityFilter('all');
+      setParams({ wo: '', q: '', due: '', queue: '', page: '' });
+    }}>{tasksT('myTasks.clearFilters', 'Clear filters')}</Button>}
+  </>;
+  const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
+    <div data-testid="my-tasks-waiting-summary" className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-waiting-surface p-4">
+      <span data-testid="my-tasks-open-count" aria-label={`${openTaskCount} ${t('myTasks.openTasks', 'Open tasks')}`} className="text-metric font-semibold tabular-nums text-foreground">{openTaskCount}</span>{' '}
+      <span aria-hidden="true" className="text-control font-medium text-foreground">{t('tasks:myTasks.openTasksShort', 'Open')}</span>
+      {lateTasks.length > 0 && <>{' '}<span aria-hidden="true" className="text-muted-foreground">·</span>{' '}
+        <StatusPill variant="overdue" wrap={false} role="status" data-testid="my-tasks-overdue-count"
+          aria-label={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`} title={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`}>
+          {lateTasks.length} {t('myTasks.overdue', 'Overdue')}
+        </StatusPill></>}
+    </div>
+  ) : undefined;
+  const noProjectGroupKey = '__no-project__';
+  const groupKey = (task: MyTask) => groupBy === 'project'
+    ? task.project_id ?? noProjectGroupKey
+    : groupBy === 'workOrder'
+      ? task.work_order_name ?? tasksT('workOrderFilter.none', 'No work order')
+      : task.priority ? priorityLabels[task.priority] : tasksT('myTasks.filters.noPriority', 'Not set');
+  const groupOrder = groupBy === 'project'
+    ? grouped.map((group) => group.projectId ?? noProjectGroupKey).filter((id) => pageRows.some((task) => (task.project_id ?? noProjectGroupKey) === id))
+    : undefined;
+  const groupHeader = groupBy === 'project' ? (key: string, groupTasks: MyTask[]) => {
+    const task = groupTasks[0];
+    const projectId = task?.project_id;
+    return projectId
+      ? <Link to={`/projects/${projectId}/tasks`} title={task.project_contractual_name ?? undefined}
+          className="text-control font-medium text-primary-text hover:underline">{task.project_name ?? key}</Link>
+      : <span data-testid="my-tasks-no-project-heading">{t('myTasks.noProjectGroup', 'No project')}</span>;
+  } : undefined;
+  const groupLabel = groupBy === 'project' ? (key: string) => key === noProjectGroupKey
+    ? t('myTasks.noProjectGroup', 'No project')
+    : grouped.find((group) => group.projectId === key)?.projectName ?? key
+    : undefined;
 
   return (
-    <div>
-      {/* Judging my-tasks #4 (place confirms its name): the rail and the breadcrumb already call
-          this place "My Tasks"; the page said "Tasks". One place, one name — and one key: the same
-          `shell.nav.myTasks` the rail and breadcrumb read, so the two cannot drift apart again. */}
-      <PageHeader title={t('shell.nav.myTasks', 'My Tasks')} />
-
-      {!isPending && !isError && tasks && tasks.length > 0 && (
-        <div className={`mb-4 flex min-w-0 flex-wrap items-center gap-4 ${queue === 'open' ? 'border-b border-border pb-4' : 'border-b border-border pb-4'}`}>
-          {queue === 'open' && openTaskCount !== null && (
-            // Judging my-tasks #1 (Emphasis): one bare "17" and one bare red "15" made the reader
-            // guess what was counted. Each figure now carries its word — "17 Open · 15 Overdue" —
-            // and the exception colour sits once, on the overdue count, not on both.
-            <div data-testid="my-tasks-waiting-summary" className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-waiting-surface p-4">
-              <span
-                data-testid="my-tasks-open-count"
-                aria-label={`${openTaskCount} ${t('myTasks.openTasks', 'Open tasks')}`}
-                className="text-metric font-semibold tabular-nums text-foreground"
-              >
-                {openTaskCount}
-              </span>{' '}
-              {/* The visible word is the figure's label. It is hidden from assistive tech because
-                  the figure's own name already says "N Open tasks" — the word is not announced twice. */}
-              <span aria-hidden="true" className="text-control font-medium text-foreground">
-                {t('tasks:myTasks.openTasksShort', 'Open')}
-              </span>
-              {lateTasks.length > 0 && (
-                <>
-                  {' '}
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    ·
-                  </span>{' '}
-                  <StatusPill
-                    variant="overdue"
-                    wrap={false}
-                    role="status"
-                    data-testid="my-tasks-overdue-count"
-                    aria-label={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`}
-                    title={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`}
-                  >
-                    {lateTasks.length} {t('myTasks.overdue', 'Overdue')}
-                  </StatusPill>
-                </>
-              )}
-            </div>
-          )}
-          {/* DESIGN.md `seg`: the shared inline segmented control, `toggle` semantics — a queue
-              filter with no tabpanels, so aria-pressed beats role="tab" (ViewToggle doc). */}
-          <ViewToggle
-            className="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1"
-            semantics="toggle"
-            ariaLabel={t('myTasks.queueLabel', 'Task status')}
-            value={queue}
-            onChange={setQueue}
-            options={[
-              { value: 'open', label: t('tasks:myTasks.openTasksShort', 'Open'), ariaLabel: t('myTasks.openTasks', 'Open tasks') },
-              { value: 'overdue', label: t('tasks:myTasks.overdueShort', 'Overdue') },
-              { value: 'completed', label: t('myTasks.completed', 'Completed') },
-            ]}
-          />
-          <div className="w-full min-w-0 sm:w-auto sm:max-w-xs"><SelectField id="my-task-work-order-filter" hideLabel
-            label={tasksT('workOrderFilter.label', 'Filter by work order')} value={workOrderFilter} onChange={setWorkOrderFilter}
-            options={[{ value: 'all', label: tasksT('workOrderFilter.all', 'All work orders') }, { value: 'none', label: tasksT('workOrderFilter.none', 'No work order') }, ...Array.from(new Map((tasks ?? []).filter((task) => task.work_order_id && task.work_order_name).map((task) => [task.work_order_id!, task.work_order_name!])).entries()).map(([value, label]) => ({ value, label }))]} /></div>
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:basis-full xl:basis-auto xl:flex-1">
-            {/* #1461: a due=week drill names the active window and can clear it. */}
-            {dueBy && (
-              <StatusPill variant="warn" className="shrink-0">
-                <button type="button" onClick={clearDueFilter} className="inline-flex items-center gap-1" aria-label={tasksT('clearDueWeek', 'Clear the due-this-week filter')}>
-                  {tasksT('dueThisWeek', 'Due this week')}
-                  <span aria-hidden="true">✕</span>
-                </button>
-              </StatusPill>
-            )}
-            {/* Shared list search (Companies/Projects pattern): DESIGN search shell + the
-                `search_used` analytics contract; `flex-1` fills the toolbar row, and below `sm`
-                the variant classes drop the base `min-w-[190px]` clip (clsx cannot merge). */}
-            <SearchMini
-              aria-label={t('myTasks.searchLabel', 'Search your tasks')}
-              placeholder={t('myTasks.searchPlaceholder', 'Search your tasks')}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              searchSurface="my-tasks-list"
-              module="tasks"
-              resultCount={visibleTasks.length}
-              containerClassName="min-w-0 flex-1 max-sm:w-full"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="touch-target h-8 shrink-0 rounded-lg px-2 text-control font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {t('myTasks.clearSearch', 'Clear search')}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {isPending && <ListState variant="loading" rows={4} />}
-
-      {isError && (
-        <ListState
-          variant="error"
-          title={t('myTasks.error.title', "Couldn't load your tasks")}
-          sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')}
-          onRetry={() => refetch()}
-        />
-      )}
-
-      {!isPending && !isError && tasks && tasks.length === 0 && (
-        <ListState
-          variant="empty"
-          icon="check"
-          title={t('myTasks.empty.title', 'No tasks assigned to you')}
-          sub={t(
-            'myTasks.empty.sub',
-            'When tasks are assigned to you they will appear here across all your projects.',
-          )}
-        />
-      )}
-
-      {!isPending && !isError && tasks && tasks.length > 0 && visibleTasks.length === 0 && (
-        <div className="py-8 text-center" role="status">
-          <p className="text-sm text-muted-foreground">
-            {search.trim()
-              ? t('myTasks.noSearchResults', 'No tasks match your search')
-              : queue === 'overdue'
-                ? tasksT('myTasks.nothingOverdue', 'Nothing is overdue')
-                : t('myTasks.noTasksInView', 'No tasks in this view')}
-          </p>
-        </div>
-      )}
-
-      {!isPending && !isError && grouped.length > 0 && (
-        <div className="space-y-6">
-          {drawn.map((group) => (
-            <section key={group.projectId} aria-label={group.projectName} className="min-w-0 rounded-lg border border-border bg-card">
-              <h2 className="break-words px-4 pb-3 pt-4 text-group font-semibold text-foreground">
-                {/* CW-7: the Engineer's task entry point deep-links to the project's Tasks tab
-                    explicitly (/projects/:id/tasks) — the project URL default is role-invariant
-                    Overview, so this link carries the intent rather than mutating the default. */}
-                {group.projectId ? (
-                  <Link
-                    to={`/projects/${group.projectId}/tasks`}
-                    title={group.legalName && group.legalName !== group.projectName ? group.legalName : undefined}
-                    className="rounded hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {group.projectName}
-                  </Link>
-                ) : (
-                  // FR-FCT-041: a heading, NOT a link — there is nothing to navigate to, and a link
-                  // to `/projects/null/tasks` is what this replaces.
-                  <span data-testid="my-tasks-no-project-heading">{group.projectName}</span>
-                )}
-              </h2>
-              <div className="divide-y divide-border border-t border-border">
-                {group.items.map((task) => (
-                  <div
-                    key={task.id}
-                    data-testid={`my-task-row-${task.id}`}
-                    className={`grid min-w-0 gap-2 px-4 py-3 xl:grid-cols-[minmax(0,1fr)_9rem_minmax(0,23rem)] xl:items-baseline xl:gap-4 ${ROW_BELOW_FOLD}`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                        {/* Fix #6 (AC-FIX6-NAV-01): task name opens the project's Tasks tab.
-                            No /tasks/:id route exists; navigating to /projects/:id/tasks is the
-                            lower-risk option — the tab is already deep-linkable (App.tsx). */}
-                        {/* AC-JR-T25: task name deep-links to the specific task row via
-                            #task-<id> anchor — TasksTab scrolls to and highlights it. */}
-                        {task.project_id || task.meeting_id ? (
-                          <Link
-                            to={task.project_id ? `/projects/${task.project_id}/tasks#task-${task.id}` : `/meetings/${task.meeting_id}#task-${task.id}`}
-                            className="block min-w-0 basis-full break-words text-control font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-                            title={task.name}
-                          >
-                            {task.name}
-                          </Link>
-                        ) : (
-                          <span
-                            className="block min-w-0 basis-full break-words text-control font-medium"
-                            title={task.name}
-                          >
-                            {task.name}
-                          </span>
-                        )}
-                        {/* C13 (DS my-tasks #1/#4): the queue's own record facts — an archived
-                            task says so (its project hides it), and a priority is printed in words.
-                            Both are named, never left to a colour. */}
-                        {task.archived_at && (
-                          <StatusPill variant="neutral">{t('myTasks.archived', 'Archived')}</StatusPill>
-                        )}
-                        {task.priority && (
-                          <StatusPill variant={task.priority === 'Urgent' ? 'overdue' : task.priority === 'High' ? 'warn' : 'neutral'}>
-                            {priorityLabels[task.priority]}
-                          </StatusPill>
-                        )}
-                      </div>
-                      {sourceIssues?.get(task.id) && (
-                        <SourceIssueLink
-                          incidentId={sourceIssues.get(task.id)!}
-                          className="mt-0.5 inline-block text-control font-medium text-primary underline-offset-2 hover:underline"
-                        />
-                      )}
-                      <LinkedRecordLine
-                        className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-control"
-                        task={{
-                          procurement_id: task.procurement_id ?? null,
-                          expense_claim_id: task.expense_claim_id ?? null,
-                          material_request_id: task.material_request_id ?? null,
-                          closed_by_record_type: task.closed_by_record_type ?? null,
-                          closed_by_record_status: task.closed_by_record_status ?? null,
-                        }}
-                        linked={linkedRecords?.get(task.id)}
-                      />
-                      {task.work_order_id && task.work_order_name && (
-                        <Link to={`/work-orders/${task.work_order_id}`} className="mt-0.5 inline-block text-control font-medium text-primary underline-offset-2 hover:underline">
-                          {task.work_order_name}
-                        </Link>
-                      )}
-                    </div>
-                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-control text-muted-foreground xl:flex-col">
-                      {task.end_date && (
-                        <span>{t('myTasks.due', 'Due {{date}}', { date: formatDay(task.end_date) })}</span>
-                      )}
-                      {task.start_date && (
-                        <span>{t('myTasks.start', 'Start {{date}}', { date: formatDay(task.start_date) })}</span>
-                      )}
-                    {/* AC-IFW-TASKS-01: overdue badge — color+shape, not color-only (WCAG AA).
-                        Words (docs/ux/screen-rules.md): a task past its due date is "overdue"
-                        everywhere — rows read "N days overdue"; "late" is reserved for phases. */}
-                    {isOverdueTask(task, today) && (
-                      <LateText
-                        data-testid={`my-task-late-status-${task.id}`}
-                        emphasis={isMostUrgentLateRow(lateTasks, task)}
-                      >
-                        {formatDaysOverdue(task.end_date, tStatus) ?? t('myTasks.overdue', 'Overdue')}
-                      </LateText>
-                    )}
-                    </div>
-                    {/* Action cluster: Log time + status control. */}
-                    <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-                      {/* #790: comments for ANY task of mine — also the only surface for a project-less task.
-                          Director B6: the word "Comments" is painted beside the icon at both widths;
-                          its accessible name still names the row it opens. */}
-                      <button
-                        type="button"
-                        aria-label={`${t('comments.open', 'Comments')} ${task.name}`}
-                        title={t('comments.open', 'Comments')}
-                        onClick={() => setCommentsTask({ id: task.id, name: task.name, status: task.status })}
-                        className={`${ROW_ACTION_CLASS} max-lg:px-0`}
-                      >
-                        <Icon name="message" className="size-4" />
-                        {t('comments.open', 'Comments')}
-                      </button>
-                      {/* AC-IFW-TASKS-02: Log time → Timesheets pre-filled with this task's project.
-                          ⚑ FR-FCT-042: absent entirely on a project-less task. `timesheet_entries`
-                          keeps `project_id NOT NULL` (FR-FCT-005), so the destination CANNOT accept
-                          this task — offering the control and failing at the far end would be worse
-                          than not offering it. Director B6: the word is back beside the clock. */}
-                      {task.project_id ? (
-                        <Link
-                          to={`/timesheets?project=${task.project_id}`}
-                          aria-label={t('myTasks.logTime', 'Log time')}
-                          title={t('myTasks.logTime', 'Log time')}
-                          className={ROW_ACTION_CLASS}
-                        >
-                          <Icon name="clock" className="size-4" />
-                          {t('myTasks.logTime', 'Log time')}
-                        </Link>
-                      ) : null}
-                      {/* Fix #6 (AC-FIX6-NAV-02/03): use SelectField (app's shared status
-                          control, matching the TasksTab pattern) instead of a raw OS <select>.
-                          Engineer may set own task status per the `taskStatus` policy. */}
-                      <SelectField
-                        hideLabel
-                        label={`${t('myTasks.changeStatusOf', 'Change status of')} ${task.name}`}
-                        value={task.status}
-                        disabled={updateStatus.isPending}
-                        onChange={(v) =>
-                          updateStatus.mutate(
-                            { id: task.id, projectId: task.project_id, status: v as TaskStatus },
-                            {
-                              onError: (err) => {
-                                const { headline, detail } = classifyMutationError(err);
-                                toast(headline, detail, 'warning');
-                              },
-                            },
-                          )
-                        }
-                        options={TASK_STATUS_OPTIONS.map((s) => ({ value: s, label: statusLabels[s] }))}
-                        className="w-full min-w-[120px] sm:w-auto max-sm:[&_button]:min-h-11"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+    <ListPage
+      title={t('shell.nav.myTasks', 'My Tasks')}
+      count={tasks && !isPending && !isError ? visibleTasks.length : undefined}
+      total={hasActiveFilters && !isPending ? tasks?.length : undefined}
+      summary={summary}
+      searchConfig={{ value: search, onChange: setSearch, placeholder: t('myTasks.searchPlaceholder', 'Search your tasks'),
+        ariaLabel: t('myTasks.searchLabel', 'Search your tasks'), searchSurface: 'my-tasks-list', module: 'tasks', resultCount: visibleTasks.length }}
+      viewsConfig={{ options: viewOptions, value: queue, onChange: setQueue, ariaLabel: t('myTasks.queueLabel', 'Task status'), semantics: 'toggle' }}
+      filterBuilder={filterBuilder}
+      groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy, onChange: (value) => { setGroupBy(value as typeof groupBy); setPage(1); }, options: groupOptions }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={tasks && !isPending && !isError ? { shown: pageRows.length, total: visibleTasks.length } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={visibleTasks} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
+    >
+      {isPending && <ListState variant="loading" shape="table" columns={5} rows={5} />}
+      {isError && <ListState variant="error" title={t('myTasks.error.title', "Couldn't load your tasks")}
+        sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')} onRetry={() => refetch()} />}
+      {!isPending && !isError && tasks && tasks.length === 0 && <ListState variant="empty" icon="check"
+        title={t('myTasks.empty.title', 'No tasks assigned to you')}
+        sub={t('myTasks.empty.sub', 'When tasks are assigned to you they will appear here across all your projects.')} />}
+      {!isPending && !isError && tasks && tasks.length > 0 && visibleTasks.length === 0 && <div className="py-8 text-center" role="status">
+        <p className="text-sm text-muted-foreground">{search.trim() ? t('myTasks.noSearchResults', 'No tasks match your search')
+          : queue === 'overdue' ? tasksT('myTasks.nothingOverdue', 'Nothing is overdue') : t('myTasks.noTasksInView', 'No tasks in this view')}</p>
+      </div>}
+      {!isPending && !isError && visibleTasks.length > 0 && <DataTable<MyTask>
+        rows={pageRows}
+        columns={columns}
+        rowKey={(task) => task.id}
+        tableId="my-tasks-list"
+        accessibleName={t('shell.nav.myTasks', 'My Tasks')}
+        hiddenColumns={columnVisibility.hiddenColumns}
+        defaultSort={{ key: 'due', dir: 'asc' }}
+        groupBy={groupKey}
+        groupLabel={groupLabel}
+        groupOrder={groupOrder}
+        groupHeader={groupHeader}
+        groupHeaderSpan
+        total={visibleTasks.length}
+        pagination={{ page, pageSize: MY_TASKS_PAGE_SIZE, onPageChange: setPage }}
+      />}
       <TaskCommentsDrawer task={commentsTask} onClose={() => setCommentsTask(null)} />
-    </div>
+      {openTaskId && (
+        <MyTasksDrawerHost
+          taskId={openTaskId}
+          fallbackRow={(tasks ?? []).find((row) => row.id === openTaskId)}
+          sourceIssueId={sourceIssues?.get(openTaskId) ?? null}
+          onSelectTask={(nextId) => setParams({ open: nextId })}
+          onClose={() => setParams({ open: '' })}
+        />
+      )}
+    </ListPage>
   );
 };
 

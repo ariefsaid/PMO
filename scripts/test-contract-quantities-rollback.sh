@@ -18,6 +18,8 @@ text=Path('scripts/contract-quantities-rollback.test.sql').read_text()
 # to work_order_lines; 1047 / 1046 opening balances reference work_order_acceptances; 1040's dsr_progress_lines
 # references work_order_lines; 1041 holds the functions over 1040's tables.
 dependents=[
+    # 2944's storage delete policy reads 1040's dsr_photos.
+    'supabase/migrations/rollback/2944_incident_video_type_paper_form_remove_down.sql',
     # Owner-material views (2791) read 1321's dsr_stock_postings; 2790's tables and columns sit on 1162's requisitions.
     'supabase/migrations/rollback/2793_owner_material_closed_reconciliation_down.sql',
     'supabase/migrations/rollback/2791_owner_material_rpcs_down.sql',

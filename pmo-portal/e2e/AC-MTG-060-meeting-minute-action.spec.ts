@@ -150,11 +150,13 @@ test.describe('AC-MTG-060: meeting → minute → /action → task linkage → f
     // ── 5. GOAL: the task exists in the meeting's Action items list. This list renders only
     //       tasks whose meeting_id is THIS meeting (0206) read back from the server — the
     //       linkage oracle, not a DOM detail. It carries the EDITED name, never the raw line.
-    const actionItems = page.getByTestId('action-items-list');
+    await page.getByRole('tab', { name: /^Action items(?:\s+\d+)?$/ }).click();
+    const actionItems = page.getByRole('tabpanel', { name: /^Action items/ }).getByRole('table');
     await expect(actionItems.getByText(taskName)).toBeVisible({ timeout: 15_000 });
     await expect(actionItems).toContainText(currentUserName);
     await expect(actionItems).toContainText('Due date');
     //       …and the minutes carry an actionItem block that renders the LIVE task (id-only, DD-MTG-2).
+    await page.getByRole('tab', { name: /^Minutes(?:\s+\d+)?$/ }).click();
     await expect(page.getByTestId('minutes-blocknote').getByTestId('action-item').getByText(taskName)).toBeVisible();
     //       The block REPLACED the line — the same words are not shown twice (the other minute stays).
     await expect(page.getByTestId('minutes-blocknote')).not.toContainText(actionLine);
@@ -169,10 +171,11 @@ test.describe('AC-MTG-060: meeting → minute → /action → task linkage → f
     await expect(page.getByRole('heading', { name: meetingTitle })).toBeVisible();
     await expect(page.getByTestId('minutes-blocknote')).toContainText(minuteLine); // the persisted minute
     await expect(page.getByTestId('minutes-blocknote').getByTestId('action-item').getByText(taskName)).toBeVisible();
-    await expect(page.getByTestId('action-items-list').getByText(taskName)).toBeVisible({
+    await page.getByRole('tab', { name: /^Action items(?:\s+\d+)?$/ }).click();
+    await expect(page.getByRole('tabpanel', { name: /^Action items/ }).getByRole('table').getByText(taskName)).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByTestId('action-items-list')).toContainText(currentUserName);
+    await expect(page.getByRole('tabpanel', { name: /^Action items/ }).getByRole('table')).toContainText(currentUserName);
 
     // ── 7. The same persisted task appears in the assignee's focused personal queue.
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'My Tasks', exact: true }).click();

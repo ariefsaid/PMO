@@ -2,7 +2,8 @@ import { getNumberLocale } from "@/src/lib/locale/activeLocale";
 import React, { memo, useMemo, useRef } from 'react';
 import { rowContentKey, useLiveRowProps } from './useLiveRowProps';
 import { RowOpenControl } from './RowOpenControl';
-import type { Table, Row as TableRow } from '@tanstack/react-table';
+import type { Table } from '@tanstack/react-table';
+import type { DataTableFeatures, GridRow, TableRow } from './DataTableShared';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { Icon } from './icons';
@@ -111,16 +112,6 @@ function createSeamStore(): SeamStore {
 function RowMenuSeam({ store }: { store: SeamStore }) {
   const visible = React.useSyncExternalStore(store.subscribe, store.get, () => false);
   return visible ? <span aria-hidden data-dt-seam className={ROW_MENU_SEAM_CLASS} /> : null;
-}
-
-function TableOverflowControls({ store, scrollportRef }: { store: SeamStore; scrollportRef: React.RefObject<HTMLDivElement | null> }) {
-  const { t } = useTranslation('common');
-  const visible = React.useSyncExternalStore(store.subscribe, store.get, () => false);
-  if (!visible) return null;
-  return <div className="flex justify-end gap-1 border-b border-border bg-card px-2 py-1 print:hidden">
-      <button type="button" aria-label={t('ui:table.scrollLeft', 'Scroll table left')} className="grid size-8 place-items-center rounded border border-border hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={() => scrollportRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}><Icon name="chev" className="size-4 rotate-180" /></button>
-      <button type="button" aria-label={t('ui:table.scrollRight', 'Scroll table right')} className="grid size-8 place-items-center rounded border border-border hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={() => scrollportRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}><Icon name="chev" className="size-4" /></button>
-    </div>;
 }
 
 // Fitting read-only tables share their page's container watch. A side panel changes
@@ -246,6 +237,7 @@ interface DataTableRowProps<Row> {
   rowHref?: string;
   canActivate: boolean;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   seamStore: SeamStore;
@@ -282,6 +274,7 @@ function dataTableRowPropsEqual<Row>(a: Readonly<DataTableRowProps<Row>>, b: Rea
     && a.canActivate === b.canActivate
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection);
 }
 
@@ -298,6 +291,7 @@ function DataTableRowInner<Row>({
   rowHref,
   canActivate,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectionLabel,
   seamStore,
@@ -402,7 +396,7 @@ function DataTableRowInner<Row>({
           <RowMenuSeam store={seamStore} />
           {(() => {
             const items = rowMenu(row) ?? [];
-            return items.length > 0 ? <RowMenu items={items} /> : null;
+            return items.length > 0 ? <RowMenu items={items} onOpenChange={onRowMenuOpenChange} /> : null;
           })()}
         </td>
       )}
@@ -425,6 +419,7 @@ interface DataTableTableBodyProps<Row> {
   onActivate?: (row: Row) => void;
   rowHref?: (row: Row) => string | undefined;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   state?: 'loading' | 'empty' | 'error';
@@ -487,6 +482,7 @@ function tableBodyPropsEqual<Row>(a: Readonly<DataTableTableBodyProps<Row>>, b: 
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowHref) === Boolean(b.rowHref)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection)
     && a.listStateNode === b.listStateNode
     && a.seamStore === b.seamStore
@@ -512,6 +508,7 @@ function DataTableTableBodyInner<Row>({
   onActivate,
   rowHref,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectionLabel,
   state,
@@ -558,6 +555,7 @@ function DataTableTableBodyInner<Row>({
               rowHref={rowHref?.(modelRow.original)}
               canActivate={canActivate}
               rowMenu={rowMenu}
+              onRowMenuOpenChange={onRowMenuOpenChange}
               selection={selection}
               selectionLabel={selectionLabel}
               seamStore={seamStore}
@@ -576,7 +574,7 @@ const DataTableTableBody = memo(DataTableTableBodyInner, tableBodyPropsEqual) as
 
 export interface DataTableDesktopProps<Row> {
   columns: Column<Row>[];
-  table: Table<Row>;
+  table: Table<DataTableFeatures, GridRow<Row>>;
   groupedRows: GroupedRowEntry<Row>[];
   collapsedGroups: Set<string>;
   groupToggle: (key: string, count: number) => React.ReactNode;
@@ -592,6 +590,7 @@ export interface DataTableDesktopProps<Row> {
   rowTarget?: (row: Row) => string | undefined;
   selectedKey?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectAllChecked: boolean | 'mixed';
   toggleAllRows: (checked: boolean) => void;
@@ -631,6 +630,7 @@ export function DataTableDesktop<Row>({
   rowTarget,
   selectedKey,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectAllChecked,
   toggleAllRows,
@@ -739,8 +739,6 @@ export function DataTableDesktop<Row>({
     // `relative` makes this scroller the containing block for the absolutely-positioned
     // `sr-only` "Actions" header (not sticky, so it is otherwise unpositioned) — without it the
     // header escapes the clip and the whole page scrolls sideways (AC-TBL-OVERFLOW-001).
-    <>
-    <TableOverflowControls store={seamStore} scrollportRef={tableBranchRef} />
     <div
       ref={tableBranchRef}
       tabIndex={0}
@@ -792,7 +790,7 @@ export function DataTableDesktop<Row>({
                   {sortable ? (
                     <button
                       type="button"
-                      onClick={() => onSort?.(col.sortKey!)}
+                      onClick={() => onSort?.(col.sortKey ?? col.key)}
                       className="inline-flex max-w-full items-center gap-1 text-inherit hover:text-foreground [&_svg]:size-3 [&_svg]:shrink-0"
                     >
                       <span id={`datatable-header-label-${tableInstanceId}-${col.key}`} title={typeof col.header === 'string' ? col.header : undefined} className="min-w-0 whitespace-normal [overflow-wrap:normal]">{col.header}</span>
@@ -823,12 +821,12 @@ export function DataTableDesktop<Row>({
                           const startWidth = header.getSize();
                           // TanStack resize pattern (#2102): flag the drag so the memoised body
                           // freezes; widths still paint live through the <table> CSS variables.
-                          table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: header.column.id }));
+                          table.setColumnResizing((info) => ({ ...info, isResizingColumn: header.column.id }));
                           const resize = (clientX: number) => table.setColumnSizing((sizing) => ({ ...sizing, [header.column.id]: Math.min(max, Math.max(min, startWidth + clientX - startX)) }));
                           // ONE end path for every gesture-terminal signal (#2102 C1): clear the
                           // freeze and write widths once, even when the mouseup never arrives.
                           beginResizeGesture<MouseEvent>('mousemove', (moveEvent) => resize(moveEvent.clientX), () => {
-                            table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: false }));
+                            table.setColumnResizing((info) => ({ ...info, isResizingColumn: false }));
                             // One persisted write per gesture, here on release — never per move.
                             persistColumnSizing();
                           });
@@ -837,12 +835,12 @@ export function DataTableDesktop<Row>({
                           const startX = event.touches[0]?.clientX;
                           if (startX === undefined) return;
                           const startWidth = header.getSize();
-                          table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: header.column.id }));
+                          table.setColumnResizing((info) => ({ ...info, isResizingColumn: header.column.id }));
                           beginResizeGesture<TouchEvent>('touchmove', (moveEvent) => {
                             const clientX = moveEvent.touches[0]?.clientX;
                             if (clientX !== undefined) table.setColumnSizing((sizing) => ({ ...sizing, [header.column.id]: Math.min(max, Math.max(min, startWidth + clientX - startX)) }));
                           }, () => {
-                            table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: false }));
+                            table.setColumnResizing((info) => ({ ...info, isResizingColumn: false }));
                             // One persisted write per gesture, here on release — never per move.
                             persistColumnSizing();
                           });
@@ -911,6 +909,7 @@ export function DataTableDesktop<Row>({
           onActivate={onActivate ? live.onActivate : undefined}
           rowHref={rowHref ? live.rowHref : undefined}
           rowMenu={rowMenu ? live.rowMenu : undefined}
+          onRowMenuOpenChange={onRowMenuOpenChange}
           selection={selection}
           selectionLabel={live.selectionLabel}
           rowKeys={rowKeys}
@@ -936,6 +935,5 @@ export function DataTableDesktop<Row>({
         </tfoot>}
       </table>
     </div>
-    </>
   );
 }

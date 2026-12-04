@@ -136,7 +136,7 @@ afterEach(() => {
 
 function mockPhoneViewport() {
   vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
-    matches: !query.includes('min-width: 768px'),
+    matches: !query.includes('min-width'),
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -288,17 +288,15 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);
   });
 
-  it('AC-1405 uses a single unboxed toolbar row and the merged client/project column in receivables', () => {
+  it('AC-1405 keeps search, status, group, filters and export in one toolbar and the merged client/project column in receivables', () => {
     h.invoices.data = [nativeInvoice({ pmo_number: 'INV-1405', status: 'Unpaid', received_date: '2026-10-01' })];
     renderPage('/finance/receivables?view=invoices', true);
 
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(toolbar).toHaveClass('border-b');
-    expect(toolbar).toHaveClass('!rounded-none');
-    expect(within(toolbar).getByRole('button', { name: 'Overdue only' })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('tablist', { name: 'Group by' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
     expect(within(toolbar).getByRole('searchbox', { name: 'Search sales invoices' })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Export & import' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Client' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Project' })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Delivery' })).toBeInTheDocument();
@@ -396,7 +394,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     ];
     const user = userEvent.setup();
     renderPage('/finance/receivables?view=invoices', true);
-    await user.click(screen.getByRole('tab', { name: 'Client' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'client');
     expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?view=invoices&group=client');
     expect(screen.getByRole('button', { name: /Acme Energy\s*2/ })).toBeInTheDocument();
     expect(screen.getByText(/Open balance/)).toBeInTheDocument();
@@ -1086,16 +1084,18 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     expect(within(drawer).queryByText(/outstanding balance is not known yet/)).not.toBeInTheDocument();
   });
 
-  it('P5: on a phone search and one Filters control share the first row; status, overdue and Group by open from it', async () => {
+  it('P5: on a phone search, status tabs, Add filter and Group by are all reachable', async () => {
     mockPhoneViewport();
     h.invoices.data = [nativeInvoice({ pmo_number: 'INV-1', status: 'Unpaid', received_date: '2026-10-01', erp_outstanding_amount: 500_000 })];
     const user = userEvent.setup();
     renderPage('/finance/receivables', true);
-    expect(screen.getByTestId('invoice-filter-group')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Filters/ }));
-    const drawer = screen.getByRole('dialog', { name: 'Filters' });
-    expect(within(drawer).getByRole('tablist', { name: 'Filter by status' })).toBeInTheDocument();
-    expect(screen.getByTestId('invoice-filter-group')).toHaveClass('flex-wrap');
+    const row = screen.getByTestId('list-page-mobile-search-row');
+    expect(within(row).getByRole('searchbox', { name: 'Search sales invoices' })).toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: 'Filter by status' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
+    // Group by is a secondary control: on a phone it is one tap away, in Options.
+    await user.click(screen.getByRole('button', { name: 'Options' }));
+    expect(screen.getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
   });
 
   it('L6: an invoice whose total due equals its amount does not repeat the figure', () => {
@@ -1111,15 +1111,12 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     expect(within(drawer).queryByText(/unavailable/i)).not.toBeInTheDocument();
   });
 
-  it('P5: on a phone the status filter is one select, so no status chip is clipped', async () => {
+  it('P5: on a phone the status tabs filter the list', async () => {
     mockPhoneViewport();
     h.invoices.data = [nativeInvoice({ pmo_number: 'INV-1', status: 'Unpaid', received_date: '2026-10-01', erp_outstanding_amount: 500_000 })];
     const user = userEvent.setup();
     renderPage('/finance/receivables', true);
-    expect(screen.queryByRole('tablist', { name: 'Filter by status' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Filters/ }));
-    const drawer = screen.getByRole('dialog', { name: 'Filters' });
-    await user.click(within(drawer).getByRole('tab', { name: 'Cancelled' }));
+    await user.click(screen.getByRole('tab', { name: 'Cancelled' }));
     expect(screen.getByTestId('location')).toHaveTextContent('status=Cancelled');
   });
 

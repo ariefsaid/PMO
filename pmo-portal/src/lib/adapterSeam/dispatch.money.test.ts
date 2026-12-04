@@ -17,6 +17,7 @@ import {
 import { AdapterError, type AdapterCommand, type CommandResult, type PmoRecord } from './contract.ts';
 import { AppError, type CommandHeldOutboxMarker } from '../appError.ts';
 import { createErpAdapter } from './erpnext/adapter.ts';
+import { DOCTYPE_BODIES } from './erpnext/doctypeBodies.ts';
 import { withOdooCallBudget } from '../../../../supabase/functions/_shared/odooCallBudget.ts';
 
 const LEASE_MS = 60_000;
@@ -32,6 +33,7 @@ export function createFakeOutbox(opts: { reissueOnInconclusiveAbsence?: boolean 
   const probes = new Map<string, { externalRecordId: string }>();
   const refs: Array<{ pmoRecordId: string; externalTier: string; externalRecordId: string; domain: string }> = [];
   const heldReasons: string[] = [];
+  const failures: Array<{ id: string; lastError: string; terminal?: true | 'setup-refusal' }> = [];
   let seq = 0;
   const tupleKey = (domain: string, pmoRecordId: string, idempotencyKey: string) =>
     `${domain}::${pmoRecordId}::${idempotencyKey}`;
@@ -122,9 +124,10 @@ export function createFakeOutbox(opts: { reissueOnInconclusiveAbsence?: boolean 
       return 1;
     },
     reissueOnInconclusiveAbsence: opts.reissueOnInconclusiveAbsence ?? true,
-    async markOutboxFailed(id, _lastError, claimGeneration) {
+    async markOutboxFailed(id, lastError, claimGeneration, terminal) {
       const row = rows.get(id);
       if (!row || row.claimGeneration !== claimGeneration) return 0;
+      failures.push({ id, lastError, terminal });
       row.state = 'failed';
       row.updatedAt = Date.now();
       return 1;
@@ -143,6 +146,7 @@ export function createFakeOutbox(opts: { reissueOnInconclusiveAbsence?: boolean 
     rows,
     refs,
     heldReasons,
+    failures,
     setProbe: (domain: string, idempotencyKey: string, result: { externalRecordId: string }) =>
       probes.set(`${domain}::${idempotencyKey}`, result),
     backdate: (id: string, ms: number) => {
@@ -2088,5 +2092,62 @@ describe('#784 every revenue command names its record by the canonical uuid text
     });
     expect(commit).toHaveBeenCalledTimes(1);
     expect(result.externalRecordId).toBe('PE-0001');
+  });
+});
+
+/**
+ * A body that cannot state its ERP company is refused for a missing SETTING (`erp-company-unset`), not by ERPNext.
+ * Nothing the sweep retries can fix it, so the row is failed with its automatic attempts spent (`setup-refusal`) at
+ * the FIRST attempt; a person's Retry — the same key, after an Admin chooses the company — claims it again and lands.
+ * Driven through the REAL ERPNext adapter and body (the refusal is the body's), over a fake transport.
+ */
+describe('erp-company-unset is a setup refusal: failed at once with the sweep shut out, and a person\'s Retry lands', () => {
+  const calls: string[] = [];
+  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+    calls.push(init?.method ?? 'GET');
+    const reply = (payload: unknown) => new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (init?.method === 'POST') return reply({ name: 'PUR-ORD-2026-00001' });
+    return reply({ name: 'PUR-ORD-2026-00001', docstatus: 1 });
+  }) as unknown as typeof fetch;
+  const adapterWith = (config: Record<string, unknown>) => createErpAdapter({
+    client: { fetchImpl, apiKey: 'k', apiSecret: 's', baseUrl: 'https://erp.example.com' },
+    doctypeBodies: { 'purchase-order': DOCTYPE_BODIES['purchase-order'] },
+    ctx: { refs: { supplier: 'Spike Supplier' }, config },
+  });
+  const poCommand: AdapterCommand = {
+    domain: 'procurement', operation: 'create', idempotencyKey: 'po-key-1',
+    record: { id: 'pmo-po-1', erp_doc_kind: 'purchase-order', items: [{ item_code: 'I', qty: 1, rate: 10, schedule_date: '2026-12-01' }] },
+  };
+  const drive = (fake: ReturnType<typeof createFakeOutbox>, config: Record<string, unknown>) => dispatchMoneyWrite({
+    adapter: { tier: 'erpnext', capabilityMap: new Set(['procurement']), commit: adapterWith(config).commit },
+    command: poCommand, writeReadModel: vi.fn(), recordExternalRef: vi.fn(), money: fake.deps,
+  });
+
+  it('the first attempt fails the row as a setup refusal (attempts spent), names the code, and sends nothing to ERP', async () => {
+    const fake = createFakeOutbox();
+    calls.length = 0;
+    await expect(drive(fake, {})).rejects.toMatchObject({ code: 'erp-company-unset' });
+    expect(fake.failures).toEqual([expect.objectContaining({ lastError: expect.stringMatching(/^erp-company-unset: /), terminal: 'setup-refusal' })]);
+    expect([...fake.rows.values()][0].state).toBe('failed');
+    expect(calls).toEqual([]);
+  });
+
+  it('a manual Retry after the company is chosen claims the failed row, posts once and confirms it', async () => {
+    const fake = createFakeOutbox();
+    calls.length = 0;
+    await expect(drive(fake, {})).rejects.toMatchObject({ code: 'erp-company-unset' });
+    const result = await drive(fake, { company: 'PMO Smoke Co' });
+    expect(result.externalRecordId).toBe('PUR-ORD-2026-00001');
+    expect([...fake.rows.values()][0].state).toBe('confirmed');
+    expect(calls.filter((m) => m === 'POST')).toHaveLength(1);
+  });
+
+  it('an ERPNext rejection is NOT a setup refusal: it stays an ordinary, automatically retried failure', async () => {
+    const fake = createFakeOutbox();
+    const reject = vi.fn(async () => { throw new AdapterError('commit-rejected', 'ERPNext said no'); });
+    await expect(dispatchMoneyWrite({
+      adapter: erpnextAdapter(reject), command: poCommand, writeReadModel: vi.fn(), recordExternalRef: vi.fn(), money: fake.deps,
+    })).rejects.toMatchObject({ code: 'commit-rejected' });
+    expect(fake.failures).toEqual([expect.objectContaining({ terminal: undefined })]);
   });
 });

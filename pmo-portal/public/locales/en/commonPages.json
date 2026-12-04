@@ -284,7 +284,6 @@
       },
       "loading": "Loading…",
       "loadingLabel": "Loading contacts",
-      "openRow": "Open",
       "title": "Contacts"
     },
     "edit": "Edit",
@@ -303,13 +302,11 @@
       "title": "Company not found"
     },
     "related": {
-      "loadError": "Couldn't load {{section}}",
-      "loadErrorSub": "Something went wrong. Try again."
+      "loadError": "Couldn't load {{section}}"
     },
     "relatedProcurement": {
       "empty": "No procurement yet",
-      "heading": "Procurement",
-      "listLabel": "Procurement list"
+      "heading": "Procurement"
     },
     "relatedProjects": {
       "empty": "No related projects yet",
@@ -341,7 +338,9 @@
       "vatRate": "VAT rate (%)",
       "vatRateError": "Enter a rate from 0 to 100 with no more than 3 decimal places, or leave it blank.",
       "withholding": "Withholding"
-    }
+    },
+    "projects": {},
+    "procurement": {}
   },
   "contacts": {
     "accessDenied": {
@@ -504,10 +503,6 @@
       "phone": "Phone",
       "companyUnavailable": "This company is not in your company directory.",
       "companyArchived": "Archived"
-    },
-    "meetings": {
-      "error": "Minuted meetings could not be loaded.",
-      "pill": "Minuted meeting"
     },
     "notFound": {
       "sub": "This contact either doesn't exist or isn't visible to you. Return to the directory to find them.",
@@ -757,7 +752,6 @@
     "accountSearch": "Search account name or number",
     "bindingRequired": "An active ERPNext connection is needed to load these choices.",
     "bindingLoadError": "Couldn't check ERPNext setup. Retry before deciding whether a connection is needed.",
-    "catalogueLoadError": "Couldn't load chart accounts",
     "checkingBinding": "Checking ERPNext setup…",
     "downPaymentHeading": "Down payments",
     "downPaymentIntro": "The ERPNext item that bills a customer advance and recovers it from billing claims.",

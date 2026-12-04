@@ -9,6 +9,7 @@ describe('imprestRepository', () => {
   itDelegates(imprestRepository as never, dal, [
     ['requestReplenishment', 'requestReplenishment', ['f1', 'funding']],
     ['listFloats', 'listFloats', [3]],
+    ['listAllFloats', 'listAllFloats', [{ search: 'Harbour' }]],
     ['countFloats', 'countFloats', []],
     ['getPosition', 'getPosition', ['f1']],
     ['getPlanUsage', 'getPlanUsage', ['f1', '2026-11-01']],

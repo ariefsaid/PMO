@@ -16,7 +16,8 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
   return { lazyWithPreload: inert };
 });
 
-import { preloadsForPath, namespacesForPath, preloadForPath, subscribeToRoutePreloads } from './App';
+import { preloadForPath, subscribeToRoutePreloads } from './App';
+import { preloadsForPath, namespacesForPath } from './routePreload';
 import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -73,7 +74,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/projects', ['projects']],
     // PH1 "one home at every width": / is the phone's landing route too, and its bottom bar
     // labels (PhoneNavBar) come from `home`, so the dashboard's first paint needs that catalogue.
-    ['/', ['dashboard', 'home']],
+    ['/', ['dashboard', 'home', 'waitingList']],
     ['/procurement', ['procurement', 'procurementList']],
     ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
     ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks']],  // #3194: the Task templates section
@@ -92,9 +93,22 @@ describe('#2097: route preload rules load the route namespace in parallel with i
 
   it('a route with no namespace of its own asks for none', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);
-    preloadForPath('/views');
+    preloadForPath('/definitely/not/a/route');
     expect(loadNamespaces).not.toHaveBeenCalled();
     loadNamespaces.mockRestore();
+  });
+
+  it.each([
+    ['/views', ['viewBuilder', 'projects']],
+    ['/approvals', ['approvalInbox', 'procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages']],
+    ['/timesheets/review', ['timesheets', 'projects']],
+    // #3281: a deep-linked task drawer mounts RecordHistory on entry, which uses commonPages copy.
+    ['/my-tasks', ['tasks', 'projects', 'commonPages']],
+    ['/expenses', ['expenseClaims', 'projects']],
+    ['/imprest', ['imprest', 'projects']],
+    ['/material-requests', ['materialRequests', 'projects']],
+  ])('%s preloads its first-paint copy', (route, expected) => {
+    expect(namespacesForPath(route)).toEqual(expected);
   });
 
   it('every namespace a rule names is a real catalogue in en AND id', () => {
@@ -204,7 +218,7 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
 it('#2919 starts the work order record and its allocations at route entry; #3079 the other tabs wait for their tab', () => {
   const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
   try {
-    preloadForPath('/work-orders/w1#wo-cost', { orgId: 'o1', client: queryClient });
+    preloadForPath('/work-orders/w1/cost', { orgId: 'o1', client: queryClient });
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
       ['work-order', 'o1', 'w1'],
       ['work-order-lines', 'o1', 'wo', 'w1', 'scope'],

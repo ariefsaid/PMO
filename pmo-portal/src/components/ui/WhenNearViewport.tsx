@@ -28,6 +28,14 @@ export function WhenNearViewport({ children, force = false, minHeight = 240, roo
     if (seen) return undefined;
     if (force) { setSeen(true); return undefined; }
     if (typeof IntersectionObserver === 'undefined') return undefined;
+    const el = slotRef.current;
+    if (!el) return undefined;
+    // AppShell scrolls inside `.main-scroll` (`overflow-y: auto`), not the document viewport.
+    // With `root: null`, ancestor overflow clipping on `.main-scroll` clips the target before
+    // `rootMargin` is applied, so a block even 1px below `.main-scroll`'s fold never intersects
+    // until manually scrolled. Observing against `.main-scroll` lets `rootMargin` pre-mount
+    // blocks approaching the fold as intended.
+    const root = el.closest('.main-scroll') ?? null;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -35,9 +43,9 @@ export function WhenNearViewport({ children, force = false, minHeight = 240, roo
           observer.disconnect();
         }
       },
-      { rootMargin },
+      { root, rootMargin },
     );
-    if (slotRef.current) observer.observe(slotRef.current);
+    observer.observe(el);
     return () => observer.disconnect();
   }, [seen, force, rootMargin]);
   return (

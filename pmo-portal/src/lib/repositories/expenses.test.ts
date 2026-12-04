@@ -1,7 +1,8 @@
 import { describe, vi } from 'vitest';
 import * as claims from '@/src/lib/db/expenseClaims';
 import * as receipts from '@/src/lib/db/expenseReceipts';
-import { expenseClaimRepository, expenseReceiptsRepository } from './expenses';
+import { expenseReceiptsRepository } from './expenses';
+import { expenseClaimRepository } from './expenseClaims';
 import { itDelegates } from './__tests__/delegation';
 
 vi.mock('@/src/lib/db/expenseClaims');
@@ -12,6 +13,7 @@ describe('expenseClaimRepository', () => {
     ['list', 'listExpenseClaims', [{ status: 'draft' }]],
     ['page', 'listExpenseClaimsPage', [{ status: 'draft' }, 3]],
     ['count', 'countExpenseClaims', [{ status: 'draft' }]],
+    ['listAll', 'listAllExpenseClaimRows', [{ search: 'pump' }]],
     ['get', 'getExpenseClaim', ['c1']],
     ['lines', 'listExpenseClaimLines', ['c1']],
     ['create', 'createExpenseClaim', [{ kind: 'reimbursement' }]],

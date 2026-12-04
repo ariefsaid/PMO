@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
-import type { BudgetCategory, ImprestRequesterAction, ImprestRequesterRoute, ImprestRequesterRouteKind, ImprestRouteAsk } from '@/src/lib/db/imprest';
+import type { BudgetCategory, ImprestFloatFilters, ImprestRequesterAction, ImprestRequesterRoute, ImprestRequesterRouteKind, ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
 import { useInboxQueryFn } from './useApprovalsInbox';
@@ -18,19 +18,20 @@ export function useImprestFloats() {
   return useQuery({ queryKey: ['imprest-floats', orgId], queryFn: () => repositories.imprest.listFloats(), enabled: Boolean(orgId) });
 }
 /** One numbered page of the Site cash list (#843), plus the server count for "Showing 1–50 of 205". The previous page stays on screen while the next loads. */
-export function useImprestFloatPages(page = 1) {
+export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}) {
   const orgId = useOrgId();
+  const hasFilters = Object.keys(filters).length > 0;
   const pages = useQuery({
-    queryKey: ['imprest-floats', orgId, 'pages', page],
-    queryFn: () => repositories.imprest.listFloats(page),
+    queryKey: ['imprest-floats', orgId, 'pages', filters, page],
+    queryFn: () => hasFilters ? repositories.imprest.listFloats(page, filters) : repositories.imprest.listFloats(page),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId),
   });
   const count = useQuery({
-    queryKey: ['imprest-floats', orgId, 'count'],
+    queryKey: ['imprest-floats', orgId, 'count', filters],
     queryFn: async () => {
       try {
-        return await repositories.imprest.countFloats();
+        return await (hasFilters ? repositories.imprest.countFloats(filters) : repositories.imprest.countFloats());
       } catch {
         return undefined;
       }

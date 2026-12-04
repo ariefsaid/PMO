@@ -47,7 +47,7 @@ test('AC-CLR-011: an Admin defines an item (the checklist is on for everyone, #2
   must('seed person', await admin!.from('people').insert({ org_id: ORG_ID, name: personName }).select('id').single());
 
   await signIn(page, 'admin@acme.test');
-  await page.goto('/administration/clearance');
+  await page.goto('/clearance');
   await page.getByRole('button', { name: 'Add item' }).first().click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^Item name/).fill(itemName);

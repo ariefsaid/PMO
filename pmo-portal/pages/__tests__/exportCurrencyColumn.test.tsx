@@ -135,10 +135,7 @@ async function exportFrom(node: React.ReactElement) {
   const exportAction = () => screen.queryAllByRole('button', { name: /export/i }).find((button) => !/import/i.test(button.textContent ?? ''));
   const exportButton = exportAction();
   if (!exportButton) {
-    const more = screen.queryByRole('button', { name: /^More$/i })
-      ?? screen.queryByRole('button', { name: /^More actions$/i })
-      ?? screen.getByRole('button', { name: /^(Export and import|Options)$/i });
-    await user.click(more);
+    await user.click(screen.getByRole('button', { name: /^(Export (and|&) import|Options)$/i }));
   }
   await user.click(exportAction()!);
   await waitFor(() => expect(hoisted.captured).toHaveLength(1));

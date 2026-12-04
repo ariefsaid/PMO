@@ -10,7 +10,7 @@
 //   node scripts/perf/route-sweep.mjs report            (writes the markdown tables from the recorded results)
 //
 // Env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (private directory OUTSIDE tracked files; default
-// $TMPDIR/route-sweep), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
+// docs/private/perf/route-sweep, git-ignored), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
 //
 // Definitions (kept identical across every route so the table is comparable):
 //  * read      = a fetch to the Supabase origin that is not /auth/v1 (table reads, rpc calls, edge functions, storage).
@@ -19,13 +19,32 @@
 //                (aria-busy, animate-pulse, data-testid *loading*/*skeleton*, or a role=status reading "Loading"/"Memuat").
 //  * settled   = the last read finish or DOM childList change before 800 ms of quiet with no read in flight (capped at 30 s).
 //  * 4x        = CPU 4x + latency 165 ms, 1,012,500 B/s down, 168,750 B/s up (README's Fast 4G), HTTP cache disabled.
+import { routeSweepObserver } from './route-sweep-observer.mjs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+if (process.argv.length < 3 || process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`usage: node scripts/perf/route-sweep.mjs <command> [options]
+
+commands:
+  probe     check each role can open each route (needs a running local build and seeded stack)
+  measure   time each role-route pair, 1x and 4x CPU throttled (--runs N, default 3)
+  report    write table.md from recorded results
+  analyze   per-route cause summary for the slowest rows (--top N, default 15)
+
+options:
+  --roles a,b     subset of admin, executive, finance, pm, engineer, field
+  --routes frag   only routes whose path or label contains frag
+  --runs N        repetitions for measure
+  --top N         rows for analyze
+
+env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (default docs/private/perf/route-sweep, untracked),
+     PERF_DB_URL, PERF_PASSWORD (local seed only). probe and measure must run under scripts/with-db-lock.sh.`);
+  process.exit(0);
+}
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { chromium } = createRequire(path.join(ROOT, 'pmo-portal/package.json'))('@playwright/test');
 
@@ -33,11 +52,10 @@ const argv = process.argv.slice(2);
 const cmd = argv[0];
 const flag = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
 const BASE = (process.env.PERF_URL ?? 'http://127.0.0.1:4173').replace(/\/$/u, '');
-const OUT = process.env.PERF_OUTPUT ?? path.join(os.tmpdir(), 'route-sweep');
+const OUT = process.env.PERF_OUTPUT ?? path.join(ROOT, 'docs/private/perf/route-sweep');
 const PASSWORD = process.env.PERF_PASSWORD ?? 'Passw0rd!dev';
 const DB_URL = process.env.PERF_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const QUIET = Number(process.env.PERF_QUIET ?? 800);
-const API_ORIGIN = '127.0.0.1:54321';
 const VIEWPORT = process.env.PERF_PHONE === '1' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
@@ -143,46 +161,7 @@ export function buildRoutes(id) {
 }
 
 // ---- in-page instrumentation -------------------------------------------------------------------------------------
-const INIT = `(() => {
-  const S = window.__sw = { reads: [], inflight: 0, peak: 0, lastApi: 0, lastMut: 0, shell: null, heading: null, first: null, firstViewport: null };
-  const ORIGIN = ${JSON.stringify(API_ORIGIN)};
-  const of = window.fetch.bind(window);
-  window.fetch = function (input, init) {
-    let url = ''; let method = 'GET';
-    try { url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url; method = (init && init.method) || (input && input.method) || 'GET'; } catch {}
-    if (!url.includes(ORIGIN) || url.includes('/auth/v1')) return of(input, init);
-    const u = new URL(url); const rec = { m: method, u: u.pathname.replace(/^\\/rest\\/v1\\//, '') + (u.pathname.includes('/rpc/') ? '' : ''), s: performance.now(), e: null, q: u.search.slice(0,200) };
-    S.reads.push(rec); S.inflight++; S.peak = Math.max(S.peak, S.inflight); S.lastApi = rec.s;
-    const done = () => { rec.e = performance.now(); S.inflight--; S.lastApi = rec.e; };
-    return of(input, init).then((r) => { done(); return r; }, (err) => { done(); throw err; });
-  };
-  const LOAD = /loading|memuat/i;
-  function visible(el) { const r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0; }
-  function busy(main) {
-    if (main.querySelector('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')) return true;
-    for (const s of main.querySelectorAll('[role="status"]')) if (LOAD.test(s.textContent || '')) return true;
-    return false;
-  }
-  function check() {
-    const now = performance.now();
-    if (S.shell === null && document.querySelector('nav') && visible(document.querySelector('nav'))) S.shell = now;
-    const main = document.querySelector('main');
-    if (!main) return;
-    const h = [...main.querySelectorAll('h1:not(.sr-only)')].find(visible);
-    if (h && S.heading === null) S.heading = now;
-    if (h && S.first === null && !busy(main)) S.first = now;
-    // A deferred section below the screen must not hold the first-screen milestone.
-    // Keep the original whole-main milestone above for comparison with earlier sweeps.
-    const inView = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
-    const loading = [...main.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(inView)
-      || [...main.querySelectorAll('[role="status"]')].some(el => inView(el) && LOAD.test(el.textContent || ''));
-    if (h && S.firstViewport === null && !loading) S.firstViewport = now;
-  }
-  new MutationObserver((muts) => {
-    if (muts.some((m) => m.type === 'childList' || m.type === 'characterData')) S.lastMut = performance.now();
-    check();
-  }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
-})();`;
+const INIT = routeSweepObserver();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

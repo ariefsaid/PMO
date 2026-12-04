@@ -71,6 +71,7 @@ vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ dat
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useClientCompanyOptions: () => ({ data: [] }),
   useInvoiceProjectOptions: () => ({ data: [] }),
+  useProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({
@@ -128,6 +129,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The block keeps ONE Export & import menu in the header; the shared Export button lives inside it. */
+async function openExport(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /export & import/i }));
+  return screen.findByRole('button', { name: /^export$/i });
+}
+
 async function exportedSheet() {
   await waitFor(() => expect(hoisted.captured).toHaveLength(1));
   const wb = new ExcelJS.Workbook();
@@ -140,9 +147,10 @@ async function exportedSheet() {
 describe('#731 the money lists are exportable', () => {
   it('#731: Incoming Payments has an enabled Export button that downloads a numeric Amount cell', async () => {
     renderPage(<IncomingPayments />);
-    const btn = screen.getByRole('button', { name: /export/i });
+    const user = userEvent.setup();
+    const btn = await openExport(user);
     expect(btn).toBeEnabled();
-    await userEvent.setup().click(btn);
+    await user.click(btn);
     const { ws, col } = await exportedSheet();
     const cell = ws.getRow(2).getCell(col('Amount'));
     expect(cell.type).toBe(ExcelJS.ValueType.Number);
@@ -151,9 +159,10 @@ describe('#731 the money lists are exportable', () => {
 
   it('#731: Sales Invoices has an enabled Export button that downloads numeric Amount and Outstanding cells', async () => {
     renderPage(<SalesInvoices />);
-    const btn = screen.getByRole('button', { name: /export/i });
+    const user = userEvent.setup();
+    const btn = await openExport(user);
     expect(btn).toBeEnabled();
-    await userEvent.setup().click(btn);
+    await user.click(btn);
     const { ws, col } = await exportedSheet();
     const amount = ws.getRow(2).getCell(col('Amount'));
     const outstanding = ws.getRow(2).getCell(col('Outstanding'));
@@ -166,7 +175,8 @@ describe('#731 the money lists are exportable', () => {
   it('#1552 I-2: Sales Invoices exports each date-only column as a date cell', async () => {
     hoisted.invoices = [{ ...invoice, invoice_date: '2026-07-01', received_date: '2026-07-02', efaktur_date: '2026-07-03' }];
     renderPage(<SalesInvoices />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(await openExport(user));
     const { ws, col } = await exportedSheet();
 
     for (const [header, expected] of [['Date', '2026-07-01'], ['Delivered', '2026-07-02'], ['e-Faktur date', '2026-07-03']]) {
@@ -178,7 +188,8 @@ describe('#731 the money lists are exportable', () => {
 
   it('#1552 I-2: Incidents exports incident_date as a date cell', async () => {
     renderPage(<Incidents />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(await openExport(user));
     const { ws, col } = await exportedSheet();
     const cell = ws.getRow(2).getCell(col('Date'));
     expect(cell.value).toBeInstanceOf(Date);
@@ -187,8 +198,9 @@ describe('#731 the money lists are exportable', () => {
 
   it('#731: Export is disabled when the search filters every row out (shared-button contract)', async () => {
     renderPage(<SalesInvoices />);
-    await userEvent.setup().type(screen.getByRole('searchbox', { name: /search sales invoices/i }), 'zzz-no-match');
-    expect(screen.getByRole('button', { name: /export/i })).toBeDisabled();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: /search sales invoices/i }), 'zzz-no-match');
+    expect(await openExport(user)).toBeDisabled();
   });
 });
 
@@ -199,7 +211,8 @@ describe('AC-L10N-052 an export carries each row\'s own ISO currency next to its
       { ...payment, id: 'ip-idr', ip_number: 'PAY-IDR', amount: 2000000, currency: 'IDR' },
     ];
     renderPage(<IncomingPayments />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(await openExport(user));
     const { ws, col } = await exportedSheet();
     expect(col('Currency')).toBe(col('Amount') + 1);
     const byNumber = (n: string) =>
@@ -216,7 +229,8 @@ describe('AC-L10N-052 an export carries each row\'s own ISO currency next to its
       { ...invoice, id: 'inv-idr', si_number: 'SI-IDR', amount: 2000000, currency: 'IDR' },
     ];
     renderPage(<SalesInvoices />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(await openExport(user));
     const { ws, col } = await exportedSheet();
     expect(col('Currency')).toBe(col('Amount') + 1);
     const byNumber = (n: string) =>
@@ -229,7 +243,8 @@ describe('AC-L10N-052 an export carries each row\'s own ISO currency next to its
   it('AC-EFK-004: the merged on-screen e-Faktur cell still exports as two columns (number, date)', async () => {
     hoisted.invoices = [{ ...invoice, efaktur_number: '010.001-26.12345678', efaktur_date: '2026-09-28' }];
     renderPage(<SalesInvoices />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(await openExport(user));
     const { ws, col } = await exportedSheet();
     expect(col('e-Faktur')).toBe(0); // the on-screen merged header never reaches the sheet
     expect(ws.getRow(2).getCell(col('e-Faktur number')).value).toBe('010.001-26.12345678');

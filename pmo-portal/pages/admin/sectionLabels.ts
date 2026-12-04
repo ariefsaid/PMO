@@ -8,7 +8,6 @@ export type AdministrationSection =
   | 'users'
   | 'people'
   | 'document-types'
-  | 'clearance'
   | 'integrations'
   | 'modules'
   | 'accounting'
@@ -29,7 +28,6 @@ export const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
   users: 'Users',
   people: 'People',
   'document-types': 'Document types',
-  clearance: 'Clearance',
   integrations: 'Organization integrations',
   modules: 'Modules',
   accounting: 'Accounting setup',
@@ -55,7 +53,6 @@ export const buildSectionLabels = (t: TFunction): Record<AdministrationSection, 
   users: t('admin.nav.users', SECTION_LABEL_DEFAULTS.users),
   people: t('administration:people.navLabel', SECTION_LABEL_DEFAULTS.people),
   'document-types': t('administration:documentTypesNav', SECTION_LABEL_DEFAULTS['document-types']),
-  clearance: t('administration:clearance.navLabel', SECTION_LABEL_DEFAULTS.clearance),
   integrations: t('admin.nav.integrations', SECTION_LABEL_DEFAULTS.integrations),
   modules: t('administration:admin.modulesNav', SECTION_LABEL_DEFAULTS.modules),
   accounting: t('admin.nav.accounting', SECTION_LABEL_DEFAULTS.accounting),

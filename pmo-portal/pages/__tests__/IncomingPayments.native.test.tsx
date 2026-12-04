@@ -128,7 +128,7 @@ afterEach(() => {
 
 function mockPhoneViewport() {
   vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
-    matches: !query.includes('min-width: 768px'),
+    matches: !query.includes('min-width'),
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -293,6 +293,7 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     const user = userEvent.setup();
     renderPage(true, '/finance/receivables?view=payments');
     await user.click(screen.getByRole('checkbox', { name: 'Select RCV-A' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: 'Export selected' }));
     expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
@@ -314,34 +315,29 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     const user = userEvent.setup();
     renderPage(true, '/finance/receivables?view=payments');
     await user.click(screen.getByRole('tab', { name: 'Received' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: 'Export' }));
     expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
 
-  it('the phone Filters disclosure exposes status filters and narrows the payment rows', async () => {
+  it('the phone status tabs narrow the payment rows', async () => {
     mockPhoneViewport();
     h.payments.data = [receipt({ id: 'ip-a', pmo_number: 'RCV-A' }), receipt({ id: 'ip-b', pmo_number: 'RCV-B', cancelled_at: '2026-10-08T00:00:00Z' })];
     const user = userEvent.setup();
     renderPage(true, '/finance/receivables?view=payments');
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    const filterRegion = screen.getByRole('region', { name: 'Filters' });
-    await user.click(within(filterRegion).getByRole('tab', { name: 'Cancelled' }));
+    await user.click(screen.getByRole('tab', { name: 'Cancelled' }));
     expect(screen.getByText('RCV-B')).toBeInTheDocument();
     expect(screen.queryByText('RCV-A')).not.toBeInTheDocument();
   });
 
-  it('the phone More actions menu exports filtered rows and invokes the other create action', async () => {
+  it('the phone Options menu exports the filtered rows', async () => {
     mockPhoneViewport();
     h.payments.data = [receipt({ id: 'ip-a', pmo_number: 'RCV-A' })];
-    const receive = vi.fn();
     const user = userEvent.setup();
-    renderPage(true, '/finance/receivables?view=payments', { label: 'New invoice', onSelect: receive });
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Export' }));
-    expect(h.exportXlsx).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'ip-a' })]), expect.any(Array), 'Incoming Payments');
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'New invoice' }));
-    expect(receive).toHaveBeenCalledTimes(1);
+    renderPage(true, '/finance/receivables?view=payments');
+    await user.click(screen.getByRole('button', { name: 'Options' }));
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
 
   it('UX-010 a Project Manager gets the responsible team and a useful project destination', () => {

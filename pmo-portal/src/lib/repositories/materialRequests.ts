@@ -9,13 +9,17 @@ import { wrap } from './repositoryErrors';
 export type {
   MaterialRequestStatus, StepStatus, StepDecision, MaterialRequestHeader, MaterialRequestLineInput, MaterialRequestRow, MaterialRequestHeaderRow, MaterialRequestListRow,
   MaterialRequestLine, MaterialRequestStep, MaterialRequestEvent, MaterialRequestDetail, WaitingStep, ChainStep,
-  ChainStepInput, StandIn, StepPin, LinePlan, PlanSource, UsageThresholds, UsageWarning, MaterialRequestFilter, MaterialRequestRefusal, DraftLineError,
+  ChainStepInput, StandIn, StepPin, LinePlan, PlanSource, UsageThresholds, UsageWarning, MaterialRequestFilter, MaterialRequestPageFilter,
+  MaterialRequestRefusal, DraftLineError,
   DeliveryNoteSettings, PriorRequestLine, MaterialRequestSettings,
 } from '@/src/lib/db/materialRequests';
 export { hasNoPlan, linePlanStatus, lineUsageWarning, parseUsageThresholds, draftLineErrors, materialRequestRefusal, MATERIAL_REQUEST_PAGE_SIZE, DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS } from '@/src/lib/db/materialRequests';
 
 export const materialRequestRepository = {
   list: (f: dal.MaterialRequestFilter) => wrap(() => dal.listMaterialRequests(f)),
+  page: (f: dal.MaterialRequestPageFilter, page?: number) => wrap(() => dal.listMaterialRequestPage(f, page)),
+  count: (f: dal.MaterialRequestPageFilter) => wrap(() => dal.countMaterialRequests(f)),
+  listAll: (f: dal.MaterialRequestPageFilter) => wrap(() => dal.listAllMaterialRequests(f)),
   get: (id: string) => wrap(() => dal.getMaterialRequest(id)),
   headers: (ids: string[]) => wrap(() => dal.listMaterialRequestHeaders(ids)),
   waitingForMe: () => wrap(() => dal.listWaitingForMe()),

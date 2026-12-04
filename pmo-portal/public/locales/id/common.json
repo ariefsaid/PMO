@@ -1061,11 +1061,7 @@
       "reference": "Referensi pembayaran"
     },
     "filters": {
-      "allCategories": "Semua kategori",
-      "allKinds": "Klaim dan uang muka",
-      "allStatuses": "Semua status",
       "category": "Kategori anggaran",
-      "kind": "Jenis",
       "status": "Status"
     },
     "form": {
@@ -1211,7 +1207,6 @@
       "deleteTitleNamed": "Hapus {{title}}?"
     },
     "filters": {
-      "allProjects": "Semua proyek",
       "projectLabel": "Filter berdasarkan proyek",
       "unavailableProject": "Proyek tidak tersedia"
     },
@@ -2114,9 +2109,6 @@
       "orderValue": "Nilai order",
       "save": "Simpan $t(common:terms.clientWorkOrder)",
       "startDate": "Tanggal mulai",
-      "taxAmount": "Jumlah pajak",
-      "taxAmountHelper": "Isi 0 jika tidak ada pajak.",
-      "taxTreatment": "Perlakuan pajak",
       "title": "Judul",
       "titlePlaceholder": "mis. Fabrikasi Fase 1",
       "valueLegend": "Nilai dan dasar pajak"

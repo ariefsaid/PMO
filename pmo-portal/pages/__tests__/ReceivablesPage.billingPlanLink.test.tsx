@@ -1,8 +1,9 @@
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 
 const state = vi.hoisted(() => ({ rows: 0, settings: null as null | { monthlyTarget: number | null; targetCurrency?: string | null; reminderOn: boolean; monthTargets: unknown[] } }));
 const position = () => ({

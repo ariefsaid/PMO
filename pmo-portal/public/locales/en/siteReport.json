@@ -309,6 +309,20 @@
     "empty": "No site reports on this work order yet.",
     "error": "Couldn't load the site reports",
     "more": "All site reports",
-    "open": "Open reports"
+    "open": "Open reports",
+    "filter.status": "Filter by status",
+    "col.date": "Date",
+    "col.who": "Crew or person",
+    "col.author": "Author",
+    "col.status": "Status",
+    "group.label": "Group by",
+    "group.none": "Group: None",
+    "group.status": "Group: Status",
+    "search.placeholder": "Search site reports…",
+    "search.ariaLabel": "Search site reports",
+    "openRow": "Open the report of {{day}}",
+    "noMatchTitle": "No site reports match these filters",
+    "noMatchSub": "Try a different status or clear the search.",
+    "clearFilters": "Clear filters"
   }
 }

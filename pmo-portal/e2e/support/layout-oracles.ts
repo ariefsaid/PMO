@@ -582,14 +582,15 @@ export async function assertProjectsTableLayout(page: Page) {
   for (const width of [1440] as const) {
     await page.setViewportSize({ width, height: 900 });
     const headerBox = await projectHeader.boundingBox();
-    const indicator = handle.locator('.datatable-resize-indicator');
-    const indicatorBox = await indicator.boundingBox();
+    // The resize handle's hit area reaches the column's right edge (its own drawing is the library's).
+    const handleBox = await handle.boundingBox();
     expect(headerBox).not.toBeNull();
-    expect(indicatorBox).not.toBeNull();
-    expect(indicatorBox!.width).toBe(2);
-    expect(Math.abs(indicatorBox!.x + indicatorBox!.width / 2 - (headerBox!.x + headerBox!.width))).toBeLessThanOrEqual(1);
+    expect(handleBox).not.toBeNull();
+    const edge = headerBox!.x + headerBox!.width;
+    expect(handleBox!.x).toBeLessThanOrEqual(edge);
+    expect(handleBox!.x + handleBox!.width).toBeGreaterThanOrEqual(edge - 1);
     await projectHeader.hover();
-    await expect.poll(() => handle.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+    await expect(handle).toBeVisible();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   const projectCell = scroller.locator('tbody tr').first().locator('td').first();
@@ -622,13 +623,14 @@ export async function assertProjectsTableLayout(page: Page) {
   await expect(page.getByTestId('dt-table-branch')).toHaveCount(0);
   const mobileToolbar = page.getByTestId('projects-mobile-toolbar');
   const atRiskTab = mobileToolbar.getByRole('tab', { name: 'At risk', exact: true });
-  const boardTab = mobileToolbar.getByRole('tab', { name: 'Board', exact: true });
-  // The phone keeps the view switch one tap away, in Options.
+  // The phone keeps the layout switch one tap away, in Options.
   await mobileToolbar.getByRole('button', { name: /^Options/ }).click();
+  const boardTab = mobileToolbar.getByTestId('list-page-mobile-view-scroll').getByRole('tab', { name: 'Board', exact: true });
   await atRiskTab.scrollIntoViewIfNeeded();
   await boardTab.scrollIntoViewIfNeeded();
-  for (const [tab, scrollTestId] of [[atRiskTab, 'status-filter-scroll'], [boardTab, 'projects-mobile-view-scroll']] as const) {
-    const scrollport = mobileToolbar.getByTestId(scrollTestId);
+  const statusScrollport = atRiskTab.locator('xpath=../..');
+  const layoutScrollport = mobileToolbar.getByTestId('list-page-mobile-view-scroll');
+  for (const [tab, scrollport] of [[atRiskTab, statusScrollport], [boardTab, layoutScrollport]] as const) {
     const portBox = await scrollport.boundingBox();
     const tabBox = await tab.boundingBox();
     expect(portBox).not.toBeNull();
@@ -1048,6 +1050,11 @@ export async function driveAdministrationSections(
 /** AC-PVT-001 (#715): at 390px the Procurement view switch has a real in-viewport box, the page
  *  does not pan, and choosing Board then Table changes what the page renders. */
 export async function assertProcurementViewToggle(page: Page) {
+  const openMobileOptions = async () => {
+    const options = page.getByTestId('procurement-mobile-toolbar').getByRole('button', { name: 'Options' });
+    if (await options.isVisible() && await options.getAttribute('aria-expanded') !== 'true') await options.click();
+  };
+  await openMobileOptions();
   const toggle = page.getByRole('tablist', { name: 'Procurement view' });
   await expect(toggle).toBeVisible({ timeout: 60_000 });
   await waitForFonts(page);
@@ -1072,49 +1079,37 @@ export async function assertProcurementViewToggle(page: Page) {
   await expect(boardStage).toHaveCount(0);
 
   await boardTab.click();
+  await openMobileOptions();
   await expect(boardTab).toHaveAttribute('aria-selected', 'true');
   await expect(boardStage).toBeVisible();
 
   await tableTab.click();
+  await openMobileOptions();
   await expect(tableTab).toHaveAttribute('aria-selected', 'true');
   await expect(boardStage).toHaveCount(0);
 }
 
-/** AC-BWO-004 (#785): on the project Work orders tab each visible Invoice action is inside its
- *  customer-order card and the customer-orders region, with no sideways scroll on card, region or
- *  page. `names` carries the locale-specific accessible names. */
+/** AC-BWO-004 (#785): on the project Work order tab each visible Invoice action stays inside its
+ *  order row and table, with no sideways scroll on the page. `names` carries locale-specific labels. */
 export async function assertWorkOrderInvoiceContainment(
   page: Page,
-  names: { invoice: string; region: string; billableDetail: string },
+  names: { invoice: string; workOrderNumber: string; workOrdersTable: string; rowActions: string },
 ) {
-  const billableWorkOrder = page.getByRole('button', { name: names.billableDetail, exact: true });
-  await expect(billableWorkOrder).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: names.invoice }).first()).toBeVisible();
+  const billableOrder = page.getByRole('table', { name: names.workOrdersTable, exact: true })
+    .getByRole('row').filter({ hasText: names.workOrderNumber });
+  await expect(billableOrder).toBeVisible({ timeout: 60_000 });
+  await billableOrder.getByRole('button', { name: names.rowActions, exact: true }).click();
+  const invoiceAction = page.getByRole('menuitem', { name: names.invoice, exact: true });
+  await expect(invoiceAction).toBeVisible();
   await waitForFonts(page);
-
-  const orders = page.getByRole('region', { name: names.region });
-  await expect(orders).toBeVisible();
-  const buttons = orders.getByRole('button', { name: names.invoice, exact: true });
-  expect(await buttons.count(), 'expected Invoice on the billable work orders').toBeGreaterThanOrEqual(2);
-  const regionBox = await orders.boundingBox();
-  expect(regionBox).not.toBeNull();
-  const EPSILON = 1;
-  for (const button of await buttons.all()) {
-    await expect(button).toBeVisible();
-    const card = button.locator('xpath=ancestor::article');
-    const cardBox = await card.boundingBox();
-    const buttonBox = await button.boundingBox();
-    expect(cardBox).not.toBeNull();
-    expect(buttonBox).not.toBeNull();
-    expect(buttonBox!.x).toBeGreaterThanOrEqual(cardBox!.x - EPSILON);
-    expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + EPSILON);
-    expect(cardBox!.x).toBeGreaterThanOrEqual(regionBox!.x - EPSILON);
-    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(regionBox!.x + regionBox!.width + EPSILON);
-    const cardOverflow = await card.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(cardOverflow.scroll, 'the work-order card scrolls sideways').toBeLessThanOrEqual(cardOverflow.client);
-  }
-  const regionOverflow = await orders.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-  expect(regionOverflow.scroll, 'the customer-orders region scrolls sideways').toBeLessThanOrEqual(regionOverflow.client);
+  const actionBox = await invoiceAction.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(actionBox).not.toBeNull();
+  expect(actionBox!.x).toBeGreaterThanOrEqual(0);
+  expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(actionBox!.y).toBeGreaterThanOrEqual(0);
+  expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(viewport.height + 1);
+  await page.keyboard.press('Escape');
   const pageOverflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   expect(pageOverflow.scroll, 'the page scrolls sideways').toBeLessThanOrEqual(pageOverflow.client);
 }

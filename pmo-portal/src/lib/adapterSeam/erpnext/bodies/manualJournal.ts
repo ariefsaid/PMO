@@ -10,6 +10,7 @@ import type { PmoRecord } from '../../contract.ts';
 import { AdapterError } from '../../contract.ts';
 import { assertLedgerJournal, type LedgerJournal } from '../../ledgerJournal.ts';
 import type { ErpCtx } from '../doctypeRegistry.ts';
+import { requireCompany } from './shared.ts';
 
 const refuse = (reason: string): never => { throw new AdapterError('commit-rejected', reason); };
 
@@ -17,11 +18,6 @@ function journalOf(rec: PmoRecord): LedgerJournal {
   const j = rec.journal as LedgerJournal | undefined;
   if (!j || typeof j !== 'object' || !Array.isArray(j.lines)) return refuse('journal: the command carries no journal');
   try { return assertLedgerJournal(j); } catch (e) { return refuse((e as Error).message); }
-}
-
-function companyOf(rec: PmoRecord, ctx: ErpCtx): string {
-  const company = typeof rec.company === 'string' && rec.company ? rec.company : ctx.config.company;
-  return typeof company === 'string' && company ? company : refuse('journal: the ERPNext connection names no company');
 }
 
 function journalBody(j: LedgerJournal, company: string, userRemark: string, title: string): Record<string, unknown> {
@@ -48,7 +44,7 @@ function journalBody(j: LedgerJournal, company: string, userRemark: string, titl
 export function manualJournalToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
   const j = journalOf(rec);
   if (j.reverses) return manualJournalReversalToBody(rec, ctx);
-  return journalBody(j, companyOf(rec, ctx), j.key, j.memo);
+  return journalBody(j, requireCompany(ctx.config, 'Journal Entry'), j.key, j.memo);
 }
 
 /**
@@ -64,7 +60,7 @@ export function manualJournalReversalToBody(rec: PmoRecord, ctx: ErpCtx): unknow
   if (!j.reverses) return refuse('journal: not a reversal');
   const original = j.reverses.externalRecordId || refuse('journal: the original has no ERPNext document');
   const reason = j.reverses.reason ? `: ${j.reverses.reason}` : '';
-  return journalBody(j, companyOf(rec, ctx), `${j.key} reverses ${original}${reason}`, j.memo || `Reversal of ${original}`);
+  return journalBody(j, requireCompany(ctx.config, 'Journal Entry'), `${j.key} reverses ${original}${reason}`, j.memo || `Reversal of ${original}`);
 }
 
 /**

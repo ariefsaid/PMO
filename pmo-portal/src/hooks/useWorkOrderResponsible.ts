@@ -9,9 +9,9 @@ const useClient = () => useContext(QueryClientContext) ?? IDLE;
 const useOrg = () => useContext(AuthContext)?.currentUser?.org_id;
 const key = (orgId: string | undefined, ...rest: unknown[]) => ['wo-responsible', orgId, ...rest] as const;
 
-export function useWorkOrderResponsiblePerson(workOrderId: string) {
+export function useWorkOrderResponsiblePerson(workOrderId: string, enabled = true) {
   const orgId = useOrg();
-  return useQuery({ queryKey: key(orgId, workOrderId), queryFn: () => dal.getWorkOrderResponsiblePerson(workOrderId), enabled: Boolean(orgId), retry: false }, useClient());
+  return useQuery({ queryKey: key(orgId, workOrderId), queryFn: () => dal.getWorkOrderResponsiblePerson(workOrderId), enabled: Boolean(orgId) && enabled, retry: false }, useClient());
 }
 export function useResponsibleCandidates(enabled: boolean) {
   const orgId = useOrg();
@@ -22,6 +22,9 @@ export function useSetResponsiblePerson(workOrderId: string) {
   const qc = useClient();
   return useMutation({
     mutationFn: (personId: string | null) => dal.setWorkOrderResponsiblePerson(workOrderId, personId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key(orgId, workOrderId) }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: key(orgId, workOrderId) });
+      await qc.invalidateQueries({ queryKey: ['work-order', orgId, workOrderId] });
+    },
   }, qc);
 }

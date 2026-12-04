@@ -1,15 +1,14 @@
-import React, { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Card,
   Button,
-  CardHead,
-  CardPad,
   ConfirmDialog,
   UnsavedChangesDialog,
   ListState,
-  StatusPill,
+  RecordShell,
+  tabId,
+  tabPanelId,
   useToast,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
@@ -18,6 +17,7 @@ import MeetingAttendees from '@/src/components/meetings/MeetingAttendees';
 import MeetingHeader from '@/src/components/meetings/MeetingHeader';
 import MeetingMinutes, { type MeetingMinutesHandle } from '@/src/components/meetings/MeetingMinutes';
 import MeetingSharing from '@/src/components/meetings/MeetingSharing';
+import { MeetingActionItemsList } from './MeetingActionItemsList';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -30,7 +30,6 @@ import {
 } from '@/src/hooks/useMeetings';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { formatDay } from '@/src/lib/format';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 
@@ -43,7 +42,14 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 const MeetingDetail: React.FC = () => {
   const { t } = useTranslation(['common', 'meetings']);
   const { t: tMeetings } = useTranslation('meetings');
-  const { meetingId } = useParams<{ meetingId: string }>();
+  const { meetingId, tab: tabParam } = useParams<{ meetingId: string; tab?: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const hashTaskId = location.hash.startsWith('#task-') ? location.hash.slice('#task-'.length) : null;
+  useEffect(() => {
+    if (!hashTaskId) return;
+    void navigate(`/tasks/${encodeURIComponent(hashTaskId)}`, { replace: true });
+  }, [hashTaskId, navigate]);
   const may = usePermission();
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -131,7 +137,7 @@ const MeetingDetail: React.FC = () => {
   });
   const canDelete = may('delete', 'meeting');
   const tasksExternal = routeTaskWrite(meeting.project_id ?? undefined) === 'external';
-  const actionItems = actionItemsQuery.data ?? [];
+  const actionItems = actionItemsQuery.isError ? [] : (actionItemsQuery.data ?? []); // the list below owns the error state
 
   const onArchiveConfirm = async () => {
     try {
@@ -179,12 +185,20 @@ const MeetingDetail: React.FC = () => {
     setActionLine(null);
   };
 
-  return (
-    <div className="record-page">
-      <div data-testid="mobile-back-bar" className="hidden max-[920px]:block">
-        <BackBar label={backLabel} onBack={goBack} />
-      </div>
+  // The minutes and the action items are the two things people work here (rule 6, one per section).
+  type MeetingTab = 'minutes' | 'actionitems';
+  const tabs: { value: MeetingTab; label: string; count?: number }[] = [
+    { value: 'minutes', label: t('meetings:record.tabs.minutes', 'Minutes') },
+    { value: 'actionitems', label: t('meetingDetail.actionItems.title', 'Action items'), count: actionItems.length },
+  ];
+  const knownTab: MeetingTab = tabs.some((item) => item.value === tabParam) ? (tabParam as MeetingTab) : 'minutes';
+  const goTab = (next: string) => navigate(`/meetings/${meeting.id}${next === 'minutes' ? '' : `/${next}`}`);
 
+  return (
+    <RecordShell
+      trail={[{ label: tMeetings('title', 'Meetings'), href: '/meetings' }, { label: meeting.title }]}
+      back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      header={
       <MeetingHeader
         meeting={meeting}
         projects={projects ?? []}
@@ -197,72 +211,52 @@ const MeetingDetail: React.FC = () => {
         restorePending={restore.isPending}
         onDelete={() => { setDeleteError(null); setDeleteOpen(true); }}
         onDirtyChange={setHeaderDirty}
-      />
+      />}
+      items={tabs}
+      value={knownTab}
+      onChange={goTab}
+      ariaLabel={t('meetings:record.tabs.label', 'Meeting sections')}
+      idBase="meeting-detail"
+    >
+      <div
+        role="tabpanel"
+        id={tabPanelId('meeting-detail', knownTab)}
+        aria-labelledby={tabId('meeting-detail', knownTab)}
+        data-testid={`meeting-tabpanel-${knownTab}`}
+        className="pt-4 md:pt-6"
+      >
+      <div hidden={knownTab !== 'minutes'}>
+        <MeetingMinutes
+          ref={minutesRef}
+          meeting={meeting}
+          canEdit={canEdit}
+          tasksExternal={tasksExternal}
+          additionalDirty={headerDirty}
+          onBlockedLeave={(leave) => setPendingLeave(() => leave)}
+          onRequestAction={setActionLine}
+        />
+      </div>
 
-      <MeetingMinutes
-        ref={minutesRef}
-        meeting={meeting}
-        canEdit={canEdit}
-        tasksExternal={tasksExternal}
-        additionalDirty={headerDirty}
-        onBlockedLeave={(leave) => setPendingLeave(() => leave)}
-        onRequestAction={setActionLine}
-      />
+      {/* The tasks minuted out of this meeting, on the shared list block (#3278): search, filters,
+          Group, Columns, export and the pager; a row opens its task where it has one. */}
+      {knownTab === 'actionitems' && (
+        <MeetingActionItemsList
+          rows={actionItems}
+          query={actionItemsQuery}
+          primaryAction={canEdit && !tasksExternal ? (
+            <Button variant="outline" size="sm" onClick={() => setActionLine('')}>{t('meetings:addActionItem', 'Add action item')}</Button>
+          ) : undefined}
+        />
+      )}
 
-      <Card variant="bare" className="mb-4">
-        <CardHead actions={canEdit && !tasksExternal ? <Button variant="outline" size="sm" onClick={() => setActionLine('')}>{t('meetings:addActionItem', 'Add action item')}</Button> : undefined}>{t('meetingDetail.actionItems.title', 'Action items')}</CardHead>
-        <CardPad>
-          {actionItemsQuery.isPending ? (
-            <div data-testid="meeting-action-items-loading"><ListState variant="loading" rows={2} /></div>
-          ) : actionItemsQuery.isError ? (
-            <ListState
-              variant="error"
-              title={t('meetingDetail.actionItems.error', "Couldn't load this meeting's action items.")}
-              onRetry={() => void actionItemsQuery.refetch()}
-            />
-          ) : actionItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t('meetingDetail.actionItems.empty', 'No action items yet. Type /action in the minutes to create one.')}
-            </p>
-          ) : (
-            <div className="overflow-x-auto" data-testid="action-items-list">
-              <table className="w-full min-w-[36rem] table-fixed text-left text-sm">
-                <thead className="text-muted-foreground">
-                  <tr className="border-b border-border">
-                    <th scope="col" className="w-2/5 px-2 py-3 font-normal">{t('meetingDetail.actionItems.title', 'Action items')}</th>
-                    <th scope="col" className="px-2 py-3 font-normal">{t('financeCopy.status', 'Status')}</th>
-                    <th scope="col" className="px-2 py-3 font-normal">{t('meetingDetail.minutes.ownerLabel', 'Owner')}</th>
-                    <th scope="col" className="px-2 py-3 font-normal">{t('meetingDetail.minutes.dueLabel', 'Due date')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {actionItems.map((task) => (
-                    <tr id={`task-${task.id}`} key={task.id} className="h-[54px] border-b border-border last:border-0">
-                      <td className="break-words px-2 py-3">
-                        {task.project_id ? (
-                          <Link to={`/projects/${task.project_id}/tasks#task-${task.id}`} className="rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            {task.name}
-                          </Link>
-                        ) : task.name}
-                      </td>
-                      <td className="px-2 py-3"><StatusPill record="task" state={task.status} /></td>
-                      <td className="break-words px-2 py-3">{task.assignee ? task.assignee.full_name : t('meetingDetail.minutes.unassigned', 'Unassigned: assign an owner')}</td>
-                      <td className="whitespace-nowrap px-2 py-3">{task.end_date ? formatDay(task.end_date) : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardPad>
-      </Card>
-
-      <MeetingAttendees
+      {knownTab === 'minutes' && <MeetingAttendees
         meetingId={meeting.id}
         canEdit={canEdit}
         attendeesQuery={attendeesQuery}
         onError={onMutationError}
-      />
+      />}
+      </div>
+
       <MeetingSharing
         meetingId={meeting.id}
         meetingAuthorId={meeting.created_by_id}
@@ -321,7 +315,7 @@ const MeetingDetail: React.FC = () => {
         }}
         onKeepEditing={() => setPendingLeave(null)}
       />
-    </div>
+    </RecordShell>
   );
 };
 

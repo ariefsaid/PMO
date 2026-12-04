@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, Tabs, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
+import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -11,31 +11,19 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
+import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { useModuleOn } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
-import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks, workOrderIssuesQuery, workOrderOpenTasksQuery } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
 import { buildCostView } from '@/src/lib/workOrderCostView';
 import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
-import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
-import { ScopeSection } from './work-order-detail/ScopeSection';
-import { CostSection } from './work-order-detail/CostSection';
-import { DoneNotClaimedSection } from './work-order-detail/DoneNotClaimedSection';
-import { BillingSection } from './work-order-detail/BillingSection';
-import { PlanVsActualSection } from './work-order-detail/PlanVsActualSection';
-import { RevenuePlanGate } from './work-order-detail/RevenuePlanGate';
-import { PerformanceIndices } from './work-order-detail/PerformanceIndices';
-import { DailyTargetGate } from './work-order-detail/DailyTargetGate';
-import { DocumentsSection } from './work-order-detail/DocumentsSection';
-import { CloseoutSection } from './work-order-detail/CloseoutSection';
-import { MaterialCompletionLink } from './work-order-detail/MaterialCompletionLink';
-import { SiteReportsSection } from './work-order-detail/SiteReportsSection';
-import { MissingSection } from './work-order-detail/MissingSection';
 import { missingStepsFromSource } from '@/src/lib/workOrderMissing';
 import { useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { workOrderStepsQuery } from '@/src/lib/routeQueries/useBillingSteps';
@@ -43,61 +31,110 @@ import { costDisciplinesQuery, workOrderCostLinesQuery } from '@/src/lib/routeQu
 import { projectPlanVsActualQuery } from '@/src/lib/routeQueries/useWorkOrderPlanVsActual';
 import { workOrderBilledMonthsQuery, workOrderBillingQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
-import { BillingStepsSection } from './work-order-detail/BillingStepsSection';
-import { SurveySection } from './work-order-detail/SurveySection';
-import { QuantityChangesSection } from './work-order-detail/QuantityChangesSection';
-import { SectionsSection } from './work-order-detail/SectionsSection';
-import { ConsumablePlanSection } from './work-order-detail/ConsumablePlanSection';
-import { InspectionsSection } from './work-order-detail/InspectionsSection';
-import { ClientMaterialSection } from './work-order-detail/ClientMaterialSection';
-import { IssuesSection } from './work-order-detail/IssuesSection';
-import { SiteCheckpointFlag } from './work-order-detail/SiteCheckpointFlag';
-import { WorkOrderCheckpoints } from './work-order-detail/WorkOrderCheckpoints';
-import { SafetySection, SafetyTodayLink } from './work-order-detail/SafetySection';
-import { OpenTasksSection } from './work-order-detail/OpenTasksSection';
-import { SiteLocationSection } from './work-order-detail/SiteLocationSection';
-import { ResponsiblePersonSection } from './work-order-detail/ResponsiblePersonSection';
 import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
-import { WorkOrderStockBalance } from './stock/WorkOrderStockBalance';
-import { WorkOrderCrewLink } from './work-order-detail/WorkOrderCrewLink';
-import { WorkOrderChecksSection } from './work-order-detail/WorkOrderChecksSection';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 
+const WorkOrderSupplyWarning = React.lazy(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));
+const ScopeSection = React.lazy(() => import('./work-order-detail/ScopeSection').then((module) => ({ default: module.ScopeSection })));
+const SiteReportsSection = React.lazy(() => import('./work-order-detail/SiteReportsSection').then((module) => ({ default: module.SiteReportsSection })));
+const SectionsSection = React.lazy(() => import('./work-order-detail/SectionsSection').then((module) => ({ default: module.SectionsSection })));
+const SiteCheckpointFlag = React.lazy(() => import('./work-order-detail/SiteCheckpointFlag').then((module) => ({ default: module.SiteCheckpointFlag })));
+const WorkOrderCheckpoints = React.lazy(() => import('./work-order-detail/WorkOrderCheckpoints').then((module) => ({ default: module.WorkOrderCheckpoints })));
+const SiteLocationSection = React.lazy(() => import('./work-order-detail/SiteLocationSection').then((module) => ({ default: module.SiteLocationSection })));
+const ResponsiblePersonSection = React.lazy(() => import('./work-order-detail/ResponsiblePersonSection').then((module) => ({ default: module.ResponsiblePersonSection })));
+const WorkOrderCrewLink = React.lazy(() => import('./work-order-detail/WorkOrderCrewLink').then((module) => ({ default: module.WorkOrderCrewLink })));
+const WorkOrderChecksSection = React.lazy(() => import('./work-order-detail/WorkOrderChecksSection').then((module) => ({ default: module.WorkOrderChecksSection })));
+const SafetySection = React.lazy(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetySection })));
+const SafetyTodayLink = React.lazy(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetyTodayLink })));
+// Each path tab loads its own panels; the record header never waits for an inactive list.
+const CostSection = React.lazy(() => import('./work-order-detail/CostSection').then((module) => ({ default: module.CostSection })));
+const DoneNotClaimedSection = React.lazy(() => import('./work-order-detail/DoneNotClaimedSection').then((module) => ({ default: module.DoneNotClaimedSection })));
+const BillingSection = React.lazy(() => import('./work-order-detail/BillingSection').then((module) => ({ default: module.BillingSection })));
+const PlanVsActualSection = React.lazy(() => import('./work-order-detail/PlanVsActualSection').then((module) => ({ default: module.PlanVsActualSection })));
+const RevenuePlanGate = React.lazy(() => import('./work-order-detail/RevenuePlanGate').then((module) => ({ default: module.RevenuePlanGate })));
+const PerformanceIndices = React.lazy(() => import('./work-order-detail/PerformanceIndices').then((module) => ({ default: module.PerformanceIndices })));
+const DailyTargetGate = React.lazy(() => import('./work-order-detail/DailyTargetGate').then((module) => ({ default: module.DailyTargetGate })));
+const DocumentsSection = React.lazy(() => import('./work-order-detail/DocumentsSection').then((module) => ({ default: module.DocumentsSection })));
+const CloseoutSection = React.lazy(() => import('./work-order-detail/CloseoutSection').then((module) => ({ default: module.CloseoutSection })));
+const MaterialCompletionLink = React.lazy(() => import('./work-order-detail/MaterialCompletionLink').then((module) => ({ default: module.MaterialCompletionLink })));
+const MissingSection = React.lazy(() => import('./work-order-detail/MissingSection').then((module) => ({ default: module.MissingSection })));
+const BillingStepsSection = React.lazy(() => import('./work-order-detail/BillingStepsSection').then((module) => ({ default: module.BillingStepsSection })));
+const SurveySection = React.lazy(() => import('./work-order-detail/SurveySection').then((module) => ({ default: module.SurveySection })));
+const QuantityChangesSection = React.lazy(() => import('./work-order-detail/QuantityChangesSection').then((module) => ({ default: module.QuantityChangesSection })));
+const ConsumablePlanSection = React.lazy(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
+const InspectionsSection = React.lazy(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
+const ClientMaterialSection = React.lazy(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
+const IncidentsList = React.lazy(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
+const WorkOrderStockBalance = React.lazy(() => import('./stock/WorkOrderStockBalance').then((module) => ({ default: module.WorkOrderStockBalance })));
+const WorkOrderCostVariations = React.lazy(() => import('./project-detail/WorkOrderCostVariations').then((module) => ({ default: module.WorkOrderCostVariations })));
+const WorkOrderUsageWarningBanner = React.lazy(() => import('./materialRequests/WorkOrderUsageWarningBanner').then((module) => ({ default: module.WorkOrderUsageWarningBanner })));
+const TasksTab = React.lazy(() => import('./project-detail/tabs/TasksTab'));
+
 /**
- * The page's areas, ordered by the question asked most (#1126): how far has it got, is it costing what we planned,
- * what was billed, what was received, what is left to close, its papers, what is open. One area shows at a time;
- * the address keeps it (`#wo-billing`) so Back and a shared link return to it.
+ * The page's areas, ordered by the question asked most (#1126, #3282): how far has it got, is it costing what we planned,
+ * what was billed, what was received, what is left to close, its papers, its issues and its tasks. One area shows at a time;
+ * the path segment keeps it (`/work-orders/:id/<area>`) so Back and a shared link return to it.
  */
-const AREAS = ['scope', 'cost', 'billing', 'material', 'checks', 'documents', 'issues'] as const;
+const AREAS = ['scope', 'cost', 'billing', 'material', 'checks', 'documents', 'issues', 'tasks'] as const;
 type Area = typeof AREAS[number];
-/** Earlier addresses named two areas that are now one (`#wo-inspections`, `#wo-closeout`). */
+/** Earlier addresses named two areas that are now one (`inspections`, `closeout`). */
 const AREA_ALIASES: Record<string, Area> = { inspections: 'checks', closeout: 'checks' };
-const areaFromHash = (hash: string): Area | null => {
-  const key = decodeURIComponent(hash.replace(/^#/, '')).replace(/^wo-/, '');
-  return (AREAS as readonly string[]).includes(key) ? key as Area : AREA_ALIASES[key] ?? null;
+const resolveArea = (raw: string | undefined): Area | null => {
+  if (!raw) return null;
+  const key = decodeURIComponent(raw).replace(/^wo-/, '');
+  return (AREAS as readonly string[]).includes(key) ? (key as Area) : AREA_ALIASES[key] ?? null;
 };
 
 /**
- * `/work-orders/:id` (#2518): one page for a work order — scope and progress, costs, billing and
+ * `/work-orders/:id/:area?` (#2518, #3282): one page for a work order — scope and progress, costs, billing and
  * acceptances, the close-out checklist (#2593), documents, issues and tasks. Every read is the caller's own RLS (an absent, foreign or unreadable id
  * looks identical: not found). Its write surfaces are the sections block (#2576) and the close-out checklist (#2593), gated by `can()`.
  */
 const WorkOrderDetail: React.FC = () => {
   const { t } = useTranslation(['workOrders', 'waitingList']);
-  const { id } = useParams<{ id: string }>();
+  const { id, area: areaParam } = useParams<{ id: string; area?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const may = usePermission();
   const stockOn = useFeature('stock');
+  const issuesOn = useFeature('incidents');
   const qc = useQueryClient();
   // #3079: the page starts only the first tab's reads; each other tab's reads start when it is shown (or hovered/focused).
   const hasMaterial = stockOn || may('view', 'clientRequisition');
-  const areas = AREAS.filter((key) => key !== 'material' || hasMaterial);
-  const requested = areaFromHash(location.hash);
+  const areas = useMemo(
+    () => AREAS.filter((key) => (key !== 'material' || hasMaterial) && (key !== 'issues' || issuesOn)),
+    [hasMaterial, issuesOn],
+  );
+  const hashArea = location.hash.startsWith('#wo-') ? resolveArea(location.hash.slice(4)) : null;
+  const paramArea = resolveArea(areaParam);
+  const requested = paramArea ?? hashArea;
   const area: Area = requested && areas.includes(requested) ? requested : 'scope';
+  // #3282: redirect legacy `#wo-<area>` hashes and aliases (`inspections`, `closeout`) to canonical path segments using replace.
+  useEffect(() => {
+    if (!id) return;
+    if (hashArea && areas.includes(hashArea)) {
+      navigate(`/work-orders/${encodeURIComponent(id)}/${hashArea}${location.search}`, {
+        replace: true,
+        state: withTabSwitchNavState(location.state),
+      });
+      return;
+    }
+    if (areaParam && paramArea && paramArea !== areaParam && areas.includes(paramArea)) {
+      navigate(`/work-orders/${encodeURIComponent(id)}/${paramArea}${location.search}${location.hash}`, {
+        replace: true,
+        state: withTabSwitchNavState(location.state),
+      });
+    }
+  }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
+  // Keep the lazy site-day panel's settings in the record's batch on Scope, while loading the shared
+  // module switch on other tabs for their safety links. The panels themselves still mount on demand.
+  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents';
+  const dsrStockSettingsNeeded = Boolean(id && wo.data) && area === 'scope';
+  useModuleOn('moduleSiteDay', siteDayModuleNeeded);
+  useDsrStockSettings(dsrStockSettingsNeeded);
   // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
   // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks');
@@ -113,10 +150,6 @@ const WorkOrderDetail: React.FC = () => {
   const projectId = wo.data?.project_id ?? '';
   // #3249: the project's own facts (its name, manager and client) ride the record read; there is no second project read.
   const project = wo.data?.project ?? null;
-  const issuesOn = useFeature('incidents');
-  // #3249: the tab's count comes from the record read, so the lists start only when the Issues tab shows.
-  const issues = useWorkOrderIssues(id, issuesOn && area === 'issues');
-  const openTasks = useWorkOrderOpenTasks(id, area === 'issues');
   const allocations = useWorkOrderAllocations(id);
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
   // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
@@ -163,10 +196,11 @@ const WorkOrderDetail: React.FC = () => {
     billing: t('pageIndex.billing', 'Billing'),
     checks: t('pageIndex.checks', 'Inspections and close-out'),
     documents: t('pageIndex.documents', 'Documents and safety'),
-    issues: t('pageIndex.issues', 'Issues and tasks'),
+    issues: t('pageIndex.issues', 'Issues'),
+    tasks: t('pageIndex.tasks', 'Tasks'),
   };
   const backLabel = t('back', 'Work orders');
-  const goBack = () => navigate(projectId ? `/projects/${projectId}/work-orders` : '/work-orders');
+  const goBack = () => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders');
 
   const acceptances = useMemo(() => (bastList.data ?? []).filter((a) => a.work_order_id === id), [bastList.data, id]);
   // The register slice waits for the two reads that name its linked documents (settled, success or error), then reads only
@@ -225,23 +259,26 @@ const WorkOrderDetail: React.FC = () => {
     // #3249: the Issues tab's count rides the record read; hovering the tab starts its two lists so opening it is instant.
     else if (next === 'issues') {
       if (issuesOn) void qc.prefetchQuery(workOrderIssuesQuery(orgId, row.id));
-      void qc.prefetchQuery(workOrderOpenTasksQuery(orgId, row.id));
     }
   };
-  const setArea = (next: Area) => navigate({ hash: `wo-${next}` }, { replace: true, state: withTabSwitchNavState(location.state) });
-  // What is open on it, from the counts the record read carries (#3249): the tab says how many before it is opened, and
-  // opening it reads only the lists themselves.
-  const openCount = row.counts.openTasks + (issuesOn ? row.counts.openIssues : 0);
-  const tabItems = areas.map((key) => ({ value: key, label: areaLabels[key], count: key === 'issues' && openCount ? openCount : null, countPresentation: 'inline' as const }));
+  const setArea = (next: Area) =>
+    navigate(`/work-orders/${encodeURIComponent(row.id)}/${next}`, { replace: true, state: withTabSwitchNavState(location.state) });
+  // #3282: each collection tab carries its own count before it is opened. #3249: both counts ride the record read,
+  // so no list is read until its tab shows (the tab's own list reads then).
+  const issuesCount = issuesOn ? row.counts.openIssues : null;
+  const tasksCount = row.counts.openTasks;
+  const countForArea = (key: Area): number | null => (key === 'issues' ? issuesCount : key === 'tasks' ? tasksCount : null);
+  const tabItems = areas.map((key) => {
+    const count = countForArea(key);
+    return { value: key, label: areaLabels[key], count: count ? count : null, countPresentation: 'inline' as const };
+  });
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
-  return (
-    <>
-      <BackBar label={backLabel} phoneOnly onBack={goBack} />
-      <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+  const header = (
+    <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
         status={<StatusPill record="workOrder" state={row.status} />}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>{row.title}</span>
-          <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${row.project_id}/work-orders`} />
+            <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
           {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
         </span>}
         primaryAction={decision.primaryAction}
@@ -253,6 +290,11 @@ const WorkOrderDetail: React.FC = () => {
           // How far it has got, value-weighted over its contract lines (the scope area lists each line).
           ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
         ]} />
+  );
+  // The record's own lines sit between the header and the section navigation: what the record is
+  // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
+  const recordBand = (
+    <>
       {issueWaitingApplies && issueWaiting.isPending && (
         <span role="status" className="sr-only">{t('common:ui.listState.loading', 'Loading…')}</span>
       )}
@@ -276,28 +318,45 @@ const WorkOrderDetail: React.FC = () => {
       {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
       <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />
       {row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
+    </>
+  );
+  return (
+    <>
       <AreaHelpProvider>{(help, notes) => (<>
-      <div data-testid="wo-area-select" className="mt-4 mb-3 flex items-center gap-2 md:hidden">
-        <div className="min-w-0 flex-1">
-          <SelectField label={areasLabel} hideLabel value={area} onChange={(next) => setArea(next as Area)}
-            options={areas.map((a) => ({ value: a, label: a === 'issues' && openCount ? `${areaLabels[a]} (${openCount})` : areaLabels[a] }))} className="touch-target w-full" />
-        </div>
-        <AreaHelpButton subject={areaLabels[area]} entries={help} />
-      </div>
-      <div data-testid="wo-area-tabs" onPointerOver={prefetchFromTab} onFocus={prefetchFromTab} className="mt-6 hidden items-center border-b border-border md:flex">
-        <div className="min-w-0 flex-1">
-          <Tabs<Area> items={tabItems} value={area} onChange={setArea} ariaLabel={areasLabel} idBase="wo" insetFirstTab="panel" className="mb-0! border-b-0! pr-8" />
-        </div>
-        <AreaHelpButton subject={areaLabels[area]} entries={help} />
-      </div>
+      <RecordShell<Area>
+        trail={[
+          { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
+          ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),
+          { label: row.wo_number ?? row.title },
+        ]}
+        header={header}
+        beforeTabs={<React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>}
+        back={{ label: backLabel, onBack: goBack }}
+        items={tabItems}
+        value={area}
+        onChange={setArea}
+        ariaLabel={areasLabel}
+        idBase="wo"
+        mobileNavigation="select"
+        mobileSelectorTestId="wo-area-select"
+        tabsTestId="wo-area-tabs"
+        tabsInsetFirstTab="panel"
+        tabListClassName="mb-0! pr-8"
+        onTabIntent={prefetchFromTab}
+      >
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
-        <AreaNotes notes={notes} />
+        <div className="flex items-start justify-between gap-3">
+          <AreaNotes notes={notes} />
+          <AreaHelpButton subject={areaLabels[area]} entries={help} />
+        </div>
+        <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
             <SiteCheckpointFlag workOrderId={row.id} />
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
             <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
-            <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
+            <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
+            <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
             <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
@@ -310,6 +369,7 @@ const WorkOrderDetail: React.FC = () => {
             {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
             <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />
+            <WorkOrderCostVariations workOrderId={row.id} currency={row.currency ?? ''} />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
             <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} />
@@ -356,6 +416,7 @@ const WorkOrderDetail: React.FC = () => {
             {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
           </>}
           {area === 'material' && <>
+            <WorkOrderUsageWarningBanner workOrderId={row.id} />
             {/* #2885: quantities for the stock roles, who have no Contract area; value shows only where the server sends it. */}
             {/* What is on site for it, framed like its siblings: the table flush to the panel, a message or link on the inset. */}
             {stockOn && (
@@ -387,13 +448,16 @@ const WorkOrderDetail: React.FC = () => {
             />
             <SafetySection workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
           </>}
-          {area === 'issues' && <>
-            {issuesOn && <IssuesSection issues={issues.data ?? []} isPending={issues.isPending} isError={issues.isError} onRetry={() => void issues.refetch()} />}
-            <OpenTasksSection projectId={row.project_id} tasks={openTasks.data ?? []} isPending={openTasks.isPending} isError={openTasks.isError} onRetry={() => void openTasks.refetch()} />
-            <ResponsiblePersonSection workOrderId={row.id} />
-          </>}
+          {area === 'issues' && issuesOn && (
+            <IncidentsList scope={{ projectId: row.project_id, workOrderId: row.id }} embedded />
+          )}
+          {area === 'tasks' && (
+            <TasksTab projectId={row.project_id} projectName={project?.name ?? ''} workOrderId={row.id} />
+          )}
         </RecordStack>
+        </React.Suspense>
       </div>
+      </RecordShell>
       </>)}</AreaHelpProvider>
     </>
   );

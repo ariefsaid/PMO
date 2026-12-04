@@ -250,10 +250,11 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
     expect(screen.getByText(/no clear direct-cost match/i)).toBeInTheDocument();
   });
 
-  it('an Admin whose chart cannot be read keeps the unavailable message, whatever the ERP binding says', async () => {
+  it('an Admin whose chart cannot be read gets the failure from the page status line, not a second copy here', async () => {
     catalogueMock.mockRejectedValue(new Error('no active binding'));
     renderPage('Admin');
-    expect(await screen.findByText('The account chart is unavailable.')).toBeInTheDocument();
+    await waitFor(() => expect(catalogueMock).toHaveBeenCalled());
+    expect(screen.queryByText('The account chart is unavailable.')).not.toBeInTheDocument();
   });
 
   it('a viewer with every category mapped sees nothing from the chart, so the chart is not requested', async () => {

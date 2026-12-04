@@ -114,6 +114,20 @@ describe('PushStateBadge', () => {
       expect(container.textContent ?? '').not.toMatch(RAW_ADAPTER_TOKEN);
     });
 
+    it('a push held for the org\'s missing ERP company OFFERS Retry (the sweep will not re-send it) beside the remedy', () => {
+      const onRetry = vi.fn();
+      render(
+        <PushStateBadge
+          state={{ push_state: 'held', push_error: 'erp-company-unset: Timesheet: set the ERP company in Administration → Integrations before sending this document', ts_number: null }}
+          canRetry
+          onRetry={onRetry}
+        />,
+      );
+      expect(screen.getByTestId('push-error-remedy')).toHaveTextContent(/Administration → Integrations/);
+      fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
     it('an UNCLASSIFIED code fails OPEN on the affordance — never strand an operator on a new failure class', () => {
       render(
         <PushStateBadge

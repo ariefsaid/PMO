@@ -72,7 +72,7 @@ test('AC-RLT-017 paying the claim closes the follow-up task, and its owner sees 
   // The claimant finds the task Done, with the reason.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/my-tasks?queue=completed');
-  const row = page.getByText(`${tag} chase the payment`).locator('xpath=ancestor::div[contains(@class,"px-4")][1]');
+  const row = page.getByTestId(/^my-task-row-/).filter({ hasText: `${tag} chase the payment` });
   await expect(row).toBeVisible({ timeout: 15_000 });
   await expect(row.getByText(/Closed automatically: the expense claim is Paid/)).toBeVisible();
 });

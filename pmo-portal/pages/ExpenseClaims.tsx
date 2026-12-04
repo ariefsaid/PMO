@@ -3,10 +3,11 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { Button, Card, DataTable, Icon, ListPage, ListState, SelectField, StatusPill, parsePageParam, useClampPage, useToast, useUrlFilters, type Column } from '@/src/components/ui';
+import { Button, Card, DataTable, Icon, ListPage, ListState, StatusPill, parsePageParam, useClampPage, useColumnVisibility, useToast, useUrlFilters, type Column } from '@/src/components/ui';
+import { ExportAllButton, withCurrencyColumn } from '@/src/components/export';
 import { usePermission } from '@/src/auth/usePermission';
 import { useExpenseClaimPages, useExpenseClaimMutations } from '@/src/hooks/useExpenseClaims';
-import { EXPENSE_PAGE_SIZE } from '@/src/lib/db/expenseClaims';
+import { EXPENSE_PAGE_SIZE, listAllExpenseClaimRows } from '@/src/lib/db/expenseClaims';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency } from '@/src/lib/format';
@@ -17,6 +18,8 @@ import {
 import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoices';
 import { AdvanceAgingCard } from './expenses/AdvanceAgingCard';
 import { expenseKindLabel, expenseStatusLabel } from './expenses/expenseLabels';
+import { EXPENSE_CLAIMS_LIST_ID } from './my-work/expenseClaimsList';
+import { ListFilterChips } from './lists/ListFilterChips';
 
 /**
  * Expenses — claims and cash advances (#775, FR-EXP-060..062). Reads are RLS-scoped: an Engineer sees their own,
@@ -32,15 +35,15 @@ const ExpenseClaims: React.FC = () => {
   // URL-owned (the same hook as Contacts/Incidents), so Back/refresh and a shared link restore
   // them; defaults stay out of the URL (empty = all).
   const VALID_STATUSES = Constants.public.Enums.expense_claim_status;
-  const { values, setFilters, clear: clearFilters } = useUrlFilters(['status', 'kind', 'category', 'page']);
+  const { values, setFilters, clear: clearFilters } = useUrlFilters(['status', 'kind', 'category', 'page', 'q']);
+  const search = values.q ?? '';
+  const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const status = (VALID_STATUSES as readonly string[]).includes(values.status) ? values.status : '';
-  const kind = values.kind;
+  const kind = values.kind === 'claim' || values.kind === 'advance' ? values.kind : '';
   const category = values.category;
-  const hasActiveFilters = Boolean(status || kind || category);
+  const hasActiveFilters = Boolean(status || kind || category || search.trim());
   // A changed filter is a different result set: it starts again at page 1 (#843).
-  const setStatus = (next: string) => setFilters({ status: next, page: '' });
   const setKind = (next: string) => setFilters({ kind: next, page: '' });
-  const setCategory = (next: string) => setFilters({ category: next, page: '' });
   const page = parsePageParam(values.page);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const filters = useMemo<ExpenseClaimFilters>(
@@ -48,8 +51,9 @@ const ExpenseClaims: React.FC = () => {
       ...(status ? { status: status as ExpenseClaimStatus } : {}),
       ...(kind ? { kind: kind as ExpenseKind } : {}),
       ...(category ? { budgetCategory: category as BudgetCategory } : {}),
+      ...(search.trim() ? { search: search.trim() } : {}),
     }),
-    [status, kind, category],
+    [status, kind, category, search],
   );
   const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page);
   useClampPage(page, total, EXPENSE_PAGE_SIZE, setPage);
@@ -59,42 +63,44 @@ const ExpenseClaims: React.FC = () => {
   const canCreate = may('create', 'expenseClaim');
   const rows = data?.rows;
 
-  const statusOptions = [
-    { value: '', label: t('expenses.filters.allStatuses', 'All statuses') },
-    ...Constants.public.Enums.expense_claim_status.map((s) => ({ value: s, label: expenseStatusLabel(s, t) })),
-  ];
-  const kindOptions = [
-    { value: '', label: t('expenses.filters.allKinds', 'Claims and advances') },
-    { value: 'claim', label: expenseKindLabel('claim', t) },
-    { value: 'advance', label: expenseKindLabel('advance', t) },
-  ];
-  const categoryOptions = [
-    { value: '', label: t('expenses.filters.allCategories', 'All categories') },
-    ...Constants.public.Enums.budget_category.map((c) => ({ value: c, label: budgetCategoryLabel(c, t) })),
-  ];
-
   // Memoised (#2102): the table's row memo keys on this array's identity, so a toast, a menu or
   // any unrelated re-render must not rebuild it. Only a language change can.
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
     { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell',
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
-      exportValue: (r) => r.claim_number ?? '' },
-    { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind },
-    { key: 'title', header: t('expenses.columns.title', 'Title'),
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-muted-foreground xl:hidden">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title },
+      exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },
+    { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
+    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-muted-foreground xl:hidden">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'),
-      cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '' },
+      cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '', sortValue: (r) => r.claimant?.full_name },
     { key: 'project', header: t('expenses.columns.project', 'Project'),
-      cell: (r) => r.project ? <span title={r.project.name}>{projectDisplayName(r.project)}</span> : t('expenses.overhead', 'Overhead'), exportValue: (r) => r.project?.name ?? '' },
+      cell: (r) => r.project ? <span title={r.project.name}>{projectDisplayName(r.project)}</span> : t('expenses.overhead', 'Overhead'), exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name ?? t('expenses.overhead', 'Overhead') },
     { key: 'budget_category', header: t('expenses.columns.category', 'Budget category'),
-      cell: (r) => (r.budget_category ? budgetCategoryLabel(r.budget_category, t) : '—'), exportValue: (r) => r.budget_category ?? '' },
+      cell: (r) => (r.budget_category ? budgetCategoryLabel(r.budget_category, t) : '—'), exportValue: (r) => r.budget_category ?? '', sortValue: (r) => r.budget_category },
     { key: 'amount', header: t('expenses.columns.amount', 'Amount'), align: 'num',
       cell: (r) => <span className="tabular-nums">{formatCurrency(Number(r.amount), r.currency, { precision: 'minor' })}</span>,
-      exportValue: (r) => Number(r.amount) },
+      exportValue: (r) => Number(r.amount), sortValue: (r) => Number(r.amount) },
     { key: 'status', header: t('expenses.columns.status', 'Status'),
       cell: (r) => <StatusPill record="expense" state={r.status} />,
-      exportValue: (r) => r.status },
+      exportValue: (r) => r.status, sortValue: (r) => r.status },
   ], [t]);
+  const columnVisibility = useColumnVisibility(EXPENSE_CLAIMS_LIST_ID, columns);
+  const [groupBy, setGroupBy] = useState<'none' | 'status' | 'project' | 'kind'>('none');
+  const expenseView = kind === 'claim' ? 'claims' : kind === 'advance' ? 'advances' : 'all';
+  const groupOptions = [
+    { value: 'none', label: t('ui:listPage.noGrouping', 'No grouping') },
+    { value: 'status', label: t('expenses.columns.status', 'Status') },
+    { value: 'project', label: t('expenses.columns.project', 'Project') },
+    { value: 'kind', label: t('expenses.columns.kind', 'Type') },
+  ];
+  const exportColumns = useMemo(() => withCurrencyColumn(columns, 'amount', (row) => row.currency), [columns]);
+  const exportMenu = <ExportAllButton
+    fetchRows={() => listAllExpenseClaimRows(filters)}
+    columns={exportColumns}
+    hasRows={(total ?? rows?.length ?? 0) > 0}
+    entity={t('expenses.title', 'Expenses')}
+  />;
 
   return (
     <ListPage
@@ -102,24 +108,52 @@ const ExpenseClaims: React.FC = () => {
       count={total ?? rows?.length}
       primaryAction={
         canCreate && (
-          <span className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setFormKind('advance')}>{t('expenses.actions.requestAdvance', 'Request advance')}</Button>
-            <Link to="/expenses/new" className={buttonClasses('primary')}>
-              <Icon name="plus" />
-              {t('expenses.actions.newClaim', 'New claim')}
-            </Link>
-          </span>
+          <Link to="/expenses/new" className={buttonClasses('primary')}>
+            <Icon name="plus" />
+            {t('expenses.actions.newClaim', 'New claim')}
+          </Link>
         )
       }
-      filters={
-        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-          <SelectField label={t('expenses.filters.status', 'Status')} hideLabel value={status} onChange={setStatus} options={statusOptions} wrapperClassName="w-full sm:w-auto" className="w-full sm:w-auto" />
-          <SelectField label={t('expenses.filters.category', 'Budget category')} hideLabel value={category} onChange={setCategory} options={categoryOptions} wrapperClassName="w-full sm:w-auto" className="w-full sm:w-auto" />
-          <SelectField label={t('expenses.filters.kind', 'Type')} hideLabel value={kind} onChange={setKind} options={kindOptions} wrapperClassName="w-full sm:w-auto" className="w-full sm:w-auto" />
-        </div>
-      }
+      headerSecondaryActions={canCreate && <Button variant="outline" onClick={() => setFormKind('advance')}><Icon name="plus" />{t('expenses.actions.requestAdvance', 'Request advance')}</Button>}
+      summary={<AdvanceAgingCard />}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('expenseClaims:list.search.placeholder', 'Search expenses…'),
+        ariaLabel: t('expenseClaims:list.search.label', 'Search expenses'),
+        searchSurface: 'expense-claims-list',
+        module: 'expenses',
+        resultCount: total,
+      }}
+      viewsConfig={{
+        options: [
+          { value: 'all', label: t('expenseClaims:list.views.all', 'All expenses') },
+          { value: 'claims', label: t('expenseClaims:list.views.claims', 'Claims') },
+          { value: 'advances', label: t('expenseClaims:list.views.advances', 'Advances') },
+        ],
+        value: expenseView,
+        onChange: (next) => setKind(next === 'claims' ? 'claim' : next === 'advances' ? 'advance' : ''),
+        ariaLabel: t('expenseClaims:list.views.label', 'Expense views'),
+        semantics: 'tabs',
+      }}
+      filterBuilder={<ListFilterChips
+        defs={[
+          { key: 'status', label: t('expenses.filters.status', 'Status'), kind: 'select', options: VALID_STATUSES.map((value) => ({ value, label: expenseStatusLabel(value, t) })) },
+          { key: 'category', label: t('expenses.filters.category', 'Budget category'), kind: 'select', options: Constants.public.Enums.budget_category.map((value) => ({ value, label: budgetCategoryLabel(value, t) })) },
+        ]}
+        values={{ status, category }}
+        onChange={(next) => setFilters({ status: next.status ?? '', category: next.category ?? '', page: '' })}
+      />}
+      groupConfig={{
+        label: t('ui:listPage.groupBy', 'Group by'),
+        value: groupBy,
+        onChange: (value) => setGroupBy(value as typeof groupBy),
+        options: groupOptions,
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
-      <AdvanceAgingCard />
       {isPending && <ListState variant="loading" shape="table" columns={6} rows={6} />}
       {!isPending && listFailed && (
         <ListState
@@ -161,6 +195,14 @@ const ExpenseClaims: React.FC = () => {
               rowHref={(r) => `/expenses/${r.id}`}
               rowLabel={(r) => t('expenses.table.rowLabel', 'Open {{title}}', { title: r.title })}
               tableId="expenseclaims-table"
+              hiddenColumns={columnVisibility.hiddenColumns}
+              groupBy={groupBy === 'none' ? undefined : (row) => groupBy === 'status'
+                ? row.status
+                : groupBy === 'project'
+                  ? row.project?.name ?? t('expenses.overhead', 'Overhead')
+                  : expenseKindLabel(row.kind, t)}
+              groupHeaderSpan
+              defaultSort={{ key: 'created_at', dir: 'desc' }}
               mobileCardTitle={(r) => (
                 <span className="flex min-w-0 items-start justify-between gap-3">
                   <span className="min-w-0 break-words font-semibold">{r.title}</span>

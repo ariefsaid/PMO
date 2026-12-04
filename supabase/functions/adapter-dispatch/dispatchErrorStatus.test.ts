@@ -16,6 +16,7 @@ Deno.test('AC-TSP-031: every classified pre-flight BUSINESS rejection is 422, fr
   for (const code of [
     'commit-rejected',
     'config-rejected',
+    'erp-company-unset',
     'cross-org-link-rejected',
     'employee-unlinked',
     'project-unmapped',

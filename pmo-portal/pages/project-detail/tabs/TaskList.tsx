@@ -15,7 +15,7 @@ import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
-import { daysLate } from './taskViewModel';
+import { STATUSES, daysLate } from './taskViewModel';
 import { TaskStatusCell } from './TaskStatusCell';
 import { SourceIssueLink } from '@/src/components/tasks/SourceIssueLink';
 
@@ -60,7 +60,11 @@ function buildTaskColumns(
     {
       key: 'name',
       header: t('projectDetail.tasks.column.task', 'Task'),
+      label: t('projectDetail.tasks.column.task', 'Task'),
       kind: 'primary',
+      // #3278: every column header sorts, through the row's own value (the block sorts by it).
+      sortKey: 'name',
+      sortValue: (task) => task.name.toLocaleLowerCase(),
       primaryTitle: (task) => task.name,
       // JOB-F17: the cell draws its own open control beside the source-issue link (ownActivation), so a
       // link inside `#task-<id>` never sits inside another interactive element. Pointer activation on the
@@ -114,6 +118,9 @@ function buildTaskColumns(
     {
       key: 'assignee',
       header: t('projectDetail.tasks.column.assignee', 'Assignee'),
+      label: t('projectDetail.tasks.column.assignee', 'Assignee'),
+      sortKey: 'assignee',
+      sortValue: (task) => task.assignee?.full_name?.toLocaleLowerCase() ?? null,
       cell: (task) => {
         if (!task.assignee) return <span className="text-muted-foreground">{t('projectDetail.tasks.unassigned', 'Unassigned')}</span>;
         return <span className="inline-flex min-w-0 items-center gap-2" title={task.assignee.full_name}>
@@ -126,6 +133,9 @@ function buildTaskColumns(
     {
       key: 'due',
       header: t('projectDetail.tasks.column.due', 'Due'),
+      label: t('projectDetail.tasks.column.due', 'Due'),
+      sortKey: 'due',
+      sortValue: (task) => task.end_date,
       kind: 'date',
       size: 260,
       cell: (task) => rollups.has(task.id) ? <RollupDates rollup={rollups.get(task.id)!} /> : task.end_date ? <Tooltip content={t(
@@ -143,6 +153,9 @@ function buildTaskColumns(
     {
       key: 'status',
       header: t('projectDetail.tasks.column.status', 'Status'),
+      label: t('projectDetail.tasks.column.status', 'Status'),
+      sortKey: 'status',
+      sortValue: (task) => STATUSES.indexOf(task.status),
       cell: (task) => rollups.has(task.id) ? <RollupProgress rollup={rollups.get(task.id)!} /> : (
         <TaskStatusCell
           task={task}

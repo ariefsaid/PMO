@@ -91,6 +91,7 @@ test.beforeEach(async () => {
       approval_notes: null,
       rejection_notes: null,
       approved_by_id: null,
+      vendor_id: null, // journey precondition: no supplier (a prior run leaves one)
       vendor_invoiced_at: null,
     })
     .eq('id', target.id)

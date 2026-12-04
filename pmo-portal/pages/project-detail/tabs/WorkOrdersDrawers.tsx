@@ -65,7 +65,7 @@ export const WorkOrderLineDrawer: React.FC<{
     onClose={onClose}
     headerActions={<div className="flex flex-wrap items-center gap-2">
       {!lineReadsPending && !lineReadsFailed && may('create', 'workOrderLine', { record: { status: selected.order.status } }) && <Button variant="outline" size="sm" onClick={() => onAllocateLines(selected.order)}>{t('projectTabs:contractQuantities.workOrders.contractLines.edit', 'Allocate contract lines')}</Button>}
-      <Link className={buttonClasses('outline', 'sm')} to={`/projects/${encodeURIComponent(projectId)}/work-orders?wo=${encodeURIComponent(selected.order.id)}`} onClick={onClose}>
+      <Link className={buttonClasses('outline', 'sm')} to={`/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(selected.order.id)}`} onClick={onClose}>
         {t('projectDetail.drawer.openFullPage', 'Open full page')}
       </Link>
     </div>}>
@@ -120,7 +120,7 @@ export const WorkOrderPoDrawer: React.FC<{
     onClose={onClose}
     headerActions={<div className="flex flex-wrap items-center gap-2">
       {may('edit', 'workOrder', { record: { status: row.status } }) && <Button variant="outline" size="sm" onClick={() => onEdit(row)}>{t('projectDetail.workOrders.action.editOrder', 'Edit order')}</Button>}
-      <Link className={buttonClasses('outline', 'sm')} to={`/projects/${encodeURIComponent(projectId)}/work-orders?wo=${encodeURIComponent(row.id)}`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>
+      <Link className={buttonClasses('outline', 'sm')} to={`/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(row.id)}`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>
     </div>}>
     <dl className="space-y-4 p-4 text-sm">
       <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</dt><dd className="mt-1 font-medium">{row.client_po_number ?? '—'}</dd></div>

@@ -59,8 +59,12 @@ test('JOB-PU12 receiving 10 of a flagged item as 8 passed and 2 rejected puts 8 
     await page.goto('/stock');
     await page.getByPlaceholder('Search items').fill(item.code);
     const row = page.getByRole('row').filter({ hasText: warehouse.name });
-    await expect(row).toContainText('8');
-    await expect(row).not.toContainText('10');
+    // Read the On hand cell itself (by its column position), never the whole row: the unit code's random suffix can contain "10".
+    const col = await page.getByRole('columnheader').evaluateAll((hs) => hs.findIndex((h) => h.textContent?.trim() === 'On hand'));
+    expect(col).toBeGreaterThanOrEqual(0);
+    const onHand = row.locator('th, td').nth(col);
+    await expect(onHand).toHaveText(/^8(\s|$)/);
+    await expect(onHand).not.toHaveText(/^10(\s|$)/);
   } finally {
     if (docId) sqlAsOwner(`delete from stock_ledger where document_id = '${docId}'; delete from stock_document_lines where document_id = '${docId}'; delete from stock_documents where id = '${docId}';`);
     if (warehouseId) sqlAsOwner(`delete from stock_balances where warehouse_id = '${warehouseId}'; delete from stock_warehouse_keepers where warehouse_id = '${warehouseId}';`);

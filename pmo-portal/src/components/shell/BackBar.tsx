@@ -23,7 +23,7 @@ export interface BackBarProps {
 export const BackBar: React.FC<BackBarProps> = ({ label, onBack, className, phoneOnly }) => {
   const { t } = useTranslation();
   return (
-    <div className={cn('mb-3.5 items-center gap-2.5', phoneOnly ? 'hidden max-[1100px]:flex' : 'flex', className)}>
+    <div className={cn('mb-3.5 items-center gap-2.5 max-sm:mb-2', phoneOnly ? 'hidden max-[1100px]:flex' : 'flex', className)}>
       <button
         type="button"
         onClick={onBack}

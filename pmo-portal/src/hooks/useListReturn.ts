@@ -57,6 +57,13 @@ function safeRecordTarget(owner: ListName, target: string): string | undefined {
   return `${url.pathname}${url.search}`;
 }
 
+/** Returning to a list restores its working set, not a row panel that happened to be open. */
+function listReturnPath(path: string, list: ListName): string {
+  const url = new URL(path, window.location.origin);
+  if (list === 'sales') url.searchParams.delete('open');
+  return `${url.pathname}${url.search}`;
+}
+
 function saveEntryScroll(locationKey: string, path: string, scrollTop: number, focusTarget?: string): void {
   const current = isRecord(window.history.state) ? window.history.state : {};
   const next: Record<string, unknown> = {
@@ -178,7 +185,7 @@ export function useListReturn({
       const focused = document.activeElement instanceof HTMLElement
         ? document.activeElement.closest<HTMLElement>('[data-list-return-focus]')?.dataset.listReturnFocus
         : undefined;
-      const context = createListReturnContext(list, path, offset, focused);
+      const context = createListReturnContext(list, listReturnPath(path, list), offset, focused);
       if (!context) return false;
       if (offset !== undefined) saveEntryScroll(location.key, path, offset, context.focusTarget);
       navigate(destination, { state: withListReturnContext(location.state, context) });
@@ -206,11 +213,14 @@ export function useListReturn({
     }
 
     const currentPath = `${location.pathname}${location.search}`;
+    // Prefer a fresh per-entry scroll captured when leaving this history entry (e.g. a second
+    // open→Back cycle after an explicit breadcrumb return) over the entry's original one-shot
+    // `pmoListScrollRestore` state, which stays attached to `location.state` on the pushed entry.
     const scrollTop =
-      explicitScrollRestore(location.state, list, currentPath) ??
-      storedEntryScroll(historyState, list, location.key, currentPath);
-    const focusTarget = focusTargetFor(location.state, list, currentPath, location.key)
-      ?? focusTargetFor(historyState, list, currentPath, location.key);
+      storedEntryScroll(historyState, list, location.key, currentPath) ??
+      explicitScrollRestore(location.state, list, currentPath);
+    const focusTarget = focusTargetFor(historyState, list, currentPath, location.key)
+      ?? focusTargetFor(location.state, list, currentPath, location.key);
     if (scrollTop === undefined && !focusTarget) return;
 
     // Defer past AppShell's pathname reset and the ready list's commit. Rows now own the actual

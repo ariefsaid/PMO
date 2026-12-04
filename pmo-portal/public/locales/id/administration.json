@@ -615,6 +615,11 @@
     "retry": "Coba lagi"
   },
   "admin": {
+    "accountingFinding": {
+      "categories_one": "{{count}} kategori belum dipetakan",
+      "categories_other": "{{count}} kategori belum dipetakan",
+      "expensePostingOff": "Posting biaya mati"
+    },
     "modules": {
       "intro": "Setiap modul menyalakan atau mematikan sekelompok fitur untuk semua orang di organisasi Anda. Mematikan modul menyembunyikan layar dan pengaturannya. Tidak ada yang dihapus, dan menyalakannya kembali mengembalikan semuanya.",
       "peopleCrews": {
@@ -1029,10 +1034,20 @@
     "leftOnHelp": "Mulai tanggal ini, orang ini tidak lagi tercantum dalam susunan kru.",
     "markedLeft": "{{name}} sekarang menjadi mantan personel",
     "expiring": "Dokumen akan kedaluwarsa",
-    "searchPlaceholder": "Cari berdasarkan nama atau kode…",
+    "listMoved": "Daftar personel kini menjadi daftar tersendiri, di bawah HR pada menu.",
+    "openList": "Buka daftar personel",
+    "navGroup": "SDM",
+    "searchPlaceholder": "Cari personel…",
     "searchLabel": "Cari personel",
-    "noMatch": "Tidak ada personel yang cocok dengan pencarian",
-    "noMatchSub": "Coba nama atau kode personel lain."
+    "noMatchSub": "Coba nama atau kode personel lain.",
+    "noMatch": "Tidak ada personel yang cocok dengan pencarian Anda",
+    "linkedYes": "Tertaut ke personel",
+    "linkedNo": "Belum tertaut",
+    "noJobTitle": "Tanpa jabatan",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Kelompok: Tidak ada",
+    "groupStaff": "Kelompok: Status kepegawaian",
+    "groupJob": "Kelompok: Jabatan"
   },
   "roleNames": {
     "title": "Nama peran",
@@ -1382,7 +1397,9 @@
       "expired": "Kedaluwarsa",
       "missing": "Belum selesai",
       "waiting": "Menunggu"
-    }
+    },
+    "title": "Izin ke lokasi",
+    "denied": "Izin ke lokasi dikelola tim personel dan pemberi persetujuan. Anda tidak memiliki akses."
   },
   "stockIssueCost": {
     "title": "Biaya pengeluaran stok",

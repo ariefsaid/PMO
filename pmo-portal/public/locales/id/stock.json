@@ -7,8 +7,8 @@
     "tabsLabel": "Data induk stok",
     "tabs": {
       "units": "Satuan",
-      "items": "Barang",
-      "warehouses": "Gudang"
+      "warehouses": "Gudang",
+      "items": "Barang"
     },
     "showArchived": "Tampilkan yang diarsipkan",
     "archivedBadge": "Diarsipkan",
@@ -90,7 +90,11 @@
           "listLabel": "Barang serupa"
         },
         "consumable": "Barang habis pakai (terpakai di lapangan, mis. kawat las atau paku)",
-        "consumableHelp": "Barang habis pakai dikeluarkan dari gudang lokasi sesuai pemakaian di laporan harian lokasi."
+        "consumableHelp": "Barang habis pakai dikeluarkan dari gudang lokasi sesuai pemakaian di laporan harian lokasi.",
+        "qualityCheck": "Perlu pemeriksaan mutu saat penerimaan",
+        "qualityCheckHelp": "Penerimaan item ini mencatat hasil pemeriksaan mutu sebelum stok diterima.",
+        "needsHeatNumber": "Perlu nomor heat saat penerimaan",
+        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima."
       },
       "warehouse": {
         "newTitle": "Gudang baru",
@@ -154,7 +158,8 @@
       "toggleLabel": "Penjaga",
       "close": "Selesai"
     },
-    "openingLink": "Stok awal"
+    "openingLink": "Stok awal",
+    "materialsLink": "Daftar bahan"
   },
   "kinds": {
     "receive": "Penerimaan",
@@ -200,7 +205,8 @@
     "reorder": "Pemesanan ulang",
     "usageStandards": "Standar pemakaian",
     "atRisk": "Risiko",
-    "transfers": "Transfer stok"
+    "transfers": "Transfer stok",
+    "materials": "Bahan"
   },
   "onHand": {
     "atVendor": "Di vendor",
@@ -271,7 +277,8 @@
       "noMatchSub": "Hapus filter untuk melihat lebih banyak."
     },
     "loadMoreFailed": "Gagal memuat dokumen berikutnya",
-    "countUnavailable": "Jumlah dokumen tidak tersedia"
+    "countUnavailable": "Jumlah dokumen tidak tersedia",
+    "search": "Cari nomor dokumen"
   },
   "detail": {
     "title": "Dokumen",
@@ -1200,5 +1207,60 @@
     "preparedBy": "Disiapkan oleh",
     "checkedBy": "Diperiksa oleh",
     "valueTotal": "Total nilai"
+  },
+  "materialList": {
+    "title": "Bahan",
+    "columns": {
+      "category": "Kategori",
+      "qualityCheck": "Pemeriksaan mutu",
+      "heatNumber": "Nomor heat"
+    },
+    "qcRequired": "Saat penerimaan",
+    "qcNone": "Tidak perlu",
+    "heatRequired": "Wajib",
+    "heatNone": "Tidak perlu",
+    "filters": {
+      "quality": "Pemeriksaan mutu",
+      "all": "Semua bahan",
+      "qc": "Periksa mutu",
+      "heatNumber": "Perlu nomor heat",
+      "category": "Kategori",
+      "allCategories": "Semua kategori",
+      "archivedRows": "Tampilkan baris arsip"
+    },
+    "search": {
+      "placeholder": "Cari berdasarkan kode atau nama…",
+      "label": "Cari bahan"
+    },
+    "states": {
+      "errorTitle": "Tidak bisa memuat bahan"
+    },
+    "table": {
+      "emptyTitle": "Tidak ada bahan yang cocok dengan filter Anda",
+      "clear": "Hapus filter"
+    },
+    "pager": {
+      "label": "Halaman",
+      "range": "{{from}}–{{to}} dari {{total}}",
+      "previous": "Sebelumnya",
+      "next": "Berikutnya"
+    },
+    "importItems": "Impor item",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "none": "Kelompok: Tidak ada",
+      "category": "Kelompok: Kategori",
+      "unit": "Kelompok: Satuan",
+      "quality": "Kelompok: Pemeriksaan mutu",
+      "noCategory": "Tanpa kategori"
+    }
+  },
+  "block": {
+    "all": "Semua",
+    "exposed": "Hanya yang terpapar",
+    "views": "Tampilan",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Tanpa pengelompokan",
+    "noProject": "Tanpa proyek"
   }
 }

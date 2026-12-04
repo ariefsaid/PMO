@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ListState, type Column } from '@/src/components/ui';
+import { DataTable, ListState, type Column, type SortState } from '@/src/components/ui';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import SalesKanbanBoard from '../../components/SalesKanbanBoard';
 import DraggableSalesBoard from './DraggableSalesBoard';
@@ -17,6 +17,10 @@ export interface PipelineResultsProps {
   filtered: PipelineProject[];
   kanbanFiltered: PipelineProject[];
   tableColumns: Column<PipelineProject>[];
+  hiddenColumns?: ReadonlySet<string>;
+  sort?: SortState;
+  onSort?: (key: string) => void;
+  groupBy?: (row: PipelineProject) => string;
   onOpen: (p: PipelineProject) => void;
   stageIndex: number | null;
   selectedStatus: OpenFunnelStage | null;
@@ -43,6 +47,10 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
   filtered,
   kanbanFiltered,
   tableColumns,
+  hiddenColumns,
+  sort,
+  onSort,
+  groupBy,
   onOpen,
   stageIndex,
   selectedStatus,
@@ -264,6 +272,10 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
         embedded
         rows={filtered}
         columns={tableColumns}
+        hiddenColumns={hiddenColumns}
+        sort={sort}
+        onSort={onSort}
+        groupBy={groupBy}
         rowKey={(r) => r.id}
         onActivate={onOpen}
         rowLabel={(r) => `${t('sales.openRow', 'Open')} ${r.name}`}

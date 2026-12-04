@@ -130,7 +130,9 @@ export async function markTimesheetPushOutcome(
     if (error) throw new AppError(`timesheet_erp_mirror held outcome write failed: ${error.message}`, 'DISPATCH_FAILED');
     return;
   }
-  const pushState = outcome === null ? 'pushed' : 'failed';
+  // `erp-company-unset` (the org's own setting) is `held` at once: the backstop skips `held`, and the Admin's fix is
+  // followed by a person's Retry from the attention queue. The outbox row is failed (not held), so no fence is needed.
+  const pushState = outcome === null ? 'pushed' : outcome.code === 'erp-company-unset' ? 'held' : 'failed';
   const { error } = await ctx.serviceClient.from('timesheet_erp_mirror').upsert(
     {
       org_id: ctx.orgId,

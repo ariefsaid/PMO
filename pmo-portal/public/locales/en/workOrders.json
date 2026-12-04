@@ -109,7 +109,24 @@
     "error": "Couldn't load the documents",
     "empty": "No visible documents are linked to this work order yet.",
     "add": "Add document",
-    "uploadAria": "Choose document file"
+    "uploadAria": "Choose document file",
+    "filter.category": "Filter by category",
+    "filter.status": "Filter by status",
+    "col.title": "Document",
+    "col.category": "Category",
+    "col.code": "Code",
+    "col.revision": "Revision",
+    "col.date": "Date",
+    "col.status": "Status",
+    "group.label": "Group by",
+    "group.none": "Group: None",
+    "group.category": "Group: Category",
+    "group.status": "Group: Status",
+    "search.placeholder": "Search documents…",
+    "search.ariaLabel": "Search documents",
+    "noMatchTitle": "No documents match these filters",
+    "noMatchSub": "Try a different category or clear the search.",
+    "clearFilters": "Clear filters"
   },
   "openPage": "Open page",
   "issues": {
@@ -372,6 +389,45 @@
     },
     "noProgress": "No work quantities have been reported yet."
   },
+  "projectBoard": {
+    "title": "Title",
+    "orderFilter": "Order",
+    "allOrders": "All orders",
+    "openTasks": "Open tasks",
+    "openTasksCount": "Open tasks · {{count}}",
+    "customerPo": "Customer PO",
+    "closingValue": "Closing value",
+    "area": "Area",
+    "group": "Group",
+    "orderDate": "Order date",
+    "actions": {
+      "viewPo": "View customer PO",
+      "edit": "Edit work order",
+      "setValue": "Set value",
+      "allocateLines": "Allocate contract lines",
+      "recordDelivery": "Record delivery",
+      "closeOrder": "Close order",
+      "cancelOrder": "Cancel order",
+      "issueOrder": "Issue work order",
+      "confirmBast": "Confirm draft BAST",
+      "editBast": "Edit draft BAST",
+      "withdrawBast": "Withdraw draft BAST",
+      "startClaim": "Start a claim from this BAST",
+      "raiseInvoice": "Raise invoice"
+    },
+    "filter": {
+      "active": "Active",
+      "performance": "Performance"
+    },
+    "groupBy": {
+      "label": "Group by",
+      "none": "None",
+      "area": "Area",
+      "group": "Group",
+      "noArea": "No area",
+      "noGroup": "No group"
+    }
+  },
   "all": {
     "summary": "Summary",
     "empty": "You have no work orders yet",
@@ -383,6 +439,7 @@
     "tileEmpty": "No open work orders",
     "until": "until {{date}}",
     "filter": {
+      "all": "All",
       "late": "Late",
       "project": "Project",
       "discipline": "Discipline",
@@ -415,7 +472,10 @@
     "openRow": "Open {{label}}",
     "figuresError": "Some figures couldn't load.",
     "searchShort": "Search",
-    "workInHand": "Work in hand"
+    "workInHand": "Work in hand",
+    "group": {
+      "label": "Group by"
+    }
   },
   "pageIndex": {
     "label": "Sections of this $t(common:terms.clientWorkOrder)",
@@ -425,7 +485,8 @@
     "billing": "Billing",
     "checks": "Inspections and close-out",
     "documents": "Documents and safety",
-    "issues": "Issues and tasks"
+    "issues": "Issues",
+    "tasks": "Tasks"
   },
   "crewsToday": {
     "title": "Crews today",

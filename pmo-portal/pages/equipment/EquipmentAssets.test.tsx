@@ -64,7 +64,7 @@ describe('/equipment/assets list (S6.4)', () => {
   it('C8 EquipmentAssets.tsx:117 gives a capped register a Load more path', async () => {
     h.assetPages = { data: { pages: [{ rows: [asset('a1', 'EQU-1', 'Loader 1')], truncated: true }] }, total: 5, isPending: false, isError: false, hasNextPage: true, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText('Showing 1 of 5')).toBeInTheDocument();
+    expect(screen.getAllByText('Showing 1 of 5').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();

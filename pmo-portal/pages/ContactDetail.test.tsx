@@ -119,6 +119,7 @@ const renderPage = (role: Role = 'Admin') => {
     <ToastProvider>
       <MemoryRouter initialEntries={['/contacts/ct1']}>
         <Routes>
+          <Route path="/contacts/:contactId/:tab" element={<ContactDetail />} />
           <Route path="/contacts/:contactId" element={<ContactDetail />} />
           <Route path="/contacts" element={<IndexProbe label="Contacts index" />} />
           <Route path="/companies/:companyId" element={<IndexProbe label="Company record" />} />
@@ -147,6 +148,7 @@ const renderPageWithReturnContext = (role: Role = 'Admin') => {
         ]}
       >
         <Routes>
+          <Route path="/contacts/:contactId/:tab" element={<ContactDetail />} />
           <Route path="/contacts/:contactId" element={<ContactDetail />} />
           <Route path="/contacts" element={<IndexProbe label="Contacts index" />} />
           <Route path="/companies/:companyId" element={<IndexProbe label="Company record" />} />
@@ -500,5 +502,20 @@ describe('ContactDetail — C13 known fact shown', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).getByText('Archived')).toBeInTheDocument();
     expect(within(header).queryByText('Contact')).not.toBeInTheDocument();
+  });
+});
+
+// Role-job (owner 2026-11-24): the job — "read where this person stands, then log what just happened" —
+// signed in as the Project Manager who keeps the relationship, on the record itself.
+describe('JOB-CONTACT-RECORD a Project Manager works the contact record', () => {
+  it('reads the last activity and opens the log-activity form ready to record the next one', async () => {
+    activitiesState.data = [
+      { id: 'a1', kind: 'Call', subject: 'Kickoff call', body: 'Discussed scope', occurred_at: '2026-03-15T00:00:00Z' },
+    ];
+    renderPage('Project Manager');
+
+    expect(screen.getByText('Kickoff call')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('contact-log-activity'));
+    expect(await screen.findByLabelText('Subject')).toBeInTheDocument();
   });
 });

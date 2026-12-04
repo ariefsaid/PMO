@@ -62,9 +62,10 @@ export interface CanonicalBudgetReading {
 }
 
 /** Batched, canonical project Actual + Active-budget read for the visible collection. */
-export async function getProjectsMoneyCollection(ids: string[]): Promise<Record<string, ProjectMoneyRead>> {
+export async function getProjectsMoneyCollection(ids: string[], signal?: AbortSignal): Promise<Record<string, ProjectMoneyRead>> {
   if (ids.length === 0) return {};
-  const { data, error } = await supabase.rpc('get_projects_money_collection', { p_project_ids: ids });
+  const call = supabase.rpc('get_projects_money_collection', { p_project_ids: ids });
+  const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new AppError(error.message, error.code);
 
   const result: Record<string, ProjectMoneyRead> = {};
@@ -111,9 +112,10 @@ export async function getProjectsMoneyCollection(ids: string[]): Promise<Record<
 }
 
 /** Batched canonical consumption/risk facts; decimal fields stay strings and category coverage stays separate. */
-export async function getProjectBudgetPositions(ids: string[]): Promise<Record<string, CanonicalBudgetReading>> {
+export async function getProjectBudgetPositions(ids: string[], signal?: AbortSignal): Promise<Record<string, CanonicalBudgetReading>> {
   if (ids.length === 0) return {};
-  const { data, error } = await supabase.rpc('project_budget_positions', { p_project_ids: ids });
+  const call = supabase.rpc('project_budget_positions', { p_project_ids: ids });
+  const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new AppError(error.message, error.code);
 
   const result: Record<string, CanonicalBudgetReading> = {};

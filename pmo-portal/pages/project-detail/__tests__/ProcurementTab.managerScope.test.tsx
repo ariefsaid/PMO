@@ -20,7 +20,10 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }), useErpOrphans: () => ({ data: [], isError: false, refetch: vi.fn() }) }));
 vi.mock('../ErpPurchasesSection', () => ({ ErpPurchasesSection: () => null }));
 vi.mock('../ErpJournalLinesSection', () => ({ ErpJournalLinesSection: () => null }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: null }) }));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProject: () => ({ data: null }),
+  useProjects: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProcurementDetail', () => ({ useProcurementDetail: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => ({ rows: [], hasBudget: false, isPending: false, actualsPending: false }) }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: vi.fn(), busy: false }) }));

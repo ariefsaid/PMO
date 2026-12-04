@@ -1,22 +1,32 @@
 import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ListPage, ListState, type Column } from '@/src/components/ui';
+import {
+  DataTable, ListPage, ListState, useColumnVisibility, useUrlFilters, type Column,
+} from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockAtRisk } from '@/src/hooks/useStock';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { StockAtRiskRow } from '@/src/lib/db/stockReports';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
 /** True only for a figure that actually carries value; decimal strings, no negatives in this report. */
 const isNonZero = (v: string | undefined) => v !== undefined && /[1-9]/.test(v);
+
+/** The stores the report covers, by kind — the same words the list and the report share. */
+const KINDS = ['central', 'site', 'yard', 'staging'] as const;
 
 /**
  * #2694: stock value held per location against the cover recorded on it (docs/specs/stock-at-risk.spec.md).
  * The server sends money keys only to a caller who may see stock cost, so the money columns follow the DATA,
  * never the role (the StockOnHand rule). Rows arrive sorted by at-risk figure, so the exposed locations lead.
+ *
+ * List block (#3278): search, chips (kind, project, exposed), sort on every column, group by project or
+ * kind, the column chooser, the export, and a summary strip whose at-risk figure applies the exposed chip.
  */
 const StockAtRisk: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -24,14 +34,26 @@ const StockAtRisk: React.FC = () => {
   const currency = useOrgCurrency();
   const loc = getNumberLocale();
   const atRisk = useStockAtRisk();
+  const [search, setSearch] = useState('');
+  const { values, setFilters } = useUrlFilters(['kind', 'project', 'exposed']);
+  const [group, setGroup] = useState<'none' | 'project' | 'kind'>('none');
 
-  const rows = atRisk.data ?? [];
-  const showCost = maySeePrices && rows.some((r) => r.stockValue !== undefined);
+  const all = useMemo(() => atRisk.data ?? [], [atRisk.data]);
+  const showCost = maySeePrices && all.some((r) => r.stockValue !== undefined);
+  const showGuardCover = !showCost && all.some((r) => r.uncovered !== undefined);
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return all
+      .filter((r) => !values.kind || r.warehouseKind === values.kind)
+      .filter((r) => !values.project || (r.projectName ?? '') === values.project)
+      .filter((r) => values.exposed !== '1' || isNonZero(r.atRisk))
+      .filter((r) => !q || `${r.warehouseCode} ${r.warehouseName} ${r.projectName ?? ''}`.toLowerCase().includes(q));
+  }, [all, values.kind, values.project, values.exposed, search]);
+
   const totalAtRisk = showCost ? sumDecimal(rows.flatMap((r) => (r.atRisk === undefined ? [] : [r.atRisk]))) : null;
   const totalHeld = showCost ? sumDecimal(rows.flatMap((r) => (r.stockValue === undefined ? [] : [r.stockValue]))) : null;
   const exposedCount = rows.filter((r) => isNonZero(r.atRisk)).length;
-  // A Material Coordinator reads no value: the money-free flag says only whether the location has guard cover recorded (2040).
-  const showGuardCover = !showCost && rows.some((r) => r.uncovered !== undefined);
 
   const columns: Column<StockAtRiskRow>[] = useMemo(() => {
     const cols: Column<StockAtRiskRow>[] = [
@@ -77,44 +99,80 @@ const StockAtRisk: React.FC = () => {
     return cols;
   }, [t, loc, currency, showCost, showGuardCover]);
 
+  const columnVisibility = useColumnVisibility('stock-at-risk', columns);
   const state: 'loading' | 'empty' | 'error' | undefined =
     atRisk.isError ? 'error' : atRisk.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+  const filtered = Boolean(values.kind || values.project || values.exposed || search.trim());
+
+  const filterDefs = [
+    { key: 'kind', label: t('atRisk.columns.kind'), kind: 'select' as const, options: KINDS.map((k) => ({ value: k, label: t(`setup.kinds.${k}`) })) },
+    { key: 'project', label: t('atRisk.columns.project'), kind: 'select' as const, options: [...new Set(all.map((r) => r.projectName).filter((n): n is string => Boolean(n)))].sort().map((n) => ({ value: n, label: n })) },
+    { key: 'exposed', label: t('atRisk.columns.atRisk'), kind: 'select' as const, options: [{ value: '1', label: t('atRisk.columns.atRisk') }] },
+  ];
 
   return (
     <ListPage
-      title={
-        <>
-          {t('atRisk.title')}
-          {state === undefined && (
-            <span className="ml-2.5 align-middle text-control font-semibold tabular-nums text-muted-foreground">
-              {rows.length === 1 ? t('atRisk.countOne') : t('atRisk.count', { count: rows.length })}
-            </span>
-          )}
-        </>
-      }
+      title={t('atRisk.title')}
+      count={state === undefined ? rows.length : undefined}
+      viewsConfig={{
+        options: [
+          { value: 'all', label: t('stock:block.all', 'All') },
+          { value: 'exposed', label: t('stock:block.exposed', 'Exposed only') },
+        ],
+        value: values.exposed === '1' ? 'exposed' : 'all',
+        onChange: (next) => setFilters({ exposed: next === 'exposed' ? '1' : '' }),
+        ariaLabel: t('stock:block.views', 'Views'),
+      }}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('atRisk.columns.location'),
+        ariaLabel: t('atRisk.columns.location'),
+        module: 'stock', searchSurface: 'stock-at-risk', resultCount: rows.length,
+      }}
+      filterBuilder={<ListFilterChips defs={filterDefs} values={values} onChange={(next) => setFilters(next)} testId="stock-at-risk-filters" />}
+      groupConfig={{
+        label: t('stock:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          { value: 'project', label: t('atRisk.columns.project') },
+          { value: 'kind', label: t('atRisk.columns.kind') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{
+        content: (
+          <ExportButton rows={rows} columns={columns} entity={t('atRisk.title')} />
+        ),
+      }}
+      summary={state === undefined && showCost ? {
+        exceptions: [
+          {
+            key: 'atRisk', label: t('atRisk.summary.atRisk'), value: formatStockValue(totalAtRisk, currency, loc),
+            active: values.exposed === '1',
+            onClick: () => setFilters({ exposed: values.exposed === '1' ? '' : '1' }),
+            ariaLabel: t('stock:block.exposed', 'Exposed only'),
+          },
+          { key: 'held', label: t('atRisk.summary.held'), value: formatStockValue(totalHeld, currency, loc) },
+        ],
+      } : undefined}
+      showing={{ shown: rows.length, total: all.length }}
     >
       <StockTabs />
       {!maySeePrices && state === undefined && <WithheldPrice />}
       <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}</p>
-      {state === undefined && showCost && (
-        <div className="mb-3">
-          {/* The exposure figure leads; the held value is its context. */}
-          <div className="mb-2 flex flex-wrap gap-x-10 gap-y-3">
-            <figure>
-              <figcaption className="text-sm font-medium text-muted-foreground">{t('atRisk.summary.atRisk')}</figcaption>
-              <div className="text-[30px] font-semibold leading-tight tabular-nums text-foreground">{formatStockValue(totalAtRisk, currency, loc)}</div>
-            </figure>
-            <figure>
-              <figcaption className="text-sm font-medium text-muted-foreground">{t('atRisk.summary.held')}</figcaption>
-              <div className="text-[30px] font-semibold leading-tight tabular-nums text-foreground">{formatStockValue(totalHeld, currency, loc)}</div>
-            </figure>
-          </div>
-          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-            <span className="tabular-nums">
-              {exposedCount === 1 ? t('atRisk.summary.exposedOne') : t('atRisk.summary.exposed', { count: exposedCount })}
-            </span>
-          </p>
-        </div>
+      {state === undefined && (
+        /* The two data findings that sit under the figures: how many locations are above cover, and
+           how many the list holds. They read the data, they are not list controls. */
+        <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          <span className="tabular-nums">
+            {exposedCount === 1 ? t('atRisk.summary.exposedOne') : t('atRisk.summary.exposed', { count: exposedCount })}
+          </span>
+          <span className="tabular-nums">
+            {rows.length === 1 ? t('atRisk.countOne') : t('atRisk.count', { count: rows.length })}
+          </span>
+        </p>
       )}
       {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
       {state === 'error' && (
@@ -127,15 +185,20 @@ const StockAtRisk: React.FC = () => {
         />
       )}
       {state === 'empty' && (
-        <ListState variant="empty" icon="folder" title={t('atRisk.states.emptyTitle')} sub={t('atRisk.states.emptySub')} />
+        <ListState variant="empty" icon="folder"
+          title={t(filtered ? 'onHand.states.noMatch' : 'atRisk.states.emptyTitle')}
+          sub={t(filtered ? 'onHand.states.noMatchSub' : 'atRisk.states.emptySub')} />
       )}
       {state === undefined && (
         <DataTable<StockAtRiskRow>
           rows={rows}
           columns={columns}
+          hiddenColumns={columnVisibility.hiddenColumns}
           rowKey={(r) => r.warehouseId}
           tableId="stock-at-risk"
           accessibleName={t('atRisk.title')}
+          groupBy={group === 'none' ? undefined : (r) => (group === 'project' ? r.projectName ?? t('stock:block.noProject', 'No project') : t(`setup.kinds.${r.warehouseKind}`))}
+          groupHeaderSpan
           mobileCardTitle={(r) => (
             <div className="min-w-0">
               <span className="block min-h-11 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id font-semibold text-foreground">{r.warehouseCode}</span>

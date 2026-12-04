@@ -4,7 +4,6 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListPage,
-  SearchMini,
   Combobox,
   ListState,
   DataTable,
@@ -13,6 +12,7 @@ import {
   useToast,
   Button,
   Icon,
+  useColumnVisibility,
   type Column,
   type RowMenuItem,
 } from '@/src/components/ui';
@@ -30,6 +30,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import type { ContactRow } from '@/src/lib/db/contacts';
 import { ContactFormModal } from './contact/ContactFormModal';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 /** The server page size (#1989): 50, the established Odoo-directory/AdminUsers page size. */
 const PAGE_SIZE = 50;
@@ -58,9 +59,13 @@ const Contacts: React.FC = () => {
   // CRM directory view = the master-data roles (Engineer = ○, no nav/page) — mirrors Companies §D.
   const canView = may('view', 'contact');
 
-  const { values, setFilter, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'company']);
+  const { values, setFilter, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'company', 'title', 'hasEmail', 'group']);
   const companyFilter = values.company;
   const search = values.q;
+  const titleFilter = values.title;
+  const hasEmailFilter = values.hasEmail;
+  type ContactGroupMode = 'none' | 'company' | 'title';
+  const groupMode: ContactGroupMode = values.group === 'company' || values.group === 'title' ? values.group : 'none';
 
   // #1989 (the Master-data pattern): the directory reads ONE server page with the company filter
   // and search applied SERVER-side, plus the exact matching total. The whole contact directory is
@@ -73,11 +78,21 @@ const Contacts: React.FC = () => {
     pageSize: PAGE_SIZE,
   });
   const { openRecord } = useListReturn({ list: 'contacts', contentReady: !directory.isPending && !directory.isError });
-  const unfiltered = (!companyFilter || companyFilter === 'All') && !search.trim();
+  const unfiltered = (!companyFilter || companyFilter === 'All') && !search.trim() && !titleFilter.trim() && !hasEmailFilter;
   // Keep the existing whole-directory count read in the filtered state; this repair changes only
   // which count is displayed, not what the directory reads or counts.
   const totalCount = useContactsTotal({ enabled: !unfiltered });
-  const pageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const rawPageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const pageRows = useMemo(() => {
+    const titleNeedle = titleFilter.trim().toLocaleLowerCase();
+    if (!titleNeedle && !hasEmailFilter) return rawPageRows;
+    return rawPageRows.filter((c) => {
+      if (titleNeedle && !(c.title ?? '').toLocaleLowerCase().includes(titleNeedle)) return false;
+      if (hasEmailFilter === 'yes' && !c.email?.trim()) return false;
+      if (hasEmailFilter === 'no' && Boolean(c.email?.trim())) return false;
+      return true;
+    });
+  }, [rawPageRows, titleFilter, hasEmailFilter]);
   const total = directory.data?.total ?? 0;
   const directoryTotal = unfiltered ? total : (totalCount.data ?? total);
   // C5 (DS contacts #5): `keepPreviousData` keeps the PREVIOUS page painted while a new query
@@ -167,19 +182,6 @@ const Contacts: React.FC = () => {
           ? 'empty'
           : undefined;
 
-  if (!canView) {
-    return (
-      <AccessDenied
-        title={t('contacts.accessDenied.title', "You don't have access to Contacts")}
-        sub={t(
-          'contacts.accessDenied.sub',
-          'The CRM directory is shared master data for managers and finance. Your work lives on your dashboard, projects, and tasks.',
-        )}
-        onBack={() => navigate('/')}
-      />
-    );
-  }
-
   const columns: Column<ContactRow>[] = [
     {
       key: 'full_name',
@@ -225,6 +227,39 @@ const Contacts: React.FC = () => {
     },
   ];
   const exportColumns = columns.filter((column) => column.key !== 'phone');
+
+  const columnVisibility = useColumnVisibility('contacts-list', columns);
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'title', label: t('crm:contacts.filters.title', 'Job title'), kind: 'text' },
+    {
+      key: 'hasEmail',
+      label: t('contacts.columns.email', 'Email'),
+      kind: 'select',
+      options: [
+        { value: 'yes', label: t('crm:contacts.filters.hasEmail', 'Has email') },
+        { value: 'no', label: t('crm:contacts.filters.noEmail', 'Missing email') },
+      ],
+    },
+  ], [t]);
+  const groupByFn = useMemo<((c: ContactRow) => string) | undefined>(() => {
+    if (groupMode === 'company') return (c) => companyById.get(c.company_id) ?? t('crm:contacts.group.noCompany', 'No company');
+    if (groupMode === 'title') return (c) => c.title?.trim() || t('crm:contacts.group.noTitle', 'No title');
+    return undefined;
+  }, [groupMode, companyById, t]);
+
+  if (!canView) {
+    return (
+      <AccessDenied
+        title={t('contacts.accessDenied.title', "You don't have access to Contacts")}
+        sub={t(
+          'contacts.accessDenied.sub',
+          'The CRM directory is shared master data for managers and finance. Your work lives on your dashboard, projects, and tasks.',
+        )}
+        onBack={() => navigate('/')}
+      />
+    );
+  }
+
 
   const rowMenu = (c: ContactRow): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -287,7 +322,7 @@ const Contacts: React.FC = () => {
       }
       count={directory.data && !directory.isPlaceholderData ? total : undefined}
       total={directory.data && !directory.isPlaceholderData && !unfiltered ? directoryTotal : undefined}
-      filters={
+      filterBuilder={
         state !== 'loading' && (
           <>
             <Combobox
@@ -315,44 +350,65 @@ const Contacts: React.FC = () => {
                 {t('contacts.filters.clear', 'Clear all')}
               </button>
             )}
+            <ListFilterChips
+              defs={filterDefs}
+              values={{ title: titleFilter, hasEmail: hasEmailFilter }}
+              onChange={(next) => {
+                setFilter('title', next.title ?? '');
+                setFilter('hasEmail', next.hasEmail ?? '');
+              }}
+              testId="contacts-filters"
+            />
           </>
         )
       }
-      search={
-        state !== 'loading' && (
-          <SearchMini
-            aria-label={t('contacts.search.ariaLabel', 'Search contacts')}
-            placeholder={t('contacts.search.placeholder', 'Search contacts…')}
-            value={searchInput}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto"
-          />
-        )
-      }
-      exportAction={
-        state !== 'loading' && companiesReady && (
-          <ExportAllButton
-            entity="Contacts"
-            columns={exportColumns}
-            hasRows={total > 0}
-            fetchRows={() =>
-              exportAll.mutateAsync({
-                companyId: !companyFilter || companyFilter === 'All' ? undefined : companyFilter,
-                search: searchInput.trim() || undefined,
-              })
-            }
-          />
-        )
-      }
-      importAction={
-        state !== 'loading' && canCreate && (
-          <ImportButton
-            entity="contact"
-            descriptor={importDescriptor}
-            onImported={() => void directory.refetch()}
-          />
-        )
-      }
+      groupConfig={state !== 'loading' ? {
+        label: t('crm:contacts.group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setFilter('group', next === 'none' ? '' : next),
+        options: [
+          { value: 'none', label: t('crm:contacts.group.none', 'Group: None') },
+          { value: 'company', label: t('crm:contacts.group.company', 'Group: Company') },
+          { value: 'title', label: t('crm:contacts.group.title', 'Group: Title') },
+        ],
+      } : undefined}
+      columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
+      searchConfig={state !== 'loading' ? {
+        value: searchInput,
+        onChange: setSearch,
+        ariaLabel: t('contacts.search.ariaLabel', 'Search contacts'),
+        placeholder: t('contacts.search.placeholder', 'Search contacts…'),
+        searchSurface: 'contacts-list',
+        module: 'contacts',
+        resultCount: total,
+      } : undefined}
+      showing={state !== 'loading' ? { shown: total, total: directoryTotal } : undefined}
+      exportImport={state !== 'loading' ? {
+        content: (
+          <>
+            {companiesReady && (
+              <ExportAllButton
+                entity="Contacts"
+                columns={exportColumns}
+                hasRows={total > 0}
+                fetchRows={() =>
+                  exportAll.mutateAsync({
+                    companyId: !companyFilter || companyFilter === 'All' ? undefined : companyFilter,
+                    search: searchInput.trim() || undefined,
+                  })
+                }
+              />
+            )}
+            {canCreate && (
+              <ImportButton
+                entity="contact"
+                descriptor={importDescriptor}
+                onImported={() => void directory.refetch()}
+              />
+            )}
+          </>
+        ),
+      } : undefined}
     >
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
       {/* PGA02-004: a failed company-directory read is named, with a retry — the filter options,
@@ -428,6 +484,11 @@ const Contacts: React.FC = () => {
             rows={pageRows}
             columns={columns}
             rowKey={(c) => c.id}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            groupBy={groupByFn}
+            // One server page (25 of the directory): the read's own stable order stands until the
+            // directory gains a server sort; sorting 25 of 312 rows would misstate the list.
+            sortable={false}
             // CW-4b: rows now NAVIGATE to the routable `/contacts/:id` record page (the
             // drawer-as-record is retired). Create/edit-in-modal are unchanged.
             // list-working-set-return (#683, AC-LRC-007): capture the current filtered/searched

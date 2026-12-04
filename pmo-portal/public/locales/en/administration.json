@@ -615,6 +615,11 @@
     "retry": "Retry"
   },
   "admin": {
+    "accountingFinding": {
+      "categories_one": "{{count}} category not mapped",
+      "categories_other": "{{count}} categories not mapped",
+      "expensePostingOff": "Expense posting off"
+    },
     "modules": {
       "intro": "Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.",
       "peopleCrews": {
@@ -1029,10 +1034,20 @@
     "leftOnHelp": "From this date onward, this person will no longer appear on crew rosters.",
     "markedLeft": "{{name}} is now former staff",
     "expiring": "Expiring documents",
-    "searchPlaceholder": "Search by name or code…",
+    "listMoved": "The people register is its own list now, under HR in the menu.",
+    "openList": "Open the people list",
+    "navGroup": "HR",
+    "searchPlaceholder": "Search people…",
     "searchLabel": "Search people",
+    "noMatchSub": "Try a different name or person code.",
     "noMatch": "No people match your search",
-    "noMatchSub": "Try a different name or person code."
+    "linkedYes": "Linked to a person",
+    "linkedNo": "Not linked",
+    "noJobTitle": "No job title",
+    "groupBy": "Group by",
+    "groupNone": "Group: None",
+    "groupStaff": "Group: Staff status",
+    "groupJob": "Group: Job title"
   },
   "roleNames": {
     "title": "Role names",
@@ -1382,7 +1397,9 @@
       "missing": "Not done",
       "waiting": "Waiting"
     },
-    "navLabel": "Clearance"
+    "navLabel": "Clearance",
+    "title": "Clearance",
+    "denied": "Clearance is kept by the people team and the approvers. You do not have access."
   },
   "stockIssueCost": {
     "title": "Stock issue costing",

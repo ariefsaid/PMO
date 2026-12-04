@@ -591,8 +591,7 @@ describe('TasksTab — Mine / All list scope', () => {
   });
 
   it('AC-1402 applies status and search filters consistently to List and Board', async () => {
-    renderTab('Project Manager');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'To Do');
+    renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?status=To%20Do');
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: /^Board$/i }));

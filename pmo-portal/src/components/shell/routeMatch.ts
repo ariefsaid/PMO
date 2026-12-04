@@ -180,11 +180,22 @@ export const MODULES: ModuleDef[] = [
   { module: 'site-reports', icon: 'reports', label: 'Site reports', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'siteReport:nav', path: '/site-reports', detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
   // #2528: Crews — every role reads; the tick and the manage actions gate inside the page.
-  { module: 'crews', icon: 'user', label: 'Crews', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+  // #3275: the HR group. People is the register itself, formerly a section of Administration.
+  { module: 'people', icon: 'user', label: 'People', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+    labelKey: 'administration:people.navLabel', path: '/people' },
+  { module: 'crews', icon: 'grid', label: 'Crews', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'crews:nav.crews', path: '/crews' },
   // #2708: Leave — every role reads its own; the decide actions gate on the database's answer.
   { module: 'leave', icon: 'clock', label: 'Leave', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'crews:leave.title', path: '/leave' },
+  // #3275: clearance — the items and the people cleared for site; the org switch decides whether it is offered.
+  { module: 'clearance', icon: 'lock', label: 'Clearance', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+    labelKey: 'administration:clearance.navLabel', path: '/clearance',
+    // Mirror Rail: all roles; the policy's `personClearance.view` decides who sees the entry.
+    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
+  // #3275: expiring documents for people and equipment, out of Equipment and into HR.
+  { module: 'expiring-documents', icon: 'bell', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+    labelKey: 'equipment:nav.expiring', path: '/expiring-documents' },
   // UXS-007: My Tasks is the assignee-scoped personal doorway for PMs, Finance, Engineers and Admins
   // (Finance works assigned tasks like an Engineer, owner 2026-10-23).
   // Project-level Tasks remain available for oversight; Executive navigation is unchanged.
@@ -369,6 +380,8 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/erp-purchases': '/procurement',
   // #1512: Stock's sub-pages read [Stock > <page>] and keep the Stock rail item lit.
   '/stock/documents': '/stock',
+  // #3275: the material master list is Stock's item list, not a rail entry of its own.
+  '/stock/materials': '/stock',
   '/stock/ledger': '/stock',
   '/stock/reorder': '/stock',
   '/stock/at-risk': '/stock',
@@ -406,10 +419,12 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
-  // A work order's page, and a safety day (which belongs to its work order), light Work orders only (#2518, #2596).
-  if (/^\/(work-orders|safety-days)\/[^/]+$/.test(pathname)) return '/work-orders';
+  // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
+  if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
   if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) return '/procurement';
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) return '/stock';
+  // #3275: a person's clearance checklist stays inside the Clearance list.
+  if (/^\/clearance\/[^/]+$/.test(pathname)) return '/clearance';
   return RAIL_PARENT_FOR_PATH[pathname];
 }
 
@@ -417,6 +432,7 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/purchase-types/settings': { label: 'Purchase types', i18nKey: 'purchaseTypes:settings.title' }, // i18n-exempt: translated at render
   '/erp-purchases': { label: 'ERPNext documents not in a purchase', i18nKey: 'finance:erpLinks.orphansTitle' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/documents': { label: 'Documents', i18nKey: 'stock:tabs.documents' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+  '/stock/materials': { label: 'Materials', i18nKey: 'stock:tabs.materials' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/ledger': { label: 'Ledger', i18nKey: 'stock:tabs.ledger' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/reorder': { label: 'Reorder', i18nKey: 'stock:tabs.reorder' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/setup': { label: 'Setup', i18nKey: 'stock:tabs.setup' }, // i18n-exempt: fallback label is replaced from i18nKey at render
@@ -556,6 +572,14 @@ const administrationBreadcrumbForPath = (
  * one. The stage group is deliberately NOT an input: the rail's stage-aware highlight is
  * derived separately (`recordStatusGroupForPath` + `deriveRailActiveOverride` in App.tsx).
  */
+export interface TaskTrailContext {
+  projectId?: string | null;
+  workOrderId?: string | null;
+  workOrder?: { id: string; label?: string };
+  meetingId?: string | null;
+  meeting?: { id: string; title: string };
+}
+
 export function breadcrumbForPath(
   pathname: string,
   recordLabel?: string,
@@ -567,6 +591,8 @@ export function breadcrumbForPath(
   workOrderProject?: { id: string; name: string },
   /** `/safety-days/:id`: the day's work order, once cached (its number names the parent crumb). */
   safetyDayWorkOrder?: { id: string; label?: string },
+  /** `/tasks/:id`: task parent chain (project, SPK, or meeting) once cached (#3281). */
+  taskTrail?: TaskTrailContext,
 ): BreadcrumbPart[] {
   const administrationBreadcrumb = administrationBreadcrumbForPath(pathname, navigate);
   if (administrationBreadcrumb) return administrationBreadcrumb;
@@ -646,6 +672,19 @@ export function breadcrumbForPath(
     ];
   }
 
+  // #3275: a person's clearance checklist reads Clearance > Cleared-for-site checklist — never a stuck
+  // "Loading…" (the record has no list cache to name it from).
+  if (/^\/clearance\/[^/]+$/.test(pathname)) {
+    const clearance = MODULES.find((m) => m.path === '/clearance');
+    if (clearance) {
+      return [
+        { label: clearance.label, ...(clearance.labelKey ? { i18nKey: clearance.labelKey } : {}), href: clearance.path, onClick: () => navigate?.(clearance.path) },
+        { label: 'Cleared-for-site checklist', // i18n-exempt: translated from i18nKey by Breadcrumb
+          i18nKey: 'administration:clearance.person.heading' },
+      ];
+    }
+  }
+
   // A stock transfer's page reads Stock > Transfers (the page title carries its number), never a stuck "Loading…".
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) {
     const stock = MODULES.find((m) => m.path === '/stock');
@@ -723,8 +762,8 @@ export function breadcrumbForPath(
     return [{ label: selectedIndexModule.label, ...(selectedIndexModule.labelKey ? { i18nKey: selectedIndexModule.labelKey } : {}) }];
   }
 
-  // #2518: /work-orders/:id reads as Projects > the work order (no work-order module of its own).
-  if (/^\/work-orders\/[^/]+$/.test(pathname)) {
+  // #2518, #3282: /work-orders/:id and /work-orders/:id/:area read as Projects > the work order (no work-order module of its own).
+  if (/^\/work-orders\/[^/]+(\/(?!material-completion$)[^/]+)?$/.test(pathname)) {
     return [
       { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
       ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
@@ -745,6 +784,43 @@ export function breadcrumbForPath(
       recordResolved && !safetyDayWorkOrder
         ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
         : { label: 'Safety day', i18nKey: 'safety:form.title' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+    ];
+  }
+
+  // /tasks/:id reads its trail from data (#3281):
+  //   project task: Projects > project > [SPK] > Tasks > task
+  //   project-less meeting task: Meetings > meeting > task
+  //   standalone task: My Tasks > task
+  if (/^\/tasks\/[^/]+$/.test(pathname)) {
+    const taskCrumb: BreadcrumbPart = recordLabel
+      ? { label: recordLabel }
+      : recordResolved
+        ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
+        : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+    if (taskTrail?.projectId) {
+      const wo = taskTrail.workOrder;
+      const tasksHref = taskTrail.workOrderId
+        ? `/work-orders/${taskTrail.workOrderId}/tasks`
+        : `/projects/${taskTrail.projectId}/tasks`;
+      return [
+        { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
+        ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
+        ...(wo?.label ? [{ label: wo.label, href: `/work-orders/${wo.id}`, onClick: () => navigate?.(`/work-orders/${wo.id}`) }] : []),
+        { label: 'Tasks', i18nKey: 'projectDetail.tabs.tasks', href: tasksHref, onClick: () => navigate?.(tasksHref) }, // i18n-exempt: translated at render
+        taskCrumb,
+      ];
+    }
+    if (taskTrail?.meetingId) {
+      const meeting = taskTrail.meeting;
+      return [
+        { label: MODULES.find((module) => module.path === '/meetings')?.label ?? 'Meetings', i18nKey: 'shell.nav.meetings', href: '/meetings', onClick: () => navigate?.('/meetings') }, // i18n-exempt: translated at render
+        ...(meeting ? [{ label: meeting.title, href: `/meetings/${meeting.id}`, onClick: () => navigate?.(`/meetings/${meeting.id}`) }] : []),
+        taskCrumb,
+      ];
+    }
+    return [
+      { label: MODULES.find((module) => module.path === '/my-tasks')?.label ?? 'My Tasks', i18nKey: 'shell.nav.myTasks', href: '/my-tasks', onClick: () => navigate?.('/my-tasks') }, // i18n-exempt: translated at render
+      taskCrumb,
     ];
   }
 
@@ -843,6 +919,8 @@ export interface RecordLists {
   stockDocuments?: { id: string; number: string }[];
   /** #2524: material requests resolve from the detail query cache; the label is the request number. */
   materialRequests?: { id: string; number: string }[];
+  /** #3281: task pages resolve from the detail query cache (`useTask`). */
+  tasks?: { id: string; name: string; project_id?: string | null; work_order_id?: string | null; meeting_id?: string | null }[];
 }
 
 /** Cached lists carrying a status (for stage-aware breadcrumb ancestry, Model B). */
@@ -985,6 +1063,9 @@ export function recordLabelForPath(
 
   const materialRequestId = idFrom('/material-requests');
   if (materialRequestId) return lists.materialRequests?.find((r) => r.id === materialRequestId)?.number;
+
+  const taskId = idFrom('/tasks');
+  if (taskId) return lists.tasks?.find((item) => item.id === taskId)?.name;
 
   return undefined;
 }

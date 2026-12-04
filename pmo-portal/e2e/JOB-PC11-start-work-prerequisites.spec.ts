@@ -38,13 +38,14 @@ test('JOB-PC11 a project administrator cannot close a start-work prerequisite wi
     // The project administrator opens the work order and follows its prerequisite tasks.
     await engineer.signIn(page);
     await page.goto(`/work-orders/${woId}`);
-    await openWorkOrderArea(page, 'issues');
-    const openTasks = page.getByTestId('wo-open-tasks');
-    await expect(openTasks).toBeVisible({ timeout: 30_000 });
-    await expect(openTasks).toContainText(`${run} scaffold handover`);
-    await expect(openTasks).toContainText(`${run} permit approval`);
-    await expect(openTasks).toContainText(`${run} area clearance`);
-    await openTasks.getByRole('link', { name: `${run} scaffold handover` }).click();
+    // #3282: the order's tasks are their own tab, the full task list scoped to this order.
+    await openWorkOrderArea(page, 'tasks');
+    const taskList = page.getByTestId('wo-area-tasks');
+    await expect(taskList).toBeVisible({ timeout: 30_000 });
+    await expect(taskList).toContainText(`${run} scaffold handover`);
+    await expect(taskList).toContainText(`${run} permit approval`);
+    await expect(taskList).toContainText(`${run} area clearance`);
+    await page.goto(`/work-orders/${woId}/tasks?open=${first.id}`);
 
     // Closing it without proof is refused, with the reason.
     const done = page.getByRole('button', { name: /mark done/i });
@@ -58,12 +59,14 @@ test('JOB-PC11 a project administrator cannot close a start-work prerequisite wi
     await done.click();
     await expect.poll(async () => (await svc.from('tasks').select('status').eq('id', first.id).single()).data?.status, { timeout: 20_000 }).toBe('Done');
 
-    // The work order now lists the two prerequisites still open.
-    await page.goto(`/work-orders/${woId}`);
-    await openWorkOrderArea(page, 'issues');
-    await expect(page.getByTestId('wo-open-tasks')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('wo-open-tasks')).not.toContainText('scaffold handover');
-    await expect(page.getByTestId('wo-open-tasks')).toContainText(`${run} permit approval`);
+    // The work order's task list now shows the closed prerequisite as Done, the others still open.
+    await page.goto(`/work-orders/${woId}/tasks`);
+    const reopened = page.getByRole('table', { name: 'Project tasks', exact: true });
+    await expect(reopened).toBeVisible({ timeout: 30_000 });
+    await reopened.getByRole('button', { name: /^1 done$/i }).click();
+    const completedTask = reopened.getByRole('row').filter({ hasText: `${run} scaffold handover` });
+    await expect(completedTask).toContainText('Done');
+    await expect(reopened).toContainText(`${run} permit approval`);
     expect(wo.number).toContain('WO-');
   } finally {
     const proofs = await svc.from('task_proofs').select('file_path').in('task_id', taskIds.length ? taskIds : ['00000000-0000-0000-0000-000000000000']);

@@ -32,15 +32,19 @@ export const StepStatusPill: React.FC<{ status: StepStatus }> = ({ status }) => 
 export const RequestWorkOrder: React.FC<{
   workOrderId: string; projectId?: string; workOrder?: { wo_number: string | null; title: string } | null;
   project?: { name: string; short_name: string | null } | null;
-}> = ({ workOrderId, projectId, workOrder, project: known }) => {
+  /** In a list row: only the work-order number is the link; the title is plain text so a click on the row's middle opens the request. */
+  compact?: boolean;
+}> = ({ workOrderId, projectId, workOrder, project: known, compact }) => {
   const read = useWorkOrder(workOrder === undefined ? workOrderId : undefined).data;
   const wo = workOrder === undefined ? read : workOrder;
   const projects = useProjectPickerOptions(known === undefined).data;
   const project = known !== undefined ? known ?? undefined : projectId ? projects?.find((p) => p.id === projectId) : undefined;
   const label = wo ? (wo.wo_number ? `${wo.wo_number} · ${wo.title}` : wo.title) : '—';
+  const split = compact && wo?.wo_number;
   return (
     <>
-      <Link to={`/work-orders/${workOrderId}`} className="text-primary-text hover:underline" onClick={(e) => e.stopPropagation()}>{label}</Link>
+      <Link to={`/work-orders/${workOrderId}`} className="text-primary-text hover:underline" onClick={(e) => e.stopPropagation()}>{split ? wo.wo_number : label}</Link>
+      {split && ` · ${wo.title}`}
       {project && <span className="text-muted-foreground"> · {projectDisplayName(project)}</span>}
     </>
   );

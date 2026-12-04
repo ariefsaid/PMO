@@ -2,18 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /** AC-IMP-080 — the imprest DAL sends only granted columns, never org/status/amount/number, and never a silently trimmed list. */
 const h = vi.hoisted(() => {
-  const result = { value: { data: null as unknown, error: null as unknown } };
+  const result = { value: {} as { data?: unknown; error: unknown; count?: number } };
   const byTable: Record<string, { data: unknown; error: unknown }> = {};
   let current = '';
-  const calls = { or: [] as unknown[], from: [] as string[], rpc: [] as Array<[string, unknown]>, insert: [] as unknown[], upsert: [] as unknown[], update: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[], select: [] as unknown[], eq: [] as unknown[], order: [] as unknown[], deleted: 0 };
+  const calls = { or: [] as unknown[], ilike: [] as unknown[], from: [] as string[], rpc: [] as Array<[string, unknown]>, insert: [] as unknown[], upsert: [] as unknown[], update: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[], select: [] as unknown[], eq: [] as unknown[], order: [] as unknown[], deleted: 0 };
   const builder: Record<string, unknown> = {};
   const chain = (name?: 'insert' | 'upsert' | 'update' | 'in' | 'limit' | 'range' | 'select' | 'eq' | 'order') => (...a: unknown[]) => { if (name) calls[name].push(a.length === 1 ? a[0] : a); return builder; };
+  builder.overrideTypes = chain();
   for (const k of ['select', 'eq', 'limit', 'range', 'insert'] as const) builder[k] = chain(k);
   builder.upsert = chain('upsert');
   builder.is = chain(); builder.order = chain('order' as never); builder.single = chain(); builder.maybeSingle = chain(); builder.in = chain('in' as never);
   builder.update = chain('update' as never);
   builder.delete = () => { calls.deleted++; return builder; };
-  builder.or = chain('or' as never); builder.then = (resolve: (v: unknown) => unknown) => resolve(byTable[current] ?? result.value);
+  builder.or = chain('or' as never); builder.ilike = (...a: unknown[]) => { calls.ilike.push(a); return builder; }; builder.then = (resolve: (v: unknown) => unknown) => resolve(byTable[current] ?? result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); current = t; return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });
   const invoke = vi.fn();
@@ -128,10 +129,61 @@ describe('AC-IMP-080 reads', () => {
     expect(r).toEqual({ rows: [{ id: 'f0' }], truncated: false });
   });
   it('AC-PAGE-012 countFloats is a head count of active floats', async () => {
-    h.result.value = { count: 201, error: null } as never;
+    h.result.value = { count: 201, error: null };
     await expect(dal.countFloats()).resolves.toBe(201);
     expect(h.calls.from).toEqual(['imprest_floats']);
     expect(h.calls.select).toEqual([['id', { count: 'exact', head: true }]]);
+  });
+  it('AC-3287 applies joined project/custodian search and selection before page and count', async () => {
+    const filters = { search: 'North 50%_off', projectId: 'p1', custodianId: 'u1' };
+    h.result.value = { data: [], error: null };
+    await dal.listFloats(2, filters);
+    expect(h.calls.or).toEqual(['project_match.not.is.null,custodian_match.not.is.null']);
+    expect(h.calls.ilike).toEqual([
+      ['project_match.name', '%North 50\\%\\_off%'],
+      ['custodian_match.full_name', '%North 50\\%\\_off%'],
+    ]);
+    expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
+    expect(h.calls.eq).toContainEqual(['custodian_id', 'u1']);
+    expect(h.calls.range).toEqual([[50, 100]]);
+
+    h.calls.or.length = 0;
+    h.result.value = { count: 3, error: null };
+    await expect(dal.countFloats(filters)).resolves.toBe(3);
+    expect(h.calls.or).toEqual(['project_match.not.is.null,custodian_match.not.is.null']);
+    expect(h.calls.ilike.slice(-2)).toEqual([
+      ['project_match.name', '%North 50\\%\\_off%'],
+      ['custodian_match.full_name', '%North 50\\%\\_off%'],
+    ]);
+    expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
+    expect(h.calls.eq).toContainEqual(['custodian_id', 'u1']);
+  });
+  it('AC-3287 selects the related text fields used by project and custodian search', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.listFloats(1, { search: 'Harbour' });
+    expect(String(h.calls.select[0])).toContain('project_match:projects(name)');
+    expect(String(h.calls.select[0])).toContain('custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)');
+
+    h.calls.select.length = 0;
+    h.result.value = { count: 0, error: null };
+    await dal.countFloats({ search: 'Harbour' });
+    const countColumns = (h.calls.select[0] as unknown[])[0];
+    expect(String(countColumns)).toContain('project_match:projects(name)');
+    expect(String(countColumns)).toContain('custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)');
+  });
+  it('AC-3287 reads the full filtered export by a stable id keyset and returns newest rows first', async () => {
+    h.result.value = { data: [
+      { id: 'f1', created_at: '2026-11-01T00:00:00Z' },
+      { id: 'f2', created_at: '2026-11-03T00:00:00Z' },
+    ], error: null };
+    const rows = await dal.listAllFloats({ search: 'Harbour' });
+    expect(rows.map((r) => r.id)).toEqual(['f2', 'f1']);
+    expect(h.calls.order).toEqual([['id', { ascending: true }]]);
+    expect(h.calls.limit).toEqual([1000]);
+    expect(h.calls.ilike).toEqual([
+      ['project_match.name', '%Harbour%'],
+      ['custodian_match.full_name', '%Harbour%'],
+    ]);
   });
   it('AC-IMP-080 a list at the limit is not truncated; a null result is empty', async () => {
     h.result.value = { data: Array.from({ length: 200 }, (_, i) => ({ id: String(i) })), error: null };

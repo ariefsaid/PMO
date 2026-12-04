@@ -232,17 +232,20 @@
     "description": "Deskripsi",
     "unit": "Satuan",
     "leadTimeDays": "Waktu tunggu (hari)",
+    "needsHeatNumber": "Perlu nomor heat",
     "exampleName": "Semen sak 50 kg",
     "exampleDescription": "",
     "codeHint": "Kode Anda sendiri untuk item. Setiap kode dipakai sekali.",
     "unitHint": "Kode satuan ukuran yang sudah ada.",
+    "needsHeatNumberHint": "Ya bila penerimaan item ini harus mencatat nomor heat-nya.",
     "alreadyThere": "Kode item ini sudah ada.",
     "error": {
       "code": "Kode item wajib diisi.",
       "codeLong": "Kode item terlalu panjang.",
       "name": "Nama wajib diisi.",
       "nameLong": "Nama terlalu panjang.",
-      "lead": "Waktu tunggu harus berupa bilangan bulat hari."
+      "lead": "Waktu tunggu harus berupa bilangan bulat hari.",
+      "needsHeatNumber": "Perlu nomor heat harus ya atau tidak."
     }
   },
   "stockLocation": {

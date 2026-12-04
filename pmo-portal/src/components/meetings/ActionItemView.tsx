@@ -67,7 +67,7 @@ export const ActionItemView: React.FC<{ taskId: string }> = ({ taskId }) => {
     <div className={shell} data-testid="action-item">
       {task.project_id || (task.meeting_id && task.meeting_id !== meetingId) ? (
         <Link
-          to={task.project_id ? `/projects/${task.project_id}/tasks#task-${task.id}` : `/meetings/${task.meeting_id}#task-${task.id}`}
+          to={`/tasks/${task.id}`}
           aria-label={t('meetingDetail.minutes.openTask', 'Open task: {{name}}', { name: task.name })}
           className={`${shell}__name rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
         >

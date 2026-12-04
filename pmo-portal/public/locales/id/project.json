@@ -661,6 +661,8 @@
       "error": "Gagal memuat tugas Anda",
       "title": "Tugas terbuka saya",
       "countTooltip": "Tugas terbuka yang ditugaskan kepada Anda di proyek ini.",
+      "openCount_one": "{{count}} tugas terbuka",
+      "openCount_other": "{{count}} tugas terbuka",
       "overdueTooltip": "Tugas terbuka yang ditugaskan kepada Anda dengan tenggat sebelum hari ini.",
       "overdueCount": "{{count}} terlambat",
       "all": "Semua tugas",
@@ -835,6 +837,8 @@
     },
     "billingMilestones": {
       "title": "Milestone penagihan",
+      "count": "{{count}} milestone penagihan",
+      "openSpks": "Buka SPK",
       "error": "Gagal memuat milestone penagihan",
       "empty": "Belum ada $t(common:terms.clientWorkOrder).",
       "openContract": "Buka kontrak & penagihan",
@@ -926,7 +930,8 @@
     "tabs": {
       "contract": "Kontrak",
       "activity": "Aktivitas",
-      "materials": "Material"
+      "materials": "Material",
+      "issues": "Isu"
     },
     "action": {
       "chasePayment": "Tindak lanjuti pembayaran",
@@ -1068,6 +1073,10 @@
           "message": "ERPNext menerima anggaran ini, tetapi PMO gagal mencatat referensinya setelah beberapa kali mencoba.",
           "remedy": "Mencoba lagi akan ditolak dengan alasan yang sama. Minta administrator memeriksa koneksi ERPNext dan referensi tersimpan anggaran ini."
         },
+        "erp-company-unset": {
+          "message": "Belum ada perusahaan ERP yang dipilih untuk organisasi ini, jadi tidak ada yang dikirim.",
+          "remedy": "Pilih perusahaan ERPNext di Administrasi → Integrasi, lalu kirim lagi."
+        },
         "budget-archive-cancellation-held": {
           "message": "Belum ada yang dikirim untuk anggaran ini: pembatalan anggaran ERPNext sebelumnya di proyek ini masih perlu ditangani orang, atau orang yang mengaktifkan versi ini tidak bisa lagi diidentifikasi.",
           "remedy": "Selesaikan anggaran versi sebelumnya di ERPNext, lalu kirim ulang."
@@ -1181,6 +1190,7 @@
     "tasks": {
       "selectTask": "Pilih tugas {{name}}",
       "form": {
+        "inactive": "Nonaktif",
         "noAssignees": "Belum ada orang yang dapat ditugaskan. Tambahkan atau aktifkan pengguna di Administrasi.",
         "taskGroup": "Grup tugas",
         "noTaskGroup": "Tanpa grup",
@@ -1235,6 +1245,7 @@
       "filter": {
         "status": "Filter berdasarkan status",
         "allStatuses": "Semua status",
+        "openTasks": "Tugas terbuka",
         "assignee": "Filter berdasarkan penanggung jawab",
         "allAssignees": "Semua penanggung jawab",
         "unassigned": "Belum ditugaskan"
@@ -1365,12 +1376,15 @@
       "createNewTask": "Buat tugas baru",
       "createFromTemplate": "Buat dari templat",
       "createOptions": "Pilihan buat",
-      "createTask": "Buat tugas"
+      "createTask": "Buat tugas",
+      "emptyTitle": "Belum ada tugas",
+      "emptySub": "Pecah proyek menjadi tugas, tugaskan ke tim, dan pantau tiap tugas sampai Selesai."
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",
       "acceptanceAgeSource": "Dihitung dari BAST terkonfirmasi paling awal yang belum diikuti invoice terkirim.",
       "cannotInvoiceHere": "$t(common:terms.clientWorkOrder) ini belum bisa ditagih dari sini.",
+      "actionUnavailable": "Tindakan SPK ini tidak tersedia di sini.",
       "export": {
         "number": "$t(common:terms.clientWorkOrder)",
         "title": "Judul",
@@ -1508,9 +1522,16 @@
       "noProjects": "Belum ada proyek untuk ditambahi $t(common:terms.clientWorkOrder).",
       "project": "Proyek",
       "projectPlaceholder": "Pilih proyek",
-      "useProjectBasis": "Pakai dasar pajak proyek",
-      "overrideBasis": "Pakai dasar pajak lain untuk order ini",
-      "basisFromProject": "Dari proyek."
+      "calculatedTax": "Pajak: {{currency}} {{amount}}",
+      "setupMissing": "Pajak proyek belum diatur. Minta Finance, Executive, atau Admin untuk mengaturnya.",
+      "openTaxSetup": "Buka pengaturan pajak proyek (tab baru)",
+      "chooseProjectTax": "Pilih proyek untuk melihat pengaturan pajaknya.",
+      "refreshTax": "Muat ulang pajak proyek",
+      "refreshingTax": "Memuat ulang pajak proyek…",
+      "refreshTaxFailed": "Pajak proyek gagal dimuat ulang. Coba lagi.",
+      "taxTreatment": "Perlakuan pajak",
+      "overrideBasis": "Gunakan dasar pajak berbeda untuk SPK ini",
+      "useProjectBasis": "Gunakan dasar pajak proyek"
     }
   },
   "common": {

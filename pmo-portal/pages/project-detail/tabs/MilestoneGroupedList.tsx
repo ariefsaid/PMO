@@ -10,11 +10,12 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, Tooltip, ProgressBar, Button, Icon, type Column, type RowMenuItem, type DataTableSelection } from '@/src/components/ui';
+import { DataTable, Tooltip, ProgressBar, Button, Icon, type Column, type RowMenuItem, type DataTableSelection, type SortState } from '@/src/components/ui';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { TaskGroupRow, WithTaskGroup } from '@/src/lib/db/taskGroups';
 import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
+import { sortTableRows } from '@/src/components/ui/dataTableSort';
 import { groupProgress } from '@/src/lib/delivery/milestoneRollup';
 import type { TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
@@ -40,6 +41,10 @@ interface MilestoneGroupedListProps {
   selection: DataTableSelection<TaskWithRefs>;
   onAddTask: (target: { milestoneId: string | null; taskGroupId: string | null }) => void;
   onActivate: (task: TaskWithRefs) => void;
+  /** #3278: the block's column chooser and sort, applied to this list's one table. */
+  hiddenColumns?: ReadonlySet<string>;
+  sort?: SortState;
+  onSort?: (key: string) => void;
 }
 
 const EMPTY_ROLLUPS = new Map<string, TaskRollup>();
@@ -78,6 +83,9 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   selection,
   onAddTask,
   onActivate,
+  hiddenColumns,
+  sort,
+  onSort,
 }) => {
   const { t } = useTranslation('project');
   const [expandedDoneGroups, setExpandedDoneGroups] = useState<Set<string>>(() => new Set());
@@ -225,7 +233,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         ? t('projectDetail.tasks.noFilteredTasksInWorkOrder', 'No tasks in this work order match the current filters.')
         : t('projectDetail.tasks.noFilteredTasksInGroup', 'No tasks in this phase match the current filters.')
       : group.workOrderId ? null : !group.completed && group.roots.length === 0 ? t('projectDetail.tasks.noTasksInGroup', 'No tasks in this phase yet.') : null;
-    return <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1.5 py-2 font-normal">
+    return <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1.5 py-2 font-normal max-sm:py-1">
       {group.milestone && <Tooltip content={t(
         'projectDetail.tasks.phaseProgressTooltip',
         'Manual progress, or calculated from the phase\'s tasks.',
@@ -270,8 +278,34 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     </div>;
   };
 
+  // #3278: a chosen column sort orders each section's top-level tasks; a subtask always follows its
+  // parent, so the tree is never broken. Siblings keep the list's own order until a sort is chosen.
+  const orderedRows = useMemo(() => {
+    if (!sort) return rows;
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const rootOf = (row: TaskWithRefs): string => {
+      let root = row;
+      const seen = new Set<string>();
+      while (root.parent_task_id && byId.has(root.parent_task_id) && !seen.has(root.id)) {
+        seen.add(root.id);
+        root = byId.get(root.parent_task_id)!;
+      }
+      return root.id;
+    };
+    const subtrees = new Map<string, TaskWithRefs[]>();
+    for (const row of rows) {
+      const key = rootOf(row);
+      subtrees.set(key, [...(subtrees.get(key) ?? []), row]);
+    }
+    const roots = sortTableRows([...subtrees.values()].map((subtree) => subtree[0]), columns, sort);
+    return roots.flatMap((root) => subtrees.get(root.id) ?? [root]);
+  }, [columns, rows, sort]);
+
   return <DataTable<TaskWithRefs>
-    rows={rows}
+    rows={orderedRows}
+    hiddenColumns={hiddenColumns}
+    sort={sort}
+    onSort={onSort}
     columns={columns}
     rowKey={(task) => task.id}
     rowMenu={rowMenu}

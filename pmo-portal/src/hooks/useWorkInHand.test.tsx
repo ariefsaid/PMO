@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     workInHand: {
-      get: () => (h.failWith ? Promise.reject(h.failWith) : h.get()),
+      get: (...args: unknown[]) => (h.failWith ? Promise.reject(h.failWith) : h.get(...args)),
       getCapacity: () => (h.failWith ? Promise.reject(h.failWith) : h.getCapacity()),
       setCapacity: (v: number | null) => h.setCapacity(v),
     },
@@ -38,6 +38,13 @@ beforeEach(() => {
 });
 
 describe('useWorkInHand (#2575)', () => {
+  it('AC-S20: the query hands its abort signal to the repository read', async () => {
+    h.get.mockResolvedValue({ asOf: '2026-12-10', orgCurrency: 'IDR', monthlyCapacity: null, rows: [] });
+    const { result } = renderHook(() => useWorkInHand(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(h.get.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
+  });
+
   it('reads once through the repository and derives Left to bill and the rate from the server as-of date', async () => {
     h.get.mockResolvedValue({
       asOf: '2026-12-10', orgCurrency: 'IDR', monthlyCapacity: '2500000.00', rows: [{

@@ -47,6 +47,7 @@
     "onLaterPage": "Alat ini mungkin ada di halaman berikutnya.",
     "refLine": "Referensi ERP {{ref}}",
     "rowLabel": "Buka {{name}}",
+    "search": "Cari aset",
     "title": "Aset",
     "truncated": "Hanya {{count}} aset pertama yang ditampilkan. Arsipkan aset yang tidak dipakai lagi.",
     "unit": "Satuan bawaan",
@@ -511,6 +512,7 @@
     "emptyAskAdmin": "Belum ada dokumen; minta admin menambahkan dokumen."
   },
   "people": {
+    "title": "Personel",
     "error": "Orang ini tidak dapat dimuat",
     "notFound": "Orang ini tidak ditemukan",
     "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
@@ -586,5 +588,9 @@
     "supplierInvoice": "Invoice pemasok",
     "note": "Catatan petugas",
     "invoicesFailed": "Invoice pemasok tidak dapat dimuat."
+  },
+  "block": {
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Tanpa pengelompokan"
   }
 }

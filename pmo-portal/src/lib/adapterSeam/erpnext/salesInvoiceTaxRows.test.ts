@@ -293,7 +293,7 @@ describe('an ordinary invoice edit or amend is stated in its own currency (OD-BI
     await resolve(cmd).done;
     expect(cmd.record.currency).toBe('USD');
     expect(cmd.record.vat_flag_at_resolution).toBe(false);
-    expect((siToBody(cmd.record, { refs: { customer: 'Synthetic Customer' } } as never) as Row).currency).toBe('USD');
+    expect((siToBody(cmd.record, { refs: { customer: 'Synthetic Customer' }, config: { company: 'Synthetic Co' } } as never) as Row).currency).toBe('USD');
   });
 
   it.each([

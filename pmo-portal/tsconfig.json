@@ -23,6 +23,9 @@
       "@supabase/supabase-js": [
         "./node_modules/@supabase/supabase-js"
       ],
+      "@playwright/test": [
+        "./e2e/support/diagnosticTest.ts"
+      ],
       "@/*": [
         "./*"
       ]

@@ -1061,11 +1061,7 @@
       "reference": "Payment reference"
     },
     "filters": {
-      "allCategories": "All categories",
-      "allKinds": "Claims and advances",
-      "allStatuses": "All statuses",
       "category": "Budget category",
-      "kind": "Type",
       "status": "Status"
     },
     "form": {
@@ -1211,7 +1207,6 @@
       "deleteTitleNamed": "Delete {{title}}?"
     },
     "filters": {
-      "allProjects": "All projects",
       "projectLabel": "Filter by project",
       "unavailableProject": "Unavailable project"
     },
@@ -2114,9 +2109,6 @@
       "orderValue": "Order value",
       "save": "Save work order",
       "startDate": "Start date",
-      "taxAmount": "Tax amount",
-      "taxAmountHelper": "Enter 0 if there is no tax.",
-      "taxTreatment": "Tax treatment",
       "title": "Title",
       "titlePlaceholder": "e.g. Phase 1 fabrication",
       "valueLegend": "Value and tax basis"

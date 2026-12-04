@@ -60,12 +60,14 @@ test('JOB-BQ14 measured and accepted quantities show per item and a claim is pre
     }).select('id').single()).id as string;
     ok('acceptance line', await db.from('work_order_acceptance_lines').insert({ acceptance_id: acceptanceId, boq_item_id: fx.boqId, quantity: 12 }));
 
-    // 2. The quantity surveyor reads the item's measured and accepted quantities on the billing tab.
+    // 2. The quantity surveyor reads the item's accepted quantity in the work order's Scope and progress panel.
     await qs.signIn(page);
-    await page.goto(`/projects/${fx.projectId}/contract`);
-    // The order's contract-quantities table carries the item's accepted (confirmed BAST) quantity in its Delivered column (the only figure with the unit beside it).
-    const deliveredOf = (item: string) => page.getByRole('table', { name: /^Contract quantities for/ }).getByRole('row').filter({ hasText: item });
-    await expect(deliveredOf('Route survey')).toContainText(/12 km/, { timeout: 15_000 });
+    await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
+    const orderRow = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
+    await expect(orderRow).toBeVisible({ timeout: 15_000 });
+    await orderRow.getByRole('link', { name: new RegExp(`^Open ${fx.workOrderNumber}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/work-orders/${fx.workOrderId}$`));
+    await expect(page.getByTestId(`scope-line-${fx.boqId}`)).toContainText(/12 of 10 km/, { timeout: 15_000 });
 
     // 3–4. A new claim for the work order arrives pre-filled from the accepted quantity, and records it per item.
     await page.context().clearCookies();

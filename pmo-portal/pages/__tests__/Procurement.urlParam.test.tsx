@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pickOption } from '@/test/pickOption';
+import { builderChips, removeBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -98,8 +98,8 @@ describe('Procurement page — URL param read-on-mount (AC-IXD-DASH-W5-C2A)', ()
   it('AC-IXD-DASH-W5-C2A-PROC-4: in table view the URL status filter is shown and can be cleared', async () => {
     renderWithUrl('/procurement?view=table&status=Paid');
     expect(screen.queryByText('Invoice Request')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Paid');
-    await pickOption('Status', 'All');
+    expect(builderChips().getByText('Paid')).toBeInTheDocument();
+    await removeBuilderFilter(userEvent.setup(), 'Status');
     expect(await screen.findByText('Invoice Request')).toBeInTheDocument();
     expect(screen.getByText('Draft Request')).toBeInTheDocument();
   });
@@ -111,6 +111,6 @@ describe('Procurement page — URL param read-on-mount (AC-IXD-DASH-W5-C2A)', ()
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(await screen.findByText('Invoice Request')).toBeInTheDocument();
     expect(screen.getByText('Paid Request')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Status' })).not.toHaveTextContent('Paid');
+    expect(screen.getByRole('toolbar', { name: /active filters/i })).toBeEmptyDOMElement();
   });
 });

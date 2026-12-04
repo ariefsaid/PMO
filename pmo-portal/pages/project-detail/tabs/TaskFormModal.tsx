@@ -78,6 +78,14 @@ interface TaskFormModalProps {
   defaultMilestoneId?: string | null;
   /** #2807: pre-populated task group when clicking "Add task" inside a group section. */
   defaultTaskGroupId?: string | null;
+  /** #3282: pre-populated work order when clicking "New task" inside a work-order-scoped Tasks tab. */
+  defaultWorkOrderId?: string | null;
+  /**
+   * #3282: the work order whose own Tasks tab opened this form. The link is then the record's context,
+   * not a choice: the field is not offered, and the create always carries the id — so a member who may
+   * create a task but not pick a link still lands their task on the work order they were standing on.
+   */
+  fixedWorkOrderId?: string | null;
   /** #2807: open with one empty subtask row focused ("Add subtask" on a row). */
   startWithSubtask?: boolean;
   /** Available milestones for the milestone select field. */
@@ -108,6 +116,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   allTasks,
   defaultMilestoneId = null,
   defaultTaskGroupId = null,
+  defaultWorkOrderId = null,
+  fixedWorkOrderId = null,
   startWithSubtask = false,
   milestones = [],
   taskGroups = [],
@@ -144,7 +154,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const isParent = existingSubtasks.length > 0 || namedDrafts(drafts).length > 0;
 
   // #2531 — work-order link and proof-of-completion flag, tracked like milestone_id.
-  const initialWorkOrderId = task?.work_order_id ?? null;
+  const initialWorkOrderId = task?.work_order_id ?? fixedWorkOrderId ?? defaultWorkOrderId ?? null;
   const [workOrderId, setWorkOrderId] = useState<string | null>(initialWorkOrderId);
   const initialProofRequired = task?.proof_required ?? false;
   const [proofRequired, setProofRequired] = useState<boolean>(initialProofRequired);
@@ -193,11 +203,14 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const priorityField = form.fieldProps('priority');
 
   const roleLabel = usePersonRoleLabel();
-  const assigneeOptions: ComboboxOption[] = (profiles ?? []).map((p) => ({
-    value: p.id,
-    label: p.full_name,
-    sub: roleLabel(p),
-  }));
+  // A person who has left is not offered, but the task's current assignee stays visible, marked inactive.
+  const assigneeOptions: ComboboxOption[] = (profiles ?? [])
+    .filter((p) => p.status !== 'disabled' || p.id === assigneeField.value)
+    .map((p) => ({
+      value: p.id,
+      label: p.full_name,
+      sub: p.status === 'disabled' ? `${roleLabel(p)} · ${t('projectDetail.tasks.form.inactive', 'Inactive')}` : roleLabel(p),
+    }));
   const selectedAssignee = assigneeOptions.find((o) => o.value === assigneeField.value) ?? null;
 
   // Milestone select options
@@ -267,7 +280,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             ...base,
             milestone_id: milestoneId,
             parent_task_id: null,
-            ...((canStructure || canLinkWorkOrder) && workOrderId ? { work_order_id: workOrderId } : {}),
+            ...((canStructure || canLinkWorkOrder || fixedWorkOrderId) && workOrderId ? { work_order_id: workOrderId } : {}),
             ...((canStructure || canRequireProof) && proofRequired ? { proof_required: true } : {}),
             ...(canStructure && taskGroupId ? { task_group_id: taskGroupId } : {}),
           }, namedDrafts(drafts));
@@ -407,7 +420,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               noun={t('projectDetail.tasks.form.taskGroupNoun', 'group')}
             />
           )}
-          {(canStructure || canLinkWorkOrder) && (
+          {!fixedWorkOrderId && (canStructure || canLinkWorkOrder) && (
             <Combobox
               label={tTasks('proof.workOrder')}
               value={workOrderId}

@@ -271,12 +271,11 @@ describe('AC-S15-002 project context on the invoice form', () => {
 });
 
 describe('SalesInvoices — a Finance user can actually raise an invoice (BLOCK 1)', () => {
-  it('keeps the status filters inside a keyboard-accessible horizontal region', async () => {
+  it('keeps the status filters inside the list block bounded region', async () => {
     renderPage();
 
-    const filterRegion = screen.getByRole('region', { name: 'Filter by status' });
-    expect(filterRegion).toHaveAttribute('tabindex', '0');
-    expect(filterRegion).toHaveClass('min-w-0', 'max-w-full', 'overflow-x-auto');
+    const filterRegion = screen.getByTestId('status-filter-scroll');
+    expect(filterRegion).toHaveClass('min-w-0', 'max-w-full');
     expect(within(filterRegion).getByRole('tablist', { name: 'Filter by status' })).toBeInTheDocument();
   });
 

@@ -35,6 +35,8 @@ export interface DashboardRow extends DashboardWorkOrder {
   openSteps: number;
   /** Steps past their target plus close-out items past their due day. */
   late: number;
+  /** Project Orders tab count, supplied by its table RPC so it does not load the Tasks tab's embedded projects read. */
+  openTaskCount?: number;
 }
 
 export interface DashboardInput {

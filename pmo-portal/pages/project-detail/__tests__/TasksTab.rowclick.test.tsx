@@ -78,13 +78,13 @@ const seed = [
   },
 ];
 
-const renderTab = (role: Role = 'Project Manager', userId = 'pm-1') => {
+const renderTab = (role: Role = 'Project Manager', userId = 'pm-1', url = '/projects/p1/tasks') => {
   realRole = role;
   currentUserId = userId;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/projects/p1/tasks']}>
+      <MemoryRouter initialEntries={[url]}>
         <ToastProvider>
           <TasksTab projectId="p1" />
         </ToastProvider>
@@ -115,11 +115,11 @@ beforeEach(() => {
 describe('TasksTab — row click opens the shared task drawer (AC-1402)', () => {
   it('AC-TWOP-007 filters project tasks by work order and none', async () => {
     listState.data = [{ ...seed[0], work_order_id: 'wo1' }, { ...seed[0], id: 't2', name: 'Unlinked task', work_order_id: null }];
-    renderTab();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by work order' }), 'wo1');
+    const { unmount } = renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?wo=wo1');
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Unlinked task')).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by work order' }), 'none');
+    unmount();
+    renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?wo=none');
     expect(screen.getByText('Unlinked task')).toBeInTheDocument();
     expect(screen.queryByText('Survey the site')).not.toBeInTheDocument();
   });
@@ -137,7 +137,7 @@ describe('TasksTab — row click opens the shared task drawer (AC-1402)', () => 
     expect(within(dialog).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(within(dialog).getByText('Task comments')).toBeInTheDocument();
     expect(within(dialog).getByText('Task history')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/projects/p1/tasks#task-t1');
+    expect(within(dialog).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/tasks/t1');
     // Rare actions sit in the drawer header's ⋯ menu, like every record drawer.
     await userEvent.click(within(dialog).getByRole('button', { name: 'More task actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();

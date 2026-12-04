@@ -110,12 +110,13 @@ describe('walk fix — menu entries and daily order', () => {
     expect(hrefs()).toContain('/equipment/assets');
   });
 
-  it('JOB-NAV-PEOPLE: HR gets People right after Home, no Sales or Finance headings, My work first', () => {
+  it('JOB-NAV-PEOPLE: #3275 HR opens on its own group — People first, then My work and Delivery, no Sales or Finance', () => {
     renderRail();
     const list = hrefs();
-    expect(list).toContain('/administration/people');
-    expect(list.indexOf('/administration/people')).toBeLessThan(list.indexOf('/projects'));
-    expect(headings()).toEqual(['My work', 'Delivery']);
+    expect(list).toContain('/people');
+    expect(list.indexOf('/people')).toBeLessThan(list.indexOf('/projects'));
+    expect(list).not.toContain('/administration/people');
+    expect(headings()).toEqual(['HR', 'My work', 'Delivery']);
   });
 
   it('JOB-NAV-ORDER: a storekeeper opens Delivery on stock before the rest', () => {
@@ -153,10 +154,10 @@ describe('walk fix — menu entries and daily order', () => {
     standing.offered = true;
   });
 
-  it('a person with no function key keeps the access level order', () => {
+  it('a person with no function key keeps the access level order, with HR placed last', () => {
     state.key = null;
     renderRail();
-    expect(headings()).toEqual(['Delivery', 'My work', 'Sales']);
+    expect(headings()).toEqual(['Delivery', 'My work', 'Sales', 'HR']);
   });
 });
 

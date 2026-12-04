@@ -192,7 +192,8 @@ describe('R2 — payables search lives in the URL', () => {
     expect(screen.getByRole('row', { name: /Total · IDR/ })).toHaveTextContent('62,400,000');
     expect(screen.getByRole('row', { name: /Total · IDR/ })).not.toHaveTextContent('62,420,000');
 
-    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
     expect(state.exportXlsx).toHaveBeenCalledTimes(1);
     expect(state.exportXlsx.mock.calls[0][0]).toHaveLength(1);
     expect(state.exportXlsx.mock.calls[0][0][0].procurement.vendor?.name).toBe('Sinar Supplier');

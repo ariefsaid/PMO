@@ -69,7 +69,7 @@ beforeEach(() => {
 describe('R2 — the My Tasks queue and search live in the URL', () => {
   it('a refresh of ?queue=completed reopens the completed queue', () => {
     renderMyTasks('/my-tasks?queue=completed');
-    expect(screen.getByRole('button', { name: 'Completed' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Completed/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Send last week notes')).toBeInTheDocument();
     expect(screen.queryByText('Prepare the agenda')).not.toBeInTheDocument();
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?queue=completed');

@@ -210,11 +210,11 @@ describe('AC-IXD-PROJ-W5-C3-A: role-invariant default tab (CW-7, supersedes OD-W
   // Materials joins the Engineer's set: quantities are visible to all active members and the Engineer is
   // the interim storekeeper (inventory spec OQ-STK-10 / OQ-STK-2, AC-STK-031; plan S3.9, PQ-8).
   // #2805: the work orders tab carries no money for this role (progress, open and late steps only), like /work-orders.
-  it('AC-PB-008: Engineer sees only Overview, Work order, Procurement, Tasks, Documents and Materials tabs', async () => {
+  it('AC-PB-008: Engineer sees only Overview, Work order, Procurement, Tasks, Issues, Materials and Documents tabs', async () => {
     await renderAs('Engineer', '/projects/p1');
     const tabs = Array.from(screen.getByRole('tablist', { name: /project sections/i }).querySelectorAll('[role="tab"]'))
       .map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Overview', 'Work order', 'Procurement', 'Tasks', 'Materials', 'Documents']);
+    expect(tabs).toEqual(['Overview', 'Work order', 'Procurement', 'Tasks', 'Issues', 'Materials', 'Documents']);
   });
 
   // ── All other roles ALSO default to Overview (unchanged) ───────────────────

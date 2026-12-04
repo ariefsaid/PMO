@@ -345,7 +345,8 @@ insert into la_table_allow values
   ('equipment_status_days', 'its select policy excludes a light account (1480): machine-written status, not the phone home'),
   ('equipment_status_history', 'its select policy excludes a light account (1480): machine-written status, not the phone home'),
   ('equipment_downtime_proofs', 'its select policy excludes a light account (1480): breakdown evidence, not the phone home'),
-  ('external_reference_items', 'its select and ALL write policies exclude a light account (1480); the reference list is office data');
+  ('external_reference_items', 'its select and ALL write policies exclude a light account (1480); the reference list is office data'),
+  ('saved_list_views', 'a person''s own list settings: every policy binds the row to the signed-in user, so a field account reads and writes only its own');
 
 -- an allowlist entry that stops matching a real object is a stale entry, not a pass
 select is((select count(*)::int from la_fn_allow d

@@ -232,17 +232,20 @@
     "description": "Description",
     "unit": "Unit",
     "leadTimeDays": "Lead time (days)",
+    "needsHeatNumber": "Needs heat number",
     "exampleName": "Cement 50 kg bag",
     "exampleDescription": "",
     "codeHint": "Your own code for the item. Each code is used once.",
     "unitHint": "The code of an existing unit of measure.",
+    "needsHeatNumberHint": "Yes when a receipt of the item must record its heat number.",
     "alreadyThere": "This item code already exists.",
     "error": {
       "code": "Item code is required.",
       "codeLong": "Item code is too long.",
       "name": "Name is required.",
       "nameLong": "Name is too long.",
-      "lead": "Lead time must be a whole number of days."
+      "lead": "Lead time must be a whole number of days.",
+      "needsHeatNumber": "Needs heat number must be yes or no."
     }
   },
   "stockLocation": {

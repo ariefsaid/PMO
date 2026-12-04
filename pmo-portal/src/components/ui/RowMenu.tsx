@@ -20,14 +20,14 @@ export interface RowMenuItem {
  * library). Default trigger is a quiet ⋯ glyph; when `label` is passed it is a small outline button showing that text
  * (e.g. "Link…") — exported as `MenuButton` for one labelled action per row; `ariaLabel` names the trigger for its row.
  */
-export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel?: string }> = ({ items, label, ariaLabel }) => {
+export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel?: string; onOpenChange?: (open: boolean) => void }> = ({ items, label, ariaLabel, onOpenChange }) => {
   const { t } = useTranslation('projects');
   const rootRef = React.useRef<HTMLDivElement>(null);
   const portalContainer = useOverlayPortalContainer(rootRef);
   return (
     // Keeps row-level click handlers (DataTable onActivate) from seeing trigger or item clicks.
     <div ref={rootRef} className="contents" onClick={(e) => e.stopPropagation()}>
-      <Menu.Root>
+      <Menu.Root onOpenChange={onOpenChange}>
         <Menu.Trigger
           aria-label={ariaLabel ?? (label ? undefined : t('table.rowActions', 'Row actions'))}
           // Always visible (AC-W2-IXD-006): reachable on touch + keyboard without a hover. Touch targets ≥44px

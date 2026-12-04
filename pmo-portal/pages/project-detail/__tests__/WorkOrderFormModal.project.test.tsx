@@ -11,8 +11,8 @@ import WorkOrderFormModal from '../WorkOrderFormModal';
 import type { WorkOrderProjectChoice } from '@/src/hooks/useWorkOrderProjectChoices';
 
 const PROJECTS: WorkOrderProjectChoice[] = [
-  { value: 'p1', label: 'Harbour fit-out', currency: 'USD' },
-  { value: 'p2', label: 'Depot extension', currency: 'IDR' },
+  { value: 'p1', label: 'Harbour fit-out', currency: 'USD', tax: { treatment: 'exclusive', rate: 0, numerator: 1, denominator: 1 } },
+  { value: 'p2', label: 'Depot extension', currency: 'IDR', tax: { treatment: 'exclusive', rate: 0, numerator: 1, denominator: 1 } },
 ];
 const onCreate = vi.fn();
 const renderForm = (project: { options: WorkOrderProjectChoice[]; lockedId?: string } | undefined) =>
@@ -21,8 +21,6 @@ const renderForm = (project: { options: WorkOrderProjectChoice[]; lockedId?: str
 async function fillRest() {
   await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
   await userEvent.type(screen.getByTestId('wo-order-value'), '500');
-  await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-  await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
 }
 
 beforeEach(() => { onCreate.mockReset().mockResolvedValue(undefined); });

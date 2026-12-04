@@ -1,0 +1,239 @@
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import React from 'react';
+import type { Role } from '@/src/auth/AuthContext';
+import { ToastProvider } from '@/src/components/ui';
+import { AppError } from '@/src/lib/appError';
+import i18next from 'i18next';
+import stockEn from '@/public/locales/en/stock.json';
+
+/**
+ * Stock › Materials (#3275) — the material master list, moved out of Stock setup.
+ *
+ * Everything the Items tab did keeps working here: on-hand beside the item, the organisation tag,
+ * add/edit/archive, import, view-as read-only, and a failed read that says so instead of showing a
+ * blank. The list is now server-paged and searched (see Materials.roleJob.test.tsx for the job).
+ */
+const ownership = vi.hoisted(() => ({ mode: 'pmo' }));
+vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ isOwnershipCacheSynced: () => true, routeDomainWrite: () => ownership.mode, subscribeOwnershipCache: () => () => {} }));
+
+const { master, profile, project, reports, tags } = vi.hoisted(() => ({
+  master: {
+    listUnits: vi.fn(), listItems: vi.fn(), listItemsPage: vi.fn(), listMaterialCategories: vi.fn(),
+    listWarehouses: vi.fn(), listKeepers: vi.fn(),
+    createUnit: vi.fn(), updateUnit: vi.fn(), createItem: vi.fn(), updateItem: vi.fn(),
+    createWarehouse: vi.fn(), updateWarehouse: vi.fn(), archive: vi.fn(), setKeeper: vi.fn(),
+  },
+  tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), archive: vi.fn() },
+  profile: { listOrgProfiles: vi.fn() },
+  project: { listIdentity: vi.fn() },
+  reports: { onHand: vi.fn() },
+}));
+vi.mock('@/src/lib/repositories/stockSiteWork', () => ({ stockSiteWorkRepository: { tags } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports }, profile, project } }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
+
+let realRole: Role = 'Admin';
+let effectiveRole: Role = 'Admin';
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole }) }));
+
+import Materials from './Materials';
+
+const unit = { id: 'u1', org_id: 'org-1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
+const item = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false, needs_quality_check: false, needs_heat_number: false, tag_id: null, material_category_id: null };
+const mortar = { ...item, id: 'i2', code: 'MOR-10', name: 'Mortar 10kg', material_category_id: 'c1' };
+
+const LocationProbe = () => {
+  const location = useLocation();
+  return <output data-testid="location" data-path={location.pathname} data-search={location.search} />;
+};
+
+const renderPage = (role: Role = 'Admin', viewingAs: Role = role, initialEntry = '/stock/materials') => {
+  realRole = role;
+  effectiveRole = viewingAs;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <LocationProbe />
+          <Materials />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+};
+
+beforeAll(() => {
+  i18next.addResourceBundle('en', 'stock', stockEn, true, true);
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  ownership.mode = 'pmo';
+  realRole = 'Admin'; effectiveRole = 'Admin';
+  tags.list.mockResolvedValue([]);
+  master.listUnits.mockResolvedValue([unit]);
+  master.listItems.mockResolvedValue([item]);
+  master.listItemsPage.mockResolvedValue({ rows: [item], total: 1 });
+  master.listMaterialCategories.mockResolvedValue([]);
+  master.listWarehouses.mockResolvedValue([]);
+  master.listKeepers.mockResolvedValue([]);
+  for (const k of ['createItem', 'updateItem', 'archive'] as const) master[k].mockResolvedValue(undefined);
+  profile.listOrgProfiles.mockResolvedValue([]);
+  project.listIdentity.mockResolvedValue([]);
+  reports.onHand.mockResolvedValue([]);
+});
+
+describe('the material list keeps what the Items tab showed', () => {
+  it('C1: shows on-hand quantity beside an item', async () => {
+    reports.onHand.mockResolvedValue([
+      { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w1', warehouseCode: 'CENTRAL', warehouseName: 'Central store', warehouseKind: 'central', qtyOnHand: '7' },
+      { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w2', warehouseCode: 'SITE', warehouseName: 'Site store', warehouseKind: 'site', qtyOnHand: '5' },
+    ]);
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Materials' });
+    expect(within(table).getByRole('columnheader', { name: 'On hand' })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('12');
+  });
+
+  it('shows the organisation tag on the item', async () => {
+    tags.list.mockResolvedValue([{ id: 't1', name: 'Client material', zero_cost: true, paper_required: false, archived_at: null }]);
+    master.listItemsPage.mockResolvedValue({ rows: [{ ...item, tag_id: 't1' }], total: 1 });
+    renderPage();
+    expect(await screen.findByText('Client material')).toBeInTheDocument();
+  });
+
+  it('a failed item read is an error with retry, never a blank list', async () => {
+    master.listItemsPage.mockRejectedValue(new AppError('boom'));
+    renderPage();
+    expect(await screen.findByText("Couldn't load the materials")).toBeInTheDocument();
+    master.listItemsPage.mockResolvedValue({ rows: [item], total: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByRole('row', { name: /CEM-50/ })).toBeInTheDocument();
+  });
+
+  it('does not offer creation while the stock tags cannot load', async () => {
+    tags.list.mockRejectedValue(new Error('offline'));
+    renderPage();
+    expect(await screen.findByText("Couldn't load the materials")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
+  });
+
+  it('#3278 groups the materials by category from the toolbar Group control', async () => {
+    master.listItemsPage.mockResolvedValue({ rows: [item, mortar], total: 2 });
+    master.listMaterialCategories.mockResolvedValue([{ id: 'c1', code: 'CIVIL', name: 'Civil' }]);
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    expect(within(screen.getByTestId('stock-materials-filters')).getByRole('button', { name: /add filter/i })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText(/group by/i), 'category');
+    expect(await screen.findByRole('button', { name: /Civil/ })).toBeInTheDocument();
+  });
+
+  it('FR-STK-064 a view-as session is read-only: no new, no row actions', async () => {
+    renderPage('Admin', 'Engineer');
+    await screen.findByRole('row', { name: /CEM-50/ });
+    expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /row actions/i })).toBeNull();
+  });
+
+  it('an archived row is dimmed and offers Restore', async () => {
+    master.listItemsPage.mockResolvedValue({ rows: [{ ...item, archived_at: '2026-02-01T00:00:00Z' }], total: 1 });
+    renderPage('Admin', 'Admin', '/stock/materials?archived=true');
+    expect(await screen.findByText('Archived')).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: /row actions/i })[0]);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Restore' }));
+    await waitFor(() => expect(master.archive).toHaveBeenCalledWith('stock_items', 'i1', false));
+  });
+});
+
+describe('the material writes', () => {
+  it('creates an item with the typed values and its quality-check flag', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'CEM-51');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Cement 51 kg');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await userEvent.click(within(dialog).getByLabelText(/Needs a quality check on receipt/));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'CEM-51', name: 'Cement 51 kg', unitId: 'u1', needsQualityCheck: true })));
+  });
+
+  it('floor: item form sends its fields and refuses an out-of-range lead time', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'ANCHOR');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Chemical anchor');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    const leadTime = within(dialog).getByLabelText('Lead time (days)');
+    await userEvent.type(leadTime, '366');
+    await userEvent.type(within(dialog).getByLabelText('Description'), 'Fixing compound');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    expect(master.createItem).not.toHaveBeenCalled();
+    expect(within(dialog).getAllByRole('alert').length).toBeGreaterThan(0);
+
+    await userEvent.clear(leadTime);
+    await userEvent.type(leadTime, '14');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'ANCHOR', name: 'Chemical anchor', description: 'Fixing compound', unitId: 'u1', leadTimeDays: 14, consumable: false })));
+  });
+
+  it('JOB-1122-10 an item can be marked as a consumable on its form', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'ROD');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Welding rod');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Consumable/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'ROD', consumable: true })));
+  });
+
+  it('archiving asks for confirmation and then archives the item', async () => {
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    await userEvent.click(screen.getAllByRole('button', { name: /row actions/i })[0]);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+    await waitFor(() => expect(master.archive).toHaveBeenCalledWith('stock_items', 'i1', true));
+  });
+});
+
+describe('the needs-heat-number flag (#3292)', () => {
+  it('shows which materials need a heat number, as a column', async () => {
+    master.listItemsPage.mockResolvedValue({
+      rows: [{ ...item, needs_heat_number: true }, { ...item, id: 'i2', code: 'SAND-01', name: 'Sand', needs_heat_number: false }],
+      total: 2,
+    });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Materials' });
+    expect(within(table).getByRole('columnheader', { name: 'Heat number' })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('Required');
+    expect(within(table).getByRole('row', { name: /SAND-01/ })).toHaveTextContent('Not needed');
+  });
+
+  it('filters the list to the materials that need one, on the server', async () => {
+    // The filter is a chip on the list block; its state lives in the URL (?heat=true).
+    renderPage('Admin', 'Admin', '/stock/materials?heat=true');
+    await screen.findByRole('row', { name: /CEM-50/ });
+    await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: true })));
+  });
+
+  it('the material form sets the flag when creating an item', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'PIPE-6');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Pipe 6 inch');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await userEvent.click(within(dialog).getByLabelText(/Needs a heat number on receipt/));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'PIPE-6', needsHeatNumber: true })));
+  });
+});

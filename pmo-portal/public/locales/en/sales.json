@@ -94,5 +94,12 @@
   },
   "funnel": {
     "unavailable": "Not available"
+  },
+  "group": {
+    "label": "Group by",
+    "noneOption": "Group: None",
+    "stage": "Group: Stage",
+    "client": "Group: Client",
+    "sector": "Group: Sector"
   }
 }

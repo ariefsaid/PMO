@@ -24,6 +24,10 @@ Deno.test('M-2 a HELD command is recorded as held, not failed (the backstop must
   assertEquals(classifyBudgetPushOutcome('command-held'), { record: true, pushState: 'held' });
 });
 
+Deno.test('a push refused for the org\'s missing ERP company is held at once, not failed (the backstop cannot fix a setting)', () => {
+  assertEquals(classifyBudgetPushOutcome('erp-company-unset'), { record: true, pushState: 'held' });
+});
+
 Deno.test('M-2 every REAL push failure is still recorded durably as failed (round-2 HIGH-2 stands)', () => {
   for (const code of ['external-unreachable', 'commit-rejected', 'budget-category-unmapped', 'DISPATCH_FAILED']) {
     assertEquals(classifyBudgetPushOutcome(code), { record: true, pushState: 'failed' }, `code ${code}`);

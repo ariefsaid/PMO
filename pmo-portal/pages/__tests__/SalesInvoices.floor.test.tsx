@@ -128,7 +128,7 @@ afterEach(() => {
 
 function mockPhoneViewport() {
   vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
-    matches: !query.includes('min-width: 768px'),
+    matches: !query.includes('min-width'),
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -192,12 +192,12 @@ describe('Sales invoices — floor (receivables)', () => {
     const user = userEvent.setup();
     renderPage('/finance/receivables?view=invoices', true);
 
-    await user.click(screen.getByRole('tab', { name: 'Project' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'project');
     expect(screen.getByTestId('location')).toHaveTextContent('group=project');
     expect(screen.getByRole('button', { name: /Alpha Platform\s*1/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Beta Norates\s*1/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'None' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none');
     expect(screen.getByTestId('location')).not.toHaveTextContent('group=');
     expect(screen.queryByRole('button', { name: /Alpha Platform\s*\d/ })).not.toBeInTheDocument();
     expect(rowFor('INV-A')).toBeInTheDocument();
@@ -259,6 +259,7 @@ describe('Sales invoices — floor (receivables)', () => {
     renderPage('/finance/receivables?view=invoices', true);
 
     await user.click(screen.getByRole('tab', { name: 'Unpaid' }));
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
     await user.click(screen.getByRole('button', { name: 'Export' }));
 
     expect((h.exportedRows as SalesInvoiceRow[]).map((row) => row.id)).toEqual(['si-a']);
@@ -295,13 +296,13 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     expect(h.invoices.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("floor: a zero-match search's Clear all restores the rows (floor-tests/sales-invoices-list.md 18)", async () => {
+  it("floor: clearing a zero-match search restores the rows (floor-tests/sales-invoices-list.md 18)", async () => {
     h.invoices.data = [nativeInvoice({ status: 'Unpaid', pmo_number: 'INV-A', erp_outstanding_amount: 1_110_000 })];
     const user = userEvent.setup();
     renderPage('/sales-invoices?q=zzz-no-match');
     expect(screen.getByText('No invoices match your filters')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    await user.clear(screen.getByRole('searchbox', { name: 'Search sales invoices' }));
 
     expect(screen.getByRole('table').textContent).toContain('INV-A');
   });
@@ -320,7 +321,9 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     expect(rowFor('INV-A')).toBeInTheDocument();
     expect(screen.queryByText(/INV-B/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Client' }));
+    // On a phone Group by sits one tap away, in Options.
+    await user.click(screen.getByRole('button', { name: 'Options' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'client');
     expect(screen.getByTestId('location')).toHaveTextContent('group=client');
   });
 
