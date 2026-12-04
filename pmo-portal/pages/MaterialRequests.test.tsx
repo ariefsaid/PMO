@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -34,6 +34,8 @@ const Loc = () => <span data-testid="loc">{useLocation().pathname}</span>;
 const renderPage = (url = '/material-requests') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><MaterialRequestsPage /><Loc /></ToastProvider></MemoryRouter>);
 
 describe('material requests list', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('batches 60 waiting headers without request detail reads', () => {
     h.headers.mockClear(); h.detail.mockClear();
     h.waiting = Array.from({ length: 60 }, (_, n) => ({ requestId: `r${n}`, stepPosition: 1, label: `Step ${n}` }));
@@ -73,6 +75,38 @@ describe('material requests list', () => {
     await user.click(within(rowEl).getByText(/· Slab pour/));
     expect(screen.getByTestId('loc')).toHaveTextContent('/material-requests/r1');
     await user.click(screen.getAllByRole('link', { name: 'WO-0042' })[0]);
+    expect(screen.getByTestId('loc')).toHaveTextContent('/work-orders/w');
+  });
+
+  it('#3403 on a phone a tap on the card opens the request, never the work order', async () => {
+    // The card branch (phone): matchMedia reports below the md breakpoint.
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
+      matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    renderPage('/material-requests?view=all');
+    const user = userEvent.setup();
+    const card = screen.getAllByText('MRQ-0001')[0].closest('[data-record-row]') as HTMLElement;
+    // The card's centre is plain field area: tapping it opens the request.
+    await user.click(card.querySelector('dl dd') as HTMLElement);
+    expect(screen.getByTestId('loc')).toHaveTextContent('/material-requests/r1');
+  });
+
+  it('#3403 the work-order link is a bounded line at the card foot, off the centre, and still opens the work order', async () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
+      matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    renderPage('/material-requests?view=all');
+    const user = userEvent.setup();
+    const card = screen.getAllByText('MRQ-0001')[0].closest('[data-record-row]') as HTMLElement;
+    // Off the centre: a bounded line at the card's foot, outside the label/value grid.
+    const foot = card.querySelector('[data-card-foot="workOrder"]') as HTMLElement;
+    expect(foot).not.toBeNull();
+    expect(foot.className).toContain('border-t');
+    expect(Array.from(card.querySelectorAll('dt')).map((dt) => dt.textContent)).not.toContain('Work order');
+    expect(card.querySelector('dl')!.nextElementSibling).toBe(foot);
+    await user.click(within(foot).getByRole('link', { name: 'WO-0042' }));
     expect(screen.getByTestId('loc')).toHaveTextContent('/work-orders/w');
   });
 

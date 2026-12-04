@@ -300,6 +300,88 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     expect(onActivate).toHaveBeenCalledWith(rows[0]);
   });
 
+  // ── Whole-card tap area (#3403) — the card is the phone parity of the desktop's whole-row click ──
+
+  it('#3403 a tap on the card body (away from the title and any control) activates the row', async () => {
+    mockViewport(false);
+    const onActivate = vi.fn();
+    render(
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(r) => r.id}
+        onActivate={onActivate}
+        rowLabel={(r) => `Open ${r.name}`}
+      />,
+    );
+    // A plain field value in the card's dl — the area a person means by "the middle of the card".
+    await userEvent.click(screen.getByText('125000'));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith(rows[0]);
+  });
+
+  it('#3403 a click on a link or button inside the card body never activates the row', async () => {
+    mockViewport(false);
+    const onActivate = vi.fn();
+    const linked: Column<Row>[] = [
+      ...columns,
+      { key: 'wo', header: 'Work order', cell: (r) => <a href={`#${r.id}`} onClick={(e) => e.preventDefault()}>{`WO-${r.id}`}</a> },
+      { key: 'act', header: 'Act', cell: (r) => <button type="button">{`Act ${r.id}`}</button> },
+    ];
+    render(
+      <DataTable
+        rows={rows}
+        columns={linked}
+        rowKey={(r) => r.id}
+        onActivate={onActivate}
+        rowLabel={(r) => `Open ${r.name}`}
+      />,
+    );
+    await userEvent.click(screen.getByText('WO-R-1'));
+    await userEvent.click(screen.getByText('Act R-1'));
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('#3403 a card without onActivate never activates from a body tap', async () => {
+    mockViewport(false);
+    render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
+    // No crash and no handler: the plain field value is inert text.
+    await userEvent.click(screen.getByText('125000'));
+  });
+
+  // ── cardFootColumn (#3403): a column the card carries as a bounded line at its foot ──
+
+  it('#3403 cardFootColumn moves that column out of the dl into a line at the card foot', () => {
+    mockViewport(false);
+    const cols: Column<Row>[] = [...columns, { key: 'wo', header: 'Work order', cell: (r) => `WO for ${r.name}` }];
+    render(<DataTable rows={rows} columns={cols} rowKey={(r) => r.id} cardFootColumn="wo" />);
+    const [first, second] = Array.from(getCardBranch()!.querySelectorAll('[data-record-row]'));
+    for (const card of [first, second]) {
+      const foot = card.querySelector('[data-card-foot="wo"]') as HTMLElement;
+      expect(foot).not.toBeNull();
+      // Off the label/value grid: the dl carries no Work order row any more.
+      expect(Array.from(card.querySelectorAll('dt')).map((dt) => dt.textContent)).not.toContain('Work order');
+      // The foot line is the card body's last element, after the dl.
+      expect(card.querySelector('dl')!.nextElementSibling).toBe(foot);
+      expect(foot.textContent).toContain(card === first ? 'WO for Alpha Corp' : 'WO for Beta Ltd');
+      // Visually bounded: a separating rule above the line.
+      expect(foot.className).toContain('border-t');
+    }
+  });
+
+  it('#3403 a cardFootColumn cell that renders nothing for a row leaves no foot line on THAT card', () => {
+    mockViewport(false);
+    const cols: Column<Row>[] = [
+      ...columns,
+      { key: 'wo', header: 'Work order', cell: (r) => (r.id === 'R-2' ? 'WO for Beta Ltd' : null) },
+    ];
+    render(<DataTable rows={rows} columns={cols} rowKey={(r) => r.id} cardFootColumn="wo" />);
+    const [first, second] = Array.from(getCardBranch()!.querySelectorAll('[data-record-row]'));
+    expect(first.querySelector('[data-card-foot="wo"]')).toBeNull();
+    expect(first.querySelector('dl')!.nextElementSibling).toBeNull();
+    expect(second.querySelector('[data-card-foot="wo"]')).not.toBeNull();
+  });
+
   // ── rowMenu in card ──────────────────────────────────────────────────────
 
   it('the rowMenu ⋯ trigger appears in each card (one per row)', () => {
