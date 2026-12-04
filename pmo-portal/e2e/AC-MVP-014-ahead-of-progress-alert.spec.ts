@@ -67,7 +67,7 @@ test('AC-MVP-014 material issued ahead of progress tells the project manager, wh
     await expect(page).toHaveURL(new RegExp(`/projects/${SEED_PROJECT_ID}/orders\\?wo=${workOrderId}`));
 
     // The filtered row opens the same work-order record; the material area retains the full stock warning.
-    const row = page.getByRole('row').filter({ hasText: number });
+    const row = page.getByRole('table', { name: /^(?:Work order|Perintah kerja)$/i }).getByRole('row').filter({ hasText: number });
     await expect(row).toBeVisible();
     await row.getByRole('link', { name: new RegExp(`Open ${number}`) }).click();
     await openWorkOrderArea(page, 'material');
