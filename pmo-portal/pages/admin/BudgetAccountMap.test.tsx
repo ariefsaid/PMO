@@ -83,7 +83,10 @@ const setupUser = () => userEvent.setup({ delay: null, pointerEventsCheck: 0 });
 const selectCatalogueAccount = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, account: string) => {
   await user.click(within(dialog).getByRole('combobox', { name: /erp account/i }));
   const search = await screen.findByRole('combobox', { name: /^(search|cari) /i });
-  await user.type(search, account);
+  // Search by the account CODE, as an operator reads it off the chart ("5400", "TEST-HOTEL"), not by
+  // retyping the whole label: jsdom pays ~17 ms per keystroke for the dependent render, and the
+  // option the test then picks and saves is still the full account named below.
+  await user.type(search, account.split(' - ')[0]);
   await user.click(await screen.findByRole('option', { name: new RegExp(account, 'i') }));
 };
 
