@@ -57,17 +57,35 @@ it('does not issue reads without organization, route id or resolved access', () 
   client.clear();
 });
 
-it('starts no navigation reads until organisation and caller price visibility resolve', () => {
+it('#3392 starts the price-free project read while price visibility is unresolved and no masked read', () => {
   const client = new QueryClient();
   setHidePricesActive(null);
   setPricesHidden(true, false);
   preloadProjectOverview(client, 'org', 'p', { may: () => true, realRole: 'Finance' });
+  // The shell re-fires the preload when its callback identity changes; the answer is still unresolved.
   setHidePricesActive(true);
   preloadProjectOverview(client, 'org', 'p', { may: () => true, realRole: 'Finance' });
-  expect(reads.project).not.toHaveBeenCalled();
+  expect(reads.project).toHaveBeenCalledOnce();
   expect(reads.overview).not.toHaveBeenCalled();
   expect(reads.positions).not.toHaveBeenCalled();
   expect(reads.tasks).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it('#3392 starts the overview and budget reads once price visibility resolves, without re-reading the project', async () => {
+  const client = new QueryClient();
+  setHidePricesActive(null);
+  setPricesHidden(true, false);
+  preloadProjectOverview(client, 'org', 'p', { may: () => true, realRole: 'Finance' });
+  expect(reads.project).toHaveBeenCalledOnce();
+  expect(reads.overview).not.toHaveBeenCalled();
+  expect(reads.positions).not.toHaveBeenCalled();
+  setHidePricesActive(true);
+  setPricesHidden(true, true);
+  preloadProjectOverview(client, 'org', 'p', { may: () => true, realRole: 'Finance' });
+  await vi.waitFor(() => expect(reads.overview).toHaveBeenCalledOnce());
+  expect(reads.positions).toHaveBeenCalledOnce();
+  expect(reads.project).toHaveBeenCalledOnce();
   client.clear();
 });
 
