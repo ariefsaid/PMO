@@ -54,6 +54,7 @@ interface DataTableMobileCardProps<Row> {
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
   cardValuesEnd?: boolean;
+  cardFootColumn?: string;
   fingerprint: string;
   /** Serialised output of the row callbacks (labels, menu content) — see useLiveRowProps. */
   contentKey: string;
@@ -74,6 +75,7 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
     && a.fingerprint === b.fingerprint
     && a.contentKey === b.contentKey
     && a.cardValuesEnd === b.cardValuesEnd
+    && a.cardFootColumn === b.cardFootColumn
     // PRESENCE, not identity (same rule as the desktop row memo, #2102 review I1): the card's
     // checkbox, ⋯ menu and activation button appear/disappear with these props, so a permission
     // flip beside a stable `columns` array must repaint the card instead of leaving it stale.
@@ -103,6 +105,7 @@ function DataTableMobileCardInner<Row>({
   mobileCardTitle,
   mobileCardDetails,
   cardValuesEnd,
+  cardFootColumn,
 }: DataTableMobileCardProps<Row>) {
   // A `rowLabel` that answers '' marks a row that does not open: no pointer, no activation button.
   const onActivate = accessibleRowLabel(row) === '' ? undefined : tableOnActivate;
@@ -112,6 +115,11 @@ function DataTableMobileCardInner<Row>({
   const restCols = cardCols.filter((col) => !actionCols.includes(col));
   const hasMenu = !!rowMenu;
   const menuItems = hasMenu ? (rowMenu!(row) ?? []) : [];
+  // #3403: the foot column (e.g. the work-order link) leaves the label/value grid for a bounded
+  // line at the card's foot, so no mid-card tap target sits on the card's centre.
+  const footCol = cardFootColumn ? restCols.find((col) => col.key === cardFootColumn) : undefined;
+  const dlCols = footCol ? restCols.filter((col) => col !== footCol) : restCols;
+  const footContent = footCol ? footCol.cell(row) : null;
   return (
     // data-record-row marks this as ONE record of the list for the rendered UX gate
     // (scripts/ux-proof-metrics.mjs): record words are data, never chrome. Keep it when
@@ -121,6 +129,25 @@ function DataTableMobileCardInner<Row>({
       id={targetId}
       tabIndex={targetId ? -1 : undefined}
       data-record-row=""
+      onClick={
+        onActivate
+          ? (e) => {
+            // The card is the phone parity of the desktop's whole-row click (#3403): a tap on the
+            // card's plain area opens the record. The same guard as the desktop <tr> ignores
+            // clicks that originate from interactive elements inside the card (links, buttons,
+            // inputs); the title's activation control, checkbox and rowMenu also stop
+            // propagation themselves, so this is defence-in-depth for cells like a linked
+            // work-order number.
+            if (
+              (e.target as HTMLElement).closest(
+                'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]'
+              )
+            )
+              return;
+            onActivate(row);
+          }
+          : undefined
+      }
       className={cn(
         'relative min-h-[var(--table-row-min-height)] gap-2 p-[var(--table-cell-inset)] text-control transition-colors',
         selection ? 'grid grid-cols-[16px_minmax(0,1fr)] items-start' : 'flex flex-col',
@@ -169,9 +196,9 @@ function DataTableMobileCardInner<Row>({
       {/* Remaining columns as a definition list. A cell that renders nothing for THIS row
           (null/undefined/false — e.g. a fact that only one record type carries) is left out of
           the card: a label with no value is noise, and a <dt> without its <dd> is invalid. */}
-      {mobileCardDetails ? mobileCardDetails(row) : restCols.length > 0 && (
+      {mobileCardDetails ? mobileCardDetails(row) : dlCols.length > 0 && (
         <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-          {restCols.map((col) => {
+          {dlCols.map((col) => {
             const content = col.cell(row);
             if (isBlankCell(content)) return null;
             return (
@@ -201,6 +228,15 @@ function DataTableMobileCardInner<Row>({
             );
           })}
         </dl>
+      )}
+      {/* The foot column as one bounded line under the card body (#3403): its own edge, off the
+          card's centre, so the record's tap area stays the card and the cell's own control (a
+          linked work-order number) stays clearly its own target. */}
+      {footCol && !isBlankCell(footContent) && (
+        <div data-card-foot={footCol.key} className="flex min-w-0 flex-wrap items-baseline gap-x-2 border-t border-border/70 pt-2">
+          <span className="text-control font-semibold text-muted-foreground">{footCol.header}</span>
+          <span className="min-w-0 text-control text-foreground">{footContent}</span>
+        </div>
       )}
       </div>
     </li>
@@ -236,6 +272,7 @@ export interface DataTableMobileProps<Row> {
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
   cardValuesEnd?: boolean;
+  cardFootColumn?: string;
 }
 
 export function DataTableMobile<Row>({
@@ -265,6 +302,7 @@ export function DataTableMobile<Row>({
   mobileCardTitle,
   mobileCardDetails,
   cardValuesEnd,
+  cardFootColumn,
 }: DataTableMobileProps<Row>) {
   const { t, i18n } = useTranslation('projects');
   // Locale stamp for the list's own t()-built labels (select-all, activation aria-labels);
@@ -331,6 +369,7 @@ export function DataTableMobile<Row>({
               mobileCardTitle={mobileCardTitle}
               mobileCardDetails={mobileCardDetails}
               cardValuesEnd={cardValuesEnd}
+              cardFootColumn={cardFootColumn}
               fingerprint={cardFingerprint}
             />
           );
