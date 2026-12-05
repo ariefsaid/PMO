@@ -16,6 +16,8 @@ const HOLDS: Record<string, RegExp | null> = {
   shellImprest: /\/en\/imprest\.json$/,
   shellProfilePrefs: /\/en\/profilePreferences\.json$/,
   administration: /\/en\/administration\.json$/,
+  repoDepFx: /\/assets\/fxRates-[^/]+\.js$/,
+  repoDepBudgets: /\/assets\/budgets-[^/]+\.js$/,
 };
 
 for (const [hold, re] of Object.entries(HOLDS)) test(`zz opus 3392 hold ${hold}`, async ({ page }) => {
@@ -37,6 +39,6 @@ for (const [hold, re] of Object.entries(HOLDS)) test(`zz opus 3392 hold ${hold}`
   const tRelease = Date.now();
   for (const r of held) await r.continue().catch(() => undefined);
   const after = await read.then((t) => t - tRelease, () => null);
-  const marks = await page.evaluate(() => performance.getEntriesByType('mark').filter((m) => /^(gate|page|auth|pv:active|q:fetch:\["project")/.test(m.name)).map((m) => `${Math.round(m.startTime)} ${m.name.slice(0, 50)}`));
-  console.log('OPUS3392HOLD ' + JSON.stringify({ hold, heldCount, readMsAfterBootWhileHeld: whileHeld, readMsAfterRelease: whileHeld === null ? after : 'n/a', bootMs: tBoot - t0, marks: marks.slice(0, 12) }));
+  const marks = await page.evaluate(() => performance.getEntriesByType('mark').filter((m) => /^(gate|page:commit|pv:active|q:fetch:\["project"|repo:(call|ready):getWithRefs)/.test(m.name)).map((m) => `${Math.round(m.startTime)} ${m.name.slice(0, 50)}`));
+  console.log('OPUS3392HOLD ' + JSON.stringify({ hold, heldCount, readMsAfterBootWhileHeld: whileHeld, readMsAfterRelease: whileHeld === null ? after : 'n/a', bootMs: tBoot - t0, marks: marks.slice(0, 14), heldUrls: held.map((r) => r.request().url().split('/').pop()) }));
 });
