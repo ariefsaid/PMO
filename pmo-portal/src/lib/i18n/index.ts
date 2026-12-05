@@ -460,7 +460,10 @@ export function resetI18nForTests(): void {
   };
   internal.isInitialized = false;
   internal.language = undefined;
-  internal.languages = [];
+  // A never-initialised instance has NO languages. An empty array is already "resolved" to
+  // i18next's init, which then skips its language switch and leaves `language` unset — nothing like
+  // a real boot, and it defeats a fence that reads the state of the boot wave.
+  internal.languages = undefined;
   if (internal.services?.resourceStore) internal.services.resourceStore.data = {};
   if (internal.services?.backendConnector) internal.services.backendConnector.state = {};
   ensurePreInitSafeOptions(i18next);
