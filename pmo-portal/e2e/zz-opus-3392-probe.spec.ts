@@ -11,7 +11,7 @@ const viteEnv = loadEnv('development', process.cwd(), 'VITE_');
 const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? viteEnv.VITE_SUPABASE_URL;
 const out = process.env.OPUS_OUT ?? '/tmp/opus3392';
 
-for (const kind of ['project', 'workorder', 'finance'] as const) test(`zz opus 3392 probe ${kind}`, async ({ page }, info) => {
+for (let rep = 0; rep < Number(process.env.OPUS_REPEAT ?? 1); rep++) for (const kind of ['project', 'workorder', 'finance'] as const) test(`zz opus 3392 probe ${kind} #${rep}`, async ({ page }, info) => {
   test.setTimeout(60_000);
   const admin = createClient(url!, requireServiceRoleKey()!, { auth: { persistSession: false } });
   let route = '/finance';
