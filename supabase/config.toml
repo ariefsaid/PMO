@@ -184,10 +184,13 @@ site_url = "http://127.0.0.1:3000"
 # server (Vite + Playwright's playwright.config.ts baseURL/webServer.url) runs at
 # http://localhost:3000, while site_url above is the 127.0.0.1 loopback form — GoTrue only
 # fell back to site_url (dropping the /update-password path) when the browser's real
-# window.location.origin (localhost:3000) wasn't itself on the allowlist. Local-only; the cloud
-# runbook (docs/environments.md §7.2) points this allowlist at the deployed HTTPS origin(s) only
-# (no wildcard, no localhost, in prod, per NFR-AUTHF-CONF-003).
-additional_redirect_urls = ["https://127.0.0.1:3000", "http://127.0.0.1:3000/**", "http://localhost:3000/**"]
+# window.location.origin (localhost:3000) wasn't itself on the allowlist.
+# The https forms serve the production-parity e2e build (#3415): the browser tests run the built
+# app through `vite preview` over TLS so it speaks HTTP/2 as production does, and the app's own
+# redirectTo is then https://localhost:3000/... . The http entries stay for the dev server lane.
+# Local-only; the cloud runbook (docs/environments.md §7.2) points this allowlist at the deployed
+# HTTPS origin(s) only (no wildcard, no localhost, in prod, per NFR-AUTHF-CONF-003).
+additional_redirect_urls = ["https://127.0.0.1:3000", "https://127.0.0.1:3000/**", "https://localhost:3000/**", "http://127.0.0.1:3000/**", "http://localhost:3000/**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
