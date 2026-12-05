@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
@@ -9,13 +9,18 @@ const h = vi.hoisted(() => ({
   setDeliveryNoteSettings: vi.fn().mockResolvedValue(undefined),
   role: 'Engineer',
   dnSettings: { data: { enabled: false, signatureBlocks: ['Dispatched by', 'Delivered by', 'Received by'] }, isPending: false, isError: false, refetch: vi.fn() },
+  users: [
+    { id: 'u1', full_name: 'Una', status: 'active' },
+    { id: 'u2', full_name: 'Dua', status: 'active' },
+  ] as Array<{ id: string; full_name: string; status: string }>,
+  standIns: [{ id: 's1', delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }] as Array<{ id: string; delegatorId: string; standInId: string; startsOn: string; endsOn: string; revokedAt: string | null }>,
 }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useApprovalChain: () => ({ ...ok, data: [] }),
   useMaterialRequestCutoff: () => ({ ...ok, data: null }),
   useDeliveryNoteSettings: () => h.dnSettings,
-  useStandIns: () => ({ ...ok, data: [{ id: 's1', delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }] }),
+  useStandIns: () => ({ ...ok, data: h.standIns }),
   useUsageInstalledSource: () => ({ data: 'site_reports', refetch: vi.fn() }),
   useMaterialRequestMutations: () => ({
     setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false },
@@ -25,9 +30,9 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
 }));
 vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, isPending: false, isError: false, reload: vi.fn() }) }));
 vi.mock('@/src/hooks/useUsers', () => ({
-  useUsers: () => ({ data: [{ id: 'u1', full_name: 'Una', status: 'active' }, { id: 'u2', full_name: 'Dua', status: 'active' }] }),
+  useUsers: () => ({ data: h.users }),
 }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', role: 'Engineer' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', role: h.role } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: false }), useModuleOn: () => true }));
@@ -93,5 +98,32 @@ describe('material request approval settings', () => {
         signatureBlocks: ['Dispatched by', 'Delivered by', 'Received by (site)'],
       });
     });
+  });
+
+  it('#3404 a stand-in who has left stays visible, marked inactive, and is never offered again', () => {
+    h.role = 'Admin';
+    h.users = [
+      { id: 'u1', full_name: 'Una', status: 'active' },
+      { id: 'u2', full_name: 'Dua', status: 'active' },
+      { id: 'u3', full_name: 'Tres Gone', status: 'disabled' },
+    ];
+    h.standIns = [{ id: 's1', delegatorId: 'u1', standInId: 'u3', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }];
+    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    const row = screen.getByTestId('stand-in-row');
+    expect(row).toHaveTextContent('Tres Gone');
+    expect(row).toHaveTextContent('Inactive');
+    // Both people pickers offer only active colleagues.
+    const standInField = screen.getByRole('combobox', { name: /^Stand-in/ });
+    const offered = within(standInField).getAllByRole('option').map((o) => o.textContent);
+    expect(offered).toContain('Dua');
+    expect(offered).not.toContain('Tres Gone');
+    const delegatorField = screen.getByRole('combobox', { name: /Person who is away/ });
+    const delegatorOptions = within(delegatorField).getAllByRole('option').map((o) => o.textContent);
+    expect(delegatorOptions).not.toContain('Tres Gone');
+    h.users = [
+      { id: 'u1', full_name: 'Una', status: 'active' },
+      { id: 'u2', full_name: 'Dua', status: 'active' },
+    ];
+    h.standIns = [{ id: 's1', delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }];
   });
 });

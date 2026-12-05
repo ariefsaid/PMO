@@ -367,7 +367,8 @@ describe('Finance hub', () => {
     const { container } = renderHub('Executive');
 
     expect(screen.getByRole('heading', { name: 'Ageing' })).toBeInTheDocument();
-    const trend = screen.getByTestId('finance-revenue-trend');
+    // The trend is its own chunk (#3392): it arrives a tick after the figures, in the same place.
+    const trend = await screen.findByTestId('finance-revenue-trend');
     const ageing = screen.getByRole('region', { name: 'Ageing' });
     expect(ageing.parentElement).not.toBe(trend.parentElement);
     expect(trend.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);

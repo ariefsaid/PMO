@@ -158,6 +158,7 @@
   "responsible": {
     "title": "Responsible person",
     "label": "Site engineer for this work order",
+    "personInactive": "Inactive",
     "none": "Not set",
     "noneReadOnly": "Not set. Ask a project manager to name the site engineer.",
     "help": "Material usage warnings for this work order go to this person. While it is not set they go to the project manager."
@@ -507,6 +508,7 @@
     "chooseOwner": "Choose owner",
     "name": "Check",
     "owner": "Owner",
+    "ownerInactive": "Inactive",
     "due": "Due",
     "add": "Add check"
   },

@@ -26,7 +26,7 @@ it('starts independent authorized reads before the page mounts and seeds the lea
   expect(reads.overview).toHaveBeenCalledOnce();
   expect(reads.positions).toHaveBeenCalledOnce();
   expect(reads.project).toHaveBeenCalledWith('p');
-  expect(reads.positions).toHaveBeenCalledWith(['p']);
+  expect(reads.positions).toHaveBeenCalledWith(['p'], expect.any(AbortSignal)); // AC-S20: the prefetch passes the query's abort signal
   expect(reads.tasks).not.toHaveBeenCalled();
   expect(reads.overview).toHaveBeenCalledWith('p', { money: true, commitments: true, budget: true });
   await vi.waitFor(() => expect(client.getQueryData(['project-finances', 'org', 'p'])).toEqual({ marker: 'overview' }));

@@ -1,5 +1,6 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
+import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
 import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 
@@ -111,6 +112,7 @@ export async function getProjectsDeliverySummary(
   signal?: AbortSignal,
 ): Promise<Record<string, ProjectDeliverySummary>> {
   if (ids.length === 0) return {};
+  throwIfAborted(signal);
   const data = await fetchAllPages((from, to) => {
     const page = supabase.rpc('get_projects_delivery', { p_ids: ids })
       .order('project_id', { ascending: true }).range(from, to);

@@ -41,14 +41,14 @@ describe('AC-APR-036 spend-approver DAL', () => {
   it('AC-APR-036: lists and maps rows, senior set first', async () => {
     h.result = {
       data: [
-        { id: 'sa-2', project_id: 'p1', profile_id: 'u2', project: { name: 'HQ' }, profile: { full_name: 'Pat' } },
+        { id: 'sa-2', project_id: 'p1', profile_id: 'u2', project: { name: 'HQ' }, profile: { full_name: 'Pat', status: 'active' } },
         { id: 'sa-1', project_id: null, profile_id: 'u1', project: null, profile: { full_name: 'Fiona' } },
       ],
       error: null,
     };
     expect(await listSpendApprovers()).toEqual([
-      { id: 'sa-1', projectId: null, projectName: null, profileId: 'u1', fullName: 'Fiona' },
-      { id: 'sa-2', projectId: 'p1', projectName: 'HQ', profileId: 'u2', fullName: 'Pat' },
+      { id: 'sa-1', projectId: null, projectName: null, profileId: 'u1', fullName: 'Fiona', status: null },
+      { id: 'sa-2', projectId: 'p1', projectName: 'HQ', profileId: 'u2', fullName: 'Pat', status: 'active' },
     ]);
     expect(h.calls).toContainEqual(['from', 'spend_approvers']);
   });

@@ -153,6 +153,13 @@ describe('AC-DEL-017 getProjectsDelivery', () => {
     expect(h.aborts).toEqual([signal]);
   });
 
+  it('AC-S20: an already-cancelled signal sends no page request and rejects with AbortError', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(getProjectsDeliverySummary(['p1'], controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
   it('AC-DEL-017: calls get_projects_delivery RPC with p_ids, maps rows to a {project_id:pct} map', async () => {
     h.rpcResult.value = {
       data: [

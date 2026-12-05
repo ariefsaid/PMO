@@ -23,6 +23,7 @@ import { can } from '@/src/auth/policy';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { repositories } from '@/src/lib/repositories';
 import { spendApprovalSettingsRepository } from '@/src/lib/repositories/spendApprovalSettings';
+import { hasLeft } from '@/src/lib/assignablePeople';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import type { ProfileRow } from '@/src/lib/db/profiles';
 import type { SpendApproverRow } from '@/src/lib/db/spendApprovers';
@@ -192,9 +193,11 @@ const SpendApprovers: React.FC = () => {
       <>
         <ul className="divide-y divide-border rounded-lg border border-border">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-control">
+            <li key={r.id} data-testid={`spend-approver-row-${r.id}`} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-control">
               <span className="min-w-0">
                 <span className="font-medium">{r.fullName}</span>
+                {/* #3404: an approver HR has marked as left stays listed — never silently dropped — and is marked inactive. */}
+                {hasLeft(r) && <span className="ml-2 text-muted-foreground">{t('administration:admin.spendApprovers.inactive', 'Inactive')}</span>}
                 {scope === 'org' && r.projectName && <span className="ml-2 text-muted-foreground">{r.projectName}</span>}
                 {tiersOn === true && (
                   <span data-testid="spend-approver-tier" className="ml-2 text-muted-foreground">

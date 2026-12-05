@@ -8,6 +8,7 @@ import { useAssignableProfiles, useTaskMutations } from '@/src/hooks/useTasks';
 import { useWorkOrderChecks } from '@/src/hooks/useWorkOrderChecks';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay } from '@/src/lib/format';
+import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 
 interface Props { workOrderId: string; projectId: string }
 
@@ -36,7 +37,16 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
 
   const rows = checks.data ?? [];
   const open = rows.filter((task) => task.status !== 'Done');
-  const options: ComboboxOption[] = (people.data ?? []).map((p) => ({ value: p.id, label: p.full_name, sub: roleLabel(p) }));
+  // #3404: a person who has left is not offered, but a check already owned by one keeps that owner, marked inactive.
+  const inactiveLabel = t('checks.ownerInactive', 'Inactive');
+  const options: ComboboxOption[] = offerablePeople(people.data ?? [], ownerId).map((p) => ({
+    value: p.id, label: p.full_name, sub: hasLeft(p) ? `${roleLabel(p)} · ${inactiveLabel}` : roleLabel(p),
+  }));
+  const ownerName = (assigneeId: string | null, assigneeName: string | null | undefined) => {
+    const person = assigneeId ? (people.data ?? []).find((p) => p.id === assigneeId) : undefined;
+    const name = assigneeName ?? person?.full_name ?? null;
+    return person && hasLeft(person) && name ? `${name} · ${inactiveLabel}` : name;
+  };
   const fail = (err: unknown) => { const { headline, detail } = classifyMutationError(err); setError(detail || headline); };
 
   const add = (e: React.FormEvent) => {
@@ -66,7 +76,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
                   <Combobox label={<span className="sr-only">{t('checks.ownerFor', 'Owner of {{name}}', { name: task.name })}</span>} value={null} selectedOption={null}
                     loadOptions={async () => options} placeholder={t('checks.chooseOwner', 'Choose owner')}
                     onChange={(v) => { if (v) update.mutate({ id: task.id, patch: { assignee_id: v } }, { onError: fail }); }} />
-                ) : <span className="text-muted-foreground">{task.assignee?.full_name ?? t('openTasks.unassigned', 'Unassigned')}</span>}
+                ) : <span className="text-muted-foreground">{ownerName(task.assignee_id, task.assignee?.full_name) ?? t('openTasks.unassigned', 'Unassigned')}</span>}
                 <span className="text-muted-foreground tabular-nums">{task.end_date ? formatDay(task.end_date) : t('openTasks.noDue', 'No due date')}</span>
               </li>
             ))}

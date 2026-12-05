@@ -8,7 +8,7 @@ export const MY_HOME_KEY = 'my-home';
 
 export function useMyHome() {
   const { currentUser } = useAuth();
-  return useQuery({ queryKey: [MY_HOME_KEY, currentUser?.id], queryFn: () => myHomeRepository.get(), enabled: Boolean(currentUser?.id) });
+  return useQuery({ queryKey: [MY_HOME_KEY, currentUser?.id], queryFn: ({ signal }) => myHomeRepository.get(signal), enabled: Boolean(currentUser?.id) });
 }
 
 /** The notices sent to the person, newest first (the shell bell's data path). The page calls this beside `useMyHome` so the read starts with

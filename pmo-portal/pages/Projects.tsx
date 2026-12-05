@@ -68,6 +68,10 @@ const Projects: React.FC = () => {
   // Contract amounts follow the shared money-view permission (same as project detail).
   const canViewMoney = may('view', 'salesInvoice');
   const canManageAccounting = may('manage', 'orgAccounting');
+  // An export in flight stops reading when the session's identity changes or the page unmounts.
+  const identityKey = `${currentUser?.id ?? ''}|${currentUser?.org_id ?? ''}|${currentUser?.role ?? ''}|${currentUser?.built_in_role ?? ''}`;
+  const exportAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => { exportAbortRef.current?.abort(); }, [identityKey]);
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
@@ -196,7 +200,10 @@ const Projects: React.FC = () => {
   const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedFiltered.length / pageSize)));
   const pageRows = sortedFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const prepareExport = async () => {
-    const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney);
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+    const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney, controller.signal);
     const { exportColumns } = projectTableColumns({
       filtered, deliverySummary: delivery, deliveryPending: false, deliveryError,
       projectMoney: money, moneyPending: false, moneyError, canViewMoney,

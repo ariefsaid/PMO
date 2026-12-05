@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[],
   create: vi.fn(),
   update: vi.fn(),
+  profiles: [{ id: 'p1', full_name: 'Lead Engineer', role: 'Engineer', built_in_role: 'quantity_surveyor', status: 'active' }] as Array<Record<string, unknown>>,
 }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await import('@/src/auth/policy');
@@ -15,7 +16,7 @@ vi.mock('@/src/auth/usePermission', async () => {
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 vi.mock('@/src/hooks/useTasks', () => ({
-  useAssignableProfiles: () => ({ data: [{ id: 'p1', full_name: 'Lead Engineer', role: 'Engineer', built_in_role: 'quantity_surveyor' }] }),
+  useAssignableProfiles: () => ({ data: h.profiles }),
   useTaskMutations: () => ({ create: { mutate: h.create, isPending: false }, update: { mutate: h.update, isPending: false } }),
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { task: { list: vi.fn(async () => h.rows) } } }));
@@ -80,5 +81,27 @@ describe('#3193 the owner picker names people by job role', () => {
     expect(await screen.findByText('Quantity Surveyor')).toBeInTheDocument();
     await userEvent.type(screen.getByRole('combobox', { name: /search/i }), 'quantity');
     expect(screen.getByRole('option', { name: /Lead Engineer/ })).toBeInTheDocument();
+  });
+});
+
+describe('#3404 the owner picker leaves out people who have left', () => {
+  beforeEach(() => {
+    h.role = 'Project Manager';
+    h.create.mockClear(); h.update.mockClear();
+    h.profiles = [
+      { id: 'p1', full_name: 'Lead Engineer', role: 'Engineer', built_in_role: 'quantity_surveyor', status: 'active' },
+      { id: 'p3', full_name: 'Gone Gina', role: 'Engineer', built_in_role: null, status: 'disabled' },
+      { id: 'p4', full_name: 'Gone Gus', role: 'Engineer', built_in_role: null, status: 'disabled' },
+    ];
+  });
+  it('does not offer a disabled person, but an existing owner still shows, marked inactive', async () => {
+    h.rows = [{ id: 't1', name: 'Permit checked', status: 'To Do', assignee_id: 'p3', assignee: { full_name: 'Gone Gina' }, end_date: null, archived_at: null }];
+    renderSection();
+    const list = await screen.findByRole('list', { name: 'Checks before issue' });
+    expect(within(list).getByText(/Gone Gina/)).toHaveTextContent('Inactive');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Owner' }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '').join(' | ');
+    expect(options).toContain('Lead Engineer');
+    expect(options).not.toContain('Gone Gus');
   });
 });

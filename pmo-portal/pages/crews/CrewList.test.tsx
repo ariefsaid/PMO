@@ -23,6 +23,19 @@ vi.mock('@/src/hooks/useCrews', () => ({
 import { CrewList } from './CrewList';
 
 describe('crew master', () => {
+  it('#3404 does not offer a field controller who has left, keeping the people who still work here', () => {
+    const saved = h.users;
+    h.users = [
+      { id: 'u1', full_name: 'Field user', email: null, status: 'active' },
+      { id: 'u-gone', full_name: 'Gone Gus', email: null, status: 'disabled' },
+    ] as typeof h.users;
+    try {
+      render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+      const options = within(screen.getByRole('dialog')).getByLabelText('Field controller').querySelectorAll('option');
+      expect([...options].map((o) => o.textContent)).toContain('Field user');
+      expect([...options].map((o) => o.textContent)).not.toContain('Gone Gus');
+    } finally { h.users = saved; }
+  });
   it('keeps a named role with invalid headcount until corrected before creating the crew', async () => {
     render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
     await userEvent.type(screen.getByRole('textbox', { name: 'Code' }), 'CREW');
