@@ -376,6 +376,7 @@ jobs:
           bash scripts/check-nul-bytes.sh --self-test
           bash scripts/ci-round.sh --self-test
           bash scripts/ci-e2e.sh --self-test
+          bash scripts/e2e-local.sh --self-test
           bash scripts/renumber-migration.sh --self-test
           bash scripts/db-seed-prod.test.sh
 
