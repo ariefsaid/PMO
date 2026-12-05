@@ -11,3 +11,12 @@ export const abortedAwareFetch: typeof fetch = (input, init) => {
   }
   return fetch(input, init);
 };
+
+/**
+ * Stop a read before it ever builds or sends a request when the caller's signal has already fired
+ * (sign-out, an identity change). A cancelled query's signal can reach a DAL call that starts after
+ * the cancel; without this, supabase-js would still send it with whatever key it resolved.
+ */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
+}

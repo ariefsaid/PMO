@@ -31,4 +31,31 @@ describe('ListFilterChips', () => {
 
     expect(await screen.findByLabelText('From')).toHaveAttribute('max', '2026-12-01');
   });
+
+  it('shows Clear all once two or more filters are active and clicking it clears them all (#3381)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const defs = [
+      { key: 'category', label: 'Category', kind: 'select' as const, options: [{ value: 'c1', label: 'Pipe' }] },
+      { key: 'heat', label: 'Needs heat number', kind: 'select' as const, options: [{ value: 'true', label: 'Required' }] },
+    ];
+    render(<ListFilterChips defs={defs} values={{ category: 'c1', heat: 'true' }} onChange={onChange} />);
+
+    const clearAll = screen.getByRole('button', { name: 'Clear all' });
+    expect(clearAll).toBeVisible();
+    await user.click(clearAll);
+    expect(onChange).toHaveBeenCalledWith({});
+  });
+
+  it('shows no Clear all for a single active filter (#3381)', () => {
+    const defs = [
+      { key: 'category', label: 'Category', kind: 'select' as const, options: [{ value: 'c1', label: 'Pipe' }] },
+      { key: 'heat', label: 'Needs heat number', kind: 'select' as const, options: [{ value: 'true', label: 'Required' }] },
+    ];
+    const { rerender } = render(<ListFilterChips defs={defs} values={{ category: 'c1' }} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+
+    rerender(<ListFilterChips defs={defs} values={{}} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+  });
 });

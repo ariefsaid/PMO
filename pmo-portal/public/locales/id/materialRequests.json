@@ -289,7 +289,8 @@
     "jobRoleNone": "Tingkat akses saja",
     "jobRoleOff": "Peran bawaan nonaktif, jadi ini tidak dapat diubah. Aktifkan di Administrasi untuk memilih yang lain.",
     "jobRoleHelp": "Orang tanpa peran bawaan ikut dihitung bila tingkat aksesnya adalah tingkat dasar peran ini.",
-    "roleSetByJobRole": "Ditentukan oleh peran bawaan."
+    "roleSetByJobRole": "Ditentukan oleh peran bawaan.",
+    "inactive": "Nonaktif"
   },
   "status": {
     "approved": "Disetujui",

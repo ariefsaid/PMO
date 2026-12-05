@@ -176,6 +176,7 @@ const MaterialRequestsPage: React.FC = () => {
           : <DataTable<WaitingListRow> rows={waitingPageRows} columns={activeColumns as Column<WaitingListRow>[]} rowKey={(row) => `${row.requestId}:${row.stepPosition}`}
               onActivate={(row) => navigate(`/material-requests/${row.requestId}`)}
               rowLabel={(row) => t('list.rowLabel', 'Open {{number}}', { number: row.header?.number ?? row.requestId.slice(0, 8) })}
+              cardFootColumn="workOrder"
               tableId="material-requests-waiting" hiddenColumns={waitingVisibility.hiddenColumns}
               groupBy={groupBy === 'none' ? undefined : (row) => groupBy === 'status'
                 ? row.header?.status ?? '—'
@@ -193,6 +194,7 @@ const MaterialRequestsPage: React.FC = () => {
           : <DataTable<MaterialRequestListRow> rows={allRows} columns={activeColumns as Column<MaterialRequestListRow>[]} rowKey={(row) => row.id}
               onActivate={(row) => navigate(`/material-requests/${row.id}`)}
               rowLabel={(row) => t('list.rowLabel', 'Open {{number}}', { number: row.number })}
+              cardFootColumn="workOrder"
               tableId="material-requests-table" hiddenColumns={allVisibility.hiddenColumns}
               groupBy={groupBy === 'none' ? undefined : (row) => groupBy === 'status'
                 ? labels.status[row.status]

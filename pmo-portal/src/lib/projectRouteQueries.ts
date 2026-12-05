@@ -34,7 +34,7 @@ export const projectBudgetPositionsQuery = (orgId: string | undefined, ids: stri
   const stableIds = [...new Set(ids)].sort();
   return {
     queryKey: ['project-budget-positions', orgId, stableIds.join(',')],
-    queryFn: () => repositories.projectMoney.budgetPositions(stableIds),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.projectMoney.budgetPositions(stableIds, signal),
     staleTime: 15_000,
   };
 };

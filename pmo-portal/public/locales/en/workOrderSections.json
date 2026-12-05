@@ -6,6 +6,7 @@
   "archiveTitle": "Archive {{code}}",
   "archivedBadge": "Archived",
   "code": "Code",
+  "foremanInactive": "Inactive",
   "crews_one": "{{count}} crew today",
   "crews_other": "{{count}} crews today",
   "deleteBody": "This removes it for good. It is blocked while any record uses it.",

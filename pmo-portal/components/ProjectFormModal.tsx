@@ -26,6 +26,7 @@ import {
   type ComboboxOption,
 } from '@/src/components/ui';
 import { useClientCompanies, useProjectManagers } from '@/src/hooks/useProjects';
+import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 import { useProjectNumberProposal } from '@/src/hooks/useProjectNumberProposal';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import {
@@ -319,13 +320,28 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
     }));
   };
 
+  // #3404: the PM and deputy pickers never offer a person who has left; one already named on the
+  // project stays in their list (and on the chip) marked Inactive, so the assignment never disappears.
+  const inactiveLabel = t('projects:projectForm.inactive', 'Inactive');
+  const managerOption = (m: (typeof managers)[number]): ComboboxOption => ({
+    value: m.id,
+    label: m.full_name,
+    initials: initialsOf(m.full_name),
+    ...(hasLeft(m) ? { sub: inactiveLabel } : {}),
+  });
+  const currentManagerId = form.values.pmId;
+  const currentManager = managers.find((m) => m.id === currentManagerId) ?? null;
+  const currentDeputy = managers.find((m) => m.id === form.values.deputyId) ?? null;
+
   const loadManagers = async (): Promise<ComboboxOption[]> => {
     if (pmError) throw new Error('pm load failed');
-    return managers.map((m) => ({
-      value: m.id,
-      label: m.full_name,
-      initials: initialsOf(m.full_name),
-    }));
+    // #3404: a person who has left is never offered, but one already named on this project stays visible, marked inactive.
+    return offerablePeople(managers, currentManagerId).map((m) => managerOption(m));
+  };
+
+  const loadDeputies = async (): Promise<ComboboxOption[]> => {
+    if (pmError) throw new Error('pm load failed');
+    return offerablePeople(managers, form.values.deputyId).map((m) => managerOption(m));
   };
 
   const loadEndCustomers = async (): Promise<ComboboxOption[]> => {
@@ -540,7 +556,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             value={form.values.pmId}
             selectedOption={
               form.values.pmId && pmLabel
-                ? { value: form.values.pmId, label: pmLabel, initials: initialsOf(pmLabel) }
+                ? { value: form.values.pmId, label: pmLabel, initials: initialsOf(pmLabel), ...(currentManager && hasLeft(currentManager) ? { sub: inactiveLabel } : {}) }
                 : null
             }
             onChange={(v, opt) => {
@@ -557,14 +573,14 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             value={form.values.deputyId}
             selectedOption={
               form.values.deputyId && deputyName
-                ? { value: form.values.deputyId, label: deputyName, initials: initialsOf(deputyName) }
+                ? { value: form.values.deputyId, label: deputyName, initials: initialsOf(deputyName), ...(currentDeputy && hasLeft(currentDeputy) ? { sub: inactiveLabel } : {}) }
                 : null
             }
             onChange={(v, opt) => {
               form.setValue('deputyId', v);
               setDeputyLabel(opt.label);
             }}
-            loadOptions={loadManagers}
+            loadOptions={loadDeputies}
             placeholder={t('projects:projectForm.deputy.placeholder', 'Assign a deputy…')}
             noun={t('projects:projectForm.deputy.noun', 'deputy')}
           />}

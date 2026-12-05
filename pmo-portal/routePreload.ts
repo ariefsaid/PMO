@@ -321,10 +321,24 @@ export function namespacesForPath(pathname: string): readonly string[] {
   return preloadRuleForPath(pathname)?.namespaces ?? [];
 }
 
+/**
+ * The repository module each opening route's first read goes through (#3392). A lazy repository
+ * downloads and evaluates its module on the first call, which put 300-670 ms between the query
+ * starting and its HTTP read. Starting the import with the route chunk takes that wait off the path.
+ */
+function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
+  if (rulePath === '/finance') return import('@/src/lib/repositories/revenue');
+  if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
+  if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
+  return undefined;
+}
+
 /** Start the destination's code, translation namespaces and available data together. */
 export function preloadForPath(pathname: string): void {
   const rule = preloadRuleForPath(pathname);
   if (!rule) return;
+  // A failed preload is retried by the first real call, which imports the same module.
+  firstReadRepository(rule.path)?.catch(() => undefined);
   if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
   for (const chunk of rule.chunks) void chunk.preload();
   if (rule.path === '/administration/scheduled-reports') preloadAdministrationSection('scheduled-reports');

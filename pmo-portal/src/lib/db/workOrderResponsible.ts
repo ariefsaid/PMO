@@ -15,8 +15,10 @@ export async function setWorkOrderResponsiblePerson(workOrderId: string, personI
   if (error) throw toAppError(error);
 }
 
-/** Active office members who can be named, by name. A foreman or field user is not offered: they cannot open the work order. */
-export async function listResponsibleCandidates(): Promise<Array<{ id: string; name: string }>> {
-  const rows = await fetchAllPages((from, to) => supabase.from('profiles').select('id, full_name, built_in_role').eq('status', 'active').order('full_name').order('id').range(from, to));
-  return rows.filter((p) => p.built_in_role !== 'foreman' && p.built_in_role !== 'field_user').map((p) => ({ id: p.id, name: p.full_name }));
+/** Office members who can be named, by name. A foreman or field user is not offered: they cannot open the work order.
+ *  A disabled person (HR marked them as left) is returned too, only so a work order that already names one can
+ *  keep showing that name, marked inactive; pickers filter them out of new choices (#3404). */
+export async function listResponsibleCandidates(): Promise<Array<{ id: string; name: string; status: string }>> {
+  const rows = await fetchAllPages((from, to) => supabase.from('profiles').select('id, full_name, built_in_role, status').order('full_name').order('id').range(from, to));
+  return rows.filter((p) => p.built_in_role !== 'foreman' && p.built_in_role !== 'field_user').map((p) => ({ id: p.id, name: p.full_name, status: p.status }));
 }

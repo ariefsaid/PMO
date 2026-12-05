@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Combobox, EntityFormModal, FormGrid, TextField, useEntityForm, useToast, type SubmitError } from '@/src/components/ui';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
+import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 import { useSaveSection } from '@/src/hooks/useWorkOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
@@ -16,11 +17,13 @@ interface Props {
   /** The next sort order offered on add. */
   nextOrder: number;
   foremanNames: Map<string, string>;
+  /** Ids of foremen whose account is disabled (left): a section already led by one shows them, marked inactive (#3404). */
+  inactiveForemanIds?: ReadonlySet<string>;
   onClose: () => void;
 }
 
 /** Add or edit one section (FR-WOS-001..003): code, name, location or scope note, optional foreman, order. */
-export const SectionFormModal: React.FC<Props> = ({ workOrderId, section, nextOrder, foremanNames, onClose }) => {
+export const SectionFormModal: React.FC<Props> = ({ workOrderId, section, nextOrder, foremanNames, inactiveForemanIds, onClose }) => {
   const { t } = useTranslation('workOrderSections');
   const terms = useTerms();
   const sectionRefusal = useSectionRefusal();
@@ -43,7 +46,9 @@ export const SectionFormModal: React.FC<Props> = ({ workOrderId, section, nextOr
       return e;
     },
   });
-  const loadOptions = useMemo(() => async () => (await loadProfiles()).filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: p.full_name })), [loadProfiles]);
+  const loadOptions = useMemo(() => async () => offerablePeople(await loadProfiles(), section?.foremanId).map((p) => ({
+    value: p.id, label: hasLeft(p) ? `${p.full_name} · ${t('foremanInactive', 'Inactive')}` : p.full_name,
+  })), [loadProfiles, section?.foremanId, t]);
   const vars = { section: terms.section.toLowerCase() };
 
   const submit = (e: React.FormEvent) => {
@@ -74,7 +79,7 @@ export const SectionFormModal: React.FC<Props> = ({ workOrderId, section, nextOr
         <TextField label={t('name', 'Name')} required maxLength={120} {...form.fieldProps('name')} />
         <TextField label={t('note', 'Location or scope')} maxLength={500} {...form.fieldProps('note')} />
         <Combobox label={t('foreman', 'Foreman')} value={foreman || null} clearable
-          selectedOption={foreman ? { value: foreman, label: foremanNames.get(foreman) ?? foreman } : null}
+          selectedOption={foreman ? { value: foreman, label: foremanNames.get(foreman) ?? foreman, sub: inactiveForemanIds?.has(foreman) ? t('foremanInactive', 'Inactive') : undefined } : null}
           loadOptions={loadOptions} placeholder={t('foremanPlaceholder', 'No foreman')}
           searchPlaceholder={t('foremanSearch', 'Search users')} onChange={(value) => form.setValue('foreman', value)}
           onClear={() => form.setValue('foreman', '')} />

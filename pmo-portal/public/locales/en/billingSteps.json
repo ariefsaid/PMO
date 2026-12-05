@@ -1,5 +1,6 @@
 {
   "title": "Billing steps",
+  "personInactive": "Inactive",
   "loadError": "Couldn't load the billing steps",
   "empty": "No billing steps to show. Steps are copied from the organisation's default billing step template when a work order is issued: an Admin or a Finance person chooses that template under billing step templates. If a list exists, it is not shown to your role.",
   "left_one": "{{count}} step not finished. This list does not block invoicing.",

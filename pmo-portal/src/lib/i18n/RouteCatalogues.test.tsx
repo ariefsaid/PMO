@@ -47,7 +47,7 @@ vi.mock('@/src/hooks/useOrgStageNames', () => ({ useApplyOrgStageNames: () => {}
 
 import { I18nProvider } from './I18nProvider';
 import { RouteCatalogues } from './RouteCatalogues';
-import { i18next, resetI18nForTests } from './index';
+import { i18next, initI18n, resetI18nForTests } from './index';
 import { preloadForPath } from '@/App';
 import { resetActiveLocale } from '@/src/lib/locale/activeLocale';
 
@@ -70,6 +70,46 @@ afterEach(() => {
 });
 
 describe('cold lazy route catalogue readiness', () => {
+  // #3392: the fence used react-i18next's suspense promise, and `loadNamespaces` waits for EVERY
+  // namespace in i18next's `options.ns` — so one slow shell-only catalogue held the page. The fence
+  // must wait for the namespaces it is given, and only those.
+  it('renders its page while a boot catalogue it never names is still pending (#3392)', async () => {
+    let releaseCommon!: (value: unknown) => void;
+    let releaseImprest!: (value: unknown) => void;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/common.json')) return new Promise((resolve) => { releaseCommon = resolve; });
+      if (url.endsWith('/imprest.json')) return new Promise((resolve) => { releaseImprest = resolve; });
+      return { ok: true, status: 200, json: async () => ({}) };
+    }));
+    // The shipped boot: init, then the boot wave (`common` + the shell-only `imprest`) in flight.
+    void initI18n('en', ['common', 'imprest']);
+    await waitFor(() => {
+      expect(releaseCommon).toBeTypeOf('function');
+      expect(releaseImprest).toBeTypeOf('function');
+    });
+    render(<React.Suspense fallback={<p>wait</p>}>
+      <RouteCatalogues namespaces={['common']}><p>page</p></RouteCatalogues>
+    </React.Suspense>);
+    try {
+      await act(async () => { releaseCommon({ ok: true, status: 200, json: async () => ({ title: 'Ready' }) }); });
+      expect(await screen.findByText('page')).toBeVisible();
+    } finally {
+      await act(async () => { releaseImprest({ ok: true, status: 200, json: async () => ({}) }); });
+    }
+  });
+
+  it('paints the page on an instance with no catalogue backend, as i18next calls it ready', async () => {
+    // i18next's own `hasLoadedNamespace` treats "no backend module" as ready (the English source
+    // string is the answer). A fence that waits anyway suspends forever, which is exactly what every
+    // suite rendering the real AppRoutes against the shared unit instance (no catalogue backend) hit.
+    await i18next.init({ lng: 'en', initImmediate: false });
+    render(<React.Suspense fallback={<p>wait</p>}>
+      <RouteCatalogues namespaces={['administration']}><p>page</p></RouteCatalogues>
+    </React.Suspense>);
+    expect(await screen.findByText('page')).toBeVisible();
+  });
+
   it('does not hold a ready Projects route behind an unrelated shell catalogue', async () => {
     authState.loading = false;
     authState.session = { user: { id: 'u1' } };

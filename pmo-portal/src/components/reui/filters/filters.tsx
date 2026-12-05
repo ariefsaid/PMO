@@ -1107,7 +1107,10 @@ export function FiltersRow({ trigger, showClear, className }: FiltersRowProps) {
           {...filterReadOnlyProps(actions)}
           onClick={() => actions.clearQuery()}
         >
-          {actions.labels.clear}
+          {/* The row control clears the WHOLE query, so it reads the `clearAll` label (the per-step
+              `clear` wording belongs to the editor panels). Before #3381 no consumer enabled this
+              row, so the mislabelled default was never painted. */}
+          {actions.labels.clearAll}
         </Button>
       ) : null}
 

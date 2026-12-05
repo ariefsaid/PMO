@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { money, delivery } = vi.hoisted(() => ({ money: vi.fn(), delivery: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { projectMoney: { collection: money }, milestone: { deliverySummaryForProjects: delivery } } }));
@@ -9,6 +9,11 @@ import { figureAgreementFixture } from '@/src/test/fixtures/figureAgreement';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { TFunction } from 'i18next';
 
+beforeEach(() => {
+  money.mockReset();
+  delivery.mockReset();
+});
+
 describe('project export data', () => {
   it('reads every filtered row when exporting, including rows beyond the displayed page', async () => {
     const ids = Array.from({ length: 501 }, (_, i) => `p${i}`);
@@ -16,7 +21,7 @@ describe('project export data', () => {
     delivery.mockResolvedValue({ p500: { deliveryPct: 32 } });
     const result = await readProjectExportData(ids, true);
     expect(money.mock.calls.map(([chunk]) => chunk.length)).toEqual([500, 1]);
-    expect(delivery).toHaveBeenCalledWith(ids);
+    expect(delivery).toHaveBeenCalledWith(ids, undefined);
     expect(result.money.p500).toEqual({ value: 'p500' });
     expect(result.delivery.p500).toEqual({ deliveryPct: 32 });
   });
@@ -40,5 +45,29 @@ describe('project export data', () => {
       moneyPending: false, moneyError: false, canViewMoney: true, isAtRiskActual: () => false, onOpen: vi.fn(), t,
     }).exportColumns;
     expect(buildExportRows(rows, columns(downloaded.money, downloaded.delivery))).toEqual(buildExportRows(rows, columns(allMoney as never, allDelivery)));
+  });
+
+  it('AC-S20: hands the caller\'s abort signal to the money and delivery reads', async () => {
+    money.mockResolvedValue({});
+    delivery.mockResolvedValue({});
+    const { signal } = new AbortController();
+    await readProjectExportData(['p1'], true, signal);
+    expect(money).toHaveBeenCalledWith(['p1'], signal);
+    expect(delivery).toHaveBeenCalledWith(['p1'], signal);
+  });
+
+  it('AC-S20: an already-cancelled signal sends no read and rejects with AbortError', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(readProjectExportData(['p1'], true, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(money).not.toHaveBeenCalled();
+    expect(delivery).not.toHaveBeenCalled();
+  });
+
+  it('AC-S20: a session ending after the money read stops the export before its delivery read', async () => {
+    const controller = new AbortController();
+    money.mockImplementation(async () => { controller.abort(); return {}; });
+    await expect(readProjectExportData(['p1'], true, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(delivery).not.toHaveBeenCalled();
   });
 });

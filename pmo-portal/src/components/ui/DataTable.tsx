@@ -150,6 +150,10 @@ interface DataTablePropsBase<Row> {
   /** Compact mobile title and details for record cards that do not need a field-by-field definition list. */
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  /** Cards: render this column's cell as one bounded line at the card's foot instead of a mid-card
+   *  dl row (#3403). For a cell whose tap must never be the card's centre (e.g. the work-order link),
+   *  so the card's main tap area stays the record's own. */
+  cardFootColumn?: string;
   /** Cards: right-align numeric values (and totals) so every figure ends on the card's one right edge. Default keeps them at the label column's x. */
   cardValuesEnd?: boolean;
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
@@ -316,6 +320,7 @@ export function DataTable<Row>({
   mobileCardTitle,
   mobileCardDetails,
   cardValuesEnd,
+  cardFootColumn,
   tableId,
   groupBy,
   groupHeader,
@@ -627,6 +632,7 @@ export function DataTable<Row>({
           mobileCardTitle={mobileCardTitle}
           mobileCardDetails={mobileCardDetails}
           cardValuesEnd={cardValuesEnd}
+          cardFootColumn={cardFootColumn}
         />
       )}
       {caveats.length > 0 && <p id={caveatId} className="border-t border-border/70 px-[var(--table-cell-inset)] py-2 text-control text-muted-foreground">

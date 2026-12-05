@@ -4,6 +4,7 @@ import { ListState, RecordSection, SelectField } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useResponsibleCandidates, useSetResponsiblePerson, useWorkOrderResponsiblePerson } from '@/src/hooks/useWorkOrderResponsible';
 import { useRefusalLine } from '@/src/lib/refusals';
+import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 
 /**
  * The work order's responsible person: the site engineer the usage warning goes to (usage-warning spec FR-UW-010..012).
@@ -27,18 +28,21 @@ export const ResponsiblePersonSection: React.FC<{
   const refusal = useRefusalLine();
   if (current.isError || people.isError) return <RecordSection title={t('responsible.title', 'Responsible person')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (current.isError) void current.refetch(); if (people.isError) void people.refetch(); }} /></RecordSection>;
   if (current.data === undefined) return null;
-  const options = people.data ?? [];
-  const name = options.find((o) => o.id === current.data)?.name;
+  // #3404: a person who has left is never offered, but the one this work order already names stays visible, marked inactive.
+  const options = offerablePeople(people.data ?? [], current.data);
+  const inactiveLabel = t('responsible.personInactive', 'Inactive');
+  const labelOf = (o: { id: string; name: string; status: string }) => hasLeft(o) ? `${o.name} · ${inactiveLabel}` : o.name;
+  const currentPerson = options.find((o) => o.id === current.data);
   return (
     <RecordSection title={t('responsible.title', 'Responsible person')} data-testid="wo-responsible-person">
       {canEdit ? (
         <SelectField label={t('responsible.label', 'Site engineer for this work order')} value={current.data ?? ''} disabled={set.isPending}
           onFocus={() => setOpened(true)} onPointerDown={() => setOpened(true)}
           onChange={(v) => set.mutate(v || null)}
-          options={[{ value: '', label: t('responsible.none', 'Not set') }, ...options.map((o) => ({ value: o.id, label: o.name }))]}
+          options={[{ value: '', label: t('responsible.none', 'Not set') }, ...options.map((o) => ({ value: o.id, label: labelOf(o) }))]}
           helper={t('responsible.help', 'Material usage warnings for this work order go to this person. While it is not set they go to the project manager.')} />
       ) : (
-        <p className="text-foreground">{name ?? t('responsible.noneReadOnly', 'Not set. Ask a project manager to name the site engineer.')}</p>
+        <p className="text-foreground">{currentPerson ? labelOf(currentPerson) : t('responsible.noneReadOnly', 'Not set. Ask a project manager to name the site engineer.')}</p>
       )}
       {set.isError && <p role="alert" className="text-destructive">{refusal(set.error)}</p>}
     </RecordSection>
