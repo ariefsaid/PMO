@@ -51,7 +51,6 @@ class WorkerGc {
   private sessionId: string | null = null;
   private nextId = 0;
   private replied = new Map<number, (error: string | null) => void>();
-  private resolved: Promise<void> | null = null;
 
   constructor(private readonly browser: Browser) {}
 
@@ -110,8 +109,12 @@ class WorkerGc {
     }
     const failure = await Promise.race([reply, guard]);
     if (failure === 'timeout') this.errors.push('worker did not acknowledge the collection');
-    else if (failure) this.errors.push(failure);
-    else this.ok += 1;
+    else if (failure) {
+      this.errors.push(failure);
+      // A restarted worker answers on a dead session; re-resolve it for the next collection.
+      this.attachedTo = null;
+      this.sessionId = null;
+    } else this.ok += 1;
   }
 
   async detach(): Promise<void> {
