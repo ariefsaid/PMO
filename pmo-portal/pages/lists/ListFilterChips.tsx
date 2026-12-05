@@ -133,6 +133,10 @@ export const ListFilterChips: React.FC<{
   const { t } = useTranslation();
   const fields = useMemo(() => listFilterFields(defs, t), [defs, t]);
   const derivedQuery = useMemo(() => filterQueryFromValues(defs, values), [defs, values]);
+  // #3381: the block's own Clear all. The builder's built-in Clear-all button renders once two or
+  // more filters hold a value — several chips are exactly when removing them one by one stops
+  // being reasonable — and `clearQuery` arrives here as an empty query, i.e. every value reset.
+  const activeCount = useMemo(() => Object.values(values).filter(Boolean).length, [values]);
   const [localQuery, setLocalQuery] = React.useState<FilterQuery<string> | null>(null);
   // An incomplete rule has no URL value yet. Keep the builder's draft while its values still
   // describe this URL; a Back/shared-link/Clear action that changes the working set wins.
@@ -146,6 +150,7 @@ export const ListFilterChips: React.FC<{
         query={query}
         size="sm"
         labels={builderLabels(t)}
+        showClear={activeCount >= 2}
         onBeforeQueryChange={(next) => {
           // One rule per field: a page's URL working set holds one value per key.
           const ids = next.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''));
