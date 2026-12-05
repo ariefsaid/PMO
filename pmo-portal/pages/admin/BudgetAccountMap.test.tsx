@@ -72,10 +72,21 @@ const FragmentNav: React.FC = () => {
   );
 };
 
+/**
+ * jsdom loads no CSS, so user-event's per-event pointer-events probe (`getComputedStyle` up the
+ * ancestor chain) proves nothing and costs most of a modal test's time here; `delay: null` drops the
+ * timer it inserts between keystrokes to imitate a person typing. Both are the library's own knobs —
+ * every dispatched event, focus move and assertion is unchanged.
+ */
+const setupUser = () => userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+
 const selectCatalogueAccount = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, account: string) => {
   await user.click(within(dialog).getByRole('combobox', { name: /erp account/i }));
   const search = await screen.findByRole('combobox', { name: /^(search|cari) /i });
-  await user.type(search, account);
+  // Search by the account CODE, as an operator reads it off the chart ("5400", "TEST-HOTEL"), not by
+  // retyping the whole label: jsdom pays ~17 ms per keystroke for the dependent render, and the
+  // option the test then picks and saves is still the full account named below.
+  await user.type(search, account.split(' - ')[0]);
   await user.click(await screen.findByRole('option', { name: new RegExp(account, 'i') }));
 };
 
@@ -85,11 +96,62 @@ const openRowOptions = async (user: ReturnType<typeof userEvent.setup>, category
   return row;
 };
 
-const renderPage = (role: Role = 'Admin', initial = '/administration/accounting') => {
+/**
+ * #3380 — why these tests start from a seeded cache, and when they must not.
+ *
+ * The page reads in three steps: ERP bindings → the map rows → the account chart (#2114 gates the
+ * chart on the map, and on the role). In jsdom every landing step commits the whole ~185-node page:
+ * this file measured a mount at 28 ms, the map commit at 46–230 ms and the chart commit at 2–40 ms,
+ * so "Review 1 proposal" appeared 0.2–1.4 s after `render` — straddling RTL's 1 s `findBy` default.
+ * On a loaded box that chain exceeded 1 s in 1–5 tests per run: the reported timeout, still showing
+ * "Loading the account chart". Nothing else is slow (no timer, retry, lazy import or chart library
+ * in the read): 48 tests summed 38.6 s of jsdom render/act work, and 22 s of one-off module graph.
+ *
+ * A test that is ABOUT the read — loading, error, "the chart is not requested", read order — passes
+ * `'live'` and drives the real repository mocks. Every other test starts where the operator arrives:
+ * the page already loaded, in ONE commit, then asserts the same behaviour as before.
+ */
+interface PageSeeds {
+  rows?: unknown[];
+  catalogue?: unknown;
+  bindings?: unknown[];
+}
+
+const ORG_ID = 'org1';
+const MAP_KEY = ['budget-category-account-map'];
+const BINDINGS_KEY = ['account-map-accounting-bindings', ORG_ID];
+const CHART_KEY = ['uxs11', 'account-catalogue', ORG_ID];
+
+const ACTIVE_BINDING = [{ external_tier: 'erpnext', status: 'active' }];
+const DEFAULT_ROWS = [{ id: 'm-labor', category: 'Labor', erpAccount: '5100 - Direct Costs', isPushTarget: true }];
+const DEFAULT_CATALOGUE = {
+  source: 'mirror',
+  accounts: [
+    { account: '5100 - Direct Costs', accountName: 'Labor', accountNumber: '5100', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
+    { account: '5200 - Materials', accountName: 'Materials', accountNumber: '5200', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
+    { account: '5100 - New Account', accountName: 'Labor', accountNumber: '5101', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
+    { account: '5400 - Travel Expenses', accountName: 'Travel expenses', accountNumber: '5400', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
+    { account: '6100 - Office', accountName: 'Office overhead', accountNumber: '6100', parentAccount: 'Operating Expenses', rootType: 'Expense', isGroup: false, disabled: false },
+  ],
+};
+
+const renderPage = (
+  role: Role = 'Admin',
+  initial = '/administration/accounting',
+  seeds: PageSeeds | 'live' = {},
+) => {
   realRole = role;
+  // `staleTime: Infinity` keeps seeded data — and a live read that already resolved — from refetching
+  // on mount. A mutation still invalidates and refetches (the page's own write path is unchanged).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  if (seeds !== 'live') {
+    client.setQueryData(MAP_KEY, seeds.rows ?? DEFAULT_ROWS);
+    client.setQueryData(BINDINGS_KEY, seeds.bindings ?? ACTIVE_BINDING);
+    client.setQueryData(CHART_KEY, seeds.catalogue ?? DEFAULT_CATALOGUE);
+  }
   return render(
     <MemoryRouter initialEntries={[initial]}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <ToastProvider>
           <BudgetAccountMap />
           <FragmentNav />
@@ -100,7 +162,7 @@ const renderPage = (role: Role = 'Admin', initial = '/administration/accounting'
 };
 
 beforeEach(() => {
-  ledgerMock.mockResolvedValue([{ external_tier: 'erpnext', status: 'active' }]);
+  ledgerMock.mockResolvedValue(ACTIVE_BINDING);
   listMock.mockReset();
   catalogueMock.mockReset();
   createMock.mockReset();
@@ -108,17 +170,10 @@ beforeEach(() => {
   deleteMock.mockReset();
   setPushMock.mockReset();
   setPushMock.mockResolvedValue(undefined);
-  listMock.mockResolvedValue([{ id: 'm-labor', category: 'Labor', erpAccount: '5100 - Direct Costs', isPushTarget: true }]);
-  catalogueMock.mockResolvedValue({
-    source: 'mirror',
-    accounts: [
-      { account: '5100 - Direct Costs', accountName: 'Labor', accountNumber: '5100', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
-      { account: '5200 - Materials', accountName: 'Materials', accountNumber: '5200', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
-      { account: '5100 - New Account', accountName: 'Labor', accountNumber: '5101', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
-      { account: '5400 - Travel Expenses', accountName: 'Travel expenses', accountNumber: '5400', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
-      { account: '6100 - Office', accountName: 'Office overhead', accountNumber: '6100', parentAccount: 'Operating Expenses', rootType: 'Expense', isGroup: false, disabled: false },
-    ],
-  });
+  // The live path's repository answers match the seeded fixtures above, so a refetch (a mutation, a
+  // retry) lands on the same page state a seeded test starts from.
+  listMock.mockResolvedValue(DEFAULT_ROWS);
+  catalogueMock.mockResolvedValue(DEFAULT_CATALOGUE);
   createMock.mockResolvedValue({ category: 'Materials', erpAccount: '5200 - Materials' });
   updateMock.mockResolvedValue({ category: 'Labor', erpAccount: '5100 - New Account' });
   deleteMock.mockResolvedValue(undefined);
@@ -130,12 +185,12 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
     listMock.mockResolvedValue(Constants.public.Enums.budget_category.map((category, index) => ({
       id: `m-${index}`, category, erpAccount: '5100 - Direct Costs', isPushTarget: true,
     })));
-    const viewer = renderPage('Engineer');
+    const viewer = renderPage('Engineer', '/administration/accounting', 'live');
     await waitFor(() => expect(listMock).toHaveBeenCalled());
     await screen.findByText('Only an Admin can change this.');
     expect(catalogueMock).not.toHaveBeenCalled();
     viewer.unmount();
-    renderPage('Admin');
+    renderPage('Admin', '/administration/accounting', 'live');
     await waitFor(() => expect(catalogueMock).toHaveBeenCalledTimes(1));
   });
 
@@ -143,7 +198,7 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
     let releaseMap!: (rows: unknown[]) => void;
     listMock.mockReturnValue(new Promise((r) => { releaseMap = r; }));
     catalogueMock.mockReturnValue(new Promise(() => {}));
-    renderPage(role);
+    renderPage(role, '/administration/accounting', 'live');
     await waitFor(() => expect(listMock).toHaveBeenCalled());
     // map still unresolved: the chart read must already be in flight
     await waitFor(() => expect(catalogueMock).toHaveBeenCalledTimes(1));
@@ -159,7 +214,7 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
   });
 
   it('confirms proposed choices once before saving them', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
     const confirm = await screen.findByRole('dialog', { name: 'Confirm proposed posting accounts?' });
@@ -170,17 +225,18 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
   });
 
   it('hides the proposal panel when every budget category already has a posting account', async () => {
-    listMock.mockResolvedValue(Constants.public.Enums.budget_category.map((category, index) => ({
+    const everyCategoryMapped = Constants.public.Enums.budget_category.map((category, index) => ({
       id: `mapped-${index}`, category, erpAccount: `Account ${index}`, isPushTarget: true,
-    })));
-    renderPage();
+    }));
+    listMock.mockResolvedValue(everyCategoryMapped);
+    renderPage('Admin', '/administration/accounting', { rows: everyCategoryMapped });
     expect(await screen.findByText('Budget account map')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Suggested posting accounts' })).not.toBeInTheDocument();
     expect(screen.queryByText(/no clear direct-cost match/i)).not.toBeInTheDocument();
   });
 
   it('shows partial-save feedback when one proposal fails to persist', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     createMock.mockRejectedValue(new Error('save failed'));
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
@@ -191,7 +247,7 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
 
   it('C1: a failed proposal write keeps its confirm dialog open with the error beside Confirm', async () => {
     createMock.mockRejectedValueOnce(new Error('offline'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
     let confirm = await screen.findByRole('dialog', { name: 'Confirm proposed posting accounts?' });
@@ -206,7 +262,7 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
 
   it('C1: a failed proposal save carries its own retry once the confirm dialog is closed', async () => {
     createMock.mockRejectedValueOnce(new Error('offline'));
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
     const confirm = await screen.findByRole('dialog', { name: 'Confirm proposed posting accounts?' });
@@ -231,28 +287,30 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
 
   it('keeps the account chart loading state distinct from a loaded empty proposal set', async () => {
     catalogueMock.mockReturnValue(new Promise(() => {}));
-    renderPage();
+    renderPage('Admin', '/administration/accounting', 'live');
     expect(await screen.findByText('Loading the account chart…')).toBeInTheDocument();
     expect(screen.queryByText(/no clear direct-cost match/i)).not.toBeInTheDocument();
   });
 
   it('clearly labels the live-chart fallback when the mirrored chart is empty', async () => {
-    catalogueMock.mockResolvedValue({ source: 'erp-fallback', accounts: [] });
-    renderPage();
+    const emptyMirror = { source: 'erp-fallback', accounts: [] };
+    catalogueMock.mockResolvedValue(emptyMirror);
+    renderPage('Admin', '/administration/accounting', { catalogue: emptyMirror });
     expect(await screen.findByText(/saved account chart is empty/i)).toBeInTheDocument();
     expect(screen.getByText(/no clear direct-cost match/i)).toBeInTheDocument();
   });
 
   it.each(['Finance', 'Executive'] as const)('a %s viewer keeps both account-chart notes', async (role) => {
-    catalogueMock.mockResolvedValue({ source: 'erp-fallback', accounts: [] });
-    renderPage(role);
+    const emptyMirror = { source: 'erp-fallback', accounts: [] };
+    catalogueMock.mockResolvedValue(emptyMirror);
+    renderPage(role, '/administration/accounting', { catalogue: emptyMirror });
     expect(await screen.findByText(/saved account chart is empty/i)).toBeInTheDocument();
     expect(screen.getByText(/no clear direct-cost match/i)).toBeInTheDocument();
   });
 
   it('an Admin whose chart cannot be read gets the failure from the page status line, not a second copy here', async () => {
     catalogueMock.mockRejectedValue(new Error('no active binding'));
-    renderPage('Admin');
+    renderPage('Admin', '/administration/accounting', 'live');
     await waitFor(() => expect(catalogueMock).toHaveBeenCalled());
     expect(screen.queryByText('The account chart is unavailable.')).not.toBeInTheDocument();
   });
@@ -261,16 +319,17 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
     listMock.mockResolvedValue(Constants.public.Enums.budget_category.map((category, index) => ({
       id: `m-${index}`, category, erpAccount: '5100 - Direct Costs', isPushTarget: true,
     })));
-    renderPage('Engineer');
+    renderPage('Engineer', '/administration/accounting', 'live');
     expect(await screen.findByText('Only an Admin can change this.')).toBeInTheDocument();
     expect(catalogueMock).not.toHaveBeenCalled();
   });
 
   it('leaves categories for operator resolution rather than substituting an overhead account', async () => {
-    catalogueMock.mockResolvedValue({ source: 'mirror', accounts: [
+    const overheadOnly = { source: 'mirror', accounts: [
       { account: '6100 - Office', accountName: 'Office', accountNumber: '6100', parentAccount: 'Operating Expenses', rootType: 'Expense', isGroup: false, disabled: false },
-    ] });
-    renderPage();
+    ] };
+    catalogueMock.mockResolvedValue(overheadOnly);
+    renderPage('Admin', '/administration/accounting', { catalogue: overheadOnly });
     expect(await screen.findByText(/No clear direct-cost match/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /review .*proposals/i })).not.toBeInTheDocument();
   });
@@ -289,20 +348,20 @@ describe('BudgetAccountMap — all categories always present (AC-BUD-010/011/012
 
   it('shows a loading state while the map is fetching', () => {
     listMock.mockReturnValue(new Promise(() => {})); // never resolves
-    renderPage();
+    renderPage('Admin', '/administration/accounting', 'live');
     expect(screen.getByTestId('budget-account-map-loading')).toBeInTheDocument();
   });
 
   it('shows an error state with retry on a failed fetch', async () => {
     listMock.mockRejectedValue(new Error('boom'));
-    renderPage();
+    renderPage('Admin', '/administration/accounting', 'live');
     expect(await screen.findByText(/couldn.t load/i)).toBeInTheDocument();
   });
 });
 
 describe('BudgetAccountMap — Admin-only affordances (FR-BUD-112)', () => {
   it('Admin reaches rare row actions through the account-options disclosure', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage('Admin');
     const labor = await openRowOptions(user, 'Labor');
     expect(within(labor).getByRole('button', { name: 'Edit 5100 - Direct Costs' })).toBeInTheDocument();
@@ -323,7 +382,7 @@ describe('BudgetAccountMap — Admin-only affordances (FR-BUD-112)', () => {
 
 describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   it('AC-CAT-004: maps Special expenses through the existing repository with its canonical value', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     const special = await openRowOptions(user, 'Special expenses');
     await user.click(within(special).getByRole('button', { name: 'Map Special expenses' }));
@@ -340,9 +399,9 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   ] };
 
   it('AC-TVC-002: maps Travel & accommodation to its push account', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     catalogueMock.mockResolvedValue(PROJECT_ACCOUNTS);
-    renderPage();
+    renderPage('Admin', '/administration/accounting', { catalogue: PROJECT_ACCOUNTS });
     const travel = await openRowOptions(user, 'Travel & accommodation');
     await user.click(within(travel).getByRole('button', { name: 'Map Travel & accommodation' }));
     const modal = await screen.findByRole('dialog');
@@ -352,12 +411,13 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   });
 
   it('AC-TVC-002: adds a second, actuals-only account to Travel & accommodation', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     catalogueMock.mockResolvedValue(PROJECT_ACCOUNTS);
-    listMock.mockResolvedValue([
+    const hotelRow = [
       { id: 'm-hotel', category: 'Travel & accommodation', erpAccount: 'TEST-HOTEL - Project hotel', isPushTarget: true },
-    ]);
-    renderPage();
+    ];
+    listMock.mockResolvedValue(hotelRow);
+    renderPage('Admin', '/administration/accounting', { rows: hotelRow, catalogue: PROJECT_ACCOUNTS });
     const travel = await openRowOptions(user, 'Travel & accommodation');
     await user.click(within(travel).getByRole('button', { name: 'Add account to Travel & accommodation' }));
     const modal = await screen.findByRole('dialog', { name: 'Add account to Travel & accommodation' });
@@ -367,9 +427,9 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   });
 
   it('AC-TVC-002: maps Vehicle to the vehicle rental account', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     catalogueMock.mockResolvedValue(PROJECT_ACCOUNTS);
-    renderPage();
+    renderPage('Admin', '/administration/accounting', { catalogue: PROJECT_ACCOUNTS });
     const vehicle = await openRowOptions(user, 'Vehicle');
     await user.click(within(vehicle).getByRole('button', { name: 'Map Vehicle' }));
     const modal = await screen.findByRole('dialog');
@@ -379,7 +439,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   });
 
   it('maps a previously-unmapped category (create)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     const materials = await openRowOptions(user, 'Materials');
     await user.click(within(materials).getByRole('button', { name: /map materials/i }));
@@ -390,7 +450,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   });
 
   it('repoints an already-mapped category (update)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     const labor = await openRowOptions(user, 'Labor');
     await user.click(within(labor).getByRole('button', { name: 'Edit 5100 - Direct Costs' }));
@@ -402,7 +462,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   });
 
   it('⚑ the BIJECTION: mapping an account already used by ANOTHER category is blocked client-side, naming the conflict', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     const materials = await openRowOptions(user, 'Materials');
     await user.click(within(materials).getByRole('button', { name: /map materials/i }));
@@ -415,7 +475,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
   });
 
   it('unmaps a category with a confirm dialog', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     renderPage();
     const labor = await openRowOptions(user, 'Labor');
     await user.click(within(labor).getByRole('button', { name: 'Remove 5100 - Direct Costs' }));
@@ -458,7 +518,7 @@ describe('BudgetAccountMap — I-8: reachable, and it marks what is blocking', (
   });
 
   it('AC-ADMIA-004: a MemoryRouter fragment navigation while the panel is mounted+loaded focuses the map', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const scrollSpy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
     renderPage('Admin', '/administration/accounting'); // no fragment — panel mounts + loads
     await screen.findByText('Labor');
@@ -506,7 +566,7 @@ const MULTI = [
 describe('BudgetAccountMap — several accounts per category (#768)', () => {
   it('AC-BAM-008 lists every account of a category and marks the one budget push account', async () => {
     listMock.mockResolvedValue(MULTI);
-    renderPage('Engineer');
+    renderPage('Engineer', '/administration/accounting', { rows: MULTI });
     const labor = (await screen.findByText('Labor')).closest('tr')!;
     const salary = within(labor).getByText('Salary - PSC').parentElement!;
     expect(within(salary).getByText('Budget push')).toBeInTheDocument();
@@ -519,19 +579,20 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
 
   it('AC-BAM-008 a category with accounts but no push account is marked as blocking every push', async () => {
     listMock.mockResolvedValue(MULTI);
-    renderPage('Admin');
+    renderPage('Admin', '/administration/accounting', { rows: MULTI });
     const materials = (await screen.findByText('Materials')).closest('tr')!;
     expect(within(materials).getByText('No push account')).toBeInTheDocument();
   });
 
   it('AC-BAM-009 an account added to a category that has a push account is added read-only', async () => {
     listMock.mockResolvedValue(MULTI);
-    catalogueMock.mockResolvedValue({ source: 'mirror', accounts: [
+    const withSocialSecurity = { source: 'mirror', accounts: [
       ...MULTI.map((row) => ({ account: row.erpAccount, accountName: row.erpAccount, accountNumber: '5100', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false })),
       { account: 'Social Security - PSC', accountName: 'Social Security', accountNumber: '5103', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
-    ] });
-    const user = userEvent.setup();
-    renderPage('Admin');
+    ] };
+    catalogueMock.mockResolvedValue(withSocialSecurity);
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', { rows: MULTI, catalogue: withSocialSecurity });
     const labor = await openRowOptions(user, 'Labor');
     await user.click(within(labor).getByRole('button', { name: 'Add account to Labor' }));
     const modal = await screen.findByRole('dialog', { name: 'Add account to Labor' });
@@ -542,12 +603,13 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
 
   it('AC-BAM-009 an account added to a category with no push account becomes its push account', async () => {
     listMock.mockResolvedValue(MULTI);
-    catalogueMock.mockResolvedValue({ source: 'mirror', accounts: [
+    const withRawMaterials = { source: 'mirror', accounts: [
       ...MULTI.map((row) => ({ account: row.erpAccount, accountName: row.erpAccount, accountNumber: '5100', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false })),
       { account: 'Raw Materials - PSC', accountName: 'Raw Materials', accountNumber: '5201', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false },
-    ] });
-    const user = userEvent.setup();
-    renderPage('Admin');
+    ] };
+    catalogueMock.mockResolvedValue(withRawMaterials);
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', { rows: MULTI, catalogue: withRawMaterials });
     const materials = await openRowOptions(user, 'Materials');
     await user.click(within(materials).getByRole('button', { name: 'Add account to Materials' }));
     const modal = await screen.findByRole('dialog', { name: 'Add account to Materials' });
@@ -558,11 +620,12 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
 
   it('AC-BAM-009 an account already under another category is not selectable', async () => {
     listMock.mockResolvedValue(MULTI);
-    catalogueMock.mockResolvedValue({ source: 'mirror', accounts: MULTI.map((row) => ({
+    const multiCatalogue = { source: 'mirror', accounts: MULTI.map((row) => ({
       account: row.erpAccount, accountName: row.erpAccount, accountNumber: '5100', parentAccount: 'Cost of Sales', rootType: 'Expense', isGroup: false, disabled: false,
-    })) });
-    const user = userEvent.setup();
-    renderPage('Admin');
+    })) };
+    catalogueMock.mockResolvedValue(multiCatalogue);
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', { rows: MULTI, catalogue: multiCatalogue });
     const materials = await openRowOptions(user, 'Materials');
     await user.click(within(materials).getByRole('button', { name: 'Add account to Materials' }));
     const modal = await screen.findByRole('dialog', { name: 'Add account to Materials' });
@@ -575,8 +638,8 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
 
   it('AC-BAM-010 choosing a new push account confirms first, says it applies from the next push, then moves it', async () => {
     listMock.mockResolvedValue(MULTI);
-    const user = userEvent.setup();
-    renderPage('Admin');
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', { rows: MULTI });
     await user.click(await screen.findByRole('button', { name: 'Use Allowances - PSC for budget push' }));
     const confirm = await screen.findByRole('dialog', { name: 'Push Labor to Allowances - PSC?' });
     expect(within(confirm).getByText(/keeps its current account until it is pushed again/i)).toBeInTheDocument();
@@ -587,7 +650,7 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
 
   it('AC-BAM-011 the push account cannot be removed while its category has other accounts', async () => {
     listMock.mockResolvedValue(MULTI);
-    renderPage('Admin');
+    renderPage('Admin', '/administration/accounting', { rows: MULTI });
     const labor = (await screen.findByText('Labor')).closest('tr')!;
     expect(within(labor).queryByRole('button', { name: 'Remove Salary - PSC' })).not.toBeInTheDocument();
     expect(within(labor).getByText('Make another account the push account to remove this one.')).toBeInTheDocument();
@@ -595,8 +658,8 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
 
   it('AC-BAM-011 removing a read-only account confirms, says its actuals stop counting, and deletes that row only', async () => {
     listMock.mockResolvedValue(MULTI);
-    const user = userEvent.setup();
-    renderPage('Admin');
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', { rows: MULTI });
     await user.click(await screen.findByRole('button', { name: 'Remove Allowances - PSC' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Remove Allowances - PSC?' });
     expect(within(confirm).getByText(/stop counting toward this category/i)).toBeInTheDocument();
@@ -636,7 +699,7 @@ describe('BudgetAccountMap T5 DataTable adoption', () => {
 
 it('AC-NATIVE-EQU-003 native costing needs no accounting catalogue', async () => {
   ledgerMock.mockResolvedValue([]);
-  renderPage('Admin');
+  renderPage('Admin', '/administration/accounting', 'live');
   expect(await screen.findByText(/Equipment hire uses native rates/)).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Suggested posting accounts' })).not.toBeInTheDocument();
   expect(catalogueMock).not.toHaveBeenCalled();
