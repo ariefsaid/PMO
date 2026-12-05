@@ -224,3 +224,28 @@ it('lets an Engineer who holds the people-documents capability open the People r
   expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull();
   roleState.role = 'Admin';
 });
+
+describe('#3392 initial reveal of the active link', () => {
+  const rect = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+  const mountWithLinkAt = (top: number, bottom: number) => {
+    const scroll = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.getAttribute('aria-current') === 'page' ? rect(top, bottom) : rect(0, 100);
+    });
+    renderRail();
+    return scroll;
+  };
+
+  it('does not scroll when the active link is already visible', async () => {
+    const scroll = mountWithLinkAt(10, 40);
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it('scrolls after paint, not during the commit, when the active link is out of view', async () => {
+    const scroll = mountWithLinkAt(500, 530);
+    expect(scroll).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest' }));
+  });
+});
