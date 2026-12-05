@@ -14,7 +14,6 @@ import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { MobileActionBar } from '@/src/components/ui/MobileActionBar';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
-import FinanceRevenueTrend from '@/src/components/finance/FinanceRevenueTrend';
 import { FinanceAttention } from '@/src/components/finance/FinanceAttention';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
@@ -30,6 +29,27 @@ import { groupUnknownOverdueReceivablesByAge } from '@/src/lib/finance/financePo
 import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
 import { SetupWorkflowSetting } from '@/src/components/finance/SetupWorkflowSetting';
+
+/**
+ * #3392: the monthly revenue chart is its own chunk. It pulls the chart library (recharts) into
+ * the page's module graph, and a static import made the primary invoice read wait for that
+ * download before FinanceHub could even mount. Kept local (not a route rule) so the chunk starts
+ * with the page's first render, in parallel with the figures, and never gates them.
+ */
+const FinanceRevenueTrend = React.lazy(() => import('@/src/components/finance/FinanceRevenueTrend'));
+
+/**
+ * Holds the chart card's space until its chunk lands, so the page does not jump (#3392).
+ * No title/text of its own: the skeleton carries the only label (screen readers get "Loading…"),
+ * so the fallback adds no translation surface.
+ */
+const FinanceRevenueTrendFallback: React.FC = () => (
+  <Card data-testid="finance-revenue-trend-loading" aria-busy="true">
+    <div className="px-[var(--panel-inset)] pb-4 pt-[var(--panel-inset)]">
+      <ListState variant="loading" shape="chart" rows={2} minHeight={196} />
+    </div>
+  </Card>
+);
 
 /** `noAccounting` (#2734) comes from the route wrapper, so this page stays free of the ownership reads; absent means today's behaviour. */
 const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false }) => {
@@ -245,7 +265,9 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
                 </nav>
               </CardPad>
             </Card>}
-            <FinanceRevenueTrend today={finance.today} enabled={hasRevenue} />
+            <React.Suspense fallback={<FinanceRevenueTrendFallback />}>
+              <FinanceRevenueTrend today={finance.today} enabled={hasRevenue} />
+            </React.Suspense>
           </div>
         </div>
         {ageings}
