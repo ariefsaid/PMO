@@ -132,7 +132,8 @@
     "endCustomer": {
       "nounPlural": "companies",
       "helper": "Optional. The company the work is finally for; leave empty when it is the client."
-    }
+    },
+    "inactive": "Inactive"
   },
   "health": {
     "atRisk": "{{count}} of {{total}} with budget at risk",

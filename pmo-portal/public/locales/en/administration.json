@@ -757,7 +757,8 @@
         "amountInvalid": "Enter an amount of zero or more."
       },
       "whoNow": "Who can approve now",
-      "helpRule": "With nobody listed, {{roles}} can approve another person's case."
+      "helpRule": "With nobody listed, {{roles}} can approve another person's case.",
+      "inactive": "Inactive"
     },
     "siteCheckpoints": {
       "title": "Day checkpoints",

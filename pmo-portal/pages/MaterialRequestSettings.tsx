@@ -1,6 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, PageHeader, Checkbox, DateField, ListState, RecordSection, RecordStack, SelectField, TextField, useToast } from '@/src/components/ui';
@@ -17,6 +17,7 @@ import { baseLevelOf } from '@/src/auth/builtInRoles';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { useLabels, useRefusalText, useUserNames } from './materialRequests/useMaterialRequestText';
+import { hasLeft } from '@/src/lib/assignablePeople';
 import { UsageThresholdsEditor } from './materialRequests/UsageThresholdsEditor';
 import { UsageInstalledSourceEditor } from './materialRequests/UsageInstalledSourceEditor';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
@@ -245,6 +246,12 @@ const StandInEditor: React.FC = () => {
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const people = (users ?? []).filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name }));
+  // #3404: a stand-in or delegator whom HR marked as left keeps their row, their name marked inactive.
+  const statusById = useMemo(() => new Map((users ?? []).map((u) => [u.id, u.status])), [users]);
+  const displayName = (id: string) => {
+    const shown = name(id);
+    return hasLeft({ status: statusById.get(id) }) ? `${shown} · ${t('settings.inactive', 'Inactive')}` : shown;
+  };
   const may_ = may('manage', 'standIn', { record: { delegator_id: delegator }, currentUserId: currentUser?.id });
   const add = async () => {
     setError(null);
@@ -263,7 +270,7 @@ const StandInEditor: React.FC = () => {
       <ul className="mb-3 space-y-2">
         {live.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2" data-testid="stand-in-row">
-            <span>{t('settings.standInRow', '{{standIn}} for {{delegator}}, {{from}} to {{to}}', { standIn: name(s.standInId), delegator: name(s.delegatorId), from: formatDay(s.startsOn), to: formatDay(s.endsOn) })}</span>
+            <span>{t('settings.standInRow', '{{standIn}} for {{delegator}}, {{from}} to {{to}}', { standIn: displayName(s.standInId), delegator: displayName(s.delegatorId), from: formatDay(s.startsOn), to: formatDay(s.endsOn) })}</span>
             {may('manage', 'standIn', { record: { delegator_id: s.delegatorId }, currentUserId: currentUser?.id }) &&
               <Button variant="ghost" size="sm" onClick={() => void revoke(s.id)}>{t('settings.revoke', 'End')}</Button>}
           </li>

@@ -52,6 +52,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   const remove = useDeleteSection(workOrder.id);
   const loadProfiles = useOrgProfilesLoader();
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [disabledForemen, setDisabledForemen] = useState<Set<string>>(new Set());
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<SectionRollupRow | 'new' | null>(null);
   const [planning, setPlanning] = useState<SectionRollupRow | null>(null);
@@ -81,7 +82,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   useEffect(() => {
     if (!needsNames) return undefined;
     let live = true;
-    void loadProfiles().then((ps) => { if (live) setNames(new Map(ps.map((p) => [p.id, p.full_name]))); }).catch(() => undefined);
+    void loadProfiles().then((ps) => { if (live) { setNames(new Map(ps.map((p) => [p.id, p.full_name]))); setDisabledForemen(new Set(ps.filter((p) => p.status === 'disabled').map((p) => p.id))); } }).catch(() => undefined);
     return () => { live = false; };
   }, [loadProfiles, needsNames]);
   const hasArchived = sections.some((r) => r.archivedAt !== null);
@@ -210,7 +211,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
       )}
       {editing && (
         <SectionFormModal workOrderId={workOrder.id} section={editing === 'new' ? null : editing}
-          nextOrder={sections.reduce((n, r) => Math.max(n, r.sortOrder ?? 0), 0) + 1} foremanNames={names} onClose={() => setEditing(null)} />
+          nextOrder={sections.reduce((n, r) => Math.max(n, r.sortOrder ?? 0), 0) + 1} foremanNames={names} inactiveForemanIds={disabledForemen} onClose={() => setEditing(null)} />
       )}
       {sections.length > 0 && <SectionMaterialCheck workOrderId={workOrder.id} sections={sections.map((x) => ({ id: x.sectionId as string, code: x.code as string }))} />}
       {materialFor && <SectionMaterialModal workOrderId={workOrder.id} section={materialFor} onClose={() => setMaterialFor(null)} />}

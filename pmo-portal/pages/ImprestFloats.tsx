@@ -16,6 +16,7 @@ import { booksState, toCents } from '@/src/lib/imprest/imprestRules';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, parseMoneyInputAtScale } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { offerablePeople } from '@/src/lib/assignablePeople';
 import { ListFilterChips } from './lists/ListFilterChips';
 import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
 
@@ -80,7 +81,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   // Finance members, plus the chosen project's manager (the server's eligibility rule, DD-IMP-7).
   const managerId = (projects ?? []).find((p) => p.id === form.values.projectId)?.project_manager_id ?? null;
   const custodianOptions = useMemo(
-    () => (users ?? []).filter((u) => u.role === 'Finance' || (managerId !== null && u.id === managerId)).map((u) => ({ value: u.id, label: u.full_name })),
+    () => offerablePeople(users ?? []).filter((u) => u.role === 'Finance' || (managerId !== null && u.id === managerId)).map((u) => ({ value: u.id, label: u.full_name })),
     [users, managerId],
   );
   const projectField = form.fieldProps('projectId');
