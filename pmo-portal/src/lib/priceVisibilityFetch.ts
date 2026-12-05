@@ -14,16 +14,19 @@ const plainEnd = new RegExp(`(${tables})$`);
 export function createPriceVisibilityFetch(base: typeof fetch): typeof fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
+    performance.mark('sb:fetch:' + (url.pathname.split('/v1/')[1] ?? url.pathname));
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const rpc = url.pathname.includes('/rest/v1/rpc/');
     const selection = url.searchParams.get('select') ?? '';
     if (!url.pathname.includes('/rest/v1/') || (!rpc && method !== 'GET' && method !== 'HEAD') || !bearing.test(`${url.pathname} ${selection}`)) return base(input, init);
     const pathOpted = maskedPath.test(url.pathname);
     const opted = pathOpted || /_masked/.test(selection);
+    performance.mark('pv:wait:' + url.pathname.split('/v1/')[1]);
     await waitForPriceVisibility(init?.signal ?? (input instanceof Request ? input.signal : undefined));
     url.pathname = url.pathname.replace(masked, '$1');
     if (pathOpted && getPriceVisibility() !== false) url.pathname = url.pathname.replace(plainEnd, '$1_masked');
     if (selection && opted) url.searchParams.set('select', maskSelection(selection.replace(masked, '$1')));
+    performance.mark('pv:go:' + url.pathname.split('/v1/')[1]);
     return base(input instanceof Request ? new Request(url, input) : url, init);
   };
 }

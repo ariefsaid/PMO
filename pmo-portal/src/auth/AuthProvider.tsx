@@ -154,7 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfileError(null);
         setProfileErrorKind(null);
       }
-      if (active) setLoading(false);
+      if (active) { performance.mark('auth:loaded'); setLoading(false); }
     };
     // AUDIT-M11 (2026-07-04 audit): a rejected getSession() must not strand the app on the
     // loading screen forever — treat it as signed-out and let the login flow take over.

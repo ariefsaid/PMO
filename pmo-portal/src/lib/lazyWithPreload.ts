@@ -44,7 +44,9 @@ export function lazyWithPreload<T extends React.ComponentType<any>>(
       // the next preload() or first render retries the import instead of
       // inheriting a flaky-connection failure forever. Nothing else can have
       // replaced the memo in between — it is only ever set here or nulled here.
-      importPromise = factory().catch((error: unknown) => {
+      const tag = String(factory).match(/pages\/[\w/-]+|components\/[\w/-]+/)?.[0] ?? 'lazy';
+      performance.mark('lazy:start:' + tag);
+      importPromise = factory().then((m) => { performance.mark('lazy:done:' + tag); return m; }).catch((error: unknown) => {
         importPromise = null;
         throw error;
       });

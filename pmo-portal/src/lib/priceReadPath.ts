@@ -17,6 +17,7 @@ export type MaskableTable = typeof MASKABLE_TABLES[number];
 export function setHidePricesActive(active: boolean | null): void {
   if (hidePricesActive === active) return;
   hidePricesActive = active;
+  performance.mark('pv:active:' + String(active));
   if (active === null) callerResolved = false;
   listeners.forEach((l) => l());
 }
@@ -25,6 +26,7 @@ export function setPricesHidden(hidden: boolean, resolved = true): void {
   if (pricesHidden === hidden && callerResolved === resolved) return;
   pricesHidden = hidden;
   callerResolved = resolved;
+  performance.mark('pv:caller:' + String(resolved));
   listeners.forEach((l) => l());
 }
 export const isPriceVisibilityResolved = (): boolean => hidePricesActive !== null && callerResolved;

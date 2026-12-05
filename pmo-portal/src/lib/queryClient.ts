@@ -17,6 +17,10 @@ export const queryClient = new QueryClient({
   },
 });
 
+queryClient.getQueryCache().subscribe((event) => {
+  if (event.type === 'updated' && event.action.type === 'fetch') performance.mark('q:fetch:' + JSON.stringify(event.query.queryKey).slice(0, 90));
+  if (event.type === 'added') performance.mark('q:add:' + JSON.stringify(event.query.queryKey).slice(0, 90));
+});
 // A write may change an organisation setting: the shared organisation read is dropped so the next reader asks again.
 queryClient.getMutationCache().subscribe((event) => {
   if (event.type === 'updated' && ['pending', 'success', 'error'].includes(event.action.type)) invalidateOrgReads();

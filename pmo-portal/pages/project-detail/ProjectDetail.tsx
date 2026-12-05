@@ -125,6 +125,8 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
 const ProjectDetail: React.FC = () => {
+  performance.mark('page:render:ProjectDetail');
+  React.useEffect(() => { performance.mark('page:commit:ProjectDetail'); }, []);
   const may = usePermission();
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();

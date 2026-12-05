@@ -53,6 +53,8 @@ const FinanceRevenueTrendFallback: React.FC = () => (
 
 /** `noAccounting` (#2734) comes from the route wrapper, so this page stays free of the ownership reads; absent means today's behaviour. */
 const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false }) => {
+  performance.mark('page:render:FinanceHub');
+  React.useEffect(() => { performance.mark('page:commit:FinanceHub'); }, []);
   const { t } = useTranslation();
   const may = usePermission();
   const navigate = useNavigate();

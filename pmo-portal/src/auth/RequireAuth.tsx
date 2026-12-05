@@ -132,13 +132,14 @@ export const RequireAuth: React.FC = () => {
     }
   };
 
-  if (loading) return <AuthLoading />;
+  if (loading) { performance.mark('gate:loading'); return <AuthLoading />; }
   // AC-CLI-012: carry the page being visited so sign-in can return to it (router state, not URL).
   if (!session) return <Navigate to="/login" replace state={returnToState(location)} />;
   if (profileErrorKind === 'not_provisioned') return <NotProvisionedPage />;
   if (profileError) return <ProfileErrorPage onRetry={() => { void retryProfile(); }} retrying={retrying} />;
 
   // The organisation's timezone decides every default day: wait for it rather than mount forms on the UTC day (#2914).
-  if (!orgDefaultsReady) return <AuthLoading />;
+  if (!orgDefaultsReady) { performance.mark('gate:wait-org'); return <AuthLoading />; }
+  performance.mark('gate:exit');
   return <Outlet />;
 };

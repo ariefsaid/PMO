@@ -93,6 +93,8 @@ const resolveArea = (raw: string | undefined): Area | null => {
  * looks identical: not found). Its write surfaces are the sections block (#2576) and the close-out checklist (#2593), gated by `can()`.
  */
 const WorkOrderDetail: React.FC = () => {
+  performance.mark('page:render:WorkOrderDetail');
+  React.useEffect(() => { performance.mark('page:commit:WorkOrderDetail'); }, []);
   const { t } = useTranslation(['workOrders', 'waitingList']);
   const { id, area: areaParam } = useParams<{ id: string; area?: string }>();
   const navigate = useNavigate();
