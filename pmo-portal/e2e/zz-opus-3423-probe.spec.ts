@@ -32,6 +32,8 @@ let server: http.Server;
 let origin = '';
 let current: Release;
 const delayC = Number(process.env.OPUS_DELAY_C ?? 0);
+const delayOne = Number(process.env.OPUS_DELAY_ONE ?? 0);
+let delayedOnce = false;
 const hits: { t: number; path: string; rel: string; delay: number }[] = [];
 
 /** The host: files from the published release, response headers as public/_headers, unknown paths fall to index.html. */
@@ -47,10 +49,12 @@ function startHost(): Promise<void> {
     const cache = /^\/(assets|catalogues)\//.test(served) ? 'public, max-age=31536000, immutable'
       : served === '/sw.js' ? 'no-cache, no-store, must-revalidate'
       : served === '/version.json' ? 'no-store' : 'no-cache';
-    const delay = current === releases.C && delayC && /^\/assets\//.test(served) ? delayC : 0;
+    let delay = current === releases.C && delayC && /^\/assets\//.test(served) ? delayC : 0;
+    if (current === releases.C && delayOne && !delayedOnce && /^\/assets\//.test(served)) { delayedOnce = true; delay = delayOne; }
     hits.push({ t: Date.now(), path: served, rel: current.sha, delay });
     setTimeout(() => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache });
+    if (!fs.existsSync(file)) { res.writeHead(410).end(); return; }
     fs.createReadStream(file).pipe(res);
     }, delay);
   });
@@ -147,12 +151,12 @@ for (let i = 0; i < Number(process.env.OPUS_REPEAT ?? 1); i++) test(`opus 3423 p
     await openAOnDevice(page, pm);
     await context.addInitScript(PROBE);
     current = releases.C;
-    const t0 = Date.now(); hits.length = 0;
+    const t0 = Date.now(); hits.length = 0; delayedOnce = false;
     await page.reload();
     let ok = true;
     try { await expect(running(page)).toContainText('ccccccc', { timeout: 40_000 }); } catch { ok = false; }
     const probe = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('__probe')).sort().map((k) => localStorage.getItem(k)));
-    console.log('OPUS3423 ' + JSON.stringify({ i, ok, delayC, version: await running(page).textContent(), probe, hits: hits.map((h) => [h.t - t0, h.path.slice(0, 40), h.rel, h.delay]).filter((h) => !String(h[1]).startsWith('/assets') || h[3]) .slice(0, 30), assetHits: hits.filter((h) => h.path.startsWith('/assets')).map((h) => h.t - t0).reduce((a, b) => [Math.min(a[0], b), Math.max(a[1], b), a[2] + 1], [1e9, 0, 0]) }));
+    console.log('OPUS3423 ' + JSON.stringify({ i, ok, delayC, delayOne, notice: await page.getByTestId('app-update-notice').textContent().catch(() => null), version: await running(page).textContent(), probe, hits: hits.map((h) => [h.t - t0, h.path.slice(0, 40), h.rel, h.delay]).filter((h) => !String(h[1]).startsWith('/locales') && (!String(h[1]).startsWith('/assets') || h[3])).slice(0, 30), assetHits: hits.filter((h) => h.path.startsWith('/assets')).map((h) => h.t - t0).reduce((a, b) => [Math.min(a[0], b), Math.max(a[1], b), a[2] + 1], [1e9, 0, 0]) }));
     expect(ok, 'moved to C').toBe(true);
   } finally { await context.close(); await pm.cleanup(); }
 });
