@@ -412,13 +412,16 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         ? focused
         : region.querySelector<HTMLElement>('a[aria-current="page"]');
       if (!active) return;
-      // #3392: a link already inside the rail needs no scroll; the call forced a layout during commit.
-      const box = region.getBoundingClientRect();
+      // #3392: a link already inside the rail needs no scroll. An element with no layout box
+      // (unmounted/display: none, or a test DOM without layout) has no geometry to compare, so
+      // fall through to the reveal rather than treating the empty rect as "already visible".
       const link = active.getBoundingClientRect();
-      if (link.top >= box.top && link.bottom <= box.bottom) return;
+      const box = region.getBoundingClientRect();
+      if ((link.width > 0 || link.height > 0) && link.top >= box.top && link.bottom <= box.bottom) return;
       active.scrollIntoView?.({ block: 'nearest' });
     };
-    // After paint, so it never sits between navigation and the page's first reads.
+    // After paint, so the scroll (which forces layout) never sits between navigation and the
+    // page's first reads.
     const frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
   }, [location.pathname, location.search, role, userViews?.length, safetyEnabled, leaveEnabled, clearanceEnabled, railFeatureShape, collapsedGroups, railActiveOverride, mayOrderPurchases, canViewStatements, hasEligibleTimesheets, functionKey]);

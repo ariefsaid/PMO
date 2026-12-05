@@ -57,7 +57,8 @@ describe('walk fix — menu entries and daily order', () => {
       page.rerender(tree());
       const destination = screen.getByRole('link', { name: 'My Tasks' });
       expect(destination).toHaveAttribute('aria-current', 'page');
-      expect(revealed).toContain(destination);
+      // The reveal runs after paint (#3392); it must still bring the destination into view.
+      await waitFor(() => expect(revealed).toContain(destination));
       const initialReveals = revealed.filter((item) => item === destination).length;
       state.safety = true;
       page.rerender(tree());
@@ -195,7 +196,7 @@ it('speed: navigation retains the intersection observer and reveals the active l
     await act(() => go('/work-orders'));
     expect(region.scrollTop).toBe(120);
     expect(construct).toHaveBeenCalledTimes(initial);
-    expect(reveal).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
     page.unmount();
   } finally {
     HTMLElement.prototype.scrollIntoView = previous;
@@ -230,7 +231,7 @@ it('signing in attaches pointer clipping while keeping offscreen rail links keyb
   } finally { vi.unstubAllGlobals(); }
 });
 
-it('the active sales item is brought into view when its project stage arrives', () => {
+it('the active sales item is brought into view when its project stage arrives', async () => {
   state.key = 'project_manager';
   const previous = HTMLElement.prototype.scrollIntoView;
   const reveal = vi.fn();
@@ -242,14 +243,14 @@ it('the active sales item is brought into view when its project stage arrives', 
     page.rerender(tree('salesPipeline'));
     const active = document.querySelector('a[href="/sales"][aria-current="page"]');
     expect(active).not.toBeNull();
-    expect(reveal).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
     expect(reveal.mock.instances[0]).toBe(active);
     page.rerender(tree('salesPipeline'));
     expect(reveal).toHaveBeenCalledTimes(1);
   } finally { HTMLElement.prototype.scrollIntoView = previous; }
 });
 
-it('an approvals switch arriving late keeps the current item in view', () => {
+it('an approvals switch arriving late keeps the current item in view', async () => {
   state.key = 'engineer';
   state.role = 'Engineer';
   standing.offered = false;
@@ -262,7 +263,7 @@ it('an approvals switch arriving late keeps the current item in view', () => {
     reveal.mockClear();
     standing.offered = true;
     page.rerender(tree());
-    expect(reveal).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
     expect(reveal.mock.instances[0]).toBe(screen.getByRole('link', { name: 'My Tasks' }));
     page.rerender(tree());
     expect(reveal).toHaveBeenCalledTimes(1);

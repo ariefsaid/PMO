@@ -3,7 +3,7 @@
  * pointer, remembers its state on this device, and the active group stays open on route changes.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -90,7 +90,7 @@ describe('Rail navigation groups', () => {
     }
   });
 
-  it('opens the current group and scrolls its active item into view', () => {
+  it('opens the current group and scrolls its active item into view', async () => {
     const scrollIntoView = vi.fn();
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
@@ -99,7 +99,8 @@ describe('Rail navigation groups', () => {
       expect(screen.getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-disabled', 'true');
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      // The reveal runs after paint (#3392), so the link is still brought into view — just later.
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
       else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
