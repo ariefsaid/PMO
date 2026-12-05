@@ -21,7 +21,12 @@ function gateLanguages(): string[] {
 function isSettled(namespace: string): boolean {
   const languages = gateLanguages();
   if (languages.length === 0) return true;
-  const state = (i18next.services.backendConnector.state ?? {}) as Record<string, number | undefined>;
+  const connector = i18next.services.backendConnector;
+  // No catalogue backend on the instance: no read can ever land, so waiting is a hang, not a gate.
+  // i18next's own `hasLoadedNamespace` says the same (no backend ⇒ ready) and the page renders its
+  // English source strings. Unit instances and a backend that failed to register both land here.
+  if (!connector?.backend) return true;
+  const state = (connector.state ?? {}) as Record<string, number | undefined>;
   return languages.every((language) => {
     if (i18next.hasResourceBundle(language, namespace)) return true;
     const load = state[`${language}|${namespace}`];
