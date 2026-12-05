@@ -26,7 +26,7 @@ if (e2eServer !== 'dev' && e2eServer !== 'build') {
 // Defaults (3000/3100) keep CI unchanged. scripts/e2e-local.sh picks free ports and exports these.
 const appPort = portFromEnv('E2E_PORT', 3000);
 const consentPort = portFromEnv('E2E_CONSENT_PORT', 3100);
-const appUrl = `http://localhost:${appPort}`;
+const appUrl = `${process.env.PROBE_H2_KEY ? 'https' : 'http'}://localhost:${appPort}`;
 const consentUrl = `http://localhost:${consentPort}`;
 
 // Acceptance (BDD) layer. Each spec maps 1:1 to an AC-### from docs/specs/*.spec.md.
@@ -53,7 +53,7 @@ export default defineConfig({
   //      interrupted `admin-invite-user` mid-invite and surfaced a 502. Moving the artifacts out of
   //      the watched tree stops the restart churn and stabilizes AC-INV-001 (and every other spec).
   outputDir: path.join(os.tmpdir(), 'pmo-portal-test-results'),
-  use: { ...(process.env.PROBE_SW_BLOCK ? { serviceWorkers: "block" as const } : {}),
+  use: { ...(process.env.PROBE_SW_BLOCK ? { serviceWorkers: "block" as const } : {}), ...(process.env.PROBE_H2_KEY ? { ignoreHTTPSErrors: true, launchOptions: { args: ["--ignore-certificate-errors"] } } : {}),
     baseURL: appUrl,
     // With retries 0, 'on-first-retry' would never record; keep the trace of every failure.
     trace: 'retain-on-failure',
@@ -123,6 +123,7 @@ export default defineConfig({
         ? `bash ../scripts/e2e-build-cache.sh dist && npx vite preview --port ${appPort} --strictPort`
         : `npm run dev -- --port ${appPort} --strictPort`,
       url: appUrl,
+      ignoreHTTPSErrors: true,
       // The authoritative CI/local-promotion lane must serve this checkout, never
       // silently attach to port 3000 from another worktree.
       reuseExistingServer: false,

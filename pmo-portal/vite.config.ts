@@ -165,6 +165,7 @@ export default defineConfig({
       ? {}
       : { 'import.meta.env.VITE_CATALOGUE_BASE': JSON.stringify(catalogueBase(path.resolve(__dirname, 'public/locales'))) }),
   },
+  ...(process.env.PROBE_H2_KEY ? { preview: { https: { key: readFileSync(process.env.PROBE_H2_KEY), cert: readFileSync(process.env.PROBE_H2_CERT as string) } } } : {}),
   server: {
     port: 3000,
     host: '0.0.0.0',
