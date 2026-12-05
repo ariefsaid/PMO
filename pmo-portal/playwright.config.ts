@@ -53,7 +53,7 @@ export default defineConfig({
   //      interrupted `admin-invite-user` mid-invite and surfaced a 502. Moving the artifacts out of
   //      the watched tree stops the restart churn and stabilizes AC-INV-001 (and every other spec).
   outputDir: path.join(os.tmpdir(), 'pmo-portal-test-results'),
-  use: {
+  use: { ...(process.env.PROBE_SW_BLOCK ? { serviceWorkers: "block" as const } : {}),
     baseURL: appUrl,
     // With retries 0, 'on-first-retry' would never record; keep the trace of every failure.
     trace: 'retain-on-failure',
