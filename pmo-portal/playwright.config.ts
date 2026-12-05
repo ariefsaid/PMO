@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { portFromEnv } from './e2e/support/ports.mjs';
 
 // E2E_CONSENT_LANE=0 drops the `consent` project AND its analytics-enabled :3100 dev server — for
@@ -20,14 +22,39 @@ const e2eServer = process.env.E2E_SERVER ?? (process.env.CI ? 'build' : 'dev');
 if (e2eServer !== 'dev' && e2eServer !== 'build') {
   throw new Error(`E2E_SERVER must be 'dev' or 'build', got '${e2eServer}'`);
 }
+// Export the RESOLVED mode (the default depends on CI) so a spec can gate on which server it is
+// testing — e.g. the #3415 HTTP/2 guard, which only applies to the production-parity build server.
+// This is the config's own choice, never a re-reading of process.env.CI in a test.
+process.env.E2E_SERVER = e2eServer;
 
 // #1862: the app and consent-lane ports are overridable so a run can pick a free port instead of
 // failing before Playwright starts when another worktree's dev server already holds :3000.
 // Defaults (3000/3100) keep CI unchanged. scripts/e2e-local.sh picks free ports and exports these.
 const appPort = portFromEnv('E2E_PORT', 3000);
 const consentPort = portFromEnv('E2E_CONSENT_PORT', 3100);
-const appUrl = `http://localhost:${appPort}`;
-const consentUrl = `http://localhost:${consentPort}`;
+
+// #3415: serve the built app over HTTP/2, as production does. Over plain http the preview server
+// speaks HTTP/1.1, so Chrome keeps at most 6 requests in flight to it; a cold open of a heavy
+// screen pulls ~230 files and its own locale files wait in that queue for 3.6-4.4 s, which made
+// the procurement journeys read late under their 5 s check. https turns on Vite's HTTP/2 server
+// (HTTP/1.1 fallback, vite.config.ts `preview.https`), so the harness matches Cloudflare.
+// Only build mode: the dev server (local default) stays http and keeps its fast iteration.
+const e2eHttps = e2eServer === 'build';
+const appProtocol = e2eHttps ? 'https' : 'http';
+if (e2eHttps && process.env.E2E_NO_WEBSERVER !== '1') {
+  // Generated per run and never committed (scripts/lib/e2e-tls-cert.sh, outside the tree); the
+  // two webServers below inherit these through process.env and pass them to vite preview.
+  const [tlsKey, tlsCert] = execFileSync('bash', [fileURLToPath(new URL('../scripts/lib/e2e-tls-cert.sh', import.meta.url))], {
+    encoding: 'utf8',
+  })
+    .trim()
+    .split('\n');
+  process.env.E2E_TLS_KEY = tlsKey;
+  process.env.E2E_TLS_CERT = tlsCert;
+}
+
+const appUrl = `${appProtocol}://localhost:${appPort}`;
+const consentUrl = `${appProtocol}://localhost:${consentPort}`;
 
 // Acceptance (BDD) layer. Each spec maps 1:1 to an AC-### from docs/specs/*.spec.md.
 export default defineConfig({
@@ -55,6 +82,12 @@ export default defineConfig({
   outputDir: path.join(os.tmpdir(), 'pmo-portal-test-results'),
   use: {
     baseURL: appUrl,
+    // #3415: the build servers present the per-run self-signed certificate from
+    // scripts/lib/e2e-tls-cert.sh. The launch flag is what lets Chromium register/run the service
+    // worker on that origin too (ignoreHTTPSErrors alone covers the page navigation).
+    ...(e2eHttps
+      ? { ignoreHTTPSErrors: true, launchOptions: { args: ['--ignore-certificate-errors'] } }
+      : {}),
     // With retries 0, 'on-first-retry' would never record; keep the trace of every failure.
     trace: 'retain-on-failure',
     // Retained only on failure so local/CI runs stay light; these are the CI diagnostics that let
@@ -123,6 +156,8 @@ export default defineConfig({
         ? `bash ../scripts/e2e-build-cache.sh dist && npx vite preview --port ${appPort} --strictPort`
         : `npm run dev -- --port ${appPort} --strictPort`,
       url: appUrl,
+      // #3415: readiness polling of an https (self-signed) app URL.
+      ...(e2eHttps ? { ignoreHTTPSErrors: true } : {}),
       // The authoritative CI/local-promotion lane must serve this checkout, never
       // silently attach to port 3000 from another worktree.
       reuseExistingServer: false,
@@ -138,6 +173,7 @@ export default defineConfig({
         ? `bash ../scripts/e2e-build-cache.sh dist-consent && npx vite preview --outDir dist-consent --port ${consentPort} --strictPort`
         : `npm run dev -- --port ${consentPort} --strictPort`,
       url: consentUrl,
+      ...(e2eHttps ? { ignoreHTTPSErrors: true } : {}),
       reuseExistingServer: false,
       timeout: 120_000,
       env: {

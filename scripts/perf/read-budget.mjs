@@ -8,9 +8,11 @@ import { compareBudget, budgetWarnings, lowerBudget, measureReads, measurePairs,
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
 const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
-const base = process.env.PERF_URL ?? 'http://127.0.0.1:4173';
+const base = process.env.PERF_URL ?? 'https://127.0.0.1:4173';
 const apiOrigin = process.env.PERF_API_URL ?? 'http://127.0.0.1:54321';
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(base)) throw new Error('local preview only');
+// https because the read budget measures the app as production serves it (HTTP/2, #3415); the
+// self-signed certificate is accepted below via --ignore-certificate-errors.
+if (!/^https?:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(base)) throw new Error('local preview only');
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(apiOrigin)) throw new Error('local Supabase API only');
 if (!process.env.PMO_DB_LOCK_HELD) throw new Error('Run under scripts/with-db-lock.sh');
 process.env.PERF_OUTPUT ??= '/tmp/pmo-read-budget';
@@ -20,7 +22,7 @@ const routes = buildRoutes(resolveIds());
 writeFileSync(`${process.env.PERF_OUTPUT}/routes.json`, JSON.stringify(routes));
 if (process.argv.includes('--prepare')) process.exit(0);
 const { chromium } = createRequire(`${root}pmo-portal/package.json`)('@playwright/test');
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--ignore-certificate-errors'] });
 export const accounts = { admin: 'admin@acme.test', executive: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test', engineer: 'engineer@acme.test', field: 'lf-field_user-1@perf.test' };
 try {
   const sessions = {};

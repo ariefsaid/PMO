@@ -30,6 +30,9 @@ coverage
 playwright-report
 test-results
 pmo-portal/e2e/.auth/
+# Throwaway self-signed certificate for the e2e app servers (#3415). scripts/lib/e2e-tls-cert.sh
+# writes under TMPDIR by default; this covers a caller that points E2E_TLS_DIR inside the tree.
+.e2e-tls/
 # Signed-in measuring artifacts for taste/stageshow: the storageState JSON is a LIVE session, and the
 # captures and reports beside it are scratch. Written by
 # .claude/skill-overrides/restructure/scripts/signed-in-state.mjs — never committed.
