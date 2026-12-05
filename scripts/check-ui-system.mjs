@@ -10,12 +10,22 @@
  *   raw-control  a native <input>, <select> or <textarea> outside an approved control exception
  *   avatar      a hand-built initials circle (rounded-full + place-items-center + bg-secondary) or the
  *               retired per-person --avatar-N hues: use <Avatar> from src/components/ui/Avatar
+ *   raw-table   a hand-written <table> in app source (pages/src/components; src/components/ui/,
+ *               src/components/print/ and the vendored dirs are exempt)
+ *   page-spacing a Tailwind padding/margin/gap/space utility inside a string or template literal in
+ *               a pmo-portal/pages component (any negative, [arbitrary] or prefixed form counts)
  * Existing exceptions live in ALLOW (path -> rule, reason) or STRUCTURAL_ALLOW (path, rule, exact
  * count, reason); stale or over-count entries fail so an exception cannot silently spread.
+ * raw-table and page-spacing are a RATCHET: scripts/ui-handwritten-baseline.json holds today's
+ * per-file counts and may only shrink — a file not in the baseline must be at zero, a count above
+ * the baseline fails, a count below it fails as stale, --update-handwritten-baseline rewrites the
+ * file but never raises a count and never adds a key, and against origin/dev no key may be added
+ * and no count may rise (skipped quietly when the ref or the file is absent there).
  *
- * Run: node scripts/check-ui-system.mjs [--self-test]
+ * Run: node scripts/check-ui-system.mjs [--self-test] [--update-handwritten-baseline]
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join, relative } from 'node:path';
 import { createRequire } from 'node:module';
@@ -93,6 +103,13 @@ const STRUCTURAL_ALLOW = [
   { path: 'pmo-portal/components/project-status/ProjectTransitionConfirm.tsx', rule: 'raw-control', count: 1, reason: 'Existing transition form control is outside A1 ownership and is retained as shipped.' },
   { path: 'pmo-portal/components/project-status/WinDetailsFields.tsx', rule: 'raw-control', count: 1, reason: 'Existing win detail controls are outside A1 ownership and are retained as shipped.' },
 ];
+
+// -- handwritten ratchet (raw-table / page-spacing): per-file counts may only go down ---------------
+const BASELINE_FILE = 'scripts/ui-handwritten-baseline.json';
+const RATCHET_RULES = ['raw-table', 'page-spacing'];
+const RAW_TABLE_EXCLUDE = /^pmo-portal\/src\/components\/(?:ui|print)\//; // the shared grid and print-only markup own their tables
+const PAGES_SCOPE = /^pmo-portal\/pages\//; // page-spacing is a page-file rule
+const SPACING_PROPS = 'p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y';
 
 const RULES = {
   button: (line) =>
@@ -191,6 +208,35 @@ export function scan(path, text) {
       hits.push({ path, line: opening.line, rule: 'raw-control' });
     }
   }
+  if (/\.tsx$/.test(path) && !SKIP.test(path)) {
+    if (!RAW_TABLE_EXCLUDE.test(path)) {
+      for (const opening of findOpeningTags(text, 'table')) hits.push({ path, line: opening.line, rule: 'raw-table' });
+    }
+    if (PAGES_SCOPE.test(path)) {
+      const literals = [];
+      const collect = (node) => {
+        if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || [ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail].includes(node.kind)) literals.push(node);
+        ts.forEachChild(node, collect);
+      };
+      const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      collect(source);
+      // One occurrence per utility token; variant prefixes (md:, hover:) and `!` just precede it, so
+      // they change nothing. The raw slice keeps delimiters, so a dynamic `p-${n}` tail counts too.
+      const spacing = new RegExp(`(?<![\\w-])-?(?:${SPACING_PROPS})-\\S+`, 'g');
+      for (const node of literals) {
+        const start = node.getStart(source);
+        const raw = text.slice(start, node.getEnd());
+        const base = source.getLineAndCharacterOfPosition(start).line + 1;
+        let newlines = 0;
+        let prev = 0;
+        for (const match of raw.matchAll(spacing)) {
+          for (let i = prev; i < match.index; i += 1) if (raw[i] === '\n') newlines += 1;
+          prev = match.index;
+          hits.push({ path, line: base + newlines, rule: 'page-spacing' });
+        }
+      }
+    }
+  }
   return hits;
 }
 
@@ -210,6 +256,7 @@ export function evaluate(hits) {
   const structuralAllow = new Map(STRUCTURAL_ALLOW.map((entry) => [`${entry.path}#${entry.rule}`, entry]));
 
   for (const h of hits) {
+    if (RATCHET_RULES.includes(h.rule)) continue; // ratchet rules are checked against the baseline, not the allowlists
     if (h.rule === 'button-default' || h.rule === 'raw-control') {
       const key = `${h.path}#${h.rule}`;
       const group = structuralHits.get(key) ?? [];
@@ -245,6 +292,78 @@ export function evaluate(hits) {
   return failures;
 }
 
+/** Per-file occurrence counts for the ratchet rules: { path -> { rule -> n } }. */
+export function handwrittenCounts(hits) {
+  const counts = {};
+  for (const h of hits) {
+    if (!RATCHET_RULES.includes(h.rule)) continue;
+    const rules = (counts[h.path] ??= {});
+    rules[h.rule] = (rules[h.rule] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Ratchet enforcement: zero off-baseline, never above the baseline, stale below it. */
+export function evaluateHandwritten(hits, baseline) {
+  const counts = handwrittenCounts(hits);
+  const failures = [];
+  for (const path of new Set([...Object.keys(baseline), ...Object.keys(counts)])) {
+    for (const rule of RATCHET_RULES) {
+      const actual = counts[path]?.[rule] ?? 0;
+      const allowed = Number(baseline[path]?.[rule] ?? 0);
+      if (!baseline[path]) {
+        if (actual > 0) failures.push(`${path}: ${rule} ${actual} occurrence(s), but the file is not in ${BASELINE_FILE} and must be at zero — use the shared grid (src/components/ui/DataTable) for tables, or put spacing in a shared layout component under src/components/ui/, not in the page.`);
+      } else if (actual > allowed) {
+        const remedy = rule === 'raw-table' ? 'use the shared grid (src/components/ui/DataTable) instead of a hand-written table' : 'put spacing in a shared layout component under src/components/ui/, not in the page';
+        failures.push(`${path}: ${rule} ${actual} vs baseline ${allowed} — lower it: ${remedy}.`);
+      } else if (actual < allowed) {
+        failures.push(`${path}: ${rule} ${actual} vs baseline ${allowed} — the baseline is stale (counts may only shrink); run node scripts/check-ui-system.mjs --update-handwritten-baseline.`);
+      }
+    }
+  }
+  return failures;
+}
+
+/** The next baseline: today's counts, but never above the existing ones and never a new key. */
+export function updateBaseline(existing, counts) {
+  if (existing === null) return JSON.parse(JSON.stringify(counts)); // first introduction: bootstrap with today's counts
+  const next = {};
+  for (const [path, rules] of Object.entries(existing)) {
+    const merged = {};
+    for (const rule of RATCHET_RULES) {
+      const kept = Math.min(Number(rules[rule] ?? 0), counts[path]?.[rule] ?? 0);
+      if (kept > 0) merged[rule] = kept;
+    }
+    if (Object.keys(merged).length) next[path] = merged;
+  }
+  return next;
+}
+
+/** Errors when the head baseline adds a key or raises a count against the base (origin/dev) one. */
+export function compareHandwritten(base, head) {
+  const errors = [];
+  for (const [path, rules] of Object.entries(head)) {
+    const baseRules = base?.[path];
+    if (!baseRules) {
+      errors.push(`${path}: added to ${BASELINE_FILE} (not on the base)`);
+      continue;
+    }
+    for (const rule of RATCHET_RULES) {
+      const headCount = Number(rules[rule] ?? 0);
+      const baseCount = Number(baseRules[rule] ?? 0);
+      if (headCount > baseCount) errors.push(`${path}: ${rule} count risen ${baseCount} -> ${headCount}`);
+    }
+  }
+  return errors;
+}
+
+/** One summary line: the two app-wide totals. */
+function summaryLine(counts) {
+  const total = (rule) => Object.values(counts).reduce((sum, rules) => sum + (rules[rule] ?? 0), 0);
+  const files = (rule) => Object.values(counts).filter((rules) => (rules[rule] ?? 0) > 0).length;
+  return `handwritten ratchet totals: raw-table ${total('raw-table')} in ${files('raw-table')} file(s), page-spacing ${total('page-spacing')} in ${files('page-spacing')} file(s)`;
+}
+
 function selfTest() {
   const bad = {
     uppercase: '<p className="text-[11px] uppercase tracking-wide">Status</p>',
@@ -276,13 +395,80 @@ function selfTest() {
   }
   for (const line of good) if (scan('x.tsx', line).length) throw new Error(`self-test: false positive on ${line}`);
   if (!evaluate([]).some((f) => f.includes('stale'))) throw new Error('self-test: stale entry not caught');
+
+  // -- handwritten ratchet: raw-table / page-spacing -------------------------------------------
+  const pagesPath = 'pmo-portal/pages/Demo.tsx';
+  for (const [name, p, src] of [
+    ['raw-table in a page', pagesPath, '<table className="w-full"><tbody /></table>'],
+    ['raw-table in src outside ui/print', 'pmo-portal/src/components/finance/X.tsx', '<table />'],
+  ]) {
+    if (!scan(p, src).some((h) => h.rule === 'raw-table')) throw new Error(`self-test: ${name} not caught`);
+  }
+  for (const p of ['pmo-portal/src/components/ui/T.tsx', 'pmo-portal/src/components/print/Label.tsx', 'pmo-portal/src/components/reui/T.tsx', 'pmo-portal/src/components/shadcn/T.tsx', 'pmo-portal/pages/T.test.tsx', 'pmo-portal/src/x/table.ts']) {
+    if (scan(p, '<table />').some((h) => h.rule === 'raw-table')) throw new Error(`self-test: raw-table must not fire in ${p}`);
+  }
+  const spacingSample = '<div className="p-2 m-4 md:px-3 hover:py-1 -mt-2 pe-[10px] gap-x-2 space-y-1">x</div>';
+  const spacingInPage = scan(pagesPath, spacingSample).filter((h) => h.rule === 'page-spacing');
+  if (spacingInPage.length !== 8) throw new Error(`self-test: page-spacing must count each occurrence (responsive/state, negative, arbitrary), got ${spacingInPage.length}`);
+  if (scan(pagesPath, 'const c = `p-${size}`;').filter((h) => h.rule === 'page-spacing').length !== 1) throw new Error('self-test: dynamic template-string spacing must count');
+  for (const p of ['pmo-portal/src/lib/x.tsx', 'pmo-portal/pages/T.test.tsx', 'pmo-portal/pages/sub/x.ts']) {
+    if (scan(p, spacingSample).some((h) => h.rule === 'page-spacing')) throw new Error(`self-test: page-spacing must not fire in ${p}`);
+  }
+  // a file not in the baseline must have zero
+  let f = evaluateHandwritten([{ path: pagesPath, line: 3, rule: 'raw-table' }, { path: pagesPath, line: 3, rule: 'raw-table' }], {});
+  if (f.length !== 1 || !f[0].includes(pagesPath) || !f[0].includes('raw-table 2') || !f[0].includes('DataTable')) throw new Error(`self-test: not-in-baseline must fail naming the remedy, got: ${f[0]}`);
+  if (evaluateHandwritten([], {}).length) throw new Error('self-test: a tree at zero passes an empty baseline');
+  // a count above its baseline fails, naming file, rule, baseline and actual, and says what to do instead
+  const threeSpacing = Array.from({ length: 3 }, () => ({ path: pagesPath, line: 3, rule: 'page-spacing' }));
+  f = evaluateHandwritten(threeSpacing, { [pagesPath]: { 'page-spacing': 1, 'raw-table': 0 } });
+  if (f.length !== 1 || !f[0].includes('page-spacing 3 vs baseline 1') || !f[0].includes('shared layout component')) throw new Error(`self-test: over-baseline message, got: ${f[0]}`);
+  if (evaluateHandwritten(threeSpacing, { [pagesPath]: { 'page-spacing': 3 } }).length) throw new Error('self-test: a file at its baseline must pass');
+  // a count below its baseline is stale and names the update command
+  f = evaluateHandwritten([], { [pagesPath]: { 'page-spacing': 4 } });
+  if (f.length !== 1 || !f[0].includes('page-spacing 0 vs baseline 4') || !f[0].includes('--update-handwritten-baseline')) throw new Error(`self-test: stale message, got: ${f[0]}`);
+  // --update-handwritten-baseline never raises a count and never adds a key
+  let updated = updateBaseline({ [pagesPath]: { 'raw-table': 1 } }, { [pagesPath]: { 'raw-table': 3 }, 'pmo-portal/pages/New.tsx': { 'page-spacing': 2 } });
+  if (JSON.stringify(updated) !== JSON.stringify({ [pagesPath]: { 'raw-table': 1 } })) throw new Error(`self-test: update must never raise a count or add a key, got ${JSON.stringify(updated)}`);
+  updated = updateBaseline({ [pagesPath]: { 'raw-table': 3, 'page-spacing': 2 } }, { [pagesPath]: { 'page-spacing': 1 } });
+  if (JSON.stringify(updated) !== JSON.stringify({ [pagesPath]: { 'page-spacing': 1 } })) throw new Error(`self-test: update must lower to today and drop zeros, got ${JSON.stringify(updated)}`);
+  if (JSON.stringify(updateBaseline(null, { [pagesPath]: { 'raw-table': 2 } })) !== JSON.stringify({ [pagesPath]: { 'raw-table': 2 } })) throw new Error('self-test: the first update bootstraps with today\u2019s counts');
+  // against the base no key may be added and no count may rise — including the mutation case
+  if (compareHandwritten({ [pagesPath]: { 'raw-table': 2 } }, { [pagesPath]: { 'raw-table': 1 } }).length) throw new Error('self-test: a shrunk baseline must pass against the base');
+  f = compareHandwritten({ [pagesPath]: { 'raw-table': 1 } }, { [pagesPath]: { 'raw-table': 2 } });
+  if (f.length !== 1 || !f[0].includes('raw-table') || !f[0].includes('risen')) throw new Error(`self-test: mutation — a raised baseline count must be rejected against the base, got: ${f[0]}`);
+  f = compareHandwritten({ [pagesPath]: { 'raw-table': 1 } }, { [pagesPath]: { 'raw-table': 1 }, 'pmo-portal/pages/New.tsx': { 'page-spacing': 1 } });
+  if (f.length !== 1 || !f[0].includes('added')) throw new Error(`self-test: a key added against the base must be rejected, got: ${f[0]}`);
   console.log('check-ui-system self-test ok');
 }
 
 if (process.argv.includes('--self-test')) selfTest();
-else {
+else if (process.argv.includes('--update-handwritten-baseline')) {
+  const hits = ROOTS.flatMap((r) => walk(join(REPO, r))).flatMap((f) => scan(relative(REPO, f), readFileSync(f, 'utf8')));
+  const counts = handwrittenCounts(hits);
+  const existingPath = join(REPO, BASELINE_FILE);
+  const existing = existsSync(existingPath) ? JSON.parse(readFileSync(existingPath, 'utf8')) : null;
+  writeFileSync(existingPath, JSON.stringify(updateBaseline(existing, counts), null, 2) + '\n');
+  console.log(`${BASELINE_FILE} updated (${existing ? 'never raised a count, never added a key' : 'bootstrapped with today\u2019s counts'})`);
+  console.log(summaryLine(counts));
+} else {
   const hits = ROOTS.flatMap((r) => walk(join(REPO, r))).flatMap((f) => scan(relative(REPO, f), readFileSync(f, 'utf8')));
   const failures = evaluate(hits);
+  const counts = handwrittenCounts(hits);
+  const baselinePath = join(REPO, BASELINE_FILE);
+  if (existsSync(baselinePath)) {
+    const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+    failures.push(...evaluateHandwritten(hits, baseline));
+    // Against origin/dev the committed baseline may never add a key or raise a count; skipped
+    // quietly when the ref or the file is absent there (same git-show approach as the layout guard).
+    const ref = process.env.UI_HANDWRITTEN_BASE || 'origin/dev';
+    if (spawnSync('git', ['cat-file', '-e', `${ref}:${BASELINE_FILE}`], { cwd: REPO }).status === 0) {
+      const base = JSON.parse(spawnSync('git', ['show', `${ref}:${BASELINE_FILE}`], { cwd: REPO, encoding: 'utf8' }).stdout);
+      failures.push(...compareHandwritten(base, baseline).map((error) => `${error} (against ${ref})`));
+    }
+  } else {
+    failures.push(`${BASELINE_FILE} is missing; run node scripts/check-ui-system.mjs --update-handwritten-baseline`);
+  }
+  console.log(summaryLine(counts));
   if (failures.length) {
     console.error('UI system guard failed (#2059):\n' + failures.map((f) => '  ' + f).join('\n'));
     process.exit(1);
