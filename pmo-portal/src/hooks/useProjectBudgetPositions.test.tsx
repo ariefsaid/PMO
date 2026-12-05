@@ -26,7 +26,7 @@ describe('useProjectBudgetPositions', () => {
     const { result } = renderHook(() => useProjectBudgetPositions(['p2', 'p1', 'p1']), { wrapper: wrapper(client()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(read).toHaveBeenCalledOnce();
-    expect(read).toHaveBeenCalledWith(['p1', 'p2']);
+    expect(read).toHaveBeenCalledWith(['p1', 'p2'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
     expect(result.current.data).toEqual(positions);
   });
 

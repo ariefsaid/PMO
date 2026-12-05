@@ -159,4 +159,14 @@ describe('AC-S20: the money reads hand the caller\'s abort signal to the request
     await read(['p1'], signal);
     expect(abortSignal).toHaveBeenCalledWith(signal);
   });
+
+  it.each([
+    ['get_projects_money_collection', getProjectsMoneyCollection],
+    ['project_budget_positions', getProjectBudgetPositions],
+  ] as const)('%s: an already-cancelled signal sends no request and rejects with AbortError', async (_name, read) => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(read(['p1'], controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
 });
