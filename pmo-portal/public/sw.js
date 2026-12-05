@@ -102,7 +102,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       // One lookup per file (a page loads about a hundred): no cache handle to open, no second promise.
       caches.match(url.pathname, { cacheName: CACHE_NAME }).then(async (kept) => {
-        if (kept) return kept;
+        // A kept file is returned as a fresh response rebuilt from its bytes, never as the stored Response
+        // object itself. Chromium streams the stored object to the page together with V8 code-cache side
+        // data, and when the worker is garbage-collected while that stream is still open the delivery is
+        // aborted: the startup script fails, the module graph keeps the failed import with no retry, and
+        // the page stays blank (AC-BOOT-002 holds this). A rebuilt body carries no side data and keeps the
+        // same bytes, status and headers, so the delivery cannot abort this way.
+        if (kept) return new Response(await kept.blob(), { status: kept.status, statusText: kept.statusText, headers: kept.headers });
         const response = await fetch(request);
         // A file opened for the first time is kept for the next open (same-origin 200 only).
         if (response.ok && response.status === 200) {
