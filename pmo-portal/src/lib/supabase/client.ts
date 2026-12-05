@@ -18,4 +18,9 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(url, an
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   global: { fetch: createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch)) },
 });
+{
+  const original = supabase.auth.getSession.bind(supabase.auth);
+  let n = 0;
+  (supabase.auth as { getSession: typeof original }).getSession = async () => { const i = n++; performance.mark('auth:getSession:start:' + i); try { return await original(); } finally { performance.mark('auth:getSession:end:' + i); } };
+}
 supabase.auth.onAuthStateChange((event, session) => recoverySession.record(event, session));

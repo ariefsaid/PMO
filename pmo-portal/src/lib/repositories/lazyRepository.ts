@@ -16,14 +16,15 @@ export function lazyRepository<T extends object>(load: () => Promise<T>, shape: 
   };
   const build = (node: object, path: string[]): object => Object.fromEntries(
     Object.entries(node).map(([key, value]) => [key, value === true
-      ? (...args: unknown[]) => implementation().then((repository) => {
+      ? (...args: unknown[]) => { performance.mark('repo:call:' + [...path, key].join('.')); return implementation().then((repository) => {
+        performance.mark('repo:ready:' + [...path, key].join('.'));
         const owner = path.reduce<Record<string, unknown>>(
           (parent, part) => parent[part] as Record<string, unknown>,
           repository as Record<string, unknown>,
         );
         const method = owner[key] as (...parameters: unknown[]) => unknown;
         return method.apply(owner, args);
-      })
+      }); }
       : build(value as object, [...path, key])]),
   );
   return build(shape, []) as T;
