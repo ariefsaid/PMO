@@ -65,7 +65,16 @@ async function instrument(page: Page, name: string) {
     (window as any).__lt = [];
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) (window as any).__lt.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* */ }
   });
+  let release = () => {};
+  if (process.env.PROBE_HOLD_SW) {
+    const held = new Promise<void>((r) => { release = r; });
+    await page.context().route('**/sw.js', async (route) => { log.push({ k: 'swhold', w: Date.now() - t0 }); await held; await route.continue(); });
+  }
+  const browser = page.context().browser();
+  if (process.env.PROBE_TRACE && browser) await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'blink.user_timing', 'loading', 'disabled-by-default-v8.cpu_profiler', 'v8', 'ServiceWorker'] });
   return async (extra: Record<string, unknown>) => {
+    release();
+    if (process.env.PROBE_TRACE && browser) { const buf = await browser.stopTracing(); fs.mkdirSync(outDir, { recursive: true }); fs.writeFileSync(`${outDir}/${name}-trace-${Date.now()}.json`, buf); }
     const perf = await page.evaluate(() => ({
       timeOrigin: performance.timeOrigin,
       nav: performance.getEntriesByType('navigation').map((e) => e.toJSON()),
