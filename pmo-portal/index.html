@@ -46,6 +46,73 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Boot watchdog (#3388). Plain inline script, independent of the module graph: it still runs when the
+         entry's static modules are cancelled and nothing ever evaluates. index.tsx sets data-booted on <html>
+         and clears the guard; if #root is still empty and that mark is missing after 6 s, reload once
+         (sessionStorage guard), then show a recovery panel INSIDE #root (a late boot replaces it). The CSP has
+         no script-src, so inline is allowed. Tested by evaluating this block: test/bootWatchdog.test.ts. -->
+    <script id="boot-watchdog">
+      (function () {
+        var KEY = 'pmo_boot_reload';
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (document.documentElement.getAttribute('data-booted') || !root || root.firstChild) return;
+          var guarded = false;
+          try {
+            guarded = sessionStorage.getItem(KEY) === '1';
+            if (!guarded) sessionStorage.setItem(KEY, '1');
+          } catch (e) {
+            guarded = true; /* no storage, no guard: show the panel rather than risk a reload loop */
+          }
+          if (!guarded) return location.reload();
+          var lang = 'en';
+          try {
+            lang = localStorage.getItem('login.language');
+          } catch (e) {}
+          if (lang !== 'id' && lang !== 'en') lang = /^id/i.test(navigator.language || '') ? 'id' : 'en';
+          var id = lang === 'id';
+          var style = document.createElement('style');
+          style.textContent =
+            '#boot-recovery{box-sizing:border-box;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:hsl(210 40% 96%);color:hsl(218 12% 17%);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}' +
+            '#boot-recovery div{max-width:420px;padding:24px;border:1px solid hsl(217 13% 88%);border-radius:8px;background:#fff}' +
+            '#boot-recovery h1{margin:0 0 8px;font-size:18px;font-weight:600}' +
+            '#boot-recovery p{margin:0 0 16px;color:hsl(216 10% 40%)}' +
+            '#boot-recovery button{height:32px;padding:0 16px;margin-right:16px;border:0;border-radius:6px;background:hsl(231 67% 58%);color:#fff;font:inherit;font-weight:600;cursor:pointer}' +
+            '#boot-recovery a{color:hsl(231 67% 45%)}' +
+            '#boot-recovery button:focus-visible,#boot-recovery a:focus-visible{outline:2px solid hsl(231 67% 58%);outline-offset:2px}' +
+            '.dark #boot-recovery{background:hsl(206 14% 10%);color:hsl(211 21% 76%)}' +
+            '.dark #boot-recovery div{background:hsl(210 12% 13%);border-color:hsl(210 10% 24%)}' +
+            '.dark #boot-recovery p{color:hsl(211 18% 68%)}' +
+            '.dark #boot-recovery a{color:hsl(231 80% 75%)}';
+          var panel = document.createElement('div');
+          panel.id = 'boot-recovery';
+          var card = document.createElement('div');
+          card.setAttribute('role', 'alert');
+          var h = document.createElement('h1');
+          h.textContent = id ? 'Aplikasi belum bisa dimuat' : "The app couldn't load";
+          var p = document.createElement('p');
+          p.textContent = id
+            ? 'Terjadi gangguan saat membuka halaman. Muat ulang untuk mencoba lagi.'
+            : 'Something interrupted loading the page. Reload to try again.';
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = id ? 'Muat ulang' : 'Reload';
+          b.onclick = function () {
+            location.reload();
+          };
+          var a = document.createElement('a');
+          a.href = '/login';
+          a.textContent = id ? 'Ke halaman masuk' : 'Go to sign-in';
+          card.appendChild(h);
+          card.appendChild(p);
+          card.appendChild(b);
+          card.appendChild(a);
+          panel.appendChild(style);
+          panel.appendChild(card);
+          root.appendChild(panel);
+        }, 6000);
+      })();
+    </script>
   <script type="module" src="/index.tsx"></script>
 </body>
 </html>

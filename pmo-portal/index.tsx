@@ -42,6 +42,10 @@ if (!rootElement) {
   throw new Error("Could not find root element to mount to");
 }
 
+// #3388: tell the inline boot watchdog in index.html the entry graph evaluated, and clear its one-reload guard.
+document.documentElement.setAttribute('data-booted', '1');
+try { window.sessionStorage.removeItem('pmo_boot_reload'); } catch { /* the guard is optional */ }
+
 preloadForPath(window.location.pathname);
 const root = ReactDOM.createRoot(rootElement);
 // The update notice is its own tiny root, created only when a newer release is actually waiting.
