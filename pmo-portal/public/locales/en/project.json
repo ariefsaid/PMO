@@ -1190,6 +1190,7 @@
     "tasks": {
       "selectTask": "Select task {{name}}",
       "form": {
+        "inactive": "Inactive",
         "noAssignees": "No assignable people are available. Add or activate a user in Administration.",
         "taskGroup": "Task group",
         "noTaskGroup": "No group",

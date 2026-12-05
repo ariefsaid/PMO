@@ -430,6 +430,19 @@ describe('Combobox: large lists render a capped page of options (#2044 perf acce
     expect(onChange).toHaveBeenCalledWith('z1', FAR_OPTION);
   });
 
+  it('an option at index 120 of 150 is not rendered at first, then picked by typing its name', async () => {
+    const onChange = vi.fn();
+    const opts: ComboboxOption[] = Array.from({ length: 150 }, (_, i) => ({ value: `p${i}`, label: `Person ${String(i).padStart(3, '0')}` }));
+    render(<Combobox label="Assignee" value={null} onChange={onChange} loadOptions={() => Promise.resolve(opts)} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    await screen.findAllByRole('option');
+    expect(screen.queryByRole('option', { name: 'Person 120' })).not.toBeInTheDocument();
+
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'Person 120');
+    await userEvent.click(await screen.findByRole('option', { name: 'Person 120' }));
+    expect(onChange).toHaveBeenCalledWith('p120', opts[120]);
+  });
+
   it('a list at or under the cap renders every option with no "more" note', async () => {
     render(<Combobox label="Client company" value={null} onChange={() => {}} loadOptions={loadOk} />);
     await userEvent.click(screen.getByRole('combobox'));
