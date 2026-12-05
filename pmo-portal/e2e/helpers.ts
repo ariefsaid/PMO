@@ -236,12 +236,16 @@ export async function pinEnglishLocale(page: Page): Promise<void> {
  * @param page     the Page (the listbox is portal-rendered to document.body, outside `scope`)
  * @param name     the combobox's accessible name (its label), e.g. /client company/i
  * @param option   which option to select: a name matcher, or 'first' for the first option
+ * @param search   text typed into the popup's search box before picking, as a person does. A long list
+ *                 renders only its first 100 matches, so a target further down is never in the DOM until
+ *                 the list is narrowed. Pass the option's visible name when the list can be long.
  */
 export async function pickComboboxOption(
   scope: Locator | Page,
   page: Page,
   name: RegExp,
   option: RegExp | 'first' = 'first',
+  search?: string,
 ) {
   const trigger = scope.getByRole('combobox', { name });
   // The unselected trigger shows its placeholder; on a successful select it re-renders to the chosen
@@ -261,6 +265,8 @@ export async function pickComboboxOption(
     await expect(page.getByTestId('combo-loading')).toHaveCount(0, { timeout: 30_000 });
     const listbox = page.getByRole('listbox');
     await expect(listbox).toBeVisible({ timeout: 30_000 });
+
+    if (search) await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(search);
 
     const target =
       option === 'first'

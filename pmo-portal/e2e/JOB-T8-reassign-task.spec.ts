@@ -43,7 +43,7 @@ test('JOB-T8 reassigning a task moves it from one My tasks to the other', async 
   await row.getByRole('button', { name: 'Row actions' }).click();
   await page.getByRole('menuitem', { name: /^edit$/i }).click();
   const dialog = page.getByRole('dialog');
-  await pickComboboxOption(dialog, page, /assignee/i, new RegExp(toName));
+  await pickComboboxOption(dialog, page, /assignee/i, new RegExp(toName), toName);
   await dialog.getByRole('button', { name: /save task/i }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
