@@ -33,6 +33,7 @@ let origin = '';
 let current: Release;
 const delayC = Number(process.env.OPUS_DELAY_C ?? 0);
 const delayOne = Number(process.env.OPUS_DELAY_ONE ?? 0);
+const delaySw = Number(process.env.OPUS_DELAY_SW ?? 0);
 let delayedOnce = false;
 const hits: { t: number; path: string; rel: string; delay: number }[] = [];
 
@@ -50,6 +51,7 @@ function startHost(): Promise<void> {
       : served === '/sw.js' ? 'no-cache, no-store, must-revalidate'
       : served === '/version.json' ? 'no-store' : 'no-cache';
     let delay = current === releases.C && delayC && /^\/assets\//.test(served) ? delayC : 0;
+    if (current === releases.C && delaySw && served === '/sw.js') delay = delaySw;
     if (current === releases.C && delayOne && !delayedOnce && /^\/assets\//.test(served) && req.headers['sec-fetch-dest'] === 'empty') { delayedOnce = true; delay = delayOne; }
     hits.push({ t: Date.now(), path: served + ' ' + String(req.headers['sec-fetch-dest']), rel: current.sha, delay });
     setTimeout(() => {
@@ -156,7 +158,7 @@ for (let i = 0; i < Number(process.env.OPUS_REPEAT ?? 1); i++) test(`opus 3423 p
     let ok = true;
     try { await expect(running(page)).toContainText('ccccccc', { timeout: 40_000 }); } catch { ok = false; }
     const probe = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('__probe')).sort().map((k) => localStorage.getItem(k)));
-    console.log('OPUS3423 ' + JSON.stringify({ i, ok, delayC, delayOne, notice: await page.getByTestId('app-update-notice').textContent({ timeout: 3000 }).catch(() => null), version: await running(page).textContent({ timeout: 3000 }).catch(() => 'NO LABEL'), probe, hits: hits.map((h) => [h.t - t0, h.path.slice(0, 40), h.rel, h.delay]).filter((h) => !String(h[1]).startsWith('/locales') && (!String(h[1]).startsWith('/assets') || h[3])).slice(0, 30), assetHits: hits.filter((h) => h.path.startsWith('/assets')).map((h) => h.t - t0).reduce((a, b) => [Math.min(a[0], b), Math.max(a[1], b), a[2] + 1], [1e9, 0, 0]) }));
+    console.log('OPUS3423 ' + JSON.stringify({ i, ok, delayC, delayOne, delaySw, notice: await page.getByTestId('app-update-notice').textContent({ timeout: 3000 }).catch(() => null), version: await running(page).textContent({ timeout: 3000 }).catch(() => 'NO LABEL'), probe, hits: hits.map((h) => [h.t - t0, h.path.slice(0, 40), h.rel, h.delay]).filter((h) => !String(h[1]).startsWith('/locales') && (!String(h[1]).startsWith('/assets') || h[3])).slice(0, 30), assetHits: hits.filter((h) => h.path.startsWith('/assets')).map((h) => h.t - t0).reduce((a, b) => [Math.min(a[0], b), Math.max(a[1], b), a[2] + 1], [1e9, 0, 0]) }));
     expect(ok, 'moved to C').toBe(true);
   } finally { await context.close(); await pm.cleanup(); }
 });
