@@ -119,19 +119,29 @@ else
   # head). Compare the applied version|name pairs with supabase/migrations/ on this head; drift
   # resets INSIDE this lock hold under the net lock's exclusive mode, exactly as --reset does. A
   # match keeps the fast path.
-  echo "[e2e-local] no db reset — comparing applied migrations with supabase/migrations on this head (#3400)"
-  applied="$(docker exec "$seed_container" psql -U postgres -d postgres -XAtc \
-    "select version||'|'||name from supabase_migrations.schema_migrations" 2>/dev/null || true)"
-  drift="$(printf '%s\n' "$applied" | node "$REPO/scripts/lib/migration-drift.mjs" "$REPO/supabase/migrations")" || {
-    echo "[e2e-local] ERROR: the migration drift check could not run — refusing to start Playwright on an unverified schema (#3400)" >&2
-    exit 1
-  }
-  if [ "$drift" != match ]; then
-    echo "[e2e-local] the local DB is NOT at this head's migrations — resetting inside this lock hold (#3400):" >&2
-    printf '%s\n' "$drift" | sed 's/^/[e2e-local]   /' >&2
-    "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
+  #
+  # The helper is read when present, never assumed — like affected-e2e.mjs below, this script is
+  # also exercised from temp checkouts that copy only the lock scripts (scripts/parallel-infra.test.mjs
+  # proves lock reuse and the #2638 in-hold recovery there), where the helper does not exist. There
+  # the comparison falls back to the #2638 seed preflight alone and says so loudly; a helper that IS
+  # present still refuses on exit 2 (unreadable migrations dir) rather than guess.
+  if [ -f "$REPO/scripts/lib/migration-drift.mjs" ]; then
+    echo "[e2e-local] no db reset — comparing applied migrations with supabase/migrations on this head (#3400)"
+    applied="$(docker exec "$seed_container" psql -U postgres -d postgres -XAtc \
+      "select version||'|'||name from supabase_migrations.schema_migrations" 2>/dev/null || true)"
+    drift="$(printf '%s\n' "$applied" | node "$REPO/scripts/lib/migration-drift.mjs" "$REPO/supabase/migrations")" || {
+      echo "[e2e-local] ERROR: the migration drift check could not run — refusing to start Playwright on an unverified schema (#3400)" >&2
+      exit 1
+    }
+    if [ "$drift" != match ]; then
+      echo "[e2e-local] the local DB is NOT at this head's migrations — resetting inside this lock hold (#3400):" >&2
+      printf '%s\n' "$drift" | sed 's/^/[e2e-local]   /' >&2
+      "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
+    else
+      echo "[e2e-local] migrations match this head (fast path)"
+    fi
   else
-    echo "[e2e-local] migrations match this head (fast path)"
+    echo "[e2e-local] WARNING: $REPO/scripts/lib/migration-drift.mjs is absent — skipping the migration drift check (#3400); only the #2638 seed preflight guards this run. If the helper moves, this fallback will not follow it." >&2
   fi
   seed_org="$(seed_count)"
   # A previous E2E_SECOND_ORG run leaves the seed org moved, and a sibling worktree's reset can
