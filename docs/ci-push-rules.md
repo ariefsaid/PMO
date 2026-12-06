@@ -19,6 +19,5 @@ the stamp. A fourth CI round on one branch is refused without the owner's quoted
    the change that keeps failing comes out of the round. Do not patch a third time.
 7. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
 8. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
-9. **Agent shells run the shims:** every Orca worker and the Director has `scripts/agent-git-shim` first on PATH, so `git commit --no-verify` is refused at the binary and `pkill`/`killall` are refused as name-based kills — kill exact PIDs; the owner's own shell (no `ORCA_AGENT_SESSION_ID`) keeps the escape hatch.
 
 Fourth round: `CI_ROUND_OK="<the owner's words>" git push ...` after the owner has agreed to it for this branch.

@@ -7,18 +7,24 @@ check are shared resources: run in parallel they queue behind each other and fai
 ## Shape
 1. **Task list.** Tasks that touch different files, each naming the test that says it is done.
    The list lives in one GitHub issue as a table (task, branch, state). The owner approves the list.
-2. **Fan out the builds.** One worker per task on its own branch off the same base. A worker writes
-   the code and its test, and runs at most its own unit test file. It runs no type check, no
-   database test and no browser test, and opens no PR.
-3. **Integrate.** Merge every branch into one integration branch (`git merge --no-ff`). Renumber
-   colliding migrations with `scripts/renumber-migration.sh`.
-4. **Test once, there.** On the test box (`docs/runbooks/test-runs.md`): type check, the whole unit
-   suite, the whole database job on a clean database, the affected browser journeys.
+2. **Fan out the builds.** One worker per task, each in its own git worktree and branch off the same
+   base (a subagent with worktree isolation, or an Orca worker). A worker writes the code and its
+   test, and runs at most its own unit test file. It runs no type check, no database test and no
+   browser test, and opens no PR.
+3. **Integrate.** Merge every branch into one integration branch named `batch/<date>-<topic>`
+   (`git merge --no-ff`). Renumber colliding migrations with `scripts/renumber-migration.sh`.
+4. **Test once, there.** Type check on the Mac. On the test box (`docs/runbooks/test-runs.md`): the
+   unit test files of every task and of every file importing shared code they changed, the whole
+   database run on a clean database, the affected browser journeys.
 5. **Fan out the failures once.** One worker per failure, each given the failing output and using
    the `diagnosing-bugs` skill. Merge the fixes, then run step 4 a second time.
 6. **Still red after the second run:** revert that task's merge out of the batch. It returns in a
    later batch; the rest ships.
-7. **One PR to `dev`, one CI round.** CI confirms what step 4 already proved.
+7. **One full CI run, then one PR.** `scripts/ci-e2e.sh <branch> --full` runs the whole suite on the
+   integration branch (`docs/ci-push-rules.md`). Green: open the PR to `dev`. CI confirms what
+   step 4 already proved.
+8. **Clean up.** After the PR merges, remove every worker's worktree and branch
+   (verify-first steps in `docs/environments.md`, "cleanup") and close the task issue.
 
 ## Limits
 - Start at eight tasks per batch. Raise it only after a batch lands in one CI round.

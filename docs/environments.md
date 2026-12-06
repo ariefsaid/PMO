@@ -1,5 +1,7 @@
 # Environments & Supabase CLI hygiene
 
+> "The Director" in this page means the agent session doing the work, acting on the owner's word.
+
 The binding rules live in `CLAUDE.md` (§ Supabase environments). This is the **full reference + registry**.
 Mental model: **one source of truth = `supabase/migrations/` + `seed.sql` (in git); each environment is just a
 different connection target** for that same schema.

@@ -3,18 +3,24 @@
 SaaS for contract- and project-based organizations. React 19 + Vite + TypeScript on Supabase
 (Postgres, Auth, RLS, Storage). Multi-tenant through `org_id`.
 
-## Two hard stops
+## Hard stops
 - **This repo is public.** Keep unpatched security weaknesses, personal data, secrets or their
   locations, and competitor names out of every tracked file, issue, PR and comment. Open-weakness
   detail goes in a private security advisory or the untracked `docs/private/`.
 - **Production needs the owner's yes, in the current message, naming production.** That covers the
-  `main` → `production` push, the production database, and production function deploys. Work lands
-  on `dev`, is promoted to `main` by PR, and stops there.
+  `main` → `production` push, the production database, and production function deploys.
+- **Work lands on `dev`.** Merging to `main` needs the owner's word; while a release PR's CI runs,
+  nothing is pushed to `dev`.
 
 ## How to work
 Build the change yourself in this session: read the code, write the test, make it pass, open one PR
-to `dev`. Use subagents for independent searches or genuinely parallel pieces. Fix the cause of a
+to `dev`. Work in your own git worktree off `origin/dev`; the main checkout is shared. A new worktree
+needs `npm ci` in `pmo-portal/`, `scripts/setup-hooks.sh` and `scripts/vendor-skills.sh`. Use subagents for independent searches or genuinely parallel pieces. Fix the cause of a
 red test in the app; a test changes only when the behaviour it describes changed on purpose.
+
+Before a PR, from `pmo-portal/`: `npm run check:guards`, `npm run typecheck`, `npx eslint
+--max-warnings=0 <touched files>`, and the test files you touched. A change to sign-in, permissions,
+RLS, tenancy or money also gets a security review of the diff, and ships as its own PR.
 
 ## Layout
 - `pmo-portal/` is the app; run npm there. Pages and routes sit at its root (`pages/`, `App.tsx`);
@@ -39,7 +45,8 @@ red test in the app; a test changes only when the behaviour it describes changed
   entries and breaks CI.
 - The local Supabase stack is shared by every worktree: wrap database commands in
   `scripts/with-db-lock.sh`, and chain reset + test in one hold.
-- Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only.
+- Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only. Secrets
+  come through `op-get.sh`; token files and `.env` files stay unread.
 - Before a push CI will test, run `scripts/ci-round.sh ack`; the pre-push hook checks for it.
 - Project skills (`restructure`, `friction-walk`) are edited in `.claude/skill-overrides/`;
   `scripts/vendor-skills.sh` installs them with the four third-party skills kept.
@@ -52,7 +59,8 @@ red test in the app; a test changes only when the behaviour it describes changed
 | Money: budgets, invoices, payments, procurement, timesheet push | `docs/money-path-primer.md` |
 | Supabase environments, secrets, deploys | `docs/environments.md` |
 | A browser test | `docs/e2e-parallel-conventions.md` |
-| A screen | the `restructure` skill, `docs/ux/screen-rules.md` |
+| A screen | `docs/ux/screen-rules.md`; recomposing one, the `restructure` skill |
+| A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |
 | The owner asks for a burst or more throughput | `docs/burst.md` |

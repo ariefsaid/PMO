@@ -144,6 +144,6 @@ root="${1:-$(dirname "$0")/../pmo-portal}"
 if check_dir "$root"; then
   echo "e2e isolation OK ($(find "$root/e2e" -name '*.spec.ts' | wc -l | tr -d ' ') specs tagged)"
 else
-  echo "ERROR: e2e isolation violations above — fix before pushing (see docs/qa-portfolio.md)." >&2
+  echo "ERROR: e2e isolation violations above — fix before pushing (see docs/e2e-parallel-conventions.md)." >&2
   exit 1
 fi
