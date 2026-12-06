@@ -17,7 +17,9 @@ the stamp. A fourth CI round on one branch is refused without the owner's quoted
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** stop. Either the full proof in rules 2 to 4 has not been run, or
    the change that keeps failing comes out of the round. Do not patch a third time.
-7. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
-8. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
+7. **One branch open to `dev` at a time.** New work joins the open branch or waits for the next batch
+   (`docs/burst.md`); the hook refuses a second one without the owner's quoted OK.
+8. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
+9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
 
 Fourth round: `CI_ROUND_OK="<the owner's words>" git push ...` after the owner has agreed to it for this branch.

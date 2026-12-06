@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Vendor four third-party skills into .claude/skills/ (diagnosing-bugs, and the three design skills
-# the restructure skill uses),
-# then overlay the project's own skills from .claude/skill-overrides/. Gitignored: run once after cloning.
-# Add another skill here only when a specific failure shows it is needed.
+# Install the skills into .claude/skills/ (gitignored: run once after cloning).
+# - Three design skills are cloned from upstream at a pinned commit: impeccable, taste, stageshow.
+# - Every other skill is tracked in .claude/skill-overrides/ and copied over: the project's own two,
+#   and the engineering set merged from four MIT sources (.claude/skill-overrides/NOTICE.md).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,17 +28,6 @@ if [ "${1:-}" != "--fresh" ] && [ "$MAIN" != "$ROOT" ] && [ -f "$MAIN/.claude/sk
 fi
 
 if [ "$REUSE" = 0 ]; then
-echo "==> diagnosing-bugs (mattpocock/skills, MIT) — build a failing command before any theory"
-# Pinned 2026-12-02. The only skill taken from that set.
-MP_REV="fe3b143d813e0d9f0b22531e4e4c5f239745d643"
-git clone --depth 1 --filter=blob:none --sparse https://github.com/mattpocock/skills.git "$TMP/mp"
-git -C "$TMP/mp" fetch --depth 1 origin "$MP_REV"
-git -C "$TMP/mp" checkout --detach "$MP_REV"
-git -C "$TMP/mp" sparse-checkout set skills/engineering/diagnosing-bugs
-rm -rf "${DEST:?}/diagnosing-bugs"
-cp -R "$TMP/mp/skills/engineering/diagnosing-bugs" "$DEST/diagnosing-bugs"
-printf '%s\n' "$MP_REV" > "$DEST/diagnosing-bugs/.upstream-revision"
-
 echo "==> impeccable (pbakaus/impeccable) — design/critique/extract; phone-home DISABLED"
 # Pinned 2026-12-02 at main tip. Upstream no longer ships skill/scripts/context.mjs (the version
 # phone-home is gone); the disable guard below stays as defense if it ever returns.
@@ -121,7 +110,8 @@ fi
 # A bad pin or an upstream rename must fail loudly, naming the skill.
 rm -rf "${DEST:?}/cso"
 MISSING=""
-for s in restructure friction-walk diagnosing-bugs taste impeccable stageshow; do
+for s in taste impeccable stageshow $(ls "$OVERRIDES"); do
+  [ -d "$OVERRIDES/$s" ] || [ -d "$DEST/$s" ] || continue
   [ -s "$DEST/$s/SKILL.md" ] || MISSING="$MISSING $s"
 done
 if [ -n "$MISSING" ]; then
@@ -129,5 +119,5 @@ if [ -n "$MISSING" ]; then
   exit 1
 fi
 
-echo "Vendored: diagnosing-bugs impeccable taste stageshow. Project skills: $(ls "$OVERRIDES" 2>/dev/null | tr '\n' ' ')"
+echo "Cloned: impeccable taste stageshow. Tracked skills: $(ls "$OVERRIDES" 2>/dev/null | tr '\n' ' ')"
 node "$ROOT/scripts/sync-agent-surfaces.mjs" --write --skills-only
