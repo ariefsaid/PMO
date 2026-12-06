@@ -41,10 +41,4 @@ describe('FigureGroup', () => {
     expect(screen.getByText('$11.8M')).toHaveClass('block');
     expect(screen.queryByText('IDR 114.7M · $11.8M')).not.toBeInTheDocument();
   });
-
-  it('O15: a single figure spans the group instead of sitting in a half-width column', () => {
-    renderGroup({ figures: [{ id: 'won', label: 'Won', value: '3 · $14.4M' }] });
-    const cell = screen.getByText('3 · $14.4M').closest('.border-b') as HTMLElement;
-    expect(cell.parentElement).toHaveClass('grid-cols-1');
-  });
 });

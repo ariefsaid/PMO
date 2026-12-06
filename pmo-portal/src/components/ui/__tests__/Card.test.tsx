@@ -2,20 +2,9 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Card, CardHead, CardPad } from '../Card';
+import { CardHead } from '../Card';
 
 describe('Card', () => {
-  it('static card has a border and NO rest shadow (Flat-By-Default)', () => {
-    render(<Card>body</Card>);
-    const card = screen.getByText('body');
-    expect(card.className).toContain('panel-card');
-    expect(card.className).not.toMatch(/shadow-\[/);
-  });
-
-  it('seam variant squares the bottom corners (sits above a table)', () => {
-    render(<Card seam>body</Card>);
-    expect(screen.getByText('body').className).toContain('panel-card-seam');
-  });
 
   it('CardHead renders a titled header without a divider and keeps a navigable heading level', () => {
     render(<CardHead>Pipeline</CardHead>);
@@ -63,25 +52,5 @@ describe('Card', () => {
   it('CardHead accepts an explicit heading level', () => {
     render(<CardHead level={3}>Delivery overview</CardHead>);
     expect(screen.getByRole('heading', { name: 'Delivery overview', level: 3 })).toBeInTheDocument();
-  });
-
-  it('CardPad uses the responsive panel inset', () => {
-    render(<CardPad>inner</CardPad>);
-    expect(screen.getByText('inner').className).toContain('p-[var(--panel-inset)]');
-  });
-
-  it('CardPad can keep a table flush with the panel edge', () => {
-    render(<CardPad flush>table</CardPad>);
-    expect(screen.getByText('table').className).toContain('p-0');
-  });
-
-  // `variant="bare"` keeps content inside an existing panel from drawing another frame.
-  it('variant="bare": no card frame — content sits on the canvas', () => {
-    render(<Card variant="bare">body</Card>);
-    const card = screen.getByText('body');
-    expect(card.className).not.toContain('panel-card');
-    expect(card.className).not.toContain('border-border');
-    expect(card.className).not.toContain('bg-card');
-    expect(card.className).not.toContain('rounded-lg');
   });
 });

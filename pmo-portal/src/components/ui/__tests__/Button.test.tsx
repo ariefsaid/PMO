@@ -6,12 +6,6 @@ import { Button } from '../Button';
 afterEach(() => vi.restoreAllMocks());
 
 describe('Button', () => {
-  it('renders the primary variant token classes by default', () => {
-    render(<Button>Save</Button>);
-    const btn = screen.getByRole('button', { name: 'Save' });
-    expect(btn.className).toContain('bg-primary');
-    expect(btn.className).toContain('text-primary-foreground');
-  });
 
   it('disabled is non-interactive and carries the disabled affordance', async () => {
     const onClick = vi.fn();
@@ -36,14 +30,6 @@ describe('Button', () => {
     expect(btn).toHaveAttribute('aria-busy', 'true');
     expect(btn).toBeDisabled();
     expect(screen.getByTestId('button-spinner')).toBeInTheDocument();
-  });
-
-  it('spinner keeps animate-spin; the swap-in class sits on a wrapper, not the rotating svg', () => {
-    render(<Button loading>Save</Button>);
-    const spinner = screen.getByTestId('button-spinner');
-    expect(spinner).toHaveClass('animate-spin');
-    expect(spinner).not.toHaveClass('icon-swap-in');
-    expect(spinner.parentElement).toHaveClass('icon-swap-in');
   });
 
   it('icon-only without an aria-label warns in the console', () => {

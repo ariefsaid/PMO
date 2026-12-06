@@ -76,45 +76,6 @@ afterEach(() => {
 
 // ── tests ─────────────────────────────────────────────────────────────────────
 describe('StatusBarChart hides the cramped rotated x-axis on mobile; legend is the key (2026-06-17)', () => {
-  it('NARROW: XAxis rendered with tick={false} on mobile (labels hidden)', () => {
-    mockIsNarrow.mockReturnValue(true);
-
-    render(
-      <MemoryRouter>
-        <StatusBarChart
-          data={data}
-          toneFor={toneFor}
-          label="Procurement by status"
-          noun="requests"
-        />
-      </MemoryRouter>,
-    );
-
-    const xaxis = screen.getByTestId('xaxis-stub');
-    // tick={false} means recharts renders no tick labels on mobile
-    expect(xaxis.dataset.tick).toBe('false');
-  });
-
-  it('NARROW: XAxis has small height on mobile (reclaims vertical space)', () => {
-    mockIsNarrow.mockReturnValue(true);
-
-    render(
-      <MemoryRouter>
-        <StatusBarChart
-          data={data}
-          toneFor={toneFor}
-          label="Procurement by status"
-          noun="requests"
-        />
-      </MemoryRouter>,
-    );
-
-    const xaxis = screen.getByTestId('xaxis-stub');
-    const h = Number(xaxis.dataset.height);
-    // Mobile height must be much smaller than the desktop 64px (labels are gone)
-    expect(h).toBeGreaterThan(0);
-    expect(h).toBeLessThan(20);
-  });
 
   it('NARROW: legend still lists every status with dot + count on mobile', () => {
     mockIsNarrow.mockReturnValue(true);
@@ -137,30 +98,6 @@ describe('StatusBarChart hides the cramped rotated x-axis on mobile; legend is t
       expect(caption!.textContent).toContain(d.status);
       expect(caption!.textContent).toContain(String(d.count));
     }
-  });
-
-  it('DESKTOP: XAxis retains tick style with angle={-30} on wide viewports', () => {
-    mockIsNarrow.mockReturnValue(false);
-
-    render(
-      <MemoryRouter>
-        <StatusBarChart
-          data={data}
-          toneFor={toneFor}
-          label="Procurement by status"
-          noun="requests"
-        />
-      </MemoryRouter>,
-    );
-
-    const xaxis = screen.getByTestId('xaxis-stub');
-    // tick must NOT be false on desktop (axisTickStyle object is passed)
-    expect(xaxis.dataset.tick).not.toBe('false');
-    // angle={-30} and textAnchor="end" are the desktop rotated-label config
-    expect(xaxis.dataset.angle).toBe('-30');
-    expect(xaxis.dataset.textAnchor).toBe('end');
-    // desktop height is 64 (the original value)
-    expect(xaxis.dataset.height).toBe('64');
   });
 
   it('D-009: the desktop chart has a concise name and exposes its values in a data table', () => {

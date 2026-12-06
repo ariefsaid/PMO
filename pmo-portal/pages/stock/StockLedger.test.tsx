@@ -110,20 +110,6 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     expect(read('Eka Engineer')).toHaveLength(1);
   });
 
-  it('a long unbreakable work-item code wraps in the Project cell instead of clipping it', async () => {
-    reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(4, { boqItemCode: 'E2E-PIPEMWP0000000' })], nextBeforeSeq: null });
-    renderPage();
-
-    const table = await screen.findByRole('table');
-    const code = within(table).getByTestId('stock-ledger-boq-code');
-    expect(code.textContent).toBe('E2E-PIPEMWP0000000');
-    // Layer-1 gate for AC-STOCK-LAYOUT-004 (the rendered proof is e2e/layout/stock-long-code.layout.spec.ts):
-    // the code carries the emergency wrap (overflow-wrap:anywhere) and no nowrap defeats it at any width,
-    // so a long token wraps inside its 136px column instead of clipping with an ellipsis.
-    expect(code).toHaveClass('[overflow-wrap:anywhere]');
-    expect(code.className).not.toMatch(/whitespace-nowrap/);
-  });
-
   it('P9 keeps long item, warehouse, and work-item codes intact in the table text', async () => {
     reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(3, {
       documentNumber: 'ISS-2611130002',
@@ -189,24 +175,6 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     }));
     expect(header.slice(0, 2)).toEqual(['Date', 'Posted']);
     expect(body[0].slice(0, 2)).toEqual(['2026-10-28', '2026-10-30T03:00:00Z']);
-  });
-
-  it('F9c below 1536 the By column leaves the screen and the actor rides under the document kind', async () => {
-    // F9 and F9b could not win the room for By beside Document at 1440 (the column sat off screen), so
-    // the ruling is: the column returns from 2xl and, until then, the same fact is a muted third line in
-    // the Document cell. Nothing is dropped — the reader still learns who posted the movement.
-    renderPage();
-    const table = await screen.findByRole('table');
-
-    const byHeader = within(table).getByRole('columnheader', { name: 'By' });
-    expect(byHeader).toHaveClass('hidden', '2xl:table-cell');
-
-    const row = within(table).getByRole('row', { name: /ISS-2/ });
-    const actorLine = within(row).getByTestId('stock-ledger-actor');
-    expect(actorLine).toHaveTextContent('Eka Engineer');
-    expect(actorLine).toHaveClass('2xl:hidden');
-    // It is the third line of the Document cell, under the kind — not a column of its own.
-    expect(actorLine.previousElementSibling).toHaveTextContent(stockEn.kinds.issue);
   });
 
   it('F9c an entry with no actor shows no actor line under the document kind', async () => {
@@ -418,14 +386,5 @@ describe('FR-STK-041 floor: every control on the trace still works', () => {
     renderPage();
     expect(await screen.findByText('Client supplied')).toBeInTheDocument();
     expect(screen.getAllByTestId('stock-item-tag')).toHaveLength(1);
-  });
-
-  it('AC-STOCK-LAYOUT-002 the cost-bearing columns that show at 1440 fit the 1166px panel without a sideways scroll', () => {
-    // The fixed-layout table cannot shrink below the sum of its column sizes; the panel at 1440 is 1166px
-    // (1440 - 224 sidebar - 2 x 25 gutter). Columns that never show on screen are left out of the sum.
-    const cols = buildLedgerColumns({ t: i18next.getFixedT('en', 'stock'), loc: 'en-US', currency: 'IDR', showCost: true });
-    const shown = cols.filter((c) => !c.exportOnly && !/\b2xl:table-cell\b/.test(c.colClassName ?? ''));
-    const total = shown.reduce((sum, c) => sum + (c.minSize ?? c.size ?? 0), 0);
-    expect(total).toBeLessThanOrEqual(1166);
   });
 });

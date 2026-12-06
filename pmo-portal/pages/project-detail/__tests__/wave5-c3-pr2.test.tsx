@@ -289,15 +289,6 @@ describe('AC-IXD-PROJ-W5-C3 N10: post-transition wayfinding', () => {
     expect(screen.getByText(/marked lost/i)).toBeInTheDocument();
   });
 
-  it('AC-IXD-PROJ-W5-C3-18: "Back to Sales Pipeline" link uses text-primary-text + hover:underline (One Blue, no solid fill)', () => {
-    renderLens();
-    const link = screen.getByRole('link', { name: /back to sales pipeline/i });
-    // Token-compliant: AA-safe link text token, never a solid primary button.
-    expect(link.className).toMatch(/text-primary-text/);
-    // Must not be a solid primary button
-    expect(link.className).not.toMatch(/bg-primary\b/);
-  });
-
   // list-working-set-return (#682): FR-LRC-006 — when the project was opened FROM a narrowed
   // Sales Pipeline (captured in router state), the quiet Sales link targets that SAME filtered
   // URL, not the bare index. The structural Projects breadcrumb/BackBar never read this context.

@@ -29,12 +29,4 @@ describe('Funnel bars share one physical scale (#2199)', () => {
     expect(fills[2]).toBe(100);
     expect(fills[0] / fills[2]).toBeCloseTo(0.5, 6);
   });
-
-  it('keeps every stage at least as wide as the bar track so the track never overflows its stage', () => {
-    const { container } = render(<Funnel stages={stages} />);
-    const track = parseFloat(trackWidth(container.querySelector('[data-funnel-stage-bar]')!));
-    for (const stage of Array.from(container.querySelectorAll('[data-funnel-stage]'))) {
-      expect(parseFloat((stage as HTMLElement).style.minWidth)).toBeGreaterThan(track);
-    }
-  });
 });

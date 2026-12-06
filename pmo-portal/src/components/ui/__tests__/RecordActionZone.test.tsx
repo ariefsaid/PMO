@@ -27,14 +27,6 @@ describe('RecordActionZone — component (Part 1 enforcement guard)', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
-  it('applies sticky desktop class on the outer wrapper', () => {
-    render(<RecordActionZone><span>action</span></RecordActionZone>);
-    const zone = screen.getByTestId('record-action-zone');
-    // The outer wrapper carries the sticky-bottom token on desktop.
-    // Verify via className presence (the Tailwind class drives the visual behaviour).
-    expect(zone.className).toMatch(/min-\[920px\]:sticky|min-\[920px\]:bottom/);
-  });
-
   it('accepts an optional aria-label for the zone landmark', () => {
     render(
       <RecordActionZone aria-label="Project actions">

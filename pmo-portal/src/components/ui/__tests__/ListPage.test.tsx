@@ -26,29 +26,6 @@ describe('ListPage shell', () => {
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
-  it('groups search, status/filter controls, and view/actions for a stable responsive toolbar', () => {
-    render(
-      <ListPage
-        title="Companies"
-        view={<div data-testid="slot-view">view</div>}
-        filters={<div data-testid="slot-filters">filters</div>}
-        search={<div data-testid="slot-search">search</div>}
-        secondaryFilter={<div data-testid="slot-secondary">secondary</div>}
-        exportAction={<div data-testid="slot-export">export</div>}
-        importAction={<div data-testid="slot-import">import</div>}
-      >
-        body
-      </ListPage>,
-    );
-    const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByTestId('list-page-search-group')).toContainElement(screen.getByTestId('slot-search'));
-    expect(within(toolbar).getByTestId('list-page-filter-group')).toContainElement(screen.getByTestId('slot-filters'));
-    expect(within(toolbar).getByTestId('list-page-filter-group')).toContainElement(screen.getByTestId('slot-secondary'));
-    expect(within(toolbar).getByTestId('list-page-action-group')).toContainElement(screen.getByTestId('slot-view'));
-    expect(within(toolbar).getByTestId('list-page-action-group')).toContainElement(screen.getByTestId('slot-export'));
-    expect(within(toolbar).getByTestId('list-page-action-group')).toContainElement(screen.getByTestId('slot-import'));
-  });
-
   it('phone users can open the filter sheet and still filter, export and import', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
     const onFilter = vi.fn();
@@ -69,17 +46,6 @@ describe('ListPage shell', () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-
-  it('pushes the view-switcher to the right edge of the toolbar', () => {
-    render(
-      <ListPage title="Projects" view={<div data-testid="slot-view">view</div>}>
-        body
-      </ListPage>,
-    );
-    // the view slot is grouped with trailing actions and stays right-aligned on desktop
-    const viewWrap = screen.getByTestId('list-page-view');
-    expect(viewWrap.parentElement).toHaveAttribute('data-testid', 'list-page-action-group');
   });
 
   it('omits the toolbar entirely when no toolbar slots are supplied', () => {

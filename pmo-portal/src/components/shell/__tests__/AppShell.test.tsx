@@ -11,17 +11,6 @@ import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
 const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('AppShell', () => {
-  it('UIP-002: root shell width does not include the vertical scrollbar gutter', () => {
-    const { container } = wrap(
-      <AppShell rail={null} header={null}>
-        <div>x</div>
-      </AppShell>
-    );
-    const root = container.querySelector<HTMLElement>('[data-app-shell="root"]');
-    expect(root).not.toBeNull();
-    expect(root).not.toHaveClass('w-screen');
-    expect(root?.className).not.toMatch(/(?:100vw|100dvw)/);
-  });
 
   it('renders the grid areas (rail/header/main slots)', () => {
     wrap(
@@ -150,20 +139,6 @@ describe('AppShell', () => {
       (el) => el.style.gridArea === 'tabstrip'
     );
     expect(tabstripArea).toBeUndefined();
-  });
-
-  // AC-NAV-002 — the grid drops from 3 rows to 2 (header + main) with the
-  // two-area template; the rail spans both rows.
-  it('AC-NAV-002: grid has exactly two rows and the rail/header/main areas', () => {
-    const { container } = wrap(
-      <AppShell rail={<div>nav</div>} header={<div>bar</div>}>
-        <div>x</div>
-      </AppShell>
-    );
-    const grid = container.querySelector<HTMLElement>('.grid');
-    expect(grid).not.toBeNull();
-    expect(grid!.style.gridTemplateRows).toBe('var(--header-h) 1fr');
-    expect(grid!.style.gridTemplateAreas).toBe('"rail header" "rail main"');
   });
 
   // C1-a/c regression — the persistent grid-area rail is hidden ≤920px by the

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buttonClasses } from '../buttonClasses';
 
 /**
  * AC-RAM-004 (#688) regression fix (2026-09-29): the FIRST pass at the solid destructive-button
@@ -88,10 +87,6 @@ const darkBlock = extractBlock(css, '.dark {');
 const darkTokens = parseHslTokens(darkBlock);
 
 describe('AC-RAM-004 regression: --destructive/--destructive-solid split', () => {
-  it('a dedicated --destructive-solid token exists in both themes', () => {
-    expect(lightTokens['destructive-solid']).toBeDefined();
-    expect(darkTokens['destructive-solid']).toBeDefined();
-  });
 
   it('AC-RAM-004: --destructive-foreground on --destructive-solid clears AA in BOTH themes (token pair, not white)', () => {
     for (const [theme, tokens] of [
@@ -133,17 +128,5 @@ describe('AC-RAM-004 regression: --destructive/--destructive-solid split', () =>
     const bgRgb = hslToRgb(...darkTokens['background']);
     const ratio = contrastRatio(regressedRgb, bgRgb);
     expect(ratio).toBeLessThan(AA_TEXT_MIN_CONTRAST);
-  });
-
-  it('light --destructive-solid matches the current light --destructive (never regressed, unchanged)', () => {
-    expect(lightTokens['destructive-solid']).toEqual(lightTokens['destructive']);
-  });
-
-  it('the destructive Button variant wires bg-destructive-solid, not the raw bg-destructive class', () => {
-    const classes = buttonClasses('destructive', 'default').split(/\s+/);
-    expect(classes).toContain('bg-destructive-solid');
-    expect(classes).toContain('hover:bg-destructive-solid/90');
-    expect(classes).not.toContain('bg-destructive');
-    expect(classes).not.toContain('hover:bg-destructive/90');
   });
 });

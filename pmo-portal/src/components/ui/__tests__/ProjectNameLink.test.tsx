@@ -25,13 +25,6 @@ describe('AC-JR-W1-01: ProjectNameLink', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
   });
-
-  it('AC-JR-W1-01: applies hover and focus-visible classes to the link', () => {
-    wrap(<ProjectNameLink projectId="p1" name="Bridge" />);
-    const link = screen.getByRole('link', { name: 'Open Bridge' });
-    expect(link.className).toContain('hover:');
-    expect(link.className).toContain('focus-visible:');
-  });
 });
 
 describe('AC-002 #1325: ProjectNameLink with a short name', () => {

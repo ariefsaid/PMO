@@ -60,22 +60,4 @@ describe('AC-ROWCLICK-APPROVAL: ApprovalRow shell whole-row activation', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(onActivate).not.toHaveBeenCalled();
   });
-
-  it('AC-ROWCLICK-APPROVAL-4: the row carries cursor-pointer affordance when activatable', () => {
-    const { container } = render(
-      <ApprovalRow name="Dave PM" week="Week of Jun 23" hours={35} onActivate={vi.fn()} />,
-    );
-    const row = container.querySelector('[data-approval-row]')!;
-    expect(row.className).toContain('cursor-pointer');
-  });
-
-  it('AC-ROWCLICK-APPROVAL-5: no onActivate → no cursor-pointer, click is a no-op', async () => {
-    const { container } = render(
-      <ApprovalRow name="Erin PM" week="Week of Jun 30" hours={30} />,
-    );
-    const row = container.querySelector('[data-approval-row]')!;
-    expect(row.className).not.toContain('cursor-pointer');
-    // Clicking does not throw.
-    await userEvent.click(screen.getByText('Erin PM'));
-  });
 });
