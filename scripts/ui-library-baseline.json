@@ -1602,7 +1602,7 @@
  },
  "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
   "hand-built-import": 2,
-  "page-spacing": 18
+  "page-spacing": 7
  },
  "pmo-portal/pages/quantityChanges/QuantityChanges.tsx": {
   "hand-built-import": 2,
@@ -1642,10 +1642,6 @@
  },
  "pmo-portal/pages/sales-invoices/InvoiceStatusTimeline.tsx": {
   "page-spacing": 4
- },
- "pmo-portal/pages/sales-invoices/PhoneListToolbar.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
  },
  "pmo-portal/pages/sales-invoices/SalesInvoiceDetail.tsx": {
   "hand-built-import": 2,
@@ -1733,7 +1729,7 @@
  },
  "pmo-portal/pages/siteReports/SiteReportPeopleHours.tsx": {
   "hand-built-import": 1,
-  "page-spacing": 9
+  "page-spacing": 6
  },
  "pmo-portal/pages/siteReports/SiteReportPhotos.tsx": {
   "hand-built-import": 1,
@@ -1749,7 +1745,7 @@
  },
  "pmo-portal/pages/siteReports/SiteReports.tsx": {
   "hand-built-import": 2,
-  "page-spacing": 7
+  "page-spacing": 2
  },
  "pmo-portal/pages/siteReports/list/siteReportListConfig.tsx": {
   "hand-built-import": 2,
