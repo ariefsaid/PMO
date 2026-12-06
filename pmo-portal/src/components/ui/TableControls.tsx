@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { cn } from './cn';
-import { Icon } from './icons';
+import { SearchIcon } from 'lucide-react';
+import { Input } from '@/src/components/shadcn/input';
 import { trackSearchUsed } from '@/src/lib/analytics';
 
 const SEARCH_USED_DEBOUNCE_MS = 500;
@@ -12,14 +13,22 @@ export interface FilteredEmptyOptions {
   onClearFilters: () => void;
 }
 
-/** Toolbar seamed to the table top (or `standalone` fully rounded). */
+/**
+ * Toolbar seamed to the table top (or `standalone` fully rounded). `flat` is the row inside a framed
+ * list card: no box of its own, only the rule under it.
+ */
 export const Toolbar: React.FC<
-  React.HTMLAttributes<HTMLDivElement> & { standalone?: boolean }
-> = ({ standalone = false, className, children, ...rest }) => (
+  React.HTMLAttributes<HTMLDivElement> & { standalone?: boolean; flat?: boolean }
+> = ({ standalone = false, flat = false, className, children, ...rest }) => (
   <div
     className={cn(
-      'flex flex-wrap items-center gap-2 border border-border bg-card px-[var(--space-content-inset)] py-2',
-      standalone ? 'mb-[var(--space-group)] rounded-lg' : 'rounded-t-lg border-b-0',
+      'flex flex-wrap items-center gap-2',
+      flat
+        ? 'border-b border-border px-3 py-2.5'
+        : [
+            'border border-border bg-card px-[var(--space-content-inset)] py-2',
+            standalone ? 'mb-[var(--space-group)] rounded-lg' : 'rounded-t-lg border-b-0',
+          ],
       className
     )}
     {...rest}
@@ -93,28 +102,24 @@ export const SearchMini: React.FC<SearchMiniProps> = ({
     onKeyDown?.(e);
   };
 
-  // The input is the whole bordered box (the icon sits over its start), so the field's own left edge is the box's
-  // left edge: one edge for the search, not one for the box and a second for the input inside it.
+  // The library Input is the whole bordered box; the icon sits over its start.
   return (
     <div
       className={cn(
-        'touch-target relative flex h-[var(--control-height)] min-w-0 items-center text-control sm:min-w-[190px] [&_svg]:size-[15px] [&_svg]:text-muted-foreground',
+        'touch-target relative flex min-w-0 items-center sm:min-w-[190px]',
         containerClassName
       )}
       // The touch target's expanded hit area is outside the input: a tap there still lands in the field.
       onClick={() => inputRef.current?.focus()}
     >
-      <Icon name="search" className="pointer-events-none absolute left-3" />
-      <input
+      <SearchIcon aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
+      <Input
         ref={inputRef}
         type="search"
         autoComplete="off"
         value={value}
         onKeyDown={handleKeyDown}
-        className={cn(
-          'h-full w-full min-w-0 rounded-md border border-border bg-card pl-9 pr-3 text-control outline-none placeholder:text-muted-foreground hover:border-input',
-          className
-        )}
+        className={cn('pl-8', className)}
         {...rest}
       />
     </div>
