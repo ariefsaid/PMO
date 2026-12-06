@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vendorChunkFor } from './vendorChunk';
+import { APP_SHARED_CHUNK, APP_SHARED_MIN_SHARE, APP_SHARED_TEST, codeSplittingGroups, vendorChunkFor } from './vendorChunk';
 
 /**
  * The regression this suite exists for: the previous inline predicate matched the literal
@@ -54,5 +54,51 @@ describe('vendorChunkFor', () => {
 
   it('handles windows-style separators', () => {
     expect(vendorChunkFor('C:\\repo\\node_modules\\react-router\\dist\\index.mjs')).toBe('vendor-react');
+  });
+});
+
+/**
+ * #3428 — the build must not split application code into hundreds of per-module files again.
+ * A cold open loads every chunk it touches, and at 2x CPU the renderer paid 2–3 s of per-FILE
+ * loader/module-map/compile work. ONE merged `app-shared` chunk (no maxSize — splitting it broke
+ * sign-in) fixed the journeys: 0 red of 18, 758 JS files down to 232.
+ */
+describe('codeSplittingGroups', () => {
+  const groups = codeSplittingGroups();
+
+  it('keeps the vendor families as their own long-cache chunks', () => {
+    const vendor = groups[0].name as (id: string) => string | null;
+    expect(vendor('/repo/node_modules/react-router/dist/index.mjs')).toBe('vendor-react');
+    expect(vendor('/repo/node_modules/@tanstack/react-query/build/index.js')).toBe('vendor-query');
+    expect(vendor('/repo/node_modules/@supabase/supabase-js/dist/main/index.js')).toBe('vendor-supabase');
+    expect(vendor('/repo/node_modules/recharts/es6/index.js')).toBe('vendor-recharts');
+    // App code falls through to the app-shared group.
+    expect(vendor('/repo/pmo-portal/pages/Companies.tsx')).toBeNull();
+  });
+
+  it('merges application modules shared by 2 chunks into one app-shared chunk, with NO size cap', () => {
+    const shared = groups[1];
+    expect(shared.name).toBe(APP_SHARED_CHUNK);
+    expect(shared.minShareCount).toBe(APP_SHARED_MIN_SHARE);
+    // maxSize is the arm that broke sign-in — it must never come back.
+    expect(shared).not.toHaveProperty('maxSize');
+  });
+
+  it('matches src/, pages/ and components/ on either path separator', () => {
+    for (const id of [
+      '/repo/pmo-portal/src/lib/db/companies.ts',
+      '/repo/pmo-portal/pages/Companies.tsx',
+      '/repo/pmo-portal/components/shell/Rail.tsx',
+      'C:\\repo\\pmo-portal\\pages\\Companies.tsx',
+    ]) {
+      expect(APP_SHARED_TEST.test(id), id).toBe(true);
+    }
+    for (const id of ['/repo/pmo-portal/App.tsx', '/repo/pmo-portal/index.tsx', '/repo/pmo-portal/routePreload.ts']) {
+      expect(APP_SHARED_TEST.test(id), id).toBe(false);
+    }
+  });
+
+  it('exposes the arms as an argument, so the chosen share is a measurement, not a guess', () => {
+    expect((codeSplittingGroups(5)[1] as { minShareCount: number }).minShareCount).toBe(5);
   });
 });

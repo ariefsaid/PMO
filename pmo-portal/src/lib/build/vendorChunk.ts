@@ -1,5 +1,6 @@
 /**
- * Vendor-chunk assignment for rollup/rolldown `manualChunks`.
+ * Chunk assignment for rolldown's `output.codeSplitting.groups` (the Vite 8 replacement for
+ * `manualChunks`).
  *
  * Extracted from `vite.config.ts` so it can be UNIT TESTED. It previously lived as an inline
  * closure in the config with no testable seam, and that cost us: the react rule matched the literal
@@ -11,6 +12,16 @@
  * Matching is anchored to a `node_modules/` path segment: an un-anchored `id.includes('react')`
  * also swallows application files (`src/lib/react-helpers.ts`) and future sibling packages
  * (`react-router-devtools`, `@react-router/*`).
+ *
+ * TWO groups, deliberately:
+ * 1. the vendor families below (long-lived browser cache);
+ * 2. one merged `app-shared` chunk for application modules imported by more than one chunk (#3428).
+ *
+ * #3428: a cold open used to fetch ~226 separate JS files; the renderer pays loader, module-map and
+ * compile work per FILE at 2x CPU, which pushed the page's first read past its 5 s check. Merging
+ * shared app modules cut the build from 758 JS files to 232 and the failing journeys went 18/18
+ * green on the test box. `maxSize` must NOT be added to `app-shared`: splitting it broke sign-in
+ * (arm K in docs/private/build-1215/overnight-1129/cpu-3428-pages-cause.md).
  */
 
 /** Chunk names are stable — they become long-lived browser cache keys. */
@@ -53,4 +64,28 @@ export function vendorChunkFor(id: string): VendorChunk | undefined {
     if (packages.includes(pkg)) return chunk;
   }
   return undefined;
+}
+
+/** The one merged application-code chunk (#3428). */
+export const APP_SHARED_CHUNK = 'app-shared';
+
+/**
+ * How many chunks must import an application module before it joins `app-shared`
+ * (`minShareCount`). Chosen by measurement — see the table in the #3428 fix report;
+ * `codeSplittingGroups` takes it as an argument so the arms stay testable.
+ */
+export const APP_SHARED_MIN_SHARE = 2;
+
+/** Application code only — vendor groups are matched first, by `vendorChunkFor`. */
+export const APP_SHARED_TEST = /[\\/](src|pages|components)[\\/]/;
+
+/**
+ * The `output.codeSplitting.groups` for the production build (Vite 8 / rolldown).
+ * No `maxSize` on `app-shared`: arm K in the #3428 report split it and broke sign-in.
+ */
+export function codeSplittingGroups(minShareCount: number = APP_SHARED_MIN_SHARE) {
+  return [
+    { name: (id: string) => vendorChunkFor(id) ?? null },
+    { name: APP_SHARED_CHUNK, test: APP_SHARED_TEST, minShareCount },
+  ];
 }

@@ -10,7 +10,7 @@ import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVer
 import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
 import { startupPreload } from './src/lib/build/startupPreload';
-import { vendorChunkFor } from './src/lib/build/vendorChunk';
+import { codeSplittingGroups } from './src/lib/build/vendorChunk';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
 
 // ADR-0042 §4: inline the product version + the deployed commit sha at build
@@ -200,15 +200,20 @@ export default defineConfig({
     sourcemap: isDeployBuild(process.env) ? 'hidden' : false,
     rollupOptions: {
       output: {
-        // Vite 8 (rolldown) only accepts the function form of manualChunks.
-        // Behaviour is identical to the previous object form: each dep maps to
-        // the same named chunk (long-lived browser cache for rarely-changed
-        // vendor bundles).
+        // #3428: TWO codeSplitting groups (vendor families, then one merged `app-shared` chunk for
+        // app modules imported by more than one chunk) instead of a per-module split. A cold open
+        // used to fetch ~226 files and the renderer's per-FILE loader/module-map/compile work pushed
+        // the page's first read past its 5 s check at 2x CPU; the merge took the build from 758 JS
+        // files to 232 and 18/18 journeys green.
+        //
         // Delegated to a TESTED module (src/lib/build/vendorChunk.ts). It used to be an inline
         // closure here, which is how the react rule came to match the literal 'react-router-dom'
         // while the router's code actually lives in node_modules/react-router/ — silently dropping
-        // the router out of vendor-react for the whole v7 era, with every test green.
-        manualChunks: vendorChunkFor,
+        // the router out of vendor-react for the whole v7 era, with every test green. The chunk
+        // COUNT is guarded too (chunkCount.test.ts): it must not creep back toward 758.
+        //
+        // Do NOT add `maxSize` to the app-shared group: splitting it broke sign-in (arm K).
+        codeSplitting: { groups: codeSplittingGroups() },
       },
     },
   },
