@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Button, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill,
-  TextArea, TextField, useToast, type MobileDecisionAction,
+  Button, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill,
+  TextArea, TextField, useToast, type IconName, type MobileDecisionAction,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
@@ -41,6 +41,23 @@ import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 type Dialog = 'return' | 'correct' | null;
 
 const hours = (minutes: number | null) => (minutes === null ? '—' : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`);
+
+/**
+ * #3270: decorative glyph for a header decision button. Keyed on `decisionActions[].key`,
+ * the action's existing stable identity — never on the translated label. The label stays
+ * the accessible name.
+ */
+const decisionIcon = (key: string): IconName => {
+  switch (key) {
+    case 'save': return 'check';
+    case 'submit': return 'arrow-up';
+    case 'withdraw': return 'back';
+    case 'return': return 'back';
+    case 'validate': return 'check';
+    case 'correct': return 'pencil';
+    default: return 'chev';
+  }
+};
 
 /**
  * `/site-reports/:reportId` (#1522). Phone first: the day's sections in entry order, the decision bar in view.
@@ -227,7 +244,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         actions={narrow ? undefined : (
           <div className="flex flex-wrap gap-2">
             {decisionActions.map((a) => (
-              <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}>{a.label}</Button>
+              <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>
             ))}
           </div>
         )}

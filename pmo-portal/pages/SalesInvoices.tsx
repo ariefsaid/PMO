@@ -346,11 +346,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     ? { pending: true as const }
     : !odooOffline && viewTarget && mode !== undefined
     ? canApproveDraft(viewTarget)
-      ? { label: t('finance:receivables.approve', 'Approve'), onClick: () => setSubmitTarget(viewTarget) }
+      ? { key: 'approve' as const, label: t('finance:receivables.approve', 'Approve'), onClick: () => setSubmitTarget(viewTarget) }
       : (viewTarget.status === 'Submitted' || viewTarget.status === 'Unpaid') && !viewTarget.received_date && canRecordReceipt && !(viewTarget.pmo_native && !native)
-        ? { label: t('finance:receivables.markReceived', 'Record delivery'), onClick: () => setReceiptTarget(viewTarget) }
+        ? { key: 'recordDelivery' as const, label: t('finance:receivables.markReceived', 'Record delivery'), onClick: () => setReceiptTarget(viewTarget) }
         : (viewTarget.status === 'Submitted' || viewTarget.status === 'Unpaid') && (viewTarget.erp_outstanding_amount ?? 0) > 0 && may('create', 'incomingPayment')
           ? {
+            key: 'recordPayment' as const,
             label: t('finance:receivables.recordPayment', 'Record payment'),
             onClick: () => {
               leavingRecordRef.current = true;

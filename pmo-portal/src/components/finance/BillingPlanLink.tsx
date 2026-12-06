@@ -1,3 +1,4 @@
+import { Icon } from '@/src/components/ui';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,7 @@ const Inner: React.FC<{ className?: string }> = ({ className }) => {
   if (!links?.hasPlanCandidates && !links?.hasPlanSettings) return null;
   return (
     <Link to="/finance/billing-plan" data-testid="receivables-billing-plan-link" className={className ?? 'inline-flex min-h-8 items-center text-control font-medium underline underline-offset-2'}>
-      {t('billingPlan.entryLink', 'Billing plan')}
+      <Icon name="cal" className="mr-1.5" />{t('billingPlan.entryLink', 'Billing plan')}
     </Link>
   );
 };

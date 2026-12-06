@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, FormGrid, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
+import { Button, Checkbox, DataTable, FormGrid, Icon, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';
@@ -199,7 +199,7 @@ const StockTransferDetail: React.FC = () => {
           name={`${t('transfers.detailTitle')} ${transfer.number}`}
           status={<StatusPill variant={TRANSFER_VARIANT[transfer.status]}>{t(`transfers.status.${transfer.status}`)}</StatusPill>}
           meta={facts}
-          actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}>{t('transfers.print.action')}</Link> : undefined}
+          actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
           menuItems={recallItems}
         />
       </section>

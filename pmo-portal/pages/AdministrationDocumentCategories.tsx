@@ -2,7 +2,7 @@ import { AdministrationActions } from '@/src/components/admin/AdministrationActi
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, EntityFormModal, Checkbox, ConfirmDialog, ListState, SelectField, TextField, useToast } from '@/src/components/ui';
+import { Badge, Button, EntityFormModal, Checkbox, ConfirmDialog, ListState, SelectField, TextField, useToast, Icon } from '@/src/components/ui';
 import { RowMenu } from '@/src/components/ui/RowMenu';
 import { can } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
@@ -266,7 +266,7 @@ const AdministrationDocumentCategories: React.FC = () => {
         <>
           {canManage && (
             <AdministrationActions><Button variant="outline" onClick={() => setNewOpen(true)}>
-              {t('administration:documentCategories.newTitle', 'New category')}
+              <Icon name="plus" />{t('administration:documentCategories.newTitle', 'New category')}
             </Button></AdministrationActions>
           )}
           <div role="list" aria-label={t('administration:documentCategories.listLabel', 'Document categories')} className="min-w-0 rounded-lg border border-border bg-card">

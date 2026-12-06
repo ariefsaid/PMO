@@ -14,8 +14,7 @@ import {
   Switch,
   TextField,
   ViewToggle,
-  useToast,
-} from '@/src/components/ui';
+  useToast, Icon } from '@/src/components/ui';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useOrgFeatures, invalidateFeatureState } from '@/src/hooks/useOrgFeatures';
@@ -304,7 +303,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
 
   return (
     <div className="min-w-0 space-y-6">
-      {(Object.keys(queued).length > 0 || limitDraft !== null) && <AdministrationActions><Button variant="outline" onClick={() => { setQueued({}); setValues({}); setLimitDraft(null); }}>{t('console.discard', 'Discard changes')}</Button></AdministrationActions>}
+      {(Object.keys(queued).length > 0 || limitDraft !== null) && <AdministrationActions><Button variant="outline" onClick={() => { setQueued({}); setValues({}); setLimitDraft(null); }}><Icon name="x" />{t('console.discard', 'Discard changes')}</Button></AdministrationActions>}
       <ViewToggle semantics="toggle" ariaLabel={t('console.viewLabel', 'Feature settings view')} value={view} onChange={setView} options={[{ value: 'organisation', label: t('console.orgView', 'This organisation') }, { value: 'plans', label: t('console.planDefaultsHeading', 'Plan defaults and limits') }]} />
       {view === 'organisation' && <Card data-testid="console-header" className="px-4 py-4">
         {header}

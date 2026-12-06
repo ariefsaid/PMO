@@ -592,7 +592,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const editInMenu = canEdit && ((compact && !isDesktopHeader) || primaryRendered);
   const editButton = canEdit && !editInMenu ? (
     <Button variant={editIsPrimary && !primaryRendered ? "primary" : "outline"} size="sm" className="touch-target" onClick={onEditProject}>
-      {t('projectDetail.header.action.edit', 'Edit')}
+      <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;
   const primarySlot = primaryAction ? <span ref={primarySlotRef} className="inline-flex">{primaryAction}</span> : null;
@@ -617,6 +617,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const detailsPanel = hasDetails ? (
     <Popover>
       <PopoverTrigger className={`${buttonClasses('ghost', 'sm', 'touch-target')} shrink-0 whitespace-nowrap`}>
+        <Icon name="info" />
         {t('projectDetail.header.projectDetails', 'Project details')}
       </PopoverTrigger>
       <PopoverContent ref={detailsPopupRef} initialFocus={detailsPopupRef} align="end" className="max-h-[min(80vh,36rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-1">

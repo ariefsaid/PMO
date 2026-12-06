@@ -17,8 +17,7 @@ import {
   ListState,
   ConfirmDialog,
   AccessDenied,
-  useToast,
-} from '@/src/components/ui';
+  useToast, Icon } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -239,7 +238,7 @@ const ContactDetail: React.FC = () => {
             aria-expanded={logFormOpen}
             onClick={() => setLogFormOpen((open) => !open)}
           >
-            {t('contactDetail.activity.logAction', 'Log activity')}
+            <Icon name="plus" />{t('contactDetail.activity.logAction', 'Log activity')}
           </Button>
         ) : undefined}
         actions={canEdit ? (
@@ -249,7 +248,7 @@ const ContactDetail: React.FC = () => {
             data-testid="contact-edit"
             onClick={() => setEditOpen(true)}
           >
-            {t('contactDetail.edit', 'Edit')}
+            <Icon name="pencil" />{t('contactDetail.edit', 'Edit')}
           </Button>
         ) : undefined}
         actionsAfterPrimary
