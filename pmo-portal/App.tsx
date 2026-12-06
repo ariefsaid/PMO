@@ -104,7 +104,7 @@ import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContex
 import { AccountMenu } from '@/src/components/shell/AccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
-import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY, usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
+import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
 //    #1834 fires it on nav-link hover/focus/pointerdown and on route entry, so
@@ -560,10 +560,13 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const canReadClaims = may('view', 'progressClaim');
   const canViewBilling = may('view', 'salesInvoice');
   const preload = useCallback((href: string) => {
-    const setting = queryClient.getQueryState([HIDE_PRICES_ENABLED_KEY, orgId]);
-    const caller = queryClient.getQueryState([MAY_SEE_PRICES_KEY, orgId, currentUser?.id]);
-    const currentPriceAnswer = setting?.status === 'error' || (setting?.status === 'success' && (setting.data === false || caller?.status === 'success' || caller?.status === 'error'));
-    preloadForPath(href, orgId && currentUser ? { orgId, client: queryClient, canViewWorkOrderPlan, canReadClaims, canViewBilling, viewer: currentUser, overviewAccess: !loading && session && priceVisibilityReady && currentPriceAnswer ? { may, realRole } : undefined } : undefined);
+    // #3392: access travels while the price answer is still in flight, so the price-free project row read
+    // starts at the page commit instead of behind the answer. The price-bearing reads stay gated on the
+    // resolved answer inside the preloaders; priceVisibilityReady re-fires this preload for the current
+    // route the moment the answer lands, so those reads still start without a navigation.
+    preloadForPath(href, orgId && currentUser ? { orgId, client: queryClient, canViewWorkOrderPlan, canReadClaims, canViewBilling, viewer: currentUser, overviewAccess: !loading && session ? { may, realRole } : undefined } : undefined);
+  // #3392: priceVisibilityReady stays a dependency though the body no longer reads it — its flip re-creates this callback so the subscription effect below re-fires the route preload and the masked reads start the moment the answer lands.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the deliberate retrigger above
   }, [orgId, canViewWorkOrderPlan, canReadClaims, canViewBilling, currentUser, may, realRole, loading, session, priceVisibilityReady]);
   const { t } = useTranslation();
   const [paletteOpen, setPaletteOpen] = useState(false);
