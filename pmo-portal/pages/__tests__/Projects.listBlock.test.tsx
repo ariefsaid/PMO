@@ -96,7 +96,7 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     // Header has count, layout switch, Export & import, and primary action
     const header = screen.getByTestId('list-page-header');
     expect(within(header).getByTestId('list-page-count')).toHaveTextContent('2');
-    expect(within(header).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /new project/i })).toBeInTheDocument();
 

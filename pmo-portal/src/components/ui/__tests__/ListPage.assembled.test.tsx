@@ -160,7 +160,8 @@ describe('Assembled ListPage block', () => {
     const header = screen.getByTestId('list-page-header');
     expect(within(header).getByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
     expect(within(header).getByTestId('list-page-count')).toHaveTextContent('2');
-    expect(within(header).getByRole('tablist', { name: 'Layout' })).toBeInTheDocument();
+    // The layout switch sits at the far end of the toolbar row, not in the title band.
+    expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: 'Layout' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /Export & import/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'New project' })).toBeInTheDocument();
 
@@ -178,7 +179,8 @@ describe('Assembled ListPage block', () => {
     expect(within(toolbar).getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
     expect(within(toolbar).getByLabelText('Group by')).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: /Columns/i })).toBeInTheDocument();
-    expect(within(toolbar).getByText('Showing 2 of 10')).toBeInTheDocument();
+    // The count moved from the toolbar to the frame's footer.
+    expect(screen.getByText('Showing 2 of 10')).toBeInTheDocument();
 
     // Hide a column via toolbar Columns chooser
     await user.click(within(toolbar).getByRole('button', { name: /Columns/i }));
@@ -225,7 +227,7 @@ describe('Assembled ListPage block', () => {
     expect(within(header).getByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(within(header).getByTestId('list-page-count')).toHaveTextContent('4');
-    expect(within(header).getByRole('tablist', { name: 'Task view' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: 'Task view' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'New task' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toBeInTheDocument();
   });

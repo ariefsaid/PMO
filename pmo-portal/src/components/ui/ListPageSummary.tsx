@@ -36,7 +36,7 @@ export const ListPageSummary: React.FC<{
 
   if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary)) {
     return (
-      <div data-testid="list-page-summary" className="mb-4">
+      <div data-testid="list-page-summary" className="border-b px-3 py-2.5">
         {summary as React.ReactNode}
       </div>
     );
@@ -57,9 +57,9 @@ export const ListPageSummary: React.FC<{
   const body = (
     <div className="space-y-4">
       {exceptions.length > 0 && (
-        <div className="flex flex-wrap gap-x-8 gap-y-1 rounded-md border border-border bg-card px-4 py-1.5">
+        <div className="flex flex-wrap gap-x-8 gap-y-1 px-0 py-0.5">
           {exceptions.map((item) => (
-            <div key={item.key} className="flex items-center gap-2 text-control">
+            <div key={item.key} className="flex items-center gap-2 text-sm">
               {item.onClick ? (
                 <button
                   type="button"
@@ -91,11 +91,11 @@ export const ListPageSummary: React.FC<{
 
   if (!isDesktop && config.collapsibleOnPhone !== false) {
     return (
-      <details data-testid="list-page-summary" className={cn('mb-4 rounded-md border border-border bg-card', embedded && 'max-sm:mb-2')}>
-        <summary className="cursor-pointer px-4 py-3 text-control font-medium">
+      <details data-testid="list-page-summary" className="border-b">
+        <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium">
           {config.summaryLabel ?? t('table.summary', 'Summary')}
         </summary>
-        <div className="px-4 pb-4">{body}</div>
+        <div className="px-3 pb-3">{body}</div>
       </details>
     );
   }
@@ -103,7 +103,7 @@ export const ListPageSummary: React.FC<{
   return (
     <div
       data-testid="list-page-summary"
-      className={cn('mb-4', embedded && '[--space-content-inset:var(--panel-inset)]')}
+      className={cn('border-b px-3 py-2.5', embedded && '[--space-content-inset:var(--panel-inset)]')}
     >
       {body}
     </div>
