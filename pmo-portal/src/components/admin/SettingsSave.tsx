@@ -1,4 +1,4 @@
-import { Icon } from '@/src/components/ui';
+import { CheckIcon } from 'lucide-react';
 import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
@@ -58,7 +58,7 @@ export const SettingsSaveAction: React.FC<{ describedBy?: string }> = ({ describ
         loading={context.saving}
         disabled={pending.length === 0 || pending.some((entry) => entry.invalid || entry.busy)}
         onClick={() => void context.saveAll()}>
-        <Icon name="check" />{t('ui:pageSave.save', 'Save')}
+        <CheckIcon aria-hidden size="1em" />{t('ui:pageSave.save', 'Save')}
       </Button>
     </div>
   );
