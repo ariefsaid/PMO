@@ -232,6 +232,7 @@
     "src/lib/build/appFileCache.ts",
     "src/lib/build/catalogueVersion.ts",
     "src/lib/build/routeRepositoryPreload.ts",
+    "src/lib/build/startupGraph.ts",
     "src/lib/build/startupPreload.ts",
     "src/lib/build/vendorChunk.ts",
     "src/lib/db/openingBalances.concurrent.integration.mjs",
