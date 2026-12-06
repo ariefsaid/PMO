@@ -1,8 +1,12 @@
-# Burst: many builds, one integration
+# Batches: many builds, one integration
 
-Read only when the owner calls for a burst. A burst raises throughput by fanning out builds.
-Testing stays on the integration branch, because the database, the browser suite and the type
-check are shared resources: run in parallel they queue behind each other and fail on timeouts.
+Every change reaches `dev` this way, one worker or eight. Builds can be many; testing and the pull
+request are one, because the database, the browser suite, the type check and CI are shared and
+slow: run per change they queue behind each other and cost a CI run each.
+
+A single session with a few changes follows steps 3, 4, 7 and 8: commit each change locally, put
+them on one batch branch, prove it, push once. A burst (the owner asks for more throughput) adds
+the fan-out in steps 1, 2 and 5.
 
 ## Shape
 1. **Task list.** Tasks that touch different files, each naming the test that says it is done.
@@ -30,7 +34,7 @@ check are shared resources: run in parallel they queue behind each other and fai
 - Start at eight tasks per batch. Raise it only after a batch lands in one CI round.
 - One strong model diagnoses and integrates; one cheaper model builds. Choose both before the
   burst and keep them.
-- Money, permission and sign-in changes ship alone, outside a burst.
+- Sign-in, permission, RLS, tenancy and money changes ship alone, outside a batch.
 - No burst in the day before a release.
 - Spare quota goes to work that cannot break a release (friction walks, audits that file issues),
   never to more builders than the batch size.

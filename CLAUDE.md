@@ -13,14 +13,22 @@ SaaS for contract- and project-based organizations. React 19 + Vite + TypeScript
   nothing is pushed to `dev`.
 
 ## How to work
-Build the change yourself in this session: read the code, write the test, make it pass, open one PR
-to `dev`. Work in your own git worktree off `origin/dev`; the main checkout is shared. A new worktree
-needs `npm ci` in `pmo-portal/`, `scripts/setup-hooks.sh` and `scripts/vendor-skills.sh`. Use subagents for independent searches or genuinely parallel pieces. Fix the cause of a
-red test in the app; a test changes only when the behaviour it describes changed on purpose.
+Build the change yourself in this session: read the code, write the test, make it pass. Work in your
+own git worktree off `origin/dev`; the main checkout is shared. A new worktree needs `npm ci` in
+`pmo-portal/`, `scripts/setup-hooks.sh` and `scripts/vendor-skills.sh`. Use subagents for independent
+searches or genuinely parallel pieces. Fix the cause of a red test in the app; a test changes only
+when the behaviour it describes changed on purpose.
+
+**Work reaches `dev` in batches, features included.** CI is slow, so a change does not get a pull
+request of its own. Commit locally; when a pull request to `dev` is already open, add your commits to
+its branch, otherwise start `batch/<date>-<topic>` and keep adding until the batch is worth one CI
+run. Push once, when the batch is proven (`docs/burst.md`). The pre-push hook refuses a second open
+branch. The only changes that ship alone are sign-in, permissions, RLS, tenancy and money.
 
 Before a PR, from `pmo-portal/`: `npm run check:guards`, `npm run typecheck`, `npx eslint
 --max-warnings=0 <touched files>`, and the test files you touched. A change to sign-in, permissions,
-RLS, tenancy or money also gets a security review of the diff, and ships as its own PR.
+RLS, tenancy or money also gets a security review of the diff, and ships as its own PR
+(push it with the owner's words: `CI_ROUND_OK="<their words>" git push ...`).
 
 ## Layout
 - `pmo-portal/` is the app; run npm there. Pages and routes sit at its root (`pages/`, `App.tsx`);
@@ -68,5 +76,5 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 | A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |
-| The owner asks for a burst or more throughput | `docs/burst.md` |
+| Getting work to `dev`: batches, and bursts of parallel builds | `docs/burst.md` |
 | What to work on next | the pinned Roadmap issue on GitHub |
