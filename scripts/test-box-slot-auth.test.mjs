@@ -55,8 +55,8 @@ test('slot 2 provisioning names the slot own app origin, over https, in the auth
   assert.equal(siteUrl, 'site_url = "https://127.0.0.1:3010"');
   assert.equal(
     redirects,
-    'additional_redirect_urls = ["https://127.0.0.1:3010", "https://127.0.0.1:3010/**", "https://localhost:3010/**", "http://127.0.0.1:3010/**", "http://localhost:3010/**"]',
-    'every allowlisted redirect origin must be the slot own origin, keeping both schemes',
+    'additional_redirect_urls = ["https://127.0.0.1:3010", "https://127.0.0.1:3010/**", "https://localhost:3010", "https://localhost:3010/**", "http://127.0.0.1:3010/**", "http://localhost:3010", "http://localhost:3010/**"]',
+    'every allowlisted redirect origin must be the slot own origin, keeping both schemes AND the bare forms',
   );
 });
 
@@ -92,6 +92,19 @@ test('the committed config keeps the http dev origin for Mac worktrees; the prov
   assert.match(committed, /^site_url = "http:\/\/127\.0\.0\.1:3000"$/m);
   assert.match(committed, /^additional_redirect_urls = .*https:\/\/localhost:3000\/\*\*/m);
   assert.match(committed, /^additional_redirect_urls = .*http:\/\/localhost:3000\/\*\*/m);
+  // AC-AUTH-005 (#3428): the magic-link flow requests the BARE window.location.origin, and a
+  // `/**` allowlist pattern needs a path — without the bare entries GoTrue fell back to site_url,
+  // naming an origin the https-only e2e build cannot answer. Both loopback forms; the closing
+  // quote keeps the search off the `/**` siblings.
+  const committedAllowlist = committed.match(/^additional_redirect_urls = .*/m)[0];
+  assert.ok(
+    committedAllowlist.includes('"https://localhost:3000"'),
+    'the committed allowlist must carry the bare https://localhost:3000 entry (AC-AUTH-005, #3428)',
+  );
+  assert.ok(
+    committedAllowlist.includes('"http://localhost:3000"'),
+    'the committed allowlist must carry the bare http://localhost:3000 entry (AC-AUTH-005, #3428)',
+  );
   // In the wiring: test-box-remote.sh runs the rewrite exactly once, AFTER the k>1-only block,
   // so slot 1 (whose box app is https on :3000 too) gets it as well.
   const remote = fs.readFileSync(REMOTE, 'utf8');
