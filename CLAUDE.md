@@ -39,6 +39,10 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
 
 ## Gotchas no config will tell you
+- A comment that points at `docs/specs/`, `docs/plans/` or another removed folder is history, not a
+  broken link: read it with `git show e1cd6e1dd:<path>` (`docs/README.md` lists what was removed).
+- A hook that refuses a command names itself and the script to use instead. It judges the command
+  being run, so searching for or writing about that command is fine.
 - `npm run e2e` runs every browser lane; bare `npx playwright test` silently skips the serial lane.
 - Import from `react-router` (v8 removed `react-router-dom`).
 - Regenerate `package-lock.json` with `scripts/relock.sh`; `npm install` on a Mac drops Linux-only

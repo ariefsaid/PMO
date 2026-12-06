@@ -14,7 +14,7 @@
 #                                cherry-pick -n, push -n are routine git and must pass
 #
 # Enforcement scope: shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker and the
-# Director) are held; shells without it — the owner's own terminal — pass straight through, so the
+# main session) are held; shells without it — the owner's own terminal — pass straight through, so the
 # folder can sit on PATH globally (scripts/setup-agent-shims.sh) without taking the owner's hatch.
 set -uo pipefail
 

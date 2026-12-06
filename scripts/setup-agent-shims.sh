@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wire the agent shims onto PATH for every shell an Orca worker or the Director spawns.
+# Wire the agent shims onto PATH for every shell an Orca worker or the main session spawns.
 #
 #   scripts/setup-agent-shims.sh              install (idempotent — run once per machine)
 #   scripts/setup-agent-shims.sh --uninstall  remove exactly what install added
@@ -21,7 +21,7 @@
 # .zprofile, non-login `zsh -c` via .zshenv, interactive shells via either.
 #
 # The shims enforce only in agent sessions (ORCA_AGENT_SESSION_ID set): every Orca worker,
-# sub-worker and the Director carries it; the owner's own shell keeps the documented escape
+# sub-worker and the main session carries it; the owner's own shell keeps the documented escape
 # hatch. Per-dispatch `PATH="$PWD/scripts/agent-git-shim:$PATH"` stays valid as defense in depth.
 set -euo pipefail
 
