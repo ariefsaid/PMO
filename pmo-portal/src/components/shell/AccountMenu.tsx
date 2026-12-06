@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Menu } from '@/src/components/ui/menu';
+import { Menu } from '@/src/components/shadcn/menu';
 import { Avatar } from '@/src/components/ui/Avatar';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';

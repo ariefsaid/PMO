@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu } from './menu';
+import { Menu } from '@/src/components/shadcn/menu';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from './menuStyles';
 import { Button } from './Button';
 import { Icon } from './icons';

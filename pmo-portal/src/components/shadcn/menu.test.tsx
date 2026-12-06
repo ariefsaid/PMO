@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter } from 'react-router';
-import { Menu } from '../menu';
+import { Menu } from './menu';
 
 describe('shared Menu wrapper', () => {
   it('closes after selecting a link and releases the inert app layer', async () => {

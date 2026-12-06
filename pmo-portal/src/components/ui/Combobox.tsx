@@ -12,7 +12,8 @@ import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { Icon } from './icons';
-import { FieldError, formControlInvalid, formControlShell } from './FormFields';
+import { FieldError, formControlInvalid } from './FormFields';
+import { formControlShell } from '@/src/components/shadcn/input';
 
 // ---------------------------------------------------------------------------
 // Combobox — the async FK picker (crud-components §4). A searchable

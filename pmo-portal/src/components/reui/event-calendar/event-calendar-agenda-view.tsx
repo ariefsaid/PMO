@@ -26,7 +26,7 @@ import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { addDays, format } from "date-fns"
 
-import { cn } from "@/src/components/ui/cn"
+import { cn } from "@/src/components/shadcn/cn"
 import { IconStack, ScrollArea, CalendarIcon } from "./event-calendar-ui"
 
 // The agenda window length is the agendaDayCount SETTING (the store derives

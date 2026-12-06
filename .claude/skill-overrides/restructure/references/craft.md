@@ -1,6 +1,6 @@
 # Craft relations
 
-Read whole when polishing a composed screen. These are relations between parts, inside PMO's existing controls and tokens.
+Read whole when polishing a composed screen. These are relations between parts, between library parts.
 
 ## Relations to apply
 
