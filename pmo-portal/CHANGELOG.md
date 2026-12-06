@@ -10,6 +10,91 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.50.0](https://github.com/ariefsaid/PMO/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+
+### Features
+
+* **admin:** accounting setup status line with links to each gap ([2e2570c](https://github.com/ariefsaid/PMO/commit/2e2570cf169fe793c1ee0b4d692b564a03d3d9ff))
+* one page hierarchy: lists on the shared list block, records on the record shell ([5c79acd](https://github.com/ariefsaid/PMO/commit/5c79acdaa60251521015dc8033eabb653dbc91fc))
+
+
+### Bug Fixes
+
+* **3392:** reveal the rail link after paint; keep the reveal when geometry is empty ([7a03b7d](https://github.com/ariefsaid/PMO/commit/7a03b7d7f48661999ed0c804aeb4ada227db0ae9))
+* a catalogue fence paints when the instance has no backend ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([bf07bc7](https://github.com/ariefsaid/PMO/commit/bf07bc736f03522c5b4c5e015bfd7e7b9660d37d))
+* adapt group B browser journeys and reserve receivables toolbar ([9e366c6](https://github.com/ariefsaid/PMO/commit/9e366c697bdd226966df3819c07719084cbd3410))
+* **assignments:** pickers never offer a person who has left ([#3404](https://github.com/ariefsaid/PMO/issues/3404)) ([ec20934](https://github.com/ariefsaid/PMO/commit/ec209346c02cbc87b1f189ffb3345c98b766aa95))
+* **assignments:** project manager, spend approver and stand-in pickers follow the left-person rule ([#3404](https://github.com/ariefsaid/PMO/issues/3404)) ([fd14799](https://github.com/ariefsaid/PMO/commit/fd147996f17f6af218c42a0dfb39bc0afb72a2be))
+* **assignments:** remaining pickers follow the left-person rule ([#3404](https://github.com/ariefsaid/PMO/issues/3404)) ([f9c5295](https://github.com/ariefsaid/PMO/commit/f9c52951820593eab0ab90c4eb9abe9859df9288))
+* **auth:** a request with an already-aborted signal never reaches the network (AC-S20) ([36aa5d7](https://github.com/ariefsaid/PMO/commit/36aa5d7a8b04f2ba56e41fc0ed7c5930fa1d6fd6))
+* **auth:** identity change and sign-out cancel in-flight queries before clearing the cache (AC-S20) ([5655896](https://github.com/ariefsaid/PMO/commit/5655896e6313cf7aa27b047cc66ca1f82a26da37))
+* cancel notification count on sign-out ([c53b965](https://github.com/ariefsaid/PMO/commit/c53b965e2f7fea10ab6bde67780baca31cb20739))
+* **ci:** https sign-in for browser jobs, and two tests own their projects ([7fea397](https://github.com/ariefsaid/PMO/commit/7fea39765669be8cbd63ff3b5456ceb740697fb1))
+* **ci:** served adapter-dispatch smoke skips the app builds that restart the edge runtime ([#3391](https://github.com/ariefsaid/PMO/issues/3391)) ([a6c3057](https://github.com/ariefsaid/PMO/commit/a6c305736d509b17c7e5043bed428b477e167efb))
+* **ci:** served smoke skips the app builds that restart the edge runtime ([#3391](https://github.com/ariefsaid/PMO/issues/3391)) ([3cf8a9b](https://github.com/ariefsaid/PMO/commit/3cf8a9b099120673b8abfd5b6697180f7d971ed4))
+* clear hierarchy integration CI reds ([1ec999f](https://github.com/ariefsaid/PMO/commit/1ec999fa18cb9e895524b162c1090295c7f1e1ff))
+* **deps:** bump dompurify to 3.5.1 ([4bb34f7](https://github.com/ariefsaid/PMO/commit/4bb34f7fdc7f7622f10e2ffd302ced12ab8dd29c))
+* **deps:** bump dompurify to 3.5.1 ([8daadb4](https://github.com/ariefsaid/PMO/commit/8daadb4eb0abfb976a66c14b1bcd1cbbedb0399b))
+* **e2e:** picker helper types the name to narrow; task assignee pickers leave out people who have left ([7bb3cd3](https://github.com/ariefsaid/PMO/commit/7bb3cd3449feb87bbd986a821eef04155739f14b))
+* **e2e:** picker helper types the name; task assignee pickers skip people who have left ([e698c0d](https://github.com/ariefsaid/PMO/commit/e698c0d6d4976bb5808bf2c95b7a17f5c16a3256))
+* **e2e:** search box lives beside the listbox; fixture has no dependencies ([01eba7d](https://github.com/ariefsaid/PMO/commit/01eba7df33d82303319a98aa2bfe76b12040abad))
+* **e2e:** the 3403 journey drafts its request instead of setting the org-wide approval chain; seed the material-requests targets baseline ([65a7918](https://github.com/ariefsaid/PMO/commit/65a7918b98b02322dd4f81b57c6ad6ece22842da))
+* **erpnext:** documents state the organisation's ERP company; a missing setting holds with a remedy ([171b388](https://github.com/ariefsaid/PMO/commit/171b38890334e6f42fd0fecd93cbe2d52d1030fb))
+* **erpnext:** ErpError code field takes the override modifier the edge runtime's compiler requires ([38a54f9](https://github.com/ariefsaid/PMO/commit/38a54f9842ab158fe38d334715efda0dc1081ade))
+* **erpnext:** ErpError code narrowed without a declare field; a blank company counts as unset ([505f6e5](https://github.com/ariefsaid/PMO/commit/505f6e5586eff1b296c69b7fd2943e6344839ee4))
+* **erpnext:** every company-scoped body states the binding company; amend builds the replacement before the cancel ([3689e8f](https://github.com/ariefsaid/PMO/commit/3689e8f11b1517c920bec3ba8b5924431e8a6ab2))
+* **erpnext:** one company rule for every writable body; a missing company holds at once ([7113566](https://github.com/ariefsaid/PMO/commit/7113566537eb53769538ff941c97cdf76c6607a4))
+* error boundary above lazy startup chunk, real boot stack in auth suites, same-tab account-switch journey ([44ed5ce](https://github.com/ariefsaid/PMO/commit/44ed5ce7125af50c860e17f0fcc1a01dc254f100))
+* keep a cached startup script from aborting when the worker is cleaned up ([#3388](https://github.com/ariefsaid/PMO/issues/3388)) ([e073f8f](https://github.com/ariefsaid/PMO/commit/e073f8f0b1e89389fd8ddd390ce3cc67def55b90))
+* keep one incident create action and locate task grid content ([24f86f1](https://github.com/ariefsaid/PMO/commit/24f86f18fe8e78f886aed73c461ed3e1d8008822))
+* keep receivables toolbar inert until mode resolves ([3ee0240](https://github.com/ariefsaid/PMO/commit/3ee0240ee01ff8374335d05356d0c6d3ff8e8854))
+* **lists:** Clear all on the shared filter chips once two or more filters are active ([#3381](https://github.com/ariefsaid/PMO/issues/3381)) ([06ccaf6](https://github.com/ariefsaid/PMO/commit/06ccaf6bb65d2bca4fda3f72ed7b09f4f1a7e158))
+* **lists:** Clear all on the shared filter chips once two or more filters are active ([#3381](https://github.com/ariefsaid/PMO/issues/3381)) ([1c34e8a](https://github.com/ariefsaid/PMO/commit/1c34e8af7f219f4f6bb80059c5bfef499b5d60fb))
+* material request row click opens the request; read-budget browser install bounded ([#3393](https://github.com/ariefsaid/PMO/issues/3393)) ([e366f21](https://github.com/ariefsaid/PMO/commit/e366f21e97ba5345ad17e35068de0405ca8fe82b))
+* **material-requests:** a tap on the card opens the request; the work-order link moves to a bounded foot line ([d7a778d](https://github.com/ariefsaid/PMO/commit/d7a778d9a738b7ebf3075980ab40b787d140df62))
+* **material-requests:** list row click opens the request; only the work-order number is the link ([5d101ae](https://github.com/ariefsaid/PMO/commit/5d101ae650a82e2538fc4433acf3de560005fd1e))
+* **material-requests:** on a phone a tap on the card opens the request; the work-order link moves to a bounded foot line ([a787d6f](https://github.com/ariefsaid/PMO/commit/a787d6f0639079e6dd0a007242361118c0be896a))
+* mount the finance figures without waiting for the chart library ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([f24c7b8](https://github.com/ariefsaid/PMO/commit/f24c7b8dde36a1331aa095a243a552627d81a244))
+* preserve list search and issue grouping through hierarchy changes ([b7aff7d](https://github.com/ariefsaid/PMO/commit/b7aff7d0514d0e23e8e159b63bc01934850d04a3))
+* preserve startup preloads after dev merge ([8465e49](https://github.com/ariefsaid/PMO/commit/8465e49b186bd63c83e2883a29760f3ad990cc9e))
+* **projects:** a read that finishes after its query was aborted writes no row cache (AC-S20) ([5597300](https://github.com/ariefsaid/PMO/commit/5597300b6eb3d494d7c60b14e601f33c0e88796f))
+* **projects:** delivery summary read forwards the query's abort signal (AC-S20) ([6372e9d](https://github.com/ariefsaid/PMO/commit/6372e9de81f33ccf07e3d0592b32025d4af71e0b))
+* **projects:** money collection and budget position reads forward the query's abort signal (AC-S20) ([c4b3f14](https://github.com/ariefsaid/PMO/commit/c4b3f1474a1ef45fa767ed9dcc00ac3f1f3ff07a))
+* **projects:** work in hand read forwards the query's abort signal (AC-S20) ([598695c](https://github.com/ariefsaid/PMO/commit/598695c947b30ed1e0891e7c1f2702823708557e))
+* **reads:** route prefetch, My home and project export stop on a cancelled session (AC-S20) ([607919c](https://github.com/ariefsaid/PMO/commit/607919ce30d771081b15802523129bbfa4770b6c))
+* **reads:** route prefetch, My home and project export stop on a cancelled session (AC-S20) ([199dbb8](https://github.com/ariefsaid/PMO/commit/199dbb8559a9f12d5b8bcebeea31961a54b8a658))
+* rebuild kept responses from their bytes so worker GC cannot abort a startup script ([#3388](https://github.com/ariefsaid/PMO/issues/3388)) ([1a61eb6](https://github.com/ariefsaid/PMO/commit/1a61eb616e6744a4eb4c1e2c5671c58c83fbe62f))
+* regenerate tsconfig project file lists after the 1203 merges ([0e34131](https://github.com/ariefsaid/PMO/commit/0e341310a41f99abc1cca6293de4e7b7050d2954))
+* repair round three unit and list return checks ([fd8be10](https://github.com/ariefsaid/PMO/commit/fd8be10c77ed671335b131fa4bdc7a4faa5bfcbc))
+* repoint stock list tests, items form tests to Materials; commonPages on three routes; repositories key list ([52eae6a](https://github.com/ariefsaid/PMO/commit/52eae6a6afdd6ffff57aafcc7203237c39d82688))
+* restore green unit suite after hierarchy merge ([fb6c216](https://github.com/ariefsaid/PMO/commit/fb6c2164f343541d0520a5e6d13c206b2988dc83))
+* **shell:** the bell's inbox page read aborts on sign-out and unmount (AC-S20) ([ed99461](https://github.com/ariefsaid/PMO/commit/ed99461012d40ad1b1bd68b1cc7821b101dc807a))
+* **shell:** the bell's unread count aborts on sign-out (AC-S20) ([101f8bf](https://github.com/ariefsaid/PMO/commit/101f8bfdaa374f1ce332bf5522d13ab21031f5a8))
+* stop pending data requests when a session ends ([a1d2a98](https://github.com/ariefsaid/PMO/commit/a1d2a9817f01bda472b3d3cbeca477bd2682d71a))
+* **test:** give the scurve-demote priming hook an explicit 120s cap ([412eb73](https://github.com/ariefsaid/PMO/commit/412eb73625e3760f1e44e2d66c905d19af054300))
+* **test:** scope getAnimations to scroll area viewports ([69a528b](https://github.com/ariefsaid/PMO/commit/69a528b3641dda59dd88d5dbdbd94bc1660049af))
+* **tests:** keep cluster a inside the 15s budget on the shared box ([2702a74](https://github.com/ariefsaid/PMO/commit/2702a748f6ec203a30653d6334c43b621084f1aa))
+* **tests:** match MyTasks view pill names and fix root-cause timeouts in project-detail tests ([12dd37e](https://github.com/ariefsaid/PMO/commit/12dd37e8fa882163a983d4a9b6bdf3229eb6ed11))
+* **tests:** repoint cluster a list-block tests and fix MyTasks regressions ([ba085b0](https://github.com/ariefsaid/PMO/commit/ba085b0281b80cc8af3bf306c68baa66dd9ea0be))
+* the route fence waits for its own catalogues, not the whole boot wave ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([b3b0e3c](https://github.com/ariefsaid/PMO/commit/b3b0e3c6f97ffb2dbd046537001267549f111bb7))
+* tsconfig list generator ignores playwright-report and test-results ([#3382](https://github.com/ariefsaid/PMO/issues/3382)) ([65817a0](https://github.com/ariefsaid/PMO/commit/65817a0250a0a82b013c9b55a6e2dc5ed615a57e))
+* **typecheck:** give the app project heap headroom ([4fc9af5](https://github.com/ariefsaid/PMO/commit/4fc9af55aec31d925af96392d30e2e3079b0e23b))
+
+
+### Performance
+
+* **budget-account-map:** search the account chart by its code in the picker tests ([a3460e3](https://github.com/ariefsaid/PMO/commit/a3460e3e4e38c3b09829f93065e84e053f4c4da5))
+* **budget-account-map:** start loaded tests from the seeded cache; drop the jsdom pointer probe ([77c91cb](https://github.com/ariefsaid/PMO/commit/77c91cbdef37eebc390a8582fb6f32a76688130d))
+* **budget-account-map:** the 48-test file waited on jsdom commits, not the chart read ([b4bcfae](https://github.com/ariefsaid/PMO/commit/b4bcfaeedb9ec7c1f8ea4a24dd8b334113a372d6))
+* first data read starts sooner on finance, project and work-order pages ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([e41bfab](https://github.com/ariefsaid/PMO/commit/e41bfab8fe782e519a5e268b8902b61dcff7e189))
+* load work-order panels after the record header ([d3b2623](https://github.com/ariefsaid/PMO/commit/d3b2623b9904280f495dc879f8c555198abb9b38))
+* **project:** start the first project read before the price answer lands ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([46ec138](https://github.com/ariefsaid/PMO/commit/46ec138c904cc4136b2f314744fc7ba6d969e871))
+* **project:** start the project page's first read before the price answer lands ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([e1cd6e1](https://github.com/ariefsaid/PMO/commit/e1cd6e1ddc71fced5eeab7646ba934f7f297700a))
+* responsible person rides the work order record read; candidate list reads only when needed ([208216b](https://github.com/ariefsaid/PMO/commit/208216bffe801f686adced5ea14ab1e78a147580))
+* **shell:** start the first-read repository with the route; reveal the rail link after paint ([#3392](https://github.com/ariefsaid/PMO/issues/3392)) ([887700e](https://github.com/ariefsaid/PMO/commit/887700e3d2c2a80e1711af463e61c45a6c04f366))
+* the rail takes the clearance switch from the shell organization read ([ab00648](https://github.com/ariefsaid/PMO/commit/ab00648d6ed3859d49b3da7657eee6be62fe28fe))
+
 ## [0.49.0](https://github.com/ariefsaid/PMO/compare/v0.48.1...v0.49.0) (2026-12-02)
 
 
