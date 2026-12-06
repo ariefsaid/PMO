@@ -55,4 +55,5 @@ red test in the app; a test changes only when the behaviour it describes changed
 | A screen | the `restructure` skill, `docs/ux/screen-rules.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |
+| The owner asks for a burst or more throughput | `docs/burst.md` |
 | What to work on next | the pinned Roadmap issue on GitHub |

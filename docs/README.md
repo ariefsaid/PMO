@@ -30,6 +30,7 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 | `environments.md` | Supabase environments, secrets handling, deploys, branch cleanup. |
 | `money-path-primer.md` | How money flows are built. Read before touching one. |
 | `e2e-parallel-conventions.md` | Browser test isolation rules. |
+| `burst.md` | How to run many builds at once: builds fan out, tests run once on the integration branch. |
 | `ci-push-rules.md` | The page the pre-push hook makes you read. |
 | `ux/screen-rules.md` | How a screen is composed. |
 | `jtbd.md` | Jobs per role. |
