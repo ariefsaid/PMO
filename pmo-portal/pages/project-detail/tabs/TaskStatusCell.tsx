@@ -69,7 +69,7 @@ export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, 
         }
       }}
       onBlur={() => setEditing(false)}
-      className="min-w-28"
+      className="min-w-28 max-md:[&_select]:h-11!"
     >
       {STATUSES.map((s) => <NativeSelectOption key={s} value={s}>{statusLabel('task', s, tStatus)}</NativeSelectOption>)}
     </NativeSelect>
@@ -80,7 +80,7 @@ export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, 
       aria-label={label}
       disabled={disabled}
       onClick={(event) => { event.stopPropagation(); setEditing(true); }}
-      className="inline-flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="inline-flex items-center rounded-sm outline-none max-md:min-h-11 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <TaskStatusBadge status={task.status} />
     </button>

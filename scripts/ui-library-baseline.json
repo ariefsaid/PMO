@@ -1465,7 +1465,7 @@
   "page-spacing": 6
  },
  "pmo-portal/pages/project-detail/tabs/MilestoneGroupedList.tsx": {
-  "page-spacing": 5
+  "page-spacing": 4
  },
  "pmo-portal/pages/project-detail/tabs/ProcurementTab.tsx": {
   "hand-built-import": 1,

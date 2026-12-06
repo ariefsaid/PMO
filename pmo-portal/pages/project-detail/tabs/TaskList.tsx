@@ -46,8 +46,6 @@ export interface TaskColumn {
   sortValue?: (task: TaskWithRefs) => string | number | null | undefined;
   /** Preferred width in px; the primary column fills what is left. */
   size?: number;
-  /** Hidden on a phone, where the row keeps the name, the status and its actions. */
-  phoneHidden?: boolean;
 }
 
 /** What the columns need from the workspace: today's org day, the tasks' source issues (JOB-F17),
@@ -103,7 +101,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
             className="-ms-1 text-muted-foreground"
           >
             <ChevronRightIcon className={open ? 'rotate-90 transition-transform' : 'transition-transform'} />
-          </Button> : (rollups.size > 0 || depth > 0) && <span aria-hidden className="-ms-1 size-6 shrink-0" />}
+          </Button> : (rollups.size > 0 || depth > 0) && <span aria-hidden className={`-ms-1 size-6 shrink-0${depth === 0 ? ' max-md:hidden' : ''}`} />}
           {/* AC-JR-T25: the anchor My Tasks deep-links to; JOB-F17's issue link sits inside it. */}
           <span
             id={`task-${task.id}`}
@@ -150,12 +148,11 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       sortKey: 'assignee',
       sortValue: (task) => task.assignee?.full_name?.toLocaleLowerCase() ?? null,
       size: 180,
-      phoneHidden: true,
       cell: (task) => {
         if (!task.assignee) return <span className="text-muted-foreground">{t('projectDetail.tasks.unassigned', 'Unassigned')}</span>;
         return <span className="flex min-w-0 items-center gap-2" title={task.assignee.full_name}>
           <Avatar size="sm" className="size-5"><AvatarFallback className="text-[9px]">{initials(task.assignee.full_name)}</AvatarFallback></Avatar>
-          <span className="truncate">{task.assignee.full_name}</span>
+          <span className="truncate max-md:sr-only">{task.assignee.full_name}</span>
         </span>;
       },
     },
@@ -166,7 +163,6 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       sortKey: 'priority',
       sortValue: (task) => (task.priority ? PRIORITY_ORDER.indexOf(task.priority) : null),
       size: 100,
-      phoneHidden: true,
       cell: (task) => task.priority
         ? <Badge title={t('projectDetail.tasks.prioritySource', 'Source: task priority field')} className={`font-normal ${PRIORITY_TONE[task.priority] ?? ''}`}>{task.priority}</Badge>
         : null,
@@ -178,10 +174,9 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       sortKey: 'due',
       sortValue: (task) => task.end_date,
       size: 200,
-      phoneHidden: true,
       cell: (task) => {
         if (rollups.has(task.id)) return <RollupDates rollup={rollups.get(task.id)!} />;
-        if (!task.end_date) return <span className="text-muted-foreground">—</span>;
+        if (!task.end_date) return <span className="text-muted-foreground max-md:hidden">—</span>;
         const late = task.status !== 'Done' && task.end_date < today;
         const days = late ? daysLate(task.end_date, today) : 0;
         return <span

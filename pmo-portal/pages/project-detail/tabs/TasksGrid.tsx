@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { ButtonGroup, ButtonGroupText } from '@/src/components/shadcn/button-group';
 import { Button } from '@/src/components/shadcn/button';
 import { Input } from '@/src/components/shadcn/input';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -28,6 +29,8 @@ export interface TasksGridColumnChoice { key: string; label: string; locked?: bo
 
 export interface TasksGridProps {
   title: string;
+  /** While the tasks load the counts are unknown, so the frame shows placeholders rather than zeros. */
+  loading?: boolean;
   /** Tasks in the current scope (Mine / All and the archived disclosure), before the filters. */
   total: number;
   /** Tasks the filters and the search keep. */
@@ -59,7 +62,7 @@ export interface TasksGridProps {
 }
 
 const TasksGrid: React.FC<TasksGridProps> = ({
-  title, total, shown, actions, statusCounts, status, onStatus, search, onSearch, scope, onScope, filters,
+  title, loading = false, total, shown, actions, statusCounts, status, onStatus, search, onSearch, scope, onScope, filters,
   groupMode, onGroupMode, columns, hiddenColumns, onToggleColumn, view, onView, bulkBar, onClearFilters, children,
 }) => {
   const { t } = useTranslation('project');
@@ -71,7 +74,9 @@ const TasksGrid: React.FC<TasksGridProps> = ({
       <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold leading-5">{title}</h2>
-          <p className="text-xs leading-4 text-muted-foreground">{t('projectDetail.tasks.taskCount', '{{count}} tasks', { count: total })}</p>
+          {loading
+            ? <Skeleton aria-hidden className="mt-1 h-3 w-14" />
+            : <p className="text-xs leading-4 text-muted-foreground">{t('projectDetail.tasks.taskCount', '{{count}} tasks', { count: total })}</p>}
         </div>
         <div data-testid="list-page-header-controls" className="flex items-center gap-2">{actions}</div>
       </div>
@@ -80,10 +85,10 @@ const TasksGrid: React.FC<TasksGridProps> = ({
           <Tabs value={status} onValueChange={(v) => onStatus(v as TaskStatus | 'all')}>
             <TabsList variant="line" aria-label={t('projectDetail.tasks.statusTabs', 'Tasks by status')} className="h-10 gap-4 p-0">
               <TabsTrigger value="all" className="px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]">
-                {t('projectDetail.tasks.scopeTab.all', 'All tasks')}<Badge variant="secondary" radius="full" className="font-normal tabular-nums">{allCount}</Badge>
+                {t('projectDetail.tasks.scopeTab.all', 'All tasks')}{!loading && <Badge variant="secondary" radius="full" className="font-normal tabular-nums">{allCount}</Badge>}
               </TabsTrigger>
               {TASK_SUMMARY_STATUSES.map((s) => <TabsTrigger key={s} value={s} data-testid={`tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}`} className="px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]">
-                {statusLabel('task', s, tStatus)}<Badge variant="secondary" radius="full" className="font-normal tabular-nums">{statusCounts[s] ?? 0}</Badge>
+                {statusLabel('task', s, tStatus)}{!loading && <Badge variant="secondary" radius="full" className="font-normal tabular-nums">{statusCounts[s] ?? 0}</Badge>}
               </TabsTrigger>)}
             </TabsList>
           </Tabs>
@@ -111,7 +116,7 @@ const TasksGrid: React.FC<TasksGridProps> = ({
               </Button>
             </ButtonGroup>
             {filters}
-            <div className="ms-auto flex items-center gap-2 max-sm:ms-0 max-sm:w-full max-sm:overflow-x-auto">
+            <div className="ms-auto flex items-center gap-2 max-sm:w-full max-sm:overflow-x-auto">
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" />}>
                   <Settings2Icon aria-hidden />{t('projectDetail.tasks.settings', 'Settings')}
@@ -153,9 +158,9 @@ const TasksGrid: React.FC<TasksGridProps> = ({
           <Button variant="outline" size="sm" onClick={onClearFilters}>{t('projectDetail.tasks.clearFilters', 'Clear filters')}</Button>
         </div>}
         {children}
-        <div className="border-t px-3 py-2 text-xs text-muted-foreground">
+        {!loading && <div className="border-t px-3 py-2 text-xs text-muted-foreground">
           {t('projectDetail.tasks.showing', 'Showing {{shown}} of {{total}} tasks', { shown, total })}
-        </div>
+        </div>}
       </div>
     </Card>
   );

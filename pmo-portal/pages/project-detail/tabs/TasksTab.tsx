@@ -713,6 +713,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     <div className="min-w-0 space-y-[var(--space-section)]">
       {libraryList ? <TasksGrid
         title={t('projectDetail.tasks.heading', 'Tasks')}
+        loading={state === 'loading'}
         total={scopedTasks.length}
         shown={filteredTasks.length}
         actions={<>{headerMenus}{newTaskAction}</>}

@@ -30,6 +30,7 @@ import type { TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
 import type { TaskColumn, TaskTreeView } from './TaskList';
 import { ProgressMark } from './TaskRollupCells';
+import { TaskRowStack } from '@/src/components/tasks/TaskRowStack';
 
 /** One entry of a row's ⋯ menu. */
 export interface TaskRowMenuItem { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
@@ -120,7 +121,7 @@ function sortRoots(roots: TaskWithRefs[], column: TaskColumn | undefined, dir: '
 const RowActions: React.FC<{ items: TaskRowMenuItem[]; label: string }> = ({ items, label }) => (
   <span onClick={(event) => event.stopPropagation()}>
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} className="max-md:size-11" />}>
         <EllipsisIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
@@ -142,6 +143,10 @@ interface GridLive {
   rowLabel?: (task: TaskWithRefs) => string;
   rowMenu: (task: TaskWithRefs) => TaskRowMenuItem[];
   cellsByKey: ReadonlyMap<string, TaskColumn['cell']>;
+  /** On a phone: the cells of the other columns, drawn on a second line under the name. */
+  phoneDetail: TaskColumn['cell'][];
+  /** Where a task's name starts inside its cell on a phone (its tree level), so the second line lines up under it. */
+  phoneIndent: (task: TaskWithRefs) => number;
   selectAllLabel: string;
   rowActionsLabel: string;
 }
@@ -168,6 +173,7 @@ const SelectCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({
     aria-label={rowLabel?.(task) ?? task.name}
     checked={selectedIds.has(task.id)}
     onClick={(e) => e.stopPropagation()}
+    className="max-md:after:-inset-3.5"
     onCheckedChange={(on) => {
       const next = new Set(selectedIds);
       if (on) next.add(task.id); else next.delete(task.id);
@@ -177,9 +183,14 @@ const SelectCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({
 };
 
 const TaskCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row, column }) => {
-  const { cellsByKey } = useGridLive();
+  const { cellsByKey, phoneDetail, phoneIndent } = useGridLive();
   if (row.original.kind !== 'task') return null;
-  return <>{cellsByKey.get(column.id)?.(row.original.task)}</>;
+  const { task } = row.original;
+  const own = cellsByKey.get(column.id)?.(task);
+  if (!phoneDetail.length || column.id !== 'name') return <>{own}</>;
+  return <TaskRowStack name={own} indent={phoneIndent(task)}>
+    {phoneDetail.map((cell, i) => <React.Fragment key={i}>{cell(task)}</React.Fragment>)}
+  </TaskRowStack>;
 };
 
 const ActionsCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row }) => {
@@ -358,11 +369,20 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         ? t('projectDetail.tasks.noFilteredTasksInWorkOrder', 'No tasks in this work order match the current filters.')
         : t('projectDetail.tasks.noFilteredTasksInGroup', 'No tasks in this phase match the current filters.')
       : group.workOrderId ? null : !group.completed && group.roots.length === 0 ? t('projectDetail.tasks.noTasksInGroup', 'No tasks in this phase yet.') : null;
+    const addTask = canCreate && !group.workOrderId && <Button variant="ghost" size="xs" className="ms-auto md:order-last" onClick={(e) => {
+      e.stopPropagation();
+      onAddTask({ milestoneId: group.milestone?.id ?? null, taskGroupId: group.group?.id ?? null });
+    }}>
+      <PlusIcon aria-hidden />{t('projectDetail.tasks.addTask', 'Add task')}
+    </Button>;
     return <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${group.nested ? 'ps-6' : ''}`}>
       <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
         {group.group && <FolderIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
         {group.label}
       </span>
+      {addTask}
+      {/* On a phone the rest of the heading starts a second line; on a desktop it is one line with Add task last. */}
+      <span aria-hidden className="hidden max-md:block max-md:basis-full" />
       {group.milestone && <ProgressMark
         value={completionPct(group.milestone.effective_pct)}
         label={t('projectDetail.tasks.phaseProgress', 'Phase progress')}
@@ -373,8 +393,8 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         label={t('projectDetail.tasks.groupProgress', 'Group progress')}
         title={t('projectDetail.tasks.groupProgressTooltip', '{{done}} of {{total}} tasks in this group done.', { done: gp.doneCount, total: gp.taskCount })}
       />}
-      {dateRange && <span title={t('projectDetail.tasks.phaseDatesTooltip', 'Range from the earliest task start date to the latest task due date in the current task scope. Source: phase task records.')} className="text-xs tabular-nums text-muted-foreground">{dateRange}</span>}
-      {group.milestone?.target_date && <span title={t('projectDetail.tasks.phaseTargetTooltip', 'Target date from the project phase record.')} className="text-xs tabular-nums text-muted-foreground">
+      {dateRange && <span title={t('projectDetail.tasks.phaseDatesTooltip', 'Range from the earliest task start date to the latest task due date in the current task scope. Source: phase task records.')} className="text-xs max-md:hidden tabular-nums text-muted-foreground">{dateRange}</span>}
+      {group.milestone?.target_date && <span title={t('projectDetail.tasks.phaseTargetTooltip', 'Target date from the project phase record.')} className="text-xs max-md:hidden tabular-nums text-muted-foreground">
         {t('projectDetail.tasks.phaseTargetDate', 'Target {{date}}', { date: formatDay(group.milestone.target_date) })}
       </span>}
       {lateDays !== null && <span title={t('projectDetail.tasks.phaseLateTooltip', 'Days past the phase target date, compared with today in the organization timezone. Source: milestone target date and organization day.')} className="text-xs font-medium text-destructive-text">
@@ -394,18 +414,17 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         {t('projectDetail.tasks.doneCount', '{{count}} done', { count: group.doneRoots.length })}
       </Button>}
       {note && <span className="text-xs text-muted-foreground">{note}</span>}
-      {canCreate && !group.workOrderId && <Button variant="ghost" size="xs" className="ms-auto" onClick={(e) => {
-        e.stopPropagation();
-        onAddTask({ milestoneId: group.milestone?.id ?? null, taskGroupId: group.group?.id ?? null });
-      }}>
-        <PlusIcon aria-hidden />{t('projectDetail.tasks.addTask', 'Add task')}
-      </Button>}
     </div>;
   };
 
   const { selectedIds, onChange: onSelect, rowLabel } = selection;
   const shownColumns = useMemo(
-    () => taskColumns.filter((c) => !hiddenColumns.has(c.key) && !(phone && c.phoneHidden)),
+    // A phone keeps one column, the name, and draws the rest on a second line under it.
+    () => taskColumns.filter((c) => !hiddenColumns.has(c.key) && (!phone || c.kind === 'primary')),
+    [hiddenColumns, phone, taskColumns],
+  );
+  const phoneDetail = useMemo(
+    () => (phone ? taskColumns.filter((c) => !hiddenColumns.has(c.key) && c.kind !== 'primary').map((c) => c.cell) : []),
     [hiddenColumns, phone, taskColumns],
   );
   const live = useMemo<GridLive>(() => ({
@@ -415,22 +434,29 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     rowLabel,
     rowMenu,
     cellsByKey: new Map(shownColumns.map((c) => [c.sortKey ?? c.key, c.cell])),
+    phoneDetail,
+    // Mirrors the name cell (TaskList): 20px a level, plus the fold toggle or its spacer (24px - 4px + 6px gap).
+    phoneIndent: (task) => {
+      const depth = outline.depths.get(task.id) ?? 0;
+      return depth * 20 + (rollups.has(task.id) || depth > 0 ? 26 : 0);
+    },
     selectAllLabel: t('projectDetail.tasks.selectAll', 'Select all tasks'),
     rowActionsLabel: t('table.rowActions', 'Row actions'),
-  }), [onSelect, rowLabel, rowMenu, rows, selectedIds, shownColumns, t]);
+  }), [onSelect, outline.depths, phoneDetail, rollups, rowLabel, rowMenu, rows, selectedIds, shownColumns, t]);
   // The column structure only: headers and sizes. Every cell reads its live state from GridLiveContext.
   const columnShape = shownColumns.map((c) => `${c.sortKey ?? c.key}:${c.header}:${c.size ?? ''}:${c.kind ?? ''}:${c.sortValue ? 1 : 0}`).join('|');
   const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => [
     {
-      id: 'select', size: 40, enableSorting: false, enableResizing: false,
+      id: 'select', size: phone ? 44 : 40, enableSorting: false, enableResizing: false,
       meta: { headerTitle: t('projectDetail.tasks.selectAll', 'Select all tasks') },
       header: SelectAllHeader,
       cell: SelectCell,
     },
     ...shownColumns.map((c): ColumnDef<DataGridFeatures, GridRow> => ({
       id: c.sortKey ?? c.key,
-      // A phone keeps the name, the status and the actions inside 390px.
-      size: phone ? Math.min(c.size ?? 140, 104) : c.size ?? 320,
+      // A fixed-width grid shares its width in proportion to these sizes, so on a phone the name's size is
+      // the card's inner width (358 at 390) less the select and actions columns: the other two keep theirs.
+      size: phone ? 262 : c.size ?? 320,
       enableSorting: !!onSort && !!c.sortValue,
       enableResizing: false,
       meta: { headerTitle: c.header, headerMenu: false, ...(c.kind === 'primary' ? { fillWidth: true } : {}) },
@@ -438,7 +464,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       cell: TaskCell,
     })),
     {
-      id: 'actions', size: 48, enableSorting: false, enableResizing: false,
+      id: 'actions', size: phone ? 52 : 48, enableSorting: false, enableResizing: false,
       meta: { headerTitle: t('table.rowActions', 'Row actions') },
       header: () => <span className="sr-only">{t('table.rowActions', 'Row actions')}</span>,
       cell: ActionsCell,

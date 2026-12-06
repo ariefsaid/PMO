@@ -58,4 +58,11 @@ describe('TasksGrid', () => {
     expect(screen.getByRole('group', { name: 'Bulk task actions' })).toBeInTheDocument();
     expect(screen.queryByRole('searchbox', { name: 'Search tasks' })).not.toBeInTheDocument();
   });
+
+  it('shows no counts while the tasks load, never zeros', () => {
+    setup({ loading: true, total: 0, shown: 0, statusCounts: { 'To Do': 0, 'In Progress': 0, Blocked: 0, Done: 0 } });
+    expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All tasks' })).toBeInTheDocument();
+  });
 });
