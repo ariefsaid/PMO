@@ -8,8 +8,7 @@ import {
   ListState,
   useToast,
   type Column,
-  type SubmitError,
-} from '@/src/components/ui';
+  type SubmitError, Icon } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFxRates, useFxRateMutations } from '@/src/hooks/useFxRates';
@@ -201,7 +200,7 @@ const AdministrationExchangeRates: React.FC = () => {
       <AdministrationActions><div className="flex flex-wrap items-center justify-end gap-2">
         {canUpload && !listEmpty && (
           <Button disabled={busy} aria-describedby={busy ? 'fx-actions-unavailable' : undefined} onClick={openUpload}>
-            {t('fx.upload', 'Upload rates')}
+            <Icon name="upload" />{t('fx.upload', 'Upload rates')}
           </Button>
         )}
         {canCreate && (
@@ -215,7 +214,7 @@ const AdministrationExchangeRates: React.FC = () => {
               setFormTarget({});
             }}
           >
-            {t('fx.newRate', 'New rate')}
+            <Icon name="plus" />{t('fx.newRate', 'New rate')}
           </Button>
         )}
       </div></AdministrationActions>

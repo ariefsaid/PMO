@@ -4,7 +4,7 @@ import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, ListState, PageHeader, RecordHeader, StatusPill, useToast, type Column } from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, ListState, PageHeader, RecordHeader, StatusPill, useToast, type Column, Icon } from '@/src/components/ui';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockFailureNotice } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
@@ -234,8 +234,8 @@ const StockDocumentDetail: React.FC = () => {
             meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}
             primaryAction={canPost
-              ? <Button variant="primary" size="sm" loading={m.post.isPending} onClick={() => setConfirmPost(true)}>{t('detail.post')}</Button>
-              : canEdit ? <Button variant="primary" size="sm" onClick={() => navigate(`/stock/documents/${d.id}/edit`)}>{t('count.editDraft')}</Button>
+              ? <Button variant="primary" size="sm" loading={m.post.isPending} onClick={() => setConfirmPost(true)}><Icon name="check" />{t('detail.post')}</Button>
+              : canEdit ? <Button variant="primary" size="sm" onClick={() => navigate(`/stock/documents/${d.id}/edit`)}><Icon name="pencil" />{t('count.editDraft')}</Button>
               // The keeper list is asked once the Draft is known: its action keeps its place meanwhile, so the header does not jump when it lands.
               : d.status === 'Draft' && mine.isPending ? <span aria-hidden="true" data-testid="draft-action-space" className="inline-block h-8 w-20" /> : undefined}
             menuItems={[

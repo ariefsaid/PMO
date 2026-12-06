@@ -30,6 +30,7 @@ import {
   FormGrid,
   FormSection,
   Button,
+  Icon,
   ConfirmDialog,
   useToast,
   type SelectOption,
@@ -425,7 +426,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
               guardLeave(() => navigate('/views'));
             }}
           >
-            {t('viewBuilder.cancel', 'Cancel')}
+            <Icon name="x" />{t('viewBuilder.cancel', 'Cancel')}
           </Button>
           <Button
             variant="primary"
@@ -433,7 +434,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
             aria-disabled={saveDisabled || saveBlockedByCachedViewError}
             onClick={handleSave}
           >
-            {mode === 'create' ? t('viewBuilder.saveView', 'Save view') : t('viewBuilder.updateView', 'Update view')}
+            <Icon name="check" />{mode === 'create' ? t('viewBuilder.saveView', 'Save view') : t('viewBuilder.updateView', 'Update view')}
           </Button>
         </div>
       </div>

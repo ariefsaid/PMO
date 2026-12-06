@@ -555,14 +555,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     // the override instead of NavLink's built-in URL-prefix matching.
     const isStageAware = railActiveOverride != null && STAGE_AWARE_PATHS.has(item.to);
     const isCompanyDirectoryLink = item.to === '/companies';
+    const isEquipmentLink = item.to === '/equipment';
     const onFinanceHover = item.to === '/finance' ? () => setFinanceHovered(true) : undefined;
     const onFinanceLeave = item.to === '/finance' ? () => setFinanceHovered(false) : undefined;
     const onFinanceFocus = item.to === '/finance' ? () => setFinanceFocused(true) : undefined;
     const onFinanceBlur = item.to === '/finance' ? () => setFinanceFocused(false) : undefined;
 
-    if (isCompanyDirectoryLink) {
+    if (isCompanyDirectoryLink || isEquipmentLink) {
       // A company record lives under Companies, so its page keeps Companies lit like its breadcrumb.
-      const active = pathInItem(location.pathname, '/companies');
+      // Assets is its own rail item under /equipment/assets (#3269): Equipment is current everywhere else under /equipment.
+      const active = isEquipmentLink
+        ? pathInItem(location.pathname, '/equipment') && !pathInItem(location.pathname, '/equipment/assets')
+        : pathInItem(location.pathname, '/companies');
       return (
         <Link
           key={item.to}

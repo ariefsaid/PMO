@@ -230,12 +230,12 @@ const IncidentDetail: React.FC = () => {
             <span className="flex items-center gap-2">
               {canEditRootCause && !incident.root_cause && !rootCauseOpen && (
                 <Button variant="outline" size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}>
-                  {t('rootCause.add', 'Record the root cause')}
+                  <Icon name="plus" />{t('rootCause.add', 'Record the root cause')}
                 </Button>
               )}
               {canEdit && (
                 <Button variant="outline" size="sm" data-testid="incident-edit" onClick={() => setEditOpen(true)}>
-                  {t('action.edit', 'Edit')}
+                  <Icon name="pencil" />{t('action.edit', 'Edit')}
                 </Button>
               )}
             </span>

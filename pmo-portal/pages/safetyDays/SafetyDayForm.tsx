@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, ReasonDialog, RecordHeader, RecordStack, StatusPill, useToast } from '@/src/components/ui';
+import { Button, ConfirmDialog, ListState, ReasonDialog, RecordHeader, RecordStack, StatusPill, useToast, Icon } from '@/src/components/ui';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -124,8 +124,8 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
         }
         actions={(
           <div className="flex flex-wrap gap-2">
-            {editable && <Button disabled={!rosterReady || !serverReady} variant="primary" onClick={() => { setLockError(null); setLocking(true); }} data-testid="safety-submit">{t('actions.submit', 'Submit and lock')}</Button>}
-            {day.status === 'locked' && mayEnter && <Button variant="outline" onClick={() => { setDialogError(null); setCorrecting(true); }} data-testid="safety-correct">{t('actions.correct', 'Correct')}</Button>}
+            {editable && <Button disabled={!rosterReady || !serverReady} variant="primary" onClick={() => { setLockError(null); setLocking(true); }} data-testid="safety-submit"><Icon name="check" />{t('actions.submit', 'Submit and lock')}</Button>}
+            {day.status === 'locked' && mayEnter && <Button variant="outline" onClick={() => { setDialogError(null); setCorrecting(true); }} data-testid="safety-correct"><Icon name="pencil" />{t('actions.correct', 'Correct')}</Button>}
           </div>
         )}
       >

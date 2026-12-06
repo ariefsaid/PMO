@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, buttonClasses, ConfirmDialog, DataTable, DateField, EntityFormModal, ErrBanner, FormGrid, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack,
+  Button, buttonClasses, ConfirmDialog, DataTable, DateField, EntityFormModal, ErrBanner, FormGrid, Icon, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack,
   SelectField, StatusPill, TextField, useToast, type Column, type RecordMenuItem, type SubmitError,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
@@ -128,19 +128,19 @@ const CertificateRecord: React.FC<{ view: CertificateView }> = ({ view }) => {
   const submitAction = () => void run(() => m.submit.mutateAsync(c.id), t('subcontractCertificates:toast.submitted', 'Submitted for approval'));
   const approveAction = () => void run(() => m.approve.mutateAsync(c.id), t('subcontractCertificates:toast.approved', 'Approved'));
   const primaryAction = editable
-    ? <Button variant="primary" size="sm" onClick={submitAction} loading={m.submit.isPending}>{t('subcontractCertificates:actions.submit', 'Submit')}</Button>
+    ? <Button variant="primary" size="sm" onClick={submitAction} loading={m.submit.isPending}><Icon name="arrow-up" />{t('subcontractCertificates:actions.submit', 'Submit')}</Button>
     : mayApprove
       ? <div className="flex items-center gap-2">
-          {mayReturn && <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}>{t('subcontractCertificates:actions.return', 'Return')}</Button>}
-          <Button variant="primary" size="sm" onClick={approveAction} loading={m.approve.isPending}>{t('subcontractCertificates:actions.approve', 'Approve')}</Button>
+          {mayReturn && <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}><Icon name="back" />{t('subcontractCertificates:actions.return', 'Return')}</Button>}
+          <Button variant="primary" size="sm" onClick={approveAction} loading={m.approve.isPending}><Icon name="check" />{t('subcontractCertificates:actions.approve', 'Approve')}</Button>
         </div>
       : mayReturn
-        ? <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}>{t('subcontractCertificates:actions.return', 'Return')}</Button>
+        ? <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}><Icon name="back" />{t('subcontractCertificates:actions.return', 'Return')}</Button>
         : mayBill
-          ? <Button variant="primary" size="sm" onClick={() => { setDialogError(null); setDialog('bill'); }}>{t('subcontractCertificates:actions.bill', 'Create bill')}</Button>
+          ? <Button variant="primary" size="sm" onClick={() => { setDialogError(null); setDialog('bill'); }}><Icon name="plus" />{t('subcontractCertificates:actions.bill', 'Create bill')}</Button>
           : c.status === 'billed' && c.invoice_id
             // The bill lives in the purchase's ledger (its Files tab).
-            ? <Link className={buttonClasses('primary', 'sm')} to={`/procurement/${c.procurement_id}/files`}>{t('subcontractCertificates:actions.openBill', 'Open bill')}</Link>
+            ? <Link className={buttonClasses('primary', 'sm')} to={`/procurement/${c.procurement_id}/files`}><Icon name="doc" />{t('subcontractCertificates:actions.openBill', 'Open bill')}</Link>
             : undefined;
   const live = mayPrepare && c.status !== 'cancelled' && c.status !== 'billed';
   const menuItems: RecordMenuItem[] = [

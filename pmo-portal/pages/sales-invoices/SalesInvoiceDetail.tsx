@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, LifecycleStepper, ListState, ProjectNameLink, RecordHeader, RecordStack, StatusPill } from '@/src/components/ui';
+import { Button, Icon, LifecycleStepper, ListState, ProjectNameLink, RecordHeader, RecordStack, StatusPill, type IconName } from '@/src/components/ui';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { invoiceTimelineSteps } from './invoiceTimeline';
 import { usePermission } from '@/src/auth/usePermission';
@@ -63,6 +63,16 @@ function InvoiceWaitingNote({ invoiceId }: { invoiceId: string }) {
   );
 }
 
+export type SalesInvoicePrimaryActionKey = 'approve' | 'recordDelivery' | 'recordPayment';
+
+/** #3270: decorative glyph for the record's one filled header action. It is keyed on the
+ *  action's existing branch identity, never on its translated label. */
+const PRIMARY_ACTION_ICON: Record<SalesInvoicePrimaryActionKey, IconName> = {
+  approve: 'check',
+  recordDelivery: 'inbox',
+  recordPayment: 'dollar',
+};
+
 interface Props {
   viewTarget: SalesInvoiceRow | null;
   isPending: boolean;
@@ -72,7 +82,10 @@ interface Props {
   onBack: () => void;
   refetch: () => unknown;
   /** `pending`: the revenue mode has not answered, so the action's slot is held (a button-sized placeholder). */
-  recordPrimaryAction: { label: string; onClick: () => void; pending?: never } | { pending: true; label?: never; onClick?: never } | null;
+  recordPrimaryAction:
+    | { key: SalesInvoicePrimaryActionKey; label: string; onClick: () => void; pending?: never }
+    | { pending: true; label?: never; onClick?: never; key?: never }
+    | null;
   invoiceDisplayLabel: (invoice: SalesInvoiceRow) => string;
   projectName?: string | null;
   receiptAwaitingOdoo?: boolean;
@@ -150,7 +163,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
               primaryAction={recordPrimaryAction
                 ? recordPrimaryAction.pending
                   ? <span data-testid="record-action-pending" aria-busy="true" aria-hidden="true" className="skel inline-block h-8 w-[9.5rem] rounded-md max-sm:h-11" />
-                  : <Button variant="primary" size="sm" onClick={recordPrimaryAction.onClick}>{recordPrimaryAction.label}</Button>
+                  : <Button variant="primary" size="sm" onClick={recordPrimaryAction.onClick}><Icon name={PRIMARY_ACTION_ICON[recordPrimaryAction.key]} />{recordPrimaryAction.label}</Button>
                 : undefined}
               actions={canDownloadPdf ? (
                 <Button

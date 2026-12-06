@@ -253,7 +253,7 @@ const CompanyDetail: React.FC = () => {
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (
           <Button variant="primary" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
-            {t('companyDetail.edit', 'Edit')}
+            <Icon name="pencil" />{t('companyDetail.edit', 'Edit')}
           </Button>
         ) : undefined}
         menuItems={canArchive ? [{ key: 'archive', testId: 'company-archive', label: t('companyDetail.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : undefined}
