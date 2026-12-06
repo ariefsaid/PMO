@@ -132,7 +132,8 @@
     "endCustomer": {
       "nounPlural": "perusahaan",
       "helper": "Opsional. Perusahaan yang akhirnya menerima pekerjaan; kosongkan bila sama dengan klien."
-    }
+    },
+    "inactive": "Nonaktif"
   },
   "health": {
     "atRisk": "{{count}} dari {{total}} anggarannya berisiko",

@@ -19,8 +19,13 @@ export function preloadProjectHeader(client: QueryClient, orgId: string, project
 }
 
 export function preloadProjectOverview(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
-  if (!orgId || !projectId || !access?.realRole || !isPriceVisibilityResolved()) return;
+  if (!orgId || !projectId || !access?.realRole) return;
+  // #3392: the project row read is price-free — `projects` is not a maskable table and its select embeds
+  // only companies and profiles — so it starts while the price answer is still in flight. The overview and
+  // budget reads carry prices, so they still wait for the answer (the shell re-fires this preload the
+  // moment it resolves, so they start without a navigation).
   void client.prefetchQuery(projectQuery(orgId, projectId));
+  if (!isPriceVisibilityResolved()) return;
   void client.prefetchQuery(projectOverviewQuery(client, orgId, projectId, projectOverviewFlags(access)));
   if (access.may('view', 'salesInvoice')) {
     void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));

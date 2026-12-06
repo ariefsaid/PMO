@@ -177,8 +177,23 @@ describe('/imprest list (AC-IMP-082)', () => {
     await waitFor(() => expect(h.establish.mutateAsync).toHaveBeenCalledWith({ projectId: 'p1', custodianId: 'u-fin', amount: 5000000 }));
   });
 
-  it('JOB-PU20 a refusal for the missing site cash limit names where an Admin sets it', async () => {
-    const user = userEvent.setup();
+  it('#3404 does not offer a Finance person who has left as custodian', async () => {
+    const saved = h.users.data;
+    h.users.data = [...saved as Array<Record<string, unknown>>, { id: 'u-gone', full_name: 'Gone Gina', role: 'Finance', status: 'disabled' }];
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(screen.getByRole('button', { name: 'Set up site cash' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('combobox', { name: /Project/ }));
+      await user.click(await screen.findByRole('option', { name: /Site Alpha/ }));
+      await user.click(within(dialog).getByRole('combobox', { name: /Custodian/ }));
+      expect(await screen.findByRole('option', { name: /Finn Finance/ })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Gone Gina/ })).toBeNull();
+    } finally { h.users.data = saved; }
+  });
+
+  it('JOB-PU20 a refusal for the missing site cash limit names where an Admin sets it', async () => {    const user = userEvent.setup();
     h.establish.mutateAsync.mockRejectedValue(Object.assign(new Error("set the org's procurement limit before establishing a site float"), { code: 'P0001' }));
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Set up site cash' }));

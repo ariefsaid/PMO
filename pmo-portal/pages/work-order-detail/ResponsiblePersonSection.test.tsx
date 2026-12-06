@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, retry: vi.fn() }));
+const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, retry: vi.fn(),
+  people: [{ id: 'p1', name: 'Eli Engineer', status: 'active' }, { id: 'p2', name: 'Pia Manager', status: 'active' }] as Array<{ id: string; name: string; status: string }> }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
 vi.mock('@/src/hooks/useWorkOrderResponsible', () => ({
   useWorkOrderResponsiblePerson: (_id: string, enabled = true) => { h.own.push(enabled); return { data: h.currentError ? undefined : h.current, isError: h.currentError, refetch: h.retry }; },
-  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: h.peopleError ? undefined : [{ id: 'p1', name: 'Eli Engineer' }, { id: 'p2', name: 'Pia Manager' }], isError: h.peopleError, refetch: h.retry }; },
+  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: h.peopleError ? undefined : h.people, isError: h.peopleError, refetch: h.retry }; },
   useSetResponsiblePerson: () => ({ mutate: h.mutate, isPending: false, isError: false, error: null }),
 }));
 
@@ -25,7 +26,24 @@ describe('AC-UW-011 the work order names its responsible person', () => {
       expect(screen.getByText('Pia Manager')).toBeInTheDocument();
     } finally { h[key] = false; }
   });
-  beforeEach(() => { h.canEdit = true; h.current = null; h.mutate.mockClear(); h.own.length = 0; h.candidates.length = 0; });
+  beforeEach(() => { h.canEdit = true; h.current = null; h.mutate.mockClear(); h.own.length = 0; h.candidates.length = 0;
+    h.people = [{ id: 'p1', name: 'Eli Engineer', status: 'active' }, { id: 'p2', name: 'Pia Manager', status: 'active' }]; });
+  it('#3404 does not offer a person who has left, but keeps a named one visible, marked inactive', () => {
+    h.current = 'p3';
+    h.people = [
+      { id: 'p1', name: 'Eli Engineer', status: 'active' },
+      { id: 'p2', name: 'Pia Manager', status: 'active' },
+      { id: 'p3', name: 'Gone Gina', status: 'disabled' },
+      { id: 'p4', name: 'Gone Gus', status: 'disabled' },
+    ];
+    render(<ResponsiblePersonSection workOrderId="w1" />);
+    const field = screen.getByLabelText('Site engineer for this work order');
+    const options = within(field).getAllByRole('option').map((o) => o.textContent);
+    expect(options).toContain('Eli Engineer');
+    expect(options).not.toContain('Gone Gus');
+    expect(options.join(' | ')).toContain('Gone Gina');
+    expect(options.join(' | ')).toContain('Inactive');
+  });
   it('lets someone who can edit the work order name or clear the site engineer', async () => {
     render(<ResponsiblePersonSection workOrderId="w1" />);
     const field = screen.getByLabelText('Site engineer for this work order');

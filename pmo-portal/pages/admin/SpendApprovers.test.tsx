@@ -94,6 +94,26 @@ describe('AC-APR-034 Spend approvers admin card', () => {
     expect(screen.getByText('HQ Fit-Out')).toBeInTheDocument();
   });
 
+  it('#3404 a left person already listed as approver stays visible, marked inactive, and is never offered again', async () => {
+    listSpendApprovers.mockResolvedValue([
+      { id: 'sa-1', projectId: null, projectName: null, profileId: 'u-fin', fullName: 'Fiona Finance' },
+      { id: 'sa-2', projectId: null, projectName: null, profileId: 'u-gone', fullName: 'Gus Gone', status: 'disabled' },
+    ]);
+    renderPanel('Admin');
+    const row = await screen.findByTestId('spend-approver-row-sa-2');
+    expect(row).toHaveTextContent('Gus Gone');
+    expect(row).toHaveTextContent('Inactive');
+    const keepRow = screen.getByTestId('spend-approver-row-sa-1');
+    expect(keepRow).toHaveTextContent('Fiona Finance');
+    expect(keepRow).not.toHaveTextContent('Inactive');
+    // The add picker offers only active approval-rank people, never the one who has left.
+    await userEvent.click(screen.getByRole('button', { name: /add overhead approver/i }));
+    const person = await screen.findByLabelText('Person');
+    const offered = within(person).getAllByRole('option').map((o) => o.textContent);
+    expect(offered).toContain('Eve Exec');
+    expect(offered).not.toContain('Gus Gone');
+  });
+
   it('AC-APR-034: a non-Admin sees names but no add/remove controls', async () => {
     renderPanel('Finance');
     await screen.findByText('Fiona Finance');

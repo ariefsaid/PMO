@@ -757,7 +757,8 @@
         "amountInvalid": "Masukkan jumlah nol atau lebih."
       },
       "whoNow": "Yang dapat menyetujui sekarang",
-      "helpRule": "Jika tidak ada yang terdaftar, {{roles}} dapat menyetujui kasus orang lain."
+      "helpRule": "Jika tidak ada yang terdaftar, {{roles}} dapat menyetujui kasus orang lain.",
+      "inactive": "Nonaktif"
     },
     "siteCheckpoints": {
       "title": "Titik pemeriksaan harian",

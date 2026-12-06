@@ -34,7 +34,27 @@ git fetch -q origin "$b"
 git checkout -q -f --detach FETCH_HEAD
 git clean -qfd -e node_modules -e .env.local
 rm -rf .tsbuild  # gitignored TypeScript build cache: another branch's state would leak into tsc -b
-[ "$k" = 1 ] || sed -i -e "s/^project_id = .*/project_id = \"pmo-s$k\"/" -e "s/= 543\([0-9][0-9]\)/= 6${k}3\1/" supabase/config.toml
+if [ "$k" != 1 ]; then
+  sed -i -e "s/^project_id = .*/project_id = \"pmo-s$k\"/" -e "s/= 543\([0-9][0-9]\)/= 6${k}3\1/" supabase/config.toml
+fi
+# AC-CTM-017 + #3415: every slot's auth names THAT slot's own app origin, over https — the box
+# serves the built app over TLS so `vite preview` speaks HTTP/2 like production, and GoTrue's
+# OAuth consent redirect falls back to site_url, so an http/:3000 origin would send the browser
+# where nothing runs. Slot 1 needs the rewrite too (its app is https on :3000 there); the Mac's
+# local stack keeps the committed config and its http dev server.
+scripts/lib/slot-auth-config.sh supabase/config.toml "$E2E_PORT"
+# A leftover stack renders its auth env at start, and the db reset below does not re-render
+# GoTrue — so a running auth container still carrying the old origin must be restarted. ONLY
+# this slot's stack (own project_id/compose project); the other slots are untouched. The lean
+# starter takes the box-wide net lock itself. A fresh (down) stack renders the rewritten config
+# at its own start, so nothing to do there.
+auth_container="supabase_auth_pmo-s$k"
+if [ "$k" = 1 ]; then auth_container="supabase_auth_pmo-portal"; fi
+if supabase status >/dev/null 2>&1 && \
+   ! docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$auth_container" 2>/dev/null | grep -qx "GOTRUE_SITE_URL=https://127.0.0.1:$E2E_PORT"; then
+  echo "[test-box] slot $k: running auth predates the site-URL rewrite - restarting this slot's stack" >&2
+  scripts/supabase-start-lean.sh
+fi
 # npm ci wipes node_modules (minutes on a loaded box): only when the lockfile changed.
 h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
 [ "$(cat pmo-portal/node_modules/.lock-sha 2>/dev/null)" = "$h" ] ||

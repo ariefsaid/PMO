@@ -21,6 +21,7 @@ import { useStepTemplateMutations, useWorkOrderStepMutations, useWorkOrderSteps 
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useRefusalLine, useRefusalText } from '@/src/lib/refusals';
 import { formatIsoDay } from '@/src/lib/format';
+import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { mayActOnStep, mayChangeStepList, stepAgeDays, stepDaysOver, stepDueOn, stepInsertPlaces, stepStatus } from '@/src/lib/workOrderBillingSteps';
 import type { WorkOrderStep } from '@/src/lib/db/workOrderBillingSteps';
@@ -68,7 +69,9 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
   const documents = useDocuments(projectId);
   const eligible = (documents.data ?? []).filter((d) => (d.status === 'Issued' || d.status === 'Approved') && Boolean(d.file_path));
   const titleOf = (id: string) => (documents.data ?? []).find((d) => d.id === id)?.title ?? t('document', 'Document');
-  const people = (users.data ?? []).filter((u) => u.status === 'active' && !(u.built_in_role && LIGHT_KEYS.has(u.built_in_role)));
+  // #3404: a person who has left is not offered for a step, but a step already named to one keeps that person, marked inactive.
+  const people = offerablePeople(users.data ?? [], step.assigneeId)
+    .filter((u) => u.status === 'disabled' || !(u.built_in_role && LIGHT_KEYS.has(u.built_in_role)));
   const due = stepDueOn(step);
   const age = stepAgeDays(step, today);
   const over = stepDaysOver(step, today);
@@ -153,7 +156,7 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
         {canAct && <div className="flex flex-col gap-3 border-t border-border pt-4">
           <SelectField label={t('person', 'Person on this step')} placeholder={t('personNone', 'No one named')} value={step.assigneeId ?? ''}
             onChange={(v) => void run(() => assign.mutateAsync({ stepId: step.id, personId: v || null }))}
-            options={people.map((u) => ({ value: u.id, label: u.full_name ?? u.id }))} />
+            options={people.map((u) => ({ value: u.id, label: hasLeft(u) ? `${u.full_name ?? u.id} · ${t('personInactive', 'Inactive')}` : u.full_name ?? u.id }))} />
           <DateField label={t('doneOn', 'Done on')} value={doneOn} max={today} onChange={setDoneOn} />
           {missingRequired && <p className="text-control text-muted-foreground">{t('needDocs', 'Attach every required document before marking this step done.')}</p>}
           <div className="flex flex-wrap gap-2">

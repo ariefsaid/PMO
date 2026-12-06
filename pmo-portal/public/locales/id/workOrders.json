@@ -158,6 +158,7 @@
   "responsible": {
     "title": "Penanggung jawab",
     "label": "Insinyur lapangan untuk perintah kerja ini",
+    "personInactive": "Nonaktif",
     "none": "Belum diatur",
     "noneReadOnly": "Belum diatur. Minta manajer proyek menunjuk insinyur lapangan.",
     "help": "Peringatan pemakaian material untuk perintah kerja ini dikirim ke orang ini. Selama belum diatur, peringatan dikirim ke manajer proyek."
@@ -507,6 +508,7 @@
     "chooseOwner": "Pilih penanggung jawab",
     "name": "Pemeriksaan",
     "owner": "Penanggung jawab",
+    "ownerInactive": "Nonaktif",
     "due": "Tenggat",
     "add": "Tambah pemeriksaan"
   },

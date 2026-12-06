@@ -9,6 +9,8 @@ export interface SpendApproverRow {
   projectName: string | null;
   profileId: string;
   fullName: string;
+  /** #3404 — the profile's own status ('disabled' = HR marked the person as left); null when the profile row lacks it. */
+  status: string | null;
   /** #2695 — the tier this approver sits in (request amount from which they decide); absent = the base tier. */
   minAmount?: number;
 }
@@ -19,12 +21,12 @@ interface RawRow {
   profile_id: string;
   min_amount: number | string | null;
   project: { name: string } | null;
-  profile: { full_name: string } | null;
+  profile: { full_name: string; status?: string | null } | null;
 }
 
 // spend_approvers has TWO FKs to profiles (profile_id, created_by): the embed names its constraint.
 const SELECT =
-  'id, project_id, profile_id, min_amount, project:projects(name), profile:profiles!spend_approvers_profile_id_fkey(full_name)';
+  'id, project_id, profile_id, min_amount, project:projects(name), profile:profiles!spend_approvers_profile_id_fkey(full_name, status)';
 
 /** Every active member reads (RLS). org_id is NEVER sent. Senior set first, then by project, then name. */
 export async function listSpendApprovers(): Promise<SpendApproverRow[]> {
@@ -42,6 +44,7 @@ export async function listSpendApprovers(): Promise<SpendApproverRow[]> {
       projectName: r.project?.name ?? null,
       profileId: r.profile_id,
       fullName: r.profile?.full_name ?? '',
+      status: r.profile?.status ?? null,
       ...(r.min_amount == null ? {} : { minAmount: Number(r.min_amount) }),
     }))
     .sort(

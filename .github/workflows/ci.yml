@@ -376,6 +376,7 @@ jobs:
           bash scripts/check-nul-bytes.sh --self-test
           bash scripts/ci-round.sh --self-test
           bash scripts/ci-e2e.sh --self-test
+          bash scripts/e2e-local.sh --self-test
           bash scripts/renumber-migration.sh --self-test
           bash scripts/db-seed-prod.test.sh
 
@@ -1035,6 +1036,12 @@ jobs:
         # Reserve the stack's host ports first (see the pgtap job's note on the ephemeral range).
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          # #3428: the e2e build answers ONLY on https (#3415), so the auth service's site URL must
+          # be that https origin: GoTrue sends the OAuth consent page to site_url, and its
+          # magic-link fallback lands there when a requested redirect misses the allowlist. This
+          # is the test box's per-slot rewrite (scripts/lib/slot-auth-config.sh) applied to CI's
+          # single stack; the Mac's local dev stack keeps the committed http config.
+          bash scripts/lib/slot-auth-config.sh supabase/config.toml 3000
           supabase start -x studio,realtime,vector
       - name: Reset DB (migrations + seed)
         id: reset_db
@@ -1531,6 +1538,12 @@ jobs:
         # Reserve the stack's host ports first (see the pgtap job's note on the ephemeral range).
         run: |
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          # #3428: the e2e build answers ONLY on https (#3415), so the auth service's site URL must
+          # be that https origin: GoTrue sends the OAuth consent page to site_url, and its
+          # magic-link fallback lands there when a requested redirect misses the allowlist. This
+          # is the test box's per-slot rewrite (scripts/lib/slot-auth-config.sh) applied to CI's
+          # single stack; the Mac's local dev stack keeps the committed http config.
+          bash scripts/lib/slot-auth-config.sh supabase/config.toml 3000
           supabase start -x studio,realtime,vector
 
       # Applies every migration in order and re-seeds from supabase/seed.sql so tests

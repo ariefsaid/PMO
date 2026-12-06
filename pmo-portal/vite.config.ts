@@ -169,6 +169,22 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
   },
+  // #3415: the e2e build is served over TLS so `vite preview` speaks HTTP/2, as production
+  // (Cloudflare) does. Over plain http the preview server is HTTP/1.1, Chrome holds at most 6
+  // requests in flight, and a cold open of a heavy screen queues its own locale files behind ~230
+  // route files for seconds — the late-panel red this fixes. playwright.config.ts generates the
+  // per-run certificate (scripts/lib/e2e-tls-cert.sh) and exports these two paths; unset in
+  // normal dev/build/deploy, so nothing changes there.
+  ...(process.env.E2E_TLS_KEY && process.env.E2E_TLS_CERT
+    ? {
+        preview: {
+          https: {
+            key: readFileSync(process.env.E2E_TLS_KEY),
+            cert: readFileSync(process.env.E2E_TLS_CERT),
+          },
+        },
+      }
+    : {}),
   plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
     '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
     '/': ['src/lib/repositories/expenseClaims.ts'],

@@ -13,6 +13,7 @@ import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
 import type { CrewKind, CrewMemberRow, CrewRow } from '@/src/lib/repositories/crews';
 import { formatDay } from '@/src/lib/format';
+import { offerablePeople } from '@/src/lib/assignablePeople';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useCrewErrorText } from './crewErrors';
 
@@ -42,7 +43,7 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { currentUser } = useAuth();
   const selfId = may('manage', 'crew') ? null : currentUser?.id;
   const userOptions = useMemo(() => [{ value: '', label: t('crews:noController', 'No field controller') },
-    ...(users.data ?? []).filter((u) => u.id !== selfId).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, selfId, t]);
+    ...offerablePeople(users.data ?? []).filter((u) => u.id !== selfId).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, selfId, t]);
   const loadVendors = useCallback(async () => vendors.data ?? [], [vendors.data]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
