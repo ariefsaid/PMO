@@ -126,7 +126,7 @@ export const Funnel: React.FC<FunnelProps> = ({ stages, selectedIndex, onSelect,
                 <span
                   aria-hidden
                   className="size-[9px] shrink-0 rounded-full"
-                  style={{ background: s.dotColor ?? 'hsl(var(--primary))' }}
+                  style={{ background: s.dotColor ?? 'hsl(var(--primary-text))' }}
                 />
                 <span className="text-control font-semibold">{s.name}</span>
                 {s.prob && (

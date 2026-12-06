@@ -71,7 +71,7 @@ export function ViewToggle<V extends string = string>({
   if (variant === 'line' && !isToggle) {
     return (
       <Tabs value={value} onValueChange={(v) => onChange(v as V)}>
-        <TabsList variant="line" aria-label={ariaLabel} className={cn('h-10 gap-4 p-0', className)}>
+        <TabsList variant="line" aria-label={ariaLabel} className={cn('h-10 gap-4 p-0 [&>*]:shrink-0', className)}>
           {options.map((opt) => {
             const trigger = (
               <TabsTrigger

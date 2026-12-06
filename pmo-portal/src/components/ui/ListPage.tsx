@@ -476,9 +476,8 @@ export const ListPage: React.FC<ListPageProps> = ({
           </div>
         </MobileToolbarDisclosure>
       ) : null;
-      // With no status pills Options would sit alone on a row: it joins the last control row instead.
-      const optionsBesidePills = Boolean(viewsConfig);
-      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || (!optionsBesidePills && optionsMenu));
+      // Options joins the control row, so the status tabs keep the full width and are never covered.
+      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
@@ -491,13 +490,12 @@ export const ListPage: React.FC<ListPageProps> = ({
                   {renderViewPills()}
                   {viewsConfig.savedViewsSlot}
                 </ScrollSelectedIntoView>
-                {optionsBesidePills && <div className="py-1.5">{optionsMenu}</div>}
               </div>
             )}
             {hasControlRow && (
               <Toolbar flat className="items-start">
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className="min-w-[8rem] flex-1">
+                  <div data-testid="list-page-mobile-search-row" className="w-full min-w-0">
                     {renderSearchField('w-full min-w-0')}
                   </div>
                 )}
@@ -506,7 +504,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                     {renderFilterBuilder()}
                   </div>
                 )}
-                {!optionsBesidePills && optionsMenu}
+                {optionsMenu}
               </Toolbar>
             )}
           </div>
@@ -662,7 +660,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
         {summary && <ListPageSummary summary={summary} embedded={embedded} />}
-        {banner}
+        {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
 

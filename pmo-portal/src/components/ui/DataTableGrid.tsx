@@ -191,9 +191,10 @@ export function DataTableGrid<Row>({
     return () => observer.disconnect();
   }, []);
   const fittedSize = useMemo(() => {
-    const base = columns.map((col) => columnDefaultSize(col) ?? 150);
+    const base = columns.map((col) => columnDefaultSize(col) ?? 190);
     const min = columns.map((col, index) => Math.min(base[index], columnMinSize(col) ?? 120));
-    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0);
+    // 40 more for the selection checkbox column and the borders, so a full table never needs a sideways scroll.
+    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
     const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));

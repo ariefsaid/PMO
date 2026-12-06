@@ -19,6 +19,16 @@ const VARIANT: Record<ButtonVariant, 'default' | 'outline' | 'ghost' | 'destruct
 
 const SUCCESS = 'bg-success text-success-foreground hover:bg-success/90';
 
+/** The library variant and size for an app variant, so <Button> can hand them to the library instead of repeating its classes. */
+export const libraryButtonProps = (variant: ButtonVariant = 'primary', size: ButtonSize = 'default') => ({
+  variant: VARIANT[variant],
+  size,
+});
+
+/** The classes the app adds on top of the library look. */
+export const buttonExtraClasses = (variant: ButtonVariant = 'primary', className?: string): string =>
+  cn('touch-target', variant === 'success' && SUCCESS, className);
+
 export const buttonClasses = (
   variant: ButtonVariant = 'primary',
   size: ButtonSize = 'default',

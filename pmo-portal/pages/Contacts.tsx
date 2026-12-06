@@ -324,7 +324,7 @@ const Contacts: React.FC = () => {
       total={directory.data && !directory.isPlaceholderData && !unfiltered ? directoryTotal : undefined}
       filterBuilder={
         state !== 'loading' && (
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <Combobox
               compact
               hideLabel
@@ -339,7 +339,7 @@ const Contacts: React.FC = () => {
               noun={t('contacts.filters.companyNoun', 'company')}
               nounPlural={t('contacts.filters.companyNounPlural', 'companies')}
               emptyMessage={() => null}
-              className="w-full min-w-0 sm:max-w-[420px] xl:flex-row xl:items-center sm:gap-2 sm:[&>span:first-child]:shrink-0 xl:[&>span:first-child]:whitespace-nowrap sm:[&>div.relative]:min-w-0 sm:[&>div.relative]:flex-1 sm:[&_[role=combobox]]:min-h-[var(--control-height)] sm:[&_[role=combobox]]:min-w-0"
+              className="w-full min-w-0 sm:w-72 sm:max-w-[420px] xl:flex-row xl:items-center sm:gap-2 sm:[&>span:first-child]:shrink-0 xl:[&>span:first-child]:whitespace-nowrap sm:[&>div.relative]:min-w-0 sm:[&>div.relative]:flex-1 sm:[&_[role=combobox]]:min-h-[var(--control-height)] sm:[&_[role=combobox]]:min-w-0"
             />
             {hasActiveFilter && (
               <button
@@ -359,7 +359,7 @@ const Contacts: React.FC = () => {
               }}
               testId="contacts-filters"
             />
-          </>
+          </div>
         )
       }
       groupConfig={state !== 'loading' ? {

@@ -41,7 +41,7 @@ const MachinesView: React.FC = () => {
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>
       </CanWrite>}
     >
-      <nav aria-label={t('equipment:home.links', 'Equipment pages')} className="mb-6 flex flex-wrap gap-2">
+      <nav aria-label={t('equipment:home.links', 'Equipment pages')} className="flex flex-wrap gap-2 border-b px-3 py-2.5">
         <Link className={buttonClasses('outline', 'sm')} to="/equipment?view=hours">{t('equipment:home.hoursLog', 'Hours log')}</Link>
         <Link className={buttonClasses('outline', 'sm')} to="/equipment/availability">{t('equipment:availability.title', 'Availability')}</Link>
         {planFeature && planOn && <Link className={buttonClasses('outline', 'sm')} to="/equipment-plans">{t('equipment:home.monthlyPlan', 'Monthly equipment plan')}</Link>}
@@ -49,15 +49,15 @@ const MachinesView: React.FC = () => {
         <Link className={buttonClasses('outline', 'sm')} to="/equipment/expiring">{t('equipment:nav.expiring', 'Expiring documents')}</Link>
         <Link className={buttonClasses('outline', 'sm')} to="/equipment/assets">{t('equipment:home.register', 'All equipment and rental terms')}</Link>
       </nav>
-      {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
+      {problem && <p role="alert" className="px-3 pt-3 text-destructive-text">{problem}</p>}
       {assets.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {assets.isError && <ListState variant="error" title={t('equipment:availability.assetsError', "Couldn't load equipment")} onRetry={() => void assets.refetch()} />}
       {!assets.isPending && !assets.isError && rows.length === 0 && (
         <ListState variant="empty" title={t('equipment:usage.noMachines', 'No machines registered')}
           sub={may('create', 'equipmentAsset', writeCtx) ? t('equipment:home.emptyCan', 'Add the first machine with New equipment.') : t('equipment:usage.noMachinesSub', 'An Admin or Project Manager adds the machines.')} />
       )}
-      {!assets.isError && rows.length > 0 && <MachineStatusSection rows={rows} onProblem={setProblem} />}
-      {(firstPage?.truncated || rows.length >= LIST_LIMIT) && <p role="status" className="text-sm text-muted-foreground">
+      {!assets.isError && rows.length > 0 && <div className="px-3 py-3"><MachineStatusSection rows={rows} onProblem={setProblem} /></div>}
+      {(firstPage?.truncated || rows.length >= LIST_LIMIT) && <p role="status" className="px-3 pb-3 text-sm text-muted-foreground">
         {t('equipment:home.firstPage', 'Showing the first {{count}} machines. The rest are under Availability.', { count: LIST_LIMIT })}</p>}
       {creating && <AssetFormModal onClose={() => setCreating(false)} />}
     </ListPage>

@@ -137,7 +137,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {icon && (
           <span
             className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-primary-foreground [&_svg]:size-4"
-            style={{ background: iconColor ?? 'hsl(var(--primary))' }}
+            style={{ background: iconColor ?? 'hsl(var(--primary-text))' }}
           >
             {icon}
           </span>

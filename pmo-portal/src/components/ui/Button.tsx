@@ -1,7 +1,7 @@
 import React from 'react';
 import { Loader2Icon } from 'lucide-react';
 import { Button as LibraryButton } from '@/src/components/shadcn/button';
-import { buttonClasses } from './buttonClasses';
+import { buttonExtraClasses, libraryButtonProps } from './buttonClasses';
 import type { ButtonVariant, ButtonSize } from './buttonClasses';
 
 // Variant/size types + the shared `buttonClasses` composer live in ./buttonClasses so
@@ -47,8 +47,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
-        // buttonClasses already carries the library classes; the library merges them again harmlessly.
-        className={buttonClasses(variant, resolvedSize, className)}
+        // The library applies the variant look itself. Passing only the extras avoids the default
+        // variant's text colour leaking into outline and ghost buttons.
+        {...libraryButtonProps(variant, resolvedSize)}
+        className={buttonExtraClasses(variant, className)}
         {...rest}
       >
         {loading && <Loader2Icon data-testid="button-spinner" className="size-4 animate-spin" aria-hidden="true" />}
