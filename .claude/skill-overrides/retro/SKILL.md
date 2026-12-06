@@ -1,6 +1,6 @@
 ---
 name: retro
-description: "Conduct a retrospective on a coding session and propose fixes to the agent's environment: navigation pointers, automated checks, coding standards, steering files. Also holds recall (\"catch me up\", rebuild recent working context from past sessions and the shared record) and reflect (mine this conversation for durable learnings and route each to a skill edit)."
+description: "Conduct a retrospective on a coding session and propose fixes to the agent's environment: navigation pointers, automated checks, coding standards, steering files. Also holds reflect (mine this conversation for durable learnings and route each to a skill edit)."
 disable-model-invocation: true
 ---
 
@@ -45,5 +45,4 @@ You have access to several files in the repo:
 
 ### Side files
 
-- **The user asks to be caught up on past work**, read [recall.md](recall.md).
 - **The user says "reflect"**, read [reflect.md](reflect.md).

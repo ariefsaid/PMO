@@ -6,7 +6,7 @@ The skills in this folder, other than `restructure` and `friction-walk`, are cop
 |---|---|---|
 | mattpocock/skills | fe3b143 | The base set: grilling, wayfinder, research, prototype, to-spec, to-tickets, triage, implement, tdd, codebase-design, domain-modeling, diagnosing-bugs, pr, retro, writing-for-agents, handoff, teach, wait-what, to-questionnaire, wizard, ask-matt |
 | addyosmani/agent-skills | e997ac5 | code-review-and-quality and its area files; parts merged into grilling, tdd, diagnosing-bugs and codebase-design; `technical-writing/adrs.md` |
-| cursor/plugins, pstack | 398a438, ee0b0d8, ab87fbc | technical-writing, `unslop.md`, `no-prose.md`, verification-skill, arena, `retro/recall.md`, `retro/reflect.md`, `codebase-design/blast-radius.md` |
+| cursor/plugins, pstack | 398a438, ee0b0d8, ab87fbc | technical-writing, `unslop.md`, `no-prose.md`, verification-skill, arena, recall, `retro/reflect.md`, `codebase-design/blast-radius.md` |
 | danyuchn/asd-ste100-skill | b390edb | `technical-writing/asd-ste100.md` with its `references/`, `examples/` and `scripts/` |
 
 ## Copyright notices

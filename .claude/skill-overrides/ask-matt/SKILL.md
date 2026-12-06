@@ -100,5 +100,6 @@ The issue tracker, the triage labels and the domain docs are described in `docs/
 - **Getting work to `dev`**: every change, features included, rides a batch branch and is pushed once (`docs/burst.md`). `/pr` shapes the batch's pull request body.
 - **`/technical-writing`**: the standard for text a person reads: docs, PR bodies, issues. It carries the slop patterns and Simplified Technical English as side files.
 - **`/verification-skill`**: builds and maintains a scripted "drive the app and prove it" skill for this project.
+- **`/recall`**: rebuilds your recent working context on a topic from past sessions and the shared record. Model-invoked, so "catch me up on X" reaches it.
 - **`/arena`**: several candidates attempt one task in parallel; you pick a base and graft the best parts of the rest.
 - **Screens**: `/restructure` composes or recomposes a screen, with `impeccable`, `taste` and `stageshow`. `/friction-walk` walks the running app as a first-time person.

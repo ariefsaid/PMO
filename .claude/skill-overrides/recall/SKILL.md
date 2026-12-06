@@ -1,3 +1,7 @@
+---
+name: recall
+description: "Rebuilds your recent working context on a topic from past session transcripts, live state and the shared record (issues, PRs, earlier fixes), then hands back a short current-state brief. Use for \"catch me up on X\", \"recall my work on X\", \"what have I been doing on X\", \"where did we leave X\", or before resuming work that spans earlier sessions."
+---
 
 # Recall
 
