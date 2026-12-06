@@ -7,6 +7,8 @@
    preflight. */
 @layer theme, base, components, minutes-editor, utilities;
 @import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
 /* Test, eval and e2e sources never ship; keep their class names out of the generated stylesheet. */
 @source not "./e2e";
 @source not "./evals";
@@ -52,51 +54,51 @@
   color-scheme: light;
 
   /* Surfaces and text */
-  --background: 210 40% 96.0784%;
+  --background: 0 0% 100%;
   --surface-canvas: var(--background);
-  --surface-table-head: var(--card);
-  --foreground: 218.1818 12.3596% 17.451%;
+  --surface-table-head: 240 5% 98%;
+  --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
   --surface-panel: var(--card);
   --panel-border: var(--border);
-  --card-foreground: 218.1818 12.3596% 17.451%;
+  --card-foreground: 240 10% 3.9%;
   --popover: 0 0% 100%;
-  --popover-foreground: 218.1818 12.3596% 17.451%;
-  --secondary: 220 11.1111% 94.7059%;
+  --popover-foreground: 240 10% 3.9%;
+  --secondary: 240 4.8% 95.9%;
   /* Secondary copy uses the same AA-safe muted text tone everywhere. */
   --secondary-foreground: var(--muted-foreground);
-  --muted: 210 14.2857% 97.2549%;
+  --muted: 240 4.8% 95.9%;
   /* Neutral-800 keeps supporting text AA on pale secondary surfaces and chart overlays. */
-  --muted-foreground: 216 10% 40%;
+  --muted-foreground: 240 4% 42%;
   /* Non-text marks (status dots, bars, switch) keep their own grey so text grey moves text only. */
-  --mark-neutral: 216 12% 22%;
-  --accent: 210 14.2857% 97.2549%;
-  --accent-foreground: 218.1818 12.3596% 17.451%;
+  --mark-neutral: 240 5.9% 10%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
   --count-foreground: var(--muted-foreground);
 
   /* Action, focus, and navigation */
-  --primary: 230.8966 67.4419% 57.8431%;
-  --primary-foreground: 0 0% 100%;
-  --primary-text: 230.8966 67.4419% 57.8431%;
+  --primary: 240 5.9% 10%;
+  --primary-foreground: 0 0% 98%;
+  --primary-text: 221 83% 45%;
   /* The selected navigation fill needs a darker label to retain text contrast. */
-  --nav-active-text: 230.8065 49.2063% 49.4118%;
-  --ring: 230.8929 68.2927% 67.8431%;
-  --primary-hover: 230.8065 49.2063% 49.4118%;
-  --primary-pressed: 230.5714 49.2958% 27.8431%;
-  --nav-surface: 214.2857 41.1765% 93.3333%;
-  --nav-selected-surface: 230.9091 67.3469% 90.3922%;
+  --nav-active-text: 240 5.9% 10%;
+  --ring: 240 5.3% 26.1%;
+  --primary-hover: 240 3.7% 15.9%;
+  --primary-pressed: 240 5.3% 26.1%;
+  --nav-surface: 240 5% 98%;
+  --nav-selected-surface: 240 5.9% 92%;
 
   /* Neutral interaction states */
-  --surface-hover: 210 14.2857% 97.2549%;
-  --surface-pressed: 220 11.1111% 94.7059%;
-  --surface-selected: 210 14.2857% 97.2549%;
+  --surface-hover: 240 4.8% 95.9%;
+  --surface-pressed: 240 5.9% 90%;
+  --surface-selected: 240 4.8% 95.9%;
   --surface-disabled: 222.8571 10.7692% 12.7451% / 3.9216%;
   --text-disabled: 222.8571 10.7692% 12.7451% / 32.1569%;
 
   /* Borders and controls */
-  --border: 217.5 12.9032% 87.8431%;
-  --border-subtle: 220 11.1111% 94.7059%;
-  --input: 0 0% 54.9%;
+  --border: 240 5.9% 90%;
+  --border-subtle: 240 4.8% 95.9%;
+  --input: 240 4.9% 83.9%;
   --input-subtle: 222.8571 10.7692% 12.7451% / 16.0784%;
 
   /* Status and feedback */
@@ -111,19 +113,19 @@
   --destructive-solid: 3.8028 57.2581% 48.6275%;
   --destructive-text: 3.9024 57.7465% 41.7647%;
   --destructive-foreground: 0 0% 100%;
-  --status-open-text: 230.8065 49.2063% 49.4118%;
+  --status-open-text: 221 83% 45%;
   --status-won-text: 154.4828 64.4444% 26.4706%;
   --status-lost-text: 3.9024 57.7465% 41.7647%;
   --status-violet-text: 250.7692 32.5% 47.0588%;
-  --status-neutral-surface: 220 11.1111% 94.7059%;
+  --status-neutral-surface: 240 4.8% 95.9%;
   --status-success-surface: 154.2857 36.8421% 96.2745%;
   --status-warning-surface: 46.875 88.8889% 92.9412%;
   --waiting-surface: var(--status-warning-surface);
   --status-danger-surface: 4 71.4286% 95.8824%;
   --status-violet-surface: 250.9091 64.7059% 96.6667%;
   --violet: 250.5495 39.738% 55.098%;
-  --scrim: 217.5 18.6047% 16.8627%;
-  --scrim-alpha: 0.8;
+  --scrim: 240 10% 3.9%;
+  --scrim-alpha: 0.5;
   --tooltip-muted: 217.5 12.9032% 87.8431%;
 
   /* Chart channels */
@@ -143,10 +145,10 @@
   --chart-neutral-mid: 217.5 13.1148% 44%;
 
   /* Dedicated shadow ink and elevation levels. Panels and sheets stay flat. */
-  --surface-shadow: 222.8571 10.7692% 12.7451% / 16.0784%;
-  --shadow-xs: 0 2px 4px 0 hsl(var(--surface-shadow)), 0 0 2px 0 hsl(var(--surface-shadow));
-  --shadow-sm: 0 10px 15px -3px hsl(var(--surface-shadow)), 0 4px 6px -2px hsl(var(--surface-shadow));
-  --shadow-lg: 0 25px 30px -10px hsl(var(--scrim) / 16%), 0 15px 15px -10px hsl(var(--scrim) / 16%);
+  --surface-shadow: 240 10% 3.9% / 8%;
+  --shadow-xs: 0 1px 2px 0 hsl(var(--surface-shadow));
+  --shadow-sm: 0 1px 3px 0 hsl(var(--surface-shadow)), 0 1px 2px -1px hsl(var(--surface-shadow));
+  --shadow-lg: 0 10px 15px -3px hsl(var(--surface-shadow)), 0 4px 6px -4px hsl(var(--surface-shadow));
   --shadow-overlay: none;
 
   /* Type scale: semantic roles share Hanken Grotesk and retain tabular figures. */
@@ -154,35 +156,35 @@
   --line-support: 1.43;
   --type-control: 0.875rem;
   --line-control: 1.43;
-  --type-group: 1.0rem;
-  --line-group: 1.5;
-  --type-section: 1.0rem;
-  --line-section: 1.5;
-  --type-page: 1.5rem;
-  --line-page: 1.34;
-  --type-metric: 1.875rem;
-  --line-metric: 1.2;
+  --type-group: 0.875rem;
+  --line-group: 1.43;
+  --type-section: 0.9375rem;
+  --line-section: 1.4;
+  --type-page: 1.25rem;
+  --line-page: 1.4;
+  --type-metric: 1.5rem;
+  --line-metric: 1.25;
 
   /* Shape and control density */
-  --radius: 8px;
-  --control-radius: 6px;
-  --control-radius-sm: 4px;
-  --overlay-radius: 6px;
-  --control-height: 38px;
+  --radius: 12px;
+  --control-radius: 8px;
+  --control-radius-sm: 6px;
+  --overlay-radius: 10px;
+  --control-height: 36px;
   --control-height-sm: 30px;
-  --table-head-height: 52px;
-  --table-row-min-height: 52px;
+  --table-head-height: 40px;
+  --table-row-min-height: 44px;
   --space-page-gutter: 24px;
-  --space-section-inset: 24px;
-  --space-content-inset: 16px;
-  --panel-inset: 24px;
-  --panel-radius: 8px;
-  --space-panel-gap: 24px;
+  --space-section-inset: 20px;
+  --space-content-inset: 12px;
+  --panel-inset: 20px;
+  --panel-radius: 12px;
+  --space-panel-gap: 16px;
   --table-cell-inset: var(--space-content-inset);
   --drawer-width: 448px;
   --drawer-body-inset: var(--space-content-inset);
-  --space-section: 32px;
-  --space-group: 16px;
+  --space-section: 24px;
+  --space-group: 12px;
   --rail-w: 224px;
   --header-h: 56px;
   /* Phone bottom navigation (#2061). Zero above the phone breakpoint, so the shell's bottom
@@ -207,53 +209,55 @@
 
   /* Existing AA-safe solid avatar fills remain independently tuned. */
   --avatar-2: 255 50% 57%;
+  --info-foreground: var(--color-violet-900);
+  --invert: var(--color-zinc-900);
 }
 
 .dark {
   color-scheme: dark;
 
   /* Surfaces and text */
-  --background: 205.7143 13.7255% 10%;
+  --background: 240 10% 3.9%;
   --surface-canvas: var(--background);
-  --surface-table-head: var(--card);
-  --foreground: 211.2 20.6612% 76.2745%;
-  --card: 210 12.1212% 12.9412%;
+  --surface-table-head: 240 5% 9%;
+  --foreground: 0 0% 98%;
+  --card: 240 6% 7%;
   --surface-panel: var(--card);
   --panel-border: var(--border);
-  --card-foreground: 211.2 20.6612% 76.2745%;
-  --popover: 210 12.1212% 12.9412%;
-  --popover-foreground: 211.2 20.6612% 76.2745%;
-  --secondary: 210 13.7255% 20%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 6% 7%;
+  --popover-foreground: 0 0% 98%;
+  --secondary: 240 3.7% 15.9%;
   --secondary-foreground: var(--muted-foreground);
-  --muted: 206.6667 11.6883% 15.098%;
-  --muted-foreground: 211.0345 17.7914% 68.0392%;
-  --mark-neutral: 211.0345 17.7914% 68.0392%;
-  --accent: 207.2727 12.0879% 17.8431%;
-  --accent-foreground: 211.2 20.6612% 76.2745%;
+  --muted: 240 3.7% 12%;
+  --muted-foreground: 240 5% 64.9%;
+  --mark-neutral: 0 0% 98%;
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 98%;
   --count-foreground: var(--muted-foreground);
 
   /* Action, focus, and navigation */
-  --primary: 231.25 68.5714% 72.549%;
-  --primary-foreground: 210 12.1212% 12.9412%;
-  --primary-text: 231.25 68.5714% 72.549%;
-  --nav-active-text: 231.5493 68.932% 79.8039%;
-  --ring: 231.5493 68.932% 79.8039%;
-  --primary-hover: 231.5493 68.932% 79.8039%;
-  --primary-pressed: 230.9091 67.3469% 90.3922%;
-  --nav-surface: 210 12.1212% 12.9412%;
-  --nav-selected-surface: 230.5714 49.2958% 27.8431%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 5.9% 10%;
+  --primary-text: 217 91% 72%;
+  --nav-active-text: 0 0% 98%;
+  --ring: 240 4.9% 83.9%;
+  --primary-hover: 240 5.9% 90%;
+  --primary-pressed: 240 4.9% 83.9%;
+  --nav-surface: 240 8% 5.5%;
+  --nav-selected-surface: 240 3.7% 15.9%;
 
   /* Neutral interaction states */
-  --surface-hover: 207.2727 12.0879% 17.8431%;
-  --surface-pressed: 210 13.7255% 20%;
-  --surface-selected: 207.2727 12.0879% 17.8431%;
+  --surface-hover: 240 3.7% 13%;
+  --surface-pressed: 240 3.7% 18%;
+  --surface-selected: 240 3.7% 13%;
   --surface-disabled: 210 63.4146% 83.9216% / 3.9216%;
   --text-disabled: 210.5263 80.2817% 86.0784% / 27.8431%;
 
   /* Borders and controls */
-  --border: 210 13.7255% 20%;
-  --border-subtle: 206.6667 11.6883% 15.098%;
-  --input: 0 0% 42.35%;
+  --border: 240 3.7% 15.9%;
+  --border-subtle: 240 3.7% 12%;
+  --input: 240 3.7% 28%;
   --input-subtle: 209 50.8475% 76.8627% / 16.0784%;
 
   /* Status and feedback */
@@ -267,11 +271,11 @@
   --destructive-solid: 4 74.0741% 68.2353%;
   --destructive-text: 3.4483 74.359% 77.0588%;
   --destructive-foreground: 210 12.1212% 12.9412%;
-  --status-open-text: 231.5493 68.932% 79.8039%;
+  --status-open-text: 217 91% 72%;
   --status-won-text: 154.8 39.6825% 75.2941%;
   --status-lost-text: 3.4483 74.359% 77.0588%;
   --status-violet-text: 249.8361 60.396% 80.1961%;
-  --status-neutral-surface: 210 13.7255% 20%;
+  --status-neutral-surface: 240 3.7% 15.9%;
   --status-success-surface: 155.7143 65.625% 12.549%;
   --status-warning-surface: 45.7895 54.2857% 13.7255%;
   --waiting-surface: var(--status-warning-surface);
@@ -308,22 +312,22 @@
   --line-support: 1.43;
   --type-control: 0.875rem;
   --line-control: 1.43;
-  --type-group: 1.0rem;
-  --line-group: 1.5;
-  --type-section: 1.0rem;
-  --line-section: 1.5;
-  --type-page: 1.5rem;
-  --line-page: 1.34;
-  --type-metric: 1.875rem;
-  --line-metric: 1.2;
-  --radius: 8px;
-  --panel-radius: 8px;
-  --panel-inset: 24px;
-  --space-panel-gap: 24px;
-  --control-radius: 6px;
-  --control-radius-sm: 4px;
-  --overlay-radius: 6px;
-  --control-height: 38px;
+  --type-group: 0.875rem;
+  --line-group: 1.43;
+  --type-section: 0.9375rem;
+  --line-section: 1.4;
+  --type-page: 1.25rem;
+  --line-page: 1.4;
+  --type-metric: 1.5rem;
+  --line-metric: 1.25;
+  --radius: 12px;
+  --panel-radius: 12px;
+  --panel-inset: 20px;
+  --space-panel-gap: 16px;
+  --control-radius: 8px;
+  --control-radius-sm: 6px;
+  --overlay-radius: 10px;
+  --control-height: 36px;
   --control-height-sm: 30px;
   --rail-w: 224px;
   --header-h: 56px;
@@ -454,6 +458,8 @@
 }
 
 @layer base {
+  /* shadcn standard: every border takes the border token unless a class says otherwise. */
+  * { border-color: hsl(var(--border)); }
   /* Scale the complete UI, including text authored in pixels. */
   html {
     font-size: 16px;
@@ -465,7 +471,7 @@
   html, body {
     background: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: normal;
     line-height: var(--line-control);
     -webkit-font-smoothing: antialiased;
@@ -1002,7 +1008,7 @@
 .kanban-scroll::-webkit-scrollbar { height: 9px; width: 9px; }
 .main-scroll::-webkit-scrollbar-thumb,
 .kanban-scroll::-webkit-scrollbar-thumb {
-  background: hsl(240 5% 80%);
+  background: hsl(240 5% 84%);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;

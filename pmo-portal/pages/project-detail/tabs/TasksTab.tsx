@@ -40,6 +40,7 @@ import TaskBoard from './TaskBoard';
 import TaskFormModal from './TaskFormModal';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import MilestoneGroupedList from './MilestoneGroupedList';
+import TasksGrid from './TasksGrid';
 import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
@@ -627,14 +628,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     />
   ) : undefined;
 
-  return (
-    <div className="min-w-0 space-y-[var(--space-section)]">
-      <ListPage
-        embedded
-        title={t('projectDetail.tasks.heading', 'Tasks')}
-        count={baseTasks.length}
-        primaryAction={newTaskAction}
-        headerSecondaryActions={<TasksHeaderMenus
+  const headerMenus = <TasksHeaderMenus
           toolbarMenuOpen={toolbarMenuOpen}
           setToolbarMenuOpen={setToolbarMenuOpen}
           showArchived={showArchived}
@@ -644,7 +638,27 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           onManageTaskGroups={!workOrderId && may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
           onNewGroup={!workOrderId && may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
           onNewPhase={!workOrderId && may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
-        />}
+        />;
+  const libraryList = view === 'list' && state === undefined && all.length > 0;
+
+  return (
+    <div className="min-w-0 space-y-[var(--space-section)]">
+      {libraryList ? <TasksGrid
+        title={t('projectDetail.tasks.heading', 'Tasks')}
+        tasks={scopedTasks}
+        milestones={milestoneList}
+        taskGroups={activeTaskGroups}
+        today={today}
+        view={view}
+        onView={setTaskView}
+        actions={<>{headerMenus}{newTaskAction}</>}
+        onOpen={openTask}
+      /> : <ListPage
+        embedded
+        title={t('projectDetail.tasks.heading', 'Tasks')}
+        count={baseTasks.length}
+        primaryAction={newTaskAction}
+        headerSecondaryActions={headerMenus}
         summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
         bulkBar={view === 'list' ? <TasksBulkBar
           selectedCount={selectedTasks.length}
@@ -774,7 +788,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         />
         </React.Suspense>
       )}
-      </ListPage>
+      </ListPage>}
 
       {/* Setup stays available after the task register so it does not block daily task work; it belongs
           to the project, so a work-order-scoped Tasks tab leaves it off (#3282). */}
