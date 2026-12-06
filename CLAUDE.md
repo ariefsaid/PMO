@@ -61,8 +61,8 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   come through `op-get.sh`; token files and `.env` files stay unread.
 - Before pushing any branch, run `scripts/ci-round.sh ack`; the pre-push hook checks for it, and a
   fourth CI round on one branch needs the owner's words. Git hooks are never skipped.
-- Project skills (`restructure`, `friction-walk`) are edited in `.claude/skill-overrides/`;
-  `scripts/vendor-skills.sh` installs them with the four third-party skills kept.
+- Skills are edited in `.claude/skill-overrides/`; `scripts/vendor-skills.sh` installs them. They
+  are tools to reach for, never a required sequence: a small change needs none of them.
 - Commits and PRs carry no attribution lines. Docs-only changes push straight to `dev`.
 - PR text, issues and docs are written for a person: whole sentences, one idea each, plain words, a
   table for any comparison.
@@ -79,4 +79,6 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |
 | Getting work to `dev`: batches, and bursts of parallel builds | `docs/burst.md` |
+| Which skill fits a task | the `ask-matt` skill |
+| The issue tracker, its labels, the domain docs | `docs/agents/` |
 | What to work on next | the pinned Roadmap issue on GitHub |
