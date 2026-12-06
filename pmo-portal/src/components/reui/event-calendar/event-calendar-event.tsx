@@ -35,7 +35,7 @@ import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { addDays, format } from "date-fns"
 
-import { cn } from "@/src/components/ui/cn"
+import { cn } from "@/src/components/shadcn/cn"
 import { RepeatIcon, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./event-calendar-ui"
 
 /** Event color presets; each stays legible on light and dark surfaces. */

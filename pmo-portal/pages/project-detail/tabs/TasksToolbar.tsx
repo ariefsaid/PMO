@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { scrollBehavior } from '@/src/lib/motion';
-import { Menu } from '@/src/components/ui/menu';
+import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/components/ui/cn';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
 import {

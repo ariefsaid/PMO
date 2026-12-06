@@ -17,7 +17,9 @@ and action still there.
 2. **Feature floor.** Before changing anything, list every figure, chart, filter, action, menu,
    drawer and export on the screen with `keep / move / drop`. A moved item names its new home and a
    working link to it. A drop needs the owner's words naming that item; "simplify" is not permission.
-   *Done when* every existing item has a disposition.
+   The old screen's behaviour tests are part of the list: name each one that a drop would turn red.
+   Send the list to the owner and stop.
+   *Done when* the owner has answered the list. Nothing is built before that.
 3. **Reference, then library.** Get the owner's reference image for this screen (ask if there is
    none; images live in the main checkout's `docs/private/`). List what it promises: density, tabs,
    filter bar, badges, row actions, pager. For each, name the library part that gives it
