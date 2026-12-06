@@ -1,12 +1,14 @@
 import type {
   DsrContractItem, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
-  DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow,
+  DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
 } from '@/src/lib/db/dailySiteReports';
 import type { DsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
 
 /** #1522 daily site report seam (ADR-0017). Every write is a server RPC; org_id never leaves the server. */
 export interface DailySiteReportRepository {
   list(filter: DsrListFilter, page?: number): Promise<{ rows: DsrReportListRow[]; hasMore: boolean }>;
+  /** Reports per status for the list tabs (crew scope optional). */
+  countByStatus(filter?: Pick<DsrListFilter, 'crewId'>): Promise<Record<DsrStatus, number>>;
   get(id: string): Promise<DsrReportDetail | null>;
   listIdleReasons(): Promise<DsrListOption[]>;
   listWeatherConditions(): Promise<DsrListOption[]>;

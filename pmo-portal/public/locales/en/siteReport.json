@@ -87,6 +87,14 @@
     "unit": {
       "days": "days",
       "hours": "hours"
+    },
+    "asset": "Equipment",
+    "used": "Used",
+    "quantity": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours"
     }
   },
   "form": {
@@ -117,7 +125,11 @@
     "title": "Hours and weather",
     "total": "Total",
     "weather": "Weather",
-    "weatherNote": "Weather note"
+    "weatherNote": "Weather note",
+    "summaryTitle": "Work time and weather",
+    "idle": "Idle time",
+    "minutesShort_one": "{{count}} min",
+    "minutesShort_other": "{{count}} min"
   },
   "list": {
     "allStatuses": "All statuses",
@@ -132,6 +144,9 @@
     "allCrews": "All crews",
     "crewPerson": "Crew / person",
     "author": "Author",
+    "waiting": "Waiting",
+    "waitingDays_one": "{{count}} day",
+    "waitingDays_other": "{{count}} days",
     "crewLabel": "Crew {{name}}",
     "personLabel": "Person {{name}}"
   },
@@ -210,7 +225,17 @@
       "overtime": "Overtime hours",
       "note": "Note (optional)",
       "reason": "Why this figure stands"
-    }
+    },
+    "sourceColumn": "Source",
+    "nameColumn": "Name",
+    "hoursColumn": "Hours",
+    "secondColumn": "Second record",
+    "show": "Show",
+    "hide": "Hide",
+    "rowMenu": "Actions for {{name}}",
+    "total_one": "Total {{hours}} h, {{count}} person",
+    "total_other": "Total {{hours}} h, {{count}} people",
+    "rowActions": "Actions"
   },
   "photos": {
     "addForm": "Photo of paper form",
@@ -236,7 +261,11 @@
     "unrated_one": "{{count}} line without a rate",
     "unrated_other": "{{count}} lines without a rate",
     "section": "Section",
-    "outsideSections": "Outside sections"
+    "outsideSections": "Outside sections",
+    "code": "Code",
+    "name": "Name",
+    "unit": "Unit",
+    "amount": "Amount"
   },
   "queue": {
     "due_one": "Due {{count}} day",
