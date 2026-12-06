@@ -59,7 +59,7 @@ describe('ViewToggle (segmented control)', () => {
     );
     const count = screen.getByText('4');
     expect(count).toBeInTheDocument();
-    expect(count).toHaveClass('text-muted-foreground');
+    expect(count).toHaveAttribute('data-slot', 'badge');
   });
 
   it('wrapperClassName wraps the option button without adding display to the button (A-MIN-1 clsx-safe hide)', () => {

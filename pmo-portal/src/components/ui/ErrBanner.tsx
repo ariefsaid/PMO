@@ -21,17 +21,17 @@ export const ErrBanner: React.FC<ErrBannerProps> = ({ title, sub, action, classN
   <div
     role="status"
     className={cn(
-      'mb-3.5 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3',
+      'mb-3.5 flex items-start gap-2.5 rounded-lg border border-destructive/15 bg-destructive/10 px-3 py-2.5',
       className
     )}
   >
     <Icon name="alert" className="mt-px size-[17px] shrink-0 text-destructive" />
     <div className="min-w-0 flex-1">
       {/* The theme's AA destructive text: a fixed deep red read 1.9:1 on dark surfaces. */}
-      <div className="text-control font-semibold text-destructive-text">
+      <div className="text-sm font-medium text-destructive-text">
         {title}
       </div>
-      {sub && <div className="mt-px text-control text-muted-foreground">{sub}</div>}
+      {sub && <div className="mt-px text-sm text-muted-foreground">{sub}</div>}
     </div>
     {action && (
       <Button variant="outline" size="sm" onClick={action.onClick} disabled={action.disabled} className="shrink-0">

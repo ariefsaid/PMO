@@ -1,5 +1,6 @@
 import React from 'react';
-import { cn } from './cn';
+import { cn } from '@/src/components/shadcn/cn';
+import { Progress, ProgressIndicator, ProgressTrack } from '@/src/components/shadcn/progress';
 import { AT_RISK_THRESHOLD } from '@/src/lib/dashboardConstants';
 import { formatPercent } from '@/src/lib/format';
 import type { ProgressTone } from './ProgressBar.types';
@@ -74,24 +75,19 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 
   return (
     <span className={cn(wrapperCls, className)}>
-      <span
-        role="progressbar"
+      <Progress
+        value={clampedValue}
         aria-label={ariaLabel}
-        aria-valuenow={clampedValue}
-        aria-valuemin={0}
-        aria-valuemax={100}
         aria-valuetext={formatPercent(value / 100, 0)}
-        className={cn('h-[7px] flex-1 overflow-hidden rounded-full bg-secondary', !widthless && (compact ? 'min-w-[48px]' : 'min-w-[70px]'))}
+        className={cn('flex-1 flex-nowrap gap-0', !widthless && (compact ? 'min-w-[48px]' : 'min-w-[70px]'))}
       >
-        <span
-          data-testid="progress-fill"
-          className={cn('block h-full rounded-full', TONE_CLASS[resolvedTone])}
-          style={{ width: `${width}%` }}
-        />
-      </span>
+        <ProgressTrack className="h-1.5">
+          <ProgressIndicator data-testid="progress-fill" className={TONE_CLASS[resolvedTone]} />
+        </ProgressTrack>
+      </Progress>
       {/* #2089: a fractional share renders as a locale percent, never a raw float (33.333…%); the box grows for 1,400% rather than spill. */}
       {showValue && (
-        <span className="min-w-10 shrink-0 whitespace-nowrap text-right text-control font-bold tabular tabular-nums">{formatPercent(value / 100, 0)}</span>
+        <span className="min-w-10 shrink-0 whitespace-nowrap text-right text-sm font-medium tabular-nums">{formatPercent(value / 100, 0)}</span>
       )}
     </span>
   );
