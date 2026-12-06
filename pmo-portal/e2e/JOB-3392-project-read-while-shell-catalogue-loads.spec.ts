@@ -36,8 +36,9 @@ test('a project overview reads its project while an unrelated shell catalogue is
   // so a request owed inside this bound means the fence held the page.
   await firstProjectRead;
 
-  // The hold must have happened, or this journey proves nothing.
-  expect(held.length, 'the app requested the held shell catalogue').toBeGreaterThan(0);
+  // The hold must have happened, or this journey proves nothing. The shell may ask for the catalogue
+  // before or after the page's first read (a faster boot reads first), so wait for the request.
+  await expect.poll(() => held.length, { message: 'the app requested the held shell catalogue', timeout: 7_000 }).toBeGreaterThan(0);
 
   for (const route of held) await route.continue();
 
