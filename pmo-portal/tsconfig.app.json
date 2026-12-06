@@ -61,7 +61,6 @@
     "vite.config.ts",
     "eslint.config.js",
     "pages/projects/SelectedInView.tsx",
-    "pages/sales-invoices/PhoneListToolbar.tsx",
     "pages/stock/onHandPageDouble.ts",
     "public/sw.js",
     "src/auth/agentRoles.ts",

@@ -23,7 +23,6 @@
     "../supabase/functions/_shared/version.ts",
     "../supabase/functions/adapter-dispatch/moneyOutboxDeps.ts",
     "pages/projects/SelectedInView.tsx",
-    "pages/sales-invoices/PhoneListToolbar.tsx",
     "pages/stock/onHandPageDouble.ts",
     "public/sw.js",
     "src/auth/agentRoles.ts",
