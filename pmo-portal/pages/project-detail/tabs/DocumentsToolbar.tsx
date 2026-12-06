@@ -9,7 +9,7 @@ import {
   ViewToggle,
   useIsNarrow,
 } from '@/src/components/ui';
-import { Menu } from '@/src/components/ui/menu';
+import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/components/ui/cn';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';

@@ -4,7 +4,7 @@ import {
   Button, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, ListState, NumberField, SelectField, TextField,
   ViewToggle, useToast, type Column, type SubmitError,
 } from '@/src/components/ui';
-import { Menu } from '@/src/components/ui/menu';
+import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/components/ui/cn';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
 import { usePermission } from '@/src/auth/usePermission';

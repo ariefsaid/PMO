@@ -1,3 +1,4 @@
+import { formControlShell } from '@/src/components/shadcn/input';
 import React, { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
@@ -163,11 +164,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
 };
 
 /** The shared input visual shell (token-pure). */
-export const formControlShell =
-  'h-auto min-h-[var(--control-height)] w-full rounded-md border border-border hover:enabled:border-input bg-card px-3 py-1 text-control text-foreground ' +
-  '[@media(pointer:coarse)]:min-h-11 ' +
-  'placeholder:text-muted-foreground disabled:bg-secondary disabled:text-muted-foreground ' +
-  'disabled:cursor-not-allowed';
+
 export const formControlInvalid = 'border-destructive hover:enabled:border-destructive';
 export const compactControlShell =
   'h-[var(--control-height-sm)] rounded-md border border-border hover:enabled:border-input bg-card px-3 text-control text-foreground ' +

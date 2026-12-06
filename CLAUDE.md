@@ -42,8 +42,14 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 - **Permissions:** `can()` / `<CanWrite>` (`src/auth/policy.ts`) decide what a role sees; RLS decides
   what it can do. A rule that must hold (approver ≠ author, admin-only delete) lives in the database
   with a pgTAP test. Archive with `archived_at` rather than delete.
-- **Screens are assembled** from the component library and shared components (`EntityFormModal`,
-  `ConfirmDialog`, the shared table), styled with `DESIGN.md` tokens.
+- **Screens are assembled from the library**: `src/components/shadcn` and `src/components/reui`
+  (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
+  hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
+  of it, a new hand-written table, and more spacing classes in a page file.
+- **Rebuilding a screen stops for the owner first.** List everything the current screen shows and
+  does, marked keep, move or drop, and wait for the owner's answer before writing code.
+- **A look request comes with a reference image**, or you ask for one. Render your screen beside it
+  at the same size and close the visible differences before showing the owner.
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
 
 ## Gotchas no config will tell you

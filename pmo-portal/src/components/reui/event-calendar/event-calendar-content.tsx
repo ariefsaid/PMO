@@ -19,7 +19,7 @@ import type { CalendarView } from "./event-calendar-types"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 
-import { cn } from "@/src/components/ui/cn"
+import { cn } from "@/src/components/shadcn/cn"
 
 const DEFAULT_VIEW_COMPONENTS: Partial<Record<CalendarView, ComponentType>> = {
   month: EventCalendarMonthView,
