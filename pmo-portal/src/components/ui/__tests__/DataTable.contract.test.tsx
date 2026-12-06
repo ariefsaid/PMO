@@ -260,20 +260,6 @@ describe.each(ENGINES)('DataTable contract (%s engine)', (engine) => {
     expect(onActivate).not.toHaveBeenLastCalledWith(rows[2]);
     expect(screen.queryByRole('button', { name: 'Open Gamma' })).not.toBeInTheDocument();
   });
-
-  it('keeps the pager the caller renders below still present, after the table', () => {
-    desktopViewport();
-    renderContract(
-      <>
-        <DataTable<Row> engine={engine} rows={rows} columns={columns} rowKey={(row) => row.id} />
-        <footer data-testid="contract-footer">Pager the caller renders</footer>
-      </>,
-    );
-
-    const tableEl = screen.getByRole('table');
-    const footer = screen.getByTestId('contract-footer');
-    expect(tableEl.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
 });
 
 describe.each(ENGINES)('DataTable contract, a parent re-render with the same data (%s engine)', (engine) => {

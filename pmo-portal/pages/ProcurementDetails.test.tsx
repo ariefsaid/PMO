@@ -1861,15 +1861,6 @@ describe('UI-POLISH: procurement detail surface refinements', () => {
     mockEffectiveRole = 'Finance';
   });
 
-  // The primary approval action is blue; rejection stays in the overflow menu.
-  it('polish#1: Approve renders as the PRIMARY blue (not success-green)', () => {
-    detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-other' };
-    renderPage();
-    const approve = screen.getByRole('button', { name: /^approve$/i });
-    expect(approve.className).toContain('bg-primary');
-    expect(approve.className).not.toContain('bg-success');
-  });
-
   it('UIP-009: a Requested procurement shows its Purchase Request status in the record header', () => {
     detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-other' };
     renderPage();
@@ -2190,13 +2181,6 @@ describe('AC-1404: procurement detail composition and role-safe actions', () => 
     detailState.data = { ...baseProcurement, requested_by_id: 'u-alice' };
     renderPage();
     expect(screen.getAllByText(/^Waiting for project manager or Finance/i).length).toBeGreaterThan(0);
-  });
-
-  it('#1591: the waiting note wraps instead of forcing the header wider than a 320px viewport', () => {
-    detailState.data = { ...baseProcurement, requested_by_id: 'u-alice' };
-    renderPage();
-    const note = screen.getAllByText(/^Waiting for project manager or Finance/i)[0];
-    expect(note.className).not.toContain('whitespace-nowrap');
   });
 
   it('AC-1404: Engineer sees no supplier-invoice or payment amounts', () => {

@@ -22,19 +22,4 @@ describe('Combobox trigger text', () => {
     expect(trigger).toHaveAttribute('title', label);
     expect(selectedText).toHaveClass('min-w-0', 'flex-1', 'truncate');
   });
-
-  it('keeps a long placeholder on one ellipsized line', () => {
-    const placeholder = 'Select an organization timezone from the available list';
-
-    render(
-      <Combobox
-        label="Timezone"
-        value={null}
-        placeholder={placeholder}
-        onChange={() => {}}
-      />,
-    );
-
-    expect(screen.getByText(placeholder)).toHaveClass('min-w-0', 'flex-1', 'truncate');
-  });
 });

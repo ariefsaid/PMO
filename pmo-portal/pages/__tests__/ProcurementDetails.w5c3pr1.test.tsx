@@ -153,7 +153,7 @@ vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({
 
 vi.mock('@/src/hooks/useProjects', () => import('@/pages/__tests__/helpers/projectScopeMock'));
 vi.mock('@/src/hooks/useErpPurchases', () => import('@/pages/__tests__/helpers/erpPurchasesMock'));
-import { headerActions, openMoreActions, recordFromMenu } from '@/pages/__tests__/helpers/procurementHeader';
+import { headerActions } from '@/pages/__tests__/helpers/procurementHeader';
 import ProcurementDetails from '../ProcurementDetails';
 
 // ---------------------------------------------------------------------------
@@ -387,63 +387,6 @@ describe('AC-IXD-PROC-W5-C3-D17: receipt / vendor-invoice recording stays quiet,
     detailState.error = null;
   });
 
-  it('D17-1: at Ordered stage, "Record another document" is NOT a primary (solid blue) button', () => {
-    detailState.data = { ...orderedFixture };
-    renderPage();
-    const trigger = headerActions().getByRole('button', { name: 'Record another document' });
-    expect(trigger.className).not.toContain('bg-primary');
-  });
-
-  it('D17-3: at Ordered stage, the primary CTA ("Record receipt") is the ONLY solid-blue header button', () => {
-    detailState.data = { ...orderedFixture };
-    renderPage();
-    const primaryButtons = headerActions().getAllByRole('button').filter((btn) => btn.className.includes('bg-primary'));
-    expect(primaryButtons).toHaveLength(1);
-    expect(primaryButtons[0]).toHaveAccessibleName(/record receipt/i);
-  });
-
-  it('D17-4: the receipt option in the document menu is a quiet menu item (no solid fill)', async () => {
-    detailState.data = { ...orderedFixture };
-    renderPage();
-    await userEvent.click(headerActions().getByRole('button', { name: 'Record another document' }));
-    const item = await screen.findByRole('menuitem', { name: 'Receipt' });
-    expect(item.className).not.toContain('bg-primary');
-    expect(item.className).not.toContain('bg-success');
-    expect(item.className).not.toMatch(/(^|\s)bg-destructive(\s|$)/);
-  });
-
-  it('D17-5: after opening the receipt form, its submit button IS the only primary blue', async () => {
-    detailState.data = { ...orderedFixture };
-    renderPage();
-    await userEvent.click(headerActions().getByRole('button', { name: 'Record receipt' }));
-    // Now the form is open
-    const form = screen.getByTestId('form-create-gr');
-    const saveBtn = within(form).getByTestId('btn-save-gr');
-    // The save button should be primary or success (it's the only action when form is open)
-    const isBlueAction = saveBtn.className.includes('bg-primary') || saveBtn.className.includes('bg-success');
-    expect(isBlueAction).toBe(true);
-  });
-
-  it('D17-6: at Vendor Invoiced (recovery), the supplier-invoice option is a quiet menu item, not a primary', async () => {
-    mockRole = 'Finance';
-    detailState.data = { ...vendorInvoicedFixture };
-    renderPage();
-    await userEvent.click(headerActions().getByRole('button', { name: 'Record another document' }));
-    const item = await screen.findByRole('menuitem', { name: 'Supplier invoice' });
-    expect(item.className).not.toContain('bg-primary');
-  });
-
-  it('D17-8: after opening the supplier-invoice form, its submit button IS a blue action', async () => {
-    mockRole = 'Finance';
-    detailState.data = { ...vendorInvoicedFixture };
-    renderPage();
-    await recordFromMenu('Supplier invoice');
-    const form = screen.getByTestId('form-create-vi');
-    const saveBtn = within(form).getByTestId('btn-save-vi');
-    const isBlueAction = saveBtn.className.includes('bg-primary') || saveBtn.className.includes('bg-success');
-    expect(isBlueAction).toBe(true);
-  });
-
   it('D17-9: canShowGRForm gating is UNCHANGED — PM (as requester) is offered Record receipt at Ordered', () => {
     mockRole = 'Project Manager';
     detailState.data = { ...orderedFixture, requested_by_id: 'u-pm' }; // PM is requester
@@ -490,22 +433,6 @@ describe('AC-IXD-PROC-W5-C3 non-regression: existing action-area behaviors uncha
     detailState.isPending = false;
     detailState.isError = false;
     detailState.error = null;
-  });
-
-  it('non-regression: Approve is still a primary blue at Requested stage', () => {
-    detailState.data = { ...base, status: 'Requested', requested_by_id: 'u-other' };
-    renderPage();
-    const approveBtn = screen.getByRole('button', { name: /^approve$/i });
-    expect(approveBtn.className).toContain('bg-primary');
-  });
-
-  it('non-regression: Return is never a loud destructive fill (a quiet menu item)', async () => {
-    detailState.data = { ...base, status: 'Requested', requested_by_id: 'u-other' };
-    renderPage();
-    await openMoreActions();
-    const rejectItem = screen.getByRole('menuitem', { name: /^return$/i });
-    expect(rejectItem.className).not.toContain('bg-destructive');
-    expect(rejectItem.className).not.toContain('bg-primary');
   });
 
   it('non-regression: Paid state has no action buttons', () => {

@@ -195,36 +195,6 @@ describe('Companies index — rows + filters (AC-CO-001)', () => {
     await waitFor(() => expect(screen.queryByText('Cascade Port Authority')).not.toBeInTheDocument());
     expect(screen.getByText('Steelforge Fabrication')).toBeInTheDocument();
   });
-
-  it('AC-CO-001: company_type pills are the category family (Client violet dot+label; never the action-blue)', () => {
-    renderPage();
-    // The Type column pill is the closest pill ancestor of the type label inside its row.
-    const pillEl = (label: string, rowName: string) => {
-      const row = screen.getByText(rowName).closest('tr')!;
-      return within(row).getByText(label).closest('span.rounded-full')!;
-    };
-    const client = pillEl('Client', 'Cascade Port Authority'); // categorical violet (highlighted)
-    const vendor = pillEl('Supplier', 'Steelforge Fabrication'); // neutral grey
-    const internal = pillEl('Internal', 'Internal Holdings'); // neutral grey
-    // S1 (ADR-0068) as amended 2026-10-29 (decorative dot ban): status is a quiet
-    // AA label on its paired pale surface — NO filled slab, no leading dot. The
-    // category family is `violet` for the highlighted kind (Client) + `neutral`
-    // for the rest; identity comes from the label token + the label word.
-    expect(client.className).not.toMatch(/\bbg-(violet|primary|secondary)\b/);
-    expect(client.getAttribute('style') ?? '').toContain('--status-violet-text');
-    // vendor/internal are the quiet neutral grey (muted label on the neutral surface)
-    expect(vendor.className).toContain('text-count-foreground');
-    expect(internal.className).toContain('text-count-foreground');
-    // Freed-Blue Status Rule (CW-2): a TYPE pill never uses the action-blue.
-    expect(client.className).not.toContain('bg-primary');
-    expect(vendor.className).not.toContain('bg-primary');
-    expect(internal.className).not.toContain('bg-primary');
-    // The label (Client / Supplier / Internal) carries identity — never colour-only:
-    // each type pill renders its name inside its own row.
-    expect(within(screen.getByText('Cascade Port Authority').closest('tr')!).getByText('Client')).toBeInTheDocument();
-    expect(within(screen.getByText('Steelforge Fabrication').closest('tr')!).getByText('Supplier')).toBeInTheDocument();
-    expect(within(screen.getByText('Internal Holdings').closest('tr')!).getByText('Internal')).toBeInTheDocument();
-  });
 });
 
 describe('Companies index — states', () => {

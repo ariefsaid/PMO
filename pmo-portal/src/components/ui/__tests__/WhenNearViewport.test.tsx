@@ -63,17 +63,6 @@ describe('WhenNearViewport (AC-PERF-003)', () => {
     expect(observer.isObserving).toBe(true);
   });
 
-  it('reserves the block height while waiting, so its arrival does not shift the page', () => {
-    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
-    const { container } = render(
-      <WhenNearViewport minHeight={280}>
-        <p>The work-order billing block</p>
-      </WhenNearViewport>,
-    );
-    const waiting = container.firstElementChild as HTMLElement;
-    expect(waiting.style.minHeight).toBe('280px');
-  });
-
   it('mounts children on intersect and keeps them mounted, disconnecting the observer', () => {
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     render(

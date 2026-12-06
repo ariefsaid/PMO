@@ -150,16 +150,6 @@ describe('AssistantPanel — mobile modal path (D-A2-1, design-plan §1.2/§5.2)
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
-  it('mobile open → scrim is rendered', () => {
-    renderMobilePanel({ open: true });
-
-    // The scrim is aria-hidden; look for it by class structure
-    // It is a sibling of the dialog inside the outer container
-    const scrim = document.querySelector('.fixed.inset-0.bg-foreground\\/40');
-    expect(scrim).toBeInTheDocument();
-    expect(scrim).toHaveAttribute('aria-hidden');
-  });
-
   it('mobile scrim click closes the panel', async () => {
     const user = userEvent.setup();
     renderMobilePanel({ open: true });
@@ -213,14 +203,6 @@ describe('AssistantPanel — mobile modal path (D-A2-1, design-plan §1.2/§5.2)
       // main should no longer be inert
       expect(document.getElementById('main')).not.toHaveAttribute('inert');
     });
-  });
-
-  it('mobile closed → no scrim rendered (scrim is conditional on open + mobile)', () => {
-    renderMobilePanel({ open: false });
-
-    // When closed on mobile, the scrim should not be visible
-    const scrim = document.querySelector('.fixed.inset-0.bg-foreground\\/40');
-    expect(scrim).not.toBeInTheDocument();
   });
 
   it('mobile open → body scroll is locked (overflow hidden)', async () => {

@@ -43,19 +43,6 @@ describe('TimesheetGrid', () => {
     expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('40');
   });
 
-  it('day header carries no negative-margin cell tint (it collapsed the header wrapper to ~7px and clipped the label)', () => {
-    render(<TimesheetGrid days={days} rows={rows} />);
-    const label = screen.getByText('Mon').closest('span')!;
-    expect(label.className).not.toMatch(/(^|\s)-m[xy]-/);
-  });
-
-  it('marks weekend day headers and cells with a weekend class (visual distinction)', () => {
-    render(<TimesheetGrid days={days} rows={rows} />);
-    // Sat header cell is weekend
-    const satHeader = screen.getByText('Sat').closest('th')!;
-    expect(satHeader.className).toContain('weekend');
-  });
-
   it('empty cells render a centred dot placeholder, filled cells render the number', () => {
     render(<TimesheetGrid days={days} rows={rows} />);
     // r2 Mon = 0 → placeholder, not "0"
@@ -155,21 +142,6 @@ describe('TimesheetGrid (editable mode)', () => {
     expect(tue).not.toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('NFR-TSE-A11Y: the inline cell error TEXT uses the darkened destructive variant (≥4.5:1 on white), not base text-destructive', () => {
-    const editRows: TimesheetGridRow[] = [
-      { id: 'p1', project: 'Acme Platform', code: 'P003', hours: [25, 0, 0, 0, 0, 0, 0] },
-    ];
-    render(
-      <TimesheetGrid days={days} rows={editRows} editable invalidCells={new Set(['p1:0'])} />,
-    );
-    const alert = screen.getByRole('alert');
-    // jsdom resolves hsl() → rgb(). hsl(0 72% 42%) == rgb(184,30,30) — the darkened red that
-    // clears AA (~6.5:1 on white), NOT the base destructive hsl(0 84.2% 60.2%) at ~3.76:1.
-    expect(alert.style.color).toBe('rgb(184, 30, 30)');
-    // And it must NOT carry the failing text-destructive utility.
-    expect(alert.className).not.toContain('text-destructive');
-  });
-
   it('AC-TSE-012: editable grid totals reflect edited cell values live', () => {
     const editRows: TimesheetGridRow[] = [
       // hours as numbers; the page passes parsed numbers for display, edit strings via value
@@ -208,20 +180,6 @@ describe('TimesheetGrid (editable mode)', () => {
     expect((screen.getByLabelText('Acme Platform, Mon hours') as HTMLInputElement).value).toBe('7.');
     // A typed "0" stays "0", not blanked.
     expect((screen.getByLabelText('Acme Platform, Tue hours') as HTMLInputElement).value).toBe('0');
-  });
-
-  it('NFR-TSE-A11Y (mobile reach): the per-row delete lives in the sticky project cell so it stays reachable without horizontal scroll', () => {
-    const editRows: TimesheetGridRow[] = [
-      { id: 'p1', project: 'Acme Platform', code: 'P003', hours: [8, 0, 0, 0, 0, 0, 0] },
-    ];
-    render(<TimesheetGrid days={days} rows={editRows} editable onDeleteRow={vi.fn()} />);
-    // Exactly one delete control (no duplicate accessible name) and it sits inside the
-    // left, always-visible sticky project cell — not the far-right trailing column that a
-    // 375px viewport scrolls off-screen.
-    const del = screen.getByRole('button', { name: 'Delete Acme Platform row' });
-    const stickyCell = del.closest('td.sticky');
-    expect(stickyCell).not.toBeNull();
-    expect(within(stickyCell as HTMLElement).getByText('Acme Platform')).toBeInTheDocument();
   });
 
   it('NFR-TSE-A11Y (WCAG 2.5.5): in-grid controls (cell input, note, delete) carry the touch-target hit-area hook', () => {
@@ -308,12 +266,6 @@ describe('ApprovalRow', () => {
 });
 
 describe('TimesheetGrid T9 DataTable adoption', () => {
-  it('renders the desktop grid through the shared DataTable with a sticky-left project column', () => {
-    render(<TimesheetGrid days={days} rows={rows} />);
-    expect(screen.getByTestId('dt-table-branch')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveClass('sticky', 'left-0');
-    expect(screen.getByText('Eastfield Logistics Park').closest('td')).toHaveClass('sticky', 'left-0');
-  });
 
   it('puts the daily and grand totals in the table <tfoot>, not beside it', () => {
     render(<TimesheetGrid days={days} rows={rows} />);

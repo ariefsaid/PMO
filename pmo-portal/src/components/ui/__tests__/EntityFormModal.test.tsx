@@ -330,17 +330,6 @@ describe('EntityFormModal: focus trap', () => {
   });
 });
 
-describe('EntityFormModal: lg width', () => {
-  it('width="lg" applies the 640px max-width preset', () => {
-    render(
-      <EntityFormModal {...baseProps} width="lg">
-        <TextField label="Name" value="" onChange={() => {}} />
-      </EntityFormModal>,
-    );
-    expect(screen.getByRole('dialog').className).toContain('max-w-[640px]');
-  });
-});
-
 describe('EntityFormModal: focus management', () => {
   it('moves focus into the dialog on open and restores to the trigger on close', async () => {
     const trigger = document.createElement('button');

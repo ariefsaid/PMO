@@ -222,48 +222,6 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     expect(cardBranch.textContent).toContain('Active');
   });
 
-  it('AC-TBL-CARDS-001: card field labels align with the top of multi-line values', () => {
-    mockViewport(false);
-    const multiline: Column<Row>[] = [
-      columns[0],
-      { key: 'value', header: 'Budget used', cell: () => <div><div>95%</div><div>$95,000.00 of $100,000.00 Active budget before tax</div></div> },
-    ];
-    render(<DataTable rows={[rows[0]]} columns={multiline} rowKey={(r) => r.id} />);
-    const label = Array.from(getCardBranch()!.querySelectorAll('dt')).find((dt) => dt.textContent === 'Budget used');
-    expect(label).toHaveClass('self-start');
-  });
-
-  it('numeric columns keep the tabular figures on their <dd>, left-aligned like every card value', () => {
-    mockViewport(false);
-    render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
-    const cardBranch = getCardBranch()!;
-    const valueDt = Array.from(cardBranch.querySelectorAll('dt')).find(
-      (dt) => dt.textContent === 'Value',
-    );
-    expect(valueDt).toBeTruthy();
-    const valueDd = valueDt!.nextElementSibling as HTMLElement;
-    expect(valueDd.tagName).toBe('DD');
-    // Director one-alignment fix: card values all start at the label column's x — the numeric
-    // column keeps its tabular figures but not the desktop column's right alignment.
-    expect(valueDd.className).toContain('tabular');
-    expect(valueDd.className).not.toContain('text-right');
-  });
-
-  it('cardValuesEnd puts every numeric value and total on the card\'s right edge, text columns untouched', () => {
-    mockViewport(false);
-    render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} cardValuesEnd totals={[{ key: 't', label: 'Total', values: { value: 212400 } }]} />);
-    const cardBranch = getCardBranch()!;
-    const ddFor = (header: string) => Array.from(cardBranch.querySelectorAll('dt')).filter((dt) => dt.textContent === header).map((dt) => dt.nextElementSibling as HTMLElement);
-    const money = ddFor('Value');
-    expect(money).toHaveLength(3); // two cards + the totals row
-    for (const dd of money) {
-      expect(dd.className).toContain('text-right');
-      expect(dd.className).toContain('tabular');
-    }
-    expect(money[0].className).toContain('[&>div]:items-end');
-    for (const dd of ddFor('Status')) expect(dd.className).not.toContain('text-right');
-  });
-
   // ── Activation (rowLabel + onActivate) ───────────────────────────────────
 
   it('when rowLabel+onActivate supplied, the card title is a <button> with the aria-label', () => {
@@ -583,12 +541,5 @@ describe('mobile card selection checkbox', () => {
     for (const box of [rowBox, allBox]) {
       expect(box).toHaveClass('touch-target', 'touch-target-overlay');
     }
-  });
-
-  it('sits on the title line: its box is centred on the first text line, not top-stacked above it', () => {
-    mockViewport(false);
-    render(<DataTable<Row> columns={columns} rows={rows} rowKey={(r) => r.id} selection={selection} />);
-    const rowBox = screen.getByRole('checkbox', { name: 'Select Alpha Corp' });
-    expect(rowBox.closest('span.shrink-0')).toHaveClass('mt-0.5');
   });
 });

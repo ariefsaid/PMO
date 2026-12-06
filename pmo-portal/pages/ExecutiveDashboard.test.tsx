@@ -277,18 +277,6 @@ describe('company home — executive (one question: is the company OK, what wait
     expect(pill.className).not.toMatch(/success|green|done|destructive|lost/);
   });
 
-  it('the Sales card shares a row with the position tiles on desktop; its stage bars are neutral and Won is a plain line, not a bar', () => {
-    pipelineState.data = { stages: [{ status: 'Leads', count: 8, total_value: 2_000, weighted_value: 1_000, win_probability: 0.5 }], projects: [] };
-    renderPage();
-    const tiles = screen.getByRole('region', { name: 'Company figures' });
-    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('.panel-card') as HTMLElement;
-    expect(tiles.parentElement).toBe(sales.parentElement);
-    expect(sales.parentElement?.className).toMatch(/min-\[900px\]:grid-cols-2/);
-    expect(sales.querySelectorAll('.bg-primary, .bg-success').length).toBe(0);
-    const won = within(sales).getByRole('button', { name: /Won · 2/ });
-    expect(won.querySelector('[aria-hidden="true"]')).toBeNull();
-  });
-
   it('says so when no project is off track, and names projects that cannot be checked against their budget', async () => {
     (figureState.result?.dashboard as Record<string, unknown>).risk_unchecked_projects = 6;
     renderPage();

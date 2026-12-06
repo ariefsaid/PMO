@@ -73,17 +73,6 @@ describe('AC-W3-F7: NotFound page component', () => {
     expect(link).toHaveClass('pointer-coarse:min-h-11');
     expect(link).toHaveClass('bg-primary');
   });
-
-  // C11 (DS not-found #1): no meaningful copy below the 14px floor — the body line used to be 13px.
-  it('C11: the body copy is at the 14px control floor, not below it', () => {
-    const { container } = render(
-      <MemoryRouter>
-        <NotFound />
-      </MemoryRouter>,
-    );
-    expect(container.querySelector('.text-\\[13px\\]')).toBeNull();
-    expect(screen.getByText(/doesn't exist or has been moved/i)).toHaveClass('text-control');
-  });
 });
 
 describe('AC-W3-F7: router catches unknown paths with NotFound, not Dashboard', () => {

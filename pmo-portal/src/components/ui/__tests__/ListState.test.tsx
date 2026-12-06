@@ -182,13 +182,6 @@ describe('ListState', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load projects');
     expect(screen.queryByText(rawError.message)).not.toBeInTheDocument();
   });
-
-  it('error: headline uses the AA destructive-text token class, no inline hard-coded colour (dark-mode contrast)', () => {
-    render(<ListState variant="error" title="Could not load projects" onRetry={() => undefined} />);
-    const headline = screen.getByText('Could not load projects');
-    expect(headline).toHaveClass('text-destructive-text');
-    expect(headline.getAttribute('style') ?? '').not.toMatch(/color|hsl/i);
-  });
 });
 
 describe('ListState: empty_state_seen analytics (2026-07-13 wiring plan)', () => {

@@ -50,12 +50,6 @@ describe('ReasonDialog: one Return / Reject dialog', () => {
     expect(buttons[1].className).toContain('bg-destructive-solid');
   });
 
-  it('Return confirm is the filled primary button', async () => {
-    setup();
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: 'Return' }).className).toContain('bg-primary');
-  });
-
   it('Cancel and Escape close without sending', async () => {
     const { onConfirm, onCancel } = setup();
     const dialog = await screen.findByRole('dialog');

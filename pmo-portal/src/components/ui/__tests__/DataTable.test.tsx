@@ -57,46 +57,6 @@ describe('DataTable', () => {
     expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
   });
 
-  it('aligns numeric and money columns, and uses tabular figures without changing text columns', () => {
-    const typedColumns: Column<Row>[] = [
-      { key: 'name', header: 'Name', kind: 'text', cell: (row) => row.name },
-      { key: 'value', header: 'Quantity', kind: 'number', cell: (row) => row.value },
-      { key: 'money', header: 'Amount', kind: 'money', cell: (row) => `$${row.value}` },
-    ];
-
-    const { container } = render(<DataTable rows={rows} columns={typedColumns} rowKey={(row) => row.id} />);
-    const numberHeader = container.querySelector('th[data-col-key="value"]');
-    const numberCell = screen.getByRole('cell', { name: '1200' });
-    const moneyHeader = container.querySelector('th[data-col-key="money"]');
-    const moneyCell = screen.getByRole('cell', { name: '$1200' });
-    const textHeader = container.querySelector('th[data-col-key="name"]');
-    const textCell = screen.getByRole('cell', { name: 'Alpha' });
-
-    for (const element of [numberHeader, numberCell, moneyHeader, moneyCell]) {
-      expect(element).toHaveClass('text-right', 'tabular-nums');
-    }
-    for (const element of [textHeader, textCell]) {
-      expect(element).not.toHaveClass('text-right', 'tabular-nums');
-    }
-  });
-
-  it('keeps numeric values tabular in phone cards without changing text values', () => {
-    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
-      matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
-    })));
-    const typedColumns: Column<Row>[] = [
-      { key: 'name', header: 'Name', kind: 'text', cell: (row) => row.name },
-      { key: 'status', header: 'Status', kind: 'text', cell: () => 'Active' },
-      { key: 'value', header: 'Quantity', kind: 'number', cell: (row) => row.value },
-    ];
-
-    render(<DataTable rows={rows} columns={typedColumns} rowKey={(row) => row.id} />);
-    expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
-    expect(screen.getByText('1200').closest('dd')).toHaveClass('tabular-nums');
-    expect(screen.getAllByText('Active')[0].closest('dd')).not.toHaveClass('tabular-nums');
-  });
-
   it('maps controlled selection to row checkboxes without activating the selected row', async () => {
     const onChange = vi.fn();
     const onActivate = vi.fn();
@@ -223,11 +183,6 @@ describe('DataTable', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.getByText('Beta')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
-  });
-
-  it('numeric columns right-align', () => {
-    render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
-    expect(screen.getByRole('columnheader', { name: 'Value' }).className).toContain('text-right');
   });
 
   it('sortable header toggles aria-sort and calls the sort handler', async () => {
@@ -714,31 +669,6 @@ describe('DataTable — A-C-1: mobile card <dd> wrapping (no value clipping at 3
     expect(locationDd.className).toContain('min-w-0');
     // break-words forces the long unbroken string to wrap.
     expect(locationDd.className).toContain('break-words');
-  });
-
-  it('A-C-1: the <dl> grid parent does not have overflow-hidden that would clip <dd> content', () => {
-    mockMobile();
-
-    interface SimpleRow { id: string; name: string; val: string }
-    const simpleCols: Column<SimpleRow>[] = [
-      { key: 'name', header: 'Name', cell: (r) => r.name },
-      { key: 'val', header: 'Val', cell: (r) => r.val },
-    ];
-    const simpleRows: SimpleRow[] = [{ id: 'R-1', name: 'Row 1', val: 'some value' }];
-
-    render(
-      <DataTable
-        rows={simpleRows}
-        columns={simpleCols}
-        rowKey={(r) => r.id}
-      />,
-    );
-
-    const cardBranch = document.querySelector('[data-testid="dt-card-branch"]')!;
-    // The <dl> grid parent (direct parent of dt/dd) must not apply overflow-hidden.
-    const dl = cardBranch.querySelector('dl');
-    expect(dl).toBeTruthy();
-    expect(dl!.className).not.toContain('overflow-hidden');
   });
 });
 

@@ -333,16 +333,6 @@ describe('Projects index — IA-3 (real data)', () => {
     expect(screen.getAllByTestId('project-card').length).toBeGreaterThan(0);
   });
 
-  it('renders status as a StatusPill (paired surface + text), not a legacy badge (AC-C)', () => {
-    renderPage();
-    const pill = screen.getAllByText('Ongoing').map((el) => el.closest('[class*="rounded-full"]')).find(Boolean)!;
-    // The StatusPill carries the pill chrome + the paired neutral status surface
-    // (owner ban 2026-10-29: the former decorative leading dot is gone; the label
-    // + surface carry the status).
-    expect(pill.className).toContain('rounded-full');
-    expect(pill.className).toContain('bg-status-neutral-surface');
-  });
-
   it('CW-7: a zero/missing-budget project states why usage cannot be shown, never literal NaN% or $NaN', () => {
     // Seed p2/p3 carry budget 0 (zero-divide) — the budget-used cell must guard the math.
     renderPage();

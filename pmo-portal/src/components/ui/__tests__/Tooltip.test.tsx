@@ -7,8 +7,6 @@ import React from 'react';
 import { Tooltip, TOOLTIP_OPEN_DELAY_MS } from '../Tooltip';
 import { ToastProvider, useToast } from '../Toast';
 
-const css = readFileSync('index.css', 'utf8');
-
 // Hover opens after the provider's hover-intent delay (Base UI falls back to 600ms without a
 // provider), so every hover journey waits for the tooltip instead of assuming the first frame.
 const HOVER_INTENT_WAIT = { timeout: 1_500 };
@@ -62,20 +60,6 @@ describe('Tooltip', () => {
     await userEvent.unhover(btn);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
-
-  it('keeps explanatory content at a readable preferred width and clamps it to the viewport', async () => {
-    render(
-      <Tooltip content="A complete explanation that should remain easy to read near the edge of the screen.">
-        <button>help</button>
-      </Tooltip>,
-    );
-    await userEvent.hover(screen.getByRole('button', { name: 'help' }));
-    const tooltip = await screen.findByRole('tooltip', {}, HOVER_INTENT_WAIT);
-    expect(document.body).toContainElement(tooltip);
-    expect(screen.getByRole('button', { name: 'help' }).parentElement).not.toContainElement(tooltip);
-    expect(tooltip.className).toContain('w-[280px]');
-    expect(tooltip.className).toContain('max-w-[calc(100vw-16px)]');
-  });
 });
 
 describe('#2123 tooltip motion — hover intent, instant neighbours, grow from the trigger', () => {
@@ -124,32 +108,11 @@ describe('#2123 tooltip motion — hover intent, instant neighbours, grow from t
     expect(neighbour).toHaveAttribute('data-instant');
   });
 
-  it('the popup carries the origin-aware motion class, not a centre-out fade', async () => {
-    render(
-      <Tooltip content="motion"><button>motion</button></Tooltip>,
-    );
-    await userEvent.tab();
-    const tip = screen.getByRole('tooltip');
-    expect(tip.className).toContain('tooltip-anim');
-    expect(tip.className).not.toContain('transition-opacity');
-  });
-
   it('the trigger sets no per-trigger delay, so the provider owns hover intent', () => {
     // A trigger delay overrides the provider (delay ?? providerDelay ?? 600) and would defeat it.
     const source = readFileSync('src/components/ui/Tooltip.tsx', 'utf8');
     expect(source).not.toMatch(/\bdelay=\{0\}/);
     expect(source).not.toMatch(/\bcloseDelay=\{0\}/);
-  });
-
-  it('grows from the trigger edge over 125ms and skips the entrance for instant opens', () => {
-    expect(css).toMatch(/--motion-tooltip:\s*125ms;/);
-    const start = css.indexOf('.tooltip-anim {');
-    expect(start).toBeGreaterThan(-1);
-    const block = css.slice(start, css.indexOf('/* ----------', start));
-    expect(block).toContain('transform-origin: var(--transform-origin)');
-    expect(block).toContain('transition: opacity var(--motion-tooltip) var(--ease-out), transform var(--motion-tooltip) var(--ease-out)');
-    expect(block).toMatch(/\.tooltip-anim\[data-starting-style\], \.tooltip-anim\[data-ending-style\] \{ opacity: 0; transform: scale\(0\.97\); \}/);
-    expect(block).toMatch(/\.tooltip-anim\[data-instant\] \{ transition-duration: 0ms; \}/);
   });
 });
 

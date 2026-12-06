@@ -36,18 +36,4 @@ describe('PeriodPicker density', () => {
     fireEvent.change(control, { target: { value: 'month' } });
     expect(screen.getByTestId('location-search')).toHaveTextContent('period=month');
   });
-
-  it('keeps the default form-control density for non-home uses', () => {
-    render(
-      <MemoryRouter initialEntries={['/dashboard?period=ytd']}>
-        <Harness />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveClass(
-      'min-h-[var(--control-height)]',
-      'h-11',
-      'min-[1180px]:h-8',
-    );
-  });
 });

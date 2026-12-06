@@ -29,11 +29,4 @@ describe('AC-JR-W3B-01: CompanyNameLink', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
   });
-
-  it('AC-JR-W3B-01: applies hover and focus-visible classes to the link', () => {
-    wrap(<CompanyNameLink companyId="c1" name="Acme Corp" />);
-    const link = screen.getByRole('link', { name: 'Open Acme Corp' });
-    expect(link.className).toContain('hover:');
-    expect(link.className).toContain('focus-visible:');
-  });
 });

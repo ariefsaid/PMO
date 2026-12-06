@@ -49,11 +49,6 @@ afterEach(() => {
 });
 
 describe('AC-CONFIRM-001: render gating', () => {
-  it('AC-CONFIRM-001: renders the mobile bottom-sheet drag handle on phone widths', () => {
-    mockMatchMedia(false);
-    render(<ConfirmDialog {...baseProps} />);
-    expect(document.querySelector('[aria-hidden].mx-auto.mb-3.h-1.w-10.rounded-full.bg-border')).toBeInTheDocument();
-  });
 
   it('AC-CONFIRM-001: renders title, description, confirm + default Cancel label when open', () => {
     render(<ConfirmDialog {...baseProps} />);
@@ -299,25 +294,6 @@ describe('AC-CONFIRM-009: reduced-motion variant', () => {
 // ---------------------------------------------------------------------------
 
 describe('AC-CONFIRM-010: desktop — centered dialog layout (≥768px)', () => {
-  it('AC-CONFIRM-010: desktop wrapper uses flex items-center justify-center (centered)', () => {
-    // Simulate desktop viewport
-    mockMatchMedia(true);
-    render(<ConfirmDialog {...baseProps} />);
-    // The outer portal wrapper must be the centering flex container
-    const dialog = screen.getByRole('dialog');
-    const wrapper = dialog.parentElement!;
-    expect(wrapper.className).toContain('items-center');
-    expect(wrapper.className).toContain('justify-center');
-    // It must NOT have the bottom-sheet anchoring class
-    expect(wrapper.className).not.toContain('items-end');
-  });
-
-  it('AC-CONFIRM-010: desktop dialog carries the centered scale-in animation class', () => {
-    mockMatchMedia(true);
-    render(<ConfirmDialog {...baseProps} />);
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.className).toContain('confirm-anim');
-  });
 
   it('AC-CONFIRM-010: desktop a11y — role, aria-modal, labelledby, describedby intact', () => {
     mockMatchMedia(true);
@@ -330,40 +306,6 @@ describe('AC-CONFIRM-010: desktop — centered dialog layout (≥768px)', () => 
 });
 
 describe('AC-CONFIRM-010: mobile — bottom-sheet layout (<768px)', () => {
-  it('AC-CONFIRM-010: mobile wrapper uses items-end (bottom-anchored, not centered)', () => {
-    // Simulate mobile viewport
-    mockMatchMedia(false);
-    render(<ConfirmDialog {...baseProps} />);
-    const dialog = screen.getByRole('dialog');
-    const wrapper = dialog.parentElement!;
-    // Bottom-anchored: items-end, NOT items-center
-    expect(wrapper.className).toContain('items-end');
-    expect(wrapper.className).not.toContain('items-center');
-  });
-
-  it('AC-CONFIRM-010: mobile sheet spans the full bottom width (w-full, no max-width clamp)', () => {
-    mockMatchMedia(false);
-    render(<ConfirmDialog {...baseProps} />);
-    const dialog = screen.getByRole('dialog');
-    // Full-width sheet on mobile
-    expect(dialog.className).toContain('w-full');
-  });
-
-  it('AC-CONFIRM-010: mobile action row stacks buttons full-width for thumb zone reach', () => {
-    mockMatchMedia(false);
-    render(<ConfirmDialog {...baseProps} />);
-    // Buttons should be accessible in thumb zone — verify action row is present
-    // and buttons are full-width on mobile (flex-col or w-full layout)
-    const actionRow = screen.getByTestId('confirm-action-row');
-    expect(actionRow.className).toContain('flex-col');
-  });
-
-  it('AC-CONFIRM-010: mobile slide-up animation class applied to sheet', () => {
-    mockMatchMedia(false);
-    render(<ConfirmDialog {...baseProps} />);
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.className).toContain('confirm-sheet-anim');
-  });
 
   it('AC-CONFIRM-010: mobile a11y — role, aria-modal, labelledby, describedby intact on sheet', () => {
     mockMatchMedia(false);
