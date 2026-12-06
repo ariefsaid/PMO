@@ -13,7 +13,7 @@ const columns: Column<Row>[] = [
 function renderTable(props: React.ComponentProps<typeof DataTable<Row>>, userId = 'synthetic-user') {
   return render(
     <AuthContext.Provider value={{ currentUser: { id: userId } } as never}>
-      <DataTable {...props} />
+      <DataTable engine="table" {...props} />
     </AuthContext.Provider>,
   );
 }
@@ -160,7 +160,7 @@ describe('DataTable column resizing', () => {
 
     view.rerender(
       <AuthContext.Provider value={{ currentUser: { id: 'synthetic-user' } } as never}>
-        <DataTable {...tableProps} />
+        <DataTable engine="table" {...tableProps} />
       </AuthContext.Provider>,
     );
 

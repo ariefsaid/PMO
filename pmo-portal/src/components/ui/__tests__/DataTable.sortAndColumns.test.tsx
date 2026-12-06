@@ -100,7 +100,7 @@ describe('DataTable built-in sorting (on by default)', () => {
       { key: 'name', header: 'Name', cell: (r) => r.name },
       { key: 'owner', header: 'Owner', cell: (r) => r.owner, sortable: false },
     ];
-    render(<DataTable rows={rows} columns={noSortCols} rowKey={(r) => r.id} />);
+    render(<DataTable engine="table" rows={rows} columns={noSortCols} rowKey={(r) => r.id} />);
     expect(within(screen.getByRole('columnheader', { name: 'Name' })).getByRole('button')).toBeInTheDocument();
     expect(within(screen.getByRole('columnheader', { name: 'Owner' })).queryByRole('button')).not.toBeInTheDocument();
   });
