@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — service-role seeds one uniquely named overdue task assigned to engineer@acme.test and deletes it, its ledger rows and its notification in afterAll; the sender is pm@acme.test.
+// @e2e-isolation: self-isolated — service-role seeds one uniquely named parent project and an overdue task under it assigned to engineer@acme.test, and deletes the task, its ledger rows, its notification and the project in afterAll; the sender is pm@acme.test.
 /**
  * AC-RMD-024 — Given the project manager sends a reminder about an overdue task assigned to the site engineer (the exact
  * RPC an approved remind_overdue chip calls; the edge runtime does not run here, see AC-AAN-036's MECHANISM note),
@@ -9,6 +9,7 @@ import { createClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { SEED_PASSWORD, requireServiceRoleKey, signIn } from './helpers';
 import { inDays } from './support/jobJourney';
+import { ownProject, dropProject, uniq, ORG_ID } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 // House pattern: AC-IMP-090-site-imprest-journey.spec.ts.
@@ -20,6 +21,8 @@ const URL_ = requireMatchingLocalSupabaseUrls(
 const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? VITE_ENV.VITE_SUPABASE_ANON_KEY ?? '';
 const TASK_NAME = `AC-RMD-024 overdue task ${Date.now()}`;
 let taskId = '';
+/** The parent project this attempt owns; created with the task, deleted in afterAll. */
+let projectId = '';
 const adminClient = () => {
   const key = requireServiceRoleKey();
   if (!key) throw new Error('AC-RMD-024 needs the service-role key: run it via scripts/e2e-local.sh, which exports it');
@@ -29,20 +32,30 @@ const adminClient = () => {
 test.beforeAll(async () => {
   const admin = adminClient();
   const { data: eng } = await admin.from('profiles').select('id, org_id').eq('email', 'engineer@acme.test').single();
-  const { data: proj } = await admin.from('projects').select('id').eq('org_id', eng!.org_id).is('archived_at', null).limit(1).single();
+  if (eng!.org_id !== ORG_ID) throw new Error(`AC-RMD-024: engineer@acme.test is not in the seed org ${ORG_ID}`);
+  // #3428: own the parent project. Picking ANY unarchived org project (`limit(1)`) could land the
+  // task in another journey's temporary project, whose cleanup deletes this task mid-journey.
+  projectId = await ownProject(admin, `AC-RMD-024 project ${uniq()}`);
   const due = inDays(-5); // overdue by the organisation's calendar, which is what the reminder screen reads
   const { data: task } = await admin.from('tasks').insert({
-    org_id: eng!.org_id, project_id: proj!.id, name: TASK_NAME, status: 'In Progress', end_date: due, assignee_id: eng!.id,
-  }).select('id').single();
+    org_id: ORG_ID, project_id: projectId, name: TASK_NAME, status: 'In Progress', end_date: due, assignee_id: eng!.id,
+  }).select('id, project_id').single();
+  if (task!.project_id !== projectId) {
+    throw new Error(`AC-RMD-024: seeded task landed in ${task!.project_id}, not the project this attempt created (${projectId})`);
+  }
   taskId = task!.id;
 });
 
 test.afterAll(async () => {
-  if (!taskId) return;
+  if (!taskId && !projectId) return;
   const admin = adminClient();
-  await admin.from('notifications').delete().eq('metadata->entity->>id', taskId);
-  await admin.from('task_reminders').delete().eq('task_id', taskId);
-  await admin.from('tasks').delete().eq('id', taskId);
+  if (taskId) {
+    await admin.from('notifications').delete().eq('metadata->entity->>id', taskId);
+    await admin.from('task_reminders').delete().eq('task_id', taskId);
+    await admin.from('tasks').delete().eq('id', taskId);
+    taskId = '';
+  }
+  if (projectId) await dropProject(admin, projectId, ['tasks']);
 });
 
 test('AC-RMD-024 a confirmed reminder reaches the assignee and opens My tasks', async ({ page }) => {

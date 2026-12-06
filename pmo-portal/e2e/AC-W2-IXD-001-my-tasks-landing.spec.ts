@@ -1,55 +1,60 @@
-// @e2e-isolation: self-isolated — service-role seeds one uniquely named In-Progress task assigned to engineer@acme.test per attempt and deletes it in afterEach; the shared 'Demolition' completed seed row is only read, never written.
+// @e2e-isolation: self-isolated — service-role seeds one uniquely named parent project and one In-Progress task under it assigned to engineer@acme.test per attempt, and deletes both in afterEach; the shared 'Demolition' completed seed row is only read, never written.
 import { test, expect } from '@playwright/test';
-import { createClient } from '@supabase/supabase-js';
 import { login, requireServiceRoleKey } from './helpers';
+import { serviceClient, ownProject, dropProject, uniq, ORG_ID } from './support/jobFixtures';
 
-const SUPABASE_URL =
-  process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
-
-/** The task row this attempt owns; set by the journey, deleted by the afterEach cleanup. */
+/** The parent project this attempt owns; set by seedOwnTask, deleted by the afterEach cleanup. */
+let ownProjectId = '';
+/** The task row this attempt owns; set by seedOwnTask, deleted by the afterEach cleanup. */
 let ownTaskId = '';
 
-/** House pattern (AC-RMD-024 / AC-MTG-060): service-role setup + cleanup of the attempt's OWN
- *  uniquely-named row. #994: the journey no longer writes the shared seeded 'Fit-out' row. */
-async function seedOwnTask(name: string): Promise<string> {
-  const key = requireServiceRoleKey();
-  if (!key) {
+/** House pattern (AC-TREE-001 / JOB-T5): service-role setup + cleanup of the attempt's OWN rows.
+ *  #994: the journey no longer writes the shared seeded 'Fit-out' row.
+ *  #3428: it also owns its parent PROJECT. It used to attach the task to ANY unarchived org project
+ *  (`limit(1)`), so the task could land in another journey's temporary project — AC-TREE-001's
+ *  cleanup deletes every task in its project, and this journey's status update then returned no row.
+ *  A project this attempt creates cannot be dropped by another journey. */
+async function seedOwnTask(name: string): Promise<{ projectId: string; taskId: string }> {
+  if (!requireServiceRoleKey()) {
     throw new Error(
-      'AC-W2-IXD-001 seeds its own task via service role: run it via scripts/e2e-local.sh, which exports the key',
+      'AC-W2-IXD-001 seeds its own project and task via service role: run it via scripts/e2e-local.sh, which exports the key',
     );
   }
-  const admin = createClient(SUPABASE_URL, key, { auth: { persistSession: false } });
+  const admin = serviceClient('AC-W2-IXD-001');
   const { data: eng, error: engError } = await admin
     .from('profiles')
     .select('id, org_id')
     .eq('email', 'engineer@acme.test')
     .single();
   if (engError) throw engError;
-  const { data: proj, error: projError } = await admin
-    .from('projects')
-    .select('id')
-    .eq('org_id', eng!.org_id)
-    .is('archived_at', null)
-    .limit(1)
-    .single();
-  if (projError) throw projError;
+  if (eng!.org_id !== ORG_ID) throw new Error(`AC-W2-IXD-001: engineer@acme.test is not in the seed org ${ORG_ID}`);
+  const projectId = await ownProject(admin, `AC-W2-IXD-001 project ${uniq()}`);
   const { data: task, error } = await admin
     .from('tasks')
-    .insert({ org_id: eng!.org_id, project_id: proj!.id, name, status: 'In Progress', assignee_id: eng!.id })
-    .select('id')
+    .insert({ org_id: ORG_ID, project_id: projectId, name, status: 'In Progress', assignee_id: eng!.id })
+    .select('id, project_id')
     .single();
   if (error) throw error;
-  return task!.id;
+  if (task!.project_id !== projectId) {
+    throw new Error(`AC-W2-IXD-001: seeded task landed in ${task!.project_id}, not the project this attempt created (${projectId})`);
+  }
+  return { projectId, taskId: task!.id };
 }
 
 test.afterEach(async () => {
-  if (!ownTaskId) return;
+  if (!ownTaskId && !ownProjectId) return;
   const key = requireServiceRoleKey();
-  if (!key) return; // local best-effort: the row is uniquely named and the next db reset clears it
-  const admin = createClient(SUPABASE_URL, key, { auth: { persistSession: false } });
-  const { error } = await admin.from('tasks').delete().eq('id', ownTaskId);
-  if (error) throw error;
-  ownTaskId = '';
+  if (!key) return; // local best-effort: the rows are uniquely named and the next db reset clears them
+  const admin = serviceClient('AC-W2-IXD-001');
+  if (ownTaskId) {
+    const { error } = await admin.from('tasks').delete().eq('id', ownTaskId);
+    if (error) throw error;
+    ownTaskId = '';
+  }
+  if (ownProjectId) {
+    await dropProject(admin, ownProjectId, ['tasks']);
+    ownProjectId = '';
+  }
 });
 
 /**
@@ -62,9 +67,9 @@ test.afterEach(async () => {
  *
  * Isolation (#994): the journey used to mark the shared seeded "Fit-out" row Done and
  * restore it — a shared-row write that collides with other engineer-adjacent journeys
- * under workers:4. It now seeds its OWN uniquely-named In-Progress task (service role,
- * per attempt) and keeps the seeded "Demolition" row (Done) as a READ-ONLY completed
- * seed check. The journey's goal oracle is unchanged.
+ * under workers:4. It now seeds its OWN uniquely-named In-Progress task under its OWN
+ * uniquely-named project (service role, per attempt) and keeps the seeded "Demolition"
+ * row (Done) as a READ-ONLY completed seed check. The journey's goal oracle is unchanged.
  *
  * Owning layer: e2e (Playwright) — AC-W2-IXD-001.
  */
@@ -74,9 +79,11 @@ test.setTimeout(60_000);
 test(
   'AC-W2-IXD-001: Engineer reaches their own tasks via the My Tasks nav item, not the financial table',
   async ({ page }) => {
-    // Unique per ATTEMPT (AC-MTG-060 pattern): a retry never collides with attempt 1's row.
+    // Unique per ATTEMPT (AC-MTG-060 pattern): a retry never collides with attempt 1's rows.
     const taskName = `AC-W2-IXD-001 my task ${Date.now()}`;
-    ownTaskId = await seedOwnTask(taskName);
+    const seeded = await seedOwnTask(taskName);
+    ownProjectId = seeded.projectId;
+    ownTaskId = seeded.taskId;
 
     await login(page, 'engineer@acme.test');
 
