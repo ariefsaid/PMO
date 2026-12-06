@@ -6,7 +6,7 @@
 # again). AUDIT-rules-report.md row 12.
 #
 # Enforcement scope: only shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker
-# and the Director). Shells without it — the owner's own terminal — keep the real pkill.
+# and the main session). Shells without it — the owner's own terminal — keep the real pkill.
 # Wired onto PATH by scripts/setup-agent-shims.sh; the per-dispatch form is
 #   PATH="$PWD/scripts/agent-git-shim:$PATH"
 set -uo pipefail

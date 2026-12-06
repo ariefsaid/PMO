@@ -2,7 +2,7 @@
 
 Operating the service through PostHog: AI traces, error alerts, job health, ERP push outcomes, observed use, demo funnels (issue #1532, [spec](../specs/posthog-operations.spec.md), [plan](../plans/2026-10-31-posthog-operations.md), [ADR-0096](../adr/0096-server-operational-telemetry-vs-consent-gated-analytics.md)).
 
-This repo is public. Evidence lives in `docs/private/` or the Director's memory; write the location here, never a screenshot of customer-identifying data, a key, a hostname or an organisation id.
+This repo is public. Evidence lives in `docs/private/`; write the location here, never a screenshot of customer-identifying data, a key, a hostname or an organisation id.
 
 ## Access and live verification
 
