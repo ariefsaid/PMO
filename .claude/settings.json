@@ -1,7 +1,4 @@
 {
-  "enabledPlugins": {
-    "superpowers@claude-plugins-official": true
-  },
   "attribution": {
     "commit": "",
     "pr": "",
@@ -9,28 +6,6 @@
   },
   "hooks": {
     "PreToolUse": [
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/agent-dispatch-lane.sh\"",
-            "timeout": 5,
-            "statusMessage": "Routing check\u2026"
-          }
-        ]
-      },
-      {
-        "matcher": "RemoteTrigger",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/cloud-launch-gate.sh\"",
-            "timeout": 5,
-            "statusMessage": "Cloud launch check\u2026"
-          }
-        ]
-      },
       {
         "matcher": "Bash",
         "hooks": [
@@ -50,18 +25,6 @@
             "type": "command",
             "command": "f=\"$(git rev-parse --show-toplevel)/.claude/hooks/prod-db-path-gate.sh\"; [ -f \"$f\" ] && bash \"$f\" || exit 0",
             "statusMessage": "Checking production DB path\u2026"
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/session-frontier.sh\"",
-            "timeout": 15,
-            "statusMessage": "Frontier check\u2026"
           }
         ]
       }

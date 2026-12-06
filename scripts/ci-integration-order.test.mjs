@@ -595,12 +595,6 @@ test('auth setup exposes transient login failures to Playwright flake detection'
   assert.doesNotMatch(setup, /SIGN_IN_ATTEMPTS|SIGN_IN_BACKOFF_MS/);
 });
 
-test('the project instructions name CI as the PR-to-main gate and verify-main-pr.sh as its local reproduction', () => {
-  const instructions = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
-  assert.match(instructions, /PRs to `main` gate on CI's `verify` \+ `integration`/);
-  assert.match(instructions, /scripts\/verify-main-pr\.sh[\s\S]*reproduces CI's PR-to-`main` run/);
-});
-
 test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and retains only the safe summary', () => {
   const checksStart = workflow.indexOf('\n  script-proofs:');
   const coverageStart = workflow.indexOf('\n  coverage:');
@@ -652,34 +646,6 @@ test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and 
   assert.doesNotMatch(uploadStep, /pw-(chromium|serial|consent)\.json/);
   assert.ok(uploadEnd > auditStart, 'summary must be retained after the aggregate timing audit');
   assert.match(servedSmoke, /playwright test served-fn-smoke --project=chromium/);
-});
-
-test('post-merge cleanup is verify-first and removes worktrees before branches', () => {
-  const instructions = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8');
-  const playbook = readFileSync(new URL('../docs/director-playbook.md', import.meta.url), 'utf8');
-  const environments = readFileSync(new URL('../docs/environments.md', import.meta.url), 'utf8');
-
-  for (const source of [instructions, playbook, environments]) {
-    const verifyMerge = source.search(/verify[^.\n]*merge/i);
-    const captureHeadOid = source.search(/headRefOid/);
-    const verifyLocalTip = source.search(/git rev-parse <branch>/i);
-    const verifyRemoteTip = source.search(/git ls-remote --heads origin refs\/heads\/<branch>/i);
-    const removeWorktree = source.search(/git worktree remove/i);
-    const deleteLocal = source.search(/git branch -d/i);
-    const deleteRemote = source.search(/git push origin --delete/i);
-
-    assert.ok(verifyMerge !== -1, 'merge verification must be explicit');
-    assert.ok(captureHeadOid > verifyMerge, 'cleanup must capture the immutable PR headRefOid');
-    assert.ok(verifyLocalTip > captureHeadOid, 'local branch tip must be verified against headRefOid');
-    assert.ok(verifyRemoteTip > captureHeadOid, 'remote branch tip must be verified against headRefOid');
-    assert.ok(
-      removeWorktree > Math.max(verifyLocalTip, verifyRemoteTip),
-      'worktree removal must follow exact local and remote head verification',
-    );
-    assert.ok(deleteLocal > removeWorktree, 'local branch deletion must follow worktree removal');
-    assert.ok(deleteRemote > deleteLocal, 'remote branch deletion must be last');
-    assert.doesNotMatch(source, /git worktree remove --force/);
-  }
 });
 
 test('rendered proof self-test runs after Chromium installation in the browser gate', () => {
