@@ -188,9 +188,16 @@ site_url = "http://127.0.0.1:3000"
 # The https forms serve the production-parity e2e build (#3415): the browser tests run the built
 # app through `vite preview` over TLS so it speaks HTTP/2 as production does, and the app's own
 # redirectTo is then https://localhost:3000/... . The http entries stay for the dev server lane.
+# BARE origin entries (no path) exist because a `/**` pattern needs a path: the magic-link flow's
+# emailRedirectTo IS the bare window.location.origin (AuthProvider signInWithMagicLink), so with
+# only `/**` entries for localhost GoTrue fell back to site_url — which made the emailed verify
+# link name an http origin the https-only e2e build cannot answer (CI's AC-AUTH-005, #3428).
+# CI's browser jobs also rewrite site_url to that https origin before the stack starts
+# (scripts/lib/slot-auth-config.sh, the test box's rewrite), so GoTrue's consent-page redirect
+# and its fallback target are the https build origin there too.
 # Local-only; the cloud runbook (docs/environments.md §7.2) points this allowlist at the deployed
 # HTTPS origin(s) only (no wildcard, no localhost, in prod, per NFR-AUTHF-CONF-003).
-additional_redirect_urls = ["https://127.0.0.1:3000", "https://127.0.0.1:3000/**", "https://localhost:3000/**", "http://127.0.0.1:3000/**", "http://localhost:3000/**"]
+additional_redirect_urls = ["https://127.0.0.1:3000", "https://127.0.0.1:3000/**", "https://localhost:3000", "https://localhost:3000/**", "http://127.0.0.1:3000/**", "http://localhost:3000", "http://localhost:3000/**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
