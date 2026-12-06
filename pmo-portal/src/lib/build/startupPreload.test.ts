@@ -14,6 +14,15 @@ describe('early application download without early application evaluation', () =
     expect(tags.map((tag) => tag.attrs.href)).toEqual(['/app.js', '/shell.js']);
   });
 
+  it('#3428 finds the app in a merged chunk where startupApp.tsx is no longer a facade', () => {
+    const transform = startupPreload().transformIndexHtml as unknown as { handler: (html: string, context: unknown) => Array<{ attrs: { href: string } }> };
+    const tags = transform.handler('', { bundle: {
+      'app-startup.js': { type: 'chunk', facadeModuleId: null, moduleIds: ['/app/src/a.ts', '/app/startupApp.tsx'], imports: ['react.js'] },
+      'react.js': { type: 'chunk', imports: [] },
+    } });
+    expect(tags.map((tag) => tag.attrs.href)).toEqual(['/app-startup.js', '/react.js']);
+  });
+
   it('leaves builds without the split app unchanged', () => {
     const transform = startupPreload().transformIndexHtml as unknown as { handler: (html: string, context: unknown) => unknown[] };
     expect(transform.handler('', { bundle: {} })).toEqual([]);
