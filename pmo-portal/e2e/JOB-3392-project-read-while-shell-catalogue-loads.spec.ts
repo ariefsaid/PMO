@@ -19,6 +19,10 @@ import { signIn } from './helpers';
 const PROJECT_ID = '41000000-0000-0000-0000-000000000001';
 const PROJECT_NAME = 'Meridian Steelworks 4.2 MW Rooftop PV';
 
+// A service worker that already holds the catalogues would answer the open itself; page.route never sees
+// those requests, so the hold below would silently not happen.
+test.use({ serviceWorkers: 'block' });
+
 test('a project overview reads its project while an unrelated shell catalogue is still loading', async ({ page }) => {
   await signIn(page, 'finance@acme.test');
 
@@ -26,9 +30,6 @@ test('a project overview reads its project while an unrelated shell catalogue is
   // first project read has arrived, so an 8 s catalogue timeout is the only thing that could release
   // the page instead.
   const held: Route[] = [];
-  // The sign-in above already fetched every shell catalogue; with the browser cache on, the next open may
-  // reuse one and never ask the network for the held file. Make the measured open ask.
-  await (await page.context().newCDPSession(page)).send('Network.setCacheDisabled', { cacheDisabled: true });
   await page.route(/\/en\/imprest\.json$/, (route) => { held.push(route); });
 
   const firstProjectRead = page.waitForRequest((request) => /\/rest\/v1\/projects\?/.test(request.url()), { timeout: 7_000 });
