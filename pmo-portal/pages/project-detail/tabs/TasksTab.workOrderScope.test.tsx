@@ -132,9 +132,9 @@ describe('#3282 TasksTab workOrderId scope', () => {
     expect(screen.queryByText('WO2 Hidden')).not.toBeInTheDocument();
     expect(screen.queryByText('No WO Hidden')).not.toBeInTheDocument();
     // One work order is the record's context, so its chip is not offered; the others still are.
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(await screen.findByRole('option', { name: 'Status' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /work order/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    expect(screen.queryByText('Filter by work order')).not.toBeInTheDocument();
+    expect(screen.getByText('Filter by status')).toBeInTheDocument();
     expect(screen.queryByTestId('project-integrations-stub')).not.toBeInTheDocument();
   });
 

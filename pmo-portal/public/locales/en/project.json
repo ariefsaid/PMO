@@ -1231,9 +1231,7 @@
       "daysLate": "days overdue",
       "column": {
         "progress": "Progress",
-        "priority": "Priority",
-        "group": "Group",
-        "actions": "Actions"
+        "priority": "Priority"
       },
       "noTaskProgress": "Task-level progress is not stored. Phase progress is calculated from the phase task statuses or its manual override.",
       "moveTo": "Move to {{status}}",
@@ -1383,17 +1381,15 @@
       "emptyTitle": "No tasks yet",
       "emptySub": "Break the project into tasks, assign them to the team, and track each through to Done.",
       "scopeTab": {
-        "all": "All tasks",
-        "active": "Active",
-        "blocked": "Blocked",
-        "done": "Done"
+        "all": "All tasks"
       },
       "searchContains": "contains",
-      "markDone": "Mark {{name}} done",
-      "reopen": "Reopen {{name}}",
-      "rowActionsFor": "Actions for {{name}}",
       "taskCount": "{{count}} tasks",
-      "subtaskCount": "{{count}} subtasks"
+      "selectAll": "Select all tasks",
+      "statusTabs": "Tasks by status",
+      "settings": "Settings",
+      "columns": "Columns",
+      "showing": "Showing {{shown}} of {{total}} tasks"
     },
     "workOrders": {
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",

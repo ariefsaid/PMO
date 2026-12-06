@@ -1,72 +1,61 @@
 /**
- * The library-built Tasks list: a person scans tasks, narrows them by scope tab or name, opens
- * subtasks under their parent, ticks a task done, and reaches the row's actions.
+ * The compact Tasks list frame: a person narrows the list by status tab, by name and to their own
+ * tasks, switches the layout, hides a column, clears filters that keep nothing, and sees the bulk
+ * bar take the toolbar's place while rows are ticked. Row behaviour is proven by the TasksTab suites.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import TasksGrid, { type TasksGridProps } from './TasksGrid';
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
-
-const task = (id: string, name: string, extra: Partial<TaskWithRefs> = {}): TaskWithRefs => ({
-  id, name, status: 'To Do', priority: null, parent_task_id: null, milestone_id: null, end_date: null,
-  assignee: { id: 'u1', full_name: 'Tomas Beck' }, ...extra,
-} as unknown as TaskWithRefs);
-
-const tasks = [
-  task('a', 'Panel procurement', { status: 'In Progress', priority: 'Urgent' }),
-  task('a1', 'Issue RFQ', { parent_task_id: 'a', status: 'Done' }),
-  task('b', 'Roof mounting'),
-  task('c', 'Site survey', { status: 'Done' }),
-];
 
 const setup = (over: Partial<TasksGridProps> = {}) => {
   const props: TasksGridProps = {
-    title: 'Tasks', tasks, milestones: [], taskGroups: [], today: '2026-12-06',
-    view: 'list', onView: vi.fn(), onOpen: vi.fn(), mine: false, onMine: vi.fn(),
-    canSetStatus: () => true, onStatusChange: vi.fn(),
-    rowMenu: (t) => [{ label: 'Edit', onClick: () => editSpy(t.name) }],
+    title: 'Tasks', total: 4, shown: 4,
+    statusCounts: { 'To Do': 2, 'In Progress': 1, Blocked: 0, Done: 1 },
+    status: 'all', onStatus: vi.fn(), search: '', onSearch: vi.fn(), scope: 'all', onScope: vi.fn(),
+    filters: null, groupMode: 'phase', onGroupMode: vi.fn(),
+    columns: [{ key: 'name', label: 'Task', locked: true }, { key: 'priority', label: 'Priority' }],
+    hiddenColumns: new Set(), onToggleColumn: vi.fn(), view: 'list', onView: vi.fn(), onClearFilters: vi.fn(),
+    children: <p>rows</p>,
     ...over,
   };
   render(<TasksGrid {...props} />);
   return props;
 };
-const editSpy = vi.fn();
 
 describe('TasksGrid', () => {
-  it('lists top-level tasks and shows subtasks when their parent is opened', async () => {
-    setup();
-    expect(screen.getByText('Panel procurement')).toBeInTheDocument();
-    expect(screen.queryByText('Issue RFQ')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Show subtasks of Panel procurement' }));
-    expect(screen.getByText('Issue RFQ')).toBeInTheDocument();
-  });
-
-  it('narrows to active tasks from the scope tab and by name from the search', async () => {
-    setup();
-    await userEvent.click(screen.getByRole('tab', { name: /Active/ }));
-    expect(screen.queryByText('Site survey')).not.toBeInTheDocument();
-    expect(screen.getByText('Roof mounting')).toBeInTheDocument();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search tasks' }), 'roof');
-    expect(screen.queryByText('Panel procurement')).not.toBeInTheDocument();
-    expect(screen.getByText('Roof mounting')).toBeInTheDocument();
-  });
-
-  it('marks a task done from its circle, and not when the person may not set its status', async () => {
-    const props = setup({ canSetStatus: (t) => t.id !== 'b' });
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Mark Panel procurement done' }));
-    expect(props.onStatusChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'Done');
-    expect(props.onOpen).not.toHaveBeenCalled();
-    expect(screen.getByRole('checkbox', { name: 'Mark Roof mounting done' })).toHaveAttribute('aria-disabled', 'true');
-  });
-
-  it('opens a task from its row and runs a row action from its menu', async () => {
+  it('filters by a status tab, by name, and to the person’s own tasks', async () => {
     const props = setup();
-    await userEvent.click(screen.getByText('Roof mounting'));
-    expect(props.onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Site survey' }));
-    await userEvent.click(within(document.body).getByRole('menuitem', { name: 'Edit' }));
-    expect(editSpy).toHaveBeenCalledWith('Site survey');
+    expect(screen.getByRole('tab', { name: /All tasks\s*4/ })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('tab', { name: /In progress\s*1/i }));
+    expect(props.onStatus).toHaveBeenCalledWith('In Progress');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'r');
+    expect(props.onSearch).toHaveBeenCalledWith('r');
+    await userEvent.click(screen.getByRole('button', { name: 'Mine' }));
+    expect(props.onScope).toHaveBeenCalledWith('mine');
+    expect(screen.getByText('Showing 4 of 4 tasks')).toBeInTheDocument();
+  });
+
+  it('switches the layout and hides a column from Settings', async () => {
+    const props = setup();
+    await userEvent.click(screen.getByRole('tab', { name: 'Board' }));
+    expect(props.onView).toHaveBeenCalledWith('board');
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Priority' }));
+    expect(props.onToggleColumn).toHaveBeenCalledWith('priority');
+  });
+
+  it('offers Clear filters when the filters keep nothing', async () => {
+    const props = setup({ shown: 0 });
+    expect(screen.getByText('No tasks match these filters')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(props.onClearFilters).toHaveBeenCalled();
+  });
+
+  it('shows the bulk bar in place of the toolbar while rows are ticked', () => {
+    setup({ bulkBar: <div role="group" aria-label="Bulk task actions" /> });
+    expect(screen.getByRole('group', { name: 'Bulk task actions' })).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Search tasks' })).not.toBeInTheDocument();
   });
 });
