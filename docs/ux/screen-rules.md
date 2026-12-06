@@ -102,7 +102,7 @@ R1 card inset: in a card with a heading, every direct block starts at the headin
 1. One left edge per surface (measured): every block in a panel starts at the same x (the panel inset); on the
    page, flat content and panels share the gutter. Tables stay flush; their cells keep the 16px cell inset.
    Selectable record text shares a rail within its card; the selection control and gutter belong to the card inset.
-   A KPI tile is its own surface with a 16px inset (DESIGN.md), so its inset is not a page-column edge.
+   A KPI tile is its own surface with a 16px inset, so its inset is not a page-column edge.
    Structural indents (table columns after the first, nested list levels, trees, chart internals, a chip's or
    field's own padding, a row's leading checkbox, avatar or swatch, a centred or right-aligned control) are exempt; mark one deliberate exception `data-layout-ignore`. The proof reports the
    markers per route and fails one that covers a panel or more than 30% of `main`. `data-layout-surface` makes
