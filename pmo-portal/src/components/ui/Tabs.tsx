@@ -198,7 +198,7 @@ export function Tabs<V extends string = string>({
             aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
               // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
-              'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start rounded-none px-4 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]',
+              'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start rounded-none px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
               insetFirstTab === 'panel'
                 ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                 : insetFirstTab

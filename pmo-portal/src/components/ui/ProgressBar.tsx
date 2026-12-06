@@ -37,7 +37,7 @@ const TONE_CLASS: Record<ProgressTone, string> = {
   success: 'bg-success',
   warning: 'bg-warning',
   destructive: 'bg-destructive',
-  primary: 'bg-primary',
+  primary: 'bg-primary-text',
   neutral: 'bg-mark-neutral/55',
 };
 

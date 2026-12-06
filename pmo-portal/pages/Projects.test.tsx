@@ -673,7 +673,7 @@ describe('Projects table — compact layout (#1)', () => {
       projectsState.data = [{ ...seed[0], status: 'Ongoing Project' }] as unknown as ProjectWithRefs[];
       deliverySummaryState.p1 = { deliveryPct: 95, committedSpend: 2_100_000, budget: 4_700_000 };
       renderPage();
-      expect(screen.getByLabelText('Delivery 95%').querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-primary');
+      expect(screen.getByLabelText('Delivery 95%').querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-primary-text');
     } finally {
       deliverySummaryState.p1 = previousDelivery;
     }

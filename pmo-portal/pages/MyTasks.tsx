@@ -311,7 +311,7 @@ const MyTasks: React.FC = () => {
             {task.archived_at && <StatusPill variant="neutral">{t('myTasks.archived', 'Archived')}</StatusPill>}
             {task.priority && <StatusPill variant={task.priority === 'Urgent' ? 'overdue' : task.priority === 'High' ? 'warn' : 'neutral'}>{priorityLabels[task.priority]}</StatusPill>}
           </div>
-          {sourceIssues?.get(task.id) && <SourceIssueLink incidentId={sourceIssues.get(task.id)!} className="inline-block text-control font-medium text-primary underline-offset-2 hover:underline" />}
+          {sourceIssues?.get(task.id) && <SourceIssueLink incidentId={sourceIssues.get(task.id)!} className="inline-block text-control font-medium text-primary-text underline-offset-2 hover:underline" />}
           <LinkedRecordLine className="flex flex-wrap items-center gap-x-2 gap-y-1 text-control" task={{
             procurement_id: task.procurement_id ?? null,
             expense_claim_id: task.expense_claim_id ?? null,
@@ -327,7 +327,7 @@ const MyTasks: React.FC = () => {
     {
       key: 'workOrder', header: tasksT('myTasks.columns.workOrder', 'Work order'), kind: 'meta',
       cell: (task) => task.work_order_id && task.work_order_name
-        ? <Link to={`/work-orders/${task.work_order_id}`} className="text-primary hover:underline">{task.work_order_name}</Link>
+        ? <Link to={`/work-orders/${task.work_order_id}`} className="text-primary-text hover:underline">{task.work_order_name}</Link>
         : '—',
       sortValue: (task) => task.work_order_name,
       exportValue: (task) => task.work_order_name ?? '',

@@ -62,7 +62,7 @@ const RollupInner: React.FC<Props> = ({ projectId }) => {
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.workOrderId} className="border-t border-border" data-testid={`revenue-plan-row-${r.workOrderId}`}>
-                    <th scope="row" className="py-1 pr-4 text-left font-normal"><Link className="text-primary underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link></th>
+                    <th scope="row" className="py-1 pr-4 text-left font-normal"><Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link></th>
                     <td className="py-1 pr-4 text-right tabular-nums">{r.hasPlan ? money(r.planToDate, r.currency) : '—'}</td>
                     <td className="py-1 pr-4 text-right tabular-nums">{money(r.actualToDate, r.currency)}{r.pendingReports > 0 && <div className="text-muted-foreground">{t('rollup.pending', '{{count}} not yet validated', { count: r.pendingReports })}</div>}</td>
                     <td className="py-1 text-right tabular-nums">{gapText(r.gap, r.currency, r.hasPlan)}</td>

@@ -172,7 +172,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         // framed = the hairline-gap card strip; bare = borderless on the canvas
         isBare
           ? alignRows ? 'gap-x-[var(--space-group)]' : 'gap-[var(--space-group)]'
-          : 'gap-px bg-border',
+          : 'gap-0 bg-card',
         className,
       )}
     >
@@ -188,7 +188,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             className={cn(
               isBare
                 ? 'py-1'
-                : 'bg-card px-3 py-2',
+                : 'bg-card px-3 py-2 shadow-[0_0_0_0.5px_hsl(var(--border))]',
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),

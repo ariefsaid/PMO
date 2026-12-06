@@ -40,7 +40,7 @@ export interface TaskRecordBodyProps {
   onRetryRelated?: () => void;
 }
 
-const linkClassName = 'font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
+const linkClassName = 'font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
 const rowButtonClassName = 'min-w-0 flex-1 truncate text-left text-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
 
 /**

@@ -182,7 +182,7 @@ export function OdooConnectionCard() {
               </Button>
             )}
             {active && read.activated && (
-              <Link className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-primary underline underline-offset-4" to="/master-data/product">{t('administration:odoo.card.browse', 'Browse Odoo directories')}</Link>
+              <Link className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-primary-text underline underline-offset-4" to="/master-data/product">{t('administration:odoo.card.browse', 'Browse Odoo directories')}</Link>
             )}
             {active && may.manage && (
               <Button variant="outline" size="sm" onClick={() => { setError(null); form.reset(BLANK); setFormOpen(true); }}>
