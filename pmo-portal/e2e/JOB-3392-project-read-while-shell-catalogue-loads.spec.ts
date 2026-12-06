@@ -19,6 +19,10 @@ import { signIn } from './helpers';
 const PROJECT_ID = '41000000-0000-0000-0000-000000000001';
 const PROJECT_NAME = 'Meridian Steelworks 4.2 MW Rooftop PV';
 
+// A service worker that already holds the catalogues would answer the open itself; page.route never sees
+// those requests, so the hold below would silently not happen.
+test.use({ serviceWorkers: 'block' });
+
 test('a project overview reads its project while an unrelated shell catalogue is still loading', async ({ page }) => {
   await signIn(page, 'finance@acme.test');
 
@@ -36,8 +40,9 @@ test('a project overview reads its project while an unrelated shell catalogue is
   // so a request owed inside this bound means the fence held the page.
   await firstProjectRead;
 
-  // The hold must have happened, or this journey proves nothing.
-  expect(held.length, 'the app requested the held shell catalogue').toBeGreaterThan(0);
+  // The hold must have happened, or this journey proves nothing. The shell may ask for the catalogue
+  // before or after the page's first read (a faster boot reads first), so wait for the request.
+  await expect.poll(() => held.length, { message: 'the app requested the held shell catalogue', timeout: 7_000 }).toBeGreaterThan(0);
 
   for (const route of held) await route.continue();
 
