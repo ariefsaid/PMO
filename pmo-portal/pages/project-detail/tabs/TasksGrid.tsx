@@ -3,6 +3,11 @@
  * tree, sort, pagination) and ReUI Filters, inside a shadcn Card with shadcn Tabs, ButtonGroup,
  * Input, Checkbox, Avatar and DropdownMenu, and ReUI Badges. Compact rows: a done-circle, the
  * name, then status, assignee, priority, group and due date, with the row's actions at the end.
+ *
+ * Unfinished proof. Not yet carried over from the old list, so `__tests__/TasksTab.*` are red for
+ * them: row selection and bulk actions, changing status in the row, the link to the source issue,
+ * parent roll-up progress, phase and group section rows, `task-<id>` row anchors, the work-order
+ * filter.
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';

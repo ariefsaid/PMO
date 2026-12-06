@@ -930,6 +930,16 @@ alter table tasks enable trigger trg_stamp_task_completed_at;
 
 -- ── task_dependencies ────────────────────────────────────────────────────────
 
+-- Priorities and two subtasks on SP-2401, so the task tree and priority badges can be seen on a rendered screen.
+update tasks set priority = 'Urgent' where id in ('81000000-0000-0000-0000-000000000016');
+update tasks set priority = 'High'   where id in ('81000000-0000-0000-0000-000000000017','81000000-0000-0000-0000-000000000001');
+update tasks set priority = 'Normal' where id in ('81000000-0000-0000-0000-000000000018','81000000-0000-0000-0000-000000000002');
+insert into tasks (id, project_id, name, start_date, end_date, assignee_id, status, parent_task_id) values
+  ('81000000-0000-0000-0000-0000000000f1','41000000-0000-0000-0000-000000000001',
+   'Review open risks with site team',null,null,'00000000-0000-0000-0000-0000000000a2','To Do','81000000-0000-0000-0000-000000000017'),
+  ('81000000-0000-0000-0000-0000000000f2','41000000-0000-0000-0000-000000000001',
+   'Update mitigation owners',null,null,'00000000-0000-0000-0000-0000000000a2','To Do','81000000-0000-0000-0000-000000000017');
+
 insert into task_dependencies (task_id, depends_on_id) values
   -- SP-2401: PROC depends on ENG-Detail, CONST depends on PROC-Panel, COMM depends on CONST-Mount
   ('81000000-0000-0000-0000-000000000003','81000000-0000-0000-0000-000000000001'),

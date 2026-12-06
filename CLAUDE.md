@@ -46,8 +46,15 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
   hand-built set in `src/components/ui` only shrinks (`npm run check:ui-library` fails a new import
   of it); a screen that needs a new look is rebuilt from library parts and its hand-built parts
-  deleted. Colours, radius and sizes are the variables in `pmo-portal/index.css`. The library screen
-  to copy is `pages/project-detail/tabs/TasksGrid.tsx`.
+  deleted. Colours, radius and sizes are the variables in `pmo-portal/index.css`. For how library
+  parts fit together, read `pages/project-detail/tabs/TasksGrid.tsx`; its header says what it still
+  lacks.
+- **Rebuilding a screen stops for the owner first.** List everything the current screen shows and
+  does, marked keep, move or drop, and wait for the owner's answer before writing code. The old
+  screen's behaviour tests are that list in code: each stays green or is named to the owner.
+- **Every visible string needs English and Indonesian keys** (`npm run check:i18n`, part of
+  `check:guards`). A page's keys may sit in `common.json` as well as its own file under
+  `public/locales/`; search both before adding one.
 - **A look request comes with a reference image**, or you ask for one. Render your screen beside it
   at the same size and close the visible differences before showing the owner.
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.

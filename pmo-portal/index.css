@@ -375,6 +375,13 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-destructive-solid: hsl(var(--destructive-solid));
   --color-destructive-text: hsl(var(--destructive-text));
+  /* Names the library badges and dots expect. */
+  --color-info: var(--color-blue-500);
+  --color-info-foreground: var(--color-blue-700);
+  --color-focus: var(--color-violet-500);
+  --color-focus-foreground: var(--color-violet-700);
+  --color-invert: var(--color-zinc-700);
+  --color-invert-foreground: var(--color-zinc-50);
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
   --color-warning-icon: hsl(var(--warning-icon));

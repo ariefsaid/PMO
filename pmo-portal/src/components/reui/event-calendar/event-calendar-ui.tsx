@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Popover as BasePopover } from "@base-ui/react/popover"
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip"
-import { cn } from "@/src/components/ui/cn"
+import { cn } from "@/src/components/shadcn/cn"
 
 function ScrollArea({ className, children, ...props }: React.ComponentProps<"div">) {
   return (

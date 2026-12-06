@@ -24,6 +24,15 @@ function walk(dir, out = []) {
   return out;
 }
 
+function walkLib(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walkLib(path, out);
+    else if (/\.tsx?$/.test(name) && !/\.test\./.test(name)) out.push(path);
+  }
+  return out;
+}
+
 if (process.argv.includes('--self-test')) {
   const ok = usesHandBuilt("import { Button } from '@/src/components/ui';")
     && usesHandBuilt('import X from "../components/ui/DataTable";')
@@ -31,6 +40,13 @@ if (process.argv.includes('--self-test')) {
     && !usesHandBuilt("import { cn } from '@/src/components/uikit';");
   if (!ok) { console.error('check-ui-library self-test failed'); process.exit(1); }
   process.exit(0);
+}
+
+// A library part that imports the hand-built set is not a library part.
+const mixed = ['shadcn', 'reui'].flatMap((d) => walkLib(join(APP, 'src/components', d))).filter((f) => usesHandBuilt(readFileSync(f, 'utf8')));
+if (mixed.length) {
+  console.error(`check-ui-library: library files import the hand-built components:\n  ${mixed.join('\n  ')}`);
+  process.exit(1);
 }
 
 const count = [...walk(join(APP, 'pages')), ...walk(join(APP, 'src')), join(APP, 'App.tsx')]

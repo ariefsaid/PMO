@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu } from './menu';
+import { Menu } from '@/src/components/shadcn/menu';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { Icon } from './icons';

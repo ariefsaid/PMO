@@ -6,7 +6,8 @@ import { formatIsoDay } from '@/src/lib/format';
 import { getDateFnsLocale, getDateLocale } from '@/src/lib/locale/activeLocale';
 import { ISO_DAY, parseDayInput, toIsoDay } from '@/src/lib/parseDayInput';
 import { cn } from './cn';
-import { FieldShell, compactControlShell, formControlInvalid, formControlShell } from './FormFields';
+import { FieldShell, compactControlShell, formControlInvalid } from './FormFields';
+import { formControlShell } from '@/src/components/shadcn/input';
 import { Icon } from './icons';
 
 // The one date field. Value contract: an ISO `yyyy-mm-dd` string in and out ('' = no date).
