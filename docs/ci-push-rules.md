@@ -1,4 +1,4 @@
-# Before you push to a branch that CI will test
+# Before you push a branch
 
 `scripts/ci-round.sh ack` prints this page and stamps your commit; `.githooks/pre-push` refuses a push without
 the stamp. A fourth CI round on one branch is refused without the owner's quoted OK. Read every line, every round.

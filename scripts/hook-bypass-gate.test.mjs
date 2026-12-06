@@ -1,0 +1,38 @@
+// The Claude hook that refuses git hook bypasses: denied spellings are denied, ordinary git is not.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const hook = fileURLToPath(new URL('../.claude/hooks/hook-bypass-gate.sh', import.meta.url));
+const denied = (command) =>
+  execFileSync('bash', [hook], { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' }).includes('"deny"');
+
+test('hook-bypass gate refuses every spelling that skips the git hooks', () => {
+  for (const command of [
+    'git push --no-verify origin fix/x',
+    'git commit --no-verify -m x',
+    'git commit -nm "x"',
+    'git commit -anm x',
+    'cd pmo-portal && git push --no-verif',
+    'FOO=1 rtk git commit -n -m x',
+    'git -c core.hooksPath=/dev/null commit -m x',
+    'git -C ../other push --no-verify',
+    '/usr/bin/git commit -m x --no-verify',
+  ]) assert.ok(denied(command), `should be refused: ${command}`);
+});
+
+test('hook-bypass gate leaves ordinary commands alone', () => {
+  for (const command of [
+    'git commit -m "explain why --no-verify is refused"',
+    'git log -n 5',
+    'git push origin fix/x',
+    'git commit --no-edit --amend',
+    'git commit -am x',
+    'git grep -n "no-verify" -- scripts',
+    'grep -rn -- "--no-verify" scripts',
+    'echo git commit -n',
+    'npm run check:guards',
+    '',
+  ]) assert.ok(!denied(command), `should pass: ${command}`);
+});

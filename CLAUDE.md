@@ -47,7 +47,8 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   `scripts/with-db-lock.sh`, and chain reset + test in one hold.
 - Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only. Secrets
   come through `op-get.sh`; token files and `.env` files stay unread.
-- Before a push CI will test, run `scripts/ci-round.sh ack`; the pre-push hook checks for it.
+- Before pushing any branch, run `scripts/ci-round.sh ack`; the pre-push hook checks for it, and a
+  fourth CI round on one branch needs the owner's words. Git hooks are never skipped.
 - Project skills (`restructure`, `friction-walk`) are edited in `.claude/skill-overrides/`;
   `scripts/vendor-skills.sh` installs them with the four third-party skills kept.
 - Commits and PRs carry no attribution lines. Docs-only changes push straight to `dev`.

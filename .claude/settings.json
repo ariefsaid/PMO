@@ -11,6 +11,12 @@
         "hooks": [
           {
             "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/hook-bypass-gate.sh\"",
+            "timeout": 5,
+            "statusMessage": "Checking for hook bypass\u2026"
+          },
+          {
+            "type": "command",
             "if": "Bash(git push *)",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/pre-push-collision-gate.sh\"",
             "timeout": 30,
