@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './cn';
+import { Card } from '@/src/components/shadcn/card';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 
@@ -113,6 +114,11 @@ const GROUP_FIGURE_UNITS = WIDE_FIGURE_UNITS * 1.875;
  * strip is a quiet row of KPIs on the canvas — fewer boxes, more air. Layout + clip
  * behavior is identical to `framed`.
  */
+const FramedGrid = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...rest }, ref) => (
+  <Card ref={ref} className={cn('gap-0 py-0', className)} {...rest} />
+));
+FramedGrid.displayName = 'FramedGrid';
+
 export const StatTiles: React.FC<StatTilesProps> = ({
   tiles: allTiles,
   columns = 4,
@@ -148,11 +154,13 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   // alignRows: each tile's label, figure and caption share row tracks with its neighbours (subgrid), so labels and
   // figures in a row sit on one line whatever wraps; figures step down below @md so two fit abreast.
   const isBare = variant === 'bare';
+  // The framed strip is a library Card holding the grid; the bare strip sits on the canvas.
+  const Grid = (isBare ? 'div' : FramedGrid) as React.ElementType;
   return (
     // The frame is the container the grid's column queries measure: a container query never resolves against the
     // element that declares it, so `@container` on the grid itself left every strip at two columns (#2805).
     <div className={cn('@container min-w-0', frameClassName)}>
-    <div
+    <Grid
       data-testid="stat-tiles"
       className={cn(
         // mobile: 2-col grid — all tiles visible at a glance (I6, no carousel).
@@ -164,7 +172,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         // framed = the hairline-gap card strip; bare = borderless on the canvas
         isBare
           ? alignRows ? 'gap-x-[var(--space-group)]' : 'gap-[var(--space-group)]'
-          : 'rounded-lg border border-border bg-border gap-px',
+          : 'gap-px bg-border',
         className,
       )}
     >
@@ -180,18 +188,18 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             className={cn(
               isBare
                 ? 'py-1'
-                : 'bg-card px-[var(--space-content-inset)] py-3 first:rounded-l-lg last:rounded-r-lg',
+                : 'bg-card px-3 py-2',
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),
               alignRows && 'row-span-3 grid grid-rows-subgrid content-start pb-[var(--space-group)]',
             )}
           >
-            <div className={cn('mb-1 text-control font-medium text-foreground', alignRows && 'self-end')}>{t.label}</div>
+            <div className={cn('mb-0.5 text-xs font-medium text-muted-foreground', alignRows && 'self-end')}>{t.label}</div>
             <div
               className={cn(
                 FIGURE_LINE_CLASS,
-                alignRows ? 'text-group @md:text-metric font-semibold' : 'text-metric font-semibold',
+                alignRows ? 'text-sm @md:text-lg font-semibold' : 'text-lg font-semibold',
                 !t.tone && 'text-foreground',
                 // AC-RAM-004 (#688): raw text-success failed color-contrast in dark theme —
                 // the same class of gap the 'neg' tone below was already fixed for. text-success-text
@@ -204,11 +212,11 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             >
               <FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} />
             </div>
-            {t.sub && <div className="mt-0.5 break-words text-control text-muted-foreground">{t.sub}</div>}
+            {t.sub && <div className="mt-0.5 break-words text-xs text-muted-foreground">{t.sub}</div>}
           </div>
         );
       })}
-    </div>
+    </Grid>
     </div>
   );
 };
