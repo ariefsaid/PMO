@@ -64,6 +64,8 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 - Project skills (`restructure`, `friction-walk`) are edited in `.claude/skill-overrides/`;
   `scripts/vendor-skills.sh` installs them with the four third-party skills kept.
 - Commits and PRs carry no attribution lines. Docs-only changes push straight to `dev`.
+- PR text, issues and docs are written for a person: whole sentences, one idea each, plain words, a
+  table for any comparison.
 
 ## Read when touching
 | Area | Read |
