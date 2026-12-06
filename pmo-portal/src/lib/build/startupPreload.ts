@@ -13,7 +13,10 @@ export function startupPreload(firstPaintModules: Record<string, readonly string
       order: 'post',
       handler(html, context) {
         const bundle: Record<string, BuiltFile> = context.bundle ?? {};
-        const entry = Object.keys(bundle).find((file) => bundle[file].facadeModuleId?.replaceAll('\\', '/').endsWith('/startupApp.tsx'));
+        // The chunk holding startupApp.tsx: its own facade chunk, or (#3428) the merged `app-startup` chunk,
+        // where it is no longer a facade.
+        const isStartupApp = (id: string | null | undefined): boolean => !!id?.replaceAll('\\', '/').endsWith('/startupApp.tsx');
+        const entry = Object.keys(bundle).find((file) => bundle[file].type === 'chunk' && (isStartupApp(bundle[file].facadeModuleId) || bundle[file].moduleIds?.some(isStartupApp)));
         const visited = new Set<string>();
         const tags: HtmlTagDescriptor[] = [];
         const visit = (file: string): void => {
