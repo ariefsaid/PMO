@@ -1,19 +1,18 @@
 # Compose the whole screen
 
-Read whole at step 4, after the floor and reference direction are frozen; taste's app-screen run is required background.
+Read whole before composing, after the feature floor is frozen.
 
 ## Write before markup
 
 - **Job and question:** write the person's decision in one line, because the screen needs an order the old cards cannot supply.
 - **Finding:** allow ONE line of today's facts computed from the data, each clause linking to its place ("3 of 11 projects off track · 1 invoice 120 days overdue"), because a total without a consequence does not orient the reader.
 - **Placement:** put it directly under the title or directly under the figures band and omit it when there is nothing to report; it never describes the page or how to use it, because explanatory page subtitles remain banned.
-- **Owner direction:** preserve an explicit paired operations/finance brief at equal visual rank under its umbrella question, because the method must not demote half the owner's job.
 - **Dominant answer:** name the biggest block and largest figure that answer the question, because a row of equally loud tiles supplies no first glance.
 - **Next questions:** name every remaining block by the question it answers, because a block without a job spends space without helping a decision.
 - **First screen:** at 1440×900 show every brief-named block's header and first rows or figure, because a headline plot must not push the product's work below the fold.
 - **Long work:** cap overview rows and keep a labelled “View all” plus total, because first-screen coverage must retain access to the full register.
 - **Primary job:** place its working control beside the answer within one click, because an overview is a working surface as well as a report.
-- **Product substance:** use PMO's existing identity, scope and domain objects, because taste's “give it a face” step does not authorize a new shell, palette or font.
+- **Product substance:** use PMO's existing identity, scope and domain objects; composing a screen never brings a new shell, palette or font.
 
 ## One grid, with arithmetic
 
@@ -48,7 +47,6 @@ Phone: measure again; a task-first column is a separate composition.
 - Use a time scale for dates, a shared magnitude scale for ranking and each whole's own denominator for proportions, because a pretty bar may otherwise say the wrong thing.
 - Name each series directly or with a key generated from its marks; preserve short slices' identities, because hover and screen-reader labels alone do not identify visible colour.
 - Draw graphics when the data and decision warrant them under screen-rules; keep the chart baseline, because calm must not become bare.
-- Route a newly needed data/calculation contract to the Director before building it, because display work cannot invent a forecast or redefine a financial measure.
 
 ## States and phone
 
@@ -61,3 +59,5 @@ Phone: measure again; a task-first column is a separate composition.
 - Test the actual error/retry, dirty leave, menu dismissal and Back journeys, because endpoint screenshots cannot prove recovery or retained work.
 
 **Complete:** the brief contains the question, finding, block questions, grid sum, figure contracts and state/phone compositions; the running whole agrees with them and the frozen floor.
+
+A figure or calculation the app does not have yet is a scope question for the owner, not a display decision.

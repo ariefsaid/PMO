@@ -1,30 +1,6 @@
 # Craft relations
 
-Read impeccable's `reference/craft-floor.md` first (the floor every UI edit meets), then read this whole at step 5; these are relations between parts, adapted from stageshow, inside PMO's existing controls and tokens.
-
-## Use the CRAFT shelf
-
-- Resolve the installed stageshow path through `.claude/skills/stageshow/SKILL.md`, then read its craft, verify and teaching references whole, because examples alone omit their exceptions.
-- Open its preview at the part's actual display width and inspect computed styles, because a screenshot cannot reveal the grid or box model.
-- Use the generated skill's own preview commands and current example table, because upstream launch details can change.
-- Keep the inspected example, selector, width, state, relevant computed relation and proposed PMO mapping in the private record, because a future worker needs reproducible evidence.
-- Use PMO primitives in the app; keep the stageshow kit in illustrations, because a working application requires its own semantics, permissions and interactions.
-
-| Part to study | Runnable example or product-study entry in stageshow | Observe |
-|---|---|---|
-| Quiet card, title/value/meta hierarchy | Gold `static-card`; teaching Anatomy and Density pairs | Insets, reading order, whitespace groups |
-| Dense list or table rows | Product studies: **Email**, **Files**, **Issue tracker** entries | Row pitch, common tracks, hover/selection fills and action lane |
-| Menus and popovers | Gold `share`; product studies: **Issue tracker**, **Docs and editors** entries | Trigger anchor, inset, item pitch, selected/open state |
-| Form controls and errors | Gold `form-error`; specimens `controls`, `buttons` | Label fit, persistent error placement, content/padding/border sum |
-| Table editing | Gold `table-edit` | Cell grid, edit control alignment, total relationship |
-| Charts and cursor feedback | Gold `chart-scrub` | Axis/label lanes, tooltip geometry and mark relationship |
-| Calendar | Gold `calendar`; product studies: **Calendar, real app** entry | Day tracks, event bounds and labels |
-| Editor panels | Product studies: **Design tool**, **Docs and editors** entries | Toolbar grouping, panel alignment and overlay anchors |
-| Loading to content | Gold `loading` | Final row geometry retained across states |
-| Optical control details | Teaching Control alignment, Edges and Nested spacing pairs | Visible glyph alignment, corners and bottom insets |
-
-Product-study names and their source paths stay in private notes; the generated upstream table resolves each generic entry.
-A gold example demonstrates craft, not what PMO should contain; the SCREEN shelf and job decide the business composition.
+Read whole when polishing a composed screen. These are relations between parts, inside PMO's existing controls and tokens.
 
 ## Relations to apply
 
@@ -58,17 +34,4 @@ A gold example demonstrates craft, not what PMO should contain; the SCREEN shelf
 | A value without a noun on phone | Keep a visible label with the value; a distant legend cannot identify a scrolled card |
 | Repeated warnings in neighbouring cards | Give the missing fact one scoped disclosure and remedy; repetition increases reading without adding meaning |
 
-## Teaching pairs
-
-- When a relation is disputed, capture bad/good pairs with identical data, state, scale and tokens and change one relation, because the cause must be visible.
-- Label the exact difference and inspect at actual size and as a thumbnail, because a detailed close-up can conceal weak whole-screen hierarchy.
-- Use pairs to teach a correction already observed, because a stylized example is not evidence of a newly claimed business defect.
-
-## Boundaries
-
-- Keep all real words, values, semantics and actions in working UI; bars as filler, faux content, decorative stages, cinematic crops and simulated cursors belong only to marketing illustrations.
-- Use stageshow whole for landing-page product shots and demo animations, and taste's page run for the landing site, because that medium has a different job from an ERP screen.
-- Keep app headings, accessible labels, readable type, keyboard paths and complete controls; illustration rules about tiny type or heading-free fragments do not apply to a real app.
-- Treat the checker as box evidence, not taste approval; the measured scope and actual run are in `gates.md`, because optical relations still need a person to look.
-
-**Complete:** the rendered whole has consistent grouping, tracks, clearances and type steps, and the private notes connect each borrowed relation to an inspected example.
+**Complete:** the rendered whole has consistent grouping, tracks, clearances and type steps, including the bottom and corners.

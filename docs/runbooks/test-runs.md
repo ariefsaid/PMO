@@ -45,9 +45,9 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
 - **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.
 - **Gate on the printed result**, not the exit code of a pipe.
 - **Ssh access** is the alias `contabo-test` (override with `PMO_TEST_BOX`). No access from your harness?
-  Ask the coordinator to run it.
+  Ask the owner.
 - **Never** open ports, change the firewall, or put secrets or a `.env` with real keys on the box. The local
-  stack's keys are the public demo keys. Need a system package? Ask the Director.
+  stack's keys are the public demo keys. Need a system package? Ask the owner.
 - Cancelled a run? The box ends it within about five minutes (dead-connection check) and frees its slot.
 
 ## Locks (Mac and box)

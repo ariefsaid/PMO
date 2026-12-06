@@ -166,7 +166,6 @@ The description must be a positive integer in milliseconds and strictly below th
 - Design & rationale: `docs/superpowers/specs/2026-07-11-e2e-parallel-isolation-design.md`
 - Config: `pmo-portal/playwright.config.ts` (the `setup` / `chromium` / `serial` projects)
 - Guard: `scripts/check-e2e-isolation.sh`
-- QA-portfolio summary: `docs/qa-portfolio.md` ("e2e parallel-isolation contract")
 - Quick table for authors: `pmo-portal/e2e/README.md`
 
 ## Sources (Playwright best practice)

@@ -1,5 +1,10 @@
 # Decisions Log — owner (`OD-`) and Director (`DD-`)
 
+> **Read this first (2026-12-06).** Product and business rulings here stand. Rulings about how
+> agents are organised (a Director, role agents, workers, lanes, model choice, review batteries)
+> are retired: `CLAUDE.md` is the only process rule. "The Director" in an older entry means the
+> agent session doing the work.
+
 > **Two prefixes, one file (2026-08-18).** `OD-` = **owner-locked**; changing one needs the owner.
 > `DD-` = **Director decision** — binding on agents exactly like an OD until revised, but **the owner
 > may revisit any `DD-` at any time without ceremony.** Decision rights (which questions are the
