@@ -653,6 +653,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         onView={setTaskView}
         actions={<>{headerMenus}{newTaskAction}</>}
         onOpen={openTask}
+        mine={scope === 'mine'}
+        onMine={(on) => setTaskScope(on ? 'mine' : 'all')}
+        canSetStatus={canSetStatus}
+        onStatusChange={onRowStatusChange}
+        rowMenu={rowMenu}
       /> : <ListPage
         embedded
         title={t('projectDetail.tasks.heading', 'Tasks')}

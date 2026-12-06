@@ -1230,7 +1230,10 @@
       "dayLate": "hari terlambat",
       "daysLate": "hari terlambat",
       "column": {
-        "progress": "Progres"
+        "progress": "Progres",
+        "priority": "Prioritas",
+        "group": "Grup",
+        "actions": "Aksi"
       },
       "noTaskProgress": "Progres tingkat tugas tidak disimpan. Progres tahap dihitung dari status tugas pada tahap tersebut atau nilai pengganti manualnya.",
       "moveTo": "Pindah ke {{status}}",
@@ -1378,7 +1381,19 @@
       "createOptions": "Pilihan buat",
       "createTask": "Buat tugas",
       "emptyTitle": "Belum ada tugas",
-      "emptySub": "Pecah proyek menjadi tugas, tugaskan ke tim, dan pantau tiap tugas sampai Selesai."
+      "emptySub": "Pecah proyek menjadi tugas, tugaskan ke tim, dan pantau tiap tugas sampai Selesai.",
+      "scopeTab": {
+        "all": "Semua tugas",
+        "active": "Aktif",
+        "blocked": "Terhambat",
+        "done": "Selesai"
+      },
+      "searchContains": "berisi",
+      "markDone": "Tandai {{name}} selesai",
+      "reopen": "Buka lagi {{name}}",
+      "rowActionsFor": "Aksi untuk {{name}}",
+      "taskCount": "{{count}} tugas",
+      "subtaskCount": "{{count}} subtugas"
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",
