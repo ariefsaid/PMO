@@ -87,6 +87,14 @@
     "unit": {
       "days": "hari",
       "hours": "jam"
+    },
+    "asset": "Peralatan",
+    "used": "Dipakai",
+    "quantity": {
+      "days_one": "{{count}} hari",
+      "days_other": "{{count}} hari",
+      "hours_one": "{{count}} jam",
+      "hours_other": "{{count}} jam"
     }
   },
   "form": {
@@ -117,7 +125,11 @@
     "title": "Jam kerja dan cuaca",
     "total": "Total",
     "weather": "Cuaca",
-    "weatherNote": "Catatan cuaca"
+    "weatherNote": "Catatan cuaca",
+    "summaryTitle": "Jam kerja dan cuaca",
+    "idle": "Waktu menganggur",
+    "minutesShort_one": "{{count}} mnt",
+    "minutesShort_other": "{{count}} mnt"
   },
   "list": {
     "allStatuses": "Semua status",
@@ -132,6 +144,9 @@
     "allCrews": "Semua regu",
     "crewPerson": "Regu / orang",
     "author": "Pembuat",
+    "waiting": "Menunggu",
+    "waitingDays_one": "{{count}} hari",
+    "waitingDays_other": "{{count}} hari",
     "crewLabel": "Regu {{name}}",
     "personLabel": "Orang {{name}}"
   },
@@ -210,7 +225,17 @@
       "overtime": "Jam lembur",
       "note": "Catatan (opsional)",
       "reason": "Mengapa angka ini berlaku"
-    }
+    },
+    "sourceColumn": "Sumber",
+    "nameColumn": "Nama",
+    "hoursColumn": "Jam",
+    "secondColumn": "Catatan kedua",
+    "show": "Tampilkan",
+    "hide": "Sembunyikan",
+    "rowMenu": "Tindakan untuk {{name}}",
+    "total_one": "Total {{hours}} jam, {{count}} orang",
+    "total_other": "Total {{hours}} jam, {{count}} orang",
+    "rowActions": "Tindakan"
   },
   "photos": {
     "addForm": "Foto formulir kertas",
@@ -236,7 +261,11 @@
     "unrated_one": "{{count}} baris tanpa tarif",
     "unrated_other": "{{count}} baris tanpa tarif",
     "section": "Bagian",
-    "outsideSections": "Di luar bagian"
+    "outsideSections": "Di luar bagian",
+    "code": "Kode",
+    "name": "Nama",
+    "unit": "Satuan",
+    "amount": "Jumlah"
   },
   "queue": {
     "due_one": "Jatuh tempo {{count}} hari",

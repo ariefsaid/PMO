@@ -21,9 +21,12 @@ const day = (value: string) => formatDay(value);
  * The report list's columns. `stockFlags` marks a validated report whose stock lines were flagged by the
  * storekeeper (`SiteReportStock`); it is passed in because the flag reads a separate hook.
  */
-export function siteReportColumns(t: TFunction, stockFlags: Set<string> | undefined): Column<DsrReportListRow>[] {
-  return [
-    {
+export function siteReportColumns(
+  t: TFunction,
+  stockFlags: Set<string> | undefined,
+  opts: { groupedByWorkOrder?: boolean; today?: string } = {},
+): Column<DsrReportListRow>[] {
+  const workOrder: Column<DsrReportListRow> = {
       key: 'workOrder',
       header: t('new.workOrder', 'Work order'),
       kind: 'primary',
@@ -31,16 +34,19 @@ export function siteReportColumns(t: TFunction, stockFlags: Set<string> | undefi
       sortKey: 'workOrder',
       cell: (r) => r.work_order_label,
       exportValue: (r) => r.work_order_label,
-    },
-    {
+  };
+  const date: Column<DsrReportListRow> = {
       key: 'date',
       header: t('new.date', 'Work date'),
-      kind: 'date',
+      // Under an SPK group header the work date leads each line, so the SPK name shows once.
+      kind: opts.groupedByWorkOrder ? 'primary' : 'date',
       sortKey: 'date',
       cell: (r) => day(r.work_date),
       exportValue: (r) => r.work_date,
       exportType: 'date',
-    },
+  };
+  return [
+    ...(opts.groupedByWorkOrder ? [date] : [workOrder, date]),
     {
       key: 'crew',
       header: t('list.crewPerson', 'Crew / person'),
@@ -77,18 +83,44 @@ export function siteReportColumns(t: TFunction, stockFlags: Set<string> | undefi
       ),
       exportValue: (r) => r.status,
     },
+    {
+      key: 'waiting',
+      header: t('list.waiting', 'Waiting'),
+      sortKey: 'waiting',
+      sortValue: (r) => daysWaiting(r, opts.today) ?? -1,
+      cell: (r) => {
+        const n = daysWaiting(r, opts.today);
+        if (n === null) return '—';
+        return (
+          <span className={`tabular-nums${n > LATE_AFTER_DAYS ? ' text-destructive-text' : ''}`} data-testid="dsr-waiting">
+            {t('list.waitingDays', { defaultValue: '{{count}} days', count: n })}
+          </span>
+        );
+      },
+      exportValue: (r) => daysWaiting(r, opts.today) ?? '',
+    },
   ];
+}
+
+/** A report waiting on a validator for more than this many days is late. */
+const LATE_AFTER_DAYS = 1;
+
+/** Whole days from the work date to today, for a report waiting to be validated; null for every other state. */
+export function daysWaiting(r: Pick<DsrReportListRow, 'status' | 'work_date'>, today = new Date().toISOString().slice(0, 10)): number | null {
+  if (r.status !== 'submitted') return null;
+  const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${r.work_date.slice(0, 10)}T00:00:00Z`);
+  return Math.max(0, Math.round(ms / 86_400_000));
 }
 
 const STATUS_DEFAULT: Record<string, string> = { draft: 'Draft', submitted: 'Waiting to validate', returned: 'Returned', validated: 'Validated' };
 const statusLabel = (t: TFunction, s: string) => t(`status:siteReport.${s}`, STATUS_DEFAULT[s] ?? s);
 
 /** The view pills: every report state, with "All reports" first and "To validate" leading the states. */
-export function siteReportViewOptions(t: TFunction): Array<{ value: string; label: string }> {
-  const statuses = SITE_REPORT_STATUSES.map((s) => ({ value: s, label: statusLabel(t, s) }));
+export function siteReportViewOptions(t: TFunction, counts?: Record<DsrStatus, number>): Array<{ value: string; label: string; count?: number }> {
+  const statuses = SITE_REPORT_STATUSES.map((s) => ({ value: s, label: statusLabel(t, s), count: counts?.[s] }));
   const toValidate = statuses.find((s) => s.value === 'submitted')!;
   return [
-    { value: '', label: t('list.allReports', { defaultValue: 'All reports' }) },
+    { value: '', label: t('list.allReports', { defaultValue: 'All reports' }), count: counts ? SITE_REPORT_STATUSES.reduce((n, k) => n + counts[k], 0) : undefined },
     toValidate,
     ...statuses.filter((s) => s.value !== 'submitted'),
   ];
