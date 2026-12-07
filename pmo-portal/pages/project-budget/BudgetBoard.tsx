@@ -515,8 +515,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         {/* The tab list also reports its current value when its tabs change; only a real switch is passed on. */}
         <Tabs value={view} onValueChange={(next) => { if (next !== view) onViewChange(next as 'actual' | 'forecast'); }}>
           <TabsList aria-label={t('projectDetail.budget.budgetView', 'Budget view')}>
-            <TabsTrigger value="actual" className="px-2.5">{t('projectDetail.budget.budgetVsActual', 'Budget vs actual')}</TabsTrigger>
-            {forecastAvailable && <TabsTrigger value="forecast" className="px-2.5">{t('projectDetail.budget.forecast', 'Forecast')}</TabsTrigger>}
+            <TabsTrigger value="actual" className="px-2.5 text-foreground/75">{t('projectDetail.budget.budgetVsActual', 'Budget vs actual')}</TabsTrigger>
+            {forecastAvailable && <TabsTrigger value="forecast" className="px-2.5 text-foreground/75">{t('projectDetail.budget.forecast', 'Forecast')}</TabsTrigger>}
           </TabsList>
         </Tabs>
         {view === 'actual' && statuses.length > 0 && (
