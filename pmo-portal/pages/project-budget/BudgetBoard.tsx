@@ -659,13 +659,14 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         <CardDescription>{unit}</CardDescription>
         {primaryAction && <CardAction><Button onClick={primaryAction.onClick}>{primaryAction.label}</Button></CardAction>}
       </CardHeader>
-      <CardContent className="flex flex-col gap-3 py-4">
+      {/* 390: the work (view, version, categories) comes first and the figures close the card. */}
+      <CardContent className="flex flex-col gap-3 py-4 max-sm:order-last max-sm:border-t max-sm:border-border">
         <section aria-label={t('projectDetail.budget.figures', 'Budget figures')} data-testid="project-budget-figures" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {tiles.map((tile) => <Tile key={tile.key} tile={tile} shareLabel={t('projectDetail.budget.shareOfBudget', 'Share of budget')} />)}
         </section>
         {tilesNote && <p className="text-sm text-muted-foreground">{tilesNote}</p>}
       </CardContent>
-      <CardContent className="flex flex-col gap-3 border-t border-border py-3">
+      <CardContent className="flex flex-col gap-3 border-border py-3 sm:border-t">
         {toolbar}
         {aboveGrid}
       </CardContent>
