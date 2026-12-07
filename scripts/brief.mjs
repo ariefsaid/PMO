@@ -15,7 +15,8 @@ export const refusal = (issue) =>
 
 const TAIL = `
 ## Limits
-- Work in your own worktree off \`origin/dev\`. Commit locally. Do not push and do not open a pull request.
+- Work in your own worktree off \`origin/dev\`. Commit locally. Open no pull request. The one push allowed is to a branch named \`box/<topic>\`, so the test box can fetch your commits (\`scripts/test-box.sh box/<topic> ...\`).
+- On this machine run at most one browser journey, once. Repeats and groups of journeys run on the test box.
 - Do not close, comment on or relabel an issue. Name each such action in your report; the coordinating session does it after it checks your work.
 - Unit tests and typecheck run through \`scripts/with-test-lock.sh\`, database commands through \`scripts/with-db-lock.sh\`, browser tests through \`scripts/e2e-local.sh\`.
 - A ticket that needs a migration, a permission change or a money rule stops there: report what you found.

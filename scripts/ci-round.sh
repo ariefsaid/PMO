@@ -35,7 +35,9 @@ decide() {
 }
 
 # gated_for <branch> → 1 unless the branch is a protected one (those take PRs, or docs-only pushes)
-gated_for() { case "$1" in dev|main|production) echo 0 ;; *) echo 1 ;; esac; }
+# A `box/` branch exists only so the test box can fetch a worker's commits. It starts no CI (no pull
+# request, and pr-check refuses one), so it needs no stamp and does not count as a second open branch.
+gated_for() { case "$1" in dev|main|production|box/*) echo 0 ;; *) echo 1 ;; esac; }
 
 case "${1:-}" in
   --self-test)
@@ -46,11 +48,12 @@ case "${1:-}" in
     p() { [ "$(decide 1 "$1" 0 "" "" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL proof level $*"; exit 1; }; }
     p local 0 ok; p local 1 no; p full 1 ok; p none 0 no
     g() { [ "$(gated_for "$1")" = "$2" ] || { echo "FAIL gated_for $*"; exit 1; }; }
-    g dev 0; g main 0; g production 0; g batch/1206-x 1; g fix/one-screen 1; g release/v1 1
+    g dev 0; g main 0; g production 0; g box/3417-race 0; g batch/1206-x 1; g fix/one-screen 1; g release/v1 1
     echo "ci-round self-test: ok" ;;
   ack)
     echo "ci-round: 'ack' is gone. A push needs a proof stamp: run scripts/prove.sh" >&2; exit 1 ;;
   pr-check)
+    case "$(git rev-parse --abbrev-ref HEAD)" in box/*) echo "a box/ branch is for the test box only and takes no pull request: its commits join the batch branch (scripts/accept-work.sh)" >&2; exit 1 ;; esac
     level="$(level_of "$(git rev-parse HEAD)")"
     [ "$level" = full ] || { echo "a pull request starts CI, and $(git rev-parse --short HEAD) is not fully proven (stamp: $level): run scripts/prove.sh, then scripts/prove.sh --box if it asks" >&2; exit 1; } ;;
   check)
