@@ -53,7 +53,11 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   // read lazily when the manager picker opens — a picker must offer everyone, not one page.
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const directory = useUsersPage({ page, pageSize: USER_DIRECTORY_PAGE_SIZE, search });
+  const [pageSize, setPageSize] = useState<number>(USER_DIRECTORY_PAGE_SIZE);
+  const [roleFilter, setRoleFilter] = useState<UserRole[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'active' | 'disabled' | undefined>(undefined);
+  const filtered = roleFilter.length > 0 || statusFilter !== undefined;
+  const directory = useUsersPage({ page, pageSize, search, ...(roleFilter.length ? { roles: roleFilter } : {}), ...(statusFilter ? { status: statusFilter } : {}) });
   const { updateRole, assignManager, invite, setStatus } = useUserMutations();
   const updateBuiltInRole = useBuiltInRoleMutation();
   // #2709: the built-in role picker is offered only once the organization has turned the set on (default off = screen unchanged).
@@ -64,7 +68,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   // name is only a label for the in-flight/failed lookup — the TARGET is always the actual id.
   // `seq` identifies THIS explicit click: a repeated click on the same person is a new jump.
   const [focus, setFocus] = useState<{ userId: string; name: string; fromPage: number; fromSearch: string; seq: number } | null>(null);
-  const focusLocation = useUserFocusPage(focus?.userId ?? null, USER_DIRECTORY_PAGE_SIZE);
+  const focusLocation = useUserFocusPage(focus?.userId ?? null, pageSize);
   // Each jump's location is applied exactly once. Browsing or searching afterwards is the user's
   // own move and must not be undone by a jump that already happened.
   const jumpSeqRef = useRef(0);
@@ -142,8 +146,11 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
     if (appliedJumpRef.current === focus.seq) return;
     appliedJumpRef.current = focus.seq;
     if (search !== '') setSearch('');
+    // The person's page is counted over the whole directory, so the filters come off too.
+    if (roleFilter.length) setRoleFilter([]);
+    if (statusFilter) setStatusFilter(undefined);
     if (page !== focusLocation.data.page) setPage(focusLocation.data.page);
-  }, [focus, focusState, focusLocation.data, page, search]);
+  }, [focus, focusState, focusLocation.data, page, search, roleFilter, statusFilter]);
   const onJumpToUser = (userId: string, name: string) => {
     jumpSeqRef.current += 1;
     setFocus({ userId, name, fromPage: page, fromSearch: search, seq: jumpSeqRef.current });
@@ -159,8 +166,8 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   useEffect(() => {
     if (directory.isFetching || !directory.data) return;
     if (directory.data.rows.length > 0 || directory.data.total === 0 || page <= 1) return;
-    setPage(Math.max(1, Math.ceil(directory.data.total / USER_DIRECTORY_PAGE_SIZE)));
-  }, [directory.data, directory.isFetching, page]);
+    setPage(Math.max(1, Math.ceil(directory.data.total / pageSize)));
+  }, [directory.data, directory.isFetching, page, pageSize]);
 
   // A search change always returns to page 1 (page 7 of the old result set is meaningless).
   const onSearchChange = (next: string) => {
@@ -172,7 +179,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
     ? 'loading'
     : directory.isError || !directory.data
       ? 'error'
-      : total === 0 && search.trim() === ''
+      : total === 0 && search.trim() === '' && !filtered
         ? 'empty'
         : undefined;
 
@@ -445,7 +452,12 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         rows={rows}
         total={total}
         page={page}
-        pageSize={USER_DIRECTORY_PAGE_SIZE}
+        pageSize={pageSize}
+        onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+        roleFilter={roleFilter}
+        onRoleFilterChange={(next) => { setRoleFilter(next); setPage(1); }}
+        statusFilter={statusFilter}
+        onStatusFilterChange={(next) => { setStatusFilter(next); setPage(1); }}
         search={search}
         onSearchChange={onSearchChange}
         onPageChange={setPage}

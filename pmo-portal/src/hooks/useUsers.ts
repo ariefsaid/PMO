@@ -17,11 +17,11 @@ export function useUsers(opts?: { enabled?: boolean }) {
  * next one loads (no blank-table flash); the total comes from the server's exact count, never
  * from the page length.
  */
-export function useUsersPage(input: { page: number; pageSize: number; search?: string }) {
+export function useUsersPage(input: { page: number; pageSize: number; search?: string; roles?: UserRole[]; status?: 'active' | 'disabled' }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<UserDirectoryPage>({
-    queryKey: ['users', orgId, 'page', input.page, input.pageSize, input.search ?? ''],
+    queryKey: ['users', orgId, 'page', input.page, input.pageSize, input.search ?? '', ...(input.roles?.length || input.status ? [(input.roles ?? []).join(','), input.status ?? ''] : [])],
     queryFn: () => repositories.profile.listUsersPage(input),
     enabled: Boolean(orgId),
     placeholderData: keepPreviousData,

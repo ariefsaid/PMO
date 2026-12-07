@@ -1,17 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ListState, DataTable, type Column, type RowMenuItem } from '@/src/components/ui';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, FunnelIcon, FunnelXIcon, Settings2Icon } from 'lucide-react';
 import { Badge } from '@/src/components/reui/badge';
 import { Card } from '@/src/components/shadcn/card';
 import { Button } from '@/src/components/shadcn/button';
 import { ButtonGroup, ButtonGroupText } from '@/src/components/shadcn/button-group';
 import { Input } from '@/src/components/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
+  DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/src/components/shadcn/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/src/components/shadcn/avatar';
 import { useTranslation } from 'react-i18next';
 import { formatNumberWhole } from '@/src/lib/format';
 import { scrollBehavior } from '@/src/lib/motion';
-import type { UserDirectoryRow } from '@/src/lib/db/adminUsers';
+import type { UserDirectoryRow, UserRole } from '@/src/lib/db/adminUsers';
 import { initialsOf } from './avatar';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -67,11 +72,20 @@ export interface UserDirectoryProps {
   onEditRole: (u: UserDirectoryRow) => void;
   onChangeManager: (u: UserDirectoryRow) => void;
   onSetStatus: (u: UserDirectoryRow, status: 'active' | 'disabled') => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  /** Access levels to keep; empty keeps all. The server applies it, so the count stays exact. */
+  roleFilter?: UserRole[];
+  onRoleFilterChange?: (roles: UserRole[]) => void;
+  statusFilter?: 'active' | 'disabled';
+  onStatusFilterChange?: (status: 'active' | 'disabled' | undefined) => void;
   /** The card's title band: the screen name, a line under the count, and the header action. */
   title?: string;
   note?: string;
   actions?: React.ReactNode;
 }
+
+const NO_ROLES: UserRole[] = [];
+const noop = () => {};
 
 /** One colour per access level, so a column of roles reads at a glance. */
 const ROLE_BADGE: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
@@ -102,6 +116,11 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   onEditRole,
   onChangeManager,
   onSetStatus,
+  onPageSizeChange,
+  roleFilter = NO_ROLES,
+  onRoleFilterChange = noop,
+  statusFilter,
+  onStatusFilterChange = noop,
   title,
   note,
   actions,
@@ -171,7 +190,9 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return () => clearTimeout(timer);
   }, [focus?.state, focus?.userId, rows]);
 
-  const columns: Column<UserDirectoryRow>[] = [
+  const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(new Set());
+  const filterCount = roleFilter.length + (statusFilter ? 1 : 0);
+  const allColumns: Column<UserDirectoryRow>[] = [
     {
       key: 'user',
       header: t('admin.users.columns.user', 'User'),
@@ -218,7 +239,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       ),
     },
     // Everyone active is the normal case: the column appears only once someone is disabled.
-    ...(rows.some((u) => u.status === 'disabled') ? [{
+    ...(statusFilter !== undefined || rows.some((u) => u.status === 'disabled') ? [{
       key: 'status',
       header: t('admin.users.columns.status', 'Status'),
       cell: (u: UserDirectoryRow) => (
@@ -253,6 +274,8 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       },
     },
   ];
+
+  const columns = allColumns.filter((c) => !hiddenColumns.has(c.key));
 
   const rowMenu = (u: UserDirectoryRow): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -299,7 +322,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       </div>
       <div className="min-w-0 overflow-hidden rounded-xl border-t bg-card">
         {state !== 'loading' && (
-          <div className="border-b px-3 py-2.5">
+          <div data-testid="admin-users-toolbar" className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
             <ButtonGroup className="max-sm:w-full">
               <ButtonGroupText className="bg-background">{t('admin.users.columns.user', 'User')}</ButtonGroupText>
               <ButtonGroupText className="bg-background font-normal text-muted-foreground">{t('administration:admin.users.search.contains', 'contains')}</ButtonGroupText>
@@ -312,6 +335,62 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
                 className="w-64 max-sm:w-auto"
               />
             </ButtonGroup>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="outline" />}>
+                <FunnelIcon aria-hidden />{t('administration:admin.users.filters.button', 'Filters')}
+                {filterCount > 0 && <Badge variant="secondary" radius="full" className="tabular-nums">{filterCount}</Badge>}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-auto min-w-52">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t('admin.users.columns.role', 'Access level')}</DropdownMenuLabel>
+                  {roleNames.options.map((o) => (
+                    <DropdownMenuCheckboxItem
+                      key={o.value}
+                      checked={roleFilter.includes(o.value)}
+                      onCheckedChange={(on) => onRoleFilterChange(on ? [...roleFilter, o.value] : roleFilter.filter((r) => r !== o.value))}
+                    >
+                      {o.label}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t('admin.users.columns.status', 'Status')}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={statusFilter ?? 'all'} onValueChange={(v) => onStatusFilterChange(v === 'all' ? undefined : (v as 'active' | 'disabled'))}>
+                    <DropdownMenuRadioItem value="all">{t('administration:admin.users.filters.anyStatus', 'Any status')}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="active">{t('admin.users.status.active', 'Active')}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="disabled">{t('admin.users.status.disabled', 'Disabled')}</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="ms-auto flex items-center gap-2">
+              {(filterCount > 0 || typed !== '') && (
+                <Button variant="outline" onClick={() => { setTyped(''); onRoleFilterChange([]); onStatusFilterChange(undefined); }}>
+                  <FunnelXIcon aria-hidden />{t('administration:admin.users.filters.clear', 'Clear')}
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="outline" />}>
+                  <Settings2Icon aria-hidden />{t('administration:admin.users.viewSettings', 'View settings')}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto min-w-48">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t('administration:admin.users.columnsLabel', 'Columns')}</DropdownMenuLabel>
+                    {allColumns.map((c) => (
+                      <DropdownMenuCheckboxItem
+                        key={c.key}
+                        disabled={c.key === 'user'}
+                        checked={!hiddenColumns.has(c.key)}
+                        onCheckedChange={() => setHiddenColumns((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; })}
+                      >
+                        {c.header}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         )}
 
@@ -373,8 +452,14 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
             </div>
             {total > 0 && (
               <nav aria-label={t('administration:admin.users.pager.label', 'Pages')} className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true">{range}</span>
-                <span className="flex gap-1.5">
+                {onPageSizeChange ? <label className="flex items-center gap-2">
+                  {t('administration:admin.users.pager.rowsPerPage', 'Rows per page')}
+                  <NativeSelect size="sm" value={String(pageSize)} onChange={(e) => onPageSizeChange(Number(e.target.value))}>
+                    {[10, 25, 50].map((n) => <NativeSelectOption key={n} value={String(n)}>{n}</NativeSelectOption>)}
+                  </NativeSelect>
+                </label> : <span />}
+                <span className="flex items-center gap-1.5">
+                  <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true" className="me-1.5">{range}</span>
                   <Button variant="outline" size="icon-sm" disabled={page <= 1 || busy} onClick={() => onPageChange(page - 1)} aria-label={t('administration:admin.users.pager.prev', 'Previous page')}><ChevronLeftIcon aria-hidden /></Button>
                   <Button variant="outline" size="icon-sm" disabled={page * pageSize >= total || busy} onClick={() => onPageChange(page + 1)} aria-label={t('administration:admin.users.pager.next', 'Next page')}><ChevronRightIcon aria-hidden /></Button>
                 </span>
