@@ -3,7 +3,7 @@
  * A component takes its colour from a semantic token (bg-primary, text-muted-foreground,
  * hsl(var(--chart-1))), never from a value of its own. This check counts, per file, the three ways
  * a value gets in: a hex literal, a raw palette class (bg-red-500), and an arbitrary colour value
- * (bg-[#fff], text-[rgb(...)]). A file may not go above its count in the baseline, and a new file
+ * (bg-[#fff], text-[rgb(...)]). It also counts a one-off type size, radius or shadow (text-[13px]). A file may not go above its count in the baseline, and a new file
  * starts at zero. Lower a count by fixing the file, then run with --write.
  *
  *   node scripts/check-colour-tokens.mjs            check against scripts/colour-tokens-baseline.json
@@ -19,7 +19,8 @@ const PATTERNS = [
   // a hex literal in a string. Three digits count only with a letter in them, so an issue number (#903) is not a colour.
   /(?<=['"`(:\s])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|(?=[0-9]{0,2}[a-fA-F])[0-9a-fA-F]{3})\b(?!;)/g,
   new RegExp(`\\b(?:bg|text|border|ring|fill|stroke|from|to|via|outline|decoration|shadow)-(?:${HUES})-\\d{2,3}\\b`, 'g'),
-  /\[(?:#[0-9a-fA-F]{3,8}|rgba?\(|hsla?\((?!var\())/g, // an arbitrary value that is not a token
+  /\[(?:#[0-9a-fA-F]{3,8}|rgba?\(|hsla?\((?!var\())/g, // an arbitrary value that is not a token  // a type size, radius or shadow written as a one-off value: text-[13px], rounded-[10px], shadow-[0_1px_2px...]
+  /\b(?:text|rounded(?:-[a-z]+)?|leading|tracking)-\[\d[\d.]*(?:px|rem|em)\]|\bshadow-\[/g,
 ];
 /** How many hard-coded colours a source text holds. */
 export const count = (text) => PATTERNS.reduce((n, p) => n + (text.match(p)?.length ?? 0), 0);
@@ -29,6 +30,7 @@ if (process.argv.includes('--self-test')) {
   eq(count('<div className="bg-primary text-muted-foreground border-border" />'), 0, 'semantic classes');
   eq(count('fill="hsl(var(--chart-1))" className="bg-[hsl(var(--primary))]"'), 0, 'token values');
   eq(count('const c = "#1a2b3c"; const d = "#fff"; <p className="text-red-500 bg-[#0f0]" />'), 4, 'hex, palette class, arbitrary value');
+  eq(count('<p className="text-[13px] rounded-[10px] text-sm rounded-md w-[320px]" />'), 2, 'one-off type size and radius; a width is layout, not a token');
   eq(count('see issue #3430, #903 and &#8203; and id="#top"'), 0, 'an issue number and an entity are not colours');
   console.log('colour-tokens self-test: ok');
   process.exit(0);

@@ -52,6 +52,8 @@ and action still there.
    *Done when* each of those has been looked at, and any not looked at is named.
 7. **Polish and measure.** Read [references/craft.md](references/craft.md), then run
    [references/checks.md](references/checks.md).
+   Then run the `impeccable` skill's audit on the finished screen and save its five scores and the
+   findings you leave open as `audit.md` beside the pictures. The gallery refuses a screen without it.
    *Done when* each check is clean or its finding is explained.
 8. **Owner judges.** Save `after.png` (and `after-390.png`) beside the reference and run
    `node scripts/screen-gallery.mjs <screen>`; it refuses a screen with no reference, before, after

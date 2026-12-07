@@ -22,7 +22,7 @@ const TAIL = `
 - A ticket that needs a migration, a permission change or a money rule stops there: report what you found.
 
 ## Hand back
-- Your last commit message for each ticket carries one line: \`Proof: <a command that exits 0 only when this work holds>\`. Run it yourself first. \`scripts/accept-work.sh\` runs it again before your branch joins the batch, and refuses a branch without one.
+- Your last commit message for each ticket carries one line: \`Proof: <a command that exits 0 only when this work holds>\`. A proof that needs a browser runs on the test box: \`scripts/test-box.sh box/<topic> e2e <spec>\`, never on this machine. Run it yourself first. \`scripts/accept-work.sh\` runs it again before your branch joins the batch, and refuses a branch without one.
 - Report one table: ticket, cause, what changed, the Proof command, and any action you propose on the tracker.
 `;
 
