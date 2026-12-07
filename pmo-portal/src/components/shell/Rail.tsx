@@ -30,6 +30,7 @@ import { useUserViews } from '@/src/hooks/useUserViews';
 import { MODULES, railParentForPath } from './routeMatch';
 import { functionItemRank, groupOrderForRole, type NavigationGroup } from './navigationOrder';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
+import { NAV_REGISTRY, audienceRoles } from './navRegistry';
 import type { Action, Entity } from '@/src/auth/policy';
 
 // Map profiles.role string → UserRole enum explicitly (preserved from Sidebar.tsx).
@@ -67,95 +68,27 @@ export interface NavItem {
   realRoleOnly?: boolean;
 }
 
-// This is the one ordered navigation registry. Role, feature and real-role gates only remove
-// entries from this sequence; the order never changes for the current role. The `ALL_ITEMS` name
-// is load-bearing: scripts/check-module-completeness.mjs parses this block by it.
-/** Roles that always have the Approvals entry; any other role has it when it can decide something (`useApprovalsEntryOffered`). */
-const APPROVALS_ROLES: UserRole[] = [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin];
-
-// eslint-disable-next-line react-refresh/only-export-components -- registry constant co-located with its rail; HMR-only lint concern
-export const ALL_ITEMS: NavItem[] = [
-  { to: '/approvals', text: 'Approvals', icon: 'approvals', roles: APPROVALS_ROLES },
-  { to: '/', text: 'Dashboard', icon: 'dashboard', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  { to: '/sales', text: 'Sales Pipeline', icon: 'funnel', group: 'Sales', feature: 'sales_pipeline', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  { to: '/companies', text: 'Companies', icon: 'companies', group: 'Sales', feature: 'crm', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  { to: '/contacts', text: 'Contacts', icon: 'contacts', group: 'Sales', feature: 'crm', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  { to: '/projects', text: 'Projects', icon: 'projects', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // The work orders the reader may see, across projects (a front door; the project's contract card stays the other path).
-  { to: '/work-orders', text: 'Work orders', icon: 'doc', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  { to: '/procurement', text: 'Procurement', icon: 'procurement', group: 'Delivery', feature: 'procurement', roles: [UserRole.Engineer, UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  { to: '/stock', text: 'Stock', icon: 'inbox', group: 'Delivery', feature: 'stock', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #1519: every member logs equipment usage; the Assets and approvals views gate by role inside the page.
-  { to: '/equipment', text: 'Equipment', icon: 'equipment', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // The asset register (machines, vehicles, tools). Reads are RLS-scoped, so every role gets the doorway.
-  { to: '/equipment/assets', text: 'Equipment assets', icon: 'folder', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // Safety: the monthly summary, only where the organisation switched the safety module on (`safetyEnabled`).
-  { to: '/safety', text: 'Safety summary', icon: 'circle-check', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #1522: every member reads site reports; entry and validation gate by role inside the pages.
-  { to: '/site-reports', text: 'Site reports', icon: 'reports', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #2528: crews, roster and attendance — every member reads; writes gate by role (and field controller) inside the page.
-  // #3275: the HR group. People is the register itself, formerly buried in Administration (#2542).
-  { to: '/people', text: 'People', icon: 'user', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  { to: '/crews', text: 'Crews', icon: 'grid', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #2708: leave and sick requests — only where the organisation switched them on (`leaveEnabled`).
-  { to: '/leave', text: 'Leave', icon: 'clock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #2707/#3275: the cleared-for-site checklist, shown only where the organisation switched clearance on
-  // (the org switch is applied in `visibleNavItems`, like Leave and Safety).
-  { to: '/clearance', text: 'Clearance', icon: 'lock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #2527: documents for people and equipment expiring in the next 30 days (and what already has).
-  { to: '/expiring-documents', text: 'Expiring documents', icon: 'bell', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // Without CRM, PM and Finance keep their supplier doorway in the Delivery group.
-  { to: '/companies?type=Vendor', text: 'Suppliers', icon: 'companies', group: 'Delivery', unlessFeature: 'crm', roles: [UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  // Incidents is visible to EVERY role — any member may file an incident (rbac-visibility.md §A/§G).
-  // Gated behind the `incidents` feature flag (UI-hide-first); currently hidden (features.ts).
-  { to: '/incidents', text: 'Incidents', icon: 'alert', group: 'Delivery', feature: 'incidents', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #526: Meetings — EVERY role may minute a meeting (OD-MTG-1, Engineer included); reads are RLS-scoped.
-  { to: '/meetings', text: 'Meetings', icon: 'meetings', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #1982: Calendar — what is due across projects. Reads are RLS-scoped, so every role gets it.
-  { to: '/calendar', text: 'Calendar', icon: 'cal', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // Finance section — gated by the relevant org entitlements. OD-NAR-2 (owner,
-  // 2026-10-07, #784; supersedes DD-NAR-14 for navigation): with NO explicit org_features row the
-  // entitlement follows revenue ownership — ON when no ERP owns revenue (PMO-native invoicing is
-  // the default), OFF once an ERP owns it; an explicit row still wins, so an Operator can turn it
-  // off. Resolution lives in useOrgFeatures (one place). Shown to Finance, Executive and Admin.
-  { to: '/finance', text: 'Finance', icon: 'dollar', group: 'Finance', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  // The claims board: every open claim by step and age (needs the revenue module).
-  { to: '/finance/billing-board', text: 'Billing board', icon: 'cols', group: 'Finance', feature: 'revenue', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  // 2875: the Project Control Manager and Lead Engineer (Project Manager / Engineer accounts) open the billing plan; `can()` below admits only a holder.
-  { to: '/finance/billing-plan', text: 'Billing plan', icon: 'cols', group: 'Finance', feature: 'revenue', roles: [UserRole.ProjectManager, UserRole.Engineer] },
-  { to: '/finance/receivables', text: 'Receivables', icon: 'invoices', group: 'Finance', feature: 'revenue', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  { to: '/finance/payables', text: 'Payables', icon: 'payments', group: 'Finance', feature: 'procurement', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  { to: '/finance/reports', text: 'Reports', icon: 'chart-column', group: 'Finance', feature: 'management_pack', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  { to: '/finance/statements', text: 'Statements', icon: 'statements', group: 'Finance', feature: 'financial_statements', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  // #895 manual journals: the Finance desk, role-gated (policy journal.view = Admin·Executive·Finance), no entitlement.
-  { to: '/journals', text: 'Journals', icon: 'table', group: 'Finance', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
-  { to: '/timesheets', text: 'Timesheets', icon: 'clock', group: 'My work', feature: 'timesheets', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Engineer, UserRole.Admin] },
-  // #775: every member files their own claims; RLS scopes reads to own ∪ approval rank.
-  { to: '/expenses', text: 'Expenses', icon: 'expenses', group: 'My work', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #1515: floats are visible to approval rank (policy imprestFloat.view = master-data roles); Engineers see none.
-  { to: '/imprest', text: 'Site cash', icon: 'site-cash', group: 'My work', feature: 'imprest', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  // #2524: every member raises a request (policy materialRequest.create = ALL); RLS scopes reads.
-  { to: '/material-requests', text: 'Material requests', icon: 'file', group: 'My work', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  { to: '/my-tasks', text: 'My Tasks', icon: 'clipboard-check', group: 'My work', roles: [UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  { to: '/views', text: 'My Views', icon: 'views', group: undefined, feature: 'user_views', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-];
+/**
+ * The rail's destinations, derived from the one navigation registry (#2986): every entry except the
+ * Administration foot, in registry order. Role, feature and real-role gates only remove entries.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- registry view co-located with its rail; HMR-only lint concern
+export const ALL_ITEMS: NavItem[] = NAV_REGISTRY.filter(({ placement }) => placement !== 'foot').map((entry) => ({
+  to: entry.path,
+  text: entry.label,
+  icon: entry.icon,
+  roles: [...audienceRoles(entry.audience)],
+  ...(entry.placement !== 'top' && entry.placement !== 'foot' ? { group: entry.placement } : {}),
+  ...(entry.feature ? { feature: entry.feature } : {}),
+  ...(entry.unlessFeature ? { unlessFeature: entry.unlessFeature } : {}),
+  ...(entry.realRoleOnly ? { realRoleOnly: true } : {}),
+}));
 
 /**
  * Walk G9: a menu entry whose page refuses by policy is offered only when `can()` admits the reader to that page, so the
- * menu never shows a door the role is then refused at. The page's own gate, named once here.
+ * menu never shows a door the role is then refused at. The page's own gate, named once in the registry.
  */
-const NAV_PERMISSION: Partial<Record<string, [Action, Entity]>> = {
-  '/finance': ['view', 'finance'],
-  '/finance/billing-board': ['view', 'billingWork'],
-  '/finance/billing-plan': ['view', 'billingPlan'],
-  '/finance/receivables': ['view', 'finance'],
-  '/finance/payables': ['view', 'finance'],
-  '/finance/reports': ['view', 'finance'],
-  '/finance/statements': ['view', 'financialStatements'],
-  '/journals': ['view', 'journal'],
-  '/imprest': ['view', 'imprestFloat'],
-  '/clearance': ['view', 'personClearance'],
-};
+const NAV_PERMISSION = new Map(NAV_REGISTRY.flatMap(({ path, permission }) => (permission ? [[path, permission] as const] : [])));
 
 const NAV_GROUPS: NavigationGroup[] = [...new Set(ALL_ITEMS.flatMap(({ group }) => group ? [group] : []))];
 const NAV_GROUPS_STORAGE_KEY = 'shell.navigation.collapsedGroups';
@@ -257,7 +190,7 @@ export function visibleNavItems({ role, realRole, featureEnabled, canViewStateme
       : (i.roles.includes(role) || (i.to === '/approvals' && hasEligibleTimesheets)
          || (i.to === '/procurement' && mayOrderPurchases === true && role === realRole))) && (!i.feature || featureEnabled(i.feature)) && (!i.unlessFeature || !featureEnabled(i.unlessFeature)) && (i.to !== '/finance/statements' || canViewStatements),
   ).filter((i) => i.to !== '/views' || userViewsEnabled).filter((i) => i.to !== '/leave' || leaveEnabled === true).filter((i) => i.to !== '/clearance' || clearanceEnabled === true).filter((i) => i.to !== '/safety' || safetyEnabled === true)
-    .filter((i) => { const gate = NAV_PERMISSION[i.to]; return !may || !gate || may(gate[0], gate[1]); })
+    .filter((i) => { const gate = NAV_PERMISSION.get(i.to); return !may || !gate || may(gate[0], gate[1]); })
     .map((item) => item.to === '/imprest' && (role === UserRole.Finance || role === UserRole.Executive) ? { ...item, group: 'Finance' as const } : item);
 }
 
@@ -298,7 +231,7 @@ export const Rail: React.FC<RailProps> = React.memo(function Rail(props) {
   const auth = useContext(AuthContext);
   const { effectiveRole } = useEffectiveRole();
   // Any login whose role is not on the Approvals list may still decide something (a chain step, a delegation, a team); ask once.
-  return auth && !APPROVALS_ROLES.includes(effectiveRole as UserRole) ? <RailWithDecisionStanding {...props} /> : <RailContent {...props} />;
+  return auth && !ALL_ITEMS.some((item) => item.to === '/approvals' && item.roles.includes(effectiveRole as UserRole)) ? <RailWithDecisionStanding {...props} /> : <RailContent {...props} />;
 });
 
 const RailWithDecisionStanding: React.FC<RailProps> = (props) => {
