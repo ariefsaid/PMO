@@ -38,6 +38,27 @@ vi.mock('@/src/lib/analytics', async importOriginal => ({
   trackAgentPanelOpened: vi.fn<Analytics['trackAgentPanelOpened']>(),
 } satisfies Analytics));
 
+describe('AgentRuntimeProvider openRun (#3078)', () => {
+  it('openRun opens the panel and holds the run id until the panel clears it', () => {
+    let ctx: ReturnType<typeof useAgentRuntimeContext> | null = null;
+    const Probe = () => {
+      ctx = useAgentRuntimeContext();
+      return null;
+    };
+    render(
+      <AgentRuntimeProvider>
+        <Probe />
+      </AgentRuntimeProvider>,
+    );
+    act(() => ctx!.openRun!('run-7'));
+    expect(ctx!.open).toBe(true);
+    expect(ctx!.pendingRunId).toBe('run-7');
+    act(() => ctx!.clearPendingRun!());
+    expect(ctx!.pendingRunId).toBeNull();
+    expect(ctx!.open).toBe(true);
+  });
+});
+
 describe('AgentRuntimeProvider prefill', () => {
   it('AC-AT2-008 openPanel(prefill) seeds composer; openPanel() unchanged', () => {
     let ctx: ReturnType<typeof useAgentRuntimeContext> | null = null;

@@ -17,10 +17,9 @@ vi.mock('react-router', async (importOriginal) => {
   return { ...real, useNavigate: () => mockNavigate };
 });
 
-const openPanel = vi.fn();
-const openThread = vi.fn();
-vi.mock('@/src/hooks/useAssistantPanel', () => ({
-  useAssistantPanel: () => ({ openPanel, openThread }),
+const openRun = vi.fn();
+vi.mock('@/src/lib/agent/runtime/AgentRuntimeContext', () => ({
+  useAgentRuntimeContext: () => ({ openRun }),
 }));
 
 const auth = vi.hoisted(() => ({ callback: null as ((event: string) => void) | null }));
@@ -67,8 +66,7 @@ const renderBell = () => render(<MemoryRouter><NotificationBell /></MemoryRouter
 
 beforeEach(() => {
   mockNavigate.mockClear();
-  openPanel.mockClear();
-  openThread.mockClear();
+  openRun.mockClear();
   listUnreadCount.mockReset();
   listNotifications.mockReset();
   markNotificationRead.mockReset();
@@ -325,8 +323,7 @@ describe('NotificationBell', () => {
     await userEvent.click(item);
 
     await waitFor(() => expect(markNotificationRead).toHaveBeenCalledWith('n1'));
-    expect(openPanel).toHaveBeenCalled();
-    expect(openThread).toHaveBeenCalledWith('run-9');
+    expect(openRun).toHaveBeenCalledWith('run-9');
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -341,7 +338,7 @@ describe('NotificationBell', () => {
 
     await waitFor(() => expect(markNotificationRead).toHaveBeenCalledWith('n1'));
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(openThread).not.toHaveBeenCalled();
+    expect(openRun).not.toHaveBeenCalled();
   });
 
   it('severity is conveyed by a quiet dot + label, never a loud filled slab (monochrome-calm)', async () => {
