@@ -37,11 +37,11 @@ try {
     await page.getByLabel(/password/i).fill(password);
     await page.keyboard.press('Enter');
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30000 });
-    await page.evaluate(() => localStorage.setItem('theme', 'light'));
+    await page.evaluate("localStorage.setItem('theme', 'light')");
   }
   await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
   await page.waitForTimeout(2000);
-  if (local) await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  if (local) await page.evaluate("document.documentElement.classList.remove('dark')");
   mkdirSync(dirname(resolve(out)), { recursive: true });
   await page.screenshot({ path: out });
   console.log(`${out}  ${width}x${height}  ${page.url()}`);
