@@ -52,6 +52,8 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   for its type in the main checkout's `docs/private/references/` (`reui/index.md` maps screen
   types to pictures). `scripts/screen-shot.mjs` saves a reference and captures the app at one size.
   Build beside the picture and show the owner both.
+- **Redesigned screens to copy:** Users (`pages/admin-users/UserDirectory.tsx`) and project Tasks
+  (`pages/project-detail/tabs/TasksGrid.tsx`): one card, title band, one toolbar row, grid, footer.
 - **Dropping something from a screen needs the owner's words naming it.** Keeping or moving needs
   no stop: build it, and the owner judges the rendered screen.
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
@@ -63,6 +65,9 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   being run, so searching for or writing about that command is fine.
 - `npm run e2e` runs every browser lane; bare `npx playwright test` silently skips the serial lane.
 - Import from `react-router` (v8 removed `react-router-dom`).
+- Typecheck with `npm run typecheck`; a bare `tsc` runs out of memory.
+- A new screen string goes in the feature's own locale file, English and Indonesian; `check:i18n`
+  refuses a new key in `common.json`.
 - Regenerate `package-lock.json` with `scripts/relock.sh`; `npm install` on a Mac drops Linux-only
   entries and breaks CI.
 - The local Supabase stack is shared by every worktree: wrap database commands in
@@ -84,7 +89,7 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 | Money: budgets, invoices, payments, procurement, timesheet push | `docs/money-path-primer.md` |
 | Supabase environments, secrets, deploys | `docs/environments.md` |
 | A browser test | `docs/e2e-parallel-conventions.md` |
-| A screen | `docs/ux/screen-rules.md`; recomposing one, the `restructure` skill |
+| A screen | `docs/ux/screen-rules.md`; redesigning one, `.claude/skill-overrides/restructure/SKILL.md` (the tracked text; an installed copy can be older) |
 | A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |

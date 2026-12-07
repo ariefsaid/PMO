@@ -63,6 +63,13 @@ and action still there.
 - Reference images, product names and comparisons stay in `docs/private/`; the repository is public.
 
 ## Gotchas
+- Run the screen's own tests before you change its frame: they name the headings, buttons and test
+  ids the screen must keep.
+- A screen built on `ListPage` gets phone layout, export and import, and tab and search wiring from
+  it. Until a library-built list template exists, copy the Users screen's card and keep those
+  behaviours working; say in your report which hand-built parts remain.
+- With few columns, give them fixed widths from the left. Two columns stretched over a full-width
+  card leave an empty middle.
 - The app scrolls in an inner pane: capture the first viewport and the whole pane.
 - A shared screen can fail for one role only; render the restricted role.
 - Log any seed rows you create for screenshots and delete exactly those; the local database is shared.
