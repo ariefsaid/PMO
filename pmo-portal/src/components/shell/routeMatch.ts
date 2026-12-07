@@ -9,7 +9,7 @@ import type { ListReturnNavigation } from '@/src/lib/listReturnContext';
 import { UserRole } from '../../../types';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { OrgFeatureKey } from '@/src/lib/features';
-import { compareNavigationOrder } from './navigationOrder';
+import { NAV_REGISTRY } from './navRegistry';
 
 export interface ModuleDef {
   module: string;
@@ -20,13 +20,13 @@ export interface ModuleDef {
   /** Detail route pattern (record drill) + the param name carrying the id. */
   detail?: { pattern: string; param: string };
   /**
-   * Roles that may navigate to this module (mirrors Rail.tsx ALL_ITEMS.roles).
+   * Roles that may navigate to this module (the registry audience).
    * Undefined = visible to all authenticated users (e.g. Dashboard).
    * AC-W3-N3: used by `modulesForRole` to filter the ⌘K Navigate group so it
    * matches the rail — a denied role never sees a Navigate item for a hidden module.
    */
   roles?: UserRole[];
-  /** The page's own `can()` gate (the rail's NAV_PERMISSION entry); the palette offers the module only when it admits the reader. */
+  /** The page's own `can()` gate, set only where the registry asks the palette to check it; the palette then offers the module only when it admits the reader. */
   permission?: [Action, Entity];
   /** Canonical shell copy key shared by rail, palette, and breadcrumbs. */
   labelKey?: string;
@@ -36,260 +36,22 @@ export interface ModuleDef {
   unlessFeature?: OrgFeatureKey;
 }
 
-/** The module IA — the index + detail routes the rail and ⌘K palette read. */
-export const MODULES: ModuleDef[] = [
-  // Dashboard: every authenticated role (no roles restriction = all).
-  { module: 'dashboard', icon: 'dashboard', label: 'Dashboard', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.dashboard', path: '/' },
-  {
-    module: 'sales',
-    icon: 'funnel',
-    label: 'Sales Pipeline', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.sales',
-    path: '/sales',
-    detail: { pattern: '/sales/:opportunityId', param: 'opportunityId' },
-    // Mirror Rail: Exec·PM·Finance·Admin (Engineer has no Sales nav — rbac-visibility §C).
-    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin],
-    feature: 'sales_pipeline',
-  },
-  {
-    module: 'procurement',
-    icon: 'procurement',
-    label: 'Procurement', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.procurement',
-    path: '/procurement',
-    detail: { pattern: '/procurement/:procurementId', param: 'procurementId' },
-    // Mirror Rail, including requesters opening their own purchases.
-    roles: [UserRole.Engineer, UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin],
-    feature: 'procurement',
-  },
-  {
-    module: 'projects',
-    icon: 'projects',
-    label: 'Projects', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.projects',
-    path: '/projects',
-    detail: { pattern: '/projects/:projectId', param: 'projectId' },
-    // Projects: all roles (every role has the Projects nav item — rbac-visibility §B).
-  },
-  {
-    module: 'stock',
-    icon: 'inbox',
-    label: 'Stock', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.stock',
-    path: '/stock',
-    detail: { pattern: '/stock/documents/:documentId', param: 'documentId' },
-    // Mirror Rail: every role (quantities are visible to all active members; the Engineer is the interim storekeeper).
-    feature: 'stock',
-  },
-  {
-    module: 'timesheets',
-    icon: 'clock',
-    label: 'Timesheets', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.timesheets',
-    path: '/timesheets',
-    // Mirror Rail: Exec·PM·Engineer·Admin (Finance excluded from Workforce surface).
-    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Engineer, UserRole.Admin],
-    feature: 'timesheets',
-  },
-  // B-7 (AC-W2-IA-002): Companies + Incidents are full CRUD pages — promoted to MODULES so the
-  // breadcrumb resolves via the module path and ⌘K Navigate includes them.
-  {
-    module: 'companies',
-    icon: 'companies',
-    label: 'Companies', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.companies',
-    path: '/companies',
-    // CW-4b: /companies/:id is a routable detail page (retires the drawer-as-record) — the detail
-    // pattern makes the breadcrumb drill [Companies > <record>] and lets ⌘K open one.
-    detail: { pattern: '/companies/:companyId', param: 'companyId' },
-    // Mirror Rail: Exec·PM·Finance·Admin (Engineer has no Companies nav — rbac-visibility §D).
-    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin],
-    feature: 'crm',
-  },
-  {
-    module: 'vendors',
-    icon: 'companies',
-    label: 'Suppliers', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.vendors',
-    path: '/companies?type=Vendor',
-    roles: [UserRole.ProjectManager, UserRole.Finance, UserRole.Admin],
-    // Mirror Rail: the Suppliers doorway shows only while CRM is OFF (its job is done by the
-    // Companies directory once CRM ships — parity guard, navigationRegistryParity.test).
-    unlessFeature: 'crm',
-  },
-  {
-    module: 'contacts',
-    icon: 'contacts',
-    label: 'Contacts', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.contacts',
-    path: '/contacts',
-    // CW-4b: /contacts/:id is a routable detail page (retires the drawer-as-record) — the detail
-    // pattern makes the breadcrumb drill [Contacts > <record>] and lets ⌘K open one.
-    detail: { pattern: '/contacts/:contactId', param: 'contactId' },
-    // Mirror Rail: Exec·PM·Finance·Admin (Engineer has no CRM nav — master-data, like Companies).
-    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin],
-    feature: 'crm',
-  },
-  {
-    module: 'incidents',
-    icon: 'alert',
-    label: 'Incidents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.incidents',
-    path: '/incidents',
-    // CW-4a: /incidents/:id is a routable detail page (fixes the Incidents dead-end) — the
-    // detail pattern makes the breadcrumb drill [Incidents > <record>] and lets ⌘K open one.
-    detail: { pattern: '/incidents/:incidentId', param: 'incidentId' },
-    // Incidents: visible to every role (any member may file — rbac-visibility §A/§G).
-    feature: 'incidents',
-  },
-  // #526: Meetings — visible to EVERY role (any member may minute a meeting, OD-MTG-1; reads are
-  // RLS-scoped to attendance ∪ author ∪ grant ∪ Admin, so the nav item is safe for all).
-  {
-    module: 'meetings',
-    icon: 'meetings',
-    label: 'Meetings', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.meetings',
-    path: '/meetings',
-    detail: { pattern: '/meetings/:meetingId', param: 'meetingId' },
-  },
-  // #775: Expenses — every role (own claims); RLS scopes reads.
-  { module: 'expenses', icon: 'expenses', label: 'Expenses', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.expenses', path: '/expenses', detail: { pattern: '/expenses/:claimId', param: 'claimId' } },
-  // #1515: Site cash — floats visible to approval rank (RLS); the rail hides it from Engineers,
-  // so the palette Navigate group must too (parity guard: mirror Rail's role gate).
-  { module: 'imprest', icon: 'site-cash', label: 'Site cash', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'imprest:nav.siteCash', path: '/imprest', detail: { pattern: '/imprest/:floatId', param: 'floatId' },
-    feature: 'imprest', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
-  // #2524: Material requests — every role raises one; RLS scopes reads.
-  { module: 'materialRequests', icon: 'file', label: 'Material requests', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'materialRequests:nav.materialRequests', path: '/material-requests', detail: { pattern: '/material-requests/:requestId', param: 'requestId' } },
-  // #1519: Equipment usage — every role logs; the Approvals view and amounts gate inside the pages.
-  { module: 'equipment', icon: 'equipment', label: 'Equipment', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'equipment:nav.equipment', path: '/equipment', detail: { pattern: '/equipment/assets/:assetId', param: 'assetId' } },
-  // Work orders across projects: a front door for every role (reads are RLS-scoped); the rail mirrors it.
-  { module: 'work-orders', icon: 'doc', label: 'Orders', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'terms.clientWorkOrder', path: '/work-orders', detail: { pattern: '/work-orders/:id', param: 'id' } },
-  // The asset register; the rail mirrors it.
-  { module: 'equipment-assets', icon: 'folder', label: 'Equipment assets', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'equipment:nav.assets', path: '/equipment/assets', detail: { pattern: '/equipment/assets/:assetId', param: 'assetId' } },
-  // Safety summary: every role reads; the rail shows it only where the organisation switched the module on.
-  { module: 'safety', icon: 'circle-check', label: 'Safety summary', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'safety:summary.title', path: '/safety' },
-  // #1522: daily site reports — every role reads; entry and validation gate inside the pages.
-  { module: 'site-reports', icon: 'reports', label: 'Site reports', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'siteReport:nav', path: '/site-reports', detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
-  // #2528: Crews — every role reads; the tick and the manage actions gate inside the page.
-  // #3275: the HR group. People is the register itself, formerly a section of Administration.
-  { module: 'people', icon: 'user', label: 'People', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'administration:people.navLabel', path: '/people' },
-  { module: 'crews', icon: 'grid', label: 'Crews', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'crews:nav.crews', path: '/crews' },
-  // #2708: Leave — every role reads its own; the decide actions gate on the database's answer.
-  { module: 'leave', icon: 'clock', label: 'Leave', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'crews:leave.title', path: '/leave' },
-  // #3275: clearance — the items and the people cleared for site; the org switch decides whether it is offered.
-  { module: 'clearance', icon: 'lock', label: 'Clearance', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'administration:clearance.navLabel', path: '/clearance',
-    // Mirror Rail: all roles; the policy's `personClearance.view` decides who sees the entry.
-    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
-  // #3275: expiring documents for people and equipment, out of Equipment and into HR.
-  { module: 'expiring-documents', icon: 'bell', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'equipment:nav.expiring', path: '/expiring-documents' },
-  // UXS-007: My Tasks is the assignee-scoped personal doorway for PMs, Finance, Engineers and Admins
-  // (Finance works assigned tasks like an Engineer, owner 2026-10-23).
-  // Project-level Tasks remain available for oversight; Executive navigation is unchanged.
-  {
-    module: 'my-tasks',
-    icon: 'clipboard-check',
-    label: 'My Tasks', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.myTasks',
-    path: '/my-tasks',
-    roles: [UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin],
-  },
-  // #1982: Calendar — every role (reads are RLS-scoped); mirrors the rail item.
-  {
-    module: 'calendar',
-    icon: 'cal',
-    label: 'Calendar', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.calendar',
-    path: '/calendar',
-  },
-  // Fix #7 (AC-FIX7-CMDK-*): Approvals — promoted from PLACEHOLDER_TITLES to MODULES
-  // so it appears in the ⌘K Navigate group for roles that can approve (mirrors Rail).
-  // Finance approves procurement; Exec·PM·Admin approve timesheets. Engineer stays OUT.
-  {
-    module: 'approvals',
-    icon: 'approvals',
-    label: 'Approvals', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.approvals',
-    path: '/approvals',
-    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    module: 'views',
-    icon: 'views',
-    label: 'My Views', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.rail.myViews',
-    path: '/views',
-    feature: 'user_views',
-  },
-  {
-    module: 'finance',
-    icon: 'dollar',
-    label: 'Finance', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'financeHub:hub.title',
-    path: '/finance',
-    roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    module: 'finance-billing-board', icon: 'cols', label: 'Billing board', // i18n-exempt: translated at render via labelKey
-    labelKey: 'finance:billingBoard.title', feature: 'revenue',
-    path: '/finance/billing-board', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    // 2875: the Project Control Manager and Lead Engineer open the billing plan; `permission` admits only a holder.
-    module: 'finance-billing-plan', icon: 'cols', label: 'Billing plan', // i18n-exempt: translated at render via labelKey
-    labelKey: 'finance:billingPlan.title', feature: 'revenue', permission: ['view', 'billingPlan'],
-    path: '/finance/billing-plan', roles: [UserRole.ProjectManager, UserRole.Engineer],
-  },
-  {
-    module: 'finance-receivables', icon: 'invoices', label: 'Receivables', // i18n-exempt: translated at render via labelKey
-    labelKey: 'financeHub:hub.receivables', feature: 'revenue',
-    path: '/finance/receivables', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    module: 'finance-payables', icon: 'payments', label: 'Payables', // i18n-exempt: translated at render via labelKey
-    labelKey: 'financeHub:hub.payables', feature: 'procurement',
-    path: '/finance/payables', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    module: 'finance-reports', icon: 'chart-column', label: 'Reports', // i18n-exempt: translated at render via labelKey
-    labelKey: 'financeHub:hub.reports', feature: 'management_pack',
-    path: '/finance/reports', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    module: 'finance-statements', icon: 'statements', label: 'Statements', // i18n-exempt: translated at render via labelKey
-    labelKey: 'financeHub:hub.statements', feature: 'financial_statements',
-    path: '/finance/statements', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  {
-    module: 'journals', icon: 'table', label: 'Journals', // i18n-exempt: translated at render via labelKey
-    labelKey: 'journals:nav.journals',
-    path: '/journals', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
-  },
-  // Administration: Exec·Admin (shown in Rail's foot section for those roles only).
-  {
-    module: 'administration',
-    icon: 'admin',
-    label: 'Administration', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'shell.nav.administration',
-    path: '/administration',
-    roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin, UserRole.ProjectManager],
-  },
-];
-
-MODULES.sort((left, right) => compareNavigationOrder(left.path, right.path));
+/**
+ * The module IA — the index + detail routes the ⌘K palette and the breadcrumb read, derived from the
+ * one navigation registry (#2986) in its order. An `everyone` audience reads as ungated (`roles` absent).
+ */
+export const MODULES: ModuleDef[] = NAV_REGISTRY.map((entry) => ({
+  module: entry.module,
+  icon: entry.icon,
+  label: entry.label,
+  labelKey: entry.labelKey,
+  path: entry.path,
+  ...(entry.detail ? { detail: entry.detail } : {}),
+  ...(entry.audience === 'everyone' ? {} : { roles: [...entry.audience] }),
+  ...(entry.feature ? { feature: entry.feature } : {}),
+  ...(entry.unlessFeature ? { unlessFeature: entry.unlessFeature } : {}),
+  ...(entry.permission && entry.paletteChecksPermission ? { permission: entry.permission } : {}),
+}));
 
 /**
  * Returns the subset of MODULES visible to the given role (AC-W3-N3 + AC-W3-N4).
@@ -329,8 +91,8 @@ export function modulesForRoleWithOperator(role: UserRole, isOperator: boolean):
 }
 
 /**
- * C5 — placeholder route titles. These routes are intentionally NOT registered
- * as modules (they have no rail entry / ⌘K target yet), so a URL-derived
+ * C5 — placeholder route titles. These routes are intentionally NOT in the navigation
+ * registry (a registry path resolves through its module; navRegistry.test fails a duplicate), so a URL-derived
  * breadcrumb has no module to resolve and would otherwise fall back to
  * "Dashboard". This map is the single source of their page title, kept in sync
  * with the placeholder `<Route>` titles in App.tsx.
@@ -345,13 +107,6 @@ export const PLACEHOLDER_TITLES: Record<string, string> = {
   // /approvals promoted to MODULES (fix #7) — breadcrumb now resolves via the module, not here.
   // B-10 (AC-W2-IA-005): /reports stays a route (deep-links resolve) but is not a rail item.
   '/reports': 'Reports',
-  '/administration': 'Administration',
-  // My Tasks page (B-1) has its own nav item but no detail route — register so the breadcrumb
-  // resolves "My Tasks" on direct deep-link (not "Dashboard").
-  '/my-tasks': 'My Tasks',
-  // /views index (OD-4, I4) now ships as MyViewsPage but is not a rail module, so its breadcrumb
-  // must resolve here — otherwise it falls through to the "Not found" label (owner report 2026-07-14).
-  '/views': 'My Views',
   // M365 connection-model (D2): the personal-connect surface. Not a rail MODULE (no detail route,
   // no ⌘K record drill) but it HAS a rail entry, so register the title here so the breadcrumb
   // resolves "My integrations" on direct deep-link rather than falling through to "Not found".
@@ -367,8 +122,6 @@ export const PLACEHOLDER_TITLES: Record<string, string> = {
   // #2061: the phone Home (my queue) is a composition of already-modular surfaces, not a module
   // of its own — register its title so the breadcrumb reads "Home", never "Not found".
   '/home': 'Home',
-  // #2596: the monthly safety summary is a routable page behind the organisation setting, not a rail module.
-  '/safety': 'Safety summary',
 };
 
 /**
@@ -708,16 +461,10 @@ export function breadcrumbForPath(
     // the Finance rail already uses.
     const PLACEHOLDER_I18N_KEY: Record<string, string> = {
       '/quantity-changes': 'quantityChanges:title',
-      '/administration': 'shell.nav.administration',
       '/integrations': 'shell.nav.integrations',
       '/sales-invoices': 'shell.nav.salesInvoices',
       '/incoming-payments': 'shell.nav.incomingPayments',
       '/revenue-by-project': 'shell.nav.revenueByProject',
-      '/my-tasks': 'shell.nav.myTasks',
-      // C4 (fan-out round 1): the two personal routes are REAL pages whose titles the shell already
-      // translates — the rail's "My Views" entry and the account menu's "Profile & preferences".
-      // Without the key an Indonesian session read the English constant above a translated page.
-      '/views': 'shell.rail.myViews',
       '/settings/profile': 'shell.nav.profileSettings',
     };
     const i18nKey = PLACEHOLDER_I18N_KEY[pathname];
