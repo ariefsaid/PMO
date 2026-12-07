@@ -715,7 +715,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         semantics: 'tabs',
         pending: toolbarPending,
         pendingTestId: mode === undefined ? 'status-filters-pending' : undefined,
-        horizontal: true,
+        // The queue's row holds five more controls; a one-line strip there shrinks the tabs to a cut letter.
+        horizontal: !queue,
       }}
       filterBuilder={filtersNode}
       filterBuilderPending={toolbarPending}

@@ -241,7 +241,7 @@ function Tile({ tile, shareLabel }: { tile: BudgetTile; shareLabel: string }) {
           <div className={cn('h-full rounded-full', tone.bar)} style={{ width: `${tile.share ?? 0}%` }} />
         </div>
         {/* Every bar says what it measures, so the four bars sit on one line across the row. */}
-        <div className="min-h-5 text-sm text-muted-foreground">{tile.shareLine ?? (tile.share !== null ? shareLabel : null)}</div>
+        <div className="min-h-5 text-sm text-muted-foreground">{tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null)}</div>
       </div>
     </div>
   );
@@ -661,8 +661,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
       </CardHeader>
       {/* 390: the work (view, version, categories) comes first and the figures close the card. */}
       <CardContent className="flex flex-col gap-3 py-4 max-sm:order-last max-sm:border-t max-sm:border-border">
-        <section aria-label={t('projectDetail.budget.figures', 'Budget figures')} data-testid="project-budget-figures" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {tiles.map((tile) => <Tile key={tile.key} tile={tile} shareLabel={t('projectDetail.budget.shareOfBudget', 'Share of budget')} />)}
+        <section aria-label={t('projectDetail.budget.figures', 'Budget figures')} data-testid="project-budget-figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {tiles.map((tile) => <Tile key={tile.key} tile={tile} shareLabel={t('projectDetail.budget.shareOfBudget', 'of budget')} />)}
         </section>
         {tilesNote && <p className="text-sm text-muted-foreground">{tilesNote}</p>}
       </CardContent>

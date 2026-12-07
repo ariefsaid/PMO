@@ -713,7 +713,7 @@
       "noMatchingCategories": "No category matches this filter.",
       "showLines": "Show budget lines",
       "hideLines": "Hide budget lines",
-      "shareOfBudget": "Share of budget",
+      "shareOfBudget": "of budget",
       "actualTable": "Budget vs actual by category",
       "noCategories": "No budget categories in this version",
       "noCategoriesSub": "Add budget lines to show the category breakdown.",
