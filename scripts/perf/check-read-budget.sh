@@ -13,6 +13,12 @@ export PERF_URL="${PERF_URL:-https://127.0.0.1:4277}"
 : "${E2E_TLS_KEY:?the certificate helper printed no key path}" "${E2E_TLS_CERT:?the certificate helper printed no cert path}"
 export E2E_TLS_KEY E2E_TLS_CERT
 export PERF_BUDGET_RELEASE=1
+# The stack is this checkout's own (a test-box slot k>1 has its own ports, #3345): take the API and
+# database URLs from `supabase status` instead of fixed ports, and build the app against them.
+eval "$(supabase status -o env)"
+: "${API_URL:?supabase status gave no API_URL}" "${DB_URL:?supabase status gave no DB_URL}"
+export PERF_API_URL="${PERF_API_URL:-$API_URL}" PERF_DB_URL="${PERF_DB_URL:-$DB_URL}"
+export VITE_SUPABASE_URL="$PERF_API_URL" VITE_SUPABASE_ANON_KEY="${ANON_KEY:?supabase status gave no ANON_KEY}"
 cleanup() {
   if [ -n "${preview_pid:-}" ]; then kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" 2>/dev/null || true; fi
   supabase db reset --local
@@ -20,7 +26,7 @@ cleanup() {
 trap cleanup EXIT
 if [ "${1:-}" != --baseline ]; then node scripts/perf/read-budget-ratchet.mjs; fi
 supabase db reset --local
-psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f scripts/perf/large-org-seed.sql -f scripts/perf/large-org-field-seed.sql
+psql "$PERF_DB_URL" -v ON_ERROR_STOP=1 -f scripts/perf/large-org-seed.sql -f scripts/perf/large-org-field-seed.sql
 (cd pmo-portal && npx vite build --mode perf --outDir /tmp/pmo-read-budget-dist)
 (cd pmo-portal && exec node node_modules/vite/bin/vite.js preview --outDir /tmp/pmo-read-budget-dist --host 127.0.0.1 --port "${PERF_URL##*:}" --strictPort) &
 preview_pid=$!
