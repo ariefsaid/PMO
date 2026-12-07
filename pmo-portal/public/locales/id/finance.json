@@ -137,6 +137,7 @@
     "stepNeedsYou": "Perlu Anda",
     "stepWaiting": "Menunggu",
     "stepClosed": "Selesai",
+    "lateShort": "Telat {{n}} hr",
     "client": "Klien",
     "invoiceColumn": "Invoice",
     "delivery": "Pengiriman",

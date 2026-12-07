@@ -811,7 +811,7 @@
   "page-spacing": 39
  },
  "pmo-portal/pages/finance/receivables/InvoiceQueueGrid.tsx": {
-  "page-spacing": 3
+  "page-spacing": 4
  },
  "pmo-portal/pages/finance/receivables/ReceivablesLayout.tsx": {
   "page-spacing": 5

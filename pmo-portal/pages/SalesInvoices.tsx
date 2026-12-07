@@ -25,6 +25,7 @@ import {
   useUrlFilters,
   TaxBasisLabel,
   MenuButton,
+  StatusPill,
 } from '@/src/components/ui';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
@@ -56,11 +57,13 @@ import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooRevenueCommandsForInvoices } from '@/src/hooks/useOdooRevenue';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
+import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
+import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 
 import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { FLUSH_TOOLBAR, GRID_BLEED } from '@/pages/finance/receivables/ReceivablesLayout';
-import { InvoiceQueueGrid, QueueClientCell, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
+import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
 type InvoiceGroupMode = 'none' | 'client' | 'project' | 'step';
 
@@ -622,6 +625,22 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
   // The desktop receivables grid: the same rows, cells and handlers, laid out on the library grid.
   const queueRows = queue && state === undefined && sortedInvoices.length > 0;
+  // A late invoice keeps its status badge and shows its late days as a second, short badge (the full phrase is its title).
+  const queueStatusCell = (plain: (invoice: SalesInvoiceRow) => React.ReactNode) => (invoice: SalesInvoiceRow) => {
+    const status = invoiceStatus(invoice);
+    const days = clientInvoiceOverdueDays(invoice, organizationToday) ?? 0;
+    if (status.variant !== 'overdue' || days <= 0) return plain(invoice);
+    const baseStatus = invoice.status === 'Submitted' && !status.partlySettled ? 'Submitted' : 'Unpaid';
+    return (
+      <QueueLateStatus
+        status={<StatusPill variant={salesInvoiceStatusVariant(baseStatus)}>{status.partlySettled ? t('finance:receivables.statusPartlyPaid', 'Partly paid') : baseStatus === 'Submitted' ? t('finance:receivables.statusSubmitted', 'Submitted') : t('finance:receivables.statusUnpaid', 'Unpaid')}</StatusPill>}
+        late={t('finance:receivables.lateShort', '{{n}}d late', { n: String(days) })}
+        lateFull={t('status:age.overdue', { count: days, n: String(days), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}
+      >
+        {status.odooOutcome && status.odooOutcome.cls !== 'confirmed' && <OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact />}
+      </QueueLateStatus>
+    );
+  };
   const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'si_number', 'status', 'due_date', 'delivery', 'amount', 'erp_outstanding_amount'] as const)
     .flatMap((key) => displayColumns.filter((column) => column.key === key && !columnVisibility.hiddenColumns.has(key)))
     // A column with nothing to show on any row is left out (the hidden-figures line says why).
@@ -632,10 +651,11 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
-      size: ({ client: 172, si_number: 144, status: 160, due_date: 100, delivery: 116, amount: 146, erp_outstanding_amount: 118 } as Record<string, number>)[column.key],
+      size: ({ client: 232, si_number: 158, status: 120, due_date: 100, delivery: 136, amount: 112, erp_outstanding_amount: 112 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
+        : column.key === 'status' ? queueStatusCell(column.cell)
         : column.cell,
     }));
   const queueGroups: QueueGroup<SalesInvoiceRow>[] = !queueRows ? [] : (() => {

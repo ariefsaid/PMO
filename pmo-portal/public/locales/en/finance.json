@@ -137,6 +137,7 @@
     "stepNeedsYou": "Needs you",
     "stepWaiting": "Waiting",
     "stepClosed": "Closed",
+    "lateShort": "{{n}}d late",
     "client": "Client",
     "invoiceColumn": "Invoice",
     "delivery": "Delivery",

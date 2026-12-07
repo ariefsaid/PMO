@@ -65,15 +65,27 @@ const SELECT = '__select';
 const STEP = '__next-step';
 const MENU = '__row-menu';
 
-/** The client cell: the client's name over its project and project manager. */
+/** The client cell: the client's name, its project, then the project manager, each on its own line. */
 export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
   const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="min-w-0 truncate font-medium text-foreground" title={name}>{name}</span>
-      <span className="min-w-0 truncate text-muted-foreground" title={projectShort ? `${projectShort} · ${manager}` : manager}>
-        {projectShort && <><span>{projectShort}</span>{' · '}</>}<span>{manager}</span>
+      <span className="min-w-0 break-words font-medium text-foreground">{name}</span>
+      {projectShort && <span className="min-w-0 break-words text-muted-foreground">{projectShort}</span>}
+      <span className="min-w-0 break-words text-muted-foreground">{manager}</span>
+    </span>
+  );
+}
+
+/** The status cell of a late invoice: the status badge, then the late days as a short red badge. */
+export function QueueLateStatus({ status, late, lateFull, children }: { status: React.ReactNode; late: string; lateFull: string; children?: React.ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      {status}
+      <span title={lateFull} className="inline-flex whitespace-nowrap rounded-md bg-destructive/10 px-1.5 text-xs font-medium leading-5 text-destructive">
+        <span aria-hidden>{late}</span><span className="sr-only">{lateFull}</span>
       </span>
+      {children}
     </span>
   );
 }
@@ -154,7 +166,8 @@ export function InvoiceQueueGrid<Row>({
           fillWidth: index === 0,
         },
         header: ({ column }) => (col.headerNote
-          ? <span className="inline-flex items-baseline gap-1 whitespace-nowrap"><DataGridColumnHeader column={column} title={title} />{col.headerNote}</span>
+          // The note sits under the name, so a narrow money column keeps both whole.
+          ? <span className="flex flex-col items-end leading-tight"><DataGridColumnHeader column={column} title={title} />{col.headerNote}</span>
           : <DataGridColumnHeader column={column} title={title} />),
         cell: ({ row }) => {
           const datum = row.original;
