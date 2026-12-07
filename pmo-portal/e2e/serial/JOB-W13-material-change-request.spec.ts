@@ -1,11 +1,17 @@
-// @e2e-isolation: self-isolated — creates its own site supervisor and engineer logins, project, work order, contract line, allowance, site location and item per run; the request chain is set by this journey, as the other material-request journeys do.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to one Engineer step and restores the prior chain in afterEach (#3417); its own site supervisor and engineer logins, project, work order, contract line, allowance, site location and item keep the rest isolated.
 /** JOB-W13 — material change request: against a plan of 100 the requester asks for 120 with a reason, and the request routes to the engineer's
  *  approval step. */
 import { test, expect, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cleanupAll, need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
-import { roleJobUser } from './support/roleJobUser';
-import { makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
+import { cleanupAll, need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient } from '../support/jobFixtures';
+import { roleJobUser } from '../support/roleJobUser';
+import { makeItem, makeWarehouse, runSuffix, userClient } from '../support/stockFixture';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
+
+// Serial lane (#3417): the chain is org-wide, so the journey puts the prior chain back afterwards.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test.setTimeout(240_000);

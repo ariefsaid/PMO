@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — creates its own disposable material coordinator login, an issued work order and a stock item per run, sets and restores the request chain, and deletes all owned rows in finally.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to the material coordinator first and restores it in finally (#3417); its own coordinator login, issued work order and stock item are deleted in finally.
 /**
  * JOB-RSD — a material coordinator decides the chain's first step (RR-3, FR-RSD-002).
  * Which steps a request takes is organisation content (the 28 Nov ruling: never seeded), so the journey sets the
@@ -6,10 +6,10 @@
  * An engineer raises and submits a request, and the material coordinator opens it and decides the first step.
  */
 import { test, expect } from '@playwright/test';
-import { inDays } from './support/jobJourney';
-import { ORG_ID, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { roleJobUser } from './support/roleJobUser';
-import { makeItem, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
+import { inDays } from '../support/jobJourney';
+import { ORG_ID, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { roleJobUser } from '../support/roleJobUser';
+import { makeItem, runSuffix, SEED_PROJECT_ID, userClient } from '../support/stockFixture';
 
 test.setTimeout(180_000);
 
