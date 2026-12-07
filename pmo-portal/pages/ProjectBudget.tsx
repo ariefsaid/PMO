@@ -60,6 +60,7 @@ import { buildBudgetProjectionCsv, type BudgetProjectionExport } from '@/src/lib
 import { AttributedSpendingNote } from './project-detail/AttributedSpendingNote';
 import { PiggyBankIcon, ReceiptIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
 import BudgetBoard, { type BudgetBoardRow, type BudgetTile } from './project-budget/BudgetBoard';
+import { leftTileTone } from './project-budget/leftTileTone';
 import BudgetLineItemEditor from './project-budget/BudgetLineItemEditor';
 import BudgetPasteRowsDialog from './project-budget/BudgetPasteRowsDialog';
 import DistributionGrid, { type DistributionReadinessStatus, type DistributionSourceWitness } from './project-budget/DistributionGrid';
@@ -775,6 +776,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const shareOfBudget = (amount: number | null) => sameCurrencies && totalBudget !== null && totalBudget > 0 && amount !== null
     ? Math.min(100, Math.max(0, amount / totalBudget * 100)) : null;
   const budgetUsedLabel = t('projects:columns.budgetUsed', 'Budget used');
+  // Red when more is spent and ordered than the budget holds, amber when under a tenth of the budget is left.
+  const leftTone = leftTileTone(leftValueNegative, shareOfBudget(totalLeft));
   const boardTiles: BudgetTile[] = [
     {
       key: 'budget', icon: WalletIcon, tone: 'violet', label: t('projectDetail.budget.budgetBeforeTax', 'Budget'), ...tileAmount(totalBudget, activeBudgetCurrency),
@@ -801,7 +804,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       share: shareOfBudget(totalCommitted),
     },
     {
-      key: 'left', icon: PiggyBankIcon, tone: leftValueNegative ? 'red' : 'green', label: totalLeftLabel, ...leftTile,
+      key: 'left', icon: PiggyBankIcon, tone: leftTone, label: totalLeftLabel, ...leftTile,
       caption: leftCaption, negative: leftValueNegative,
       help: withDetail(totalLeftFormula, leftTile.value === null),
       share: shareOfBudget(totalLeft),
