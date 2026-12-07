@@ -28,7 +28,7 @@ describe('idle cost DAL', () => {
   });
   it('rejects an unreadable amount instead of showing a plausible figure', async () => {
     h.rpc.mockResolvedValue({ data: [{ ...raw, amount: '7.5e4' }], error: null });
-    await expect(listProjectIdleCost('p1')).rejects.toThrow();
+    await expect(listProjectIdleCost('p1')).rejects.toMatchObject({ code: 'malformed', message: expect.stringMatching(/\[0\]\.amount/) });
   });
   it('AC-IHC-009 a refusal keeps its code', async () => {
     h.rpc.mockResolvedValue({ data: null, error: { message: 'not authorized', code: '42501' } });
@@ -58,9 +58,15 @@ describe('idle cost DAL', () => {
   });
   it('AC-IWR-002 rejects an unreadable people or equipment figure', async () => {
     h.rpc.mockResolvedValue({ data: [{ ...raw, ...rawFull, equipment_amount: '5e4' }], error: null });
-    await expect(listProjectIdleCost('p1')).rejects.toThrow();
+    await expect(listProjectIdleCost('p1')).rejects.toThrow(/equipment_amount/);
     h.rpc.mockResolvedValue({ data: [{ ...raw, ...rawFull, people_amount: 'abc' }], error: null });
-    await expect(listProjectIdleCost('p1')).rejects.toThrow();
+    await expect(listProjectIdleCost('p1')).rejects.toThrow(/people_amount/);
+  });
+  it('#2983 refuses a missing currency or a non-number minute count, naming the field', async () => {
+    h.rpc.mockResolvedValue({ data: [{ ...raw, currency: null }], error: null });
+    await expect(listProjectIdleCost('p1')).rejects.toThrow(/\[0\]\.currency/);
+    h.rpc.mockResolvedValue({ data: [{ ...raw, minutes: 'x' }], error: null });
+    await expect(listProjectIdleCost('p1')).rejects.toThrow(/\[0\]\.minutes/);
   });
   it('AC-IWR-001 no setting row means the default scope, labour_average', async () => {
     h.single.mockResolvedValue({ data: null, error: null });

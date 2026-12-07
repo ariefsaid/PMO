@@ -40,6 +40,16 @@ describe('discipline profit DAL', () => {
     expect(h.rpc).toHaveBeenCalledWith('project_discipline_revenue', { p_project: 'p1' });
   });
 
+  it('#2983 a blank or missing figure is a refusal naming the field, never a 0.00', async () => {
+    const row = { basis: 'validated_progress', discipline_id: 'd1', currency: 'USD', revenue: '110.00', validated_lines: 2, unrated_lines: 1 };
+    h.rpc.mockResolvedValueOnce({ data: [{ ...row, revenue: '' }], error: null });
+    await expect(listDisciplineRevenue('p1')).rejects.toMatchObject({ code: 'malformed-response', message: expect.stringMatching(/\[0\]\.revenue/) });
+    h.rpc.mockResolvedValueOnce({ data: [{ ...row, currency: null }], error: null });
+    await expect(listDisciplineRevenue('p1')).rejects.toThrow(/\[0\]\.currency/);
+    h.rpc.mockResolvedValueOnce({ data: [{ ...row, validated_lines: 'x' }], error: null });
+    await expect(listDisciplineRevenue('p1')).rejects.toThrow(/\[0\]\.validated_lines/);
+  });
+
   it('AC-DPR-003 tags a contract item through the RPC', async () => {
     h.rpc.mockResolvedValueOnce({ data: 'd1', error: null });
     await setBoqItemDiscipline('i1', 'd1');

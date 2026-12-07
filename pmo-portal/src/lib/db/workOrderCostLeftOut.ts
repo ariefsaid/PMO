@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { sumDecimal } from '@/src/lib/exactDecimal';
+import { lenient, wireValidator } from '@/src/lib/wireDoc';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 
 export const LEFT_OUT_KINDS = [
@@ -38,59 +39,32 @@ export interface LeftOutSummary {
   combinedTotal: { amount: ExactMoney; currency: string } | null;
 }
 
-const MALFORMED = 'malformed-response';
-const EXACT = /^-?\d+(\.\d{1,2})?$/;
+const v = wireValidator('Work-order left-out cost');
 
 function isRefused(code: unknown): boolean {
   return code === '42501' || code === 'P0002';
 }
 
 export function parseWorkOrderCostLeftOut(raw: unknown): WorkOrderCostLeftOut {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new AppError('Work-order left-out cost: unexpected response', MALFORMED);
-  }
-  const obj = raw as Record<string, unknown>;
-  if (
-    typeof obj.workOrderId !== 'string' ||
-    typeof obj.pricesHidden !== 'boolean' ||
-    typeof obj.labourCostEnabled !== 'boolean' ||
-    typeof obj.stockIssueCostEnabled !== 'boolean' ||
-    !Array.isArray(obj.items)
-  ) {
-    throw new AppError('Work-order left-out cost: unexpected shape', MALFORMED);
-  }
+  const obj = v.rec(raw, 'response');
+  const workOrderId = v.str(obj.workOrderId, 'workOrderId');
+  const pricesHidden = v.bool(obj.pricesHidden, 'pricesHidden');
+  const labourCostEnabled = v.bool(obj.labourCostEnabled, 'labourCostEnabled');
+  const stockIssueCostEnabled = v.bool(obj.stockIssueCostEnabled, 'stockIssueCostEnabled');
 
-  const items: LeftOutItem[] = obj.items.map((entry) => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-      throw new AppError('Work-order left-out cost: unexpected item', MALFORMED);
-    }
-    const r = entry as Record<string, unknown>;
-    if (!LEFT_OUT_KINDS.includes(r.kind as LeftOutKind) || typeof r.count !== 'number' || !Number.isInteger(r.count) || r.count <= 0) {
-      throw new AppError('Work-order left-out cost: invalid item', MALFORMED);
-    }
-    const total = r.total === null || r.total === undefined ? null : String(r.total);
-    if (total !== null && !EXACT.test(total)) {
-      throw new AppError('Work-order left-out cost: unreadable total', MALFORMED);
-    }
-    const currency = typeof r.currency === 'string' && r.currency.length > 0 ? r.currency : null;
-    if ((total !== null && currency === null) || (total === null && currency !== null)) {
-      throw new AppError('Work-order left-out cost: mismatched total and currency', MALFORMED);
-    }
-    return {
-      kind: r.kind as LeftOutKind,
-      count: r.count,
-      currency,
-      total,
-    };
+  const items: LeftOutItem[] = v.arr(obj.items, 'items').map((entry, i) => {
+    const p = `items[${i}]`;
+    const r = v.rec(entry, p);
+    const kind = v.oneOf(r.kind, LEFT_OUT_KINDS, `${p}.kind`);
+    const count = v.int(r.count, `${p}.count`, { min: 1 });
+    const total = v.moneyOrNull(r.total === null || r.total === undefined ? null : String(r.total), `${p}.total`);
+    // An empty or missing currency reads as none; it must then agree with the total.
+    const currency = lenient.nonEmptyStrOrNull(r.currency);
+    if ((total === null) !== (currency === null)) v.fail(`${p}.currency`, 'does not match the total');
+    return { kind, count, currency, total };
   });
 
-  return {
-    workOrderId: obj.workOrderId,
-    pricesHidden: obj.pricesHidden,
-    labourCostEnabled: obj.labourCostEnabled,
-    stockIssueCostEnabled: obj.stockIssueCostEnabled,
-    items,
-  };
+  return { workOrderId, pricesHidden, labourCostEnabled, stockIssueCostEnabled, items };
 }
 
 /**

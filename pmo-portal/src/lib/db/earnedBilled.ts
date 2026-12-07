@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
+import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 import type { WorkOrderEarnedBilledRow } from '@/src/lib/earnedBilledProfit';
 
@@ -8,12 +9,15 @@ import type { WorkOrderEarnedBilledRow } from '@/src/lib/earnedBilledProfit';
  * `src/lib/earnedBilledProfit.ts`. org_id is never sent; the RPCs scope to the caller's organisation and return
  * nothing while the organisation setting (`discipline_profit_enabled`) is off.
  */
+const v = wireValidator('Earned and billed read');
 const SCALE_TWO = /^-?\d+\.\d{2}$/;
-const money = (v: unknown): ExactMoney => {
-  const text = String(v);
-  if (!Number.isFinite(Number(text))) throw new AppError('Earned and billed read: unexpected row', 'malformed-response');
-  return SCALE_TWO.test(text) ? text : Number(text).toFixed(2);
+/** A finite figure, written at scale two. A blank or non-number value is a refusal, never 0.00. */
+const money = (raw: unknown, field: string): ExactMoney => {
+  const n = v.num(raw, field);
+  const text = String(raw);
+  return SCALE_TWO.test(text) ? text : n.toFixed(2);
 };
+const count = (raw: unknown, field: string): number => v.int(raw, field, { min: 0 });
 
 /** A caller who may not see revenue is refused by the server (42501): returned as `'restricted'`, never as an empty list. */
 export async function listWorkOrderEarnedBilled(projectId: string): Promise<WorkOrderEarnedBilledRow[] | 'restricted'> {
@@ -27,12 +31,16 @@ export async function listWorkOrderEarnedBilled(projectId: string): Promise<Work
 
 /** The one parser for the read's rows (the bundle read hands it the same shape, #3249). */
 export function parseEarnedBilledRows(rows: ReadonlyArray<Record<string, unknown>>): WorkOrderEarnedBilledRow[] {
-  return rows.map((r) => ({
-    workOrderId: r.work_order_id as string, currency: r.currency as string,
-    earned: r.earned === null ? null : money(r.earned),
-    earnedLines: Number(r.earned_lines), unratedLines: Number(r.unrated_lines),
-    billed: r.billed === null ? null : money(r.billed), billedComplete: r.billed_complete === true,
-  }));
+  return rows.map((r, i) => {
+    const p = `rows[${i}]`;
+    return {
+      workOrderId: v.str(r.work_order_id, `${p}.work_order_id`), currency: v.str(r.currency, `${p}.currency`),
+      earned: r.earned === null ? null : money(r.earned, `${p}.earned`),
+      earnedLines: count(r.earned_lines, `${p}.earned_lines`), unratedLines: count(r.unrated_lines, `${p}.unrated_lines`),
+      billed: r.billed === null ? null : money(r.billed, `${p}.billed`),
+      billedComplete: v.bool(r.billed_complete, `${p}.billed_complete`),
+    };
+  });
 }
 
 export interface PackEarnedRow {
@@ -48,8 +56,13 @@ export interface PackEarnedRow {
 export async function listPackEarned(): Promise<PackEarnedRow[]> {
   const { data, error } = await supabase.rpc('management_pack_earned');
   if (error) throw toAppError(error);
-  return (data ?? []).map((r) => ({
-    projectId: r.project_id, currency: r.currency, earned: money(r.earned), unratedLines: Number(r.unrated_lines),
-    workOrders: Number(r.work_orders), workOrdersWithoutProgress: Number(r.work_orders_without_progress),
-  }));
+  return ((data ?? []) as WireRecord[]).map((r, i) => {
+    const p = `rows[${i}]`;
+    return {
+      projectId: v.str(r.project_id, `${p}.project_id`), currency: v.str(r.currency, `${p}.currency`),
+      earned: money(r.earned, `${p}.earned`), unratedLines: count(r.unrated_lines, `${p}.unrated_lines`),
+      workOrders: count(r.work_orders, `${p}.work_orders`),
+      workOrdersWithoutProgress: count(r.work_orders_without_progress, `${p}.work_orders_without_progress`),
+    };
+  });
 }

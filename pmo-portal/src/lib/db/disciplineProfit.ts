@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
+import { wireValidator } from '@/src/lib/wireDoc';
 import type { DisciplineRevenueRow } from '@/src/lib/disciplineProfit';
 
 /**
@@ -8,6 +9,7 @@ import type { DisciplineRevenueRow } from '@/src/lib/disciplineProfit';
  * `src/lib/disciplineProfit.ts`. org_id is never sent; the RPCs scope everything to the caller's organisation.
  */
 const SCALE_TWO = /^-?\d+\.\d{2}$/;
+const v = wireValidator('Discipline revenue read');
 
 export async function getDisciplineProfitEnabled(): Promise<boolean> {
   const { data, error } = await supabase.rpc('get_org_discipline_profit_enabled');
@@ -36,15 +38,16 @@ export async function listDisciplineRevenue(projectId: string): Promise<Discipli
 
 /** The one parser for the read's rows (the bundle read hands it the same shape, #3249). */
 export function parseDisciplineRevenueRows(rows: ReadonlyArray<Record<string, unknown>>): DisciplineRevenueRow[] {
-  return rows.map((r) => {
+  return rows.map((r, i) => {
+    const p = `rows[${i}]`;
+    // A blank or non-number figure is a refusal, never 0.00.
+    const n = v.num(r.revenue, `${p}.revenue`);
     const revenue = String(r.revenue);
-    const text = SCALE_TWO.test(revenue) ? revenue : Number(revenue).toFixed(2);
-    if (!Number.isFinite(Number(revenue)) || typeof r.basis !== 'string' || typeof r.currency !== 'string') {
-      throw new AppError('Discipline revenue read: unexpected row', 'malformed-response');
-    }
     return {
-      basis: r.basis, disciplineId: r.discipline_id as string, currency: r.currency, revenue: text,
-      validatedLines: Number(r.validated_lines), unratedLines: Number(r.unrated_lines),
+      basis: v.text(r.basis, `${p}.basis`), disciplineId: v.strOrNull(r.discipline_id, `${p}.discipline_id`),
+      currency: v.text(r.currency, `${p}.currency`), revenue: SCALE_TWO.test(revenue) ? revenue : n.toFixed(2),
+      validatedLines: v.int(r.validated_lines, `${p}.validated_lines`, { min: 0 }),
+      unratedLines: v.int(r.unrated_lines, `${p}.unrated_lines`, { min: 0 }),
     };
   });
 }
