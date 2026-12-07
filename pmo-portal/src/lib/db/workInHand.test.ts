@@ -149,7 +149,7 @@ describe('monthly work capacity setting (M8)', () => {
     expect(h.from).not.toHaveBeenCalled();
 
     h.queue.push({ data: [{ id: 'org-1' }, { id: 'org-2' }], error: null });
-    await expect(setWorkInHandMonthlyCapacity(1000)).rejects.toMatchObject({ code: '22023' });
+    await expect(setWorkInHandMonthlyCapacity(1000)).rejects.toMatchObject({ code: 'no-org' });
 
     h.queue.push({ data: [{ id: 'org-1' }], error: null }, { data: [], error: null });
     await expect(setWorkInHandMonthlyCapacity(1000)).rejects.toBeTruthy();

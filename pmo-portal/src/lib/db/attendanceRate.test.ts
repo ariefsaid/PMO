@@ -115,7 +115,7 @@ describe('setAttendanceTarget', () => {
 
   it('refuses to guess when more than one organisation is readable', async () => {
     h.queue.push({ data: [{ id: 'org-1' }, { id: 'org-2' }], error: null });
-    await expect(setAttendanceTarget(80)).rejects.toThrow('More than one organization');
+    await expect(setAttendanceTarget(80)).rejects.toThrow('No single organisation');
     expect(h.calls.update).toEqual([]);
   });
 

@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { parseDecimal } from '@/src/lib/exactDecimal';
 import { readOrgColumns } from './orgSettingsBatch';
@@ -63,13 +64,7 @@ export async function setAttendanceTarget(value: number | null): Promise<void> {
   const issue = attendanceTargetIssue(value);
   if (issue === 'range') throw new AppError('The attendance target runs from 0 to 100.', '22023');
   if (issue === 'precision') throw new AppError('Give the attendance target at most two decimals.', '22023');
-  const { data, error } = await supabase.from('organizations').select('id').limit(2);
-  if (error) throw toAppError(error);
-  if ((data?.length ?? 0) > 1) {
-    throw new AppError('More than one organization is readable; refusing to guess which one to change.', '22023');
-  }
-  const orgId = data?.[0]?.id;
-  if (!orgId) throw new AppError('No organization is readable for the current user.', '42501');
+  const orgId = await getVisibleOrganizationId('You do not have permission to change the attendance target.');
   const { data: changed, error: updateError } = await supabase
     .from('organizations')
     .update({ attendance_target_rate: value })

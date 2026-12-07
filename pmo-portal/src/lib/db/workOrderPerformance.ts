@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import { readOrgColumns } from '@/src/lib/db/orgSettingsBatch';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
@@ -90,14 +91,12 @@ export async function getPerformanceSettings(): Promise<PerformanceSettings> {
 
 /** Admin only: the database refuses anyone else (no row changes, surfaced as a refusal). */
 export async function setPerformanceSettings(patch: { enabled?: boolean; low?: number; high?: number }): Promise<void> {
-  const { data: orgs, error } = await supabase.from('organizations').select('id').limit(2);
-  if (error) throw toAppError(error);
-  if (orgs?.length !== 1) throw new Error('Exactly one organization must be readable before changing this setting.');
+  const orgId = await getVisibleOrganizationId('You do not have permission to change the performance settings.');
   const update: { performance_indices_enabled?: boolean; performance_band_low?: number; performance_band_high?: number } = {};
   if (patch.enabled !== undefined) update.performance_indices_enabled = patch.enabled;
   if (patch.low !== undefined) update.performance_band_low = patch.low;
   if (patch.high !== undefined) update.performance_band_high = patch.high;
-  const { data: changed, error: updateError } = await supabase.from('organizations').update(update).eq('id', orgs[0].id).select('id');
+  const { data: changed, error: updateError } = await supabase.from('organizations').update(update).eq('id', orgId).select('id');
   if (updateError) throw toAppError(updateError);
   assertWriteLanded(changed, 'You do not have permission to change the performance settings.');
 }

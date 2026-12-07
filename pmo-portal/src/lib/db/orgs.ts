@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { readOrgColumns } from '@/src/lib/db/orgSettingsBatch';
+import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import { nullableArg } from './nullableArg';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
@@ -57,15 +58,13 @@ export async function setOrgWithholdingAccounts(input: OrgWithholdingAccounts): 
   if (Object.values(patch).some((value) => value !== null && value.length > 140)) {
     throw new Error('Tax-prepaid account must be at most 140 characters.');
   }
-  const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw toAppError(error);
-  if (data?.length !== 1) throw new Error('Exactly one organization must be readable before changing its tax-prepaid accounts.');
+  const orgId = await getVisibleOrganizationId('You do not have permission to change the tax-prepaid accounts.');
   // The UPDATE selects the changed row and verifies it landed: PostgREST reports no error when an
   // UPDATE policy filters the target out, so a silent no-op must be surfaced as a refusal.
   const { data: changed, error: updateError } = await supabase
     .from('organizations')
     .update(patch)
-    .eq('id', data[0].id)
+    .eq('id', orgId)
     .select('id');
   if (updateError) throw toAppError(updateError);
   assertWriteLanded(changed, 'You do not have permission to change the tax-prepaid accounts.');
@@ -178,13 +177,7 @@ export async function getOrgProjectNumberPattern(): Promise<string | null> {
 
 /** Admin-only write guarded by the exact set of RLS-readable organization IDs. */
 export async function setOrgProjectNumberPattern(value: string | null): Promise<void> {
-  const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw toAppError(error);
-  if ((data?.length ?? 0) > 1) {
-    throw new Error('More than one organization is readable; refusing to guess which one to write.');
-  }
-  const orgId = data?.[0]?.id;
-  if (!orgId) throw new Error('No organization is readable for the current user');
+  const orgId = await getVisibleOrganizationId('You do not have permission to update this organization setting.');
 
   const normalized = value === 'PRJ-{YY}-{SEQ4}' ? null : value;
   const { data: changed, error: updateError } = await supabase
@@ -243,21 +236,8 @@ export async function getOrgLifecycleState(): Promise<OrgLifecycleState | null> 
  * regressed.
  */
 export async function setOrgTaxDefault(value: TaxTreatment): Promise<void> {
-  // ⚑ NOT `.limit(1)` (security review Low). That was deterministic only because RLS makes exactly
-  // one org visible — the safety was the POLICY's, not the query's, and this seam exists precisely
-  // for the day that stops being true (an operator view, or the B2B multi-tenancy the org_id seam
-  // anticipates). Then "the first row Postgres happens to return" silently flips the wrong org's
-  // tax posture. Read the whole visible set and refuse ambiguity out loud instead.
-  const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw toAppError(error);
-  if ((data?.length ?? 0) > 1) {
-    throw new Error(
-      'More than one organization is readable; refusing to guess which one to write. ' +
-        'This setting must name its target org explicitly.',
-    );
-  }
-  const orgId = data?.[0]?.id;
-  if (!orgId) throw new Error('No organization is readable for the current user');
+  // The id comes from the shared resolver: more than one visible organisation is refused, never guessed.
+  const orgId = await getVisibleOrganizationId('You do not have permission to change the default tax treatment.');
   // The UPDATE selects the changed row and verifies it landed: PostgREST reports no error when an
   // UPDATE policy filters the target out, so a silent no-op must be surfaced as a refusal.
   const { data: changed, error: updateError } = await supabase
@@ -278,12 +258,10 @@ export async function getOrgProjectClassificationOptions(): Promise<ProjectClass
   return { serviceLines: row.service_line_options, sectors: row.sector_options };
 }
 export async function setOrgProjectClassificationOptions(options: ProjectClassificationOptions): Promise<void> {
-  const visible = await supabase.from('organizations').select('id');
-  if (visible.error) throw toAppError(visible.error);
-  if (visible.data?.length !== 1) throw new Error('Exactly one organization must be readable to change its classification options.');
+  const orgId = await getVisibleOrganizationId('You do not have permission to change classification options.');
   const { data, error } = await supabase.from('organizations')
     .update({ service_line_options: options.serviceLines, sector_options: options.sectors })
-    .eq('id', visible.data[0].id).select('id');
+    .eq('id', orgId).select('id');
   if (error) throw toAppError(error);
   assertWriteLanded(data, 'You do not have permission to change classification options.');
 }
@@ -299,11 +277,9 @@ export async function getOrgDownPaymentItem(): Promise<string | null> {
 export async function setOrgDownPaymentItem(item: string | null): Promise<void> {
   const value = item?.trim() || null;
   if (value && value.length > 140) throw new Error('The down payment item code must be at most 140 characters.');
-  const visible = await supabase.from('organizations').select('id');
-  if (visible.error) throw toAppError(visible.error);
-  if (visible.data?.length !== 1) throw new Error('Exactly one organization must be readable to change its down payment item.');
+  const orgId = await getVisibleOrganizationId('Only an Admin can change the down payment item.');
   const { data, error } = await supabase.from('organizations').update({ down_payment_item: value })
-    .eq('id', visible.data[0].id).select('id');
+    .eq('id', orgId).select('id');
   if (error) throw toAppError(error);
   assertWriteLanded(data, 'Only an Admin can change the down payment item.');
 }
@@ -338,10 +314,8 @@ export async function setOrgVendorTaxAccounts(input: OrgVendorTaxAccounts): Prom
   if (Object.values(patch).some((value) => value !== null && value.length > 140)) {
     throw new Error('A tax account name must be at most 140 characters.');
   }
-  const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw toAppError(error);
-  if (data?.length !== 1) throw new Error('Exactly one organization must be readable before changing its tax accounts.');
-  const { data: updated, error: updateError } = await supabase.from('organizations').update(patch).eq('id', data[0].id).select('id');
+  const orgId = await getVisibleOrganizationId('Only an Admin can change the tax accounts.');
+  const { data: updated, error: updateError } = await supabase.from('organizations').update(patch).eq('id', orgId).select('id');
   if (updateError) throw toAppError(updateError);
   assertWriteLanded(updated, 'Only an Admin can change the tax accounts.');
 }
