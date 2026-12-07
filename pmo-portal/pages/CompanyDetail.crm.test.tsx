@@ -395,11 +395,12 @@ describe('CompanyDetail — account activity timeline (AC-CRM-CD-04, AC-CRM-CD-0
 // ── T18: Primary contact + related opportunities ──────────────────────────────
 
 describe('CompanyDetail — primary contact + related opportunities (AC-CRM-CD-08, AC-CRM-CD-09)', () => {
-  it('AC-CRM-CD-08: company detail card shows a "Primary contact" link when contacts exist', () => {
+  it('AC-CRM-CD-08: company detail card shows a neutral "Contact" link, never "Primary", when contacts exist', () => {
     contactsState.data = contacts;
     renderPage();
     // The first contact (alphabetically or by order) should appear as primary contact
-    expect(screen.getByText(/primary contact/i)).toBeInTheDocument();
+    expect(screen.getByText('Contact')).toBeInTheDocument();
+    expect(screen.queryByText(/primary/i)).not.toBeInTheDocument();
     // Should be a link navigating to the contact's page
     const link = screen.getByRole('link', { name: /^jane doe$/i });
     expect(link).toBeInTheDocument();
