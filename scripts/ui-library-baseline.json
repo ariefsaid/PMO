@@ -202,7 +202,7 @@
  },
  "pmo-portal/pages/ProjectBudget.tsx": {
   "hand-built-import": 2,
-  "page-spacing": 44
+  "page-spacing": 34
  },
  "pmo-portal/pages/ProjectNew.tsx": {
   "hand-built-import": 1
@@ -1136,6 +1136,9 @@
  },
  "pmo-portal/pages/procurement/useVendorInvoiceCapture.ts": {
   "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-budget/BudgetBoard.tsx": {
+  "page-spacing": 41
  },
  "pmo-portal/pages/project-budget/BudgetLineItemEditor.tsx": {
   "hand-built-import": 1,
