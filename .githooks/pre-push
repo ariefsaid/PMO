@@ -1,9 +1,13 @@
 #!/bin/sh
-# Refuse a push CI will test unless the rules were read for this commit; refuse a fourth round without the
+# Refuse a push CI will test unless scripts/prove.sh stamped this commit; refuse a fourth round without the
 # owner's OK; refuse commits carrying attribution. Rules: docs/ci-push-rules.md. Logic and self-test: scripts/ci-round.sh.
 root="$(git rev-parse --show-toplevel)"
 while read -r _local sha ref _remote; do
   case "$sha" in 0000000000000000000000000000000000000000) continue ;; esac   # branch deletion
+  # a push to main or production is the owner's call, in their words (CLAUDE.md, hard stops)
+  case "$ref" in refs/heads/main|refs/heads/production)
+    [ -n "${OWNER_OK:-}" ] || { echo "pre-push: a push to ${ref#refs/heads/} needs the owner's yes, in the current message, naming it. Then: OWNER_OK=\"<their words>\" git push ..." >&2; exit 1; } ;;
+  esac
   case "$ref" in refs/heads/*)
     "$root/scripts/ci-round.sh" check "${ref#refs/heads/}" "$sha" || exit 1
     # the same author/committer/trailer check CI's checks job runs, so CI never sees an attributed commit

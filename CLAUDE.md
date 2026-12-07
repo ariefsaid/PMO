@@ -13,6 +13,10 @@ SaaS for contract- and project-based organizations. React 19 + Vite + TypeScript
   nothing is pushed to `dev`.
 
 ## How to work
+Your role comes from how the session started. A dispatch brief makes you a worker: do that one task,
+commit locally, report proof, push nothing. The owner starts a coordinating session with
+`/chief-of-staff`. With neither, you are one session doing the owner's request.
+
 Build the change yourself in this session: read the code, write the test, make it pass. Work in your
 own git worktree off `origin/dev`; the main checkout is shared. A new worktree needs `npm ci` in
 `pmo-portal/`, `scripts/setup-hooks.sh` and `scripts/vendor-skills.sh`. Use subagents for independent
@@ -22,13 +26,13 @@ when the behaviour it describes changed on purpose.
 **Work reaches `dev` in batches, features included.** CI is slow, so a change does not get a pull
 request of its own. Commit locally; when a pull request to `dev` is already open, add your commits to
 its branch, otherwise start `batch/<date>-<topic>` and keep adding until the batch is worth one CI
-run. Push once, when the batch is proven (`docs/burst.md`). The pre-push hook refuses a second open
+run. Push once, when the batch is proven (`docs/burst.md`). A batch that has been pushed takes no new
+work: new commits wait for the next batch. The pre-push hook refuses a second open
 branch. The only changes that ship alone are sign-in, permissions, RLS, tenancy and money.
 
-Before a PR, from `pmo-portal/`: `npm run check:guards`, `npm run typecheck`, `npx eslint
---max-warnings=0 <touched files>`, and the test files you touched. A change to sign-in, permissions,
-RLS, tenancy or money also gets a security review of the diff, and ships as its own PR
-(push it with the owner's words: `CI_ROUND_OK="<their words>" git push ...`).
+Before a push, run `scripts/prove.sh` (`docs/ci-push-rules.md`): it runs CI's steps for your diff.
+A change to sign-in, permissions, RLS, tenancy or money also gets a security review of the diff, and
+ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>" git push ...`).
 
 ## Layout
 - `pmo-portal/` is the app; run npm there. Pages and routes sit at its root (`pages/`, `App.tsx`);
@@ -47,15 +51,9 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
   of it and a new hand-written table.
 - **A change to how a screen looks is a redesign of that screen**, done with the `restructure` skill,
-  one screen at a time. Replacing what a shared part is made of changes no layout.
-- **A redesign starts from a reference picture.** The owner's picture for that screen, or the one
-  for its type in the main checkout's `docs/private/references/` (`reui/index.md` maps screen
-  types to pictures). `scripts/screen-shot.mjs` saves a reference and captures the app at one size.
-  Build beside the picture and show the owner both.
-- **Redesigned screens to copy:** Users (`pages/admin-users/UserDirectory.tsx`) and project Tasks
-  (`pages/project-detail/tabs/TasksGrid.tsx`): one card, title band, one toolbar row, grid, footer.
-- **Dropping something from a screen needs the owner's words naming it.** Keeping or moving needs
-  no stop: build it, and the owner judges the rendered screen.
+  one screen at a time, from a reference picture. The skill holds the pictures, the screens to copy
+  and the proof the owner sees (`node scripts/screen-gallery.mjs`).
+- **Dropping something from a screen needs the owner's words naming it.**
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
 
 ## Gotchas no config will tell you
@@ -74,8 +72,9 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   `scripts/with-db-lock.sh`, and chain reset + test in one hold.
 - Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only. Secrets
   come through `op-get.sh`; token files and `.env` files stay unread.
-- Before pushing any branch, run `scripts/ci-round.sh ack`; the pre-push hook checks for it, and a
-  fourth CI round on one branch needs the owner's words. Git hooks are never skipped.
+- Before pushing any branch, run `scripts/prove.sh`; the pre-push hook refuses a commit it has not
+  stamped, and a pull request needs `scripts/prove.sh --box` when the script says so. A fourth CI
+  round on one branch needs the owner's words. Git hooks are never skipped.
 - Skills are edited in `.claude/skill-overrides/`; `scripts/vendor-skills.sh` installs them. They
   are tools to reach for, never a required sequence: a small change needs none of them.
 - Commits and PRs carry no attribution lines. Docs-only changes push straight to `dev`.

@@ -28,8 +28,11 @@ and action still there.
    and region visible in the picture, top to bottom (title band, counts, search, filters, column
    chooser, badges, row actions, rows per page, pager), each marked `build`, `have` or `skip` with
    the reason for a skip. Show the owner this list before building; a missing filter costs one line
-   here and a rebuild later. List what the picture promises: density, tabs,
-   filter bar, badges, row actions, pager. For each, name the library part that gives it
+   here and a rebuild later. Save the picture and the list in the main checkout as
+   `docs/private/look-proof/<screen>/reference.png` and `promise.md`, and capture `before.png` now.
+   Copy the shape of a finished screen: Users (`pages/admin-users/UserDirectory.tsx`) or project
+   Tasks (`pages/project-detail/tabs/TasksGrid.tsx`): one card, title band, one toolbar row, grid,
+   footer. For each promise, name the library part that gives it
    (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
    *Done when* every promise has a library part, or is named as a gap for the owner.
 4. **Compose the whole screen once.** Read [references/compose.md](references/compose.md). Decide the
@@ -50,8 +53,9 @@ and action still there.
 7. **Polish and measure.** Read [references/craft.md](references/craft.md), then run
    [references/checks.md](references/checks.md).
    *Done when* each check is clean or its finding is explained.
-8. **Owner judges.** Show the reference, before and after at actual size with the local URL, claiming only what is
-   visible. Before showing, ask of the after picture: would a person see at a glance that it follows
+8. **Owner judges.** Save `after.png` (and `after-390.png`) beside the reference and run
+   `node scripts/screen-gallery.mjs <screen>`; it refuses a screen with no reference, before, after
+   or promise list. Give the owner the page it writes and the local URL, claiming only what is visible. Before showing, ask of the after picture: would a person see at a glance that it follows
    the reference and differs from the before? If not, return to step 4. One review, one fix round; if the shape still fails, return to step 3.
    *Done when* the owner accepts the rendered result and the floor.
 
@@ -73,6 +77,14 @@ and action still there.
 - The app scrolls in an inner pane: capture the first viewport and the whole pane.
 - A shared screen can fail for one role only; render the restricted role.
 - Log any seed rows you create for screenshots and delete exactly those; the local database is shared.
+
+## Look decisions (owner, 7 Dec 2026)
+| Decision | What it means on a screen |
+|---|---|
+| Neutral greys, blue accent | Greys come from the library theme. Links, primary buttons and data marks stay blue. |
+| Light grey page behind white cards | The page background is `--surface-canvas`; a list sits in one white card on it. |
+| Badges may carry colour | A role or status badge uses the light tinted variants. This replaces the monochrome rule in ADR-0068 for badges only. |
+| ReUI is the reference | Free parts are installed; a paid block is copied by eye with the free parts. |
 
 ## Lessons
 - Keeping the old page blocks fixed produced a reshuffle; recompose blocks.

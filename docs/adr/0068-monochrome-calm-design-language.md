@@ -1,5 +1,8 @@
 # ADR-0068 — Monochrome-calm design language + reskin-in-place port
 
+> **Changed 7 Dec 2026 (owner).** Role and status badges may carry colour, and the app keeps its
+> blue accent on neutral greys. The current look decisions are in the `restructure` skill.
+
 > **⚑ Provenance / id-history note (2026-07-27).** This ADR was originally authored on the
 > `redesign/design-system` branch as **ADR-0037** — *Monochrome-calm design language*. It landed there
 > when `dev`'s `0037` slot was still free; `dev` later took a **different** ADR at `0037`
