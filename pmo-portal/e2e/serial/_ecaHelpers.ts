@@ -308,6 +308,12 @@ export async function dropOrg(admin: SupabaseClient, org: EcaOrg): Promise<void>
   const note = (what: string, error: { message?: string } | null | undefined) => {
     if (error) problems.push(`${what}: ${error.message ?? 'unknown error'}`);
   };
+  // The disconnect deletes the Vault secret the binding's `webhook_secret_ref` names. Seeded bindings name the shared
+  // `DEMO_ERP_WEBHOOK_SECRET` (supabase/seed.sql), which the webhook journeys (AC-SAR-043, AC-TSP-040/041) sign with.
+  // Detach the shared name first so only this org's own secrets are released (#3372).
+  note('detach shared webhook secret', (await admin.from('external_org_bindings')
+    .update({ webhook_secret_ref: null })
+    .eq('org_id', org.orgId).eq('external_tier', 'erpnext').eq('webhook_secret_ref', 'DEMO_ERP_WEBHOOK_SECRET')).error);
   const { error: disconnectErr } = await admin.rpc('disconnect_external_integration', {
     p_org_id: org.orgId, p_external_tier: 'erpnext', p_actor_id: org.adminId,
   });
