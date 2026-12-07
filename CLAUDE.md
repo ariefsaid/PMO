@@ -45,11 +45,14 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
 - **Screens are assembled from the library**: `src/components/shadcn` and `src/components/reui`
   (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
   hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
-  of it, a new hand-written table, and more spacing classes in a page file.
-- **Rebuilding a screen stops for the owner first.** List everything the current screen shows and
-  does, marked keep, move or drop, and wait for the owner's answer before writing code.
-- **A look request comes with a reference image**, or you ask for one. Render your screen beside it
-  at the same size and close the visible differences before showing the owner.
+  of it and a new hand-written table.
+- **A change to how a screen looks is a redesign of that screen**, done with the `restructure` skill,
+  one screen at a time. Replacing what a shared part is made of changes no layout.
+- **A redesign starts from a reference picture.** The owner's picture for that screen, or the ReUI
+  example for its type in the main checkout's `docs/private/look-proof/references/`. Build beside
+  it at the same size and show the owner both.
+- **Dropping something from a screen needs the owner's words naming it.** Keeping or moving needs
+  no stop: build it, and the owner judges the rendered screen.
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
 
 ## Gotchas no config will tell you

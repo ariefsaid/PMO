@@ -1,6 +1,6 @@
 ---
 name: restructure
-description: Use when composing or recomposing a PMO app screen, restructuring its information and actions, or responding to an owner's complaint about hierarchy, density or layout.
+description: Use when redesigning, composing or recomposing a PMO app screen, when the owner asks for a better look or names ReUI as the model, or complains about hierarchy, density or layout. One screen at a time.
 ---
 
 # Restructure
@@ -18,10 +18,12 @@ and action still there.
    drawer and export on the screen with `keep / move / drop`. A moved item names its new home and a
    working link to it. A drop needs the owner's words naming that item; "simplify" is not permission.
    The old screen's behaviour tests are part of the list: name each one that a drop would turn red.
-   Send the list to the owner and stop.
-   *Done when* the owner has answered the list. Nothing is built before that.
-3. **Reference, then library.** Get the owner's reference image for this screen (ask if there is
-   none; images live in the main checkout's `docs/private/`). List what it promises: density, tabs,
+   A list with a drop goes to the owner and stops there; a list of only keep and move does not stop.
+   *Done when* every item has a disposition and the owner has answered each drop.
+3. **Reference, then library.** Open the reference picture for this screen: the owner's own, or the
+   ReUI example for its screen type in the main checkout's `docs/private/look-proof/references/`
+   (its `README.md` maps screen types to pictures). With neither, ask. A paid ReUI block is
+   look-only: copy its look with the free parts. List what the picture promises: density, tabs,
    filter bar, badges, row actions, pager. For each, name the library part that gives it
    (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
    *Done when* every promise has a library part, or is named as a gap for the owner.
@@ -43,7 +45,8 @@ and action still there.
    [references/checks.md](references/checks.md).
    *Done when* each check is clean or its finding is explained.
 8. **Owner judges.** Show the reference, before and after at actual size with the local URL, claiming only what is
-   visible. One review, one fix round; if the shape still fails, return to step 3.
+   visible. Before showing, ask of the after picture: would a person see at a glance that it follows
+   the reference and differs from the before? If not, return to step 4. One review, one fix round; if the shape still fails, return to step 3.
    *Done when* the owner accepts the rendered result and the floor.
 
 ## Boundaries
@@ -60,6 +63,8 @@ and action still there.
 
 ## Lessons
 - Keeping the old page blocks fixed produced a reshuffle; recompose blocks.
+- One night, twelve agents replaced what the shared parts are made of and edited no screen. Every
+  screen kept its layout and plain screens looked worse. No agent had opened a reference picture.
 - Six redesign rounds restyled the hand-built parts and none looked like the reference; the rounds
   that worked started from a library part.
 - Stacked quieting rules once produced a plain table with fewer features; information is the floor.

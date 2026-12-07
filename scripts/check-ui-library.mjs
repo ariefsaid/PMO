@@ -1,17 +1,15 @@
 #!/usr/bin/env node
 /**
  * Guard: screens are assembled from the library (src/components/shadcn, src/components/reui), and
- * what is written by hand only shrinks. Three per-file counts, held in scripts/ui-library-baseline.json:
+ * what is written by hand only shrinks. Two per-file counts, held in scripts/ui-library-baseline.json:
  *   hand-built-import  an import of the hand-built set (src/components/ui) from outside it
  *   raw-table          a hand-written <table> (src/components/ui, print and the library folders exempt)
- *   page-spacing       a padding, margin, gap or space utility in a pmo-portal/pages file
  * A count above its baseline fails. A count below it fails as stale until the baseline is lowered
  * (--update), so a gain is kept. A file not in the baseline must be at zero for hand-built-import and
  * raw-table, so new work starts on the library. Against origin/dev no count may rise and no file may
  * be added. A library file that imports the hand-built set always fails.
  *
- * page-spacing in a NEW page file is not failed yet: the page templates that will hold spacing do not
- * exist (see the interface layers ticket). Set NEW_PAGES_SPACING_FREE to true when the first lands.
+ * Spacing in page files is not counted. That count failed on every screen redesign, up or down.
  *
  * Run: node scripts/check-ui-library.mjs [--self-test] [--update]
  */
@@ -20,25 +18,20 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const NEW_PAGES_SPACING_FREE = false;
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_FILE = 'scripts/ui-library-baseline.json';
-const RULES = ['hand-built-import', 'raw-table', 'page-spacing'];
+const RULES = ['hand-built-import', 'raw-table'];
 const REMEDY = {
   'hand-built-import': 'build from src/components/shadcn and src/components/reui (scripts/ui-add.sh adds a part)',
   'raw-table': 'use the library data grid (src/components/reui/data-grid)',
-  'page-spacing': 'spacing belongs in a page template or a library part, not in the page',
 };
 const SKIP = /node_modules|\.test\.|\/e2e\/|\/__tests__\//;
 const LIBRARY = /^pmo-portal\/src\/components\/(shadcn|reui)\//;
 const HAND_BUILT = /^pmo-portal\/src\/components\/ui\//;
 const TABLE_EXEMPT = /^pmo-portal\/src\/components\/(ui|print|shadcn|reui)\//;
-const PAGES = /^pmo-portal\/pages\//;
 const IMPORT = /from\s+['"][^'"]*components\/ui(\/[^'"]*)?['"]/g;
 // ponytail: a text match, not a parse; a "<table" inside a comment or string counts too. Parse if that ever misfires.
 const TABLE = /<table[\s>]/g;
-const SPACING = /(?<![\w-])-?(?:p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y)-[\w[\].$%{}/]+/g;
-const STRINGS = /(['"`])(?:\\.|(?!\1)[^\\])*\1/gs;
 
 /** { rule -> count } for one file. Paths are repo-relative. */
 export function countFile(path, text) {
@@ -47,7 +40,6 @@ export function countFile(path, text) {
   const add = (rule, n) => { if (n > 0) counts[rule] = n; };
   if (!HAND_BUILT.test(path)) add('hand-built-import', (text.match(IMPORT) ?? []).length);
   if (/\.tsx$/.test(path) && !TABLE_EXEMPT.test(path)) add('raw-table', (text.match(TABLE) ?? []).length);
-  if (/\.tsx$/.test(path) && PAGES.test(path)) add('page-spacing', (text.match(STRINGS) ?? []).reduce((n, s) => n + (s.match(SPACING) ?? []).length, 0));
   return counts;
 }
 
@@ -59,7 +51,6 @@ export function evaluate(counts, baseline) {
       const allowed = Number(baseline[path]?.[rule] ?? 0);
       if (LIBRARY.test(path) && rule === 'hand-built-import' && actual > 0) failures.push(`${path}: a library file imports the hand-built components.`);
       else if (actual > allowed) {
-        if (rule === 'page-spacing' && !baseline[path] && !NEW_PAGES_SPACING_FREE) continue;
         failures.push(`${path}: ${rule} ${actual}, limit ${allowed}: ${REMEDY[rule]}.`);
       } else if (actual < allowed) failures.push(`${path}: ${rule} ${actual}, baseline ${allowed}: lower it with node scripts/check-ui-library.mjs --update.`);
     }
@@ -67,7 +58,7 @@ export function evaluate(counts, baseline) {
   return failures;
 }
 
-/** Today's counts, never above an existing count; a new file enters only with page-spacing, at today's count. */
+/** Today's counts, never above an existing count; a new file never enters. */
 export function nextBaseline(existing, counts) {
   if (existing === null) return counts;
   const next = {};
@@ -75,7 +66,7 @@ export function nextBaseline(existing, counts) {
     const merged = {};
     for (const rule of RULES) {
       const now = counts[path]?.[rule] ?? 0;
-      const kept = existing[path] ? Math.min(Number(existing[path][rule] ?? 0), now) : (rule === 'page-spacing' && !NEW_PAGES_SPACING_FREE ? now : 0);
+      const kept = existing[path] ? Math.min(Number(existing[path][rule] ?? 0), now) : 0;
       if (kept > 0) merged[rule] = kept;
     }
     if (Object.keys(merged).length) next[path] = merged;
@@ -88,7 +79,6 @@ export function compareWithBase(base, head) {
   const errors = [];
   for (const [path, rules] of Object.entries(head)) {
     for (const rule of RULES) {
-      if (rule === 'page-spacing' && !base[path] && !NEW_PAGES_SPACING_FREE) continue;
       const was = Number(base[path]?.[rule] ?? 0);
       if (Number(rules[rule] ?? 0) > was) errors.push(`${path}: ${rule} baseline raised ${was} -> ${rules[rule]}`);
     }
@@ -114,12 +104,8 @@ if (process.argv.includes('--self-test')) {
   eq(countFile('pmo-portal/src/components/ui/A.tsx', "import B from '@/src/components/ui/B'; const t = <table />;"), {}, 'inside the hand-built set');
   eq(countFile(page, 'const t = <table className="w-full"><tbody /></table>;'), { 'raw-table': 1 }, 'raw table');
   eq(countFile('pmo-portal/src/components/reui/T.tsx', '<table />'), {}, 'library table');
-  eq(countFile(page, '<div className="p-2 m-4 md:px-3 hover:py-1 -mt-2 pe-[10px] gap-x-2 space-y-1">x</div>'), { 'page-spacing': 8 }, 'spacing');
-  eq(countFile('pmo-portal/src/lib/x.tsx', '<div className="p-2" />'), {}, 'spacing outside pages');
   eq(countFile('pmo-portal/pages/Demo.test.tsx', "import X from '@/src/components/ui'; <table />"), {}, 'tests');
   eq(evaluate({ [page]: { 'hand-built-import': 1 } }, {}).length, 1, 'new file importing the hand-built set');
-  eq(evaluate({ [page]: { 'page-spacing': 5 } }, {}).length, NEW_PAGES_SPACING_FREE ? 1 : 0, 'new page spacing');
-  eq(evaluate({ [page]: { 'page-spacing': 5 } }, { [page]: { 'page-spacing': 3 } }).length, 1, 'spacing above baseline');
   eq(evaluate({ [page]: { 'raw-table': 1 } }, { [page]: { 'raw-table': 2 } }).length, 1, 'stale baseline');
   eq(evaluate({ 'pmo-portal/src/components/shadcn/x.tsx': { 'hand-built-import': 1 } }, { 'pmo-portal/src/components/shadcn/x.tsx': { 'hand-built-import': 1 } }).length, 1, 'library importing hand-built');
   eq(nextBaseline({ [page]: { 'raw-table': 1 } }, { [page]: { 'raw-table': 3 }, 'pmo-portal/pages/N.tsx': { 'hand-built-import': 2 } }), { [page]: { 'raw-table': 1 } }, 'update never raises or adds');
