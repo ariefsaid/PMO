@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllRowsByKeyset } from '../pagedRead.ts';
 import { AppError } from '@/src/lib/appError';
+import type { Json } from '@/src/lib/supabase/database.types';
 
 /**
  * erp_snapshots READ-ONLY DAL (Slice 7 task 7.7, ADR-0048). Reads the caller's own-org accounting
@@ -67,7 +68,7 @@ interface AgingDb {
   b_31_60: number | null;
   b_61_90: number | null;
   b_90_plus: number | null;
-  range_labels: Record<string, string> | null;
+  range_labels: Json | null;
   report_date: string | null;
   ageing_based_on: string | null;
   as_of: string;
@@ -115,7 +116,7 @@ function toAgingRow(db: AgingDb): ErpAgingSnapshotRow {
     bucket31to60: db.b_31_60,
     bucket61to90: db.b_61_90,
     bucketOver90: db.b_90_plus,
-    rangeLabels: db.range_labels,
+    rangeLabels: db.range_labels as Record<string, string> | null,
     reportDate: db.report_date,
     ageingBasedOn: db.ageing_based_on,
     asOf: db.as_of,
@@ -125,23 +126,38 @@ function toAgingRow(db: AgingDb): ErpAgingSnapshotRow {
   };
 }
 
-const ACTUALS_COLS = 'project_id,cost_center,account,fiscal_year,debit,credit,net,as_of,source_report,snapshot_id';
-const AGING_COLS = 'party,party_type,currency,total_outstanding,current,b_0_30,b_31_60,b_61_90,b_90_plus,range_labels,report_date,ageing_based_on,as_of,source_report,report_version,snapshot_id';
+// Literal select strings, so the generated types check every column name.
+const ACTUALS_SELECT = 'id,project_id,cost_center,account,fiscal_year,debit,credit,net,as_of,source_report,snapshot_id';
+const AGING_SELECT = 'id,party,party_type,currency,total_outstanding,current,b_0_30,b_31_60,b_61_90,b_90_plus,range_labels,report_date,ageing_based_on,as_of,source_report,report_version,snapshot_id';
 
-/** The slice-7 snapshot tables are added by migration 0100 but not yet in the generated
- *  `database.types.ts` (which lags the P2 migrations app-wide). Cast the typed client to a loose
- *  shape for these reads so the strict table-typing does not reject the query (the cast is confined
- *  to this read-only DAL; RLS still scopes every read). */
-type SnapshotPage = Promise<{ data: unknown[] | null; error: { message: string; code?: string } | null }>;
-interface LooseSnapshotQuery {
-  order(column: string, opts?: { ascending?: boolean }): LooseSnapshotQuery;
-  eq(column: string, value: string): LooseSnapshotQuery;
-  gt(column: string, value: string): LooseSnapshotQuery;
-  limit(n: number): LooseSnapshotQuery;
-  range(from: number, to: number): SnapshotPage;
-  then: SnapshotPage['then'];
+type SnapshotError = { message: string; code?: string } | null;
+/** One snapshot table: how to read its newest `snapshot_id`, and one keyset page of one generation. */
+interface SnapshotReader<T extends { id: string }> {
+  newest(): PromiseLike<{ data: { snapshot_id: string }[] | null; error: SnapshotError }>;
+  page(anchor: string, afterId: string | null, limit: number): PromiseLike<{ data: T[] | null; error: SnapshotError }>;
 }
-const loose = supabase as unknown as { from(table: string): { select(columns: string): LooseSnapshotQuery } };
+
+const actualsReader: SnapshotReader<ActualsDb & { id: string }> = {
+  newest: () => supabase.from('erp_actuals_snapshot').select('snapshot_id').order('created_at', { ascending: false }).limit(1).range(0, 0),
+  page: (anchor, afterId, limit) => {
+    const base = supabase.from('erp_actuals_snapshot').select(ACTUALS_SELECT).eq('snapshot_id', anchor).order('id', { ascending: true });
+    return (afterId === null ? base : base.gt('id', afterId)).limit(limit).range(0, limit - 1);
+  },
+};
+const apAgingReader: SnapshotReader<AgingDb & { id: string }> = {
+  newest: () => supabase.from('erp_ap_aging_snapshot').select('snapshot_id').order('created_at', { ascending: false }).limit(1).range(0, 0),
+  page: (anchor, afterId, limit) => {
+    const base = supabase.from('erp_ap_aging_snapshot').select(AGING_SELECT).eq('snapshot_id', anchor).order('id', { ascending: true });
+    return (afterId === null ? base : base.gt('id', afterId)).limit(limit).range(0, limit - 1);
+  },
+};
+const arAgingReader: SnapshotReader<AgingDb & { id: string }> = {
+  newest: () => supabase.from('erp_ar_aging_snapshot').select('snapshot_id').order('created_at', { ascending: false }).limit(1).range(0, 0),
+  page: (anchor, afterId, limit) => {
+    const base = supabase.from('erp_ar_aging_snapshot').select(AGING_SELECT).eq('snapshot_id', anchor).order('id', { ascending: true });
+    return (afterId === null ? base : base.gt('id', afterId)).limit(limit).range(0, limit - 1);
+  },
+};
 
 /**
  * ⚑ Audit round 8, the `max_rows` class at this scope. These three reads used to fetch the table
@@ -156,10 +172,10 @@ const loose = supabase as unknown as { from(table: string): { select(columns: st
  * resolve the newest `snapshot_id` (a single row), then page every row carrying it. This is strictly
  * less data than before — the old read also dragged back every historical snapshot only to discard it.
  */
-async function newestSnapshotId(table: string): Promise<string | null> {
-  const newest = await loose.from(table).select('snapshot_id').order('created_at', { ascending: false }).limit(1).range(0, 0);
+async function newestSnapshotId(reader: SnapshotReader<{ id: string }>): Promise<string | null> {
+  const newest = await reader.newest();
   if (newest.error) throw new AppError(newest.error.message, newest.error.code);
-  return ((newest.data ?? [])[0] as { snapshot_id?: string } | undefined)?.snapshot_id ?? null;
+  return newest.data?.[0]?.snapshot_id ?? null;
 }
 
 /**
@@ -188,42 +204,34 @@ async function newestSnapshotId(table: string): Promise<string | null> {
  * exactly the class this whole file exists to end. Only the re-assert catches it. It is kept, and it
  * is now covered (`erpSnapshots.test.ts`) rather than asserted by comment.
  */
-async function latestSnapshotRows(table: string, columns: string): Promise<unknown[]> {
+async function latestSnapshotRows<T extends { id: string }>(reader: SnapshotReader<T>): Promise<T[]> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const anchor = await newestSnapshotId(table);
+    const anchor = await newestSnapshotId(reader);
     // ⚑ Round-10 MED-1, closed by 0142: no anchor now means ONE thing — no generation has ever been
     // published for this org (or the sweep published an empty one). It used to ALSO mean "we landed in
     // the gap between the replace's delete and its insert", which rendered "No actuals snapshot yet"
     // — byte-identical to never having synced — for the duration of a multi-thousand-row insert, then
     // cached it for 30s. The atomic replace has no such gap, so this empty is honest.
     if (!anchor) return [];
-    const rows = await fetchAllRowsByKeyset<{ id: string }>((afterId, limit) => {
-      const base = loose.from(table).select(`id,${columns}`).eq('snapshot_id', anchor).order('id', { ascending: true });
-      return (afterId === null ? base : base.gt('id', afterId)).limit(limit).range(0, limit - 1) as PromiseLike<{
-        data: { id: string }[] | null; error: { message: string; code?: string } | null;
-      }>;
-    });
+    const rows = await fetchAllRowsByKeyset<T>((afterId, limit) => reader.page(anchor, afterId, limit));
     // The anchor still being newest proves no replace landed mid-scan, so these rows are one whole
     // generation. (A replace that lands entirely BEFORE the first read is fine — we anchor on it.)
-    if ((await newestSnapshotId(table)) === anchor) return rows;
+    if ((await newestSnapshotId(reader)) === anchor) return rows;
   }
   throw new AppError('the ERP snapshot was replaced while it was being read — retry', 'snapshot-replaced-mid-read');
 }
 
 /** Read the caller's own-org actuals snapshot (current scope). RLS-scoped; empty when no refresh has run. */
 export async function listActualsSnapshot(): Promise<ErpActualsSnapshotRow[]> {
-  const rows = await latestSnapshotRows('erp_actuals_snapshot', ACTUALS_COLS);
-  return (rows as unknown as ActualsDb[]).map(toActualsRow);
+  return (await latestSnapshotRows(actualsReader)).map(toActualsRow);
 }
 
 /** Read the caller's own-org AP aging snapshot (current scope). RLS-scoped; empty when no refresh has run. */
 export async function listApAgingSnapshot(): Promise<ErpAgingSnapshotRow[]> {
-  const rows = await latestSnapshotRows('erp_ap_aging_snapshot', AGING_COLS);
-  return (rows as unknown as AgingDb[]).map(toAgingRow);
+  return (await latestSnapshotRows(apAgingReader)).map(toAgingRow);
 }
 
 /** Read the caller's own-org AR aging snapshot (current scope). RLS-scoped; empty when no refresh has run. */
 export async function listArAgingSnapshot(): Promise<ErpAgingSnapshotRow[]> {
-  const rows = await latestSnapshotRows('erp_ar_aging_snapshot', AGING_COLS);
-  return (rows as unknown as AgingDb[]).map(toAgingRow);
+  return (await latestSnapshotRows(arAgingReader)).map(toAgingRow);
 }
