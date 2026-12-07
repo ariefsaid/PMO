@@ -1,0 +1,68 @@
+/**
+ * The compact Tasks list frame: a person narrows the list by status tab, by name and to their own
+ * tasks, switches the layout, hides a column, clears filters that keep nothing, and sees the bulk
+ * bar take the toolbar's place while rows are ticked. Row behaviour is proven by the TasksTab suites.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+import TasksGrid, { type TasksGridProps } from './TasksGrid';
+
+const setup = (over: Partial<TasksGridProps> = {}) => {
+  const props: TasksGridProps = {
+    title: 'Tasks', total: 4, shown: 4,
+    statusCounts: { 'To Do': 2, 'In Progress': 1, Blocked: 0, Done: 1 },
+    status: 'all', onStatus: vi.fn(), search: '', onSearch: vi.fn(), scope: 'all', onScope: vi.fn(),
+    filters: null, groupMode: 'phase', onGroupMode: vi.fn(),
+    columns: [{ key: 'name', label: 'Task', locked: true }, { key: 'priority', label: 'Priority' }],
+    hiddenColumns: new Set(), onToggleColumn: vi.fn(), view: 'list', onView: vi.fn(), onClearFilters: vi.fn(),
+    children: <p>rows</p>,
+    ...over,
+  };
+  render(<TasksGrid {...props} />);
+  return props;
+};
+
+describe('TasksGrid', () => {
+  it('filters by a status tab, by name, and to the person’s own tasks', async () => {
+    const props = setup();
+    expect(screen.getByRole('tab', { name: /All tasks\s*4/ })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('tab', { name: /In progress\s*1/i }));
+    expect(props.onStatus).toHaveBeenCalledWith('In Progress');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'r');
+    expect(props.onSearch).toHaveBeenCalledWith('r');
+    await userEvent.click(screen.getByRole('button', { name: 'Mine' }));
+    expect(props.onScope).toHaveBeenCalledWith('mine');
+    expect(screen.getByText('Showing 4 of 4 tasks')).toBeInTheDocument();
+  });
+
+  it('switches the layout and hides a column from Settings', async () => {
+    const props = setup();
+    await userEvent.click(screen.getByRole('tab', { name: 'Board' }));
+    expect(props.onView).toHaveBeenCalledWith('board');
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Priority' }));
+    expect(props.onToggleColumn).toHaveBeenCalledWith('priority');
+  });
+
+  it('offers Clear filters when the filters keep nothing', async () => {
+    const props = setup({ shown: 0 });
+    expect(screen.getByText('No tasks match these filters')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(props.onClearFilters).toHaveBeenCalled();
+  });
+
+  it('shows the bulk bar in place of the toolbar while rows are ticked', () => {
+    setup({ bulkBar: <div role="group" aria-label="Bulk task actions" /> });
+    expect(screen.getByRole('group', { name: 'Bulk task actions' })).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Search tasks' })).not.toBeInTheDocument();
+  });
+
+  it('shows no counts while the tasks load, never zeros', () => {
+    setup({ loading: true, total: 0, shown: 0, statusCounts: { 'To Do': 0, 'In Progress': 0, Blocked: 0, Done: 0 } });
+    expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All tasks' })).toBeInTheDocument();
+  });
+});

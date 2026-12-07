@@ -101,6 +101,10 @@ export async function listUsersPage(input: {
   page: number;
   pageSize: number;
   search?: string;
+  /** Keep only these access levels; absent or empty keeps all. */
+  roles?: UserRole[];
+  /** Keep only people in this state; absent keeps both. */
+  status?: 'active' | 'disabled';
 }): Promise<UserDirectoryPage> {
   const from = Math.max(0, input.page - 1) * input.pageSize;
   let query = supabase.from('profiles').select(USER_DIRECTORY_COLUMNS, { count: 'exact' });
@@ -109,6 +113,8 @@ export async function listUsersPage(input: {
     const pattern = likeAny(term);
     query = query.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
   }
+  if (input.roles?.length) query = query.in('role', input.roles);
+  if (input.status) query = query.eq('status', input.status);
   const { data, error, count } = await query
     .order('full_name')
     .order('id')

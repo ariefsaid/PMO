@@ -1,12 +1,19 @@
-// @e2e-isolation: self-isolated — creates its own uniquely named item, unit, BoQ line, work order, site location, sections and requests each run (stock, request and section history are append-only or referenced, so none is deleted); sets the org's material-request chain (read only by this feature) to one Project Manager step.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to one Project Manager step and restores the prior chain in afterEach (#3417); its own item, unit, BoQ line, work order, site location, sections and requests keep the rest isolated (append-only or referenced, so none is deleted).
 /** AC-WOS-019 — goal: a project manager splits a work order into sections with foremen and planned amounts, a field controller requests material on one, the manager sets it ready, and the page's figures add up to the work order's (400 + 350 + 250 = 1,000; cable 40 + 10 + 20 = 70). */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from './helpers';
-import { inDays } from './support/jobJourney';
-import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
-import { formatExactMoney } from '../src/lib/format';
-import { SEED_PROJECT_ID, SEED_PROJECT_NAME, makeItem, runSuffix, userClient } from './support/stockFixture';
+import { requireServiceRoleKey, signIn } from '../helpers';
+import { inDays } from '../support/jobJourney';
+import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
+import { formatExactMoney } from '../../src/lib/format';
+import { SEED_PROJECT_ID, SEED_PROJECT_NAME, makeItem, runSuffix, userClient } from '../support/stockFixture';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
+import { ORG_ID } from '../support/jobFixtures';
+
+// Serial lane (#3417): the chain is org-wide, so the journey puts the prior chain back afterwards.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test.setTimeout(180_000);
 

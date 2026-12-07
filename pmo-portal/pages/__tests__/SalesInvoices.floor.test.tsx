@@ -184,7 +184,22 @@ beforeEach(async () => {
 });
 
 describe('Sales invoices — floor (receivables)', () => {
-  it('floor: Group by Project then None regroups the rows and clears the URL (floor-tests/receivables.md 12)', async () => {
+  it('the desktop list opens grouped by next step and a row carries its next action as a button', async () => {
+    h.invoices.data = [
+      nativeInvoice({ id: 'si-a', pmo_number: 'INV-A', status: 'Unpaid', erp_outstanding_amount: 600_000 }),
+      nativeInvoice({ id: 'si-b', pmo_number: 'INV-B', status: 'Paid', erp_outstanding_amount: 0 }),
+    ];
+    const user = userEvent.setup();
+    renderPage('/finance/receivables?view=invoices', true);
+
+    expect(screen.getByRole('button', { name: /Needs you\s*1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Closed\s*1/ })).toBeInTheDocument();
+    expect(within(rowFor('INV-B')).queryByRole('button', { name: /: INV-B/ })).not.toBeInTheDocument();
+    await user.click(within(rowFor('INV-A')).getByRole('button', { name: /: INV-A$/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('floor: Group by Project then None regroups the rows and records the choice in the URL (floor-tests/receivables.md 12)', async () => {
     h.invoices.data = [
       nativeInvoice({ id: 'si-a', pmo_number: 'INV-A', status: 'Unpaid', erp_outstanding_amount: 600_000 }),
       nativeInvoice({ id: 'si-b', pmo_number: 'INV-B', project_id: 'proj-2', status: 'Unpaid', erp_outstanding_amount: 400_000 }),
@@ -198,7 +213,8 @@ describe('Sales invoices — floor (receivables)', () => {
     expect(screen.getByRole('button', { name: /Beta Norates\s*1/ })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none');
-    expect(screen.getByTestId('location')).not.toHaveTextContent('group=');
+    // The desktop list now opens grouped by next step, so None is a stated choice in the URL.
+    expect(screen.getByTestId('location')).toHaveTextContent('group=none');
     expect(screen.queryByRole('button', { name: /Alpha Platform\s*\d/ })).not.toBeInTheDocument();
     expect(rowFor('INV-A')).toBeInTheDocument();
     expect(rowFor('INV-B')).toBeInTheDocument();

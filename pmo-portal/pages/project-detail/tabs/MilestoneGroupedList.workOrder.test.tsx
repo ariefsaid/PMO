@@ -1,6 +1,6 @@
 /** #3192 — the project task list groups by work order: one section per work order with its done/open roll-up. */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import MilestoneGroupedList from './MilestoneGroupedList';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
@@ -58,6 +58,20 @@ describe('MilestoneGroupedList — group by work order (#3192)', () => {
     expect(screen.getByText('WO-1 · Pump: checks')).toBeInTheDocument();
     expect(screen.queryByText('No work order')).toBeNull();
     expect(within(screen.getByRole('table')).getByText('Ungrouped')).toBeInTheDocument();
+  });
+
+  it('folds a section from its own name, and opens it again', () => {
+    renderList('workOrder');
+    const name = screen.getByRole('button', { name: 'WO-2 · Valve' });
+    expect(name).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Site walk')).toBeInTheDocument();
+    fireEvent.click(name);
+    expect(screen.getByRole('button', { name: 'WO-2 · Valve' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Site walk')).toBeNull();
+    // The other sections keep their tasks.
+    expect(screen.getByText('Check the material')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'WO-2 · Valve' }));
+    expect(screen.getByText('Site walk')).toBeInTheDocument();
   });
 
   describe('the group header dates', () => {

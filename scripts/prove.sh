@@ -6,7 +6,7 @@
 #   scripts/prove.sh         every step of CI's `checks` job, the unit tests the diff can reach, the
 #                            touched pgTAP files. Stamps `full`, or `local` when the diff also needs
 #                            the test box.
-#   scripts/prove.sh --box   after the branch is pushed and before its pull request: the test-box
+#   scripts/prove.sh --box   before the pull request, at the same time as the plain run: the test-box
 #                            steps (whole pgTAP job for a migration or seed change, the affected
 #                            browser journeys for a screen change). Stamps `full`.
 #   scripts/prove.sh --plan  print the steps for this diff and run nothing.
@@ -76,17 +76,23 @@ run() { # run <name> <command...>: stop at the first red step and name it
 stamp() { mkdir -p "$stamps"; echo "$1 $(date -u +%FT%TZ)" > "$stamps/$sha"; echo; echo "prove: $(git rev-parse --short HEAD) stamped $1."; }
 
 if [ "${1:-}" = "--box" ]; then
-  [ -f "$stamps/$sha" ] || { echo "prove: run scripts/prove.sh first." >&2; exit 1; }
-  [ "$(git rev-parse "origin/$branch" 2>/dev/null)" = "$sha" ] || { echo "prove: push this commit first (a branch with no pull request starts no CI); the test box fetches it from GitHub." >&2; exit 1; }
+  # The box fetches the commit from GitHub. A box/ branch takes no pull request and starts no CI, so
+  # this step needs no local stamp first: run it at the same time as the local steps.
+  [ -z "$(git status --porcelain)" ] || { echo "prove: commit or remove your changes first; a stamp is for one commit." >&2; exit 1; }
+  branch="box/proof-$(git rev-parse --short HEAD)"
+  git push -q --force origin "HEAD:refs/heads/$branch" || { echo "prove: could not push $branch for the test box." >&2; exit 1; }
   for need in $needs; do
     case "$need" in
       db)  run "test box: whole pgTAP job" "$root/scripts/test-box.sh" "$branch" db ;;
-      e2e) journeys="$(node "$root/scripts/affected-e2e.mjs" --base "$base" 2>/dev/null | grep -E '\.spec\.ts' | tr '\n' ' ')"
+      e2e) journeys="$(node "$root/scripts/affected-e2e.mjs" --base "$base" 2>/dev/null | grep -E '^e2e/[^ ]+\.spec\.ts$' | tr '\n' ' ')"
            if [ -n "$journeys" ]; then run "test box: affected browser journeys" "$root/scripts/test-box.sh" "$branch" e2e $journeys
            else echo "── prove: no browser journey reaches this diff"; fi ;;
     esac
   done
-  stamp full; exit 0
+  git push -q origin ":refs/heads/$branch" 2>/dev/null || true
+  mkdir -p "$stamps"; touch "$stamps/$sha.box"
+  if [ -f "$stamps/$sha" ]; then stamp full; else echo; echo "prove: the test-box steps are green for $(git rev-parse --short HEAD). The local steps stamp it: scripts/prove.sh"; fi
+  exit 0
 fi
 
 cd "$root/pmo-portal" || exit 1
@@ -108,9 +114,9 @@ for step in $steps; do
   esac
 done
 
-if [ -n "$needs" ]; then
+if [ -n "$needs" ] && [ ! -f "$stamps/$sha.box" ]; then
   stamp local
-  echo "This diff also needs the test box ($(echo $needs)). Push the branch (no pull request yet), then: scripts/prove.sh --box"
+  echo "This diff also needs the test box ($(echo $needs)): scripts/prove.sh --box. It can run at the same time as this one."
 else
   stamp full
 fi

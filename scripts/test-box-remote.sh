@@ -3,7 +3,9 @@
 # Takes the first free slot (own checkout + own Supabase stack), else waits for one.
 # TEST_BOX_ALONE=1 waits for every slot and holds them all: for a run that measures time.
 # Slot 1 = ~/PMO, stack pmo-portal (543xx), lock ~/run.lock. Slot k>1 = ~/slots/s<k>, stack pmo-s<k> (6k3xx).
-# Wrapped in main(): bash reads this from stdin, so a child (npm, vitest) could eat unparsed lines.
+# Wrapped in main() and called with </dev/null: bash reads this script from the ssh stdin, which stays open.
+# Without both, a child (npm, vitest) can eat unparsed lines, and a prompt in `supabase db reset`
+# ("Bucket ... already exists. Overwrite? [Y/n]") waits on that stdin while holding the net lock (#3384).
 main() {
 set -euo pipefail
 b="$1"; kind="$2"; shift 2
@@ -42,6 +44,9 @@ fi
 # so two slots building at once both chose :3000. Slot 1 keeps :3000 (auth-email journeys need it).
 export E2E_PORT="${E2E_PORT:-$((3000 + (k - 1) * 10))}" E2E_CONSENT_PORT="${E2E_CONSENT_PORT:-$((3100 + (k - 1) * 10))}"
 echo "[test-box] slot $k ($(pwd))" >&2
+# This run holds the slot's lock, so anything still listening on the slot's app ports is an orphan
+# of a stopped run (7 Dec: a left-over preview server failed the next run after its 23-minute db step).
+for port in "$E2E_PORT" "$E2E_CONSENT_PORT"; do fuser -k "$port/tcp" >/dev/null 2>&1 || true; done
 git fetch -q origin "$b"
 git checkout -q -f --detach FETCH_HEAD
 git clean -qfd -e node_modules -e .env.local
@@ -73,11 +78,11 @@ h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
   { (cd pmo-portal && npm ci --no-audit --no-fund --silent) && echo "$h" > pmo-portal/node_modules/.lock-sha; }
 case "$kind" in
   unit) cd pmo-portal && npx vitest run "$@" ;;
-  db)   scripts/with-db-lock.sh bash -o pipefail -c 'scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -3 && supabase test db "$@" 2>&1 | tail -60' _ "$@" ;;
+  db)   scripts/with-db-lock.sh bash -o pipefail -c 'scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -3 && node scripts/anon-definer-inventory.mjs && supabase test db "$@" 2>&1 | tail -60' _ "$@" ;;
   # Built app by default, as CI runs it: a cold dev server's first compile missed a 30 s setup timeout (1 Dec).
   e2e)  E2E_SERVER="${E2E_SERVER:-build}" E2E_WORKERS="${E2E_WORKERS:-4}" scripts/e2e-local.sh --reset "$@" ;;
   run)  "$@" ;;
   *)    echo "unknown kind: $kind (unit|db|e2e|run)" >&2; exit 2 ;;
 esac
 }
-main "$@"
+main "$@" </dev/null

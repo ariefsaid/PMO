@@ -693,7 +693,8 @@
         "label": "Pages",
         "range": "{{from}}–{{to}} of {{total}}",
         "prev": "Previous page",
-        "next": "Next page"
+        "next": "Next page",
+        "rowsPerPage": "Rows per page"
       },
       "focus": {
         "showing": "Showing {{name}}",
@@ -743,7 +744,19 @@
         "linkAction": "Link them to a person",
         "noCrew": "Not in any crew, so they have no work to check in to.",
         "crewAction": "Add them to a crew"
-      }
+      },
+      "count_one": "{{count}} user",
+      "count_other": "{{count}} users",
+      "search": {
+        "contains": "contains"
+      },
+      "filters": {
+        "button": "Filters",
+        "anyStatus": "Any status",
+        "clear": "Clear"
+      },
+      "viewSettings": "View settings",
+      "columnsLabel": "Columns"
     },
     "spendApprovers": {
       "tiers": {

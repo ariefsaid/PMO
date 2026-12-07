@@ -1,17 +1,33 @@
 /**
- * Task status cell (XG03-005 / T-44) — the task list's one editable status affordance,
- * extracted beside the list columns it renders in. A static pill, or an inline select for
- * those who may set the status (managers: any; Engineer: own task only — the gating
- * decision arrives via the `editable` prop; TasksTab owns the permission and the write).
- * The ADR-0056 pending-push badge rides alongside when the write routes externally.
+ * Task status cell (XG03-005 / T-44) — the task list's one editable status affordance. A quiet status
+ * badge, or, for those who may set the status (managers: any; Engineer: own task only — the gating
+ * decision arrives via the `editable` prop; TasksTab owns the permission and the write), a badge that
+ * opens a native select of every status. The ADR-0056 pending-push badge rides alongside when the
+ * write routes externally. Built from library parts: the ReUI Badge and the shadcn NativeSelect.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField, StatusPill } from '@/src/components/ui';
+import { Badge } from '@/src/components/reui/badge';
+import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
+import { statusLabel } from '@/src/lib/status/statusMap';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
-import { STATUS_OPTIONS } from './taskViewModel';
+import { STATUSES } from './taskViewModel';
+
+/** The dot beside each status word (the word always rides along: colour is never the only signal). */
+const STATUS_DOT: Record<TaskStatus, string> = {
+  'To Do': 'bg-status-open-text', 'In Progress': 'bg-warning', Blocked: 'bg-destructive', Done: 'bg-success',
+};
+
+/** The status as a small outlined badge with its dot. */
+export const TaskStatusBadge: React.FC<{ status: TaskStatus }> = ({ status }) => {
+  const { t } = useTranslation('status');
+  return <Badge variant="outline" className="gap-1.5 font-normal">
+    <span aria-hidden className={`size-1.5 rounded-full ${STATUS_DOT[status] ?? 'bg-muted-foreground'}`} />
+    {statusLabel('task', status, t)}
+  </Badge>;
+};
 
 interface TaskStatusCellProps {
   task: TaskWithRefs;
@@ -23,53 +39,51 @@ interface TaskStatusCellProps {
 
 export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, disabled, pendingPush, onChange }) => {
   const { t } = useTranslation('project');
+  const { t: tStatus } = useTranslation('status');
   const [editing, setEditing] = useState(false);
-  const selectContainerRef = useRef<HTMLDivElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const label = `${t('projectDetail.tasks.statusFor', 'Status for')} ${task.name}`;
 
   useEffect(() => {
-    if (editing) selectContainerRef.current?.querySelector('select')?.focus();
+    if (editing) selectRef.current?.focus();
   }, [editing]);
 
-  const status = editable ? (
-    editing ? (
-      <div ref={selectContainerRef}>
-        <SelectField
-          hideLabel
-          label={label}
-          value={task.status}
-          disabled={disabled}
-          onChange={(value) => {
-            setEditing(false);
-            onChange(task, value as TaskStatus);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              setEditing(false);
-              buttonRef.current?.focus();
-            }
-          }}
-          onBlur={() => setEditing(false)}
-          options={STATUS_OPTIONS}
-          className="w-auto min-w-[108px]"
-        />
-      </div>
-    ) : (
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => setEditing(true)}
-        className="touch-target inline-flex min-h-8 items-center rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <StatusPill record="task" state={task.status} />
-      </button>
-    )
+  const status = !editable ? <TaskStatusBadge status={task.status} /> : editing ? (
+    <NativeSelect
+      ref={selectRef}
+      size="sm"
+      aria-label={label}
+      value={task.status}
+      disabled={disabled}
+      onClick={(event) => event.stopPropagation()}
+      onChange={(event) => {
+        setEditing(false);
+        onChange(task, event.target.value as TaskStatus);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setEditing(false);
+          buttonRef.current?.focus();
+        }
+      }}
+      onBlur={() => setEditing(false)}
+      className="min-w-28 max-md:[&_select]:h-11!"
+    >
+      {STATUSES.map((s) => <NativeSelectOption key={s} value={s}>{statusLabel('task', s, tStatus)}</NativeSelectOption>)}
+    </NativeSelect>
   ) : (
-    <StatusPill record="task" state={task.status} />
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={(event) => { event.stopPropagation(); setEditing(true); }}
+      className="inline-flex items-center rounded-sm outline-none max-md:min-h-11 focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <TaskStatusBadge status={task.status} />
+    </button>
   );
 
   return (

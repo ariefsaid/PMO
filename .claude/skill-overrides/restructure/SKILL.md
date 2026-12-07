@@ -30,9 +30,9 @@ and action still there.
    the reason for a skip. Show the owner this list before building; a missing filter costs one line
    here and a rebuild later. Save the picture and the list in the main checkout as
    `docs/private/look-proof/<screen>/reference.png` and `promise.md`, and capture `before.png` now.
-   Copy the shape of a finished screen: one card, title band, one toolbar row, grid, footer. The
-   two built examples, Users and project Tasks, are on the branch `batch/2026-12-07-screen-rules`
-   until their browser tests pass (`git show <branch>:pmo-portal/pages/admin-users/UserDirectory.tsx`). For each promise, name the library part that gives it
+   Copy the shape of a finished screen: Users (`pages/admin-users/UserDirectory.tsx`) or project
+   Tasks (`pages/project-detail/tabs/TasksGrid.tsx`): one card, title band, one toolbar row, grid,
+   footer. For each promise, name the library part that gives it
    (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
    *Done when* every promise has a library part, or is named as a gap for the owner.
 4. **Compose the whole screen once.** Read [references/compose.md](references/compose.md). Decide the

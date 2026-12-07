@@ -29,7 +29,7 @@ export function useProjectIdentity(enabled = true) {
 }
 
 /**
- * Project pickers: id, name, short_name, code, status, PM; the same rows as `useProjects()`
+ * Project pickers: id, name, short_name, code, status, PM, currency and tax basis; the same rows as `useProjects()`
  * without the full row and joins. Under `projectKeys.all` so project writes invalidate it.
  */
 export function useProjectPickerOptions(enabled = true) {
@@ -47,7 +47,8 @@ export function useProjectPickerOptions(enabled = true) {
   });
 }
 
-const toPickerOption = ({ id, name, short_name, code, status, project_manager_id }: ProjectWithRefs): ProjectPickerOption => ({ id, name, short_name, code, status, project_manager_id });
+const toPickerOption = ({ id, name, short_name, code, status, project_manager_id, currency, tax_treatment, tax_rate, tax_base_numerator, tax_base_denominator }: ProjectWithRefs): ProjectPickerOption =>
+  ({ id, name, short_name, code, status, project_manager_id, currency, tax_treatment, tax_rate, tax_base_numerator, tax_base_denominator });
 
 export function useProjects(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();

@@ -9,7 +9,7 @@ nothing. A fourth CI round on one branch is refused without the owner's quoted O
 |---|---|---|
 | See the steps | `scripts/prove.sh --plan` | Prints the local and test-box steps for this diff. Runs nothing. |
 | Prove locally | `scripts/prove.sh` | Runs guards, typecheck, both lints, the unit tests the diff reaches, the build, and the script and pgTAP tests the diff touches. |
-| Prove on the test box | `scripts/prove.sh --box` | After the first push and before the pull request: the whole pgTAP job, or the affected browser journeys. |
+| Prove on the test box | `scripts/prove.sh --box` | Before the pull request, at the same time as the local run: the whole pgTAP job, or the affected browser journeys. It pushes its own `box/` branch, which starts no CI. |
 
 1. **CI confirms; it does not discover.** Prove the change before the push. A push made to find out what is
    broken is the mistake this gate exists for.

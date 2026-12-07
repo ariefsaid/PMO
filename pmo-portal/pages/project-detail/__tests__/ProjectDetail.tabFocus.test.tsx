@@ -59,6 +59,8 @@ const projData = [
 
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: projData, isPending: false }),
+  // The work-order tab reads its project choices through the lighter picker read (#3350).
+  useProjectPickerOptions: () => ({ data: [], isPending: false, isLoading: false }),
   useProject: (id: string) => ({
     isPending: false,
     isError: false,

@@ -8,7 +8,7 @@ import {
 } from '@/src/components/ui';
 import { salesInvoiceStatusLabel, type StatusFilter } from './salesInvoiceListModel';
 
-type InvoiceGroupMode = 'none' | 'client' | 'project';
+type InvoiceGroupMode = 'none' | 'client' | 'project' | 'step';
 
 /** The receivables list toolbar: status filter, customer/project chips, overdue toggle, group-by. */
 const SalesInvoicesFilters: React.FC<{

@@ -6,8 +6,8 @@ import { cn } from '@/src/components/ui/cn';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
 import { DataTable, type Column } from '@/src/components/ui/DataTable';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
-import { Icon } from '@/src/components/ui/icons';
-import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';
+import { Icon, type IconName } from '@/src/components/ui/icons';
+import { KPIRow, KPITile, KPITileError, type KPITone } from '@/src/components/ui/KPITile';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { LateText } from '@/src/components/ui/LateText';
 import { isMostUrgentLateRow } from '@/src/components/ui/lateTextRows';
@@ -56,13 +56,14 @@ import { ApprovalItems } from './ApprovalItems';
 import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
+import { ProjectHealthTable } from './ProjectHealthTable';
 import { FinancesCard, LeftToBillSection } from './FinancesCard';
 import { healthOrder, overBudget, overdueTaskCount } from './homeHealth';
 import { WorkOrdersTile } from '@/src/components/dashboard/WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { ProjectPortfolioTable } from './ProjectPortfolioTable';
 
-type TileOpts = { label?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean };
+type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
 /** The order of "waits on you" rows per role (a row is drawn only when its count is above zero). */
 const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
@@ -237,7 +238,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon="grid" tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
+    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -424,7 +425,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   if (overview) {
     // One grid: 12 columns, one gutter (--space-panel-gap, 24px desktop). At 1440 the canvas is 1168px:
     // 12c + 11 x 24 = 1168 -> c = 75.33; a half is 6c + 5g = 572, a third 4c + 3g = 373.3; 3 x 373.3 + 2 x 24 = 1168.
-    // Rows: Waits on you and financial queues (6) | Project health (6) · Figures (12) · Billing (12) · then
+    // Rows: Figures as icon tiles (12) · Waits on you (6) | Finances over Purchasing (6) · Project health table (12) · Billing (12) · then
     // Executive/Admin: Sales (12); Finance: Billing carries owed by age · Client overdue (12) · Ready to pay (12).
     // Below 900px every block takes the full width, with waits and health ahead of position figures.
     const lossRange = figures.winRateRange;
@@ -435,19 +436,22 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // Each tile carries a secondary line so their captions end together at the band's foot.
     const marginStatus = figures.figureStatus('billed-margin');
     const bandTiles = [
-      moneyTile(todayFigure('contract-on-hand'), { caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
-      moneyTile(invoiced, { label: t('home.invoiced', 'Invoiced'), caption: periodLabel }),
-      moneyTile(collected, collectedOpts),
-      moneyTile(leftToBill, { label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
+      moneyTile(todayFigure('contract-on-hand'), { icon: 'doc', tone: 'blue', caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
+      moneyTile(invoiced, { icon: 'invoices', tone: 'violet', label: t('home.invoiced', 'Invoiced'), caption: periodLabel }),
+      moneyTile(collected, { ...collectedOpts, icon: 'payments', tone: 'green' }),
+      moneyTile(leftToBill, { icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
       // One label in every state: the figure is always the known amount (AC-1414), so it says so before its read lands.
       // While loading, the tile is held only if it showed last time, so the band does not settle from five to four.
       (marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts
-        ? moneyTile(margin, { label: t('dashboard:hub.company.knownMarginOnBilledWork', 'Known margin on billed work'), caption: t('home.marginCaption', 'Billed revenue less spending') }) : null,
+        ? moneyTile(margin, { icon: 'chart-column', tone: 'blue', label: t('dashboard:hub.company.knownMarginOnBilledWork', 'Known margin on billed work'), caption: t('home.marginCaption', 'Billed revenue less spending') }) : null,
     ].filter((tile) => tile !== null);
-    // Five figures do not fit one line below 1280px (values ran past their cells at 1024): there they sit three over two.
-    const band = tilesRow(cn('grid-cols-2 max-[899px]:[&>*:last-child:nth-child(odd)]:col-span-2', bandTiles.length >= 5
-      ? 'min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr'
-      : 'min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'), bandTiles);
+    // The figures lead the page as separate icon tiles (the reference's first row): two a line on a phone, then
+    // one line of four; a fifth (known margin) makes three over two until 1280px, where five fit.
+    const band = (
+      <section aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')} className={cn('grid min-w-0 grid-cols-2 gap-4 max-[899px]:[&>*:last-child:nth-child(odd)]:col-span-2 [&>*]:rounded-lg [&>*]:border [&>*]:border-border', bandTiles.length >= 5
+        ? 'min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr'
+        : 'min-[900px]:grid-flow-col min-[900px]:auto-cols-fr')}>{bandTiles}</section>
+    );
 
     // Each card takes its natural height; for Executive/Admin, Purchasing by stage (the right column's last card)
     // absorbs the few pixels that let the column end level with Project health.
@@ -461,11 +465,16 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         payables={figures.payables} payablesPending={figures.payablesPending} payablesError={figures.payablesError || erpPurchases.isError}
         retry={retryOwed} />
     );
-    const healthCard = (
-      <ProjectHealthCard className={cn('min-w-0 min-[900px]:col-span-6', 'min-[900px]:col-start-7 min-[900px]:row-start-1', 'max-[899px]:order-4')} rows={healthRows} delivery={healthDelivery.data}
-        pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
-        budgetLinkOnOverBudget={finance} />
-    );
+    // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
+    const healthState = figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} />
+      : figures.dashboardError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={figures.dashboardRetry} quiet /> : undefined;
+    const healthCard = wide
+      ? <ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} />
+      : (
+        <ProjectHealthCard className={cn('min-w-0', 'max-[899px]:order-4')} rows={healthRows} delivery={healthDelivery.data}
+          pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
+          budgetLinkOnOverBudget={finance} />
+      );
     const availableApprovals = needs.availableApprovals ?? needs.approvals;
     const approvalsTotal = availableApprovals?.length ?? 0;
     const otherWaits = waitRows.filter((row) => row.id !== 'approvals');
@@ -481,11 +490,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         </> : undefined}
         actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
+    // Second row: what waits on you (left) beside what is owed each way and purchasing (right). Third: the queue.
     const firstRow = (
       <>
-        {/* Waiting decisions lead the overview at every width. */}
-        <div className={cn('flex min-w-0 flex-col gap-[var(--space-panel-gap)] min-[900px]:col-span-6', 'min-[900px]:col-start-1 min-[900px]:row-start-1', 'max-[899px]:contents')}>
-          {waits}
+        <div className={cn('min-w-0 min-[900px]:col-span-6', 'max-[899px]:contents')}>{waits}</div>
+        <div className={cn('flex min-w-0 flex-col gap-[var(--space-panel-gap)] min-[900px]:col-span-6', 'max-[899px]:contents')}>
           {owedCard}
           {!finance && <PurchasingCard className="max-[899px]:order-7" counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />}
         </div>
@@ -549,8 +558,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           </div>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
           <div data-testid="home-grid" className="grid items-start gap-[var(--space-panel-gap)] max-[899px]:grid-cols-1 min-[900px]:grid-cols-12">
-            {firstRow}
             <div ref={bandRef} className="min-w-0 max-[899px]:order-5 min-[900px]:col-span-12">{band}</div>
+            {firstRow}
             {billingBand}
             {lowerRows}
             <div ref={workOrdersRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-10')}>

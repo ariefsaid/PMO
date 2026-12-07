@@ -285,6 +285,20 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
     expect(screen.getByText('Only an Admin can change this.')).toBeInTheDocument();
   });
 
+  it('#3409 the map waits for the accounting-system read, so the page paints once and a native org never flashes the map', async () => {
+    let releaseBindings!: (rows: unknown[]) => void;
+    ledgerMock.mockReturnValue(new Promise((r) => { releaseBindings = r; }));
+    renderPage('Admin', '/administration/accounting', 'live');
+    await waitFor(() => expect(listMock).toHaveBeenCalled());
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); // the map rows land; bindings still in flight
+    expect(screen.getByTestId('budget-account-map-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Budget account map')).not.toBeInTheDocument();
+    await act(async () => { releaseBindings([]); });
+    expect(await screen.findByText('Native equipment costing')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(catalogueMock).not.toHaveBeenCalled();
+  });
+
   it('keeps the account chart loading state distinct from a loaded empty proposal set', async () => {
     catalogueMock.mockReturnValue(new Promise(() => {}));
     renderPage('Admin', '/administration/accounting', 'live');

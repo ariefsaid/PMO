@@ -191,7 +191,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       const overpaid = overpaidBy(inv);
       const paid = paidToDate(inv);
       // Unknown is not a dash in every row: a column unknown on every row is dropped, and the page says why once.
-      if (inv.erp_outstanding_amount == null && paid == null && overpaid == null) return null;
+      if (inv.erp_outstanding_amount == null && paid == null && overpaid == null) return <span className="text-muted-foreground">—</span>;
       return (
         <span className="flex w-full flex-col items-end gap-0.5 text-right">
           <span className="tabular text-control">

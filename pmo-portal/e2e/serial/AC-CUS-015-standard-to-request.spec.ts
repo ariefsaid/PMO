@@ -1,11 +1,18 @@
-// @e2e-isolation: self-isolated — creates its own uniquely named item, contract line (with a unique work unit no other standard matches), work order, site location and standard each run; archives its standard afterwards; sets the org's material-request chain (read only by this feature) to a single Project Manager step.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to a single Project Manager step and restores the prior chain in afterEach (#3417); its own item, contract line (with a unique work unit no other standard matches), work order, site location and standard keep the rest isolated; archives its standard afterwards.
 /** AC-CUS-015 — goal: a planner turns a usage standard into a consumable plan for a work order, and a site user's request is checked against that plan: the form shows the generated figure with its source, asks for a reason when over it, and the request goes through. */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { signIn, requireServiceRoleKey } from './helpers';
-import { roleJobUser } from './support/roleJobUser';
-import { SEED_PROJECT_ID, SEED_PROJECT_NAME, makeItem, runSuffix, userClient } from './support/stockFixture';
-import { openWorkOrderArea } from './support/workOrderArea';
+import { signIn, requireServiceRoleKey } from '../helpers';
+import { roleJobUser } from '../support/roleJobUser';
+import { SEED_PROJECT_ID, SEED_PROJECT_NAME, makeItem, runSuffix, userClient } from '../support/stockFixture';
+import { openWorkOrderArea } from '../support/workOrderArea';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
+import { ORG_ID } from '../support/jobFixtures';
+
+// Serial lane (#3417): the chain is org-wide, so the journey puts the prior chain back afterwards.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test.setTimeout(180_000);
 

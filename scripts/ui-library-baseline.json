@@ -1,208 +1,161 @@
 {
  "pmo-portal/pages/AdminUsers.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/Administration.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 29
+  "hand-built-import": 3
  },
  "pmo-portal/pages/AdministrationCredits.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/AdministrationDocumentCategories.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 18
+  "hand-built-import": 2
  },
  "pmo-portal/pages/AdministrationExchangeRates.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/AdministrationFeatures.tsx": {
   "hand-built-import": 1,
   "raw-table": 1
  },
  "pmo-portal/pages/AdministrationRoleNames.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/AdministrationTerminology.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/AdministrationUsage.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/Approvals.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 15
+  "hand-built-import": 1
  },
  "pmo-portal/pages/BillingBoard.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 13
+  "hand-built-import": 2
  },
  "pmo-portal/pages/BillingBoardWorkOrderSteps.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 12
+  "hand-built-import": 1
  },
  "pmo-portal/pages/BillingPlan.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 26
+  "hand-built-import": 4
  },
  "pmo-portal/pages/BudgetProjection.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 33
+  "hand-built-import": 3
  },
  "pmo-portal/pages/Calendar.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/Companies.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 10
+  "hand-built-import": 1
  },
  "pmo-portal/pages/CompanyDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/ContactDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 10
+  "hand-built-import": 1
  },
  "pmo-portal/pages/Contacts.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/DeliveryNotePrint.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/EquipmentPlanSettings.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 5
+  "hand-built-import": 2
  },
  "pmo-portal/pages/EquipmentPlans.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 30
+  "raw-table": 1
  },
  "pmo-portal/pages/ExpenseClaimDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ExpenseClaimNew.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 18
+  "hand-built-import": 4
  },
  "pmo-portal/pages/ExpenseClaims.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/FinancialStatements.tsx": {
-  "hand-built-import": 5,
-  "page-spacing": 6
+  "hand-built-import": 5
  },
  "pmo-portal/pages/ImprestFloatDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 30
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ImprestFloats.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/IncidentDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 17
+  "hand-built-import": 1
  },
  "pmo-portal/pages/IncomingPayments.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/Integrations.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/Journals.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 4
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ManagementPack.tsx": {
-  "hand-built-import": 5,
-  "page-spacing": 28
+  "hand-built-import": 5
  },
  "pmo-portal/pages/ManagementPackEarned.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/MasterData.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 24
+  "hand-built-import": 1
  },
  "pmo-portal/pages/MaterialRequestDetail.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/MaterialRequestNew.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 9
+  "hand-built-import": 2
  },
  "pmo-portal/pages/MaterialRequestSettings.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 17
+  "hand-built-import": 2
  },
  "pmo-portal/pages/MaterialRequests.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/MeetingActionItemsList.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/MeetingCreate.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 14
+  "hand-built-import": 2
  },
  "pmo-portal/pages/MeetingDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/Meetings.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 4
+  "hand-built-import": 2
  },
  "pmo-portal/pages/MyHome.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/MyTasks.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 20
+  "hand-built-import": 1
  },
  "pmo-portal/pages/MyViewsPage.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/NotFound.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/Procurement.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 5
+  "hand-built-import": 4
  },
  "pmo-portal/pages/ProcurementCreate.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 23
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ProcurementDetails.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 39
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ProfileSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 24
+  "hand-built-import": 1
  },
  "pmo-portal/pages/ProjectBudget.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 44
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ProjectNew.tsx": {
   "hand-built-import": 1
@@ -214,384 +167,277 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/PurchaseTypeSettings.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 8
+  "hand-built-import": 3
  },
  "pmo-portal/pages/SafetySummary.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 19
+  "raw-table": 1
  },
  "pmo-portal/pages/SalesInvoices.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 18
+  "hand-built-import": 2
  },
  "pmo-portal/pages/SalesPipeline.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 15
+  "hand-built-import": 2
  },
  "pmo-portal/pages/TaskDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
- },
- "pmo-portal/pages/Terms.tsx": {
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/TimesheetReview.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 2
+  "hand-built-import": 2
  },
  "pmo-portal/pages/Timesheets.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 10
+  "hand-built-import": 3
  },
  "pmo-portal/pages/UserViewRenderer.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 4
+  "hand-built-import": 3
  },
  "pmo-portal/pages/ViewBuilderPage.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 26
+  "hand-built-import": 1
  },
  "pmo-portal/pages/WorkOrderDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 10
+  "hand-built-import": 1
  },
  "pmo-portal/pages/WorkOrders.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/YourPlan.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 24
+  "hand-built-import": 1
  },
  "pmo-portal/pages/activity/ActivityShowMore.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/activity/EditActivityModal.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/admin-users/UserDirectory.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin-users/UserForms.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
- },
- "pmo-portal/pages/admin/AccountingHelp.tsx": {
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/AccountingStatus.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/AllSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/BudgetAccountMap.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/admin/Clearance.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 13
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/CostAttribution.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/CostAttributionRuleForm.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 26
+  "raw-table": 1
  },
  "pmo-portal/pages/admin/CostDisciplines.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 14
+  "raw-table": 1
  },
  "pmo-portal/pages/admin/DailyReportValidateRoles.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/DocumentTypes.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/ExpenseAccountMap.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 2
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/IdleCostScopeField.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/admin/IssueClosingReportSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 13
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/LabourClassAssignments.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 3
+  "raw-table": 1
  },
  "pmo-portal/pages/admin/LabourCostSettings.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 6
+  "raw-table": 1
  },
  "pmo-portal/pages/admin/MarkLeftDialog.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/NonWorkingDatesCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrderJobRolesSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgAttendanceTarget.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgAttendanceTimeRoles.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgClaimOverCap.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgDownPaymentItem.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/OrgFiscalYearStart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgHidePrices.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgImprestLimit.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgIssueTypes.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
- },
- "pmo-portal/pages/admin/OrgModules.tsx": {
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgOrderNeededBy.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgPaymentChannels.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 11
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/OrgPerformanceIndices.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgProcurementGates.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 7
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/OrgProjectClassificationOptions.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgProjectNumberPattern.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgPurchaseLines.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgStageNames.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgTaxDefault.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/OrgThreeWayMatch.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 4
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/OrgVendorTaxAccounts.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 7
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/OrgWithholdingAccount.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 8
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/OrgWorkInHandCapacity.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/People.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 3
+  "hand-built-import": 3
  },
  "pmo-portal/pages/admin/PersonClearance.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 13
+  "hand-built-import": 2
  },
  "pmo-portal/pages/admin/PurchaseOrderSettingsSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 14
- },
- "pmo-portal/pages/admin/RenameRows.tsx": {
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/RevenuePlanSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/SafetyLists.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/SiteCheckpointTemplate.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/SiteReportLists.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/SpendApprovers.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 19
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/StockIssueCostSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/TaskTemplates.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 2
+  "hand-built-import": 3
  },
  "pmo-portal/pages/admin/WorkOrderCloseoutTemplate.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 7
+  "hand-built-import": 3
  },
  "pmo-portal/pages/admin/WorkOrderLists.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 15
- },
- "pmo-portal/pages/admin/panels/CostAttribution.tsx": {
-  "page-spacing": 2
+  "raw-table": 1
  },
  "pmo-portal/pages/admin/panels/Integrations.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
- },
- "pmo-portal/pages/admin/panels/People.tsx": {
-  "page-spacing": 2
- },
- "pmo-portal/pages/admin/panels/Usage.tsx": {
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin/useRuleErrorCopy.ts": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/ApprovalQueue.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 26
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/EmployeeLinkConfirmSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/ExpenseClaimApprovalSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 18
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/ImprestApprovalSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/LeaveApprovalSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/MaterialRequestApprovalSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/MedicalReleaseSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/ProcurementApprovalRow.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 26
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/ProcurementBulkApprove.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/PushAttentionSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/ReopenableApprovedSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 13
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/SalesInvoiceApprovalRow.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 26
+  "hand-built-import": 2
  },
  "pmo-portal/pages/approvals/SalesInvoiceApprovalSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/WaitingDecisionSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/WorkOrderAcceptanceSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/approvals/useProcurementBulkApprove.ts": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/company/AccountActivityCard.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 16
- },
- "pmo-portal/pages/company/CompanyContacts.tsx": {
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/company/CompanyFormModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/company/CompanyLists.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/company/SupplyRiskCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 13
+  "hand-built-import": 1
  },
  "pmo-portal/pages/company/VendorTaxDefaultsCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/company/companyCollections.tsx": {
   "hand-built-import": 2
@@ -600,8 +446,7 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/contact/ContactFormModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/contact/ContactMeetingsList.tsx": {
   "hand-built-import": 1
@@ -611,17 +456,14 @@
  },
  "pmo-portal/pages/crews/AttendanceRate.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 5
+  "raw-table": 1
  },
  "pmo-portal/pages/crews/AttendanceTick.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 48
+  "raw-table": 1
  },
  "pmo-portal/pages/crews/CheckInRequests.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/crews/CheckInSettings.tsx": {
   "hand-built-import": 1
@@ -630,103 +472,81 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/crews/CrewList.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/crews/CrewLoans.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/crews/CrewPickers.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/crews/CrewTools.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 12
+  "hand-built-import": 2
  },
  "pmo-portal/pages/crews/Crews.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/crews/HeadCountEvidence.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 8
+  "hand-built-import": 2
  },
  "pmo-portal/pages/crews/HeadCountSection.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 2
+  "raw-table": 1
  },
  "pmo-portal/pages/crews/ManpowerNeedForm.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/crews/ManpowerNeeds.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/crews/WorkOrderRoster.tsx": {
   "hand-built-import": 1,
-  "raw-table": 2,
-  "page-spacing": 16
+  "raw-table": 2
  },
  "pmo-portal/pages/equipment/AssetFormModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/DateTime24Field.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/EquipmentAssetDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 18
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/EquipmentAssetImport.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/EquipmentAssets.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/EquipmentAvailability.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 16
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/EquipmentCostingForm.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 6
+  "hand-built-import": 3
  },
  "pmo-portal/pages/equipment/EquipmentHome.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/EquipmentRentalTerms.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 2
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/EquipmentTargets.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/EquipmentUsage.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 24
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/ExpiringDocuments.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/ExpiryDocumentsCard.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 3
+  "hand-built-import": 4
  },
  "pmo-portal/pages/equipment/HourlyRentalCheck.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 13
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/MachineStatusSection.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 9
+  "hand-built-import": 3
  },
  "pmo-portal/pages/equipment/PersonDetail.tsx": {
   "hand-built-import": 1
@@ -734,172 +554,134 @@
  "pmo-portal/pages/equipment/RecordRenewalAction.tsx": {
   "hand-built-import": 2
  },
- "pmo-portal/pages/equipment/RentalCheckHistory.tsx": {
-  "page-spacing": 4
- },
  "pmo-portal/pages/equipment/RentalInvoiceCheck.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 16
+  "hand-built-import": 2
  },
  "pmo-portal/pages/equipment/VendorResponsePanel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/VendorResponseSummary.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/expenses/AdvanceAgingCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/expenses/AdvanceLoadNotice.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/expenses/ExpenseAttributionCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/expenses/ExpenseClaimFormModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 7
+  "hand-built-import": 2
  },
  "pmo-portal/pages/expenses/ExpenseDecisionBar.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/expenses/ExpenseLinesCard.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 12
+  "hand-built-import": 4
  },
  "pmo-portal/pages/expenses/ExpensePostingsCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/expenses/ExpenseReceiptsCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/expenses/ProjectLoadNotice.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/finance/FinanceHub.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 8
+  "hand-built-import": 4
  },
  "pmo-portal/pages/finance/NewVendorBillDialog.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/finance/OpeningBalances.tsx": {
   "hand-built-import": 1,
-  "raw-table": 4,
-  "page-spacing": 10
+  "raw-table": 4
  },
  "pmo-portal/pages/finance/PayablesPage.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 13
+  "hand-built-import": 3
  },
  "pmo-portal/pages/finance/ReceivablesPage.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 7
+  "hand-built-import": 3
  },
  "pmo-portal/pages/finance/WorkInHand.tsx": {
   "hand-built-import": 5,
-  "raw-table": 2,
-  "page-spacing": 39
+  "raw-table": 2
  },
  "pmo-portal/pages/imprest/CashAccountSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/imprest/FloatAmountSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/imprest/FloatReceiptsList.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/imprest/OpenRequestsSection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/imprest/PlanSeedEditor.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/imprest/PlansSection.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 22
+  "hand-built-import": 3
  },
  "pmo-portal/pages/imprest/RequesterRouteNote.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/imprest/imprestCollections.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/incidentCollections.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/pages/incidents/ClosingTimeReport.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 44
+  "hand-built-import": 1
  },
  "pmo-portal/pages/incidents/EffectiveHoursPanel.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 3
+  "raw-table": 1
  },
  "pmo-portal/pages/incidents/IncidentsList.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/incidents/list/incidentListConfig.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/incoming-payments/ApplyReceiptForm.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/incoming-payments/IncomingPaymentFormModal.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 6
+  "hand-built-import": 3
  },
  "pmo-portal/pages/incoming-payments/OdooReceiptStatus.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/incoming-payments/ReceiptRecord.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 13
+  "hand-built-import": 1
  },
  "pmo-portal/pages/incoming-payments/receiptColumns.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/journals/JournalDrawer.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 16
+  "hand-built-import": 2
  },
  "pmo-portal/pages/journals/JournalFormModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 9
+  "hand-built-import": 2
  },
  "pmo-portal/pages/leave/LeaveRequestForm.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/leave/LeaveRequestList.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/leave/LeaveRequests.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 2
+  "hand-built-import": 2
  },
  "pmo-portal/pages/leave/LeaveSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/lists/useEmbeddedList.tsx": {
   "hand-built-import": 1
@@ -908,24 +690,17 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/materialRequests/PlanFigures.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
- },
- "pmo-portal/pages/materialRequests/PriorRequests.tsx": {
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/materialRequests/UsageInstalledSourceEditor.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/materialRequests/UsageThresholdsEditor.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/materialRequests/WorkOrderUsageWarningBanner.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 18
+  "raw-table": 1
  },
  "pmo-portal/pages/materialRequests/shared.tsx": {
   "hand-built-import": 1
@@ -934,15 +709,13 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/meetings/list/meetingListConfig.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/my-tasks/MyTasksDrawerHost.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/myHome/CrewRoster.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/people/Clearance.tsx": {
   "hand-built-import": 1
@@ -951,176 +724,120 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/AttachedJournalLines.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
- },
- "pmo-portal/pages/procurement/BillHoldNotice.tsx": {
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/BillMatchDrawer.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 29
+  "raw-table": 1
  },
  "pmo-portal/pages/procurement/BudgetCategoryHelp.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/ErpOrphansSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 14
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/LedgerCaptureRow.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/LedgerFileCell.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/LineItemsSection.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 32
+  "hand-built-import": 3
  },
  "pmo-portal/pages/procurement/LinePlanPanel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/LinePlanTable.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/LinkErpDocumentsDialog.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/LinkedErpDocuments.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/MatchLinesEditor.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/OdooCaseStatus.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/PaymentCeilingNotice.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/PaymentChannelSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/PoVariationModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/PoVariationsList.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/ProcurementDecisionZone.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 24
+  "hand-built-import": 4
  },
  "pmo-portal/pages/procurement/ProcurementDetailTabs.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/ProcurementFilesSubsection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 13
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/ProcurementHeaderEdit.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/ProcurementLedger.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 16
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/ProcurementListRow.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 10
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/ProcurementMicrosoftReferences.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 17
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/ProcurementOverviewTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
- },
- "pmo-portal/pages/procurement/ProcurementProgressionTimeline.tsx": {
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/ProcurementWithholding.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/RecordCaptureForm.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 20
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/SubcontractAcceptanceModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 5
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/SubcontractBillLines.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/SubcontractLinesEditor.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/SubcontractLinesSection.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 61
+  "raw-table": 1
  },
  "pmo-portal/pages/procurement/VendorBillTaxFields.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/VendorInvoiceCaptureFields.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/VendorQuotesTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
- },
- "pmo-portal/pages/procurement/VendorWithholdingSlipCell.tsx": {
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/procurement/VendorWithholdingSlipDetails.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 18
+  "hand-built-import": 3
  },
  "pmo-portal/pages/procurement/VendorWithholdingSlipModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 8
- },
- "pmo-portal/pages/procurement/WithholdingBreakdown.tsx": {
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/procurement/detail/ProcurementDetailPanels.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 36
- },
- "pmo-portal/pages/procurement/list/NeedsYouReason.tsx": {
-  "page-spacing": 2
- },
- "pmo-portal/pages/procurement/list/ProcurementGroupedView.tsx": {
-  "page-spacing": 7
+  "hand-built-import": 3
  },
  "pmo-portal/pages/procurement/list/ProcurementKpiRow.tsx": {
   "hand-built-import": 1
@@ -1138,56 +855,43 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-budget/BudgetLineItemEditor.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-budget/BudgetModeSwitchDialog.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 27
+  "raw-table": 1
  },
  "pmo-portal/pages/project-budget/BudgetPasteRowsDialog.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 36
+  "raw-table": 1
  },
  "pmo-portal/pages/project-budget/BudgetVersionActions.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 76
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/AttachJournalLineDialog.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/BillingMilestonesBlock.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/BoqAreaRates.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/BoqDisciplinePicker.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/BoqItemFormModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ClaimEvidenceModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
- },
- "pmo-portal/pages/project-detail/ClaimRaiseFigures.tsx": {
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ContractCascade.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 39
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/DailyTargetRollup.tsx": {
   "hand-built-import": 1,
@@ -1195,310 +899,232 @@
  },
  "pmo-portal/pages/project-detail/DisciplineProfit.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 25
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/EarnedBilledProfit.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ErpJournalLinesSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ErpPurchasesSection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 10
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/HeaderFact.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/InvoiceWorkOrderModal.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/MaterialAllowanceModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/MilestoneFormModal.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/MilestoneStrip.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 38
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/ProgressAssessmentModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProgressClaimModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectActivity.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectApprovalPins.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectAttention.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 4
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/ProjectBillingStart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectBlocks.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 34
+  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/ProjectDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectDetailHeader.tsx": {
-  "hand-built-import": 6,
-  "page-spacing": 44
+  "hand-built-import": 6
  },
  "pmo-portal/pages/project-detail/ProjectDetailRail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 10
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectDrawdown.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectEquipmentPanel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectFinancesSection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 17
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/ProjectGantt.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 18
- },
- "pmo-portal/pages/project-detail/ProjectIssuesLink.tsx": {
-  "page-spacing": 1
+  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/ProjectOdooLink.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectPerformance.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectProfitLossSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectSCurve.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/ProjectSections.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 29
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/PvaTable.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 31
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/RateCatalogue.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 12
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/RatePicker.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/RevenuePlanRollup.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 21
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/SharedCostSplitModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/StageDateDialog.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/StageHistory.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 10
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/TimeAndMaterials.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 94
+  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/WorkOrderAcceptanceModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/WorkOrderAcceptances.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/WorkOrderCostVariations.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/WorkOrderFormModal.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 2
+  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/WorkOrderImport.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/WorkOrderLinesModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/WorkOrderPlanModal.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/WorkOrderPlanVsActual.tsx": {
   "hand-built-import": 4,
-  "raw-table": 1,
-  "page-spacing": 37
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/WorkOrderValueModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/budget/BudgetErpNotice.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/budget/BudgetOdooActuals.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 4
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/budget/BudgetVersionsDrawer.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 18
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/BillingReconciliation.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 26
+  "raw-table": 1
  },
  "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
-  "hand-built-import": 5,
-  "page-spacing": 28
+  "hand-built-import": 5
  },
  "pmo-portal/pages/project-detail/tabs/BillingTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 25
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/BillingTermsModal.tsx": {
-  "hand-built-import": 5,
-  "page-spacing": 17
+  "hand-built-import": 5
  },
  "pmo-portal/pages/project-detail/tabs/BudgetTab.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ClaimBillingStages.tsx": {
-  "hand-built-import": 5,
-  "page-spacing": 21
+  "hand-built-import": 5
  },
  "pmo-portal/pages/project-detail/tabs/ClaimEvidenceList.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ClaimOverdueMarker.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ClaimStepsPanel.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 13
+  "hand-built-import": 4
  },
  "pmo-portal/pages/project-detail/tabs/ClaimWorkOrderSteps.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ConsumptionReport.tsx": {
   "hand-built-import": 2,
-  "raw-table": 3,
-  "page-spacing": 24
+  "raw-table": 3
  },
  "pmo-portal/pages/project-detail/tabs/CreateFromTemplateDialog.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 10
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/tabs/DocumentDrawer.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 12
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 10
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/tabs/DocumentsBulkBar.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/DocumentsDialogs.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 12
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/DocumentsTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/DocumentsToolbar.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 8
+  "hand-built-import": 4
  },
  "pmo-portal/pages/project-detail/tabs/MaterialsTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
- },
- "pmo-portal/pages/project-detail/tabs/MilestoneGroupedList.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ProcurementTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ProjectDocumentMicrosoft.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/RetentionReleases.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 10
+  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/tabs/SubtaskDrafts.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 10
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/tabs/TaskBoard.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 11
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/tabs/TaskFormModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/project-detail/tabs/TaskGroupsPanel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 14
- },
- "pmo-portal/pages/project-detail/tabs/TaskList.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/TaskOutlineDialogs.tsx": {
   "hand-built-import": 1
@@ -1506,20 +1132,8 @@
  "pmo-portal/pages/project-detail/tabs/TaskRecordDrawer.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/pages/project-detail/tabs/TaskRollupCells.tsx": {
-  "hand-built-import": 1
- },
- "pmo-portal/pages/project-detail/tabs/TaskStatusCell.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
- },
  "pmo-portal/pages/project-detail/tabs/TasksTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
- },
- "pmo-portal/pages/project-detail/tabs/TasksToolbar.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 14
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrderAheadBadge.tsx": {
   "hand-built-import": 1
@@ -1528,36 +1142,28 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrderCustomerOrderCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 27
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrdersClaimsCard.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 14
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrdersDraftOrders.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrdersDrawers.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 27
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrdersModals.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrdersTab.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 30
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/documentRegisterCells.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/documentRegisterColumns.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/documentRowMenu.ts": {
   "hand-built-import": 1
@@ -1578,101 +1184,77 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/workOrdersTabFigures.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/projects/ProjectListActions.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/projects/ProjectStatusCell.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/projects/ProjectsExportButton.tsx": {
   "hand-built-import": 1
- },
- "pmo-portal/pages/projects/ProjectsFinding.tsx": {
-  "page-spacing": 3
  },
  "pmo-portal/pages/projects/ProjectsToolbar.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/projects/projectTableColumns.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 7
+  "hand-built-import": 2
  },
  "pmo-portal/pages/quantityChanges/QuantityChanges.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 29
+  "raw-table": 1
  },
  "pmo-portal/pages/quantityChanges/RaiseQuantityChangeDialog.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/quantityChanges/list/quantityChangeListConfig.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/pages/safetyDays/ChecklistPart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/safetyDays/FitnessPart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/safetyDays/OfficerPart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/safetyDays/PermitsPart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/safetyDays/SafetyDayForm.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/safetyDays/ToolboxPart.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
- },
- "pmo-portal/pages/sales-invoices/InvoiceStatusTimeline.tsx": {
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales-invoices/SalesInvoiceDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 9
+  "hand-built-import": 2
  },
  "pmo-portal/pages/sales-invoices/SalesInvoiceDialogs.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/pages/sales-invoices/SalesInvoiceEvidence.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 39
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales-invoices/SalesInvoiceFormModal.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 19
+  "hand-built-import": 2
  },
  "pmo-portal/pages/sales-invoices/SalesInvoicePanelDrawer.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales-invoices/SalesInvoicesFilters.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales-invoices/invoiceTimeline.ts": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/sales-invoices/salesInvoiceColumns.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 16
+  "hand-built-import": 2
  },
  "pmo-portal/pages/sales-invoices/salesInvoiceRowMenu.ts": {
   "hand-built-import": 1
@@ -1684,28 +1266,22 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/sales-pipeline/PipelineFunnel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales-pipeline/PipelineResults.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales-pipeline/pipelineColumns.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 5
+  "hand-built-import": 2
  },
  "pmo-portal/pages/sales/DealBand.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 15
+  "hand-built-import": 2
  },
  "pmo-portal/pages/sales/DealParts.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 15
+  "hand-built-import": 3
  },
  "pmo-portal/pages/sales/SalesParts.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 20
+  "hand-built-import": 1
  },
  "pmo-portal/pages/sales/useDealActions.tsx": {
   "hand-built-import": 2
@@ -1714,167 +1290,130 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/CrewPunctuality.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 15
+  "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/NewSiteReportDialog.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/SiteCheckpoints.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/SiteReportDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 23
+  "hand-built-import": 2
  },
  "pmo-portal/pages/siteReports/SiteReportPeopleHours.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/SiteReportPhotos.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/SiteReportStock.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 11
+  "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/SiteReportWho.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/siteReports/SiteReports.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 7
+  "hand-built-import": 2
  },
  "pmo-portal/pages/siteReports/list/siteReportListConfig.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/MaterialForm.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/Materials.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/pages/stock/OrderReceiving.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 14
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/OrderReceivingLines.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/OrderReceivingProgress.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/StockAtRisk.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockCount.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 20
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockDocumentAttachments.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 5
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockDocumentDetail.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 20
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockDocuments.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 1
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockLedger.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockMovementForm.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 15
+  "hand-built-import": 3
  },
  "pmo-portal/pages/stock/StockNewEntry.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/stock/StockOnHand.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 4
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockOpeningHistory.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 20
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockReorder.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 20
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockSetup.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 20
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockTagsPanel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/StockTransferDetail.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 30
+  "hand-built-import": 3
  },
  "pmo-portal/pages/stock/StockTransferPrint.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/StockTransferSend.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 17
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockTransferSettings.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/StockTransfers.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/stock/StockWorkOrderTransfer.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 10
+  "hand-built-import": 2
  },
  "pmo-portal/pages/stock/StockWorkOrderTransferDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/UsageStandards.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/stock/WorkOrderIssueThresholdPanel.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/WorkOrderMaterialCompletion.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 30
+  "hand-built-import": 1
  },
  "pmo-portal/pages/stock/WorkOrderMaterialProgressBanner.tsx": {
-  "raw-table": 1,
-  "page-spacing": 16
+  "raw-table": 1
  },
  "pmo-portal/pages/stock/WorkOrderStockBalance.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 5
+  "hand-built-import": 3
  },
  "pmo-portal/pages/subcontractCertificates/SubcontractCertificateDetail.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/subcontractCertificates/SubcontractCertificates.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/subcontractCertificates/certificateUi.ts": {
   "hand-built-import": 1
@@ -1886,28 +1425,20 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/timesheets/ApprovalsQueue.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/timesheets/TimesheetBulkApprove.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
- },
- "pmo-portal/pages/timesheets/TimesheetRowAttribution.tsx": {
-  "page-spacing": 6
+  "hand-built-import": 1
  },
  "pmo-portal/pages/timesheets/TimesheetWeekActions.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/timesheets/TimesheetWeekToolbar.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 8
+  "hand-built-import": 1
  },
  "pmo-portal/pages/timesheets/WeekHoursTable.tsx": {
   "hand-built-import": 3,
-  "raw-table": 1,
-  "page-spacing": 21
+  "raw-table": 1
  },
  "pmo-portal/pages/timesheets/timesheetWeekModel.ts": {
   "hand-built-import": 1
@@ -1916,90 +1447,71 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/AreaHelp.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/BillingSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/BillingStepsSection.tsx": {
-  "hand-built-import": 7,
-  "page-spacing": 23
+  "hand-built-import": 7
  },
  "pmo-portal/pages/work-order-detail/ClientMaterialDialogs.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 6
+  "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/ClientMaterialSection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 22
+  "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/CloseoutSection.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 13
+  "hand-built-import": 4
  },
  "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/CostLeftOutBlock.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/CostSection.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 23
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/DailyTargetView.tsx": {
   "hand-built-import": 2,
-  "raw-table": 1,
-  "page-spacing": 45
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/DocumentsSection.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/DoneNotClaimedSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/IdleCostBlock.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 30
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/InspectionsSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 10
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/LabourByClass.tsx": {
-  "raw-table": 1,
-  "page-spacing": 13
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/MissingSection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/OpenChecksWarning.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/OwnerMaterialPipeline.tsx": {
   "hand-built-import": 4,
-  "raw-table": 1,
-  "page-spacing": 27
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/PerformanceIndices.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/PlanVsActualSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 9
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/QuantityChangesSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/ResponsiblePersonSection.tsx": {
   "hand-built-import": 1
@@ -2011,96 +1523,79 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/SafetySection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/ScopeSection.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 16
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/SectionFormModal.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SectionMaterialCheck.tsx": {
   "hand-built-import": 1,
-  "raw-table": 1,
-  "page-spacing": 21
+  "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/SectionMaterialModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 5
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SectionPlanModal.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SectionReadinessModal.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 3
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SectionsSection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 13
+  "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/SiteCheckpointFlag.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SiteLocationSection.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SiteReportsSection.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SurveyModal.tsx": {
-  "hand-built-import": 4,
-  "page-spacing": 8
+  "hand-built-import": 4
  },
  "pmo-portal/pages/work-order-detail/SurveySection.tsx": {
-  "hand-built-import": 2,
-  "page-spacing": 12
+  "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/WorkOrderChecksSection.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/pages/work-order-detail/WorkOrderCrewLink.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 4
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/WorkOrderDecision.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/WorkOrderDocumentActions.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 1
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/clientMaterialText.ts": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-orders/CandidateRecords.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 7
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-orders/NewWorkOrderModal.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-orders/WorkOrderProjectPanels.tsx": {
-  "hand-built-import": 1,
-  "page-spacing": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/work-orders/WorkOrdersBoard.tsx": {
-  "hand-built-import": 3,
-  "page-spacing": 8
+  "hand-built-import": 3
  },
  "pmo-portal/pages/work-orders/workOrdersListView.ts": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/workOrders/OwnerMaterialRollup.tsx": {
   "hand-built-import": 4,
-  "raw-table": 1,
-  "page-spacing": 18
+  "raw-table": 1
  },
  "pmo-portal/src/auth/ImpersonationBanner.tsx": {
   "hand-built-import": 1
