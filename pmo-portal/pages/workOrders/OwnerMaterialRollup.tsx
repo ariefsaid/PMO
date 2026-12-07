@@ -41,7 +41,7 @@ export const OwnerMaterialRollup: React.FC = () => {
 
   let body: React.ReactNode;
   if (choices.isError) body = <ListState variant="error" title={t('rollup.error', "Couldn't load the material rollup")} onRetry={() => void choices.refetch()} />;
-  else if (choices.isSuccess && !projectId) body = <p className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-choose">{choices.data.length ? t('rollup.chooseProject', 'Choose a project to see its material.') : t('rollup.noProject', 'No project to show.')}</p>;
+  else if (choices.isSuccess && !projectId) body = <p className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-choose">{choices.data?.length ? t('rollup.chooseProject', 'Choose a project to see its material.') : t('rollup.noProject', 'No project to show.')}</p>;
   else if (choices.isPending || q.isPending) body = <div className="p-[var(--panel-inset)]"><ListState variant="loading" rows={5} /></div>;
   else if (q.isError && isDenied(q.error)) body = <p role="alert" className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-denied">{t('rollup.denied', "You can't view the material rollup.")}</p>;
   else if (q.isError) body = <div className="p-[var(--panel-inset)]"><ListState variant="error" title={t('rollup.error', "Couldn't load the material rollup")} onRetry={() => void q.refetch()} /></div>;
