@@ -1,7 +1,7 @@
 import React from 'react';
 import { cleanup, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect'; // global registration moved out of test/setup.ts (unit-speed #1584)
@@ -152,6 +152,9 @@ afterEach(() => {
 });
 
 describe('Finance hub', () => {
+  // The trend is a lazy chunk with the chart library (#3392). Its first transform can take seconds on a
+  // busy machine, longer than findBy waits; load it once here so the tests judge the layout, not the transform.
+  beforeAll(() => import('@/src/components/finance/FinanceRevenueTrend'), 30_000);
   it('AC-OBS-007 shows opening balances only after the organisation setting is enabled', () => {
     renderHub();
     expect(screen.queryByTestId('finance-hub-opening-balances-link')).not.toBeInTheDocument();
