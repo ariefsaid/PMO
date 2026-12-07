@@ -1,8 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
-import { toStorageAppError } from '@/src/lib/storageError';
+import { type AttachmentRefusal, attachmentRefusal, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { fetchAllPages } from '@/src/lib/pagedRead';
@@ -30,14 +29,11 @@ export const INSPECTION_FILE_ALLOWED_MIME = [
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ] as const;
 
-export type InspectionFileRefusal = 'count' | 'size' | 'type';
+export type InspectionFileRefusal = AttachmentRefusal;
 
 /** FR-TPI-013: why a report file may not be attached (null = fine). Mirrors the bucket and the database cap. */
 export function inspectionFileRefusal(file: { size: number; type: string }, liveCount: number): InspectionFileRefusal | null {
-  if (liveCount >= INSPECTION_FILE_MAX_COUNT) return 'count';
-  if (file.size > INSPECTION_FILE_MAX_BYTES) return 'size';
-  if (!(INSPECTION_FILE_ALLOWED_MIME as readonly string[]).includes(file.type)) return 'type';
-  return null;
+  return attachmentRefusal(file, liveCount, { maxCount: INSPECTION_FILE_MAX_COUNT, maxBytes: INSPECTION_FILE_MAX_BYTES, allowedMime: INSPECTION_FILE_ALLOWED_MIME });
 }
 
 /**
@@ -182,22 +178,20 @@ export async function addInspectionFile(inspection: Pick<InspectionRow, 'id' | '
   if (refusal) throw new AppError(`report file refused: ${refusal}`, 'inspection-file-' + refusal);
   const fileId = crypto.randomUUID();
   const path = buildInspectionFilePath(inspection.org_id, inspection.id, fileId, file.name);
-  const up = await supabase.storage.from('inspection-reports').upload(path, file, { contentType: file.type, upsert: false });
-  if (up.error) throw toStorageAppError(up.error);
-  const { data, error } = await supabase
-    .from('third_party_inspection_files')
-    .insert({ id: fileId, inspection_id: inspection.id, file_path: path, title: file.name })
-    .select()
-    .single();
-  if (error) {
-    await supabase.storage.from('inspection-reports').remove([path]); // no orphan object behind a refused row
-    throw new AppError(error.message, error.code);
-  }
-  return data as InspectionFileRow;
+  return uploadThenRecord({
+    bucket: 'inspection-reports', path, file,
+    record: async () => {
+      const { data, error } = await supabase
+        .from('third_party_inspection_files')
+        .insert({ id: fileId, inspection_id: inspection.id, file_path: path, title: file.name })
+        .select()
+        .single();
+      if (error) throw new AppError(error.message, error.code);
+      return data as InspectionFileRow;
+    },
+  });
 }
 
 export async function getInspectionFileUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from('inspection-reports').createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data) throw toStorageAppError(error ?? new Error('no signed url'));
-  return data.signedUrl;
+  return signAttachmentUrl('inspection-reports', path);
 }
