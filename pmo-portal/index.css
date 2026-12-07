@@ -55,7 +55,8 @@
 
   /* Surfaces and text */
   --background: 0 0% 100%;
-  --surface-canvas: var(--background);
+  /* The page behind the cards: a light neutral grey, so a white card reads as one object. */
+  --surface-canvas: 220 14% 96%;
   --surface-table-head: 240 5% 98%;
   --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
@@ -77,14 +78,14 @@
   --count-foreground: var(--muted-foreground);
 
   /* Action, focus, and navigation */
-  --primary: 240 5.9% 10%;
-  --primary-foreground: 0 0% 98%;
+  --primary: 230.8966 67.4419% 57.8431%;
+  --primary-foreground: 0 0% 100%;
   --primary-text: 221 83% 45%;
   /* The selected navigation fill needs a darker label to retain text contrast. */
   --nav-active-text: 240 5.9% 10%;
-  --ring: 240 5.3% 26.1%;
-  --primary-hover: 240 3.7% 15.9%;
-  --primary-pressed: 240 5.3% 26.1%;
+  --ring: 230.8929 68.2927% 67.8431%;
+  --primary-hover: 230.8065 49.2063% 49.4118%;
+  --primary-pressed: 230.5714 49.2958% 27.8431%;
   --nav-surface: 240 5% 98%;
   --nav-selected-surface: 240 5.9% 92%;
 
@@ -98,7 +99,7 @@
   /* Borders and controls */
   --border: 240 5.9% 90%;
   --border-subtle: 240 4.8% 95.9%;
-  --input: 240 4.9% 83.9%;
+  --input: 0 0% 54.9%;
   --input-subtle: 222.8571 10.7692% 12.7451% / 16.0784%;
 
   /* Status and feedback */
@@ -237,13 +238,13 @@
   --count-foreground: var(--muted-foreground);
 
   /* Action, focus, and navigation */
-  --primary: 0 0% 98%;
-  --primary-foreground: 240 5.9% 10%;
+  --primary: 231.25 68.5714% 72.549%;
+  --primary-foreground: 210 12.1212% 12.9412%;
   --primary-text: 217 91% 72%;
   --nav-active-text: 0 0% 98%;
-  --ring: 240 4.9% 83.9%;
-  --primary-hover: 240 5.9% 90%;
-  --primary-pressed: 240 4.9% 83.9%;
+  --ring: 231.5493 68.932% 79.8039%;
+  --primary-hover: 231.5493 68.932% 79.8039%;
+  --primary-pressed: 230.9091 67.3469% 90.3922%;
   --nav-surface: 240 8% 5.5%;
   --nav-selected-surface: 240 3.7% 15.9%;
 
@@ -257,7 +258,7 @@
   /* Borders and controls */
   --border: 240 3.7% 15.9%;
   --border-subtle: 240 3.7% 12%;
-  --input: 240 3.7% 28%;
+  --input: 0 0% 42.35%;
   --input-subtle: 209 50.8475% 76.8627% / 16.0784%;
 
   /* Status and feedback */

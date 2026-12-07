@@ -210,7 +210,7 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/admin-users/UserDirectory.tsx": {
-  "hand-built-import": 2
+  "hand-built-import": 1
  },
  "pmo-portal/pages/admin-users/UserForms.tsx": {
   "hand-built-import": 1
@@ -1105,9 +1105,6 @@
  "pmo-portal/pages/project-detail/tabs/MaterialsTab.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/pages/project-detail/tabs/MilestoneGroupedList.tsx": {
-  "hand-built-import": 2
- },
  "pmo-portal/pages/project-detail/tabs/ProcurementTab.tsx": {
   "hand-built-import": 1
  },
@@ -1129,26 +1126,14 @@
  "pmo-portal/pages/project-detail/tabs/TaskGroupsPanel.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/pages/project-detail/tabs/TaskList.tsx": {
-  "hand-built-import": 2
- },
  "pmo-portal/pages/project-detail/tabs/TaskOutlineDialogs.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/TaskRecordDrawer.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/pages/project-detail/tabs/TaskRollupCells.tsx": {
-  "hand-built-import": 1
- },
- "pmo-portal/pages/project-detail/tabs/TaskStatusCell.tsx": {
-  "hand-built-import": 1
- },
  "pmo-portal/pages/project-detail/tabs/TasksTab.tsx": {
   "hand-built-import": 1
- },
- "pmo-portal/pages/project-detail/tabs/TasksToolbar.tsx": {
-  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/tabs/WorkOrderAheadBadge.tsx": {
   "hand-built-import": 1
