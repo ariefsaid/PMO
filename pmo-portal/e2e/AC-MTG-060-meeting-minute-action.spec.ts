@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — unique meeting title (Date.now() suffix, generated per attempt) + afterEach service-role cleanup of the created task + meeting rows; signs in as the shared engineer seed user but mutates no shared seed row.
+// @e2e-isolation: self-isolated — unique meeting title (Date.now() plus random digits, generated per attempt) + afterEach service-role cleanup of the created task + meeting rows; signs in as the shared engineer seed user but mutates no shared seed row.
 /**
  * AC-MTG-060 — Meeting module curated cross-stack journey (#526, ADR-0010: ONE e2e for the
  * module's cross-stack story; everything else lives at unit/pgTAP).
@@ -32,6 +32,7 @@
  * silently skipping (M14 — helpers.requireServiceRoleKey, never a hand-rolled env read).
  */
 import { test, expect } from '@playwright/test';
+import { randomInt } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { signIn, requireServiceRoleKey, waitForFonts } from './helpers';
 
@@ -58,8 +59,10 @@ test.describe('AC-MTG-060: meeting → minute → /action → task linkage → f
   test('AC-MTG-060: an Engineer minutes a meeting, publishes an /action task via the modal, and finds the meeting by its notes', async ({
     page,
   }) => {
-    // Unique per ATTEMPT (inside the test body), so a retry never collides with attempt 1.
-    const suffix = Date.now();
+    // Unique per ATTEMPT (inside the test body), so a retry never collides with attempt 1. Date.now() alone
+    // collided when two parallel repeats started in the same millisecond (#3323): six random digits follow it.
+    // Digits only, so the notes search below still reads the suffix as one plain term.
+    const suffix = `${Date.now()}${randomInt(1_000_000).toString().padStart(6, '0')}`;
     const meetingTitle = `E2E Minute Journey ${suffix}`;
     // "flange" deliberately appears ONLY in the minute body, never in the title — so the search
     // step below proves the NOTES projection, not an accidental title match.

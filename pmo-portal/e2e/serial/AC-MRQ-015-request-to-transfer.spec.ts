@@ -1,8 +1,15 @@
-// @e2e-isolation: self-isolated — creates its own uniquely named item, unit, work order, central warehouse, site location and request each run (stock and request history are append-only, so none is deleted); sets the org's material-request chain (read only by this feature) to PM → Finance → Executive; makes the Finance seed user keeper of its own central warehouse.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to PM → Finance → Executive and restores the prior chain in afterEach (#3417); its own item, unit, work order, central warehouse, site location and request keep the rest isolated; makes the Finance seed user keeper of its own central warehouse.
 /** AC-MRQ-015 — goal: a field controller on a phone raises an over-plan request, three approvers act in order, the last one keeping no warehouse, and the stock keeper then chooses the warehouse and the transfer draft with its delivery document is reachable from the request. */
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
-import { SEED_PROJECT_ID, SEED_PROJECT_NAME, keeperOf, makeItem, runSuffix, userClient } from './support/stockFixture';
+import { signIn } from '../helpers';
+import { SEED_PROJECT_ID, SEED_PROJECT_NAME, keeperOf, makeItem, runSuffix, userClient } from '../support/stockFixture';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
+import { ORG_ID } from '../support/jobFixtures';
+
+// Serial lane (#3417): the chain is org-wide, so the journey puts the prior chain back afterwards.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 const FINANCE_ID = '00000000-0000-0000-0000-0000000000a3';
 

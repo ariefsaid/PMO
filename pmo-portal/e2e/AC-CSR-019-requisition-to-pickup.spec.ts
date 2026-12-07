@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — creates its own uniquely named unit, tag, item, site location and work order each run (stock and requisition history are append-only, so none is deleted); keeps the location with the seed Engineer.
+// @e2e-isolation: self-isolated — creates its own uniquely named unit, tag, item, site location and work order each run (stock and requisition history are append-only, so none is deleted); keeps the location with the seed Engineer and sets it as the work order's site location.
 /**
  * AC-CSR-019 — goal: a keeper on a phone raises a client requisition from the take-off, the client's reservation is
  * recorded, the material is picked up, and the work order shows reserved, collected and still to collect (the hand
@@ -31,6 +31,10 @@ async function fixture() {
   if (issue.error) throw new Error('work order issue: ' + issue.error.message);
   const site = await admin.from('stock_warehouses').insert({ code: `E2E-CS${sfx}`, name: `E2E site ${sfx}`, kind: 'site', project_id: SEED_PROJECT_ID }).select('id, code, name').single();
   if (site.error) throw new Error('site: ' + site.error.message);
+  // The work order names its own site location, as an Admin sets it on the work order (#3364): the pickup dialog
+  // preselects it, whatever other locations the Engineer keeps on the seed project.
+  const located = await admin.rpc('set_work_order_site_location', { p_work_order_id: draft.data.id, p_warehouse_id: site.data.id });
+  if (located.error) throw new Error('site location: ' + located.error.message);
   await keeperOf(admin, site.data.id);
   return { admin, item: item.data, unit: unit.data, woId: draft.data.id as string, site: site.data };
 }
