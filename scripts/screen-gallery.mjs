@@ -5,21 +5,22 @@
  * so a redesign cannot reach the owner without its reference and its list.
  *
  * A screen's proof lives in the main checkout: docs/private/look-proof/<screen>/
- *   reference.png  before.png  after.png  promise.md   (after-390.png is optional)
+ *   reference.png  before.png  after.png  promise.md  audit.md   (after-390.png is optional)
  * Run: node scripts/screen-gallery.mjs [screen ...]   → docs/private/look-proof/gallery.html
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const NEED = ['reference.png', 'before.png', 'after.png', 'promise.md'];
+// audit.md holds the impeccable audit of the after screen (its five scores and the findings left open).
+const NEED = ['reference.png', 'before.png', 'after.png', 'promise.md', 'audit.md'];
 /** The files a screen folder still lacks. */
 export const missing = (present) => NEED.filter((f) => !present.includes(f));
 
 if (process.argv.includes('--self-test')) {
   const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error(`screen-gallery self-test: ${what}: ${JSON.stringify(a)}`); process.exit(1); } };
   eq(missing(NEED), [], 'complete');
-  eq(missing(['after.png', 'before.png']), ['reference.png', 'promise.md'], 'no reference, no list');
+  eq(missing(['after.png', 'before.png']), ['reference.png', 'promise.md', 'audit.md'], 'no reference, no list, no audit');
   console.log('screen-gallery self-test: ok');
   process.exit(0);
 }
@@ -34,7 +35,7 @@ if (!screens.length) { console.error(`screen-gallery: no screen folder with an a
 const bad = screens.map((s) => [s, missing(existsSync(join(root, s)) ? readdirSync(join(root, s)) : [])]).filter(([, m]) => m.length);
 if (bad.length) {
   for (const [s, m] of bad) console.error(`screen-gallery: ${s} lacks ${m.join(', ')}`);
-  console.error('A redesign is shown with its reference, its before, its after and its list (the restructure skill, steps 3 and 5).');
+  console.error('A redesign is shown with its reference, its before, its after, its list and its audit (the restructure skill, steps 3, 5 and 7).');
   process.exit(1);
 }
 
@@ -46,6 +47,7 @@ img{width:100%;border:1px solid #e4e4e7;border-radius:8px}pre{white-space:pre-wr
 <h1>Screens to judge (${screens.length})</h1>
 ${screens.map((s) => `<section><h2>${esc(s)}</h2><div class="row">${['reference', 'before', 'after'].map((k) => `<figure><figcaption>${k}</figcaption><a href="${s}/${k}.png"><img src="${s}/${k}.png" alt="${s} ${k}"></a></figure>`).join('')}</div>
 ${existsSync(join(root, s, 'after-390.png')) ? `<figure class="phone"><figcaption>after, phone</figcaption><img src="${s}/after-390.png" alt="${s} phone"></figure>` : ''}
-<pre>${esc(readFileSync(join(root, s, 'promise.md'), 'utf8'))}</pre></section>`).join('\n')}`;
+<pre>${esc(readFileSync(join(root, s, 'promise.md'), 'utf8'))}</pre>
+<pre>${esc(readFileSync(join(root, s, 'audit.md'), 'utf8'))}</pre></section>`).join('\n')}`;
 writeFileSync(join(root, 'gallery.html'), html);
 console.log(`${join(root, 'gallery.html')}  ${screens.length} screen(s): ${screens.join(', ')}`);
