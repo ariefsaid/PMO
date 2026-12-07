@@ -173,19 +173,19 @@
   --overlay-radius: 6px;
   --control-height: 38px;
   --control-height-sm: 30px;
-  --table-head-height: 40px;
-  --table-row-min-height: 44px;
+  --table-head-height: 52px;
+  --table-row-min-height: 52px;
   --space-page-gutter: 24px;
-  --space-section-inset: 20px;
-  --space-content-inset: 12px;
-  --panel-inset: 20px;
-  --panel-radius: 12px;
-  --space-panel-gap: 16px;
+  --space-section-inset: 24px;
+  --space-content-inset: 16px;
+  --panel-inset: 24px;
+  --panel-radius: 8px;
+  --space-panel-gap: 24px;
   --table-cell-inset: var(--space-content-inset);
   --drawer-width: 448px;
   --drawer-body-inset: var(--space-content-inset);
-  --space-section: 24px;
-  --space-group: 12px;
+  --space-section: 32px;
+  --space-group: 16px;
   --rail-w: 224px;
   --header-h: 56px;
   /* Phone bottom navigation (#2061). Zero above the phone breakpoint, so the shell's bottom
@@ -322,9 +322,9 @@
   --type-metric: 1.875rem;
   --line-metric: 1.2;
   --radius: 8px;
-  --panel-radius: 12px;
-  --panel-inset: 20px;
-  --space-panel-gap: 16px;
+  --panel-radius: 8px;
+  --panel-inset: 24px;
+  --space-panel-gap: 24px;
   --control-radius: 6px;
   --control-radius-sm: 4px;
   --overlay-radius: 6px;
@@ -479,7 +479,7 @@
   html, body {
     background: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: normal;
     line-height: var(--line-control);
     -webkit-font-smoothing: antialiased;
