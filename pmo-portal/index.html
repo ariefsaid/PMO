@@ -43,6 +43,35 @@
         }
       })();
     </script>
+    <!-- Start-up watchdog (#3258): if a start-up script fails to load, the entry module never runs and
+         the page stays blank. Reload once (same session key as src/lib/chunkReload.ts) when a script
+         or preload fails, or when the app has not mounted after 12 s. -->
+    <script id="startup-watchdog">
+      (function () {
+        var KEY = 'pmo_chunk_reloaded';
+        function recover() {
+          try {
+            if (sessionStorage.getItem(KEY) === '1') return;
+            sessionStorage.setItem(KEY, '1');
+          } catch (e) {
+            return;
+          }
+          location.reload();
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            var t = event.target;
+            if (t && t.tagName && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'modulepreload'))) recover();
+          },
+          true
+        );
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root && root.childElementCount === 0) recover();
+        }, 12000);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
