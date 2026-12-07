@@ -4,8 +4,8 @@ import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 
 /**
  * Equipment availability DAL (#2526, migrations 0985-0986). Everything moves through RPCs; nothing here sends `org_id`,
- * an actor or a stamp. The RPC types are not yet in the generated `database.types.ts` (no local database in the session
- * that wrote this): `rpc` below is the one cast, to be dropped when the types are regenerated.
+ * an actor or a stamp. The RPC types are in the generated `database.types.ts`, but the rate and amount arguments go on the wire as
+ * exact decimal TEXT, which the generated `number` cannot state: `rpc` below is the one cast, for that reason.
  */
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 const rpc = (name: string, args?: Record<string, unknown>): Promise<RpcResult> =>
@@ -29,11 +29,9 @@ export interface RentalTermInput {
 /** Latest recorded state per machine, including previous months. Each response is bounded and deterministically ordered. */
 export async function listLatestStatusDays(assetIds: string[], asOf: string): Promise<StatusDayRow[]> {
   if (!assetIds.length) return [];
-  type Query = { select: (c: string) => Query; in: (c: string, v: string[]) => Query; lte: (c: string, v: string) => Query; order: (c: string, o?: { ascending: boolean }) => Query; range: (from: number, to: number) => Promise<RpcResult> };
-  const client = supabase as unknown as { from: (t: string) => Query };
   const found = new Map<string, StatusDayRow>();
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await client.from('equipment_status_days').select('asset_id, status_date, status, note')
+    const { data, error } = await supabase.from('equipment_status_days').select('asset_id, status_date, status, note')
       .in('asset_id', assetIds).lte('status_date', asOf).order('status_date', { ascending: false }).order('asset_id').range(offset, offset + 999);
     if (error) throw new AppError(error.message, error.code);
     const page = (data ?? []) as StatusDayRow[];
@@ -76,11 +74,9 @@ export async function setOwnership(assetId: string, ownership: 'owned' | 'rented
 }
 export interface RentalTermRow { id: string; vendor_id: string; rate: number; basis: 'hour' | 'day' | 'month'; currency: string; rented_from: string; rented_to: string | null }
 export async function listRentalTerms(assetId: string): Promise<RentalTermRow[]> {
-  type Query = { select: (columns: string) => Query; eq: (column: string, value: string) => Query; order: (column: string, options: { ascending: boolean }) => Query; range: (from: number, to: number) => Promise<RpcResult> };
-  const client = supabase as unknown as { from: (table: string) => Query };
   const rows: RentalTermRow[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await client.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to').eq('asset_id', assetId).order('rented_from', { ascending: false }).range(offset, offset + 999);
+    const { data, error } = await supabase.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to').eq('asset_id', assetId).order('rented_from', { ascending: false }).range(offset, offset + 999);
     if (error) throw new AppError(error.message, error.code);
     const page = (data ?? []) as RentalTermRow[];
     rows.push(...page);

@@ -17,10 +17,9 @@ function useRequestablePeople() {
     queryKey: ['leave-requestable', orgId],
     enabled: Boolean(orgId),
     queryFn: async (): Promise<Requestable[]> => {
-      const rpc = (supabase as unknown as { rpc: (f: string) => Promise<{ data: unknown; error: { message: string; code?: string } | null }> }).rpc;
-      const { data, error } = await rpc.call(supabase, 'leave_requestable_people');
+      const { data, error } = await supabase.rpc('leave_requestable_people');
       if (error) throw new AppError(error.message, error.code);
-      return (data ?? []) as Requestable[];
+      return data ?? [];
     },
   });
 }

@@ -1,6 +1,7 @@
 import { toStorageAppError } from '@/src/lib/storageError';
 import { AppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
+import { nullableArg } from './nullableArg';
 import type { ExpenseClaimInput, ExpenseLineInput } from './expenseClaims';
 import {
   EXPENSE_RECEIPTS_BUCKET, prepareReceiptUploadWithId,
@@ -14,26 +15,6 @@ export interface ExpenseCaptureCommand {
   firstLine: ExpenseLineInput | null;
 }
 
-interface ExpenseCaptureRpcArgs {
-  p_claim_id: string;
-  p_line_id: string | null;
-  p_header: {
-    title: string;
-    purpose: string | null;
-    projectId: string | null;
-    budgetCategory: ExpenseClaimInput['budgetCategory'];
-    advanceId: string | null;
-  };
-  p_first_line: ExpenseLineInput | null;
-}
-
-interface ExpenseCaptureRpcResult {
-  data: unknown;
-  error: { message: string; code?: string } | null;
-}
-
-type ExpenseCaptureRpc = (name: 'create_expense_capture', args: ExpenseCaptureRpcArgs) => PromiseLike<ExpenseCaptureRpcResult>;
-
 /** Atomically creates a Draft claim and optional first line. Server-owned stamps and the claim total stay server-side. */
 export async function createExpenseCapture(input: ExpenseCaptureCommand): Promise<string> {
   const { claimId, lineId, header, firstLine } = input;
@@ -42,10 +23,9 @@ export async function createExpenseCapture(input: ExpenseCaptureCommand): Promis
     throw new AppError('Expense capture line and stable line ID must be supplied together.', '22023');
   }
 
-  const client = supabase as unknown as { rpc: ExpenseCaptureRpc };
-  const { data, error } = await client.rpc('create_expense_capture', {
+  const { data, error } = await supabase.rpc('create_expense_capture', {
     p_claim_id: claimId,
-    p_line_id: lineId,
+    p_line_id: nullableArg(lineId),
     p_header: {
       title: header.title,
       purpose: header.purpose,
@@ -53,7 +33,7 @@ export async function createExpenseCapture(input: ExpenseCaptureCommand): Promis
       budgetCategory: header.budgetCategory,
       advanceId: header.advanceId ?? null,
     },
-    p_first_line: firstLine,
+    p_first_line: firstLine ? { ...firstLine } : null,
   });
   if (error) throw new AppError(error.message, error.code);
   if (data !== claimId) throw new AppError('Expense capture returned an unexpected claim identity.', 'P0002');
