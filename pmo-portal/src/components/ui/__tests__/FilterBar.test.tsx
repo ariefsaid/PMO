@@ -1,3 +1,4 @@
+import 'jest-axe/extend-expect';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { axe } from 'jest-axe';
