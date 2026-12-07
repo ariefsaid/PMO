@@ -129,7 +129,8 @@ const BudgetAccountMap: React.FC = () => {
   // AC-ADMIA-004 (fragment deep-link) — unchanged: the ROUTER hash is the source of truth; scroll/focus the
   // map once it has rendered. Declared before the early returns (Rules of Hooks).
   const { hash } = useLocation();
-  const mapLoaded = !isPending && !isError;
+  const basisPending = Boolean(orgId) && basisQuery.isPending;
+  const mapLoaded = !isPending && !isError && !basisPending;
   useEffect(() => {
     if (!mapLoaded || !sectionRef.current) return;
     if (hash !== '#budget-account-map') return;
@@ -215,7 +216,9 @@ const BudgetAccountMap: React.FC = () => {
     }
   };
 
-  if (isPending) {
+  // #3409: the map paints once, with the accounting-system answer. Painting rows first and then swapping to
+  // native costing repainted the whole page and flashed a map a native org never uses.
+  if (isPending || basisPending) {
     return (
       <div className="rounded-lg border border-border bg-card">
         <ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" />
