@@ -52,6 +52,13 @@ describe('Document types screen (#2614)', () => {
     expect(screen.getByRole('button', { name: 'Edit Safety passport' })).toBeInTheDocument();
   });
 
+  it('lists notified roles by display name, not the stored key', () => {
+    h.types = { data: [type({ notify_roles: ['Project Manager'] })], isPending: false, isError: false, refetch: vi.fn() };
+    renderIt(true);
+    expect(screen.getByText(/Manajer proyek/)).toBeInTheDocument();
+    expect(screen.queryByText(/Project Manager/)).toBeNull();
+  });
+
   it('empty state offers the first type to an Admin', () => {
     h.types = { data: [], isPending: false, isError: false, refetch: vi.fn() };
     renderIt();
