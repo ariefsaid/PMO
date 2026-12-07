@@ -3,7 +3,6 @@ import {
   ConfirmDialog,
   type SubmitError,
   GateNotice,
-  PageHeader,
   useToast,
   Button,
   Icon,
@@ -185,7 +184,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   if (isBlocked) {
     return (
       <div>
-        <PageHead canInvite={false} onInvite={() => setInviteOpen(true)} />
+        <h1 className="text-sm font-semibold">{t('admin.nav.users', 'Users')}</h1>
         <GateNotice variant="blocked" className="mt-2">
           {t('admin.users.blocked', 'Administration is an Admin-only area. You don’t have access to user management.')}
         </GateNotice>
@@ -430,17 +429,19 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
 
   return (
     <div>
-      <PageHead canInvite={canInvite} onInvite={() => { setInviteError(null); setInviteOpen(true); }} embedded={embedded} />
-
-      {isExecReadOnly && (
-        <p className="mb-3 text-control text-muted-foreground">
-          {t('admin.users.execReadOnly', 'View only. An Admin adds, edits or disables users.')}
-        </p>
-      )}
+      {/* The card's title band shows the name; this heading keeps it in the page outline. */}
+      {embedded ? <h2 className="sr-only">{t('admin.nav.users', 'Users')}</h2> : <h1 className="sr-only">{t('admin.nav.users', 'Users')}</h1>}
 
       {/* Directory body (CROSS-65): toolbar, states, columns, row menu and manager navigation
           live in admin-users/UserDirectory; this page keeps the gates, mutations and confirms. */}
       <UserDirectory
+        note={isExecReadOnly ? t('admin.users.execReadOnly', 'View only. An Admin adds, edits or disables users.') : undefined}
+        actions={canInvite ? (
+          <Button variant="primary" onClick={() => { setInviteError(null); setInviteOpen(true); }}>
+            <Icon name="plus" />
+            {t('admin.users.invite', 'Invite user')}
+          </Button>
+        ) : undefined}
         rows={rows}
         total={total}
         page={page}
@@ -565,37 +566,6 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
       )}
     </div>
   );
-};
-
-// ── Page header ──────────────────────────────────────────────────────────────
-
-const PageHead: React.FC<{ canInvite: boolean; onInvite: () => void; embedded?: boolean }> = ({
-  canInvite,
-  onInvite,
-  embedded = false,
-}) => {
-  const { t } = useTranslation();
-  const inviteAction = canInvite ? (
-    /* FR-INV-004/006: a real, working invite affordance (admin-invite-user edge fn) —
-       replaces the interim "Copy invite instructions" clipboard workaround. Create-verb
-       consistency (DESIGN.md §7): button / modal title / submit all say "Invite user". */
-    <Button variant="primary" onClick={onInvite}>
-      <Icon name="plus" />
-      {t('admin.users.invite', 'Invite user')}
-    </Button>
-  ) : undefined;
-
-  if (embedded) {
-    // The Administration tab already names this section; keep the name for assistive tech only.
-    return (
-      <div className="mb-[var(--space-group)] flex flex-wrap items-center justify-end gap-[var(--space-group)]">
-        <h2 className="sr-only">{t('admin.nav.users', 'Users')}</h2>
-        {inviteAction}
-      </div>
-    );
-  }
-
-  return <PageHeader title={t('admin.nav.users', 'Users')} action={inviteAction} />;
 };
 
 export default AdminUsers;

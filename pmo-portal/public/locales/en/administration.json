@@ -743,6 +743,11 @@
         "linkAction": "Link them to a person",
         "noCrew": "Not in any crew, so they have no work to check in to.",
         "crewAction": "Add them to a crew"
+      },
+      "count_one": "{{count}} user",
+      "count_other": "{{count}} users",
+      "search": {
+        "contains": "contains"
       }
     },
     "spendApprovers": {

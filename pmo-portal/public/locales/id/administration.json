@@ -743,6 +743,11 @@
         "linkAction": "Tautkan ke personel",
         "noCrew": "Belum masuk kru mana pun, jadi belum ada pekerjaan untuk absen.",
         "crewAction": "Masukkan ke kru"
+      },
+      "count_one": "{{count}} pengguna",
+      "count_other": "{{count}} pengguna",
+      "search": {
+        "contains": "berisi"
       }
     },
     "spendApprovers": {
