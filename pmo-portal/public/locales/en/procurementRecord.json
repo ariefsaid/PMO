@@ -42,6 +42,7 @@
     "recordReceipt": "Record receipt",
     "recordInvoice": "Record supplier invoice",
     "recordPayment": "Record payment",
+    "addPaymentRecord": "Add payment record",
     "return": "Return",
     "rework": "Rework",
     "addQuote": "Add quotation",
