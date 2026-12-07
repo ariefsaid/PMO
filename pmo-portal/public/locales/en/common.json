@@ -1948,8 +1948,7 @@
         "value": "Value",
         "weighted": "Weighted"
       },
-      "terminalNotice": "This project has reached a terminal stage. No further pipeline actions.",
-      "transitionFailed": "Transition failed"
+      "terminalNotice": "This project has reached a terminal stage. No further pipeline actions."
     },
     "procurement": {
       "empty": {
