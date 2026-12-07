@@ -41,6 +41,9 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
   while another slot's e2e finishes — that serialization is the fix. Hand-running `supabase
   start`/`stop`/`db reset` on a box? Take the same exclusive hold:
   `scripts/lib/net-lock.sh x supabase db reset`.
+- **A run is detached on the box.** Its log and exit code stay in `~/.tb/` there. A dropped
+  connection or a sleeping Mac does not end it: the script reconnects and carries on. Stopping the
+  script stops the run.
 - **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
   (it pipes `scripts/test-box-remote.sh` to the box).
 - **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.
