@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -32,7 +32,7 @@ export interface ScheduledReport {
 export type ScheduledReportInput = Omit<ScheduledReport, 'id' | 'managedBy'> & { id: string | null };
 export interface ReportRecipientOption { id: string; name: string; builtInRole?: string | null }
 
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 export async function listScheduledReports(): Promise<ScheduledReport[]> {
   // The list has no provable ceiling (an Admin adds reports), so it is paged rather than silently truncated.

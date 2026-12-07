@@ -1,6 +1,6 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { uploadStockDocumentFile } from './stockSiteWork';
 import type { CsrEvent, CsrEventKind, CsrLine } from '@/src/lib/clientRequisitionRollup';
@@ -75,7 +75,7 @@ export interface WorkOrderClientMaterial {
 
 // ── reads ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 
 const num = (v: unknown): string => String(v);

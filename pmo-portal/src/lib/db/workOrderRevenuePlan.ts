@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { parseFigures, parseProject, type ProjectRevenuePlan, type RevenuePlanFigures } from '@/src/lib/revenuePlan';
 
 /**
@@ -8,7 +8,7 @@ import { parseFigures, parseProject, type ProjectRevenuePlan, type RevenuePlanFi
  * security-definer RPCs and read by two; every figure is derived in SQL (FR-WRP-010). org_id is never sent.
  * A read returns `null` while the organisation's switch is off; a caller who may not see revenue is refused (42501).
  */
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 /** A `numeric` plan amount goes on the wire as the exact decimal TEXT the caller typed, which the generated argument
  * type cannot state: it says `number`. The one cast in this module, and it is the number's text, not a float. */

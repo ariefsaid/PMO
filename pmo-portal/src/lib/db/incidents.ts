@@ -1,7 +1,7 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { ATTACHMENT_URL_SECONDS, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
@@ -71,7 +71,7 @@ interface PostgrestErrorLike {
  * classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** Quote a user-typed term for a PostgREST `ilike`: `%`/`_` are LIKE metacharacters, `\\` escapes them, `"` ends the quoted value. */

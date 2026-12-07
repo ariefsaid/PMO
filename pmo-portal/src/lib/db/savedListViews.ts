@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Json, Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -88,7 +88,7 @@ interface PostgrestErrorLike {
  * UI can classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 const ROW_COLUMNS = 'id,list_key,name,config,created_at,updated_at';

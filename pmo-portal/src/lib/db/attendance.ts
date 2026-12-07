@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
@@ -65,7 +65,7 @@ export interface AwaitingWeekRow {
 }
 
 function fail(error: { message: string; code?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 const DAY_COLUMNS = 'id, worker_id, work_order_id, crew_id, work_date, status, hours, overtime_hours, reason, source, '

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { DatabaseListedKind } from '@/src/lib/approvals/waitingKinds';
 
@@ -25,7 +25,7 @@ export function toWaitingDecisionRows(data: { kind: string; record_id: string; p
 /** `my_decision_standing()` (1560): true when the caller can decide anything at all, so the Approvals entry is offered. */
 export async function hasDecisionStanding(): Promise<boolean> {
   const { data, error } = await supabase.rpc('my_decision_standing');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data === true;
 }
 
@@ -37,7 +37,7 @@ export async function hasDecisionStanding(): Promise<boolean> {
  */
 export async function readWaitingForYouCount(): Promise<number> {
   const { data, error } = await supabase.rpc('my_waiting_for_you_count');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const value = typeof data === 'number' ? data : Number(data);
   if (!Number.isFinite(value)) throw new AppError('my_waiting_for_you_count returned no number', 'PGRST103');
   return value;

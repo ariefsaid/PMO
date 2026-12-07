@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { Role } from '@/src/auth/AuthContext';
 import type { Json } from '@/src/lib/supabase/database.types';
 
@@ -42,7 +42,7 @@ export async function readApprovalsInbox(viewRole: Role | null): Promise<Approva
   const { data, error } = viewRole
     ? await supabase.rpc('approvals_inbox', { p_view_role: viewRole })
     : await supabase.rpc('approvals_inbox');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.failed)) {
     throw new AppError('Approvals inbox unavailable', 'PGRST103');
   }

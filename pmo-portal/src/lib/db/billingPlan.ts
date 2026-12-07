@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { candidateKey, type PlanCandidate } from '@/src/lib/billingPlan';
 
 /**
@@ -54,7 +54,7 @@ export async function getPlanCandidates(projectId: string | null, workOrderId?: 
   const { data, error } = await supabase.rpc('billing_plan_candidates', {
     ...(projectId ? { p_project: projectId } : {}), ...(workOrderId ? { p_work_order: workOrderId } : {}),
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const all = data ?? [];
   return {
     truncated: all.length > PLAN_LIMIT,
@@ -89,7 +89,7 @@ export const UNACCEPTED_PROGRESS_LIMIT = 500;
 
 export async function getUnacceptedProgressCandidates(projectId: string | null): Promise<UnacceptedProgressResult> {
   const { data, error } = await supabase.rpc('billing_unaccepted_progress', projectId ? { p_project: projectId } : {});
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const all = data ?? [];
   return { truncated: all.length > UNACCEPTED_PROGRESS_LIMIT, rows: all.slice(0, UNACCEPTED_PROGRESS_LIMIT).map((row) => ({
     projectId: row.project_id,

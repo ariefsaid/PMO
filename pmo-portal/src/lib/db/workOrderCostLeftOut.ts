@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { sumDecimal } from '@/src/lib/exactDecimal';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 
@@ -120,7 +120,7 @@ export async function getWorkOrderCostLeftOut(workOrderId: string): Promise<Work
   const { data, error } = await supabase.rpc('work_order_cost_left_out', { p_work_order_id: workOrderId });
   if (error) {
     if (isRefused(error.code)) return null;
-    throw new AppError(error.message, error.code);
+    throw toAppError(error);
   }
   return parseWorkOrderCostLeftOut(data);
 }

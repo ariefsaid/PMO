@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { DisciplineRevenueRow } from '@/src/lib/disciplineProfit';
 
 /**
@@ -11,14 +11,14 @@ const SCALE_TWO = /^-?\d+\.\d{2}$/;
 
 export async function getDisciplineProfitEnabled(): Promise<boolean> {
   const { data, error } = await supabase.rpc('get_org_discipline_profit_enabled');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data === true;
 }
 
 /** Admin only (the server enforces it). */
 export async function setDisciplineProfitEnabled(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_org_discipline_profit_enabled', { p_enabled: enabled });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /**
@@ -29,7 +29,7 @@ export async function listDisciplineRevenue(projectId: string): Promise<Discipli
   const { data, error } = await supabase.rpc('project_discipline_revenue', { p_project: projectId });
   if (error) {
     if (error.code === '42501') return 'restricted';
-    throw new AppError(error.message, error.code);
+    throw toAppError(error);
   }
   return parseDisciplineRevenueRows(data ?? []);
 }
@@ -51,5 +51,5 @@ export function parseDisciplineRevenueRows(rows: ReadonlyArray<Record<string, un
 
 export async function setBoqItemDiscipline(itemId: string, disciplineId: string | null): Promise<void> {
   const { error } = await supabase.rpc('set_boq_item_discipline', { p_item: itemId, p_discipline: nullableArg(disciplineId) });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

@@ -4,7 +4,7 @@
  * `repositories.integrations.saveExpenseAccount` (the validating edge action), never a table write.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { ExpenseAccountKey } from '@/src/lib/adapterSeam/erpnext/expenseAccountRules';
 import type { ExpensePosting } from '@/src/lib/adapterSeam/erpnext/expensePostingKey';
 
@@ -35,7 +35,7 @@ export async function listExpensePostings(claimId: string): Promise<ExpensePosti
     .eq('claim_id', claimId)
     .order('created_at', { ascending: true })
     .limit(50);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => ({
     id: r.id,
     posting: r.posting as ExpensePostingKind,
@@ -52,7 +52,7 @@ export async function listExpenseAccountMap(): Promise<ExpenseAccountMapRow[]> {
     .from('expense_account_map')
     .select('account_key, erp_account, updated_at')
     .order('account_key', { ascending: true });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => ({ accountKey: r.account_key as ExpenseAccountKey, erpAccount: r.erp_account, updatedAt: r.updated_at }));
 }
 

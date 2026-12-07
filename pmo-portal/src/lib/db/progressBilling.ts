@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { BY_IDS_CHUNK } from './limits';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { revenueRefusalCode } from '@/src/lib/db/revenueNative';
 import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 import type { AllocationFacts, ContractLineFacts, EarningBasis, ProjectBillingFacts } from '@/src/lib/progressBilling';
@@ -68,7 +68,7 @@ export interface ProgressAssessmentInput {
 const CLAIM_LIST_LIMIT = 500;
 
 function fail(error: { message: string; code?: string }): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**

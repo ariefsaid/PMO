@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import {
   CORE_FEATURES,
   FEATURE_KEYS,
@@ -77,14 +77,14 @@ export function projectResolvedFeatures(rows: ResolvedFeatureRow[]): ResolvedFea
 /** The caller's own-org resolved set (one call — the single source of display gating). */
 export async function listOwnResolvedFeatures(): Promise<ResolvedFeatureSet> {
   const { data, error } = await supabase.rpc('resolved_org_features');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return projectResolvedFeatures((data ?? []) as ResolvedFeatureRow[]);
 }
 
 /** The resolved set of ONE organisation, for the Operator console (active Operator only, server-side). */
 export async function listOperatorResolvedFeatures(orgId: string): Promise<ResolvedFeatureSet> {
   const { data, error } = await supabase.rpc('operator_resolved_org_features', { p_org_id: orgId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return projectResolvedFeatures((data ?? []) as ResolvedFeatureRow[]);
 }
 
@@ -97,7 +97,7 @@ export async function listOperatorResolvedFeatures(orgId: string): Promise<Resol
  */
 export async function listOperatorOrgOverrides(orgId: string): Promise<OrgFeatureKey[]> {
   const { data, error } = await supabase.rpc('operator_org_overrides', { p_org_id: orgId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return ((data ?? []) as { feature_key: string }[])
     .map((row) => row.feature_key)
     .filter(isValidFeatureKey);
@@ -158,14 +158,14 @@ export function projectPlanCatalogue(rows: CatalogueRow[]): PlanCatalogue {
 /** Operator-only: the whole registry, in one read. */
 export async function getPlanCatalogue(): Promise<PlanCatalogue> {
   const { data, error } = await supabase.rpc('operator_plan_catalogue');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return projectPlanCatalogue((data ?? []) as CatalogueRow[]);
 }
 
 /** Operator-only: the plan assigned to one org (`null` = unassigned, resolves as Enterprise). */
 export async function getOrgPlan(orgId: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('operator_org_plan', { p_org_id: orgId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return typeof data === 'string' ? data : null;
 }
 
@@ -180,7 +180,7 @@ interface OwnPlanRow {
 /** Own-org plan for the read-only Admin page (FR-PLN-014). Null when the projection is empty. */
 export async function getOwnPlan(): Promise<PlanRow | null> {
   const { data, error } = await supabase.rpc('resolved_org_plan');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const row = ((data ?? []) as OwnPlanRow[])[0];
   if (!row) return null;
   return {
@@ -203,7 +203,7 @@ export async function toggleOrgFeature(args: {
     p_key: args.key,
     p_enabled: args.enabled,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }
 
@@ -213,7 +213,7 @@ export async function clearOrgFeatureOverride(args: { orgId: string; key: OrgFea
     p_org_id: args.orgId,
     p_key: args.key,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }
 
@@ -223,7 +223,7 @@ export async function setOrgPlan(args: { orgId: string; planId: string }): Promi
     p_org_id: args.orgId,
     p_plan_id: args.planId,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }
 
@@ -233,7 +233,7 @@ export async function setGlobalFeature(args: { key: OrgFeatureKey; enabled: bool
     p_key: args.key,
     p_enabled: args.enabled,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }
 
@@ -248,7 +248,7 @@ export async function setPlanFeature(args: {
     p_key: args.key,
     p_enabled: args.enabled,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }
 
@@ -265,20 +265,20 @@ export async function setPlanLimits(args: {
     p_project_limit: nullableArg(args.projectLimit),
     p_ai_monthly_messages: nullableArg(args.aiMonthlyMessages),
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }
 
 /** Admin-only: switch feedback and surveys for the caller's own org (the RPC stamps the org; 0419). */
 export async function setFeedbackSurveys(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc('admin_set_feedback_surveys', { p_enabled: enabled });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** The org's credit-pool balance (grants − usage) via the security-definer RPC (FR-CRE-002). */
 export async function getOrgCreditBalance(orgId: string): Promise<number> {
   const { data, error } = await supabase.rpc('org_credit_balance', { p_org_id: orgId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return typeof data === 'number' ? data : Number(data ?? 0);
 }
 
@@ -293,6 +293,6 @@ export async function grantOrgCredits(args: {
     p_amount: args.amount,
     p_note: args.note,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   void data;
 }

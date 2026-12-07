@@ -2,7 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { readOrgColumns } from '@/src/lib/db/orgSettingsBatch';
 import { nullableArg } from './nullableArg';
 import type { Json } from '@/src/lib/supabase/database.types';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { isTaxTreatment } from '@/src/lib/taxTreatment';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
 
@@ -19,7 +19,7 @@ export async function getOrgSetupWorkflowsEnabled(): Promise<boolean> {
     .from('org_setup_workflow_settings')
     .select('enabled')
     .maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.enabled === true;
 }
 
@@ -30,7 +30,7 @@ export async function setOrgSetupWorkflowsEnabled(enabled: boolean): Promise<boo
     .upsert({ enabled }, { onConflict: 'org_id' })
     .select('enabled')
     .maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data) throw new AppError('You do not have permission to change setup workflows.', '42501');
   return data.enabled;
 }
@@ -67,7 +67,7 @@ export async function setOrgWithholdingAccounts(input: OrgWithholdingAccounts): 
     .update(patch)
     .eq('id', data[0].id)
     .select('id');
-  if (updateError) throw new AppError(updateError.message, updateError.code);
+  if (updateError) throw toAppError(updateError);
   assertWriteLanded(changed, 'You do not have permission to change the tax-prepaid accounts.');
 }
 
@@ -159,7 +159,7 @@ export async function getOrgProjectNumberTimezone(): Promise<{ timezone: string 
     .from('organizations')
     .select('default_timezone')
     .single();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || !(data.default_timezone === null || typeof data.default_timezone === 'string')) {
     throw new AppError('Organisation numbering timezone unavailable', 'invalid-numbering-timezone');
   }
@@ -265,14 +265,14 @@ export async function setOrgTaxDefault(value: TaxTreatment): Promise<void> {
     .update({ default_tax_treatment: value })
     .eq('id', orgId)
     .select('id');
-  if (updateError) throw new AppError(updateError.message, updateError.code);
+  if (updateError) throw toAppError(updateError);
   assertWriteLanded(changed, 'You do not have permission to change the default tax treatment.');
 }
 
 export interface ProjectClassificationOptions { serviceLines: string[]; sectors: string[] }
 export async function getOrgProjectClassificationOptions(): Promise<ProjectClassificationOptions> {
   const { data, error } = await supabase.from('organizations').select('service_line_options,sector_options').limit(1);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const row = data?.[0];
   if (!row) throw new Error('Project classification options are not available.');
   return { serviceLines: row.service_line_options, sectors: row.sector_options };
@@ -284,14 +284,14 @@ export async function setOrgProjectClassificationOptions(options: ProjectClassif
   const { data, error } = await supabase.from('organizations')
     .update({ service_line_options: options.serviceLines, sector_options: options.sectors })
     .eq('id', visible.data[0].id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   assertWriteLanded(data, 'You do not have permission to change classification options.');
 }
 
 /** #766 — the ERPNext item that bills and recovers down payments (its income account is the advance account). */
 export async function getOrgDownPaymentItem(): Promise<string | null> {
   const { data, error } = await supabase.from('organizations').select('down_payment_item').limit(1);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.[0]?.down_payment_item ?? null;
 }
 
@@ -304,7 +304,7 @@ export async function setOrgDownPaymentItem(item: string | null): Promise<void> 
   if (visible.data?.length !== 1) throw new Error('Exactly one organization must be readable to change its down payment item.');
   const { data, error } = await supabase.from('organizations').update({ down_payment_item: value })
     .eq('id', visible.data[0].id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   assertWriteLanded(data, 'Only an Admin can change the down payment item.');
 }
 
@@ -356,14 +356,14 @@ export interface ProcurementGates {
 
 export async function getOrgProcurementGates(): Promise<ProcurementGates> {
   const { data, error } = await supabase.rpc('get_procurement_gates');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as unknown as ProcurementGates;
 }
 
 /** Admin-only, audited server-side (set_procurement_gates). */
 export async function setOrgProcurementGates(patch: Partial<ProcurementGates>): Promise<ProcurementGates> {
   const { data, error } = await supabase.rpc('set_procurement_gates', { p_gates: patch as unknown as Json });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as unknown as ProcurementGates;
 }
 
@@ -375,7 +375,7 @@ export interface OrgFiscalYearSetting {
 
 export async function getOrgFiscalYearSetting(): Promise<OrgFiscalYearSetting> {
   const { data, error } = await supabase.rpc('get_org_fiscal_year_setting');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const row = data?.[0];
   if (!row || (row.source !== 'pmo' && row.source !== 'accounting_system')) {
     throw new AppError('The fiscal year setting could not be read.');
@@ -389,18 +389,18 @@ export async function setOrgFiscalYearStartMonth(month: number | null): Promise<
     throw new AppError('The fiscal year start month must be 1 to 12.', '22023');
   }
   const { error } = await supabase.rpc('set_org_fiscal_year_start_month', { p_month: nullableArg(month) });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** #2709: whether the organization has turned the built-in role set on (default off; every member may read). */
 export async function getOrgBuiltInRolesEnabled(): Promise<boolean> {
   const { data, error } = await supabase.rpc('get_built_in_roles_enabled');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data === true;
 }
 
 /** Admin-only (server). Turning it on lets an Admin give people the built-in roles; turning it off keeps roles already given. */
 export async function setOrgBuiltInRolesEnabled(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_built_in_roles_enabled', { p_enabled: enabled });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

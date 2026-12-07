@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 import type { WorkOrderEarnedBilledRow } from '@/src/lib/earnedBilledProfit';
 
@@ -20,7 +20,7 @@ export async function listWorkOrderEarnedBilled(projectId: string): Promise<Work
   const { data, error } = await supabase.rpc('project_work_order_earned_billed', { p_project: projectId });
   if (error) {
     if (error.code === '42501') return 'restricted';
-    throw new AppError(error.message, error.code);
+    throw toAppError(error);
   }
   return parseEarnedBilledRows(data ?? []);
 }
@@ -47,7 +47,7 @@ export interface PackEarnedRow {
 /** Earned revenue per project for the management pack; only projects whose revenue the caller may see. */
 export async function listPackEarned(): Promise<PackEarnedRow[]> {
   const { data, error } = await supabase.rpc('management_pack_earned');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => ({
     projectId: r.project_id, currency: r.currency, earned: money(r.earned), unratedLines: Number(r.unrated_lines),
     workOrders: Number(r.work_orders), workOrdersWithoutProgress: Number(r.work_orders_without_progress),

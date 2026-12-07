@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { ProjectStatus } from '@/src/lib/db/projectTransitions';
 import type { StageNameRow } from '@/src/lib/status/orgStageNames';
 
@@ -15,7 +15,7 @@ export async function listStageNames(): Promise<StageNameRow[]> {
     .select('status, label_en, label_id')
     .order('status')
     .limit(STAGE_COUNT); // bounded: one row per stage key
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []) as StageNameRow[];
 }
 
@@ -35,6 +35,6 @@ export async function saveStageName(status: string, names: { en: string; id: str
     .update({ label_en: names.en.trim() || null, label_id: names.id.trim() || null })
     .eq('status', status as ProjectStatus)
     .select('status');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data?.length) throw new AppError('not authorized', '42501');
 }

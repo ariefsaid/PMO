@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { sumDecimal } from '@/src/lib/exactDecimal';
 
 /**
@@ -18,30 +18,30 @@ const EXACT = /^-?\d{1,15}(\.\d{1,2})?$/;
 
 export async function getIdleCostEnabled(): Promise<boolean> {
   const { data, error } = await supabase.from('idle_cost_settings').select('enabled').maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.enabled === true;
 }
 
 export async function setIdleCostEnabled(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc('save_idle_cost_setting', { p_enabled: enabled });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** What idle cost covers (1730). No row means the default, labour_average: today's figure. */
 export async function getIdleCostScope(): Promise<IdleCostScope> {
   const { data, error } = await supabase.from('idle_cost_settings').select('scope').maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.scope === 'people_and_equipment' ? 'people_and_equipment' : 'labour_average';
 }
 
 export async function setIdleCostScope(scope: IdleCostScope): Promise<void> {
   const { error } = await supabase.rpc('save_idle_cost_scope', { p_scope: scope });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function listProjectIdleCost(projectId: string): Promise<IdleCostRow[]> {
   const { data, error } = await supabase.rpc('work_order_idle_cost', { p_project_id: projectId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => {
     const exactOrNull = (v: string | null | undefined) => v == null || EXACT.test(v);
     if ((r.amount !== null && !EXACT.test(r.amount)) || !exactOrNull(r.people_amount) || !exactOrNull(r.equipment_amount)

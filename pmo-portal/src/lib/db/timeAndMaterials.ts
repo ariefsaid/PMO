@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { revenueRefusalCode } from '@/src/lib/db/revenueNative';
 import type { Json, Tables } from '@/src/lib/supabase/database.types';
 
@@ -200,7 +200,7 @@ const bounded = <T>(rows: T[] | null): Bounded<T> =>
   ({ rows: (rows ?? []).slice(0, LIST_LIMIT), truncated: (rows ?? []).length > LIST_LIMIT });
 
 const fail = (error: { message: string; code?: string } | null): void => {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 };
 
 /** A required finite number; a missing, blank or non-finite value is an error, never zero. */

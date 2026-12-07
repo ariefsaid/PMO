@@ -9,7 +9,7 @@
  * would have rendered.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { wireValidator } from '@/src/lib/wireDoc';
 import { parseBillingRows, type WorkOrderBillingRow } from './workOrderBilling';
 import { costAmountRowFromWire, parseCostAmountRows, parsePlanRows, planRowFromWire, parseSplitRows, splitRowFromWire } from './workOrderFinance';
@@ -61,7 +61,7 @@ export async function readProjectWorkOrderPanels(
     p_include_discipline: flags.discipline,
     p_include_revenue: flags.revenue,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const read = v.rec(data, 'panels');
 
   const workOrders = flags.cost ? v.arr(read.workOrders, 'workOrders').map((value) => {

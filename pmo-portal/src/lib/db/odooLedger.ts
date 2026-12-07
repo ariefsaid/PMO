@@ -2,7 +2,7 @@
  * Odoo ledger reads and the basis switch (#1507 S7). One RPC per call, the database decides who may read; nothing here
  * sends an org, a company or a role. Money stays a decimal string end to end (NFR-ODA-001); a missing figure is `null`, never 0.
  */
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 
@@ -237,7 +237,7 @@ export async function getOdooProjectLinked(projectId: string): Promise<boolean> 
   if (!UUID.test(projectId)) throw new AppError(INVALID_INPUT, 'odoo-ledger-invalid-input');
   const { data, error } = await supabase.from('external_project_bindings').select('id')
     .eq('project_id', projectId).eq('external_tier', 'odoo').is('disconnected_at', null).limit(1);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).length > 0;
 }
 
@@ -245,7 +245,7 @@ export async function getOdooProjectLinked(projectId: string): Promise<boolean> 
 export async function getOdooCompanyCurrency(): Promise<string | null> {
   const { data, error } = await supabase.from('external_master_records').select('attrs')
     .eq('external_tier', 'odoo').eq('kind', 'company').is('tombstoned_at', null).order('active', { ascending: false }).limit(1);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const code = (data?.[0]?.attrs as { currency?: unknown } | undefined)?.currency;
   return typeof code === 'string' && /^[A-Z]{3}$/.test(code) ? code : null;
 }

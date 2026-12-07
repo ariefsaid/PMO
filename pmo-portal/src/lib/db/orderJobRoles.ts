@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { nullableArg } from './nullableArg';
 
 /**
@@ -8,7 +8,7 @@ import { nullableArg } from './nullableArg';
  * gate `actor_may_order_purchases()` answers for the signed-in person. Every rule is enforced in the database; org_id is never sent.
  */
 const fail = (error: { message: string; code?: string }): never => {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 };
 
 /** The built-in role keys the organisation lets order purchases. No settings row = none. */

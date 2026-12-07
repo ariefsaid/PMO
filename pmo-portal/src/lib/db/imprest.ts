@@ -1,7 +1,7 @@
 import { parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeContains } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
@@ -29,7 +29,7 @@ export const LIST_LIMIT = 200;
 export interface Bounded<T> { rows: T[]; truncated: boolean }
 const bounded = <T>(rows: T[] | null): Bounded<T> =>
   ({ rows: (rows ?? []).slice(0, LIST_LIMIT), truncated: (rows ?? []).length > LIST_LIMIT });
-const fail = (error: { message: string; code?: string } | null): void => { if (error) throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string } | null): void => { if (error) throw toAppError(error); };
 
 /** The Site cash list's page (#843, NFR-PAGE-002): 50 rows per read plus one sentinel row that only signals a further page. */
 export const FLOAT_PAGE_SIZE = 50;
