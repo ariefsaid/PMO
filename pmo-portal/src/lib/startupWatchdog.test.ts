@@ -27,17 +27,9 @@ describe('#3258 start-up watchdog in index.html', () => {
     expect(match).not.toBeNull();
   });
 
-  it('reloads once when the app has not mounted after the wait', () => {
+  it('does not reload a slow start that has no failed script', () => {
     install();
-    vi.advanceTimersByTime(20_000);
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(sessionStorage.getItem('pmo_chunk_reloaded')).toBe('1');
-  });
-
-  it('does not reload when the app has mounted', () => {
-    install();
-    document.getElementById('root')!.innerHTML = '<div>app</div>';
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(60_000);
     expect(reload).not.toHaveBeenCalled();
   });
 

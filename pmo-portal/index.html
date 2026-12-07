@@ -45,7 +45,7 @@
     </script>
     <!-- Start-up watchdog (#3258): if a start-up script fails to load, the entry module never runs and
          the page stays blank. Reload once (same session key as src/lib/chunkReload.ts) when a script
-         or preload fails, or when the app has not mounted after 12 s. -->
+         or preload fails. No timer: a slow field phone can take long to mount, and a reload restarts it. -->
     <script id="startup-watchdog">
       (function () {
         var KEY = 'pmo_chunk_reloaded';
@@ -66,10 +66,6 @@
           },
           true
         );
-        setTimeout(function () {
-          var root = document.getElementById('root');
-          if (root && root.childElementCount === 0) recover();
-        }, 12000);
       })();
     </script>
   </head>
