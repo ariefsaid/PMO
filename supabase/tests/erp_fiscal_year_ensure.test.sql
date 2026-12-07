@@ -1,6 +1,6 @@
 -- #1599 ECX-5: erp_fiscal_year_ensure pgTAP test suite
 begin;
-select plan(49);
+select plan(53);
 
 -- 1. Table schema and RLS
 select has_table('public', 'erp_fiscal_year_intents', 'erp_fiscal_year_intents table exists');
@@ -350,6 +350,20 @@ select is(public.record_fiscal_year_observation(
   'pre-intent operator status can be replaced by ready');
 select is((select config->'fiscal_year'->>'state' from external_org_bindings where id = 'f5010000-0000-0000-0000-0000000000b2'), 'ready', 'recovered state persists');
 select ok((select post_started_at is not null and post_outbox_id = 'f5010000-0000-0000-0000-0000000000c1'::uuid and post_generation = 1 from erp_fiscal_year_intents where id = (select id from t_prep)), 'held reservation remains unchanged');
+
+-- Overlapping checks: records in reverse timestamp order keep the newest state.
+select is(public.record_fiscal_year_observation(
+  'f5010000-0000-0000-0000-000000000002', 'f5010000-0000-0000-0000-0000000000b2',
+  'Acme Co', 'https://erp-b.example.test', '2026-01-01 00:00:00+00', '2026-11-25 00:00:00+00',
+  '{"state":"ready","company":"Acme Co","checked_at":"2026-11-25T00:00:00Z"}'::jsonb), true,
+  'later observation is persisted');
+select is(public.record_fiscal_year_observation(
+  'f5010000-0000-0000-0000-000000000002', 'f5010000-0000-0000-0000-0000000000b2',
+  'Acme Co', 'https://erp-b.example.test', '2026-01-01 00:00:00+00', '2026-11-24 00:00:00+00',
+  '{"state":"not-due","company":"Acme Co","checked_at":"2026-11-24T00:00:00Z"}'::jsonb), false,
+  'older observation recorded after a newer one is rejected');
+select is((select config->'fiscal_year'->>'state' from external_org_bindings where id = 'f5010000-0000-0000-0000-0000000000b2'), 'ready', 'older observation does not replace the stored state');
+select is((select config->'fiscal_year'->>'checked_at' from external_org_bindings where id = 'f5010000-0000-0000-0000-0000000000b2'), '2026-11-25T00:00:00Z', 'stored checked_at stays the newest');
 
 select * from finish();
 rollback;
