@@ -82,7 +82,7 @@ export function QueueLateStatus({ status, late, lateFull, children }: { status: 
   return (
     <span className="flex min-w-0 flex-col items-start gap-1">
       {status}
-      <span title={lateFull} className="inline-flex whitespace-nowrap rounded-md bg-destructive/10 px-1.5 text-xs font-medium leading-5 text-destructive">
+      <span title={lateFull} className="inline-flex whitespace-nowrap rounded-md bg-destructive/10 px-1.5 text-xs font-medium leading-5 text-destructive-text">
         <span aria-hidden>{late}</span><span className="sr-only">{lateFull}</span>
       </span>
       {children}

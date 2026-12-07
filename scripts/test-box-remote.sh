@@ -44,6 +44,9 @@ fi
 # so two slots building at once both chose :3000. Slot 1 keeps :3000 (auth-email journeys need it).
 export E2E_PORT="${E2E_PORT:-$((3000 + (k - 1) * 10))}" E2E_CONSENT_PORT="${E2E_CONSENT_PORT:-$((3100 + (k - 1) * 10))}"
 echo "[test-box] slot $k ($(pwd))" >&2
+# This run holds the slot's lock, so anything still listening on the slot's app ports is an orphan
+# of a stopped run (7 Dec: a left-over preview server failed the next run after its 23-minute db step).
+for port in "$E2E_PORT" "$E2E_CONSENT_PORT"; do fuser -k "$port/tcp" >/dev/null 2>&1 || true; done
 git fetch -q origin "$b"
 git checkout -q -f --detach FETCH_HEAD
 git clean -qfd -e node_modules -e .env.local

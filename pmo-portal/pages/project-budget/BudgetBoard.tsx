@@ -52,7 +52,7 @@ const TONE: Record<BudgetTone, { tile: string; icon: string; bar: string; track:
   blue: { tile: 'border-primary/25 bg-primary/[0.05]', icon: 'bg-primary/[0.12] text-primary', bar: 'bg-primary', track: 'bg-primary/20' },
   amber: { tile: 'border-warning/30 bg-warning/[0.07]', icon: 'bg-warning/[0.18] text-warning-foreground', bar: 'bg-warning', track: 'bg-warning/25' },
   green: { tile: 'border-success/25 bg-success/[0.06]', icon: 'bg-success/[0.14] text-success', bar: 'bg-success', track: 'bg-success/20' },
-  red: { tile: 'border-destructive/25 bg-destructive/[0.05]', icon: 'bg-destructive/[0.12] text-destructive', bar: 'bg-destructive', track: 'bg-destructive/20' },
+  red: { tile: 'border-destructive/25 bg-destructive/[0.05]', icon: 'bg-destructive/[0.12] text-destructive-text', bar: 'bg-destructive', track: 'bg-destructive/20' },
 };
 
 export interface BudgetTile {
