@@ -1,22 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import {
-  Toolbar,
-  SearchMini,
-  ListState,
-  DataTable,
-  StatusPill,
-  Button,
-  Icon,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { ListState, DataTable, type Column, type RowMenuItem } from '@/src/components/ui';
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { Badge } from '@/src/components/reui/badge';
+import { Card } from '@/src/components/shadcn/card';
+import { Button } from '@/src/components/shadcn/button';
+import { ButtonGroup, ButtonGroupText } from '@/src/components/shadcn/button-group';
+import { Input } from '@/src/components/shadcn/input';
+import { Avatar, AvatarFallback } from '@/src/components/shadcn/avatar';
 import { useTranslation } from 'react-i18next';
-import { roleVariant } from '@/src/lib/status/statusVariants';
 import { formatNumberWhole } from '@/src/lib/format';
 import { scrollBehavior } from '@/src/lib/motion';
 import type { UserDirectoryRow } from '@/src/lib/db/adminUsers';
-import { Avatar } from '@/src/components/ui/Avatar';
 import { initialsOf } from './avatar';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -72,7 +67,19 @@ export interface UserDirectoryProps {
   onEditRole: (u: UserDirectoryRow) => void;
   onChangeManager: (u: UserDirectoryRow) => void;
   onSetStatus: (u: UserDirectoryRow, status: 'active' | 'disabled') => void;
+  /** The card's title band: the screen name, a line under the count, and the header action. */
+  title?: string;
+  note?: string;
+  actions?: React.ReactNode;
 }
+
+/** One colour per access level, so a column of roles reads at a glance. */
+const ROLE_BADGE: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
+  Admin: 'destructive-light',
+  Executive: 'info-light',
+  Finance: 'warning-light',
+  'Project Manager': 'success-light',
+};
 
 export const UserDirectory: React.FC<UserDirectoryProps> = ({
   rows,
@@ -95,6 +102,9 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   onEditRole,
   onChangeManager,
   onSetStatus,
+  title,
+  note,
+  actions,
 }) => {
   const { t } = useTranslation();
   const roleNames = useRoleLabels();
@@ -167,12 +177,12 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       header: t('admin.users.columns.user', 'User'),
       cell: (u) => (
         <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={u.full_name} size="md" decorative initials={initialsOf(u.full_name)} />
+          <Avatar aria-hidden><AvatarFallback className="text-xs font-medium">{initialsOf(u.full_name)}</AvatarFallback></Avatar>
           <div className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate font-semibold" title={u.full_name}>
+            <span className="truncate text-sm font-medium" title={u.full_name}>
               {u.full_name}
             </span>
-            <span className="truncate text-control text-muted-foreground" title={u.email}>
+            <span className="truncate text-xs text-muted-foreground" title={u.email}>
               {u.email}
             </span>
           </div>
@@ -184,7 +194,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       header: t('admin.users.columns.role', 'Access level'),
       cell: (u) => (
         <span>
-          <StatusPill variant={roleVariant(u.role)}>{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</StatusPill>
+          <Badge variant={ROLE_BADGE[u.role] ?? 'secondary'} size="lg">{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</Badge>
           {u.built_in_role && <span className="ml-2 text-muted-foreground">{roleNames.label(u.role)}</span>}
           {isSoleAdmin(u) && <span className="ml-2 text-muted-foreground">{t('administration:onlyActiveAdmin', 'The only active Admin cannot be disabled')}</span>}
           {setupGap(u) === 'unknown' && (
@@ -212,9 +222,10 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       key: 'status',
       header: t('admin.users.columns.status', 'Status'),
       cell: (u: UserDirectoryRow) => (
-        <StatusPill record="user" state={u.status === 'disabled' ? 'Disabled' : 'Active'}>
+        <Badge variant="outline" size="lg">
+          <span aria-hidden className={`size-1.5 rounded-full ${u.status === 'disabled' ? 'bg-muted-foreground' : 'bg-success'}`} />
           {u.status === 'disabled' ? t('admin.users.status.disabled', 'Disabled') : t('admin.users.status.active', 'Active')}
-        </StatusPill>
+        </Badge>
       ),
     }] : []),
     {
@@ -267,101 +278,111 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return items;
   };
 
+  const range = t('administration:admin.users.pager.range', '{{from}}–{{to}} of {{total}}', {
+    from: formatNumberWhole((page - 1) * pageSize + 1),
+    to: formatNumberWhole(Math.min(page * pageSize, total)),
+    total: formatNumberWhole(total),
+  });
+
   return (
-    <>
-      {/* Toolbar */}
-      {state !== 'loading' && (
-        <Toolbar standalone>
-          <span className="text-control font-semibold">{t('admin.users.allUsers', 'All users')}</span>
-          {state === undefined && (
-            <span className="text-control text-muted-foreground tabular" data-testid="admin-users-total">{formatNumberWhole(total)}</span>
-          )}
-          <SearchMini
-            placeholder={t('admin.users.search.placeholder', 'Search by name or email…')}
-            aria-label={t('admin.users.search.label', 'Search users')}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto sm:w-80"
-          />
-        </Toolbar>
-      )}
-
-      {/* Body */}
-      {state === 'loading' && (
-        <div className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" shape="table" columns={7} rows={6} />
+    <Card className="gap-0 bg-muted/50 py-0">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold leading-5">{title ?? t('admin.users.allUsers', 'All users')}</p>
+          <p className="text-xs leading-4 text-muted-foreground">
+            {state === undefined && <span data-testid="admin-users-total" className="tabular-nums">{t('administration:admin.users.count', '{{count}} users', { count: total })}</span>}
+            {state === undefined && note && <span aria-hidden> · </span>}
+            {note}
+          </p>
         </div>
-      )}
-
-      {state === 'error' && (
-        <ListState
-          variant="error"
-          title={t('admin.users.error.title', "Couldn't load users")}
-          sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
-          retryLabel={t('admin.retry', 'Retry')}
-          onRetry={onRetry}
-        />
-      )}
-
-      {state === 'empty' && (
-        <ListState
-          variant="empty"
-          icon="admin"
-          title={t('admin.users.empty.title', 'No users yet')}
-          sub={t('admin.users.empty.sub', 'People appear here once they are invited to the workspace.')}
-        />
-      )}
-
-      {state === undefined && (
-        <>
-          {focus && (
-            <div role="status" data-testid="admin-users-focus" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-control">
-              <span>
-                {focus.state === 'locating'
-                  ? t('administration:admin.users.focus.locating', 'Finding {{name}}…', { name: focus.name })
-                  : focus.state === 'error'
-                    ? t('administration:admin.users.focus.error', "Couldn't find where {{name}} is in the directory.", { name: focus.name })
-                    : focus.state === 'unavailable'
-                      ? t('administration:admin.users.focus.unavailable', '{{name}} is no longer in your directory.', { name: focus.name })
-                      : t('administration:admin.users.focus.showing', 'Showing {{name}}', { name: focus.name })}
-              </span>
-              <span className="flex gap-2">
-                {focus.state === 'error' && (
-                  <Button variant="ghost" size="sm" onClick={focus.onRetry}>{t('administration:admin.users.focus.retry', 'Retry')}</Button>
-                )}
-                <Button variant="ghost" size="sm" onClick={focus.onReturn}>{t('administration:admin.users.focus.return', 'Back to your page')}</Button>
-              </span>
-            </div>
-          )}
-          <div ref={tableRef} aria-busy={busy || undefined}>
-            <DataTable<UserDirectoryRow>
-              rows={rows}
-              columns={columns}
-              rowKey={(u) => u.id}
-              rowTarget={(u) => rowDomId(u.id)}
-              rowMenu={canManage || canDisable ? rowMenu : undefined}
-              state={rows.length === 0 ? 'empty' : undefined}
-              emptyTitle={t('admin.users.noMatch.title', 'No users match your search')}
-              emptySub={t('admin.users.noMatch.sub', 'Try a different name or email.')}
-            tableId="adminusers-table" />
+        {actions}
+      </div>
+      <div className="min-w-0 overflow-hidden rounded-xl border-t bg-card">
+        {state !== 'loading' && (
+          <div className="border-b px-3 py-2.5">
+            <ButtonGroup className="max-sm:w-full">
+              <ButtonGroupText className="bg-background">{t('admin.users.columns.user', 'User')}</ButtonGroupText>
+              <ButtonGroupText className="bg-background font-normal text-muted-foreground">{t('administration:admin.users.search.contains', 'contains')}</ButtonGroupText>
+              <Input
+                type="search"
+                placeholder={t('admin.users.search.placeholder', 'Search by name or email…')}
+                aria-label={t('admin.users.search.label', 'Search users')}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                className="w-64 max-sm:w-auto"
+              />
+            </ButtonGroup>
           </div>
-          {total > 0 && (
-            <nav aria-label={t('administration:admin.users.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-              <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true">
-                {t('administration:admin.users.pager.range', '{{from}}–{{to}} of {{total}}', {
-                  from: formatNumberWhole((page - 1) * pageSize + 1),
-                  to: formatNumberWhole(Math.min(page * pageSize, total)),
-                  total: formatNumberWhole(total),
-                })}
-              </span>
-              <span className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1 || busy} onClick={() => onPageChange(page - 1)} aria-label={t('administration:admin.users.pager.prev', 'Previous page')}><Icon name="back" aria-hidden="true" /></Button>
-                <Button variant="outline" size="sm" disabled={page * pageSize >= total || busy} onClick={() => onPageChange(page + 1)} aria-label={t('administration:admin.users.pager.next', 'Next page')}><Icon name="chev" aria-hidden="true" /></Button>
-              </span>
-            </nav>
-          )}
-        </>
-      )}
-    </>
+        )}
+
+        {state === 'loading' && <ListState variant="loading" shape="table" columns={7} rows={6} />}
+
+        {state === 'error' && (
+          <ListState
+            variant="error"
+            title={t('admin.users.error.title', "Couldn't load users")}
+            sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
+            retryLabel={t('admin.retry', 'Retry')}
+            onRetry={onRetry}
+          />
+        )}
+
+        {state === 'empty' && (
+          <ListState
+            variant="empty"
+            icon="admin"
+            title={t('admin.users.empty.title', 'No users yet')}
+            sub={t('admin.users.empty.sub', 'People appear here once they are invited to the workspace.')}
+          />
+        )}
+
+        {state === undefined && (
+          <>
+            {focus && (
+              <div role="status" data-testid="admin-users-focus" className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-3 py-2 text-sm">
+                <span>
+                  {focus.state === 'locating'
+                    ? t('administration:admin.users.focus.locating', 'Finding {{name}}…', { name: focus.name })
+                    : focus.state === 'error'
+                      ? t('administration:admin.users.focus.error', "Couldn't find where {{name}} is in the directory.", { name: focus.name })
+                      : focus.state === 'unavailable'
+                        ? t('administration:admin.users.focus.unavailable', '{{name}} is no longer in your directory.', { name: focus.name })
+                        : t('administration:admin.users.focus.showing', 'Showing {{name}}', { name: focus.name })}
+                </span>
+                <span className="flex gap-2">
+                  {focus.state === 'error' && (
+                    <Button variant="ghost" size="sm" onClick={focus.onRetry}>{t('administration:admin.users.focus.retry', 'Retry')}</Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={focus.onReturn}>{t('administration:admin.users.focus.return', 'Back to your page')}</Button>
+                </span>
+              </div>
+            )}
+            <div ref={tableRef} aria-busy={busy || undefined}>
+              <DataTable<UserDirectoryRow>
+                embedded
+                rows={rows}
+                columns={columns}
+                rowKey={(u) => u.id}
+                rowTarget={(u) => rowDomId(u.id)}
+                rowMenu={canManage || canDisable ? rowMenu : undefined}
+                state={rows.length === 0 ? 'empty' : undefined}
+                emptyTitle={t('admin.users.noMatch.title', 'No users match your search')}
+                emptySub={t('admin.users.noMatch.sub', 'Try a different name or email.')}
+                tableId="adminusers-table"
+              />
+            </div>
+            {total > 0 && (
+              <nav aria-label={t('administration:admin.users.pager.label', 'Pages')} className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">
+                <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true">{range}</span>
+                <span className="flex gap-1.5">
+                  <Button variant="outline" size="icon-sm" disabled={page <= 1 || busy} onClick={() => onPageChange(page - 1)} aria-label={t('administration:admin.users.pager.prev', 'Previous page')}><ChevronLeftIcon aria-hidden /></Button>
+                  <Button variant="outline" size="icon-sm" disabled={page * pageSize >= total || busy} onClick={() => onPageChange(page + 1)} aria-label={t('administration:admin.users.pager.next', 'Next page')}><ChevronRightIcon aria-hidden /></Button>
+                </span>
+              </nav>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
   );
 };
