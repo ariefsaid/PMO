@@ -1081,6 +1081,7 @@ function DataGridTableBase({ children }: { children: ReactNode }) {
   return (
     <table
       data-slot="data-grid-table"
+      aria-label={props.tableLabel}
       role={cellSelectionOn ? "grid" : undefined}
       aria-multiselectable={
         cellSelectionOn && props.tableLayout?.cellSelectionMode !== "single"
@@ -2505,6 +2506,22 @@ function DataGridTableRenderedRow<TData extends object>({
   const trailingSpacerSpan = centerWindow
     ? Math.max(0, centerVisibleCells.length - 1 - centerWindow.end)
     : 0
+  const fullWidth = props.renderFullWidthRow?.(row.original)
+
+  if (fullWidth !== undefined) {
+    return (
+      <DataGridTableBodyRow row={row} pinnedBoundary={pinnedBoundary} rowRef={rowRef} dataIndex={rowIndex}>
+        <th
+          scope="row"
+          data-slot="data-grid-table-full-width-cell"
+          colSpan={row.getVisibleCells().length + (props.tableLayout?.columnsResizable ? 1 : 0)}
+          className={cn("px-3 py-1.5 text-start align-middle font-normal", props.tableClassNames?.fullWidthCell)}
+        >
+          {fullWidth}
+        </th>
+      </DataGridTableBodyRow>
+    )
+  }
 
   return (
     <Fragment>
