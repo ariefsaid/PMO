@@ -157,9 +157,12 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     };
     h.delivery = { p1: 51 };
     renderExec();
-    const row = within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ });
+    // The project is one table row: its facts sit in the row's cells, the contract under the Contract column.
+    const health = within(screen.getByTestId('project-health'));
+    const row = health.getByRole('row', { name: /River project/ });
     expect(row).toHaveTextContent('$900K spent of $1.5M budget · 51% delivered');
-    expect(row).toHaveTextContent('Contract $2M');
+    expect(health.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
+    expect(within(row).getByText('$2M')).toBeInTheDocument();
     // Spent 60% of budget with 51% delivered: spending is ahead of delivery.
     expect(within(row).getByTestId('health-bullet')).toHaveAttribute('data-tone', 'ahead');
   });
@@ -167,7 +170,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
   it('a project with no spending recorded keeps its budget track, says so in words, and is never drawn as zero spent', () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Quiet project', { budget: 500_000, spent: null, actual_complete: false })] };
     renderExec();
-    const row = within(screen.getByTestId('project-health')).getByRole('link', { name: /Quiet project/ });
+    const row = within(screen.getByTestId('project-health')).getByRole('row', { name: /Quiet project/ });
     expect(row).toHaveTextContent('No spending recorded · $500K budget');
     expect(row).not.toHaveTextContent('$0 spent');
   });
