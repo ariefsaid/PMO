@@ -151,7 +151,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       cell: (task) => {
         if (!task.assignee) return <span className="text-muted-foreground">{t('projectDetail.tasks.unassigned', 'Unassigned')}</span>;
         return <span className="flex min-w-0 items-center gap-2" title={task.assignee.full_name}>
-          <Avatar size="sm" className="size-5"><AvatarFallback className="text-[9px]">{initials(task.assignee.full_name)}</AvatarFallback></Avatar>
+          <Avatar size="sm"><AvatarFallback>{initials(task.assignee.full_name)}</AvatarFallback></Avatar>
           <span className="truncate max-md:sr-only">{task.assignee.full_name}</span>
         </span>;
       },
