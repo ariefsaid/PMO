@@ -693,7 +693,8 @@
         "label": "Pages",
         "range": "{{from}}–{{to}} of {{total}}",
         "prev": "Previous page",
-        "next": "Next page"
+        "next": "Next page",
+        "rowsPerPage": "Rows per page"
       },
       "focus": {
         "showing": "Showing {{name}}",
@@ -748,7 +749,14 @@
       "count_other": "{{count}} users",
       "search": {
         "contains": "contains"
-      }
+      },
+      "filters": {
+        "button": "Filters",
+        "anyStatus": "Any status",
+        "clear": "Clear"
+      },
+      "viewSettings": "View settings",
+      "columnsLabel": "Columns"
     },
     "spendApprovers": {
       "tiers": {

@@ -29,7 +29,7 @@ export interface ProfileRepository {
    * exact whole-org total, server name/email search, total order). The full `listUsers()` above
    * stays the picker source: a picker must never see only the visible page.
    */
-  listUsersPage(input: { page: number; pageSize: number; search?: string }): Promise<UserDirectoryPage>;
+  listUsersPage(input: { page: number; pageSize: number; search?: string; roles?: UserRole[]; status?: 'active' | 'disabled' }): Promise<UserDirectoryPage>;
   /**
    * The change-manager picker's COMPLETE choice set (id, full name, role only) across all pages —
    * read lazily when the dialog opens, never on a directory visit. The whole `listUsers()` above

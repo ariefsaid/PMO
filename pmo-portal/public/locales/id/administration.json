@@ -693,7 +693,8 @@
         "label": "Halaman",
         "range": "{{from}}–{{to}} dari {{total}}",
         "prev": "Halaman sebelumnya",
-        "next": "Halaman berikutnya"
+        "next": "Halaman berikutnya",
+        "rowsPerPage": "Baris per halaman"
       },
       "focus": {
         "showing": "Menampilkan {{name}}",
@@ -748,7 +749,14 @@
       "count_other": "{{count}} pengguna",
       "search": {
         "contains": "berisi"
-      }
+      },
+      "filters": {
+        "button": "Filter",
+        "anyStatus": "Semua status",
+        "clear": "Hapus"
+      },
+      "viewSettings": "Pengaturan tampilan",
+      "columnsLabel": "Kolom"
     },
     "spendApprovers": {
       "tiers": {
