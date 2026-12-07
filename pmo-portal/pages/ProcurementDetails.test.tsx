@@ -2168,6 +2168,19 @@ describe('AC-1404: procurement detail composition and role-safe actions', () => 
     expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
   });
 
+  it('#2955: the Files ledger payment button and the page action carry different names', () => {
+    detailState.data = {
+      ...baseProcurement,
+      status: 'Vendor Invoiced',
+      requested_by_id: 'u-other',
+      invoices: [{ id: 'invoice-1', procurement_id: 'proc-001', vi_number: 'VI-1', amount: 62000, currency: 'USD', status: 'Received', invoice_date: '2026-06-02', created_at: '2026-06-02T00:00:00Z', org_id: 'org-1' }],
+    };
+    renderPage('proc-001', 'files');
+
+    expect(screen.getAllByRole('button', { name: 'Record payment' })).toHaveLength(1);
+    expect(screen.getByTestId('ledger-capture-open')).toHaveAccessibleName('Add payment record');
+  });
+
   it('AC-1404: an approver sees Approve and the approval-limit line, while the requester sees a waiting note', () => {
     detailState.data = {
       ...baseProcurement,

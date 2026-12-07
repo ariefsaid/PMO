@@ -263,7 +263,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
           >
             <Icon name="plus" className="size-3.5" />
             {nextKind === 'payment'
-              ? t('procurementRecord:action.recordPayment', 'Record payment')
+              ? t('procurementRecord:action.addPaymentRecord', 'Add payment record')
               : t('procurementLedger.capture.action', 'Capture {{record}}', { record: label })}
           </Button>
           {paymentBlocked && (
