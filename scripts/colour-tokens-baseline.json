@@ -65,6 +65,7 @@
   "src/components/panel/TranscriptItem.tsx": 1,
   "src/components/procurement/ProcurementBlock.tsx": 1,
   "src/components/projects/ProjectIntegrationsCard.tsx": 3,
+  "src/components/reui/badge.tsx": 2,
   "src/components/reui/cascader/cascader-item.tsx": 1,
   "src/components/reui/data-grid/data-grid-column-header.tsx": 1,
   "src/components/reui/data-grid/data-grid-table.tsx": 12,
