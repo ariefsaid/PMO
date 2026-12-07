@@ -148,6 +148,10 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
   // The read is 50 rows and `hasMore` with no exact total, so "Showing n of N" only speaks when
   // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
   const completeOnOnePage = !hasMore;
+  // The payable total of the certificates in hand, one line per currency (a total never mixes currencies).
+  const totalByCurrency = new Map<string, number>();
+  for (const r of rows) if (r.net !== null) totalByCurrency.set(r.currency, (totalByCurrency.get(r.currency) ?? 0) + r.net);
+  const totals = [...totalByCurrency.entries()];
   return (
     <ListPage
       // The tabs above already name the list; the block draws only the toolbar and the body here.
@@ -183,6 +187,16 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
           hiddenColumns={columnVisibility.hiddenColumns}
           groupBy={groupMode === 'none' ? undefined : (r) => certificateGroupOf(groupMode, r, t, vendorName) ?? ''} />
       )}
+      {totals.length > 0 && (
+        <div className="mt-3 flex flex-col items-end gap-1 text-sm tabular-nums" data-testid="spc-totals">
+          {totals.map(([currency, amount]) => (
+            <p key={currency} className="m-0">
+              <span className="text-muted-foreground">{hasMore ? t('subcontractCertificates:totalPage', 'Total payable on this page') : t('subcontractCertificates:total', 'Total payable')}</span>{' '}
+              <strong>{formatCurrencyCents(amount, currency)}</strong>
+            </p>
+          ))}
+        </div>
+      )}
       <div className="mt-3 flex gap-2">
         {offset > 0 && <Button variant="outline" onClick={() => onOffset(Math.max(0, offset - 50))}>{t('subcontractCertificates:newer', 'Newer')}</Button>}
         {hasMore && <Button variant="outline" onClick={() => onOffset(offset + 50)}>{t('subcontractCertificates:older', 'Older')}</Button>}
@@ -198,7 +212,7 @@ const RateCard: React.FC<{ canManage: boolean; onNew: () => void }> = ({ canMana
   const vendorName = useMemo(() => new Map((vendors.data ?? []).map((v) => [v.value, v.label])), [vendors.data]);
   const columns: Column<RateLineRow>[] = [
     { key: 'vendor', header: t('subcontractCertificates:col.vendor', 'Subcontractor'), rowHeader: true, cell: (r) => vendorName.get(r.vendor_company_id) ?? '—' },
-    { key: 'item', header: t('subcontractCertificates:item', 'Contract item'), cell: (r) => r.boq_item_id.slice(0, 8) },
+    { key: 'item', header: t('subcontractCertificates:item', 'Contract item'), cell: (r) => (r.boq_items ? `${r.boq_items.item_code} · ${r.boq_items.description}` : r.boq_item_id.slice(0, 8)) },
     { key: 'rate', header: t('subcontractCertificates:rate', 'Rate'), align: 'num', kind: 'money', cell: (r) => `${formatCurrencyCents(r.rate, r.currency)} / ${r.unit}` },
     { key: 'from', header: t('subcontractCertificates:effectiveFrom', 'From month'), cell: (r) => formatMonthYearShort(r.effective_from) },
     { key: 'to', header: t('subcontractCertificates:effectiveTo', 'Until'), cell: (r) => (r.effective_to ? formatMonthYearShort(r.effective_to) : t('subcontractCertificates:open', 'Open')) },

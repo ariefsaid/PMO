@@ -71,9 +71,24 @@ describe('subcontract certificate list', () => {
     h.rows = [row('c1', 'billed', 538.3), row('c2', 'draft', null)];
     renderPage();
     expect(screen.getAllByRole('link', { name: 'Mar 2026' })).toHaveLength(2);
-    expect(screen.getByText('IDR 500.00')).toBeInTheDocument();
+    expect(screen.getAllByText('IDR 500.00')).toHaveLength(2); // the row and the list total
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText('Billed').length).toBeGreaterThan(0);
+  });
+  it('shows the payable total of the list, one line per currency, labelled as partial when more pages exist', () => {
+    h.rows = [row('c1', 'billed', 538.3), row('c2', 'billed', 238.3), row('c3', 'draft', null)];
+    const { unmount } = renderPage();
+    expect(screen.getByTestId('spc-totals')).toHaveTextContent('Total payable IDR 700.00');
+    unmount();
+    h.hasMore = true;
+    renderPage();
+    expect(screen.getByTestId('spc-totals')).toHaveTextContent('Total payable on this page');
+  });
+  it('the rate card names the contract item, not an id prefix', async () => {
+    h.rates = [{ id: 'r1', vendor_company_id: 'v1', boq_item_id: 'abcdef12-0000', unit: 'm3', rate: 10, currency: 'IDR', effective_from: '2026-03-01', effective_to: null, version: 1, boq_items: { item_code: 'A.1', description: 'Excavation' } }];
+    renderPage('/subcontract-certificates?view=rates');
+    expect(await screen.findByText('A.1 · Excavation')).toBeInTheDocument();
+    expect(screen.queryByText('abcdef12')).not.toBeInTheDocument();
   });
   it('FR-SPC-018 offers the next page only when the server says there is more', () => {
     h.rows = [row('c1', 'draft', null)];
