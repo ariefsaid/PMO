@@ -23,6 +23,9 @@ import {
   Icon,
   useToast,
   useUrlFilters,
+  TaxBasisLabel,
+  MenuButton,
+  StatusPill,
 } from '@/src/components/ui';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
@@ -54,11 +57,15 @@ import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooRevenueCommandsForInvoices } from '@/src/hooks/useOdooRevenue';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
+import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
+import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 
 import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
+import { FLUSH_TOOLBAR, GRID_BLEED } from '@/pages/finance/receivables/ReceivablesLayout';
+import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
-type InvoiceGroupMode = 'none' | 'client' | 'project';
+type InvoiceGroupMode = 'none' | 'client' | 'project' | 'step';
 
 interface SalesInvoicesProps {
   embedded?: boolean;
@@ -219,7 +226,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
   const selectedProject = projectOptionsById.get(searchParams.get('project') ?? '') ?? null;
   const requestedGroup = searchParams.get('group');
-  const groupMode: InvoiceGroupMode = requestedGroup === 'client' || requestedGroup === 'project' ? requestedGroup : 'none';
+  // P5: on a phone the status chips become one select, so no chip is clipped at the scroll edge.
+  const isDesktop = useIsDesktop();
+  // The desktop receivables list opens grouped by next step; a phone keeps its flat card list.
+  const queue = embedded && isDesktop;
+  const defaultGroup: InvoiceGroupMode = queue ? 'step' : 'none';
+  const groupMode: InvoiceGroupMode = requestedGroup === 'client' || requestedGroup === 'project' || requestedGroup === 'none' || (queue && requestedGroup === 'step') ? requestedGroup : defaultGroup;
 
   const updateListParam = (key: 'q' | 'status' | 'attribution' | 'project' | 'customer' | 'overdue', value: string) => {
     if (key === 'q') {
@@ -407,8 +419,6 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       .sort((a, b) => b.age - a.age || a.index - b.index)
       .map(({ invoice }) => invoice);
   }, [filtered, organizationToday, searchParams]);
-  // P5: on a phone the status chips become one select, so no chip is clipped at the scroll edge.
-  const isDesktop = useIsDesktop();
   // C6: the Amount header states the basis most listed amounts share, once; only rows on another basis carry their own.
   const sharedTaxBasis = useMemo(() => {
     if (!embedded) return null;
@@ -528,15 +538,17 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       // #1415: a PMO receipt reaches an invoice through its live allocations, never through its own invoice pointer.
       || Boolean(payment.allocations?.some((allocation) => allocation.sales_invoice_id === panelInvoice.id)))
     : [];
-  const panelPrimary = !odooOffline && panelInvoice
-    ? canApproveDraft(panelInvoice)
-      ? { label: t('finance:receivables.approve', 'Approve'), onClick: () => setSubmitTarget(panelInvoice) }
-      : (panelInvoice.status === 'Submitted' || panelInvoice.status === 'Unpaid') && !panelInvoice.received_date && canRecordReceipt && !(panelInvoice.pmo_native && !native)
-        ? { label: t('finance:receivables.markReceived', 'Record delivery'), onClick: () => setReceiptTarget(panelInvoice) }
-        : (panelInvoice.status === 'Submitted' || panelInvoice.status === 'Unpaid') && (panelInvoice.erp_outstanding_amount ?? 0) > 0 && may('create', 'incomingPayment')
-          ? { label: t('finance:receivables.recordPayment', 'Record payment'), onClick: () => onRecordPayment?.(panelInvoice) }
-          : null
-    : null;
+  // One rule names an invoice's next step: the drawer's main button and the row's button both read it.
+  const nextStepFor = (invoice: SalesInvoiceRow) => odooOffline
+    ? null
+    : canApproveDraft(invoice)
+      ? { label: t('finance:receivables.approve', 'Approve'), onClick: () => setSubmitTarget(invoice) }
+      : (invoice.status === 'Submitted' || invoice.status === 'Unpaid') && !invoice.received_date && canRecordReceipt && !(invoice.pmo_native && !native)
+        ? { label: t('finance:receivables.markReceived', 'Record delivery'), onClick: () => setReceiptTarget(invoice) }
+        : (invoice.status === 'Submitted' || invoice.status === 'Unpaid') && (invoice.erp_outstanding_amount ?? 0) > 0 && may('create', 'incomingPayment')
+          ? { label: t('finance:receivables.recordPayment', 'Record payment'), onClick: () => onRecordPayment?.(invoice) }
+          : null;
+  const panelPrimary = panelInvoice ? nextStepFor(panelInvoice) : null;
   const openFullInvoice = () => {
     if (!panelInvoice) return;
     const query = new URLSearchParams(searchParams);
@@ -595,7 +607,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
             organizationToday={organizationToday}
             onToggleOverdue={() => updateListParam('overdue', searchParams.get('overdue') === 'true' ? '' : 'true')}
             groupMode={groupMode}
-            onGroupChange={(value) => setQueryValue('group', value === 'none' ? '' : value)}
+            onGroupChange={(value) => setQueryValue('group', value === defaultGroup ? '' : value)}
           />
           </div>
         );
@@ -611,6 +623,63 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     </BulkBar>
   ) : undefined;
 
+  // The desktop receivables grid: the same rows, cells and handlers, laid out on the library grid.
+  const queueRows = queue && state === undefined && sortedInvoices.length > 0;
+  // A late invoice keeps its status badge and shows its late days as a second, short badge (the full phrase is its title).
+  const queueStatusCell = (plain: (invoice: SalesInvoiceRow) => React.ReactNode) => (invoice: SalesInvoiceRow) => {
+    const status = invoiceStatus(invoice);
+    const days = clientInvoiceOverdueDays(invoice, organizationToday) ?? 0;
+    if (status.variant !== 'overdue' || days <= 0) return plain(invoice);
+    const baseStatus = invoice.status === 'Submitted' && !status.partlySettled ? 'Submitted' : 'Unpaid';
+    return (
+      <QueueLateStatus
+        status={<StatusPill variant={salesInvoiceStatusVariant(baseStatus)}>{status.partlySettled ? t('finance:receivables.statusPartlyPaid', 'Partly paid') : baseStatus === 'Submitted' ? t('finance:receivables.statusSubmitted', 'Submitted') : t('finance:receivables.statusUnpaid', 'Unpaid')}</StatusPill>}
+        late={t('finance:receivables.lateShort', '{{n}}d late', { n: String(days) })}
+        lateFull={t('status:age.overdue', { count: days, n: String(days), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}
+      >
+        {status.odooOutcome && status.odooOutcome.cls !== 'confirmed' && <OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact />}
+      </QueueLateStatus>
+    );
+  };
+  const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'si_number', 'status', 'due_date', 'delivery', 'amount', 'erp_outstanding_amount'] as const)
+    .flatMap((key) => displayColumns.filter((column) => column.key === key && !columnVisibility.hiddenColumns.has(key)))
+    // A column with nothing to show on any row is left out (the hidden-figures line says why).
+    .filter((column) => sortedInvoices.some((invoice) => column.cell(invoice) != null))
+    .map((column) => ({
+      key: column.key,
+      header: column.header,
+      label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
+      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
+      align: column.align,
+      size: ({ client: 232, si_number: 158, status: 120, due_date: 100, delivery: 136, amount: 112, erp_outstanding_amount: 112 } as Record<string, number>)[column.key],
+      strong: column.key === 'erp_outstanding_amount',
+      cell: column.key === 'client'
+        ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
+        : column.key === 'status' ? queueStatusCell(column.cell)
+        : column.cell,
+    }));
+  const queueGroups: QueueGroup<SalesInvoiceRow>[] = !queueRows ? [] : (() => {
+    if (groupMode === 'step') {
+      const needs: SalesInvoiceRow[] = [], waiting: SalesInvoiceRow[] = [], closed: SalesInvoiceRow[] = [];
+      for (const invoice of sortedInvoices) {
+        (nextStepFor(invoice) ? needs : invoice.status === 'Paid' || invoice.status === 'Cancelled' ? closed : waiting).push(invoice);
+      }
+      return [
+        { key: 'needs', label: t('finance:receivables.stepNeedsYou', 'Needs you'), tone: 'amber' as const, rows: needs },
+        { key: 'waiting', label: t('finance:receivables.stepWaiting', 'Waiting'), tone: 'violet' as const, rows: waiting },
+        { key: 'closed', label: t('finance:receivables.stepClosed', 'Closed'), tone: 'green' as const, rows: closed },
+      ].map((group) => ({ ...group, summary: groupBalance(group.label, group.rows) }));
+    }
+    if (!groupRowsBy) return [{ key: 'all', label: '', tone: 'grey' as const, rows: sortedInvoices }];
+    const byLabel = new Map<string, SalesInvoiceRow[]>();
+    for (const invoice of sortedInvoices) {
+      const label = groupRowsBy(invoice);
+      byLabel.set(label, [...(byLabel.get(label) ?? []), invoice]);
+    }
+    return [...byLabel].map(([label, rows]) => ({ key: label, label, tone: 'grey' as const, rows, summary: groupBalance(label, rows) }));
+  })();
+  const invoiceName = (inv: SalesInvoiceRow) => invoiceNumber(inv) ?? inv.customer_name ?? invoiceDisplayLabel(inv);
+
   return (
     <ListPage
       title={invoiceId ? t('shell.nav.invoiceRecord', 'Invoice record') : embedded ? t('finance:area.invoicesList', 'Invoices') : t('financeCopy.salesInvoices', "Sales Invoices")}
@@ -624,6 +693,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           {t('financeCopy.newInvoice', "New Invoice")}</Button>
       ) : undefined}
       hideHeader={embedded}
+      desktopToolbarClassName={queue ? FLUSH_TOOLBAR : undefined}
       searchConfig={{
         value: search,
         onChange: (value) => updateListParam('q', value),
@@ -652,12 +722,13 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
+          ...(queue ? [{ value: 'step' as const, label: t('finance:receivables.groupStep', 'Next step') }] : []),
           { value: 'none', label: t('finance:receivables.groupNone', 'None') },
           { value: 'client', label: t('finance:receivables.groupClient', 'Client') },
           { value: 'project', label: t('finance:receivables.groupProject', 'Project') },
         ],
         value: groupMode,
-        onChange: (value) => setQueryValue('group', value === 'none' ? '' : value),
+        onChange: (value) => setQueryValue('group', value === defaultGroup ? '' : value),
         pending: toolbarPending,
       }}
       columnsConfig={{ ...columnVisibility.columnsConfig, pending: toolbarPending }}
@@ -729,7 +800,23 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
       {state === undefined && (
         <div data-testid="invoice-list-body" className="contents">
-        <DataTable<SalesInvoiceRow>
+        {queueRows ? <InvoiceQueueGrid<SalesInvoiceRow>
+          columns={queueColumns}
+          groups={queueGroups}
+          rowId={(inv) => inv.id}
+          rowName={invoiceName}
+          onOpen={openInvoicePanel}
+          openLabel={(inv) => t('table.openRow', 'Open {{name}}', { name: invoiceName(inv) })}
+          selected={localSelectedKeys}
+          onSelectedChange={handleSelectionChange}
+          selectLabel={(inv) => t('finance:table.selectRow', 'Select {{name}}', { name: invoiceName(inv) })}
+          nextStep={nextStepFor}
+          nextStepHeader={t('finance:receivables.groupStep', 'Next step')}
+          rowMenu={(inv) => { const items = rowMenu(inv); return items.length > 0 ? <MenuButton items={items} /> : null; }}
+          sort={sort}
+          onSortChange={setSort}
+          className={GRID_BLEED}
+        /> : <DataTable<SalesInvoiceRow>
           rows={sortedInvoices}
           columns={displayColumns}
           hiddenColumns={columnVisibility.hiddenColumns}
@@ -755,7 +842,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           state={sortedInvoices.length === 0 ? 'empty' : undefined}
           emptyTitle={searchParams.get('overdue') === 'true' && !organizationToday ? t('finance:receivables.overdueUnavailable', 'Overdue results are unavailable') : t('financeCopy.noInvoicesMatchYourFilters', "No invoices match your filters")}
           emptySub={t('financeCopy.tryADifferentStatusOrClearTheSearch', "Try a different status or clear the search.")}
-        tableId="salesinvoices-table" />
+        tableId="salesinvoices-table" />}
         </div>
       )}
 

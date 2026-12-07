@@ -382,7 +382,9 @@ describe('SalesInvoices — deep link (#787)', () => {
     const table = screen.getByRole('table').textContent ?? '';
     expect(table).toContain('ACC-SINV-2026-00001');
     expect(table).not.toContain('ACC-SINV-2026-00002');
-    expect(table).toContain('Partly paid · 77 days overdue');
+    // The status pill and the late-days badge are two marks on the desktop list.
+    expect(table).toContain('Partly paid');
+    expect(table).toContain('77 days overdue');
   });
 
   it('FIN-S1 search finds an invoice by its project label', async () => {

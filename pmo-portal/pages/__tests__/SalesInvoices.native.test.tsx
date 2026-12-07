@@ -250,7 +250,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(within(drawer).getAllByText('INV-2610070001')).toHaveLength(1);
   });
 
-  it('AC-1405 renders each invoice status and its detail in one pill, with overdue age only once', () => {
+  it('AC-1405 renders each invoice status in one pill, with overdue age as its own badge, only once', () => {
     h.invoices.data = [
       nativeInvoice({ id: 'draft-approve', pmo_number: 'DRAFT-APPROVE' }),
       nativeInvoice({ id: 'draft-own', pmo_number: 'DRAFT-OWN', author_user_id: 'u-fin2', author_user_ids: ['u-fin2'] }),
@@ -268,8 +268,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       ['DRAFT-APPROVE', 'Draft · to approve'],
       ['DRAFT-OWN', 'Draft · needs a second approver'],
       ['UNPAID', 'Unpaid'],
-      ['PARTIAL', 'Partly paid · 12 days overdue'],
-      ['OVERDUE', '104 days overdue'],
+      // The desktop list shows late days as a short badge beside the status pill (its full phrase is read out).
+      ['PARTIAL', 'Partly paid'],
+      ['OVERDUE', 'Unpaid'],
       ['SETTLED', 'Paid'],
       ['CANCELLED', 'Cancelled'],
       ['ERP-SUBMITTED', 'Submitted'],
@@ -284,8 +285,10 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       expect(row.querySelectorAll('span[class*="bg-status-"]')).toHaveLength(1);
     }
     const partlyPaid = rowFor('PARTIAL');
-    // One age text, once: the partly paid pill carries it, nothing else in the row repeats it.
+    // One age text, once: the late badge carries it, nothing else in the row repeats it.
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);
+    expect(within(partlyPaid).getByText('12d late')).toBeInTheDocument();
+    expect(rowFor('OVERDUE').textContent?.match(/104 days overdue/g)).toHaveLength(1);
   });
 
   it('AC-1405 keeps search, status, group, filters and export in one toolbar and the merged client/project column in receivables', () => {

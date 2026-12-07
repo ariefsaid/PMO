@@ -1,0 +1,281 @@
+import React, { useMemo, useState } from 'react';
+import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
+import { ChevronRightIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
+import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
+import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
+import { Button } from '@/src/components/shadcn/button';
+import { Checkbox } from '@/src/components/shadcn/checkbox';
+import { cn } from '@/src/components/shadcn/cn';
+
+/**
+ * The receivables invoice grid, built on the library data grid: rows grouped under a header row
+ * (dot, name, count, open balance), a tick box per row, the row's next action as a button, and a slot
+ * for the row menu. The page owns the rows, their order, the cells and every handler; this file only lays them out.
+ */
+export interface QueueColumn<Row> {
+  key: string;
+  header: React.ReactNode;
+  /** The header's plain name (sort button, screen reader) when `header` is not a string. */
+  label?: string;
+  cell: (row: Row) => React.ReactNode;
+  /** A short note after the header name (the amount column's tax basis). */
+  headerNote?: React.ReactNode;
+  align?: string;
+  size?: number;
+  /** The row's main figure reads in bold. */
+  strong?: boolean;
+  sortKey?: string;
+}
+export interface QueueGroup<Row> { key: string; label: string; tone: 'amber' | 'violet' | 'green' | 'grey'; rows: Row[]; summary?: React.ReactNode }
+export interface QueueAction { label: string; onClick: () => void }
+
+export interface InvoiceQueueGridProps<Row> {
+  columns: QueueColumn<Row>[];
+  /** One group with an empty label draws no header row (the ungrouped list). */
+  groups: QueueGroup<Row>[];
+  rowId: (row: Row) => string;
+  rowName: (row: Row) => string;
+  onOpen: (row: Row) => void;
+  openLabel: (row: Row) => string;
+  selected: ReadonlySet<string>;
+  onSelectedChange: (next: Set<string>) => void;
+  selectLabel: (row: Row) => string;
+  nextStep: (row: Row) => QueueAction | null;
+  nextStepHeader: string;
+  rowMenu: (row: Row) => React.ReactNode;
+  sort?: { key: string; dir: 'asc' | 'desc' };
+  onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void;
+  empty?: React.ReactNode;
+  className?: string;
+}
+
+type Datum<Row> =
+  | { kind: 'row'; id: string; row: Row }
+  | { kind: 'group'; id: string; group: QueueGroup<Row>; subRows: Datum<Row>[] };
+
+const DOT: Record<QueueGroup<unknown>['tone'], string> = {
+  amber: 'bg-warning',
+  violet: 'bg-violet',
+  green: 'bg-success',
+  grey: 'bg-muted-foreground/50',
+};
+const SELECT = '__select';
+const STEP = '__next-step';
+const MENU = '__row-menu';
+
+/** The client cell: the client's name, its project, then the project manager, each on its own line. */
+export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
+  const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="min-w-0 break-words font-medium text-foreground">{name}</span>
+      {projectShort && <span className="min-w-0 break-words text-muted-foreground">{projectShort}</span>}
+      <span className="min-w-0 break-words text-muted-foreground">{manager}</span>
+    </span>
+  );
+}
+
+/** The status cell of a late invoice: the status badge, then the late days as a short red badge. */
+export function QueueLateStatus({ status, late, lateFull, children }: { status: React.ReactNode; late: string; lateFull: string; children?: React.ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      {status}
+      <span title={lateFull} className="inline-flex whitespace-nowrap rounded-md bg-destructive/10 px-1.5 text-xs font-medium leading-5 text-destructive">
+        <span aria-hidden>{late}</span><span className="sr-only">{lateFull}</span>
+      </span>
+      {children}
+    </span>
+  );
+}
+const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+
+export function InvoiceQueueGrid<Row>({
+  columns, groups, rowId, rowName, onOpen, openLabel, selected, onSelectedChange, selectLabel,
+  nextStep, nextStepHeader, rowMenu, sort, onSortChange, empty, className,
+}: InvoiceQueueGridProps<Row>) {
+  const { t } = useTranslation();
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const grouped = groups.some((group) => group.label !== '');
+  const allIds = useMemo(() => groups.flatMap((group) => group.rows.map(rowId)), [groups, rowId]);
+
+  const data = useMemo<Datum<Row>[]>(() => {
+    const leaves = (rows: Row[]): Datum<Row>[] => rows.map((row) => ({ kind: 'row', id: rowId(row), row }));
+    if (!grouped) return groups.flatMap((group) => leaves(group.rows));
+    return groups.filter((group) => group.rows.length > 0)
+      .map((group) => ({ kind: 'group', id: `group:${group.key}`, group, subRows: leaves(group.rows) }));
+  }, [groups, grouped, rowId]);
+  const expanded = useMemo<ExpandedState>(
+    () => Object.fromEntries(data.filter((datum) => datum.kind === 'group' && !collapsed.has(datum.id)).map((datum) => [datum.id, true])),
+    [data, collapsed],
+  );
+  const sorting = useMemo<SortingState>(() => {
+    if (!sort) return [];
+    const column = columns.find((col) => (col.sortKey ?? col.key) === sort.key);
+    return [{ id: column?.key ?? sort.key, desc: sort.dir === 'desc' }];
+  }, [sort, columns]);
+
+  // ponytail: the column set is rebuilt when the ticked set changes; cache cells per row if a long list ever lags.
+  const gridColumns = useMemo<ColumnDef<DataGridFeatures, Datum<Row>>[]>(() => {
+    const toggle = (ids: string[], on: boolean) => {
+      const next = new Set(selected);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      onSelectedChange(next);
+    };
+    const allTicked = allIds.length > 0 && allIds.every((id) => selected.has(id));
+    const defs: ColumnDef<DataGridFeatures, Datum<Row>>[] = [{
+      id: SELECT,
+      accessorFn: (datum) => datum,
+      enableSorting: false,
+      size: 36, minSize: 36, maxSize: 36,
+      meta: { headerTitle: t('table.selectAllRows', 'Select all rows') },
+      header: () => (
+        <Checkbox
+          checked={allTicked}
+          indeterminate={!allTicked && allIds.some((id) => selected.has(id))}
+          disabled={allIds.length === 0}
+          onCheckedChange={(value) => toggle(allIds, Boolean(value))}
+          aria-label={t('table.selectAllRows', 'Select all rows')}
+        />
+      ),
+      cell: ({ row }) => {
+        const datum = row.original;
+        if (datum.kind === 'group') return null;
+        return (
+          <span onClick={stop} className="flex">
+            <Checkbox checked={selected.has(datum.id)} onCheckedChange={(value) => toggle([datum.id], Boolean(value))} aria-label={selectLabel(datum.row)} />
+          </span>
+        );
+      },
+    }];
+    columns.forEach((col, index) => {
+      const title = col.label ?? (typeof col.header === 'string' ? col.header : col.key);
+      const right = col.align === 'num';
+      defs.push({
+        id: col.key,
+        accessorFn: (datum) => datum,
+        enableSorting: true,
+        size: col.size ?? 150,
+        minSize: 88,
+        meta: {
+          headerTitle: title,
+          headerMenu: false,
+          headerClassName: cn(right && 'text-right [&>div]:justify-end'),
+          cellClassName: cn('whitespace-normal! overflow-visible! align-middle', right && 'text-right', col.strong && '[&_.tabular]:first:font-semibold'),
+          fillWidth: index === 0,
+        },
+        header: ({ column }) => (col.headerNote
+          // The note sits under the name, so a narrow money column keeps both whole.
+          ? <span className="flex flex-col items-end leading-tight"><DataGridColumnHeader column={column} title={title} />{col.headerNote}</span>
+          : <DataGridColumnHeader column={column} title={title} />),
+        cell: ({ row }) => {
+          const datum = row.original;
+          if (datum.kind === 'group') {
+            if (index !== 0) return null;
+            const open = row.getIsExpanded();
+            // The group's name and count are the toggle's name; the hint says what a click does.
+            return (
+              <span className="flex items-center gap-2 whitespace-nowrap">
+                <button
+                  type="button" aria-expanded={open}
+                  title={open ? t('ui:table.grid.collapseRow', 'Collapse group') : t('ui:table.grid.expandRow', 'Expand group')}
+                  onClick={(event) => { stop(event); setCollapsed((current) => { const next = new Set(current); if (open) next.add(datum.id); else next.delete(datum.id); return next; }); }}
+                  className="inline-flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+                  <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[datum.group.tone])} />
+                  <span className="font-semibold text-foreground">{datum.group.label}</span>
+                  <span className="tabular-nums text-muted-foreground">{datum.group.rows.length}</span>
+                </button>
+                {datum.group.summary}
+              </span>
+            );
+          }
+          if (index !== 0) return col.cell(datum.row);
+          // The first cell is the row's open control (keyboard and screen reader); a click anywhere on the row opens it too.
+          return (
+            <button
+              type="button" aria-label={openLabel(datum.row)}
+              onClick={(event) => { stop(event); onOpen(datum.row); }}
+              className="block w-full rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {col.cell(datum.row)}
+            </button>
+          );
+        },
+      });
+    });
+    defs.push({
+      id: STEP,
+      accessorFn: (datum) => datum,
+      enableSorting: false,
+      size: 136, minSize: 136,
+      meta: { headerTitle: nextStepHeader, headerMenu: false },
+      header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
+      cell: ({ row }) => {
+        if (row.original.kind !== 'row') return null;
+        const record = row.original.row;
+        const action = nextStep(record);
+        return action ? (
+          <Button variant="outline" size="sm" aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
+            {action.label}
+          </Button>
+        ) : null;
+      },
+    }, {
+      id: MENU,
+      accessorFn: (datum) => datum,
+      enableSorting: false,
+      size: 36, minSize: 36, maxSize: 36,
+      meta: { headerTitle: t('projects:table.rowActions', 'Row actions') },
+      header: () => <span className="sr-only">{t('projects:table.rowActions', 'Row actions')}</span>,
+      cell: ({ row }) => {
+        if (row.original.kind !== 'row') return null;
+        // The page hands in its own row menu: the library menu stacks below the toast layer.
+        return <span onClick={stop} className="flex justify-end">{rowMenu(row.original.row)}</span>;
+      },
+    });
+    return defs;
+  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, nextStep, nextStepHeader, rowMenu, t]);
+
+  const table = useTable<DataGridFeatures, Datum<Row>>({
+    features: dataGridFeatures,
+    data,
+    columns: gridColumns,
+    getRowId: (datum) => datum.id,
+    getSubRows: (datum) => (datum.kind === 'group' ? datum.subRows : undefined),
+    manualSorting: true,
+    manualPagination: true,
+    state: { sorting, expanded, columnPinning: { start: [], end: [STEP, MENU] } },
+    onSortingChange: (updater: Updater<SortingState>) => {
+      const first = (typeof updater === 'function' ? updater(sorting) : updater)[0];
+      if (!first) return onSortChange(undefined);
+      const column = columns.find((col) => col.key === first.id);
+      onSortChange({ key: column?.sortKey ?? first.id, dir: first.desc ? 'desc' : 'asc' });
+    },
+  });
+
+  return (
+    <DataGrid
+      table={table}
+      recordCount={allIds.length}
+      emptyMessage={empty}
+      onRowClick={(datum: Datum<Row>) => { if (datum.kind === 'row') onOpen(datum.row); }}
+      tableLayout={{ headerSticky: true, headerBackground: true, rowBorder: true, columnsPinnable: true, width: 'fixed' }}
+    >
+      <div
+        data-testid="dt-table-branch"
+        className={cn(
+          'w-full overflow-auto border-t border-border',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
+          // A group header row reads as a band, like the reference.
+          '[&_tr:has([aria-expanded])]:bg-muted/50',
+          className,
+        )}
+      >
+        <DataGridTable />
+      </div>
+    </DataGrid>
+  );
+}
