@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
-import { ChevronRightIcon, MoreHorizontalIcon } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
@@ -8,12 +8,11 @@ import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-
 import { Button } from '@/src/components/shadcn/button';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 
 /**
  * The receivables invoice grid, built on the library data grid: rows grouped under a header row
- * (dot, name, count, open balance), a tick box per row, the row's next action as a button, and the
- * row menu. The page owns the rows, their order, the cells and every handler; this file only lays them out.
+ * (dot, name, count, open balance), a tick box per row, the row's next action as a button, and a slot
+ * for the row menu. The page owns the rows, their order, the cells and every handler; this file only lays them out.
  */
 export interface QueueColumn<Row> {
   key: string;
@@ -31,7 +30,6 @@ export interface QueueColumn<Row> {
 }
 export interface QueueGroup<Row> { key: string; label: string; tone: 'amber' | 'violet' | 'green' | 'grey'; rows: Row[]; summary?: React.ReactNode }
 export interface QueueAction { label: string; onClick: () => void }
-export interface QueueMenuItem { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
 
 export interface InvoiceQueueGridProps<Row> {
   columns: QueueColumn<Row>[];
@@ -46,7 +44,7 @@ export interface InvoiceQueueGridProps<Row> {
   selectLabel: (row: Row) => string;
   nextStep: (row: Row) => QueueAction | null;
   nextStepHeader: string;
-  rowMenu: (row: Row) => QueueMenuItem[];
+  rowMenu: (row: Row) => React.ReactNode;
   sort?: { key: string; dir: 'asc' | 'desc' };
   onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void;
   empty?: React.ReactNode;
@@ -221,27 +219,8 @@ export function InvoiceQueueGrid<Row>({
       header: () => <span className="sr-only">{t('projects:table.rowActions', 'Row actions')}</span>,
       cell: ({ row }) => {
         if (row.original.kind !== 'row') return null;
-        const items = rowMenu(row.original.row);
-        if (items.length === 0) return null;
-        return (
-          <span onClick={stop} className="flex justify-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t('projects:table.rowActions', 'Row actions')} />}>
-                <MoreHorizontalIcon aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {items.map((item, index) => (
-                  <React.Fragment key={`${index}-${item.label}`}>
-                    {item.danger && index > 0 && !items[index - 1].danger && <DropdownMenuSeparator />}
-                    <DropdownMenuItem disabled={item.disabled} variant={item.danger ? 'destructive' : 'default'} onClick={item.onClick}>
-                      {item.label}
-                    </DropdownMenuItem>
-                  </React.Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
-        );
+        // The page hands in its own row menu: the library menu stacks below the toast layer.
+        return <span onClick={stop} className="flex justify-end">{rowMenu(row.original.row)}</span>;
       },
     });
     return defs;

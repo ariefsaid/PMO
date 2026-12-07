@@ -24,6 +24,7 @@ import {
   useToast,
   useUrlFilters,
   TaxBasisLabel,
+  MenuButton,
 } from '@/src/components/ui';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
@@ -791,7 +792,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           selectLabel={(inv) => t('finance:table.selectRow', 'Select {{name}}', { name: invoiceName(inv) })}
           nextStep={nextStepFor}
           nextStepHeader={t('finance:receivables.groupStep', 'Next step')}
-          rowMenu={rowMenu}
+          rowMenu={(inv) => { const items = rowMenu(inv); return items.length > 0 ? <MenuButton items={items} /> : null; }}
           sort={sort}
           onSortChange={setSort}
           className={GRID_BLEED}
