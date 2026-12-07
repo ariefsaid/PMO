@@ -9,6 +9,7 @@ Light work (typecheck, lint, one or two test files) stays where you are.
 |---|---|
 | Whole unit suite, whole pgTAP job, browser journeys, script suite | **Test box** (below) |
 | Touched pgTAP files, one browser journey, a quick diagnosis | Mac, under the locks below (max two heavy runs at once) |
+| A run that measures time (a slow-CPU journey, a before and after comparison) | Test box, alone: `TEST_BOX_ALONE=1 scripts/test-box.sh ...` waits for every slot and holds them all |
 | The merge gate | CI (`docs/ci-push-rules.md`) |
 
 The test box is a dedicated Linux machine (8 cores, 24 GB) with the same tools as CI: Docker, Node 22,
