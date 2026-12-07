@@ -292,7 +292,6 @@
       "title": "Gagal memuat perusahaan"
     },
     "field": {
-      "primaryContact": "Kontak utama",
       "clientNumberSegment": "Segmen nomor klien",
       "address": "Alamat",
       "taxNumber": "Nomor pajak"
