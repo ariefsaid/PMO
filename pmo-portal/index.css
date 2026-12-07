@@ -82,12 +82,12 @@
   --primary-foreground: 0 0% 100%;
   --primary-text: 221 83% 45%;
   /* The selected navigation fill needs a darker label to retain text contrast. */
-  --nav-active-text: 240 5.9% 10%;
+  --nav-active-text: 230.8065 49.2063% 49.4118%;
   --ring: 230.8929 68.2927% 67.8431%;
   --primary-hover: 230.8065 49.2063% 49.4118%;
   --primary-pressed: 230.5714 49.2958% 27.8431%;
   --nav-surface: 240 5% 98%;
-  --nav-selected-surface: 240 5.9% 92%;
+  --nav-selected-surface: 230.9091 67.3469% 90.3922%;
 
   /* Neutral interaction states */
   --surface-hover: 240 4.8% 95.9%;
@@ -241,12 +241,12 @@
   --primary: 231.25 68.5714% 72.549%;
   --primary-foreground: 210 12.1212% 12.9412%;
   --primary-text: 217 91% 72%;
-  --nav-active-text: 0 0% 98%;
+  --nav-active-text: 231.5493 68.932% 79.8039%;
   --ring: 231.5493 68.932% 79.8039%;
   --primary-hover: 231.5493 68.932% 79.8039%;
   --primary-pressed: 230.9091 67.3469% 90.3922%;
   --nav-surface: 240 8% 5.5%;
-  --nav-selected-surface: 240 3.7% 15.9%;
+  --nav-selected-surface: 230.5714 49.2958% 27.8431%;
 
   /* Neutral interaction states */
   --surface-hover: 240 3.7% 13%;
