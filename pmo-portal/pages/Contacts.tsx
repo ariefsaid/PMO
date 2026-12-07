@@ -93,8 +93,12 @@ const Contacts: React.FC = () => {
       return true;
     });
   }, [rawPageRows, titleFilter, hasEmailFilter]);
-  const total = directory.data?.total ?? 0;
-  const directoryTotal = unfiltered ? total : (totalCount.data ?? total);
+  const serverTotal = directory.data?.total ?? 0;
+  // #3419: title / has-email chips filter the loaded page in the browser, so the counts follow
+  // the rows left after them, not the server's pre-chip total.
+  const chipFiltered = Boolean(titleFilter.trim()) || Boolean(hasEmailFilter);
+  const total = chipFiltered ? pageRows.length : serverTotal;
+  const directoryTotal = unfiltered ? serverTotal : (totalCount.data ?? serverTotal);
   // C5 (DS contacts #5): `keepPreviousData` keeps the PREVIOUS page painted while a new query
   // lands. That payload says nothing about the new query — a kept-previous EMPTY page (e.g. right
   // after Clear filters or Clear search) would otherwise read as "No contacts yet" about a
@@ -109,9 +113,9 @@ const Contacts: React.FC = () => {
   // Out-of-range correction (the AdminUsers ruling): a deletion or a narrowing filter can leave
   // `page` past the last page — an empty page-N is corrected down instead of shown as truth.
   useEffect(() => {
-    if (!directory.data || pageRows.length > 0 || total === 0 || page <= 1) return;
-    setPage(Math.max(1, Math.ceil(total / PAGE_SIZE)));
-  }, [directory.data, pageRows.length, total, page]);
+    if (!directory.data || pageRows.length > 0 || serverTotal === 0 || page <= 1) return;
+    setPage(Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)));
+  }, [directory.data, pageRows.length, serverTotal, page]);
 
   const [formTarget, setFormTarget] = useState<{ contact: ContactRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ContactRow | null>(null);
@@ -512,7 +516,7 @@ const Contacts: React.FC = () => {
                 ? ''
                 : t('contacts.pager.range', '{{from}}–{{to}} of {{total}}', {
                     from: (page - 1) * PAGE_SIZE + 1,
-                    to: Math.min(page * PAGE_SIZE, total),
+                    to: chipFiltered ? (page - 1) * PAGE_SIZE + total : Math.min(page * PAGE_SIZE, total),
                     total,
                   })}
             </span>
@@ -529,7 +533,7 @@ const Contacts: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={page * PAGE_SIZE >= total || directory.isFetching}
+                disabled={page * PAGE_SIZE >= serverTotal || directory.isFetching}
                 onClick={() => setPage((p) => p + 1)}
                 aria-label={t('contacts.pager.next', 'Next page')}
               >
