@@ -29,6 +29,16 @@
           },
           {
             "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/pr-proof-gate.sh\"",
+            "statusMessage": "Checking the proof stamp\u2026"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/browser-run-gate.sh\"",
+            "statusMessage": "Checking the browser-run lock\u2026"
+          },
+          {
+            "type": "command",
             "command": "f=\"$(git rev-parse --show-toplevel)/.claude/hooks/prod-db-path-gate.sh\"; [ -f \"$f\" ] && bash \"$f\" || exit 0",
             "statusMessage": "Checking production DB path\u2026"
           }

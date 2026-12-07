@@ -12,7 +12,7 @@ Read whole before composing, after the feature floor is frozen.
 - **First screen:** at 1440×900 show every brief-named block's header and first rows or figure, because a headline plot must not push the product's work below the fold.
 - **Long work:** cap overview rows and keep a labelled “View all” plus total, because first-screen coverage must retain access to the full register.
 - **Primary job:** place its working control beside the answer within one click, because an overview is a working surface as well as a report.
-- **Product substance:** use PMO's existing identity, scope and domain objects; composing a screen never brings a new shell, palette or font.
+- **Product substance:** keep PMO's scope and domain objects. The look (density, type, colour, frames) follows the reference picture.
 
 ## One grid, with arithmetic
 

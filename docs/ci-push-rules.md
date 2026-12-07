@@ -1,7 +1,15 @@
 # Before you push a branch
 
-`scripts/ci-round.sh ack` prints this page and stamps your commit; `.githooks/pre-push` refuses a push without
-the stamp. A fourth CI round on one branch is refused without the owner's quoted OK. Read every line, every round.
+`scripts/prove.sh` runs what CI runs on your commit and stamps it when every step passes.
+`.githooks/pre-push` refuses a push without the stamp. A pull request needs the `full` stamp, which a
+screen, migration or seed change gets from `scripts/prove.sh --box` on the test box. A red step stamps
+nothing. A fourth CI round on one branch is refused without the owner's quoted OK.
+
+| Step | Command | What it does |
+|---|---|---|
+| See the steps | `scripts/prove.sh --plan` | Prints the local and test-box steps for this diff. Runs nothing. |
+| Prove locally | `scripts/prove.sh` | Runs guards, typecheck, both lints, the unit tests the diff reaches, the build, and the script and pgTAP tests the diff touches. |
+| Prove on the test box | `scripts/prove.sh --box` | After the first push and before the pull request: the whole pgTAP job, or the affected browser journeys. |
 
 1. **CI confirms; it does not discover.** Prove the change before the push. A push made to find out what is
    broken is the mistake this gate exists for.

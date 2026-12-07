@@ -1,6 +1,6 @@
 ---
 name: restructure
-description: Use when composing or recomposing a PMO app screen, restructuring its information and actions, or responding to an owner's complaint about hierarchy, density or layout.
+description: Use when redesigning, composing or recomposing a PMO app screen, when the owner asks for a better look or names ReUI as the model, or complains about hierarchy, density or layout. One screen at a time.
 ---
 
 # Restructure
@@ -18,11 +18,21 @@ and action still there.
    drawer and export on the screen with `keep / move / drop`. A moved item names its new home and a
    working link to it. A drop needs the owner's words naming that item; "simplify" is not permission.
    The old screen's behaviour tests are part of the list: name each one that a drop would turn red.
-   Send the list to the owner and stop.
-   *Done when* the owner has answered the list. Nothing is built before that.
-3. **Reference, then library.** Get the owner's reference image for this screen (ask if there is
-   none; images live in the main checkout's `docs/private/`). List what it promises: density, tabs,
-   filter bar, badges, row actions, pager. For each, name the library part that gives it
+   A list with a drop goes to the owner and stops there; a list of only keep and move does not stop.
+   *Done when* every item has a disposition and the owner has answered each drop.
+3. **Reference, then library.** Open the reference picture for this screen: the owner's own, or the
+   one for its screen type in the main checkout's `docs/private/references/` (`reui/index.md` maps
+   screen types to the approved pictures; the folders beside it hold older captures). With neither,
+   save one with `node scripts/screen-shot.mjs <url> <out.png> 1440x1300`, or ask. A paid ReUI
+   block is look-only: copy its look with the free parts. Write the **promise list**: every control
+   and region visible in the picture, top to bottom (title band, counts, search, filters, column
+   chooser, badges, row actions, rows per page, pager), each marked `build`, `have` or `skip` with
+   the reason for a skip. Show the owner this list before building; a missing filter costs one line
+   here and a rebuild later. Save the picture and the list in the main checkout as
+   `docs/private/look-proof/<screen>/reference.png` and `promise.md`, and capture `before.png` now.
+   Copy the shape of a finished screen: one card, title band, one toolbar row, grid, footer. The
+   two built examples, Users and project Tasks, are on the branch `batch/2026-12-07-screen-rules`
+   until their browser tests pass (`git show <branch>:pmo-portal/pages/admin-users/UserDirectory.tsx`). For each promise, name the library part that gives it
    (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
    *Done when* every promise has a library part, or is named as a gap for the owner.
 4. **Compose the whole screen once.** Read [references/compose.md](references/compose.md). Decide the
@@ -32,8 +42,9 @@ and action still there.
    hand-built part is the standing mistake.
    *Done when* the running screen answers the job, every floor item has its home, and
    `npm run check:ui-library` passes.
-5. **Side by side.** Capture the screen at the reference's size and put the two images next to each
-   other. Write each visible difference (row height, spacing, weight, colour, missing control) and
+5. **Side by side.** Capture the screen with `node scripts/screen-shot.mjs <local url> <out.png>`
+   (signed in as a seed user; `--as <email>` for another role) and put it next to the reference.
+   Walk the promise list against the capture: every `build` line is on screen. Write each visible difference (row height, spacing, weight, colour, missing control) and
    close it. *Done when* the list is empty or each remaining line has a reason.
 6. **Phone and states.** Compose 390 separately around the phone job: task and evidence first,
    summary figures below. Render 1440 and 390, both themes, both languages, the top role and a
@@ -42,8 +53,10 @@ and action still there.
 7. **Polish and measure.** Read [references/craft.md](references/craft.md), then run
    [references/checks.md](references/checks.md).
    *Done when* each check is clean or its finding is explained.
-8. **Owner judges.** Show the reference, before and after at actual size with the local URL, claiming only what is
-   visible. One review, one fix round; if the shape still fails, return to step 3.
+8. **Owner judges.** Save `after.png` (and `after-390.png`) beside the reference and run
+   `node scripts/screen-gallery.mjs <screen>`; it refuses a screen with no reference, before, after
+   or promise list. Give the owner the page it writes and the local URL, claiming only what is visible. Before showing, ask of the after picture: would a person see at a glance that it follows
+   the reference and differs from the before? If not, return to step 4. One review, one fix round; if the shape still fails, return to step 3.
    *Done when* the owner accepts the rendered result and the floor.
 
 ## Boundaries
@@ -54,12 +67,31 @@ and action still there.
 - Reference images, product names and comparisons stay in `docs/private/`; the repository is public.
 
 ## Gotchas
+- Run the screen's own tests before you change its frame: they name the headings, buttons and test
+  ids the screen must keep.
+- A screen built on `ListPage` gets phone layout, export and import, and tab and search wiring from
+  it. Until a library-built list template exists, copy the Users screen's card and keep those
+  behaviours working; say in your report which hand-built parts remain.
+- With few columns, give them fixed widths from the left. Two columns stretched over a full-width
+  card leave an empty middle.
 - The app scrolls in an inner pane: capture the first viewport and the whole pane.
 - A shared screen can fail for one role only; render the restricted role.
 - Log any seed rows you create for screenshots and delete exactly those; the local database is shared.
 
+## Look decisions (owner, 7 Dec 2026)
+| Decision | What it means on a screen |
+|---|---|
+| Neutral greys, blue accent | Greys come from the library theme. Links, primary buttons and data marks stay blue. |
+| Light grey page behind white cards | The page background is `--surface-canvas`; a list sits in one white card on it. |
+| Badges may carry colour | A role or status badge uses the light tinted variants. This replaces the monochrome rule in ADR-0068 for badges only. |
+| ReUI is the reference | Free parts are installed; a paid block is copied by eye with the free parts. |
+
 ## Lessons
 - Keeping the old page blocks fixed produced a reshuffle; recompose blocks.
+- The first Users rebuild skipped the promise list and shipped without filters, a column chooser
+  and rows per page; the owner found all three in one look at the reference.
+- One night, twelve agents replaced what the shared parts are made of and edited no screen. Every
+  screen kept its layout and plain screens looked worse. No agent had opened a reference picture.
 - Six redesign rounds restyled the hand-built parts and none looked like the reference; the rounds
   that worked started from a library part.
 - Stacked quieting rules once produced a plain table with fewer features; information is the floor.
