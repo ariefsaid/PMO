@@ -224,7 +224,7 @@
  },
  "pmo-portal/pages/SalesInvoices.tsx": {
   "hand-built-import": 2,
-  "page-spacing": 18
+  "page-spacing": 17
  },
  "pmo-portal/pages/SalesPipeline.tsx": {
   "hand-built-import": 2,
@@ -803,12 +803,18 @@
  },
  "pmo-portal/pages/finance/ReceivablesPage.tsx": {
   "hand-built-import": 3,
-  "page-spacing": 7
+  "page-spacing": 6
  },
  "pmo-portal/pages/finance/WorkInHand.tsx": {
   "hand-built-import": 5,
   "raw-table": 2,
   "page-spacing": 39
+ },
+ "pmo-portal/pages/finance/receivables/InvoiceQueueGrid.tsx": {
+  "page-spacing": 3
+ },
+ "pmo-portal/pages/finance/receivables/ReceivablesLayout.tsx": {
+  "page-spacing": 5
  },
  "pmo-portal/pages/imprest/CashAccountSection.tsx": {
   "hand-built-import": 1,
