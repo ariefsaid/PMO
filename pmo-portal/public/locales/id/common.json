@@ -1948,8 +1948,7 @@
         "value": "Nilai",
         "weighted": "Tertimbang"
       },
-      "terminalNotice": "Proyek ini sudah mencapai tahap akhir. Tidak ada tindakan pipeline lagi.",
-      "transitionFailed": "Transisi gagal"
+      "terminalNotice": "Proyek ini sudah mencapai tahap akhir. Tidak ada tindakan pipeline lagi."
     },
     "procurement": {
       "empty": {
