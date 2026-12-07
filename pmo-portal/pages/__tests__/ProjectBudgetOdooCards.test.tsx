@@ -119,7 +119,8 @@ const spentColumn = (table: HTMLElement): { rowValues: string[]; total: string }
   const dataRows = within(table).getAllByRole('row').filter((row) => within(row).queryAllByRole('columnheader').length === 0);
   const totalRow = dataRows.find((row) => row.textContent?.includes('Total'));
   return {
-    rowValues: dataRows.filter((row) => row !== totalRow).map((row) => within(row).getAllByRole('cell')[spentHeaderIndex - 1]?.textContent ?? ''),
+    // The library grid has no row-header cell, so a body row's cells line up with the headers; the hand-built table's were one short.
+    rowValues: dataRows.filter((row) => row !== totalRow).map((row) => within(row).getAllByRole('cell')[spentHeaderIndex - within(row).queryAllByRole('rowheader').length]?.textContent ?? ''),
     total: totalRow ? within(totalRow).getAllByRole('cell')[spentHeaderIndex]?.textContent ?? '' : '',
   };
 };
@@ -388,7 +389,7 @@ describe('AC-ODA-024 PMO basis is unchanged (#2066)', () => {
     // The row carries the spent figure; its Budget cell is empty, never a $0 placeholder.
     const notSplitRow = within(table).getByRole('row', { name: /Not split by category/ });
     const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent?.trim() ?? '');
-    const budgetCell = within(notSplitRow).getAllByRole('cell')[headers.indexOf('Budget') - 1];
+    const budgetCell = within(notSplitRow).getAllByRole('cell')[headers.indexOf('Budget') - within(notSplitRow).queryAllByRole('rowheader').length];
     expect(budgetCell?.textContent ?? '').toBe('');
     expect(budgetCell?.textContent ?? '').not.toBe('$0');
   });

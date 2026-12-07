@@ -37,14 +37,8 @@ import {
   type Column,
   type RowMenuItem,
   TaxBasisLabel,
-  SelectField,
   StatusPill,
   Tooltip,
-  KPIRow,
-  KPITile,
-  FigureScope,
-  PageHeader,
-  ViewToggle,
   ProgressBar,
   Drawer,
   MenuButton,
@@ -64,6 +58,8 @@ import { buildBudgetSummaryRows, resolveProjectCommitment, UNCATEGORIZED, type B
 import BudgetProjection from './BudgetProjection';
 import { buildBudgetProjectionCsv, type BudgetProjectionExport } from '@/src/lib/budget/budgetProjectionExport';
 import { AttributedSpendingNote } from './project-detail/AttributedSpendingNote';
+import { PiggyBankIcon, ReceiptIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
+import BudgetBoard, { type BudgetBoardRow, type BudgetTile } from './project-budget/BudgetBoard';
 import BudgetLineItemEditor from './project-budget/BudgetLineItemEditor';
 import BudgetPasteRowsDialog from './project-budget/BudgetPasteRowsDialog';
 import DistributionGrid, { type DistributionReadinessStatus, type DistributionSourceWitness } from './project-budget/DistributionGrid';
@@ -762,78 +758,89 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     }
   };
 
-  const actualColumns: Column<(typeof enrichedRows)[number]>[] = [
+  const budgetSource = t('projectDetail.budget.budgetSource', 'Source: selected budget version line items before tax, grouped by category.');
+  const committedSource = t('projectDetail.budget.committedSource', 'Source: ordered, received, supplier-invoiced and paid procurement totals in the project currency, including those with no budget category.');
+  const boardSources = { budget: budgetSource, spent: actualSource, committed: committedSource, left: categoryLeftFormula, used: categoryUtilizationFormula, totalLeft: tableLeftFormula, totalUsed: canonicalUtilizationFormula };
+  // The same totals the old table footer printed, as text.
+  const boardTotals = enrichedRows.length ? {
+    budget: formatBudget(tableBudgetTotal),
+    spent: totalSpent === null ? null : formatAmount(totalSpent, totalSpentCurrency),
+    committed: formatAmount(totalCommitted),
+    left: tableLeftTotal === null ? null : formatAmount(tableLeftTotal),
+    used: activeVersionSelected
+      ? position.usedPercent === null ? null : `${position.usedPercent}%`
+      : historicalLeftKnown && tableBudgetTotal ? `${Math.round(canonicalConsumption! / tableBudgetTotal * 100)}%` : null,
+  } : null;
+  // Display only: a tile's bar is its amount as a share of the active budget, drawn when both are known in one currency.
+  const shareOfBudget = (amount: number | null) => sameCurrencies && totalBudget !== null && totalBudget > 0 && amount !== null
+    ? Math.min(100, Math.max(0, amount / totalBudget * 100)) : null;
+  const budgetUsedLabel = t('projects:columns.budgetUsed', 'Budget used');
+  const boardTiles: BudgetTile[] = [
     {
-      key: 'category',
-      header: t('financeCopy.category', 'Category'),
-      kind: 'primary',
-      rowHeader: true,
-      size: 250,
-      cell: (row) => {
-        const name = budgetRowName(row);
-        // The not-split row is a display-only remainder, not a category: no drawer opens from it.
-        if (isNotSplitRow(row)) return <span className="min-w-0 truncate font-medium text-foreground">{name}</span>;
-        return <button type="button" className="min-w-0 truncate text-left font-medium text-foreground underline-offset-2 hover:underline" aria-label={t('projectDetail.budget.openCategory', 'Open {{category}} budget details', { category: name })} onClick={(event) => { event.stopPropagation(); openCategory(row); }}>{name}</button>;
-      },
-      secondaryCell: (row) => row.category === UNCATEGORIZED && position.uncategorized && canSeeActuals
-        ? <span className="text-sm text-muted-foreground">{t('projectDetail.budget.uncategorizedRowReason', 'Paid with no budget category')}</span>
-        : null,
+      key: 'budget', icon: WalletIcon, tone: 'violet', label: t('projectDetail.budget.budgetBeforeTax', 'Budget'), ...tileAmount(totalBudget, activeBudgetCurrency),
+      caption: totalBudget === null ? (activeVersion || versions.length === 0 ? t('projectDetail.budget.captionBudgetUnavailable', 'Budget is unavailable') : noActiveBudgetCaption) : equivalentCaption(totalBudget, activeBudgetCurrency),
+      captionNote: equivalentNote(totalBudget, activeBudgetCurrency),
+      help: t('projectDetail.budget.activeBudgetSource', 'Source: active budget version line items before tax, grouped by category.'),
+      share: usedPercentShown === null ? null : Math.min(100, Math.max(0, usedPercentShown)),
+      shareLine: <><span className="font-medium text-foreground">{usedValue ?? '—'}</span> {budgetUsedLabel}{usedCaption && <> · <span>{usedCaption}</span></>}</>,
+      shareHelp: { label: budgetUsedLabel, text: withDetail(canonicalUtilizationFormula, usedValue === null) },
     },
     {
-      key: 'budget', header: t('projectDetail.budget.budgetBeforeTax', 'Budget'), kind: 'money', align: 'num', size: 125, minSize: 100,
-      // The not-split spending has no budget line, so its Budget cell stays empty — never a $0.
-      cell: (row) => isNotSplitRow(row) ? null : <Tooltip content={t('projectDetail.budget.budgetSource', 'Source: selected budget version line items before tax, grouped by category.')}><span>{formatBudget(row.budget)}</span></Tooltip>,
+      key: 'spent', icon: ReceiptIcon, tone: 'blue', label: t('projectDetail.budget.spent', 'Spent'), ...tileAmount(totalSpent, totalSpentCurrency),
+      caption: [spentExcludedNote, totalSpent === null ? spentUnknownCaption : equivalentCaption(totalSpent, totalSpentCurrency)].filter(Boolean).join(' · ') || undefined,
+      captionNote: equivalentNote(totalSpent, totalSpentCurrency),
+      captionLink: spendingSetupLink,
+      help: withDetail(actualSource, totalSpent === null),
+      share: shareOfBudget(totalSpent),
     },
     {
-      key: 'spent', header: t('projectDetail.budget.spent', 'Spent'), kind: 'money', align: 'num', size: 125, minSize: 100,
-      cell: (row) => canSeeActuals && row.spent !== null
-        ? <Tooltip content={actualSource}><span>{formatSpent(row.spent)}</span></Tooltip>
-        : canSeeActuals && row.category === UNCATEGORIZED && position.uncategorized
-          ? <span className="text-muted-foreground">{t('projectDetail.budget.spentUnknown', 'Unknown')}</span>
-          : null,
+      key: 'committed', icon: ShoppingCartIcon, tone: 'amber', label: t('projectDetail.budget.committed', 'Committed'), ...tileAmount(totalCommitted),
+      caption: totalCommitted === null ? t('projectDetail.budget.captionCommitmentsUnknown', 'Open orders are unknown') : equivalentCaption(totalCommitted, project.currency),
+      captionNote: equivalentNote(totalCommitted, project.currency),
+      help: withDetail(committedSource, totalCommitted === null),
+      share: shareOfBudget(totalCommitted),
     },
     {
-      key: 'committed', header: t('projectDetail.budget.committed', 'Committed'), kind: 'money', align: 'num', size: 125, minSize: 100,
-      cell: (row) => <Tooltip content={t('projectDetail.budget.committedSource', 'Source: ordered, received, supplier-invoiced and paid procurement totals in the project currency, including those with no budget category.')}><span>{canSeeCommitments ? formatAmount(row.committed) : '—'}</span></Tooltip>,
-    },
-    {
-      key: 'left', header: t('projectDetail.budget.leftAfterSpending', 'Left after spending'), kind: 'money', align: 'num', size: 150, minSize: 120,
-      cell: (row) => row.left === null ? null : <Tooltip content={categoryLeftFormula}><span className={row.left < 0 ? 'text-destructive-text' : undefined}>{formatAmount(row.left)}</span></Tooltip>,
-    },
-    {
-      key: 'used', header: t('projectDetail.budget.percentUsed', '% used'), kind: 'percent', align: 'num', size: 100, minSize: 80,
-      cell: (row) => row.used === null
-        ? null
-        : <Tooltip content={categoryUtilizationFormula}><span tabIndex={0}><ProgressBar compact value={Math.round(row.used)} showValue aria-label={t('projectDetail.budget.percentUsedFor', '{{category}} percent used', { category: budgetCategoryLabel(row.category, t) })} /></span></Tooltip>,
-    },
-    {
-      key: 'status', header: t('projectDetail.budget.status', 'Status'), kind: 'status', size: 160, minSize: 150,
-      cell: (row) => {
-        // The remainder row is not a planning category, so it claims no "Not budgeted" status.
-        if (isNotSplitRow(row)) return null;
-        const status = getStatus(row);
-        return status ? <StatusPill variant={status.variant} className="whitespace-nowrap shrink-0" wrap={false}>{status.label}</StatusPill> : null;
-      },
+      key: 'left', icon: PiggyBankIcon, tone: leftValueNegative ? 'red' : 'green', label: totalLeftLabel, ...leftTile,
+      caption: leftCaption, negative: leftValueNegative,
+      help: withDetail(totalLeftFormula, leftTile.value === null),
+      share: shareOfBudget(totalLeft),
     },
   ];
-  const actualTotals = enrichedRows.length ? [{
-    key: 'total', label: t('financeCopy.total', 'Total'),
-    values: {
-      budget: <Tooltip content={t('projectDetail.budget.budgetSource', 'Source: selected budget version line items before tax, grouped by category.')}><span tabIndex={0}>{formatBudget(tableBudgetTotal)}</span></Tooltip>,
-      spent: totalSpent === null ? null : <Tooltip content={actualSource}><span tabIndex={0}>{formatAmount(totalSpent, totalSpentCurrency)}</span></Tooltip>,
-      committed: <Tooltip content={t('projectDetail.budget.committedSource', 'Source: ordered, received, supplier-invoiced and paid procurement totals in the project currency, including those with no budget category.')}><span tabIndex={0}>{formatAmount(totalCommitted)}</span></Tooltip>,
-      left: tableLeftTotal === null ? null : <Tooltip content={tableLeftFormula}><span tabIndex={0}>{formatAmount(tableLeftTotal)}</span></Tooltip>,
-      used: activeVersionSelected
-        ? position.usedPercent === null ? null : <Tooltip content={canonicalUtilizationFormula}><span tabIndex={0}>{position.usedPercent}%</span></Tooltip>
-        : historicalLeftKnown && tableBudgetTotal
-          ? <Tooltip content={canonicalUtilizationFormula}><span tabIndex={0}>{Math.round(canonicalConsumption! / tableBudgetTotal * 100)}%</span></Tooltip>
-        : null,
-    },
-  }] : [];
   const categoryMenu = (row: (typeof enrichedRows)[number]): RowMenuItem[] => isNotSplitRow(row) ? [] : [
     ...(canWrite ? [{ label: t('projectDetail.budget.adjustInDraft', 'Adjust in a draft'), onClick: adjustInDraft }] : []),
     { label: t('projectDetail.budget.exportCategory', 'Export category'), onClick: () => exportRows([row], `Budget_${row.category}`) },
   ];
+  const boardRows: BudgetBoardRow[] = displayRows.map((row) => {
+    const remainder = isNotSplitRow(row);
+    return {
+      id: row.category,
+      name: budgetRowName(row),
+      note: row.category === UNCATEGORIZED && position.uncategorized && canSeeActuals ? t('projectDetail.budget.uncategorizedRowReason', 'Paid with no budget category') : undefined,
+      openable: !remainder,
+      budget: remainder ? null : row.budget,
+      // The not-split spending has no budget line, so its Budget cell stays empty, never a $0.
+      budgetText: remainder ? null : formatBudget(row.budget),
+      spent: canSeeActuals ? row.spent : null,
+      spentText: canSeeActuals && row.spent !== null ? formatSpent(row.spent)
+        : canSeeActuals && row.category === UNCATEGORIZED && position.uncategorized ? t('projectDetail.budget.spentUnknown', 'Unknown') : null,
+      spentMuted: !(canSeeActuals && row.spent !== null),
+      committed: canSeeCommitments ? row.committed : null,
+      committedText: canSeeCommitments ? formatAmount(row.committed) : '—',
+      left: row.left,
+      leftText: row.left === null ? null : formatAmount(row.left),
+      used: row.used,
+      // The remainder row is not a planning category, so it claims no status.
+      status: remainder ? null : (() => { const status = getStatus(row); return status ? { tone: status.variant, label: status.label } : null; })(),
+      lines: row.lines.map((line, index) => ({
+        id: line.id ?? `${line.category}-${line.description}-${index}`,
+        description: line.description ?? '',
+        fiscalYear: line.fiscal_year ?? t('financeCopy.unPhased', 'Un-phased'),
+        amountText: formatBudget(Number(line.budgeted_amount)),
+      })),
+      menu: categoryMenu(row).map((item) => ({ label: item.label, onClick: () => { void item.onClick?.(); } })),
+    };
+  });
   const versionRows = orderedVersions.slice().reverse();
   const versionColumns: Column<BudgetVersionWithItems>[] = [
     {
@@ -966,9 +973,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   }
 
   return (
-    <FigureScope>
     <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-testid={versions.length === 0 ? 'budget-empty' : 'budget-option-a'}>
-      <PageHeader headingLevel={2} title={t('projectDetail.budget.title', 'Project budget')} count={budgetUnit} className="mb-0" />
 
       {authoringRecoveryNotice}
 
@@ -1036,80 +1041,40 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
 
       {versions.length === 0 && <ListState variant="empty" icon="dollar" title={t('financeCopy.noBudgetVersionsYet', 'No budget versions yet')} sub={t('financeCopy.createADraftVersionToStartPlanningTheProjectBudget', 'Create a Draft version to start planning the project budget.')} action={canWrite ? { label: t('projectDetail.budget.createBudget', 'Create budget'), onClick: () => setShowNewVersionForm(true) } : undefined} />}
 
-      <KPIRow aria-label={t('projectDetail.budget.figures', 'Budget figures')} className="max-sm:flex max-sm:snap-x max-sm:overflow-x-auto max-sm:[&>*]:w-44 max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        <KPITile icon="dollar" tone="blue" label={t('projectDetail.budget.budgetBeforeTax', 'Budget')} {...tileAmount(totalBudget, activeBudgetCurrency)} caption={totalBudget === null ? (activeVersion || versions.length === 0 ? t('projectDetail.budget.captionBudgetUnavailable', 'Budget is unavailable') : noActiveBudgetCaption) : equivalentCaption(totalBudget, activeBudgetCurrency)} captionWrap captionNote={equivalentNote(totalBudget, activeBudgetCurrency)} keepWhenUnknown help={t('projectDetail.budget.activeBudgetSource', 'Source: active budget version line items before tax, grouped by category.')} />
-        <KPITile icon="chart-column" tone="violet" label={t('projects:columns.budgetUsed', 'Budget used')} value={usedValue} caption={usedCaption} nowrapLabel keepWhenUnknown help={withDetail(canonicalUtilizationFormula, usedValue === null)} />
-        <KPITile icon="chart-column" tone="violet" label={t('projectDetail.budget.spent', 'Spent')} {...tileAmount(totalSpent, totalSpentCurrency)} captionWrap captionNote={equivalentNote(totalSpent, totalSpentCurrency)} caption={[spentExcludedNote, totalSpent === null ? spentUnknownCaption : equivalentCaption(totalSpent, totalSpentCurrency)].filter(Boolean).join(' · ') || undefined} hiddenLink={spendingSetupLink} keepWhenUnknown help={withDetail(actualSource, totalSpent === null)} />
-        <KPITile icon="invoices" tone="amber" label={t('projectDetail.budget.committed', 'Committed')} {...tileAmount(totalCommitted)} captionWrap captionNote={equivalentNote(totalCommitted, project.currency)} caption={totalCommitted === null ? t('projectDetail.budget.captionCommitmentsUnknown', 'Open orders are unknown') : equivalentCaption(totalCommitted, project.currency)} keepWhenUnknown help={withDetail(t('projectDetail.budget.committedSource', 'Source: ordered, received, supplier-invoiced and paid procurement totals in the project currency, including those with no budget category.'), totalCommitted === null)} />
-        <KPITile icon="down" tone={leftValueNegative ? 'red' : 'green'} label={totalLeftLabel} {...leftTile} caption={leftCaption} negative={leftValueNegative} nowrapLabel keepWhenUnknown help={withDetail(totalLeftFormula, leftTile.value === null)} />
-      </KPIRow>
-      {uncategorizedNote && <p className="text-sm text-muted-foreground">{uncategorizedNote}</p>}
-
-      <Card role="region" aria-label={t('projectDetail.budget.budgetVsActual', 'Budget vs actual')} className="min-w-0">
-        <CardHead className="pb-1">{view === 'forecast' ? t('projectDetail.budget.forecast', 'Forecast') : t('projectDetail.budget.budgetVsActual', 'Budget vs actual')}</CardHead>
-        <CardPad className="space-y-3 pt-2">
-        {selectedRows.size > 0 && view === 'actual' ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2" role="toolbar" aria-label={t('projectDetail.budget.selectedCategories', 'Selected categories')}>
-            <span className="text-sm font-medium">{t('projectDetail.budget.selectedCount', '{{count}} selected', { count: selectedRows.size })}</span>
-            {canWrite && <Button variant="outline" size="sm" onClick={adjustInDraft}>{t('projectDetail.budget.adjustInDraft', 'Adjust in a draft')}</Button>}
-            <Button variant="outline" size="sm" onClick={() => exportRows(displayRows.filter((row) => selectedRows.has(row.category)), 'ProjectBudgetSelected')}>{t('projectDetail.budget.exportRows', 'Export lines')}</Button>
-            <Button variant="ghost" size="sm" onClick={() => setSelectedRows(new Set())}>{t('common.clear', 'Clear')}</Button>
-          </div>
-        ) : <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <ViewToggle
-              className="min-h-[var(--control-height-sm)] !p-0 [&_button]:min-h-[var(--control-height-sm)]"
-              ariaLabel={t('projectDetail.budget.budgetView', 'Budget view')}
-              value={view}
-              onChange={(next) => { setBudgetView(next); setSelectedRows(new Set()); if (next === 'forecast') setDraftEditorOpen(false); }}
-              options={[
-                { value: 'actual', label: t('projectDetail.budget.budgetVsActual', 'Budget vs actual') },
-                ...(canOpenForecast && activeVersion ? [{ value: 'forecast' as const, label: t('projectDetail.budget.forecast', 'Forecast') }] : []),
-              ]}
-            />
-
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <span aria-hidden="true">{t('projectDetail.budget.version', 'Version')}</span>
-              <SelectField hideLabel label={t('projectDetail.budget.version', 'Version')} value={selectedVersion?.id ?? ''} disabled={view === 'forecast'} onChange={(value) => { setSelectedVersionId(value); setDraftEditorOpen(false); }} options={versions.map((version) => ({ value: version.id, label: `v${version.version} · ${statusLabel('budgetVersion', version.status, tCommon)}` }))} />
-            </div>
-            <div className="h-4 w-px bg-border" aria-hidden="true" />
-            {canWrite && !authoringRefreshNeeded && activeVersion && !draftVersion && <Button variant="outline" size="sm" onClick={() => requestClone(activeVersion.id)}>{t('projectDetail.budget.updateBudget', 'Update budget')}</Button>}
-            {view === 'actual' && <Button variant="outline" size="sm" onClick={() => exportRows(displayRows, 'ProjectBudget')}>{t('projectDetail.budget.export', 'Export')}</Button>}
-          </div>
-        </div>}
-        {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
-        {draftEditor}
-      {readonlyDistributionReadiness}
-        {view === 'actual' ? (
-          selectedVersion ? <>
-            <BudgetOdooActuals projectId={projectId} />
-            <DataTable
-              embedded
-              rows={displayRows}
-              columns={actualColumns}
-              rowKey={(row) => row.category}
-              onActivate={openCategory}
-              selectedKey={selectedCategory?.category}
-              selection={{
-                selectedIds: selectedRows,
-                onChange: setSelectedRows,
-                rowLabel: (row) => t('projectDetail.budget.selectCategory', 'Select {{category}}', { category: budgetRowName(row) }),
-              }}
-              rowMenu={categoryMenu}
-              tableId="project-budget-option-a"
-              accessibleName={t('projectDetail.budget.actualTable', 'Budget vs actual by category')}
-              cardBelow={600}
-              cardValuesEnd
-              totals={actualTotals}
-              emptyTitle={t('projectDetail.budget.noCategories', 'No budget categories in this version')}
-              emptySub={t('projectDetail.budget.noCategoriesSub', 'Add budget lines to show the category breakdown.')}
-            />
-            {position.actualsPending && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.cost.spendingChecking', 'Checking spending…')}</p>}
-            {position.actualsError && <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{t('projectDetail.budget.actualsError', "Couldn't check spending.")}<Button variant="ghost" size="sm" onClick={() => void position.refetchActuals()}>{t('common.retry', 'Retry')}</Button></p>}
-          </> : versions.length === 0 ? null : <ListState variant="empty" title={t('projectDetail.budget.noActiveBudget', 'No active budget')} sub={t('financeCopy.createADraftVersionToStartPlanningTheProjectBudget', 'Create a Draft version to start planning the project budget.')} />
-        ) : activeVersion ? <><AttributedSpendingNote projectId={projectId} /><BudgetProjection projectId={projectId} orgId={currentUser?.org_id} budgetVersionId={activeVersion.id} projectStartDate={project.start_date ?? null} projectEndDate={project.end_date ?? null} budgetMode={activeVersion.budget_mode} approvedBudgetYears={approvedBudgetYears} currency={project.currency} budgetCurrency={activeBudgetCurrency} canEdit={canWrite} committedByCategory={Object.fromEntries(summaryRows.map((row) => [row.category, canSeeCommitments ? row.committed : null]))} canReadCommitments={canSeeCommitments} ledgerBasis={position.ledgerBasis} onAdjustInDraft={adjustInDraft} onExport={(payload: BudgetProjectionExport) => {
+      <BudgetBoard
+        title={t('projectDetail.budget.title', 'Project budget')}
+        unit={budgetUnit}
+        primaryAction={canWrite && !authoringRefreshNeeded && activeVersion && !draftVersion ? { label: t('projectDetail.budget.updateBudget', 'Update budget'), onClick: () => requestClone(activeVersion.id) } : undefined}
+        tiles={boardTiles}
+        tilesNote={uncategorizedNote}
+        view={view}
+        onViewChange={(next) => { setBudgetView(next); setSelectedRows(new Set()); if (next === 'forecast') setDraftEditorOpen(false); }}
+        forecastAvailable={Boolean(canOpenForecast && activeVersion)}
+        versions={versions.map((version) => ({ id: version.id, label: `v${version.version} · ${statusLabel('budgetVersion', version.status, tCommon)}` }))}
+        versionId={selectedVersion?.id ?? ''}
+        onVersionChange={(value) => { setSelectedVersionId(value); setDraftEditorOpen(false); }}
+        rows={selectedVersion ? boardRows : null}
+        totals={boardTotals}
+        sources={boardSources}
+        selected={selectedRows}
+        onSelectedChange={setSelectedRows}
+        onOpenRow={(category) => { const row = displayRows.find((item) => item.category === category); if (row) openCategory(row); }}
+        onExport={() => exportRows(displayRows, 'ProjectBudget')}
+        onExportSelected={() => exportRows(displayRows.filter((row) => selectedRows.has(row.category)), 'ProjectBudgetSelected')}
+        onAdjustSelected={canWrite ? adjustInDraft : undefined}
+        aboveGrid={<>
+          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
+          {draftEditor}
+          {readonlyDistributionReadiness}
+          {view === 'actual' && selectedVersion && <BudgetOdooActuals projectId={projectId} />}
+        </>}
+        belowGrid={(position.actualsPending || position.actualsError) ? <>
+          {position.actualsPending && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.cost.spendingChecking', 'Checking spending…')}</p>}
+          {position.actualsError && <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{t('projectDetail.budget.actualsError', "Couldn't check spending.")}<Button variant="ghost" size="sm" onClick={() => void position.refetchActuals()}>{t('common.retry', 'Retry')}</Button></p>}
+        </> : undefined}
+        noVersion={versions.length === 0 ? undefined : <ListState variant="empty" title={t('projectDetail.budget.noActiveBudget', 'No active budget')} sub={t('financeCopy.createADraftVersionToStartPlanningTheProjectBudget', 'Create a Draft version to start planning the project budget.')} />}
+        forecast={
+        activeVersion ? <><AttributedSpendingNote projectId={projectId} /><BudgetProjection projectId={projectId} orgId={currentUser?.org_id} budgetVersionId={activeVersion.id} projectStartDate={project.start_date ?? null} projectEndDate={project.end_date ?? null} budgetMode={activeVersion.budget_mode} approvedBudgetYears={approvedBudgetYears} currency={project.currency} budgetCurrency={activeBudgetCurrency} canEdit={canWrite} committedByCategory={Object.fromEntries(summaryRows.map((row) => [row.category, canSeeCommitments ? row.committed : null]))} canReadCommitments={canSeeCommitments} ledgerBasis={position.ledgerBasis} onAdjustInDraft={adjustInDraft} onExport={(payload: BudgetProjectionExport) => {
           const csv = buildBudgetProjectionCsv(payload, {
             locale: i18n.resolvedLanguage ?? i18n.language,
             allYearsLabel: t('projectDetail.budget.allYearsProjectToDate', 'All years (project to date)'),
@@ -1120,9 +1085,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           });
           const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
           const link = document.createElement('a'); link.href = url; link.download = payload.scope.kind === 'all' ? 'ProjectBudgetComparison.csv' : 'ProjectBudgetForecast.csv'; link.click(); URL.revokeObjectURL(url);
-        }} /></> : <ListState variant="empty" title={t('projectDetail.budget.forecastNeedsActive', 'Activate a budget to view its forecast')} />}
-        </CardPad>
-      </Card>
+        }} /></> : <ListState variant="empty" title={t('projectDetail.budget.forecastNeedsActive', 'Activate a budget to view its forecast')} />
+        }
+      />
 
       <Card role="region" aria-label={t('projectDetail.budget.versionsTitle', 'Budget versions')} className="min-w-0">
         <CardHead actions={<>
@@ -1312,7 +1277,6 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         onKeepEditing={() => { const pending = pendingLeave; setPendingLeave(null); pending?.stay(); }}
       />
     </div>
-    </FigureScope>
   );
 };
 
