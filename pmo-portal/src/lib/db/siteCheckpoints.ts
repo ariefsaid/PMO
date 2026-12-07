@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError } from '@/src/lib/appError';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { isRec as isObj, wireValidator } from '@/src/lib/wireDoc';
 
 /**
@@ -99,27 +99,20 @@ export interface RecordInput {
 
 /** Upload (when there is a photo), then record: the server verifies the object and stamps time and person. A failed record removes the orphan. */
 export async function recordCheckpoint(input: RecordInput): Promise<void> {
-  let path: string | null = null;
-  const bucket = supabase.storage.from(SITE_CHECKPOINT_PHOTOS_BUCKET);
-  if (input.file) {
-    path = buildCheckpointPhotoPath(input.checkpoint, input.file);
-    const { error: upErr } = await bucket.upload(path, input.file, { contentType: input.file.type || undefined, upsert: false });
-    if (upErr) throw new AppError(upErr.message);
-  }
-  // Both optional parameters DEFAULT to null, so null is the same request as omitting them.
-  const { error } = await supabase.rpc('record_site_checkpoint', {
-    p_checkpoint: input.checkpoint.id, p_photo_path: nullableArg(path), p_note: nullableArg(input.note),
-  });
-  if (error) {
-    if (path) await bucket.remove([path]);
-    fail(error);
-  }
+  const record = async (path: string | null): Promise<void> => {
+    // Both optional parameters DEFAULT to null, so null is the same request as omitting them.
+    const { error } = await supabase.rpc('record_site_checkpoint', {
+      p_checkpoint: input.checkpoint.id, p_photo_path: nullableArg(path), p_note: nullableArg(input.note),
+    });
+    if (error) fail(error);
+  };
+  if (!input.file) return record(null);
+  const path = buildCheckpointPhotoPath(input.checkpoint, input.file);
+  await uploadThenRecord({ bucket: SITE_CHECKPOINT_PHOTOS_BUCKET, path, file: input.file, record: () => record(path) });
 }
 
 export async function checkpointPhotoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(SITE_CHECKPOINT_PHOTOS_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the photo');
-  return data.signedUrl;
+  return signAttachmentUrl(SITE_CHECKPOINT_PHOTOS_BUCKET, path);
 }
 
 export async function getCrewPunctuality(filter: PunctualityFilter): Promise<PunctualityResult> {
