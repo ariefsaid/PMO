@@ -223,6 +223,14 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   const { t } = useTranslation('project');
   const phone = useIsPhone();
   const [expandedDoneGroups, setExpandedDoneGroups] = useState<Set<string>>(() => new Set());
+  // A phase, group or work order folds from its own name, as it did on the shared table: the set holds the folded ones.
+  const [foldedSections, setFoldedSections] = useState<Set<string>>(() => new Set());
+  const toggleSection = useCallback((id: string) => setFoldedSections((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  }), []);
   // #2807: every parent starts open; the set holds the ones the person folded.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const onToggle = useCallback((id: string) => setCollapsed((cur) => {
@@ -324,14 +332,14 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   const rows = useMemo<GridRow[]>(() => {
     const sortColumn = sort ? taskColumns.find((c) => (c.sortKey ?? c.key) === sort.key) : undefined;
     return sections.flatMap((s) => {
-      const roots = [...s.openRoots, ...(expandedDoneGroups.has(s.id) ? s.doneRoots : [])];
+      const roots = foldedSections.has(s.id) ? [] : [...s.openRoots, ...(expandedDoneGroups.has(s.id) ? s.doneRoots : [])];
       const ordered = sort ? sortRoots(roots, sortColumn, sort.dir) : roots;
       return [
         { kind: 'section' as const, id: `section:${s.id}`, section: s },
         ...ordered.flatMap((root) => outline.rowsUnder(root)).map((task) => ({ kind: 'task' as const, id: task.id, task })),
       ];
     });
-  }, [expandedDoneGroups, outline, sections, sort, taskColumns]);
+  }, [expandedDoneGroups, foldedSections, outline, sections, sort, taskColumns]);
   const taskCount = useMemo(() => rows.filter((r) => r.kind === 'task').length, [rows]);
 
   const toggleDone = (id: string) => setExpandedDoneGroups((current) => {
@@ -376,10 +384,15 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       <PlusIcon aria-hidden />{t('projectDetail.tasks.addTask', 'Add task')}
     </Button>;
     return <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${group.nested ? 'ps-6' : ''}`}>
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+      <button
+        type="button"
+        aria-expanded={!foldedSections.has(group.id)}
+        onClick={(e) => { e.stopPropagation(); toggleSection(group.id); }}
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-sm text-start text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         {group.group && <FolderIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
         {group.label}
-      </span>
+      </button>
       {addTask}
       {/* On a phone the rest of the heading starts a second line; on a desktop it is one line with Add task last. */}
       <span aria-hidden className="hidden max-md:block max-md:basis-full" />
