@@ -2,7 +2,9 @@
 # Runs ON the test box; scripts/test-box.sh pipes it over ssh. Args: <branch> <kind> [args...]
 # Takes the first free slot (own checkout + own Supabase stack), else waits for one.
 # Slot 1 = ~/PMO, stack pmo-portal (543xx), lock ~/run.lock. Slot k>1 = ~/slots/s<k>, stack pmo-s<k> (6k3xx).
-# Wrapped in main(): bash reads this from stdin, so a child (npm, vitest) could eat unparsed lines.
+# Wrapped in main() and called with </dev/null: bash reads this script from the ssh stdin, which stays open.
+# Without both, a child (npm, vitest) can eat unparsed lines, and a prompt in `supabase db reset`
+# ("Bucket ... already exists. Overwrite? [Y/n]") waits on that stdin while holding the net lock (#3384).
 main() {
 set -euo pipefail
 b="$1"; kind="$2"; shift 2
@@ -68,4 +70,4 @@ case "$kind" in
   *)    echo "unknown kind: $kind (unit|db|e2e|run)" >&2; exit 2 ;;
 esac
 }
-main "$@"
+main "$@" </dev/null
