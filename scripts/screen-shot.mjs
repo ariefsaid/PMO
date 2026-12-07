@@ -8,8 +8,8 @@
  * Run from the repo root, with the app's dev server already running for a localhost page.
  */
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '../pmo-portal');
@@ -44,6 +44,8 @@ try {
   if (local) await page.evaluate("document.documentElement.classList.remove('dark')");
   mkdirSync(dirname(resolve(out)), { recursive: true });
   await page.screenshot({ path: out });
+  // How to take this picture again: the address, the size and the user, beside the picture.
+  appendFileSync(resolve(dirname(resolve(out)), 'captures.tsv'), [basename(out), target.pathname + target.search, size, local ? as : '', new Date().toISOString()].join('\t') + '\n');
   console.log(`${out}  ${width}x${height}  ${page.url()}`);
 } finally {
   await browser.close();
