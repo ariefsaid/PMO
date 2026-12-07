@@ -320,6 +320,25 @@ describe('Contacts index — server paging (#1989)', () => {
     expect(h.totalEnabled).toBe(true);
   });
 
+  it('#3419: the Showing line and the pager follow the title and has-email chips', async () => {
+    h.directory = [
+      { ...contacts[0], id: 'm1', full_name: 'Mia Manager', title: 'Manager', email: 'mia@x.test' },
+      { ...contacts[0], id: 'm2', full_name: 'Max Manager', title: 'Manager', email: 'max@x.test' },
+      ...Array.from({ length: 14 }, (_, i) => ({
+        ...contacts[1],
+        id: `o${i}`,
+        full_name: `Other Contact ${i + 1}`,
+        title: 'Buyer',
+        email: null,
+      })),
+    ];
+    h.total = 16;
+    renderPage('Admin', '/contacts?title=manager&hasEmail=yes');
+    expect((await screen.findAllByText('Showing 2 of 16')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Showing 16 of 16')).not.toBeInTheDocument();
+    expect(screen.getByText('1–2 of 2')).toBeInTheDocument();
+  });
+
   it('#2446: the count rides the title and the toolbar is the shared one row (filter, search, actions)', async () => {
     h.total = 16;
     renderPage();
