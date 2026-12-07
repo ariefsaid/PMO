@@ -52,7 +52,7 @@ for (const ceiling of rows) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-    const actual = await measureReads(page, new URL(route, baseURL).href, 'http://127.0.0.1:54321', ceiling.expectedOutcome);
+    const actual = await measureReads(page, new URL(route, baseURL).href, process.env.PERF_API_URL ?? 'http://127.0.0.1:54321', ceiling.expectedOutcome);
     for (const warning of budgetWarnings(actual, ceiling)) {
       const message = `${ceiling.role} ${ceiling.route}: ${warning}`;
       console.warn(`READ BUDGET WARNING ${message}`);
