@@ -240,8 +240,10 @@ export async function listProjects(
   return data;
 }
 
-/** The columns a project picker reads; no joins. */
-export type ProjectPickerOption = Pick<ProjectRow, 'id' | 'name' | 'short_name' | 'code' | 'status' | 'project_manager_id'>;
+/** The columns a project picker reads; no joins. Currency and tax basis serve the work-order create picker (#3350). */
+export type ProjectPickerOption = Pick<ProjectRow, 'id' | 'name' | 'short_name' | 'code' | 'status' | 'project_manager_id'
+  | 'currency' | 'tax_treatment' | 'tax_rate' | 'tax_base_numerator' | 'tax_base_denominator'>;
+const PROJECT_PICKER_COLUMNS = 'id,name,short_name,code,status,project_manager_id,currency,tax_treatment,tax_rate,tax_base_numerator,tax_base_denominator';
 
 /**
  * Picker read: the same rows as `listProjects()` (active partition, unarchived, ordered by `id`
@@ -251,7 +253,7 @@ export async function listProjectPickerOptions(): Promise<ProjectPickerOption[]>
   return fetchAllPages<ProjectPickerOption>((from, to) =>
     supabase
       .from('projects')
-      .select('id,name,short_name,code,status,project_manager_id')
+      .select(PROJECT_PICKER_COLUMNS)
       .in('status', ACTIVE_PROJECT_STATUSES)
       .is('archived_at', null)
       .order('id', { ascending: true })
