@@ -21,9 +21,14 @@ and action still there.
    A list with a drop goes to the owner and stops there; a list of only keep and move does not stop.
    *Done when* every item has a disposition and the owner has answered each drop.
 3. **Reference, then library.** Open the reference picture for this screen: the owner's own, or the
-   ReUI example for its screen type in the main checkout's `docs/private/look-proof/references/`
-   (its `README.md` maps screen types to pictures). With neither, ask. A paid ReUI block is
-   look-only: copy its look with the free parts. List what the picture promises: density, tabs,
+   one for its screen type in the main checkout's `docs/private/references/` (`reui/index.md` maps
+   screen types to the approved pictures; the folders beside it hold older captures). With neither,
+   save one with `node scripts/screen-shot.mjs <url> <out.png> 1440x1300`, or ask. A paid ReUI
+   block is look-only: copy its look with the free parts. Write the **promise list**: every control
+   and region visible in the picture, top to bottom (title band, counts, search, filters, column
+   chooser, badges, row actions, rows per page, pager), each marked `build`, `have` or `skip` with
+   the reason for a skip. Show the owner this list before building; a missing filter costs one line
+   here and a rebuild later. List what the picture promises: density, tabs,
    filter bar, badges, row actions, pager. For each, name the library part that gives it
    (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
    *Done when* every promise has a library part, or is named as a gap for the owner.
@@ -34,8 +39,9 @@ and action still there.
    hand-built part is the standing mistake.
    *Done when* the running screen answers the job, every floor item has its home, and
    `npm run check:ui-library` passes.
-5. **Side by side.** Capture the screen at the reference's size and put the two images next to each
-   other. Write each visible difference (row height, spacing, weight, colour, missing control) and
+5. **Side by side.** Capture the screen with `node scripts/screen-shot.mjs <local url> <out.png>`
+   (signed in as a seed user; `--as <email>` for another role) and put it next to the reference.
+   Walk the promise list against the capture: every `build` line is on screen. Write each visible difference (row height, spacing, weight, colour, missing control) and
    close it. *Done when* the list is empty or each remaining line has a reason.
 6. **Phone and states.** Compose 390 separately around the phone job: task and evidence first,
    summary figures below. Render 1440 and 390, both themes, both languages, the top role and a
@@ -63,6 +69,8 @@ and action still there.
 
 ## Lessons
 - Keeping the old page blocks fixed produced a reshuffle; recompose blocks.
+- The first Users rebuild skipped the promise list and shipped without filters, a column chooser
+  and rows per page; the owner found all three in one look at the reference.
 - One night, twelve agents replaced what the shared parts are made of and edited no screen. Every
   screen kept its layout and plain screens looked worse. No agent had opened a reference picture.
 - Six redesign rounds restyled the hand-built parts and none looked like the reference; the rounds

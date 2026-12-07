@@ -48,9 +48,10 @@ RLS, tenancy or money also gets a security review of the diff, and ships as its 
   of it and a new hand-written table.
 - **A change to how a screen looks is a redesign of that screen**, done with the `restructure` skill,
   one screen at a time. Replacing what a shared part is made of changes no layout.
-- **A redesign starts from a reference picture.** The owner's picture for that screen, or the ReUI
-  example for its type in the main checkout's `docs/private/look-proof/references/`. Build beside
-  it at the same size and show the owner both.
+- **A redesign starts from a reference picture.** The owner's picture for that screen, or the one
+  for its type in the main checkout's `docs/private/references/` (`reui/index.md` maps screen
+  types to pictures). `scripts/screen-shot.mjs` saves a reference and captures the app at one size.
+  Build beside the picture and show the owner both.
 - **Dropping something from a screen needs the owner's words naming it.** Keeping or moving needs
   no stop: build it, and the owner judges the rendered screen.
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
