@@ -81,7 +81,7 @@ if [ "${1:-}" = "--box" ]; then
   for need in $needs; do
     case "$need" in
       db)  run "test box: whole pgTAP job" "$root/scripts/test-box.sh" "$branch" db ;;
-      e2e) journeys="$(node "$root/scripts/affected-e2e.mjs" --base "$base" 2>/dev/null | grep -E '\.spec\.ts' | tr '\n' ' ')"
+      e2e) journeys="$(node "$root/scripts/affected-e2e.mjs" --base "$base" 2>/dev/null | grep -E '^e2e/[^ ]+\.spec\.ts$' | tr '\n' ' ')"
            if [ -n "$journeys" ]; then run "test box: affected browser journeys" "$root/scripts/test-box.sh" "$branch" e2e $journeys
            else echo "── prove: no browser journey reaches this diff"; fi ;;
     esac
