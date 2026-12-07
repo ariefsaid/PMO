@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 # Runs ON the test box; scripts/test-box.sh pipes it over ssh. Args: <branch> <kind> [args...]
 # Takes the first free slot (own checkout + own Supabase stack), else waits for one.
+# TEST_BOX_ALONE=1 waits for every slot and holds them all: for a run that measures time.
 # Slot 1 = ~/PMO, stack pmo-portal (543xx), lock ~/run.lock. Slot k>1 = ~/slots/s<k>, stack pmo-s<k> (6k3xx).
 # Wrapped in main(): bash reads this from stdin, so a child (npm, vitest) could eat unparsed lines.
 main() {
 set -euo pipefail
 b="$1"; kind="$2"; shift 2
 slots=$(ls -d ~/slots/s* 2>/dev/null | wc -l); slots=$((slots + 1))
+if [ "${TEST_BOX_ALONE:-}" = 1 ]; then
+  # A timing run needs the CPUs to itself (7 Dec: a whole browser suite on another slot turned a
+  # slow-CPU comparison red 32 times of 32). Take every slot, in order, waiting for each: two such
+  # runs queue on slot 1 and cannot deadlock. Then run in slot 1.
+  for k in $(seq 1 "$slots"); do
+    lock=~/slot$k.lock; [ "$k" = 1 ] && lock=~/run.lock
+    eval "exec $((10 + k))>\"$lock\""; flock "$((10 + k))"
+  done
+  k=1; echo "[test-box] alone: holding all $slots slots" >&2
+else
 while :; do
   for k in $(seq 1 "$slots"); do
     lock=~/slot$k.lock; [ "$k" = 1 ] && lock=~/run.lock
@@ -14,6 +25,7 @@ while :; do
   done
   sleep 10
 done
+fi
 export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io TMPDIR=~/tmp/s$k
 mkdir -p "$TMPDIR"
 # Box-wide net lock (scripts/lib/net-lock.sh): ANY slot's Docker churn (stack start/stop,
