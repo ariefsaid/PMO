@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 /**
  * The server's payment ceiling for one procurement (`procurement_payment_within_ceiling`, 0349): the
@@ -27,7 +27,7 @@ interface RpcErrorLike {
 }
 
 function throwRpc(error: RpcErrorLike): never {
-  throw new AppError(error.message, error.code, error.details ?? undefined);
+  throw toAppError(error);
 }
 
 /** Null when the server returns no row (not visible to the caller). */

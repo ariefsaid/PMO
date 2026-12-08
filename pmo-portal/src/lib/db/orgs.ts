@@ -279,7 +279,7 @@ export async function getOrgProjectClassificationOptions(): Promise<ProjectClass
 }
 export async function setOrgProjectClassificationOptions(options: ProjectClassificationOptions): Promise<void> {
   const visible = await supabase.from('organizations').select('id');
-  if (visible.error) throw new AppError(visible.error.message, visible.error.code);
+  if (visible.error) throw toAppError(visible.error);
   if (visible.data?.length !== 1) throw new Error('Exactly one organization must be readable to change its classification options.');
   const { data, error } = await supabase.from('organizations')
     .update({ service_line_options: options.serviceLines, sector_options: options.sectors })
@@ -300,7 +300,7 @@ export async function setOrgDownPaymentItem(item: string | null): Promise<void> 
   const value = item?.trim() || null;
   if (value && value.length > 140) throw new Error('The down payment item code must be at most 140 characters.');
   const visible = await supabase.from('organizations').select('id');
-  if (visible.error) throw new AppError(visible.error.message, visible.error.code);
+  if (visible.error) throw toAppError(visible.error);
   if (visible.data?.length !== 1) throw new Error('Exactly one organization must be readable to change its down payment item.');
   const { data, error } = await supabase.from('organizations').update({ down_payment_item: value })
     .eq('id', visible.data[0].id).select('id');

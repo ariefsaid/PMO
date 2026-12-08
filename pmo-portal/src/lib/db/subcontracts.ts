@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { CaptureVendorInvoiceInput, ProcurementInvoiceRow } from './procurementLifecycle';
 import { priceSource } from '@/src/lib/priceReadPath';
@@ -113,7 +113,7 @@ interface RpcErrorLike {
 }
 
 function throwRpc(error: RpcErrorLike): never {
-  throw new AppError(error.message, error.code, error.details ?? undefined);
+  throw toAppError(error);
 }
 
 /**

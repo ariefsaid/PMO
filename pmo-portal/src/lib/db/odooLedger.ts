@@ -94,7 +94,7 @@ const money = (v: unknown): string => (typeof v === 'string' || typeof v === 'nu
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : bad());
 
 function unwrap<T>({ data, error }: { data: T; error: { message: string; code?: string; details?: string } | null }): T {
-  if (error) throw new AppError(error.message, error.code, error.details);
+  if (error) throw toAppError(error);
   return data;
 }
 
