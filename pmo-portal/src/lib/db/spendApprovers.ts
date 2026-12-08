@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
 /** #803 — one row of `spend_approvers`: a project approver, or (projectId null) a senior-set member. */
@@ -88,6 +88,6 @@ export async function setSpendApprovalTiersEnabled(enabled: boolean): Promise<vo
   const res = existing
     ? await supabase.from('spend_approval_settings').update({ tiers_enabled: enabled }).eq('id', existing.id).select('id')
     : await supabase.from('spend_approval_settings').insert({ tiers_enabled: enabled }).select('id');
-  if (res.error) throw new AppError(res.error.message, res.error.code);
+  if (res.error) throw toAppError(res.error);
   assertWriteLanded(res.data, 'The setting was not saved. Only an Admin can change spend approvers.');
 }

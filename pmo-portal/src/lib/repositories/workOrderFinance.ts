@@ -105,7 +105,7 @@ async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectP
       const read = <T,>(name: string): T => {
         const source = sources?.[name];
         if (!source) throw new AppError('Missing project source', 'malformed-response');
-        if (source.error) throw new AppError(source.error.message, source.error.code);
+        if (source.error) throw toAppError(source.error);
         return source.data as T;
       };
       const optional = <T,>(fn: () => T): T | null => { try { return fn(); } catch { return null; } };

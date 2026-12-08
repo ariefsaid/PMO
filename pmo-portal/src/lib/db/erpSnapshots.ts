@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllRowsByKeyset } from '../pagedRead.ts';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 
 /**
@@ -174,7 +174,7 @@ const arAgingReader: SnapshotReader<AgingDb & { id: string }> = {
  */
 async function newestSnapshotId(reader: SnapshotReader<{ id: string }>): Promise<string | null> {
   const newest = await reader.newest();
-  if (newest.error) throw new AppError(newest.error.message, newest.error.code);
+  if (newest.error) throw toAppError(newest.error);
   return newest.data?.[0]?.snapshot_id ?? null;
 }
 

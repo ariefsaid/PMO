@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -58,7 +58,7 @@ export async function setAllocation(workOrderId: string, sectionId: string, item
   const result = existing
     ? await supabase.from('work_order_section_material_plan').update({ quantity: q }).eq('id', existing.id)
     : await supabase.from('work_order_section_material_plan').insert({ work_order_id: workOrderId, section_id: sectionId, item_id: itemId, quantity: q });
-  if (result.error) throw new AppError(result.error.message, result.error.code);
+  if (result.error) throw toAppError(result.error);
 }
 
 export interface MaterialCheckRow {

@@ -108,8 +108,8 @@ export async function getPlanSettings(): Promise<PlanSettings> {
     supabase.from('org_billing_plan_settings').select('monthly_target, target_currency, done_not_claimed_reminder_on, done_not_claimed_after_days').maybeSingle(),
     supabase.from('billing_plan_month_targets').select('month, target').order('month', { ascending: true }).limit(120),
   ]);
-  if (settings.error) throw new AppError(settings.error.message, settings.error.code);
-  if (months.error) throw new AppError(months.error.message, months.error.code);
+  if (settings.error) throw toAppError(settings.error);
+  if (months.error) throw toAppError(months.error);
   return {
     monthlyTarget: num(settings.data?.monthly_target ?? null),
     targetCurrency: settings.data?.target_currency ?? null,
