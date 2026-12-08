@@ -371,6 +371,7 @@ describe('AC-A11Y-FORM-003: a form whose first field is a picker opens on the pi
       </EntityFormModal>,
     );
     await flushMount();
-    expect(screen.getByRole('combobox', { name: 'ERP item' })).toHaveFocus();
+    // The dialog moves focus after its own mount task, like every other case in this file.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'ERP item' })).toHaveFocus());
   });
 });
