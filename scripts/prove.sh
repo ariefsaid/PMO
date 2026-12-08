@@ -83,7 +83,11 @@ if [ "${1:-}" = "--box" ]; then
   git push -q --force origin "HEAD:refs/heads/$branch" || { echo "prove: could not push $branch for the test box." >&2; exit 1; }
   for need in $needs; do
     case "$need" in
-      db)  run "test box: whole pgTAP job" "$root/scripts/test-box.sh" "$branch" db ;;
+      db)  # pgTAP reads only supabase/ and the definer list script. The same trees gave green before, so a
+           # retry for a red browser step does not pay the 25-minute job again.
+           dbtree="$(git rev-parse HEAD:supabase HEAD:scripts/anon-definer-inventory.mjs | tr '\n' ' ')"
+           if [ "$(cat "$stamps/pgtap-green" 2>/dev/null)" = "$dbtree" ]; then echo "── prove: pgTAP skipped: supabase/ is unchanged since its last green run on the test box"
+           else run "test box: whole pgTAP job" "$root/scripts/test-box.sh" "$branch" db; mkdir -p "$stamps"; echo "$dbtree" > "$stamps/pgtap-green"; fi ;;
       e2e) journeys="$(node "$root/scripts/affected-e2e.mjs" --base "$base" 2>/dev/null | grep -E '^e2e/[^ ]+\.spec\.ts$' | tr '\n' ' ')"
            if [ -n "$journeys" ]; then run "test box: affected browser journeys" "$root/scripts/test-box.sh" "$branch" e2e $journeys
            else echo "── prove: no browser journey reaches this diff"; fi ;;

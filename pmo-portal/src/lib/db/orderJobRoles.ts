@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
+import { nullableArg } from './nullableArg';
 
 /**
  * Who may raise and send purchase orders by built-in role (roles-that-decide FR-RTD-009, migrations 1842-1843).
@@ -19,7 +20,7 @@ export async function getOrderJobRoles(): Promise<string[] | null> {
 
 /** Admin only, built-in roles on, catalogue keys that are not field roles: refused otherwise. Returns the stored list. */
 export async function setOrderJobRoles(keys: string[] | null): Promise<string[] | null> {
-  const { data, error } = await supabase.rpc('po_set_order_job_roles', { p_keys: keys });
+  const { data, error } = await supabase.rpc('po_set_order_job_roles', { p_keys: nullableArg(keys) });
   if (error) fail(error);
   return data;
 }

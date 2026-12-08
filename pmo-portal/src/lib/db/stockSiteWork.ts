@@ -7,6 +7,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import { ATTACHMENT_URL_SECONDS, removeRecordThenObject, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 
 export type StockTagRow = Tables<'stock_tags'>;
 export type StockDocumentFileRow = Tables<'stock_document_files'>;
@@ -71,11 +72,11 @@ export async function addStockDocumentFile(a: { documentId: string; filePath: st
   return data;
 }
 export async function deleteStockDocumentFile(id: string, filePath: string): Promise<void> {
-  const { data, error } = await supabase.from('stock_document_files').delete().eq('id', id).select('id');
-  if (error) throw toAppError(error);
-  assertWriteLanded(data, 'You cannot remove this attachment.');
-  const { error: storageError } = await supabase.storage.from('stock-documents').remove([filePath]);
-  if (storageError) throw toAppError(storageError);
+  await removeRecordThenObject('stock-documents', filePath, async () => {
+    const { data, error } = await supabase.from('stock_document_files').delete().eq('id', id).select('id');
+    if (error) throw toAppError(error);
+    assertWriteLanded(data, 'You cannot remove this attachment.');
+  });
 }
 export async function archiveStockDocumentFile(id: string, reason: string): Promise<void> {
   const { error } = await supabase.rpc('archive_stock_document_file', { p_file_id: id, p_reason: reason });
@@ -132,16 +133,14 @@ export async function uploadStockDocumentFile(orgId: string, documentId: string,
   const id = crypto.randomUUID();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-160) || 'attachment';
   const filePath = `${orgId}/${documentId}/${id}/${safeName}`;
-  const { error: uploadError } = await supabase.storage.from('stock-documents').upload(filePath, file);
-  if (uploadError) throw toAppError(uploadError);
-  const { error } = await supabase.from('stock_document_files').insert({ id, document_id: documentId, file_path: filePath, label });
-  if (error) {
-    await supabase.storage.from('stock-documents').remove([filePath]);
-    throw toAppError(error);
-  }
+  await uploadThenRecord({
+    bucket: 'stock-documents', path: filePath, file,
+    record: async () => {
+      const { error } = await supabase.from('stock_document_files').insert({ id, document_id: documentId, file_path: filePath, label });
+      if (error) throw toAppError(error);
+    },
+  });
 }
 export async function stockDocumentFileUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from('stock-documents').createSignedUrl(path, 300);
-  if (error) throw toAppError(error);
-  return data.signedUrl;
+  return signAttachmentUrl('stock-documents', path, { expiresIn: ATTACHMENT_URL_SECONDS.short });
 }

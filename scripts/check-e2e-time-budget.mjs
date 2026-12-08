@@ -10,6 +10,9 @@ const TEST_STATUSES = new Set(['expected', 'unexpected', 'flaky', 'skipped']);
 const ATTEMPT_STATUSES = new Set(['passed', 'failed', 'timedOut', 'interrupted', 'skipped']);
 const ACTION = 'split the journey; preserve its oracles and timeout';
 const SELF_TEST_LABEL = 'AC-TH timing-audit self-test';
+// #2958: a pass at or above this share of its limit keeps a slow-journey summary (e2e/support/slowJourney.mjs).
+const SLOW_SHARE = 0.6;
+const SLOW_SUMMARY = 'slow-journey-summary.json';
 
 function reportBasename(source) {
   if (typeof source !== 'string' || source.length === 0) return 'report';
@@ -66,6 +69,12 @@ function relativeFile(value) {
 
 function positiveInteger(value) {
   return Number.isSafeInteger(value) && value > 0;
+}
+
+function summaryArtifact(result) {
+  const attached = Array.isArray(result.attachments)
+    && result.attachments.some(entry => isRecord(entry) && entry.name === SLOW_SUMMARY && typeof entry.path === 'string');
+  return attached ? SLOW_SUMMARY : null;
 }
 
 function parseBudget(annotations, timeoutMs) {
@@ -269,6 +278,7 @@ export function audit(inputs) {
           utilization: durationMs / effectiveLimit,
           headroomMs: failureAt - durationMs,
           classification,
+          artifact: summaryArtifact(result),
         });
       }
 
@@ -309,6 +319,7 @@ function artifactSummary(result) {
       timeoutMs: measurement.timeoutMs,
       budgetMs: measurement.budgetMs,
       classification: measurement.classification,
+      artifact: measurement.artifact,
     })),
     issues: result.issues.map(({ source, code }) => ({ source, code })),
   };
@@ -316,11 +327,13 @@ function artifactSummary(result) {
 
 function printHumanSummary(result) {
   for (const measurement of result.measurements) {
-    if (measurement.classification === 'pass') continue;
-    const level = measurement.classification === 'warning' ? 'WARN' : 'FAIL';
+    const slow = measurement.utilization >= SLOW_SHARE;
+    if (measurement.classification === 'pass' && !slow) continue;
+    const level = measurement.classification === 'warning' ? 'WARN' : measurement.classification === 'failure' ? 'FAIL' : 'SLOW';
+    const artifact = slow ? ` artifact=${measurement.artifact ?? 'missing'}` : '';
     const utilization = `${(measurement.utilization * 100).toFixed(1)}%`;
     const budget = measurement.budgetMs === null ? '' : ` budget=${measurement.budgetMs}ms`;
-    console.log(`${level} ${measurement.file}:${measurement.line} | ${measurement.suite} > ${measurement.test} | project=${measurement.project} attempt=${measurement.attempt} status=${measurement.status} duration=${measurement.durationMs}ms timeout=${measurement.timeoutMs}ms${budget} utilization=${utilization} headroom=${measurement.headroomMs}ms; action: ${ACTION}.`);
+    console.log(`${level} ${measurement.file}:${measurement.line} | ${measurement.suite} > ${measurement.test} | project=${measurement.project} attempt=${measurement.attempt} status=${measurement.status} duration=${measurement.durationMs}ms timeout=${measurement.timeoutMs}ms${budget} utilization=${utilization} headroom=${measurement.headroomMs}ms${artifact}; action: ${ACTION}.`);
   }
   for (const entry of result.issues) console.error(`ERROR report=${entry.source} code=${entry.code}`);
   console.log(`Timing audit: complete=${result.complete} executed=${result.counts.executed} skipped=${result.counts.skipped} warnings=${result.counts.warnings} failures=${result.counts.failures}`);
@@ -339,11 +352,11 @@ export function growth(measurements, baseline, threshold = 0.3) {
 
 export function markdown(result, grown = []) {
   const s = ms => `${(ms / 1000).toFixed(1)} s`;
-  const rows = result.measurements.filter(m => m.classification !== 'pass').sort((a, b) => b.utilization - a.utilization);
+  const rows = result.measurements.filter(m => m.classification !== 'pass' || m.utilization >= SLOW_SHARE).sort((a, b) => b.utilization - a.utilization);
   const out = ['### E2E timing budget', '', `executed ${result.counts.executed}, warnings ${result.counts.warnings}, failures ${result.counts.failures}`];
   if (rows.length) {
-    out.push('', '| level | test | status | duration | timeout | share |', '|---|---|---|---|---|---|');
-    for (const m of rows) out.push(`| ${m.classification === 'warning' ? 'WARN' : 'FAIL'} | ${m.file}:${m.line} ${m.test} | ${m.status} | ${s(m.durationMs)} | ${s(m.timeoutMs)} | ${(m.utilization * 100).toFixed(0)}% |`);
+    out.push('', '| level | test | status | duration | timeout | share | artifact |', '|---|---|---|---|---|---|---|');
+    for (const m of rows) out.push(`| ${m.classification === 'warning' ? 'WARN' : m.classification === 'failure' ? 'FAIL' : 'SLOW'} | ${m.file}:${m.line} ${m.test} | ${m.status} | ${s(m.durationMs)} | ${s(m.timeoutMs)} | ${(m.utilization * 100).toFixed(0)}% | ${m.artifact ?? 'missing'} |`);
   }
   if (grown.length) {
     out.push('', 'Grew > 30% against the baseline (warn only):', '', '| test | was | now |', '|---|---|---|');
@@ -496,6 +509,13 @@ function oneInput(report, source = 'chromium.json') {
 }
 
 function runSelfTest() {
+  // #2958: a slow pass names its summary; a quick pass names none.
+  const slowReport = fixture(600);
+  slowReport.suites[0].suites[0].specs[0].tests[0].results[0].attachments = [{ name: SLOW_SUMMARY, contentType: 'application/json', path: '/x/slow-journey-summary.json' }];
+  const slowAudit = audit(oneInput(slowReport));
+  check(slowAudit.measurements[0].artifact === SLOW_SUMMARY, 'a 60% pass with a summary names the summary');
+  check(audit(oneInput(fixture(599))).measurements[0].artifact === null, 'a 59.9% pass names no summary');
+  check(markdown(slowAudit).includes(SLOW_SUMMARY), 'markdown output names the summary for a slow pass');
   // AC-TH-004: inclusive generic warning/failure boundaries use each attempt, not suite totals.
   check(audit(oneInput(fixture(749))).counts.warnings === 0, '749ms remains below warning');
   check(audit(oneInput(fixture(750))).counts.warnings === 1, '75% warning boundary is inclusive');
@@ -790,7 +810,7 @@ function runSelfTest() {
     check(!partial.stdout.includes(tempDirectory) && !partial.stderr.includes(tempDirectory), 'CLI output excludes absolute paths');
     check(!partial.stdout.includes(cliSentinel) && !partial.stderr.includes(cliSentinel), 'CLI output excludes raw report content');
     const measurementKeys = Object.keys(safeSummary.measurements[0]).sort().join(',');
-    check(measurementKeys === 'attempt,budgetMs,classification,durationMs,file,line,project,status,suite,test,timeoutMs', 'artifact measurement is allowlist-projected');
+    check(measurementKeys === 'artifact,attempt,budgetMs,classification,durationMs,file,line,project,status,suite,test,timeoutMs', 'artifact measurement is allowlist-projected');
     check(safeSummary.issues.every(entry => Object.keys(entry).sort().join(',') === 'code,source'), 'artifact issues retain only safe basename and code');
     check(safeSummary.issues.some(entry => entry.source === 'serial report.json' && entry.code === 'missing-report')
       && safeSummary.issues.some(entry => entry.source === 'consent report.json' && entry.code === 'missing-report'), 'missing second and third lanes are both recorded');

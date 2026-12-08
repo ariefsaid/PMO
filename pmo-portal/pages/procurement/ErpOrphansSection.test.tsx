@@ -95,9 +95,9 @@ describe('ErpOrphansSection', () => {
     expect(all).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('row checkboxes keep a 24px touch target on phones', () => {
+  it('row checkboxes are 44px on phones on phones', () => {
     renderAt(<ErpOrphansSection rows={[row('PINV-1')]} projectId="p1" canLink />);
-    expect(screen.getByRole('checkbox', { name: 'Select PINV-1' }).className).toMatch(/max-\[767px\]:!size-6/);
+    expect(screen.getByRole('checkbox', { name: 'Select PINV-1' }).className).toMatch(/max-\[767px\]:!size-11/);
   });
 
   it('decision 3: the amount shown is the pre-tax total, under "Amount (pre-tax)"; a payment shows its paid amount', () => {

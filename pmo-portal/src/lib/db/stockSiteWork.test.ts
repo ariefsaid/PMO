@@ -74,8 +74,14 @@ describe('document attachment upload', () => {
   });
   it('does not record metadata if uploading fails', async () => {
     h.upload.mockResolvedValue({ error: { message: 'upload failed' } });
-    await expect(uploadStockDocumentFile('org', 'doc', new File(['x'], 'x.pdf'), null)).rejects.toThrow('upload failed');
+    await expect(uploadStockDocumentFile('org', 'doc', new File(['x'], 'x.pdf'), null)).rejects.toThrow('The file service could not complete the request.');
     expect(h.insert).not.toHaveBeenCalled();
+  });
+  it('removes the uploaded object when the metadata insert fails', async () => {
+    h.upload.mockResolvedValue({ error: null });
+    h.insert.mockResolvedValue({ error: { message: 'row refused', code: '42501' } });
+    await expect(uploadStockDocumentFile('org', 'doc', new File(['x'], 'x.pdf'), null)).rejects.toThrow('row refused');
+    expect(h.remove).toHaveBeenCalledWith([h.upload.mock.calls[0][0]]);
   });
 });
 

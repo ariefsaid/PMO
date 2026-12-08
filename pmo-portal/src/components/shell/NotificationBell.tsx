@@ -22,7 +22,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/ui/icons';
-import { useAssistantPanel } from '@/src/hooks/useAssistantPanel';
+import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import { repositories } from '@/src/lib/repositories';
 import { supabase } from '@/src/lib/supabase/client';
 import type { NotificationCursor, NotificationListItem as NotificationRow } from '@/src/lib/db/notifications';
@@ -39,7 +39,7 @@ type InboxState =
 export const NotificationBell: React.FC = () => {
   const { t } = useTranslation(['common', 'incidents', 'notifications']);
   const navigate = useNavigate();
-  const { openPanel, openThread } = useAssistantPanel();
+  const { openRun } = useAgentRuntimeContext();
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   // #2122: a keyboard-activated open appears instantly (no 120ms menuPopIn). A keyboard / AT
@@ -199,11 +199,10 @@ export const NotificationBell: React.FC = () => {
       }
       if (runId) {
         setOpen(false);
-        openPanel();
-        openThread(runId);
+        openRun?.(runId);
       }
     },
-    [navigate, openPanel, openThread, refreshUnreadCount],
+    [navigate, openRun, refreshUnreadCount],
   );
 
   return (

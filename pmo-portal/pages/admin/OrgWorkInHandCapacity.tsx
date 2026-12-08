@@ -4,8 +4,7 @@ import { Button, FieldError, ListState, TextField, useToast } from '@/src/compon
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useSetWorkInHandCapacity, useWorkInHandCapacity } from '@/src/hooks/useWorkInHand';
-import { parseMoneyInputAtScale, moneyInputErrorKind } from '@/src/lib/format';
-import { monthlyCapacityIssue } from '@/src/lib/db/workInHand';
+import { parseMoneyInput } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
 /**
@@ -35,24 +34,15 @@ const OrgWorkInHandCapacity: React.FC = () => {
   if (!canManage) return null;
 
   const trimmed = shown.trim();
-  const parsedValue = trimmed === '' ? null : (parseMoneyInputAtScale(trimmed, 2) ?? 'invalid');
+  const parsedValue = trimmed === '' ? null : (parseMoneyInput(trimmed) ?? 'invalid');
 
+  // Only the typed text is parsed here. The server refusal is the one copy of the capacity rule (positive, two decimals).
   const submit = async (raw: string | null) => {
     setError(null);
     const clean = raw?.trim() ?? '';
-    const nextValue = clean === '' ? null : parseMoneyInputAtScale(clean, 2);
-    const kind = moneyInputErrorKind(clean, 2);
-    const issue = kind === 'precision' ? 'precision' : clean !== '' && nextValue === null ? 'invalid' : monthlyCapacityIssue(nextValue);
-    if (issue === 'invalid') {
+    const nextValue = clean === '' ? null : parseMoneyInput(clean);
+    if (clean !== '' && nextValue === null) {
       setError(t('capacitySetting.invalid', 'Enter a valid amount.'));
-      return;
-    }
-    if (issue === 'positive') {
-      setError(t('capacitySetting.positive', 'Monthly capacity must be greater than zero.'));
-      return;
-    }
-    if (issue === 'precision') {
-      setError(t('capacitySetting.precision', 'Give monthly capacity at most two decimals.'));
       return;
     }
     try {

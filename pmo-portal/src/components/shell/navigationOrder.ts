@@ -1,22 +1,7 @@
-/** Canonical navigation order shared by the rail and the search destination list. */
-export const NAVIGATION_ORDER = [
-  '/approvals', '/',
-  '/sales', '/companies', '/contacts',
-  '/projects', '/work-orders', '/procurement', '/stock', '/equipment', '/equipment/assets', '/safety', '/site-reports',
-  // #3275: the HR group — the people register, crews, leave, clearance and expiring documents.
-  '/people', '/crews', '/leave', '/clearance', '/expiring-documents',
-  '/companies?type=Vendor', '/incidents', '/meetings', '/calendar',
-  '/finance', '/finance/billing-board', '/finance/billing-plan', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements', '/journals',
-  '/timesheets', '/expenses', '/imprest', '/material-requests', '/my-tasks', '/views',
-  '/administration',
-] as const;
+import { NAV_REGISTRY } from './navRegistry';
 
-const orderByPath = new Map<string, number>(NAVIGATION_ORDER.map((path, index) => [path, index]));
-
-export function compareNavigationOrder(leftPath: string, rightPath: string): number {
-  return (orderByPath.get(leftPath) ?? Number.MAX_SAFE_INTEGER) -
-    (orderByPath.get(rightPath) ?? Number.MAX_SAFE_INTEGER);
-}
+/** Canonical navigation order shared by the rail and the search destination list: the registry order (#2986). */
+export const NAVIGATION_ORDER: readonly string[] = NAV_REGISTRY.map(({ path }) => path);
 
 /** The rail's headed sections. */
 export type NavigationGroup = 'My work' | 'Delivery' | 'Sales' | 'Finance' | 'HR';

@@ -8,8 +8,8 @@
  *
  * Sources are the shipped ones — never a hand-kept list beside them:
  *   routes      pmo-portal/App.tsx                              appRouteConfig (routes as data)
- *   nav         pmo-portal/src/components/shell/Rail.tsx        ALL_ITEMS
- *   palette     pmo-portal/src/components/shell/routeMatch.ts   MODULES (the ⌘K Navigate group)
+ *   nav         pmo-portal/src/components/shell/navRegistry.ts  NAV_REGISTRY, every entry but the foot (the rail)
+ *   palette     pmo-portal/src/components/shell/navRegistry.ts  NAV_REGISTRY, every entry (the ⌘K Navigate group)
  *   registry    pmo-portal/src/lib/features.ts                  FEATURE_KEYS / CORE_FEATURES
  *   catalogue   supabase/migrations/*.sql                       plans, the tier matrix, explicit rows,
  *                                                               the latest org_features key CHECK
@@ -35,8 +35,9 @@ import { dirname, resolve, join } from 'node:path';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const APP = 'pmo-portal/App.tsx';
-const RAIL = 'pmo-portal/src/components/shell/Rail.tsx';
-const PALETTE = 'pmo-portal/src/components/shell/routeMatch.ts';
+// #2986: the rail and the palette are two views of one registry.
+const RAIL = 'pmo-portal/src/components/shell/navRegistry.ts';
+const PALETTE = RAIL;
 const FEATURES = 'pmo-portal/src/lib/features.ts';
 const MIGRATIONS = 'supabase/migrations';
 const ASSISTANT_DIR = 'supabase/functions/agent-chat';
@@ -420,28 +421,31 @@ export function parseRoutes(appTsx) {
     .filter((route) => route.path);
 }
 
-/** Rail.tsx ALL_ITEMS -> [{ to, feature, unlessFeature }]. Comment text is not a gate. */
-export function parseRail(railTsx) {
-  return objectBlocks(railTsx, 'const ALL_ITEMS')
+/** navRegistry.ts NAV_REGISTRY -> [{ path, placement, feature, unlessFeature }]. Comment text is not a gate. */
+function parseNavRegistry(registryTs) {
+  return objectBlocks(registryTs, 'export const NAV_REGISTRY')
     .map((raw) => {
       const block = stripTsComments(raw);
       return {
-        to: field(block, 'to'),
+        path: field(block, 'path'),
+        placement: field(block, 'placement'),
         feature: field(block, 'feature'),
         unlessFeature: field(block, 'unlessFeature'),
       };
     })
-    .filter((item) => item.to);
+    .filter((entry) => entry.path);
 }
 
-/** routeMatch.ts MODULES -> [{ path, feature, unlessFeature }]. Comment text is not a gate. */
-export function parsePalette(routeMatchTs) {
-  return objectBlocks(routeMatchTs, 'export const MODULES')
-    .map((raw) => {
-      const block = stripTsComments(raw);
-      return { path: field(block, 'path'), feature: field(block, 'feature'), unlessFeature: field(block, 'unlessFeature') };
-    })
-    .filter((module) => module.path);
+/** The rail's view of NAV_REGISTRY: every entry but the foot -> [{ to, feature, unlessFeature }]. */
+export function parseRail(registryTs) {
+  return parseNavRegistry(registryTs)
+    .filter((entry) => entry.placement !== 'foot')
+    .map(({ path, feature, unlessFeature }) => ({ to: path, feature, unlessFeature }));
+}
+
+/** The ⌘K palette's view of NAV_REGISTRY: every entry -> [{ path, feature, unlessFeature }]. */
+export function parsePalette(registryTs) {
+  return parseNavRegistry(registryTs).map(({ path, feature, unlessFeature }) => ({ path, feature, unlessFeature }));
 }
 
 /** features.ts -> { keys: FEATURE_KEYS, core: CORE_FEATURES }. */
@@ -1000,7 +1004,7 @@ function readRepoBundle() {
   return {
     routes: parseRoutes(readFileSync(join(REPO, APP), 'utf8')),
     rail: parseRail(readFileSync(join(REPO, RAIL), 'utf8')),
-    palette: parsePalette(readFileSync(join(REPO, PALETTE), 'utf8')),
+    palette: parsePalette(readFileSync(join(REPO, RAIL), 'utf8')),
     features: parseFeatures(readFileSync(join(REPO, FEATURES), 'utf8')),
     catalogue: parsePlanCatalogue(migrations),
     assistant: parseAssistant(assistantFiles),
@@ -1033,17 +1037,12 @@ function selfTest() {
   { path: '/fixture-module', element: <FixturePage /> },
   { path: '*', element: <NotFoundPage /> },
 ];`;
-  const railTsx = `const ALL_ITEMS: NavItem[] = [
-  { to: '/', text: 'Dashboard', group: 'Overview' },
-  { to: '/incidents', text: 'Incidents', group: 'Delivery', feature: 'incidents' },
-  { to: '/fixture-negative', text: 'Fallback', group: 'Delivery', unlessFeature: 'incidents' },
-  { to: '/fixture-nav', text: 'Fixture', group: 'Delivery' },
-];`;
-  const paletteTs = `export const MODULES: ModuleDef[] = [
-  { module: 'dashboard', path: '/' },
-  { module: 'incidents', path: '/incidents', feature: 'incidents' },
-  { module: 'fixture-negative', path: '/fixture-negative', unlessFeature: 'incidents' },
-  { module: 'fixture-module', path: '/fixture-module' },
+  const registryTs = `export const NAV_REGISTRY: readonly NavEntry[] = [
+  { path: '/', placement: 'top' },
+  { path: '/incidents', placement: 'Delivery', feature: 'incidents' },
+  { path: '/fixture-negative', placement: 'Delivery', unlessFeature: 'incidents' },
+  { path: '/fixture-nav', placement: 'Delivery' },
+  { path: '/fixture-module', placement: 'foot' },
 ];`;
   const featuresTs = `export const FEATURE_KEYS = ['incidents', 'stock'] as const;
 export const CORE_FEATURES = ['projects', 'dashboard'] as const;`;
@@ -1079,8 +1078,8 @@ const notATool = { name: 'right_tool' };`;
 
   const base = () => ({
     routes: parseRoutes(appTsx),
-    rail: parseRail(railTsx),
-    palette: parsePalette(paletteTs),
+    rail: parseRail(registryTs),
+    palette: parsePalette(registryTs),
     features: parseFeatures(featuresTs),
     catalogue: parsePlanCatalogue([{ name: '0531_plan_catalogue.sql', sql: catalogueSql }]),
     assistant,
@@ -1120,7 +1119,7 @@ const notATool = { name: 'right_tool' };`;
   const complete = base();
   complete.routes = complete.routes.filter((route) => route.path !== '/fixture-module');
   complete.rail = complete.rail.filter((item) => item.to !== '/fixture-nav');
-  complete.palette = complete.palette.filter((module) => module.path !== '/fixture-module');
+  complete.palette = complete.palette.filter((module) => module.path !== '/fixture-module' && module.path !== '/fixture-nav');
   complete.keyMap = { entity: new Map([['incidents', 'incidents']]), tool: new Map([['query_stock', 'stock']]) };
   complete.assistant = { entities: new Set(assistant.entities), tools: new Set([...assistant.tools, 'query_stock']) };
   complete.catalogue = {
@@ -1152,7 +1151,7 @@ const notATool = { name: 'right_tool' };`;
   // Allowlist: suppresses, goes stale, needs a restore note, prefix match.
   const allowed = {
     ...base(),
-    allowlist: [{ ids: ['route:/fixture-module', 'nav:/fixture-nav', 'palette:/fixture-module', 'plan:starter/stock', 'assistant:stock'], reason: 'r', restore: 'x' }],
+    allowlist: [{ ids: ['route:/fixture-module', 'nav:/fixture-nav', 'palette:/fixture-module', 'palette:/fixture-nav', 'plan:starter/stock', 'assistant:stock'], reason: 'r', restore: 'x' }],
   };
   ok(check(allowed).length === 0, `allowlisted gaps pass, got: ${check(allowed).join(' | ')}`);
   ok(has(check({ ...base(), allowlist: [{ ids: 'route:/ghost', reason: 'r', restore: 'x' }] }), 'stale allowlist entry: route:/ghost'), 'a stale allowlist entry fails');
@@ -1310,22 +1309,20 @@ create or replace function public.save_stock() returns void language plpgsql as 
   { path: '/', element: <ExecutiveDashboard /> },
   { path: '/fixture-module', /* <FeatureRoute feature="stock"> */ element: <FixturePage /> },
 ];`;
-  const commentedRail = `const ALL_ITEMS: NavItem[] = [
-  { to: '/', text: 'Dashboard' },
-  { to: '/fixture-nav', text: 'Fixture' /* feature: 'stock' */ },
-];`;
-  const commentedPalette = `export const MODULES: ModuleDef[] = [
-  { module: 'dashboard', path: '/' },
-  { module: 'fixture-module', path: '/fixture-module' /* feature: 'stock' */ },
+  const commentedRegistry = `export const NAV_REGISTRY: readonly NavEntry[] = [
+  { path: '/', placement: 'top' },
+  { path: '/fixture-nav', placement: 'Delivery' /* feature: 'stock' */ },
+  { path: '/fixture-module', placement: 'foot' /* feature: 'stock' */ },
 ];`;
   ok(
     parseRoutes(commentedApp).find((route) => route.path === '/fixture-module')?.feature === null,
     'a commented-out FeatureRoute is not a gate',
   );
-  ok(parsePalette(paletteTs).find((module) => module.path === '/fixture-negative')?.unlessFeature === 'incidents', 'parsePalette recognizes the intentional negative gate');
-  ok(parseRail(commentedRail).find((item) => item.to === '/fixture-nav')?.feature === null, 'a commented-out Rail feature is not a gate');
+  ok(parsePalette(registryTs).find((module) => module.path === '/fixture-negative')?.unlessFeature === 'incidents', 'parsePalette recognizes the intentional negative gate');
+  ok(!parseRail(registryTs).some((item) => item.to === '/fixture-module'), 'a foot entry is not a rail item');
+  ok(parseRail(commentedRegistry).find((item) => item.to === '/fixture-nav')?.feature === null, 'a commented-out Rail feature is not a gate');
   ok(
-    parsePalette(commentedPalette).find((module) => module.path === '/fixture-module')?.feature === null,
+    parsePalette(commentedRegistry).find((module) => module.path === '/fixture-module')?.feature === null,
     'a commented-out palette feature is not a gate',
   );
 

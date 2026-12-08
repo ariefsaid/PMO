@@ -31,6 +31,7 @@
   "chooseBackcharge": "Choose one",
   "chooseItem": "Choose an item",
   "choosePo": "Choose a purchase order",
+  "clearFilter": "Show all",
   "col": {
     "amount": "Amount",
     "backcharge": "Backcharges",
@@ -54,6 +55,7 @@
   "effectiveFrom": "From month",
   "effectiveTo": "Until",
   "empty": "No certificates yet",
+  "emptyFiltered": "No certificates in this status",
   "error": "Couldn't load certificates",
   "errors": {
     "alreadyBilled": "This certificate is already submitted or billed.",
@@ -79,6 +81,7 @@
   "includeBackcharge": "Include a recorded backcharge",
   "item": "Contract item",
   "month": "Month",
+  "moreActions": "More certificate actions",
   "new": "New certificate",
   "newTitle": "New certificate",
   "newer": "Newer",
@@ -89,8 +92,10 @@
   "note": "Note",
   "older": "Older",
   "open": "Open",
+  "openProcurement": "Open subcontract purchase orders",
   "po": "Subcontract purchase order",
   "prepare": "Prepare certificate",
+  "prepareRemedy": "Certificates are prepared from subcontract purchase orders by Finance or the project manager.",
   "putBack": "Put back",
   "rate": "Rate",
   "rateCard": "Rate card",
@@ -158,9 +163,6 @@
     "setAside": "Set aside",
     "submitted": "Submitted for approval"
   },
-  "moreActions": "More certificate actions",
-  "emptyFiltered": "No certificates in this status",
-  "clearFilter": "Show all",
-  "openProcurement": "Open subcontract purchase orders",
-  "prepareRemedy": "Certificates are prepared from subcontract purchase orders by Finance or the project manager."
+  "total": "Total payable",
+  "totalPage": "Total payable on this page"
 }

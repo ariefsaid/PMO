@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { nullableArg } from './nullableArg';
 
 export interface ReceivingLine {
   id: string; name: string; stock_item_id: string | null; stock_name: string | null; unit: string | null;
@@ -24,7 +25,7 @@ export const getReceivingEnabled = () => resolve<boolean>(supabase.rpc('get_orde
 export const setReceivingEnabled = (enabled: boolean) => resolve<void>(supabase.rpc('set_order_receiving_enabled', { p_enabled: enabled }));
 export const listReceivingOrders = () => resolve<{ id: string; number: string }[]>(supabase.rpc('list_receiving_orders'));
 export const readOrderReceiving = (orderId: string) => resolve<OrderReceiving | null>(supabase.rpc('read_order_receiving', { p_po: orderId }));
-export const mapOrderStock = (lineId: string, itemId: string | null) => resolve<void>(supabase.rpc('map_order_stock', { p_item: lineId, p_stock_item: itemId }));
+export const mapOrderStock = (lineId: string, itemId: string | null) => resolve<void>(supabase.rpc('map_order_stock', { p_item: lineId, p_stock_item: nullableArg(itemId) }));
 export const receiveOrderGoods = (input: CountInput) => resolve<{ id: string; status: 'posted' | 'awaiting_approval'; document_id?: string }>(supabase.rpc('receive_order_goods', {
   p_po: input.orderId, p_warehouse: input.warehouseId, p_date: input.date, p_lines: input.lines, p_request: input.requestId,
 }));

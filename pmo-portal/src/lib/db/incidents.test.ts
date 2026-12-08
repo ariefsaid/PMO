@@ -418,6 +418,13 @@ describe('#3235 uploadIncidentFile — video proof and the size rules', () => {
     expect(h.upload).toHaveBeenCalledTimes(1);
   });
 
+  it('removes the uploaded object when the record insert is refused', async () => {
+    h.result.value = { data: null, error: { message: 'row refused', code: '42501' } };
+    await expect(uploadIncidentFile({ incident, kind: 'at_raise', file: file('shot.png', 'image/png', 1024) })).rejects.toThrow();
+    const uploaded = (h.upload.mock.calls.at(-1) as unknown as [string])[0];
+    expect(h.remove).toHaveBeenLastCalledWith([uploaded]);
+  });
+
   it('the picker accepts video alongside photos', () => {
     expect(INCIDENT_FILE_ACCEPT).toContain('video/mp4');
     expect(INCIDENT_FILE_ACCEPT).toContain('video/quicktime');

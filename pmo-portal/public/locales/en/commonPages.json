@@ -292,7 +292,6 @@
       "title": "Couldn't load company"
     },
     "field": {
-      "primaryContact": "Primary contact",
       "clientNumberSegment": "Client number segment",
       "address": "Address",
       "taxNumber": "Tax number"

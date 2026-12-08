@@ -42,3 +42,19 @@ describe('proof storage path', () => {
     expect(p.split('/')).toHaveLength(4);
   });
 });
+
+describe('addTaskProof upload then record', () => {
+  it('removes the uploaded object when the proof row is refused', async () => {
+    const upload = vi.fn(async () => ({ data: null, error: null }));
+    const remove = vi.fn(async () => ({ data: null, error: null }));
+    h.storage.mockReturnValue({ upload, remove });
+    const tasks = { select: () => tasks, eq: () => tasks, maybeSingle: async () => ({ data: { org_id: 'org' }, error: null }) };
+    const proofs = { insert: () => proofs, select: () => proofs, single: async () => ({ data: null, error: { message: 'Done guard', code: '42501' } }) };
+    h.from.mockImplementation((table: string) => (table === 'tasks' ? tasks : proofs));
+    await expect(addTaskProof('t1', file({ type: 'image/jpeg' }), 0)).rejects.toMatchObject({ code: '42501' });
+    expect(h.storage).toHaveBeenCalledWith('task-proofs');
+    const path = (upload.mock.calls[0] as unknown as [string])[0];
+    expect(path).toMatch(/^org\/t1\/[0-9a-f-]{36}\/site-photo\.jpg$/);
+    expect(remove).toHaveBeenCalledWith([path]);
+  });
+});

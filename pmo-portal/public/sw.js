@@ -109,7 +109,11 @@ self.addEventListener('fetch', (event) => {
         // the page stays blank (AC-BOOT-002 holds this). A rebuilt body carries no side data and keeps the
         // same bytes, status and headers, so the delivery cannot abort this way.
         if (kept) return new Response(await kept.blob(), { status: kept.status, statusText: kept.statusText, headers: kept.headers });
-        const response = await fetch(request);
+        // A failed fetch names its file in the console, so the next abort has a cause (#3258).
+        const response = await fetch(request).catch((err) => {
+          console.error('[sw] fetch failed', url.pathname, err && err.message);
+          throw err;
+        });
         // A file opened for the first time is kept for the next open (same-origin 200 only).
         if (response.ok && response.status === 200) {
           const clone = response.clone();

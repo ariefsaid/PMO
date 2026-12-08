@@ -52,7 +52,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 250, (row, rowIndex) => {
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 250, (row) => {
         const tasks = overdueTaskCount(row);
         const wrong = [
           tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -71,7 +71,7 @@ export const ProjectHealthTable: React.FC<{
                   <span className="whitespace-nowrap">
                     {index > 0 && <span aria-hidden className="text-muted-foreground">·&nbsp;</span>}
                     {/* Red marks the worst project only (the first row), as in the phone list. */}
-                    <span className={fact.red && rowIndex === 0 ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
+                    <span className={fact.red ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
                   </span>
                 </React.Fragment>
               ))}

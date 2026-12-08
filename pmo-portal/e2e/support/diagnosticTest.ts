@@ -5,16 +5,21 @@
 // requestWillBeSent: canceled, blockedReason, initiator), console errors, page errors, and a 2s sample
 // of whether #root is empty. It attaches one JSON file only when the test fails; on a pass it is dropped.
 // Guard: scripts/check-e2e-diagnostics.mjs (check:guards). Reaches the real package as 'playwright/test'.
+// The slowJourneySummary fixture (#2958) keeps a request and navigation summary for a pass that uses 60% or more of
+// its time limit, so the timing audit has something to read. Other passes keep nothing.
+import { mkdir, writeFile } from 'node:fs/promises';
 import { test as base, type BrowserContext, type CDPSession, type Page } from 'playwright/test';
+import { SLOW_JOURNEY_FILE, isSlowJourney, limitMs, networkSummary } from './slowJourney.mjs';
 
 export * from 'playwright/test';
 
 const CAP = 500; // ponytail: per-list cap keeps a runaway page from growing memory; raise if a failure needs more
 const SAMPLE_MS = 2000;
+const NETWORK_CAP = 2000; // requests kept per test for a slow-journey summary; later requests are dropped
 
 type Json = Record<string, unknown>;
 
-export const test = base.extend<{ blankPageDiagnostics: void }>({
+export const test = base.extend<{ blankPageDiagnostics: void; slowJourneySummary: void }>({
   blankPageDiagnostics: [
     async ({ browser }, use, testInfo) => {
       const t0 = Date.now();
@@ -82,6 +87,52 @@ export const test = base.extend<{ blankPageDiagnostics: void }>({
           body: JSON.stringify({ test: testInfo.title, status: testInfo.status, durationMs: at(), requestFailed, consoleErrors, pageErrors, rootSamples }, null, 2),
         });
       }
+    },
+    { auto: true },
+  ],
+  slowJourneySummary: [
+    async ({ browser }, use, testInfo) => {
+      const t0 = Date.now();
+      const samples: { url: string; method: string; resourceType: string; startMs: number; durationMs: number; failed: boolean }[] = [];
+      const navigations: Json[] = [];
+      const record = (req: { url(): string; method(): string; resourceType(): string; timing(): { startTime: number; responseEnd: number } }, failed: boolean) => {
+        const timing = req.timing();
+        if (samples.length >= NETWORK_CAP) return;
+        samples.push({
+          url: req.url(), method: req.method(), resourceType: req.resourceType(),
+          startMs: timing.startTime - t0,
+          durationMs: timing.responseEnd >= 0 ? timing.responseEnd : Date.now() - timing.startTime,
+          failed,
+        });
+      };
+      const watchContext = (context: BrowserContext) => {
+        context.on('requestfinished', (req) => record(req, false));
+        context.on('requestfailed', (req) => record(req, true));
+        context.on('page', (page: Page) => page.on('load', () => {
+          // Navigation timing is read in the page, so a navigation that is torn down cannot stall the test.
+          page.evaluate(`(() => { const [nav] = performance.getEntriesByType('navigation'); return nav ? { path: location.pathname, domContentLoadedMs: Math.round(nav.domContentLoadedEventEnd), loadMs: Math.round(nav.loadEventEnd) } : null; })()`)
+            .then((entry) => { if (entry && navigations.length < 200) navigations.push(entry as Json); }, () => {});
+        }));
+      };
+
+      const realNewContext = browser.newContext.bind(browser);
+      browser.newContext = (async (...args: Parameters<typeof realNewContext>) => {
+        const context = await realNewContext(...args);
+        watchContext(context);
+        return context;
+      }) as typeof browser.newContext;
+
+      await use();
+
+      browser.newContext = realNewContext;
+      if (testInfo.status !== testInfo.expectedStatus) return;
+      const durationMs = Date.now() - t0;
+      const limit = limitMs(testInfo.timeout, testInfo.annotations);
+      if (!isSlowJourney(durationMs, limit)) return;
+      await mkdir(testInfo.outputDir, { recursive: true });
+      const file = testInfo.outputPath(SLOW_JOURNEY_FILE);
+      await writeFile(file, `${JSON.stringify({ test: testInfo.title, durationMs, limitMs: limit, network: networkSummary(samples), navigations }, null, 2)}\n`);
+      await testInfo.attach(SLOW_JOURNEY_FILE, { path: file, contentType: 'application/json' });
     },
     { auto: true },
   ],

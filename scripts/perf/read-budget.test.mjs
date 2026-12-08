@@ -279,3 +279,13 @@ test('work-in-hand AccessDenied region is recognised without a generic alert tit
   t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
   assert.equal(screenReady('denied'), true);
 });
+
+test('the harness takes the API and database URL from the stack, not a fixed port (#3345)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const here = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const script = here('./check-read-budget.sh');
+  assert.match(script, /supabase status -o env/);
+  assert.match(script, /psql "\$PERF_DB_URL"/);
+  assert.doesNotMatch(script, /5432[12]/);
+  assert.match(here('../../pmo-portal/e2e/PERF-BUDGET-001-read-budget.spec.ts'), /process\.env\.PERF_API_URL \?\?/);
+});

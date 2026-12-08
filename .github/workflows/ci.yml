@@ -364,6 +364,7 @@ jobs:
         run: |
           node --test pmo-portal/e2e/support/AC-S21-005-*.test.mjs
           node --test pmo-portal/e2e/support/AC-1869-*.test.mjs
+          node --test pmo-portal/e2e/support/slowJourney.test.mjs
           node scripts/check-e2e-skips.mjs --self-test
           node scripts/check-browser-shard-inventory.mjs --self-test
           node scripts/check-e2e-time-budget.mjs --self-test
@@ -1133,6 +1134,16 @@ jobs:
             /tmp/browser-shard-${{ matrix.shard }}.json
           retention-days: 1
           if-no-files-found: error
+      # #2958: a Chromium pass that used 60% or more of its limit keeps its request and navigation summary
+      # (e2e/support/slowJourney.mjs). Passing tests keep no trace, so the timing audit reads this file instead.
+      - name: Upload Chromium slow-journey summaries
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-chromium-slow-journeys-${{ matrix.shard }}
+          path: /tmp/pmo-portal-test-results/**/slow-journey-summary.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Upload Chromium shard Playwright diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -23,6 +23,7 @@ const TAIL = `
 
 ## Hand back
 - Your last commit message for each ticket carries one line: \`Proof: <a command that exits 0 only when this work holds>\`. A proof that needs a browser runs on the test box: \`scripts/test-box.sh box/<topic> e2e <spec>\`, never on this machine. Run it yourself first. \`scripts/accept-work.sh\` runs it again before your branch joins the batch, and refuses a branch without one.
+- A change to a screen also passes the app-wide checks before you report: \`npx vitest run src/components/ui/__tests__\` and every journey \`node scripts/affected-e2e.mjs --base origin/dev\` lists (7 Dec: four failures showed only on the merged batch).
 - Report one table: ticket, cause, what changed, the Proof command, and any action you propose on the tracker.
 `;
 

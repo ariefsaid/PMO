@@ -20,6 +20,11 @@ export interface AgentRuntimeContextValue {
   pendingPrefill?: string | null;
   /** Drops the held draft (panel calls it on send; closePanel/openPanel() also reset it). */
   clearPrefill?: () => void;
+  /** Opens the panel and asks it to resume this run's transcript (the panel owns the thread state). */
+  openRun?: (runId: string) => void;
+  /** Run id waiting for the panel to resume it; the panel clears it once taken. */
+  pendingRunId?: string | null;
+  clearPendingRun?: () => void;
   /** git SHA of the deployed agent-chat fn (from its x-deploy-version header); null until the first turn. */
   edgeVersion?: string | null;
 }
@@ -32,6 +37,9 @@ export const AgentRuntimeContext = React.createContext<AgentRuntimeContextValue>
   togglePanel: () => {},
   pendingPrefill: null,
   clearPrefill: () => {},
+  openRun: () => {},
+  pendingRunId: null,
+  clearPendingRun: () => {},
   edgeVersion: null,
 });
 
