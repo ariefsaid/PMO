@@ -4,7 +4,8 @@ The user guide as a website, built with [Starlight](https://starlight.astro.buil
 
 **Write pages in `docs/user-guide/`, not here.** `npm run sync` (run automatically before `dev`
 and `build`) copies them into `src/content/docs/` (gitignored): each page's first `# Heading`
-becomes its title, and relative `.md` links become site links. The sidebar groups are in
+becomes its title, and relative `.md` links become site links. The page's `## Bahasa Indonesia`
+part becomes a separate page under `/id/`, so the header's language menu switches between the two. The sidebar groups are in
 `astro.config.mjs`; a new page in an existing folder shows up on its own, while a new folder needs
 a line there.
 
