@@ -3,7 +3,7 @@ import { fetchAllPages, type PageResult } from '@/src/lib/pagedRead';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl } from '@/src/lib/attachments';
 
 /**
  * Document expiry DAL (#2527, migrations 0970-0974). One read: the expiry list RPC, which is SECURITY INVOKER — RLS decides
@@ -129,10 +129,7 @@ export async function removeExpiryAttachment(path: string | null): Promise<void>
 }
 
 export async function getExpiryAttachmentUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error) throw toStorageAppError(error);
-  if (!data?.signedUrl) throw new AppError('Could not generate download link');
-  return data.signedUrl;
+  return signAttachmentUrl(BUCKET, path);
 }
 
 export interface CreateExpiryDocumentInput extends ExpiryDocumentFields {

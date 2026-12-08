@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
+import { ATTACHMENT_URL_SECONDS, signAttachmentUrl } from '@/src/lib/attachments';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { ToolReportKind, ToolResolution } from '@/src/lib/crewToolQuantity';
@@ -153,9 +154,7 @@ export async function listReportPhotos(reportId: string): Promise<ToolPhotoRow[]
 
 /** A short-lived link to a private photo (the bucket is not public). */
 export async function toolPhotoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(CREW_TOOL_FILES_BUCKET).createSignedUrl(path, 300);
-  if (error) throw toStorageAppError(error);
-  return data.signedUrl;
+  return signAttachmentUrl(CREW_TOOL_FILES_BUCKET, path, { expiresIn: ATTACHMENT_URL_SECONDS.short });
 }
 
 export async function getToolSettings(): Promise<ToolSettings | null> {

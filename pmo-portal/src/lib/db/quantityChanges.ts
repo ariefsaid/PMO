@@ -4,7 +4,7 @@ import { nullableArg } from './nullableArg';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import type { ProgressSource, QuantityVersion, RequestStatus, TriggerKind } from '@/src/lib/quantityChangeRules';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
 
@@ -284,14 +284,13 @@ export function buildQcrFilePath(orgId: string, requestId: string, fileId: strin
 export async function uploadFile(request: Pick<QcrRequest, 'id' | 'org_id'>, kind: QcrFileKind, file: File, title?: string | null): Promise<void> {
   const fileId = crypto.randomUUID();
   const path = buildQcrFilePath(request.org_id, request.id, fileId, file.name || 'file.pdf');
-  const bucket = supabase.storage.from(QCR_FILES_BUCKET);
-  const { error: upErr } = await bucket.upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (upErr) throw new AppError(upErr.message);
-  const { error } = await supabase.from('quantity_change_request_files').insert({ id: fileId, request_id: request.id, kind, title: title ?? file.name ?? null, file_path: path });
-  if (error) {
-    await bucket.remove([path]);
-    fail(error);
-  }
+  await uploadThenRecord({
+    bucket: QCR_FILES_BUCKET, path, file,
+    record: async () => {
+      const { error } = await supabase.from('quantity_change_request_files').insert({ id: fileId, request_id: request.id, kind, title: title ?? file.name ?? null, file_path: path });
+      if (error) fail(error);
+    },
+  });
 }
 
 export async function archiveFile(fileId: string): Promise<void> {
@@ -300,7 +299,5 @@ export async function archiveFile(fileId: string): Promise<void> {
 }
 
 export async function fileUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(QCR_FILES_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the file');
-  return data.signedUrl;
+  return signAttachmentUrl(QCR_FILES_BUCKET, path);
 }
