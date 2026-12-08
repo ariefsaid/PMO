@@ -192,9 +192,15 @@ export default defineConfig({
     '/approvals': ['src/lib/repositories/expenseClaims.ts'],
   }), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, '.'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, '.') },
+      // Unit tests only: Node loads the date-fns ESM barrel as ~250 files, about 1.2 s per test file
+      // (measured 2026-12-07; 21 of 50 sampled files paid it). The CommonJS barrel loads in ~0.1 s
+      // and exports the same functions. The build is not affected: rollup tree-shakes the barrel.
+      ...(process.env.VITEST
+        ? [{ find: /^date-fns$/, replacement: path.resolve(__dirname, 'node_modules/date-fns/index.cjs') }]
+        : []),
+    ],
   },
   build: {
     // AC-PHO-011: 'hidden' writes maps without the sourceMappingURL comment; postbuild uploads then deletes them.

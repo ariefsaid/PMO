@@ -1,3 +1,4 @@
+import 'jest-axe/extend-expect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import React from 'react';

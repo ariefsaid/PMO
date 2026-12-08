@@ -1,5 +1,7 @@
-import '@testing-library/jest-dom/vitest';
-import 'jest-axe/extend-expect';
+// jest-dom matchers are DOM-only, so the node project skips them (64 ms per file, measured 2026-12-07).
+// jest-axe is NOT loaded here (86 ms per file): a suite that calls toHaveNoViolations imports
+// 'jest-axe/extend-expect' itself.
+if (typeof window !== 'undefined') await import('@testing-library/jest-dom/vitest');
 import { createElement } from 'react';
 import { afterAll, beforeEach, vi } from 'vitest';
 import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
