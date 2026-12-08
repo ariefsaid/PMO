@@ -27,7 +27,9 @@ and action still there.
    block is look-only: copy its look with the free parts. Write the **promise list**: every control
    and region visible in the picture, top to bottom (title band, counts, search, filters, column
    chooser, badges, row actions, rows per page, pager), each marked `build`, `have` or `skip` with
-   the reason for a skip. Show the owner this list before building; a missing filter costs one line
+   the reason for a skip. Then list what the screen has today that the picture lacks, each marked
+   `kept`, `moved` (name the one control that still reaches it) or `proposed drop`. A proposed drop
+   stays on the screen until the owner names it. Show the owner this list before building; a missing filter costs one line
    here and a rebuild later. Save the picture and the list in the main checkout as
    `docs/private/look-proof/<screen>/reference.png` and `promise.md`, and capture `before.png` now.
    Copy the shape of a finished screen: Users (`pages/admin-users/UserDirectory.tsx`) or project
@@ -44,7 +46,7 @@ and action still there.
    `npm run check:ui-library` passes.
 5. **Side by side.** Capture the screen with `node scripts/screen-shot.mjs <local url> <out.png>`
    (signed in as a seed user; `--as <email>` for another role) and put it next to the reference.
-   Walk the promise list against the capture: every `build` line is on screen. Write each visible difference (row height, spacing, weight, colour, missing control) and
+   Walk the promise list against the capture: every `build` line is on screen, and every `moved` line is reached through its named control. Write each visible difference (row height, spacing, weight, colour, missing control) and
    close it. *Done when* the list is empty or each remaining line has a reason.
 6. **Phone and states.** Compose 390 separately around the phone job: task and evidence first,
    summary figures below. Render 1440 and 390, both themes, both languages, the top role and a

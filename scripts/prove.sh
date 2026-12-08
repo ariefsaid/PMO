@@ -31,6 +31,11 @@ unit_where() {
   if [ "$green" = 1 ] || [ "${PROVE_UNIT:-}" = box ]; then echo skip; else echo local; fi
 }
 
+# The unit step and CI's changed-lines coverage gate, as one command for the Mac or the test box. $1 is the base.
+# CI round 1 on the 9 Dec batch was red at 52.7% on this gate, which no local step ran.
+# ponytail: with no coverage file (no test reached the diff) the gate is skipped; CI still runs it.
+unit_and_gate='cd "$(git rev-parse --show-toplevel)" && rm -rf pmo-portal/coverage && cd pmo-portal && npx vitest run --changed "$1" --passWithNoTests --coverage && cd .. && { [ ! -f pmo-portal/coverage/coverage-final.json ] || node scripts/changed-lines-coverage.mjs --base "$1" --coverage pmo-portal/coverage/coverage-final.json --min 80; }'
+
 # box_needs <changed file list on stdin> → the test-box steps the diff needs, one per line: db, e2e
 box_needs() {
   local files; files="$(cat)"
@@ -44,6 +49,7 @@ local_steps() {
   local files; files="$(cat)"
   echo guards; echo typecheck; echo lint; echo lint-scripts; echo unit-related; echo build
   printf '%s\n' "$files" | grep -qE '^(scripts/|\.githooks/|\.claude/hooks/)' && { echo lock-tests; echo script-tests; }
+  printf '%s\n' "$files" | grep -qE '^supabase/migrations/' && echo catalog-facts
   printf '%s\n' "$files" | grep -qE '^supabase/tests/.*\.test\.sql$' && echo pgtap-touched
   return 0
 }
@@ -57,6 +63,7 @@ if [ "${1:-}" = "--self-test" ]; then
   eq "$(printf 'supabase/tests/1_x.test.sql\n' | box_needs | tr '\n' ' ')" "" "a pgTAP file alone runs locally"
   eq "$(printf 'docs/a.md\n' | local_steps | tr '\n' ' ')" "guards typecheck lint lint-scripts unit-related build " "base steps"
   eq "$(printf 'scripts/x.sh\nsupabase/tests/1_x.test.sql\n' | local_steps | tr '\n' ' ')" "guards typecheck lint lint-scripts unit-related build lock-tests script-tests pgtap-touched " "script and pgTAP steps"
+  eq "$(printf 'supabase/migrations/1_x.sql\n' | local_steps | tr '\n' ' ')" "guards typecheck lint lint-scripts unit-related build catalog-facts " "a migration checks the assistant catalog facts"
   eq "$(PROVE_UNIT= unit_where plain 0)" local "plain run keeps unit on the Mac"
   eq "$(PROVE_UNIT= unit_where plain 1)" skip "plain run skips unit once the box is green"
   eq "$(PROVE_UNIT=box unit_where plain 0)" skip "PROVE_UNIT=box skips unit on the Mac"
@@ -103,7 +110,7 @@ if [ "${1:-}" = "--box" ]; then
   git push -q --force origin "HEAD:refs/heads/$branch" || { echo "prove: could not push $branch for the test box." >&2; exit 1; }
   if [ "$(unit_where box 0)" = box ]; then
     # The box has only this branch, so name the base by commit; the selection is `--changed` as on the Mac.
-    run "test box: unit tests the diff can reach" "$root/scripts/test-box.sh" "$branch" unit --changed "$(git merge-base "$base" HEAD)" --passWithNoTests
+    run "test box: unit tests the diff can reach, changed-lines coverage" "$root/scripts/test-box.sh" "$branch" run bash -c "$unit_and_gate" _ "$(git merge-base "$base" HEAD)"
     mkdir -p "$stamps"; touch "$stamps/$sha.unit"
   fi
   for need in $needs; do
@@ -132,7 +139,7 @@ for step in $steps; do
     lint)          run "lint" npm run --silent lint:ci ;;
     lint-scripts)  run "lint scripts" npm run --silent lint:scripts ;;
     unit-related)  if [ "$(unit_where plain "$([ -f "$stamps/$sha.unit" ] && echo 1 || echo 0)")" = local ]; then
-                     run "unit tests the diff can reach" "$root/scripts/with-test-lock.sh" npx vitest run --changed "$base" --passWithNoTests
+                     run "unit tests the diff can reach, changed-lines coverage" "$root/scripts/with-test-lock.sh" bash -c "$unit_and_gate" _ "$base"
                      mkdir -p "$stamps"; touch "$stamps/$sha.unit-local"
                    else echo "── prove: unit tests run on the test box (scripts/prove.sh --box)"; fi ;;
     build)         run "build" npm run --silent build
@@ -141,6 +148,9 @@ for step in $steps; do
     script-tests)  # CI makes this Python environment before the suite; one test needs its packages
                    run "script test Python packages" sh -c 'python3 -I -m venv --clear /tmp/owner-material-loader-venv && /tmp/owner-material-loader-venv/bin/pip install -q -r "$1"' _ "$root/scripts/requirements-owner-material.txt"
                    run "script test suite" node "$root/scripts/run-script-tests.mjs" ;;
+    catalog-facts) # CI compares the assistant's generated list of database functions with a freshly migrated
+                   # database. CI round 2 on the 9 Dec batch was red here after one new function.
+                   run "assistant catalog database facts" "$root/scripts/with-db-lock.sh" bash -c 'cd "$1" && supabase db reset >/dev/null 2>&1 && node scripts/gen-assistant-catalog.mjs --check-db' _ "$root" ;;
     pgtap-touched) files="$(printf '%s\n' "$changed" | grep -E '^supabase/tests/.*\.test\.sql$' | sed "s#^#$root/#" | tr '\n' ' ')"
                    run "touched pgTAP files" "$root/scripts/with-db-lock.sh" supabase test db $files ;;
   esac
