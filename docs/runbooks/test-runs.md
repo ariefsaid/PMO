@@ -46,6 +46,8 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
   script stops the run.
 - **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
   (it pipes `scripts/test-box-remote.sh` to the box).
+- **`scripts/prove.sh --box` runs the unit tests the diff reaches on the box** (`vitest --changed`), so a sleeping Mac cannot stop them. `PROVE_UNIT=local` keeps that step on the Mac.
+- **The unit step also runs CI's changed-lines coverage gate** (80% of the changed lines), on the Mac or on the box. A diff with a migration also gets the assistant catalog check (`gen-assistant-catalog.mjs --check-db`) on a freshly reset local database.
 - **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.
 - **Gate on the printed result**, not the exit code of a pipe.
 - **Ssh access** is the alias `contabo-test` (override with `PMO_TEST_BOX`). No access from your harness?
