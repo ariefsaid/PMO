@@ -4,6 +4,7 @@
 -- same order, same bound, SECURITY INVOKER, writes nothing. The orders arm is unchanged.
 -- Proven by supabase/tests/1376_billing_plan_candidates.test.sql (rows unchanged, plus the eligible-first shape). REVERSE: rollback/2964_billing_plan_candidates_eligible_first_down.sql
 -- drops: billing_plan_candidates(uuid,uuid) | "from public.projects pr" | the lines arm reads the same projects through the eligible set, chosen before billing is computed (#3451)
+-- drops: billing_plan_candidates(uuid,uuid) | "and (p_work_order is null or wo.id = p_work_order)" | kept: the same condition now opens the lines arm as "where (p_work_order is null or wo.id = p_work_order)" (#3451)
 begin;
 create or replace function public.billing_plan_candidates(p_project uuid default null, p_work_order uuid default null)
   returns table (
