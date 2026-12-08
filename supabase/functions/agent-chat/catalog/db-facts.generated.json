@@ -47455,6 +47455,27 @@
     },
     {
       "schema": "public",
+      "name": "get_imprest_positions",
+      "arguments": "p_float_ids uuid[]",
+      "argumentNames": [
+        "p_float_ids",
+        "float_id",
+        "float_amount",
+        "cash_book",
+        "advances_out",
+        "receipts_waiting",
+        "replenishment_in_flight",
+        "gap",
+        "last_count_at",
+        "last_count_variance",
+        "month",
+        "plan_lines",
+        "funded_total"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_imprest_requester_route",
       "arguments": "p_kind text, p_record_id text",
       "argumentNames": [
