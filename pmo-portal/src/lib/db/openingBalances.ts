@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { wireValidator } from '@/src/lib/wireDoc';
 
 /**
@@ -42,7 +42,7 @@ const { num, text: str } = v;
 
 async function listPastWorkOrders(): Promise<PastWorkOrder[]> {
   const { data, error } = await supabase.rpc('work_order_history_report');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r): PastWorkOrder => ({
     kind: 'past_work_order', id: r.id, workOrderId: r.work_order_id, label: str(r.label, 'label'), subLabel: r.project_name ?? null,
     closedOn: str(r.closed_on, 'finish date'), currency: str(r.currency, 'currency'), sales: num(r.sales_amount, 'sales'), cost: num(r.cost_amount, 'cost'),
@@ -52,7 +52,7 @@ async function listPastWorkOrders(): Promise<PastWorkOrder[]> {
 
 export async function listOpeningBalances(): Promise<OpeningBalance[]> {
   const [{ data, error }, past] = await Promise.all([supabase.rpc('opening_balances_overview'), listPastWorkOrders()]);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return [...(data ?? []).map((r): OpeningBalance => {
     const base: OpeningBase = {
       id: r.id, asOf: r.as_of, loadedAt: r.loaded_at, loadedBy: r.loaded_by_name ?? null, label: str(r.label, 'label'), subLabel: r.sub_label ?? null,

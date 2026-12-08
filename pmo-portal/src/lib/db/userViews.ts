@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
@@ -34,7 +34,7 @@ interface PostgrestErrorLike {
  * the toast via `classifyMutationError` (ADR-0017 seam contract).
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**

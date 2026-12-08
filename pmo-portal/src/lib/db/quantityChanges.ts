@@ -1,7 +1,7 @@
 import { getVisibleOrganizationId } from './organizations';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
@@ -88,7 +88,7 @@ export const QCR_PAGE_SIZE = 50;
 export const QCR_FILES_BUCKET = 'quantity-change-files';
 const HEADER = 'id, org_id, project_id, work_order_id, status, withdrawn_from, note, author_id, editor_ids, first_submitted_at, submitted_by, submitted_at, approved_by, approved_at, returned_by, returned_at, return_reason, withdrawn_by, withdrawn_at, withdraw_reason, sent_date, client_reference, decision_date, decided_by, decision_note, created_at';
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 /** A `numeric` quantity goes on the wire as the exact decimal TEXT the caller typed, which the generated argument type
  * cannot state: it says `number`. The cast is the number's text, never a float. */

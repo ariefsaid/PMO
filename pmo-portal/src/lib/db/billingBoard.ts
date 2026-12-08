@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { BoardRow } from '@/src/lib/billingBoard';
 
 /**
@@ -16,7 +16,7 @@ export interface BillingBoardResult {
 
 export async function getBillingBoard(projectId: string | null): Promise<BillingBoardResult> {
   const { data, error } = await supabase.rpc('billing_board', projectId ? { p_project: projectId } : {});
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const all = data ?? [];
   return {
     truncated: all.length > BOARD_LIMIT,

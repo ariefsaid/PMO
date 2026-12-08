@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { arePricesHidden, isHidePricesActive, waitForPriceVisibility } from '@/src/lib/priceReadPath';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { formatDecimal, mulRound } from '@/src/lib/exactDecimal';
 import type { UserRole } from './adminUsers';
 
@@ -54,7 +54,7 @@ export interface PlanLineInput {
   dateTo: string;
 }
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 /** The first day of the month holding `d` as `YYYY-MM-01`. */
 export const monthStart = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -217,7 +217,7 @@ export interface PlanPurchaseSubmitContext { maySubmit: boolean; isSubmitter: bo
 /** The signed-in actor's rights on one purchase; the database alone establishes plan provenance. */
 export async function getPlanPurchaseSubmitContext(id: string): Promise<PlanPurchaseSubmitContext> {
   const { data, error } = await supabase.rpc('equipment_plan_purchase_submit_context', { p_purchase: id });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const value = data as { may_submit?: boolean; is_submitter?: boolean } | null;
   return { maySubmit: value?.may_submit === true, isSubmitter: value?.is_submitter === true };
 }

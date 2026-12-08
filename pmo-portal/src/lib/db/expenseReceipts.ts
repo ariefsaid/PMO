@@ -1,6 +1,6 @@
 import { toStorageAppError } from '@/src/lib/storageError';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
@@ -19,7 +19,7 @@ export const RECEIPT_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'] as 
 export const RECEIPT_INPUT_ACCEPT = RECEIPT_EXTENSIONS.join(',');
 
 function throwWrite(error: { message: string; code?: string }): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 function throwStorage(error: { message: string; status?: number | string; statusCode?: string; code?: string }): never {
   throw toStorageAppError(error);

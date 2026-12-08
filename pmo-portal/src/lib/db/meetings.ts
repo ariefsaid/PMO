@@ -1,6 +1,6 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { assertNoBinary, type NoteBlock } from '@/src/lib/meetingNotes';
 import type { Json, Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 
@@ -100,7 +100,7 @@ interface PostgrestErrorLike {
 }
 
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** The one joined select for meetings (single FK to projects, qualified anyway per house rule —

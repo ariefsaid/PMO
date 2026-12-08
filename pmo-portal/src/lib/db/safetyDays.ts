@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
@@ -44,7 +44,7 @@ export interface RosterWorker { worker_id: string; display_name: string }
 export const SAFETY_PHOTOS_BUCKET = 'safety-photos';
 const DAY_COLS = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, correction_reason, author_id, submitted_at';
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 // ── the switch and the lists ───────────────────────────────────────────────────────────────────────────
 export async function isEnabled(): Promise<boolean> {

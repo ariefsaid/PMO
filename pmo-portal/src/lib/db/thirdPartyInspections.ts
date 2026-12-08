@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { type AttachmentRefusal, attachmentRefusal, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -100,13 +100,13 @@ export async function listWorkOrderInspections(workOrderId: string): Promise<Ins
     .eq('work_order_id', workOrderId)
     .order('created_at', { ascending: true })
     .limit(LIST_LIMIT);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }
 
 export async function getInspectionCosts(workOrderId: string): Promise<InspectionCostRow[]> {
   const { data, error } = await supabase.rpc('tpi_costs', { p_work_order_id: workOrderId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []) as InspectionCostRow[];
 }
 
@@ -114,7 +114,7 @@ export async function getInspectionPrerequisites(workOrderId: string, gate: Insp
   const { data, error } = await supabase.rpc('work_order_inspection_prerequisites', {
     p_work_order_id: workOrderId, p_section_id: nullableArg(null as string | null), p_gate: gate,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   // `work_order_inspection_prerequisites` is declared `returns jsonb`, so the generated type is `Json` and the
   // shape below is stated here, not by the compiler (see scripts/check-typed-dals.mjs).
   return data as unknown as InspectionPrerequisites;
@@ -122,7 +122,7 @@ export async function getInspectionPrerequisites(workOrderId: string, gate: Insp
 
 async function call<T>(p: PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>): Promise<T | null> {
   const { data, error } = await p;
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data;
 }
 
@@ -186,7 +186,7 @@ export async function addInspectionFile(inspection: Pick<InspectionRow, 'id' | '
         .insert({ id: fileId, inspection_id: inspection.id, file_path: path, title: file.name })
         .select()
         .single();
-      if (error) throw new AppError(error.message, error.code);
+      if (error) throw toAppError(error);
       return data as InspectionFileRow;
     },
   });

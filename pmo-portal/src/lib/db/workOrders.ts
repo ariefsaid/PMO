@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, mapBounded } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
@@ -49,7 +49,7 @@ interface PostgrestErrorLike {
  * amount outside its CHECK), `P0002` (row vanished under the caller).
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**

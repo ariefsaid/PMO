@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -81,7 +81,7 @@ const toLineRow = (r: Tables<'crew_tool_line_summary'>): ToolLineRow => ({
 });
 
 function fail(error: { message: string; code?: string; details?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Live lines of one crew with held, damaged, lost and usable quantities (one indexed read, FR-CTR-004). */

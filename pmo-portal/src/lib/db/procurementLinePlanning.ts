@@ -5,7 +5,7 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables } from '@/src/lib/supabase/database.types';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 export type PurchaseLineCategory = Tables<'purchase_line_categories'>;
 
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function fail(error: { message: string; code?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function getPurchaseLinePlanning(): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { likeAny } from '@/src/lib/postgrestLike';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 
 /**
  * People register DAL (#2542 follow-up, migration 1008). The workforce register behind expiring documents: anyone who
@@ -38,7 +38,7 @@ export const PEOPLE_COLUMNS = COLUMNS;
 export const PEOPLE_PAGE_SIZE = 50;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const table = (): any => supabase.from('people' as never);
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 /** Quote a PostgREST filter VALUE (a code may hold a comma, period, parenthesis or a quote). */
 function quote(value: string): string { return `"${value.replace(/[\\"]/g, '\\$&')}"`; }
 

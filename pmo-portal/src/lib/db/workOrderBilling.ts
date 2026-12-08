@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { wireValidator } from '@/src/lib/wireDoc';
 import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
 import { fromCents, toCents } from '@/src/lib/reports/managementPack';
@@ -85,7 +85,7 @@ export async function listWorkOrderBilling(projectId: string): Promise<WorkOrder
     .select(COLS)
     .eq('project_id', projectId)
     .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];
   if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) {
     throw new AppError(`This project has more than ${WORK_ORDER_BILLING_ROW_LIMIT} work orders; billing cannot be shown in one view.`, 'too-many-work-orders');
@@ -173,7 +173,7 @@ async function attachBillingProblems(rows: WorkOrderBillingRow[]): Promise<void>
 /** What is still to invoice across the org (rpc `get_unbilled_work_orders`, aggregated server-side). */
 export async function getUnbilledWorkOrders(limit: number): Promise<UnbilledWorkOrders> {
   const { data, error } = await supabase.rpc('get_unbilled_work_orders', { p_limit: limit });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const doc = parseUnbilledWorkOrders(data);
   const [incomplete, poById] = await Promise.all([
     doc.incompleteCount > 0 ? listIncompleteWorkOrders(limit) : Promise.resolve([]),
@@ -281,7 +281,7 @@ export async function listWorkOrderAcceptanceAge(projectId: string): Promise<Wor
     .select('work_order_id, anchor_date, days')
     .eq('project_id', projectId)
     .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];
   if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) {
     throw new AppError(`This project has more than ${WORK_ORDER_BILLING_ROW_LIMIT} work orders; billing cannot be shown in one view.`, 'too-many-work-orders');
@@ -312,7 +312,7 @@ export interface WorkOrderBilledMonths {
  */
 export async function getWorkOrderBilledMonths(workOrderId: string): Promise<WorkOrderBilledMonths> {
   const { data, error } = await supabase.rpc('get_work_order_billed_months', { p_work_order: workOrderId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const d = v.rec(data, 'response');
   const months = v.arr(d.months, 'months').map((m, idx): WorkOrderBilledMonth => {
     const r = v.rec(m, `months[${idx}]`);

@@ -12,7 +12,7 @@
  * No page, hook, or repository import is allowed here.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { ENTITY_WHITELIST } from './types';
 import type { CompiledQuery, ResolvedFilter } from './types';
 
@@ -143,7 +143,7 @@ export async function executeCompiledQuery(compiled: CompiledQuery): Promise<unk
 
   const { data, error } = await chain;
   if (error) {
-    throw new AppError(error.message, error.code);
+    throw toAppError(error);
   }
 
   const rows: Row[] = (data as Row[]) ?? [];

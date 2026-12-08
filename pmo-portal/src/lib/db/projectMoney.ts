@@ -1,4 +1,4 @@
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
 import type { ExactMoney } from '@/src/lib/projectFinances';
@@ -7,7 +7,7 @@ export interface ProjectListHealth { currency: string | null; budgetCurrency: st
 
 export async function getProjectListHealth(): Promise<Record<string, ProjectListHealth>> {
   const { data, error } = await supabase.rpc('project_list_health');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const rows = (data ?? {}) as Record<string, { currency: string | null; budget_currency: string | null; at_risk: boolean; over_budget: boolean; has_budget: boolean; has_budget_used: boolean; has_actual: boolean; has_delivery: boolean; restricted: boolean }>;
   return Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { currency: row.currency, budgetCurrency: row.budget_currency, atRisk: row.at_risk, overBudget: row.over_budget, hasBudget: row.has_budget, hasBudgetUsed: row.has_budget_used, hasActual: row.has_actual, hasDelivery: row.has_delivery, restricted: row.restricted }]));
 }
@@ -68,7 +68,7 @@ export async function getProjectsMoneyCollection(ids: string[], signal?: AbortSi
   throwIfAborted(signal);
   const call = supabase.rpc('get_projects_money_collection', { p_project_ids: ids });
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 
   const result: Record<string, ProjectMoneyRead> = {};
   for (const row of (data ?? []) as Array<{
@@ -119,7 +119,7 @@ export async function getProjectBudgetPositions(ids: string[], signal?: AbortSig
   throwIfAborted(signal);
   const call = supabase.rpc('project_budget_positions', { p_project_ids: ids });
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 
   const result: Record<string, CanonicalBudgetReading> = {};
   for (const row of data ?? []) {
@@ -147,6 +147,6 @@ export async function getProjectBudgetPositions(ids: string[], signal?: AbortSig
 /** The caller's own projects for money (actor_money_projects, 2751): managed, deputy of, or standing in for the manager. */
 export async function getMoneyProjectIds(): Promise<string[]> {
   const { data, error } = await supabase.rpc('actor_money_projects');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }

@@ -1,5 +1,5 @@
 import { toStorageAppError } from '@/src/lib/storageError';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import type { ExpenseClaimInput, ExpenseLineInput } from './expenseClaims';
@@ -35,7 +35,7 @@ export async function createExpenseCapture(input: ExpenseCaptureCommand): Promis
     },
     p_first_line: firstLine ? { ...firstLine } : null,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (data !== claimId) throw new AppError('Expense capture returned an unexpected claim identity.', 'P0002');
   return claimId;
 }
@@ -69,7 +69,7 @@ export async function confirmExpenseCaptureReceiptUpload(
     .insert({ id: fileId, claim_id: claimId, file_path: path, title: title?.trim() || null })
     .select()
     .single();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as ExpenseReceiptRow;
 }
 
@@ -78,7 +78,7 @@ export async function getExpenseCaptureReceipt(fileId: string): Promise<ExpenseC
     .select('id, claim_id, file_path')
     .eq('id', fileId)
     .maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as ExpenseCaptureReceiptMetadata | null;
 }
 

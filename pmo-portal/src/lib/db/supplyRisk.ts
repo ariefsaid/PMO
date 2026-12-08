@@ -4,7 +4,7 @@
  * `set_vendor_supply_status` (Admin/Finance, audited); `companies_supply_risk_guard` refuses a direct write.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { SupplyRiskCurrency, SupplyRiskStatus, SupplyRiskSuggestion } from '@/src/lib/supplyRisk';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -47,7 +47,7 @@ interface SuggestionJson {
 /** The database's suggestion (authoritative), or null when the company is not a readable Vendor of the caller's org. */
 export async function getSupplyRiskSuggestion(companyId: string): Promise<SupplyRiskSuggestion | null> {
   const { data, error } = await supabase.rpc('vendor_supply_risk_suggestion', { p_company_id: companyId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (data == null) return null;
   // `vendor_supply_risk_suggestion` is declared `returns jsonb`, so the generated type is `Json` and this shape is
   // stated here, not by the compiler (see scripts/check-typed-dals.mjs).
@@ -71,7 +71,7 @@ export async function getSupplyRiskSuggestion(companyId: string): Promise<Supply
 
 export async function listExposedWorkOrders(companyId: string): Promise<ExposedWorkOrderRow[]> {
   const { data, error } = await supabase.rpc('vendor_exposed_work_orders', { p_company_id: companyId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => ({
     kind: r.kind as ExposedWorkOrderRow['kind'],
     workOrderId: r.work_order_id,
@@ -93,7 +93,7 @@ export async function setSupplyRiskStatus(companyId: string, status: SupplyRiskS
     p_status: status,
     p_reason: reason ?? undefined,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /**
@@ -112,7 +112,7 @@ export async function listSupplyRiskWarnings(scope: { projectId?: string; workOr
   if (scope.projectId) q = q.eq('procurements.project_id', scope.projectId);
   // Bounded: one project's open orders from flagged suppliers (a handful in practice); never an unbounded org read.
   const { data, error } = await q.limit(500);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const seen = new Set<string>();
   const out: SupplyRiskWarning[] = [];
   type WarningReadRow = {
@@ -138,6 +138,6 @@ export async function listSupplyRiskWarnings(scope: { projectId?: string; workOr
 /** The display name of whoever last changed a supplier's status (profiles are org-readable). Null when unreadable. */
 export async function getSupplyRiskSetterName(profileId: string): Promise<string | null> {
   const { data, error } = await supabase.from('profiles').select('full_name').eq('id', profileId).maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.full_name ?? null;
 }

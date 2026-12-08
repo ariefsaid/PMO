@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { isRec as isObj, wireValidator } from '@/src/lib/wireDoc';
 
@@ -34,7 +34,7 @@ export interface PunctualityFilter { from: string; to: string; projectId?: strin
 
 export const SITE_CHECKPOINT_PHOTOS_BUCKET = 'site-checkpoint-photos';
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 const v = wireValidator('Unexpected site checkpoints response', 'site-checkpoints-malformed');
 const { fail: malformed, text: str, strOrNull, num, bool } = v;
 

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import type { CostDiscipline } from './workOrderCosts';
 import type { WorkOrderListEntry } from './workOrderLists';
@@ -52,7 +52,7 @@ function sortEntries(entries: WorkOrderListEntry[]): WorkOrderListEntry[] {
 }
 export async function readProjectOrdersTable(projectId: string, billing: boolean, cost: boolean): Promise<ProjectOrdersTableRead> {
   const { data, error } = await supabase.rpc('project_orders_table', { p_project_id: projectId, p_billing: billing, p_cost: cost });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const read = v.rec(data, 'table');
   const areas = sortEntries(v.arr(read.areas, 'areas').map((entry) => parseList(entry, 'area')));
   const groups = sortEntries(v.arr(read.groups, 'groups').map((entry) => parseList(entry, 'group')));

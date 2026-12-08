@@ -6,7 +6,7 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Entity } from '@/src/auth/policy';
 import type { Role } from '@/src/auth/AuthContext';
 import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
@@ -67,7 +67,7 @@ export const orgSwitch = (key: OrgSwitchKey): OrgSwitch => ORG_SWITCHES[key];
 
 async function readColumn(column: OrgColumn): Promise<boolean> {
   const { data, error } = await readOrgColumns([column]);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.[column] === true;
 }
 
@@ -76,7 +76,7 @@ async function writeColumn(column: OrgColumn, on: boolean): Promise<void> {
   const patch: TablesUpdate<'organizations'> = {};
   patch[column] = on;
   const { data, error } = await supabase.from('organizations').update(patch).eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   assertWriteLanded(data, 'You do not have permission to change this setting.');
 }
 

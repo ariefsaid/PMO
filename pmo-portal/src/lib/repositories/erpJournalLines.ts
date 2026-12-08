@@ -5,7 +5,7 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import type { Json } from '@/src/lib/supabase/database.types';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 export interface ErpJournalLine {
   erpDoctype: string;
@@ -83,7 +83,7 @@ export async function listProjectJournalLines(projectId: string): Promise<ErpJou
   const out: Raw[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase.rpc('project_erp_journal_lines', { p_project_id: projectId }).range(from, from + PAGE - 1);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const page = (data ?? []) as unknown as Raw[];
     out.push(...page);
     if (page.length < PAGE) break;
@@ -94,14 +94,14 @@ export async function listProjectJournalLines(projectId: string): Promise<ErpJou
 /** FR-JEC-013 — attach (or dry-run) lines; per-row outcomes come back, refusals included. */
 export async function attachErpJournalLines(rows: ErpJournalAttachRow[], dryRun = false): Promise<ErpJournalAttachResponse> {
   const { data, error } = await supabase.rpc('attach_erp_journal_lines', { p_rows: rows as unknown as Json, p_dry_run: dryRun });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as unknown as ErpJournalAttachResponse;
 }
 
 /** FR-JEC-014 — Admin/Finance; the RPC is the authority. */
 export async function detachErpJournalLine(linkId: string): Promise<void> {
   const { error } = await supabase.rpc('detach_erp_journal_line', { p_link_id: linkId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 import { wrap } from './repositoryErrors';

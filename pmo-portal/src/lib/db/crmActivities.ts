@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
@@ -24,7 +24,7 @@ interface PostgrestErrorLike {
 }
 
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**
@@ -118,7 +118,7 @@ async function readActivityPage(
     );
   }
   const { data, error } = (await query) as unknown as PageResult<CrmActivityRow>;
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const all = data ?? [];
   const rows = all.slice(0, ACTIVITY_PAGE_SIZE);
   const last = rows[rows.length - 1];

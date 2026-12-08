@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny } from '@/src/lib/postgrestLike';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
@@ -106,7 +106,7 @@ export type ExpenseClaimListRow = Pick<ExpenseClaimRow, 'id' | 'claim_number' | 
 
 interface PostgrestErrorLike { message: string; code?: string }
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 function normalizeDecision(row: ExpenseClaimWithRefs): ExpenseClaimWithRefs {

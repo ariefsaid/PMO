@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { rowsToOrgTerms, TERM_KEYS, TERM_LOCALES, type OrgTerms, type OrgTermRow, type TermKey, type TermLocale } from '@/src/lib/i18n/orgTerms';
 
 /**
@@ -11,7 +11,7 @@ export async function listOrgTerminology(): Promise<OrgTerms> {
     .from('org_terminology')
     .select('term_key, locale, singular, plural')
     .limit(TERM_KEYS.length * TERM_LOCALES.length); // bounded: one row per term per language, so the registry size x 2 (#2799)
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return rowsToOrgTerms((data ?? []) as OrgTermRow[]);
 }
 
@@ -39,11 +39,11 @@ export async function saveOrgTerm(input: TermOverrideInput): Promise<void> {
     { term_key: input.key, locale: input.locale, singular: input.singular.trim(), plural: input.plural.trim(), updated_at: new Date().toISOString() },
     { onConflict: 'org_id,term_key,locale' },
   );
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Back to the shipped wording. */
 export async function resetOrgTerm(key: TermKey, locale: TermLocale): Promise<void> {
   const { error } = await supabase.from('org_terminology').delete().eq('term_key', key).eq('locale', locale);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

@@ -1,7 +1,7 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { StepInput } from './billingSteps';
 import { readOrgColumns } from './orgSettingsBatch';
 
@@ -14,7 +14,7 @@ import { readOrgColumns } from './orgSettingsBatch';
 const STEP_LIMIT = 20;
 
 function fail(error: { message: string; code?: string }): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 export interface WorkOrderStepDocument {

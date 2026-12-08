@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { priceSource } from '@/src/lib/priceReadPath';
 
@@ -12,7 +12,7 @@ import { priceSource } from '@/src/lib/priceReadPath';
 type DbError = { message: string; code?: string; details?: string | null };
 
 function fail(error: DbError): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 export interface PaymentChannel { id: string; name: string; archived: boolean }

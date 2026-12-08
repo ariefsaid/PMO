@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 
 /**
  * #1988 — the Finance hub's three figures in ONE narrow invoker RPC (`get_finance_hub_figures`,
@@ -103,6 +103,6 @@ export function parseFinanceHubFigures(data: unknown): FinanceHubFigures {
 
 export async function getFinanceHubFigures(): Promise<FinanceHubFigures> {
   const { data, error } = await supabase.rpc('get_finance_hub_figures');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return parseFinanceHubFigures(data);
 }

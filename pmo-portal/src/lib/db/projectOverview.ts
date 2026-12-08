@@ -1,4 +1,4 @@
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { mapAggregateRow, type BudgetVersionWithItems } from './budgets';
 import { toRow, type ExternalDomainOwnershipRow } from './externalDomainOwnership';
@@ -45,7 +45,7 @@ export async function getProjectOverviewRead(projectId: string, flags: ProjectOv
     p_include_commitments: flags.commitments,
     p_include_budget: flags.budget,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const row = Array.isArray(data) && data.length === 1 ? (data[0] as Record<string, unknown>) : bad('response');
   if (row.project_id !== projectId) bad('project');
   const out: ProjectOverviewRead = {

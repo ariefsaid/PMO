@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -34,6 +34,6 @@ export async function listOwnExternalDomainOwnership(): Promise<ExternalDomainOw
     .from('external_domain_ownership')
     .select('id, org_id, external_tier, domain')
     .order('external_tier');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map(toRow);
 }

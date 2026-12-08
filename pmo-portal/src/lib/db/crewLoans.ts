@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { readOrgColumns } from './orgSettingsBatch';
 
@@ -29,7 +29,7 @@ export interface CrewLoanInput {
 }
 
 function fail(error: { message: string; code?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Every loan of the organisation, newest first (the Crews page card). */

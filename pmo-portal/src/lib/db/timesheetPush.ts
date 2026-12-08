@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, mapBounded } from '@/src/lib/pagedRead';
 
 const SHEET_CHUNK = 100;
@@ -23,7 +23,7 @@ export interface ApprovedTimesheetForPush {
 
 export async function approvedTimesheetForPush(timesheetId: string): Promise<ApprovedTimesheetForPush> {
   const { data, error } = await supabase.rpc('approved_timesheet_for_push', { p_timesheet_id: timesheetId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   // A set-returning RPC yields an array (never `.single()` — a 0-row read would 406, the shipped lesson).
   const row = Array.isArray(data) ? data[0] : undefined;
   if (!row || !row.approved_at) {
@@ -61,7 +61,7 @@ export async function getPushState(timesheetId: string): Promise<TimesheetPushSt
     .select('push_state, push_error, ts_number')
     .eq('timesheet_id', timesheetId)
     .maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? null;
 }
 
@@ -104,7 +104,7 @@ export async function listPushesNeedingAttention(): Promise<PushNeedingAttention
       .from('timesheets')
       .select('id, week_start_date, approved_by, owner:profiles!timesheets_user_id_fkey(full_name)')
       .in('id', ids);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     return data ?? [];
   });
 
@@ -153,7 +153,7 @@ export async function listProposedEmployeeLinks(): Promise<ProposedEmployeeLink[
     )
     .eq('link_state', 'proposed')
     .order('employee_name', { ascending: true });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((row) => {
     const profile = row.profile as { full_name?: string | null; email?: string | null } | null | undefined;
     return {
@@ -181,5 +181,5 @@ export async function confirmEmployeeLink(erpEmployeeId: string, profileId: stri
     p_erp_employee_id: erpEmployeeId,
     p_profile_id: profileId,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

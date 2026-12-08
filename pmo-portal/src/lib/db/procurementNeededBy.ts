@@ -4,7 +4,7 @@
  * an order (status Ordered) without the date when the rule is on; nothing here decides that.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { priceSource } from '@/src/lib/priceReadPath';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
 import { nullableArg } from './nullableArg';
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function fail(error: { message: string; code?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function getPoNeededByRequired(): Promise<boolean> {

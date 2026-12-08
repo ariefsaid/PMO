@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { parseExactCents } from '@/src/lib/exactDecimal';
 import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
 import type { WipInputRow, WipWindowMonth } from '@/src/lib/workInHand';
@@ -136,14 +136,14 @@ export function monthlyCapacityIssue(value: string | number | null): MonthlyCapa
 export async function getWorkInHand(asOf?: string, signal?: AbortSignal): Promise<WorkInHand> {
   const call = supabase.rpc('get_work_in_hand', asOf ? { p_as_of: asOf } : {});
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return parseWorkInHand(data);
 }
 
 /** Reads the organisation's monthly capacity setting (in org currency) under RLS; `org_id` is never sent. */
 export async function getWorkInHandMonthlyCapacity(): Promise<number | null> {
   const { data, error } = await readOrgColumns(['work_in_hand_monthly_capacity']);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const value = data?.work_in_hand_monthly_capacity;
   return value === null || value === undefined ? null : Number(value);
 }
@@ -158,7 +158,7 @@ export async function setWorkInHandMonthlyCapacity(value: number | null): Promis
   if (issue === 'positive') throw new AppError('Monthly capacity must be greater than zero.', '22023');
   if (issue === 'precision') throw new AppError('Give monthly capacity at most two decimals.', '22023');
   const { data, error } = await supabase.from('organizations').select('id').limit(2);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if ((data?.length ?? 0) > 1) {
     throw new AppError('More than one organization is readable; refusing to guess which one to change.', '22023');
   }
@@ -169,6 +169,6 @@ export async function setWorkInHandMonthlyCapacity(value: number | null): Promis
     .update({ work_in_hand_monthly_capacity: value })
     .eq('id', orgId)
     .select('id');
-  if (updateError) throw new AppError(updateError.message, updateError.code);
+  if (updateError) throw toAppError(updateError);
   assertWriteLanded(changed, 'Only an Admin can change monthly work capacity.');
 }

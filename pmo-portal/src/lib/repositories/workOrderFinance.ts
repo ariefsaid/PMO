@@ -22,7 +22,7 @@ import { parseBillingRows, WORK_ORDER_BILLING_ROW_LIMIT, listWorkOrderBilling, t
 import { parseProjectFinances, getProjectFinances } from '@/src/lib/db/revenue';
 import { rollupProject, type CostAmountLine, type PlanLine, type ProjectRollup, type PvaWorkOrder, type SplitPercent } from '@/src/lib/workOrderPlanVsActual';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { wrap } from './repositoryErrors';
 
 export type { PlanChange };
@@ -96,7 +96,7 @@ export function assemble(
 async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectPlanVsActual | Error>> {
   if (ids.length === 0) return {};
   const { data, error } = await supabase.rpc('get_projects_plan_actual_sources', { p_project_ids: [...ids] });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new AppError('Malformed project sources', 'malformed-response');
   const result: Record<string, ProjectPlanVsActual | Error> = {};
   for (const id of ids) {

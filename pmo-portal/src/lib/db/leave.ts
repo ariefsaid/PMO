@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
 
 /**
@@ -10,7 +10,7 @@ import { readOrgColumnsStrict } from './orgSettingsBatch';
  * This module only carries requests. org_id is never sent.
  */
 const fail = (error: { message: string; code?: string } | null): void => {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 };
 
 export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 /**
  * Email channel settings DAL (#2711; migrations 1220-1223). Reads are RLS-scoped (Admin: the org's event settings and
@@ -11,7 +11,7 @@ export type EmailLocale = 'en' | 'id';
 export interface EmailEventSetting { event: EmailEvent; enabled: boolean; extraRoles: string[] }
 export interface EmailSettings { events: EmailEventSetting[]; locale: EmailLocale }
 
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 /** Every event is listed; an event with no stored row is OFF with no extra recipients (the shipped default). */
 export async function getEmailSettings(): Promise<EmailSettings> {

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useLeaveMutations, useLeaveTypes } from '@/src/hooks/useLeave';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useLeaveErrorText } from '../crews/crewErrors';
 
@@ -18,7 +18,7 @@ function useRequestablePeople() {
     enabled: Boolean(orgId),
     queryFn: async (): Promise<Requestable[]> => {
       const { data, error } = await supabase.rpc('leave_requestable_people');
-      if (error) throw new AppError(error.message, error.code);
+      if (error) throw toAppError(error);
       return data ?? [];
     },
   });
