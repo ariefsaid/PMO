@@ -8,7 +8,7 @@ import {
 import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';
-import { useImprestFloatPages, useImprestPosition, useEstablishFloat } from '@/src/hooks/useImprest';
+import { useImprestFloatPages, useImprestPositions, useEstablishFloat } from '@/src/hooks/useImprest';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useUsers } from '@/src/hooks/useUsers';
 import { FLOAT_PAGE_SIZE, getPosition, listAllFloats, type ImprestFloatListRow, type ImprestPosition } from '@/src/lib/db/imprest';
@@ -23,10 +23,12 @@ import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
 type FloatListRow = ImprestFloatListRow & { position?: ImprestPosition | null };
 type Figure = 'cash_book' | 'advances_out' | 'receipts_waiting' | 'gap' | 'count';
 
-/** One figure of one float's position. A failed or pending read shows text, never a zero (money-path primer). */
-const PositionFigure: React.FC<{ floatId: string; currency: string; figure: Figure }> = ({ floatId, currency, figure }) => {
+/** One figure of one float's position, read from the page's single batched position request (#2106). A failed or
+ *  pending read shows text, never a zero (money-path primer). */
+const PositionFigure: React.FC<{ position: ImprestPosition | undefined; isPending: boolean; isError: boolean; currency: string; figure: Figure }> = ({
+  position: data, isPending, isError, currency, figure,
+}) => {
   const { t } = useTranslation();
-  const { data, isPending, isError } = useImprestPosition(floatId);
   if (isPending) return <span className="text-muted-foreground">…</span>;
   if (isError || !data) return <span className="text-muted-foreground" title={t('imprest:list.positionUnavailable', 'Unavailable')}>—</span>;
   if (figure === 'count') {
@@ -154,7 +156,15 @@ const ImprestFloatsPage: React.FC = () => {
   const listFailed = isError || !data;
   const [establishOpen, setEstablishOpen] = useState(false);
   const may = usePermission();
-  const rows = data?.rows ?? [];
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  // #2106: ONE position read for the page. Five money cells per row share the row's position, so a per-row query
+  // meant one ledger aggregate per float.
+  const floatIds = useMemo(() => rows.map((r) => r.id), [rows]);
+  const positions = useImprestPositions(floatIds);
+  const figure = useCallback((r: FloatListRow, which: Figure) => (
+    <PositionFigure position={positions.byId.get(r.id)} isPending={positions.isPending} isError={positions.isError}
+      currency={r.currency} figure={which} />
+  ), [positions.byId, positions.isPending, positions.isError]);
   const columns = useMemo<Column<FloatListRow>[]>(() => [
     { key: 'project', header: t('imprest:list.columns.project', 'Project'), kind: 'primary', rowHeader: true,
       cell: (r) => <span className="font-semibold text-primary-text">{r.project?.name ?? '—'}</span>,
@@ -162,21 +172,21 @@ const ImprestFloatsPage: React.FC = () => {
     { key: 'custodian', header: t('imprest:list.columns.custodian', 'Custodian'), cell: (r) => r.custodian?.full_name ?? '—',
       exportValue: (r) => r.custodian?.full_name ?? '', sortValue: (r) => r.custodian?.full_name },
     { key: 'count', header: t('imprest:position.lastCountColumn', 'Last count'), sortable: false,
-      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="count" />,
+      cell: (r) => figure(r, 'count'),
       exportValue: (r) => r.position?.last_count_variance == null ? '' : Number(r.position.last_count_variance) },
     { key: 'float', header: t('imprest:position.float', 'Limit'), align: 'num', kind: 'money',
       cell: (r) => <span className="tabular-nums">{formatCurrency(Number(r.float_amount), r.currency)}</span>, exportValue: (r) => Number(r.float_amount), sortValue: (r) => Number(r.float_amount) },
     { key: 'cash', header: t('imprest:position.cash', 'Cash in hand'), align: 'num', kind: 'money', sortable: false,
-      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="cash_book" />,
+      cell: (r) => figure(r, 'cash_book'),
       exportValue: (r) => r.position ? Number(r.position.cash_book) : '' },
     { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), align: 'num', kind: 'money', sortable: false,
-      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="advances_out" />,
+      cell: (r) => figure(r, 'advances_out'),
       exportValue: (r) => r.position ? Number(r.position.advances_out) : '' },
     { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), align: 'num', kind: 'money', sortable: false,
-      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="receipts_waiting" />,
+      cell: (r) => figure(r, 'receipts_waiting'),
       exportValue: (r) => r.position ? Number(r.position.receipts_waiting) : '' },
     { key: 'gap', header: t('imprest:position.gap', 'Still needed'), align: 'num', kind: 'money', sortable: false,
-      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="gap" />,
+      cell: (r) => figure(r, 'gap'),
       exportValue: (r) => {
         if (!r.position) return '';
         const state = booksState(r.position);
@@ -188,7 +198,7 @@ const ImprestFloatsPage: React.FC = () => {
       exportValue: (r) => r.position ? booksState(r.position).kind : '', sortable: false },
     { key: 'created_at', header: t('imprest:list.columns.created', 'Created'), exportOnly: true, cell: () => null,
       exportValue: (r) => r.created_at, sortValue: (r) => r.created_at, sortable: false },
-  ], [t]);
+  ], [t, figure]);
   const columnVisibility = useColumnVisibility(IMPREST_FLOATS_LIST_ID, columns);
   const [groupBy, setGroupBy] = useState<'none' | 'project' | 'custodian'>('project');
   const groupOptions = [

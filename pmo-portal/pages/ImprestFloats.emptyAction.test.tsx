@@ -22,7 +22,7 @@ vi.mock('@/src/hooks/useImprest', async () => {
   const { asPagedQuery } = await import('@/src/test/pagedQueryMock');
   return {
     useImprestFloatPages: () => asPagedQuery(h.floats),
-    useImprestPosition: () => ({ data: undefined, isPending: false, isError: false }),
+    useImprestPositions: () => ({ byId: new Map(), isPending: false, isError: false }),
     useEstablishFloat: () => h.establish,
   };
 });
