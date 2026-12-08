@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 
 /**
@@ -12,7 +12,7 @@ const rpc = (name: string, args?: Record<string, unknown>): Promise<RpcResult> =
   (supabase.rpc as unknown as (n: string, a?: Record<string, unknown>) => Promise<RpcResult>)(name, args);
 const call = async (name: string, args?: Record<string, unknown>): Promise<unknown> => {
   const { data, error } = await rpc(name, args);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data;
 };
 
@@ -33,7 +33,7 @@ export async function listLatestStatusDays(assetIds: string[], asOf: string): Pr
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase.from('equipment_status_days').select('asset_id, status_date, status, note')
       .in('asset_id', assetIds).lte('status_date', asOf).order('status_date', { ascending: false }).order('asset_id').range(offset, offset + 999);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const page = (data ?? []) as StatusDayRow[];
     for (const row of page) if (!found.has(row.asset_id)) found.set(row.asset_id, row);
     if (page.length < 1000 || found.size === assetIds.length) return [...found.values()];
@@ -77,7 +77,7 @@ export async function listRentalTerms(assetId: string): Promise<RentalTermRow[]>
   const rows: RentalTermRow[] = [];
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to').eq('asset_id', assetId).order('rented_from', { ascending: false }).range(offset, offset + 999);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const page = (data ?? []) as RentalTermRow[];
     rows.push(...page);
     if (page.length < 1000) return rows;
@@ -88,7 +88,7 @@ export async function saveRentalTerm(term: RentalTermInput): Promise<string> {
 }
 export async function endRentalTerm(termId: string, date: string): Promise<void> {
   const { error } = await supabase.rpc('end_equipment_rental_term', { p_id: termId, p_to: date });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 export async function changeRentalRate(assetId: string, effectiveOn: string, newRate: string): Promise<string> {
   return (await call('change_equipment_rental_rate', { p_asset: assetId, p_effective_on: effectiveOn, p_new_rate: newRate })) as string;

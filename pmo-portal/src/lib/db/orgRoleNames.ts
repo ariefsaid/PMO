@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { BUILT_IN_ROLES, type RoleNameOverrides } from '@/src/auth/builtInRoles';
 
 /**
@@ -31,7 +31,7 @@ export async function listOrgRoleNames(): Promise<RoleNameOverrides> {
     .from('org_role_names')
     .select('role_key, locale, name')
     .limit(100); // bounded: 28 roles x 2 languages = 56
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return rowsToRoleNames((data ?? []) as RoleNameRow[]);
 }
 
@@ -57,11 +57,11 @@ export async function saveOrgRoleName(input: RoleNameInput): Promise<void> {
     { role_key: input.roleKey, locale: input.locale, name: input.name.trim(), updated_at: new Date().toISOString() },
     { onConflict: 'org_id,role_key,locale' },
   );
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Back to the catalogue default name. */
 export async function resetOrgRoleName(roleKey: string, locale: RoleNameLocale): Promise<void> {
   const { error } = await supabase.from('org_role_names').delete().eq('role_key', roleKey).eq('locale', locale);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

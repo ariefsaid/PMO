@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
 interface RouteRpcRow {
@@ -25,7 +25,7 @@ async function getProcurementApprovalRoutes(ids: string[]): Promise<ApprovalRout
     data: RouteRpcRow[] | null;
     error: { message: string; code?: string } | null;
   };
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map(toApprovalRoute);
 }
 

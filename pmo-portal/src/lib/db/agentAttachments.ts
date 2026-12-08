@@ -1,6 +1,6 @@
 import { toStorageAppError } from '@/src/lib/storageError';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import {
   AGENT_ATTACHMENT_MAX_BYTES,
   ALLOWED_AGENT_ATTACHMENT_MIME,
@@ -31,7 +31,7 @@ export interface PreparedAgentAttachmentUpload {
 }
 
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 function validateAttachmentUpload(input: PrepareAgentAttachmentUploadInput): void {

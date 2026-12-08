@@ -1,3 +1,4 @@
+import { toAppError } from '@/src/lib/appError';
 import type { ProjectClassification } from '../projectClassification';
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
@@ -117,7 +118,7 @@ export interface PMDashboardProject extends Omit<TopProject, 'client_name'> {
 
 export async function getPMDashboardProjects(): Promise<PMDashboardProject[]> {
   const { data, error } = await supabase.rpc('get_pm_dashboard_projects');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data as unknown as PMDashboardProject[]) ?? [];
 }
 
@@ -240,7 +241,7 @@ export interface SalesPipeline {
  */
 export async function getExecutiveDashboard(): Promise<ExecutiveDashboard> {
   const { data, error } = await supabase.rpc('get_executive_dashboard');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data as unknown as ExecutiveDashboard;
 }
 
@@ -256,7 +257,7 @@ export async function getWinRate(from?: Date, to?: Date): Promise<WinRate> {
   const p_from = from ? toIso(from) : undefined;
   const p_to = to ? toIso(to) : undefined;
   const { data, error } = await supabase.rpc('get_win_rate', { p_from, p_to });
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data as unknown as WinRate;
 }
 
@@ -271,7 +272,7 @@ export async function getLossBreakdown(from?: Date, to?: Date): Promise<LossBrea
   const p_from = from ? toIso(from) : undefined;
   const p_to = to ? toIso(to) : undefined;
   const { data, error } = await supabase.rpc('get_loss_breakdown', { p_from, p_to });
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data as unknown as LossBreakdown;
 }
 
@@ -305,7 +306,7 @@ export async function listDealProjects(statuses: readonly ProjectStatus[]): Prom
  */
 export async function getSalesPipeline(): Promise<SalesPipeline> {
   const { data, error } = await supabase.rpc('get_sales_pipeline');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data as unknown as SalesPipeline;
 }
 
@@ -339,6 +340,6 @@ export interface BudgetReviewRow {
  */
 export async function getFinanceBudgetReview(): Promise<BudgetReviewRow[]> {
   const { data, error } = await supabase.rpc('get_finance_budget_review');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data as unknown as BudgetReviewRow[]) ?? [];
 }

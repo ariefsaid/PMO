@@ -6,7 +6,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 export type ErpPurchaseDoctype = 'Purchase Order' | 'Purchase Receipt' | 'Purchase Invoice' | 'Payment Entry';
 
@@ -161,14 +161,14 @@ export async function listLinkedErpDocuments(procurementId: string): Promise<Erp
 /** FR-PFE-020/030 — link (or dry-run) rows; per-row outcomes come back, refusals included. */
 export async function linkErpPurchaseDocuments(rows: ErpLinkRow[], dryRun = false): Promise<ErpLinkResponse> {
   const { data, error } = await supabase.rpc('link_erp_purchase_documents', { p_rows: rows as unknown as Json, p_dry_run: dryRun });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as unknown as ErpLinkResponse;
 }
 
 /** FR-PFE-031 — Admin/Finance; the RPC is the authority. */
 export async function unlinkErpPurchaseDocument(linkId: string): Promise<void> {
   const { error } = await supabase.rpc('unlink_erp_purchase_document', { p_link_id: linkId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 // Repository wrapper (ADR-0017 seam) — moved here from the composition root (T-29).

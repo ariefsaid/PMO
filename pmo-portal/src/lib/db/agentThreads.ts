@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type AgentThreadRow = Tables<'agent_threads'>;
@@ -23,7 +23,7 @@ interface PostgrestErrorLike {
 }
 
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 export async function createAgentThread(title: string = 'New conversation'): Promise<AgentThreadRow> {

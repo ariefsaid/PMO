@@ -1,4 +1,4 @@
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { parseFinancialStatementCatalogue, parseFinancialStatementRead } from '@/src/lib/financialStatements';
 import type {
   FinancialStatementCatalogue,
@@ -104,7 +104,7 @@ function normalizeSelection(value: unknown): NormalizedSelection {
 }
 
 function responseError(error: { message: string; code?: string; details?: string }): AppError {
-  return new AppError(error.message, error.code, error.details);
+  return toAppError(error);
 }
 
 function parseCatalogueResponse(data: unknown): FinancialStatementCatalogue {

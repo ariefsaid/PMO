@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 
 /**
  * Owner-supplied material stages (#3010, frozen contract v2.1). The database computes every quantity and percentage
@@ -48,7 +48,7 @@ const rows = (data: unknown): Raw[] => {
   if (!Array.isArray(data)) throw new AppError('Material read: unexpected response', MALFORMED);
   return data as Raw[];
 };
-const fail = (error: { message: string; code?: string; details?: string }): never => { throw new AppError(error.message, error.code, error.details); };
+const fail = (error: { message: string; code?: string; details?: string }): never => { throw toAppError(error); };
 const totalOf = (r: Raw[]): number => (r.length ? Number(r[0].total_count ?? r.length) : 0);
 
 export async function listMaterialLines(workOrderId: string, sectionId: string | null, page: number, pageSize = MATERIAL_PAGE_SIZE): Promise<Paged<MaterialLine>> {

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { type AttachmentRefusal, attachmentRefusal, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -52,7 +52,7 @@ export async function listTaskProofs(taskId: string): Promise<TaskProofRow[]> {
     .is('archived_at', null)
     .order('created_at', { ascending: false })
     .limit(PROOF_MAX_COUNT); // bounded: the DB caps live proofs at 10 per task
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []) as TaskProofRow[];
 }
 
@@ -64,7 +64,7 @@ export async function addTaskProof(taskId: string, file: File, liveCount: number
   const refusal = proofRefusal(file, liveCount);
   if (refusal) throw new AppError(`proof refused: ${refusal}`, 'proof-' + refusal);
   const { data: task, error: taskErr } = await supabase.from('tasks').select('org_id').eq('id', taskId).maybeSingle();
-  if (taskErr) throw new AppError(taskErr.message, taskErr.code);
+  if (taskErr) throw toAppError(taskErr);
   if (!task) throw new AppError('Task not found or you do not have permission to attach proof.', '42501');
   const proofId = crypto.randomUUID();
   const path = buildProofPath((task as { org_id: string }).org_id, taskId, proofId, file.name);
@@ -76,7 +76,7 @@ export async function addTaskProof(taskId: string, file: File, liveCount: number
         .insert({ id: proofId, task_id: taskId, file_path: path, file_name: file.name })
         .select()
         .single();
-      if (error) throw new AppError(error.message, error.code);
+      if (error) throw toAppError(error);
       return data as TaskProofRow;
     },
   });
@@ -89,7 +89,7 @@ export async function removeTaskProof(proofId: string): Promise<void> {
     .update({ archived_at: new Date().toISOString() })
     .eq('id', proofId)
     .select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   assertWriteLanded(data, 'Proof not found or you do not have permission to remove it.');
 }
 

@@ -1,8 +1,8 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import type { SafetySummary } from '@/src/lib/safetyDay';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
@@ -44,7 +44,7 @@ export interface RosterWorker { worker_id: string; display_name: string }
 export const SAFETY_PHOTOS_BUCKET = 'safety-photos';
 const DAY_COLS = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, correction_reason, author_id, submitted_at';
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 // ── the switch and the lists ───────────────────────────────────────────────────────────────────────────
 export async function isEnabled(): Promise<boolean> {
@@ -210,23 +210,20 @@ export function buildSafetyPhotoPath(orgId: string, dayId: string, photoId: stri
 export async function uploadTalkPhoto(day: Pick<SafetyDay, 'id' | 'org_id'>, talkId: string, file: File): Promise<void> {
   const photoId = crypto.randomUUID();
   const path = buildSafetyPhotoPath(day.org_id, day.id, photoId, file.name || 'photo.jpg');
-  const bucket = supabase.storage.from(SAFETY_PHOTOS_BUCKET);
-  const { error: upErr } = await bucket.upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (upErr) throw new AppError(upErr.message);
-  const { error } = await supabase.from('safety_toolbox_photos').insert({ id: photoId, day_id: day.id, talk_id: talkId, file_path: path });
-  if (error) {
-    await bucket.remove([path]);
-    fail(error);
-  }
+  await uploadThenRecord({
+    bucket: SAFETY_PHOTOS_BUCKET, path, file,
+    record: async () => {
+      const { error } = await supabase.from('safety_toolbox_photos').insert({ id: photoId, day_id: day.id, talk_id: talkId, file_path: path });
+      if (error) fail(error);
+    },
+  });
 }
 export async function deletePhoto(id: string): Promise<void> {
   const { error } = await supabase.from('safety_toolbox_photos').delete().eq('id', id);
   if (error) fail(error);
 }
 export async function photoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(SAFETY_PHOTOS_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the photo');
-  return data.signedUrl;
+  return signAttachmentUrl(SAFETY_PHOTOS_BUCKET, path);
 }
 
 // ── the monthly summary ─────────────────────────────────────────────────────────────────────────────────

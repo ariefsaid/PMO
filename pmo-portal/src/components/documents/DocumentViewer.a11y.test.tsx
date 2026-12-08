@@ -1,3 +1,4 @@
+import 'jest-axe/extend-expect';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createInstance } from 'i18next';

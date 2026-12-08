@@ -1,6 +1,6 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from './limits';
@@ -34,7 +34,7 @@ interface PostgrestErrorLike {
  * `23505` duplicate) so the UI can classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { priceSource } from '@/src/lib/priceReadPath';
 
 /**
@@ -18,7 +18,7 @@ export interface PurchaseType {
   active: boolean;
 }
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 interface TypeDbRow { id: string; name: string; name_id: string | null; is_rental: boolean; position: number; active: boolean }
 const toType = (r: TypeDbRow): PurchaseType => ({ id: r.id, name: r.name, nameId: r.name_id, isRental: r.is_rental, position: r.position, active: r.active });

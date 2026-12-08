@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import {
   parseDailyTarget, parseProjectDailyTarget, type DailyTarget, type NonWorkingDate, type ProjectDailyTarget,
 } from '@/src/lib/dailyTarget';
@@ -11,7 +11,7 @@ import {
  * (FR-WDT-010). org_id is never sent. A read returns `null` while the organisation's switch is off; a caller who may not
  * see revenue is refused (42501).
  */
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 export async function getWorkOrderDailyTarget(workOrderId: string, asOf?: string | null): Promise<DailyTarget | null> {
   // `p_as_of` DEFAULTS to null; the module sends null, which is the same request. Both reads answer jsonb, which the

@@ -1,6 +1,6 @@
 import { toStorageAppError } from '@/src/lib/storageError';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import {
   ALLOWED_FILE_TYPES,
@@ -110,7 +110,7 @@ interface PostgrestErrorLike {
  * (e.g. `42501` RLS-rejected) so the UI can classify the toast.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** Normalize a Supabase StorageError into a code-bearing throw (42501 for access errors). */

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { DashboardAcceptance, DashboardItem, DashboardLine } from '@/src/lib/workOrderDashboard';
 
 export interface WorkOrderBoardProgress { lines: DashboardLine[]; items: DashboardItem[]; acceptances: DashboardAcceptance[] }
@@ -12,7 +12,7 @@ export interface WorkOrderBoardProgress { lines: DashboardLine[]; items: Dashboa
  */
 export async function getWorkOrderBoardProgress(): Promise<WorkOrderBoardProgress> {
   const { data, error } = await supabase.rpc('work_order_board_progress');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const sets = (data ?? {}) as Partial<WorkOrderBoardProgress>;
   return { lines: sets.lines ?? [], items: sets.items ?? [], acceptances: sets.acceptances ?? [] };
 }

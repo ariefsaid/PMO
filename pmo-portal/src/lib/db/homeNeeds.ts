@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import type { Role } from '@/src/auth/AuthContext';
 
@@ -14,7 +14,7 @@ export async function readHomeNeeds(homeRole?: Role, waitsOnly = false): Promise
   const { data, error } = homeRole || waitsOnly
     ? await supabase.rpc('my_home_needs', { ...(homeRole ? { p_home_role: homeRole } : {}), ...(waitsOnly ? { p_waits_only: true } : {}) })
     : await supabase.rpc('my_home_needs');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || typeof data !== 'object' || Array.isArray(data)
     || !data.sources || typeof data.sources !== 'object' || Array.isArray(data.sources)
     || !Array.isArray(data.sources.approvals)

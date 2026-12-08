@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
@@ -49,7 +49,7 @@ const fixed2 = (v: number | string | null): string | null => {
 
 export async function listSectionRollup(workOrderId: string): Promise<SectionRollupRow[]> {
   const { data, error } = await supabase.rpc('work_order_section_rollup', { p_work_order_id: workOrderId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => {
     if (r.readiness !== null && !READINESS_VALUES.includes(r.readiness as Readiness)) throw new AppError('Section roll-up: unexpected readiness', MALFORMED);
     return {
@@ -74,7 +74,7 @@ export interface SectionProgressRow {
 /** Validated daily-report quantities per section and contract item (FR-WOS-016). Empty until a report is validated: absent, not zero. */
 export async function listSectionProgress(workOrderId: string): Promise<SectionProgressRow[]> {
   const { data, error } = await supabase.rpc('work_order_section_progress', { p_work_order_id: workOrderId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => {
     const n = Number(r.quantity);
     if (!Number.isFinite(n)) throw new AppError('Section progress: unreadable quantity', MALFORMED);
@@ -113,7 +113,7 @@ export async function createSection(workOrderId: string, input: SectionInput): P
     location_note: input.locationNote?.trim() || null, foreman_id: input.foremanId, sort_order: input.sortOrder,
   } satisfies Omit<TablesInsert<'work_order_sections'>, 'project_id'>;
   const { data, error } = await supabase.from('work_order_sections').insert(row as TablesInsert<'work_order_sections'>).select('id').single();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data.id;
 }
 
@@ -122,26 +122,26 @@ export async function updateSection(id: string, input: SectionInput): Promise<vo
     code: input.code.trim(), name: input.name.trim(), location_note: input.locationNote?.trim() || null,
     foreman_id: input.foremanId, sort_order: input.sortOrder,
   }).eq('id', id);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Readiness and its note; the author and time are stamped by the database. A foreman may call this on their own section. */
 export async function setSectionReadiness(id: string, readiness: Readiness, note: string | null): Promise<void> {
   const { data, error } = await supabase.from('work_order_sections')
     .update({ readiness, readiness_note: note?.trim() || null }).eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || data.length === 0) throw new AppError('You cannot change this section\'s readiness.', '42501');
 }
 
 export async function setSectionArchived(id: string, archived: boolean): Promise<void> {
   const { data, error } = await supabase.from('work_order_sections')
     .update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data?.length) throw new AppError('You cannot archive this section.', '42501');
 }
 
 export async function deleteSection(id: string): Promise<void> {
   const { data, error } = await supabase.from('work_order_sections').delete().eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || data.length === 0) throw new AppError('Only an Admin can delete a section.', '42501');
 }

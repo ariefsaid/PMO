@@ -281,8 +281,9 @@ describe('photos', () => {
   it('upload refuses a failed object upload before any row is written', async () => {
     const file = new File(['x'], 'a.png', { type: 'image/png' });
     h.storage.upload.mockResolvedValue({ data: null, error: { message: 'bucket denied' } });
-    await expect(uploadTalkPhoto({ id: 'd1', org_id: 'o1' }, 't1', file)).rejects.toBeInstanceOf(AppError);
+    await expect(uploadTalkPhoto({ id: 'd1', org_id: 'o1' }, 't1', file)).rejects.toMatchObject({ message: 'The file service could not complete the request.' });
     expect(h.calls.insert).toEqual([]);
+    expect(h.storage.remove).not.toHaveBeenCalled();
   });
 
   it('photoUrl signs for the shared expiry and refuses to invent a url', async () => {
@@ -290,7 +291,7 @@ describe('photos', () => {
     await expect(photoUrl('o1/d1/p/a.png')).resolves.toBe('https://signed/p');
     expect(h.storage.createSignedUrl).toHaveBeenCalledWith('o1/d1/p/a.png', expect.any(Number));
     h.storage.createSignedUrl.mockResolvedValue({ data: null, error: { message: 'gone' } });
-    await expect(photoUrl('x')).rejects.toMatchObject({ message: 'gone' });
+    await expect(photoUrl('x')).rejects.toMatchObject({ message: 'The file service could not complete the request.' });
   });
 
   it('deletePhoto deletes by id', async () => {

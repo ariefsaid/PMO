@@ -1,3 +1,4 @@
+import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { BY_IDS_CHUNK } from './limits';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -79,7 +80,7 @@ export async function getOpportunity(id: string): Promise<OpportunityRow | null>
     .select(SELECT)
     .eq('id', id)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data as unknown as OpportunityRow) ?? null;
 }
 
@@ -89,7 +90,7 @@ export async function getOpportunitiesByIds(ids: readonly string[]): Promise<Opp
   const out: OpportunityRow[] = [];
   for (let i = 0; i < unique.length; i += BY_IDS_CHUNK) {
     const { data, error } = await supabase.from('projects').select(SELECT).in('id', unique.slice(i, i + BY_IDS_CHUNK));
-    if (error) throw new Error(error.message);
+    if (error) throw toAppError(error);
     out.push(...((data as unknown as OpportunityRow[]) ?? []));
   }
   return out;

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { parseDecimal } from '@/src/lib/exactDecimal';
 import { readOrgColumns } from './orgSettingsBatch';
 
@@ -48,7 +48,7 @@ export function isBelowTarget(row: Pick<CrewAttendanceRateRow, 'rate' | 'meets_t
 /** The organisation's target rate, or `null` when it is off. One row under RLS, `org_id` never sent. */
 export async function getAttendanceTarget(): Promise<number | null> {
   const { data, error } = await readOrgColumns(['attendance_target_rate']);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const value = data?.attendance_target_rate;
   return value === null || value === undefined ? null : Number(value);
 }
@@ -64,7 +64,7 @@ export async function setAttendanceTarget(value: number | null): Promise<void> {
   if (issue === 'range') throw new AppError('The attendance target runs from 0 to 100.', '22023');
   if (issue === 'precision') throw new AppError('Give the attendance target at most two decimals.', '22023');
   const { data, error } = await supabase.from('organizations').select('id').limit(2);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if ((data?.length ?? 0) > 1) {
     throw new AppError('More than one organization is readable; refusing to guess which one to change.', '22023');
   }
@@ -75,14 +75,14 @@ export async function setAttendanceTarget(value: number | null): Promise<void> {
     .update({ attendance_target_rate: value })
     .eq('id', orgId)
     .select('id');
-  if (updateError) throw new AppError(updateError.message, updateError.code);
+  if (updateError) throw toAppError(updateError);
   assertWriteLanded(changed, 'You do not have permission to change the attendance target.');
 }
 
 /** Per-crew rates for an inclusive period. The database owns the counting, the role gate and the 366-day bound. */
 export async function listAttendanceRateByCrew(from: string, to: string): Promise<CrewAttendanceRateRow[]> {
   const { data, error } = await supabase.rpc('attendance_rate_by_crew', { p_from: from, p_to: to });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return ((data ?? []) as CrewAttendanceRateRow[]).map((row) => ({
     ...row,
     expected_days: Number(row.expected_days),

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Database } from '@/src/lib/supabase/database.types';
 
 /**
@@ -41,34 +41,34 @@ export type OperatorRunStatsRow = Database['public']['Functions']['operator_agen
 /** The caller's own-org usage aggregate (org-Admin path). */
 export async function getOrgUsageSummary(): Promise<UsageSummaryRow[]> {
   const { data, error } = await supabase.rpc('org_usage_summary');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }
 
 /** The Operator's usage aggregate — all orgs when orgId is omitted, one org when supplied. */
 export async function getOperatorUsageSummary(orgId?: string | null): Promise<OperatorUsageSummaryRow[]> {
   const { data, error } = await supabase.rpc('operator_usage_summary', { p_org_id: orgId ?? undefined });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }
 
 /** Directory columns ONLY (FR-OPR-004) — the Operator org-switcher source. */
 export async function listOperatorOrgs(): Promise<OperatorOrgRow[]> {
   const { data, error } = await supabase.rpc('operator_list_orgs');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }
 
 /** The caller's own-org per-run cost/latency stats (org-Admin path). Aggregates ONLY — NFR-PRIV-001. */
 export async function getOrgAgentRunStats(): Promise<RunStatsRow[]> {
   const { data, error } = await supabase.rpc('org_agent_run_stats');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }
 
 /** The Operator's per-run cost/latency stats — all orgs when orgId is omitted, one org when supplied. */
 export async function getOperatorAgentRunStats(orgId?: string | null): Promise<OperatorRunStatsRow[]> {
   const { data, error } = await supabase.rpc('operator_agent_run_stats', { p_org_id: orgId ?? undefined });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }

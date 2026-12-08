@@ -3,7 +3,7 @@ import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import type { Role } from '@/src/auth/AuthContext';
 
@@ -268,7 +268,7 @@ const toRow = (r: RequestDbRow): MaterialRequestRow => ({
 });
 
 type DbResult<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 export const MATERIAL_REQUEST_PAGE_SIZE = 50;
 

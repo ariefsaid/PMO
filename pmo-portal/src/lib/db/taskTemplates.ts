@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { nullableArg } from './nullableArg';
 
 /**
@@ -79,7 +79,7 @@ export function wouldCycle(tasks: TemplateTask[], from: string, on: string): boo
   return p?.rule === 'cycle' || p?.rule === 'self';
 }
 
-const fail = (error: { message: string; code?: string; details?: string }): never => { throw new AppError(error.message, error.code, error.details); };
+const fail = (error: { message: string; code?: string; details?: string }): never => { throw toAppError(error); };
 
 /** Every template the caller may read (archived ones reach an Admin only, by row security), by name. */
 export async function listTaskTemplates(): Promise<TaskTemplateSummary[]> {

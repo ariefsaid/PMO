@@ -2,7 +2,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { fetchAllPages, mapBounded } from '@/src/lib/pagedRead';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesUpdate, Enums } from '@/src/lib/supabase/database.types';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { dispatchTaskCommand } from '@/src/lib/adapterSeam/dispatchClient';
@@ -103,7 +103,7 @@ interface PostgrestErrorLike {
  * classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** Joined select: the task + its assignee profile name + its outgoing dependency edges. */
@@ -243,7 +243,7 @@ export async function listCalendarTasks(
 ): Promise<CalendarTask[]> {
   // One request for the whole window (migration 2890), not one per 1,000 rows. Same rows, columns and order as the table read.
   const { data, error } = await supabase.rpc('calendar_tasks', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const rows = (data ?? []) as unknown as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
     assignee: { full_name: string } | null;
     project: { name: string; short_name?: string | null } | null;

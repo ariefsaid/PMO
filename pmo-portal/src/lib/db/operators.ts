@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 /**
  * Operator DAL (ops-admin-surface S4, ADR-0049). `isOperator()` is a CLARITY PROJECTION
@@ -10,6 +10,6 @@ import { AppError } from '@/src/lib/appError';
  */
 export async function isOperator(): Promise<boolean> {
   const { data, error } = await supabase.rpc('is_operator');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data === true;
 }

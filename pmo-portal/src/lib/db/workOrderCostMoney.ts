@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { CostSource, WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
 import type { MoneyBySource } from '@/src/lib/workOrderCostView';
 
@@ -25,7 +25,7 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
     let readableCount = 0;
     for (let i = 0; i < ids.length; i += CHUNK) {
       const { data, error } = await supabase.from(TABLE[source] as 'purchase_orders').select('id, amount, currency').in('id', ids.slice(i, i + CHUNK));
-      if (error) throw new AppError(error.message, error.code);
+      if (error) throw toAppError(error);
       readableCount += data?.length ?? 0;
       for (const r of data ?? []) if (r.amount != null) found[r.id] = { amount: Number(r.amount), currency: r.currency };
     }
@@ -58,7 +58,7 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
         if (wanted.has('equipment_usage')) out.equipment_usage = null;
         return out;
       }
-      throw new AppError(error.message, error.code);
+      throw toAppError(error);
     }
     for (const row of data ?? []) {
       const source = row.source as CostSource;
@@ -85,7 +85,7 @@ export async function listWorkOrderCostLinks(lines: readonly WorkOrderCostLine[]
     const ids = lines.filter((line) => line.source === source).map((line) => line.recordId);
     for (let i = 0; i < ids.length; i += CHUNK) {
       const { data, error } = await supabase.from(tables[source]).select('id, procurement_id').in('id', ids.slice(i, i + CHUNK));
-      if (error) throw new AppError(error.message, error.code);
+      if (error) throw toAppError(error);
       for (const row of data ?? []) links[`${source}:${row.id}`] = `/procurement/${encodeURIComponent(row.procurement_id)}/timeline#cost-${encodeURIComponent(row.id)}`;
     }
   }
@@ -100,7 +100,7 @@ export async function listWorkOrderTimesheetLabels(lines: readonly WorkOrderCost
     const { data, error } = await supabase.from('timesheet_entries')
       .select('id, timesheet:timesheets(week_start_date, owner:profiles!timesheets_user_id_fkey(full_name))')
       .in('id', ids.slice(i, i + CHUNK)).limit(CHUNK);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     for (const row of data ?? []) {
       const sheet = row.timesheet;
       if (sheet?.week_start_date && sheet.owner?.full_name) labels[row.id] = { person: sheet.owner.full_name, weekStart: sheet.week_start_date };

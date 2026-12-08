@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -135,7 +135,7 @@ export async function getManagementPackFacts(range: ManagementPackRange = {}): P
   if (range.from) args.p_from = range.from;
   if (range.to) args.p_to = range.to;
   const { data, error } = await supabase.rpc('get_management_pack', args);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return parseManagementPackFacts(data);
 }
 
@@ -148,5 +148,5 @@ export async function recordProjectProgress(input: ProjectProgressInput): Promis
   const note = input.note?.trim();
   if (note) args.p_note = note;
   const { error } = await supabase.rpc('record_project_progress', args);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

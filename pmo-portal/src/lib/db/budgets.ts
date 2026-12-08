@@ -898,7 +898,7 @@ export async function createBudgetVersion(
       .eq('project_id', projectId)
       .order('version', { ascending: false })
       .limit(1);
-    if (maxError) throw new Error(maxError.message);
+    if (maxError) throw toAppError(maxError);
 
     const rows = (maxData ?? []) as { version: number }[];
     const nextVersion = rows.length > 0 ? rows[0].version + 1 : 1;

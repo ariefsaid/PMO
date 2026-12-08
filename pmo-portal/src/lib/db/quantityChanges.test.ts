@@ -117,6 +117,13 @@ describe('files', () => {
     expect(insert).not.toHaveProperty('org_id');
   });
 
+  it('writes no row and removes nothing when the object upload fails', async () => {
+    h.storage.upload.mockResolvedValueOnce({ error: { message: 'bucket denied' } } as never);
+    await expect(dal.uploadFile({ id: 'q1', org_id: 'o1' }, 'sent_letter', new File(['x'], 'a.pdf'))).rejects.toMatchObject({ message: 'The file service could not complete the request.' });
+    expect(h.calls.some(([k]) => k === 'insert')).toBe(false);
+    expect(h.storage.remove).not.toHaveBeenCalled();
+  });
+
   it('removes the orphan object when the row is refused', async () => {
     h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
     await expect(dal.uploadFile({ id: 'q1', org_id: 'o1' }, 'sent_letter', new File(['x'], 'a.pdf'))).rejects.toBeInstanceOf(AppError);
@@ -214,7 +221,7 @@ describe('AC-QCR detail and derived reads (#2578)', () => {
     h.storage.createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://signed/qcr' }, error: null });
     await expect(dal.fileUrl('o/q/f/a.pdf')).resolves.toBe('https://signed/qcr');
     h.storage.createSignedUrl.mockResolvedValue({ data: null, error: { message: 'gone' } });
-    await expect(dal.fileUrl('x')).rejects.toBeInstanceOf(AppError);
+    await expect(dal.fileUrl('x')).rejects.toMatchObject({ message: 'The file service could not complete the request.' });
   });
 });
 

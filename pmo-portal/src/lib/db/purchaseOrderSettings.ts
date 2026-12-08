@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 export interface PurchaseOrderSettings {
   enabled: boolean;
@@ -10,7 +10,7 @@ export interface PurchaseOrderSettings {
 export const DEFAULT_PO_SIGNATURE_BLOCKS = ['Prepared by', 'Approved by', 'Vendor acceptance'];
 
 const fail = (error: { message: string; code?: string }): never => {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 };
 
 /**

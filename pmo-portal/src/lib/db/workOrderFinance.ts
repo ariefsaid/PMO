@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator } from '@/src/lib/wireDoc';
 import type { CostAmountLine, CostReason, FinanceCostSource, PlanKind, PlanLine, SplitPercent } from '@/src/lib/workOrderPlanVsActual';
@@ -28,7 +28,7 @@ export interface DashboardWorkOrderCost {
 export async function getDashboardWorkOrderCosts(projectIds: readonly string[] | null): Promise<DashboardWorkOrderCost[]> {
   // The generated Args type has no nullable form for an array argument; the function takes null (2874).
   const { data, error } = await supabase.rpc('work_order_dashboard_costs', { p_project_ids: (projectIds ? [...projectIds] : null) as unknown as string[] });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data as unknown as DashboardWorkOrderCost[];
 }
 
@@ -149,7 +149,7 @@ export async function setWorkOrderPlan(projectId: string, workOrderId: string, c
     p_project_id: projectId, p_work_order_id: workOrderId,
     p_changes: changes.map((item) => ({ kind: item.kind, value: item.value, note: item.note, ...(item.sectionId ? { section_id: item.sectionId } : {}) })),
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** The saved custom split, or null when the project uses the default. */
@@ -181,12 +181,12 @@ export async function setSharedSplit(projectId: string, split: readonly SplitPer
     p_project_id: projectId,
     p_split: split.map((s) => ({ work_order_id: s.workOrderId, percent: s.percent })),
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return Number(data ?? 0);
 }
 
 export async function clearSharedSplit(projectId: string): Promise<number> {
   const { data, error } = await supabase.rpc('clear_shared_cost_split', { p_project_id: projectId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return Number(data ?? 0);
 }

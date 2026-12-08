@@ -1,7 +1,7 @@
 import { parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeContains } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
@@ -29,7 +29,7 @@ export const LIST_LIMIT = 200;
 export interface Bounded<T> { rows: T[]; truncated: boolean }
 const bounded = <T>(rows: T[] | null): Bounded<T> =>
   ({ rows: (rows ?? []).slice(0, LIST_LIMIT), truncated: (rows ?? []).length > LIST_LIMIT });
-const fail = (error: { message: string; code?: string } | null): void => { if (error) throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string } | null): void => { if (error) throw toAppError(error); };
 
 /** The Site cash list's page (#843, NFR-PAGE-002): 50 rows per read plus one sentinel row that only signals a further page. */
 export const FLOAT_PAGE_SIZE = 50;
@@ -114,6 +114,17 @@ export async function getPosition(floatId: string): Promise<ImprestPosition | nu
   const { data, error } = await supabase.rpc('get_imprest_position', { p_float: floatId });
   fail(error);
   return data?.[0] ?? null;
+}
+/**
+ * Every requested float's position in ONE read (#2106, AC-PERF-2106-1). The batched twin of `get_imprest_position`,
+ * SECURITY INVOKER on the same rows: one row per visible float in request order, and an id the caller may not see is
+ * simply absent. The server refuses more than 200 ids.
+ */
+export async function getPositions(floatIds: readonly string[]): Promise<ImprestPosition[]> {
+  if (floatIds.length === 0) return [];
+  const { data, error } = await supabase.rpc('get_imprest_positions', { p_float_ids: [...floatIds] });
+  fail(error);
+  return data ?? [];
 }
 export async function getPlanUsage(floatId: string, month: string): Promise<ImprestPlanUsageRow[]> {
   const { data, error } = await supabase.rpc('get_imprest_plan_usage', { p_float: floatId, p_month: month });

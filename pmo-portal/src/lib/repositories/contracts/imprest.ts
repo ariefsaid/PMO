@@ -7,6 +7,8 @@ export interface ImprestRepository {
   countFloats: typeof dal.countFloats;
   getFloat: typeof dal.getFloat;
   getPosition: typeof dal.getPosition;
+  /** Every requested float's position in ONE read (#2106). */
+  getPositions: typeof dal.getPositions;
   getPlanUsage: typeof dal.getPlanUsage;
   floatChoices: typeof dal.floatChoices;
   listPlans: typeof dal.listPlans;

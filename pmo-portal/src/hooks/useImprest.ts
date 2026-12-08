@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
@@ -9,7 +9,7 @@ import { useInboxQueryFn } from './useApprovalsInbox';
 import { imprestAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Site imprest (#1515) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
-export const IMPREST_QUERY_ROOTS = ['imprest-floats', 'imprest-float', 'imprest-position', 'imprest-plan-usage', 'imprest-open-requests', 'imprest-plans',
+export const IMPREST_QUERY_ROOTS = ['imprest-floats', 'imprest-float', 'imprest-position', 'imprest-positions', 'imprest-plan-usage', 'imprest-open-requests', 'imprest-plans',
   'imprest-replenishments', 'imprest-counts', 'imprest-float-choices', 'imprest-float-claims', 'imprest-limit', 'imprest-awaiting', 'imprest-float-changes', 'imprest-posting-states', 'imprest-requester-route', 'imprest-requester-routes'] as const;
 
 
@@ -56,6 +56,26 @@ export function useImprestPosition(floatId: string | undefined) {
     queryFn: () => repositories.imprest.getPosition(floatId as string),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
+}
+/**
+ * Every float's position in ONE read (#2106, AC-PERF-2106-1). The list shows five figures per row from the same
+ * position, so a per-row query was one ledger aggregate per float. This asks for the whole page at once and seeds each
+ * float's own `imprest-position` entry, so the record page opened from the list renders from that entry at once.
+ */
+export function useImprestPositions(floatIds: readonly string[]) {
+  const orgId = useOrgId();
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ['imprest-positions', orgId, floatIds],
+    queryFn: () => repositories.imprest.getPositions(floatIds),
+    enabled: Boolean(orgId) && floatIds.length > 0,
+  });
+  const positions = query.data;
+  useEffect(() => {
+    for (const position of positions ?? []) qc.setQueryData(['imprest-position', orgId, position.float_id], position);
+  }, [positions, orgId, qc]);
+  const byId = useMemo(() => new Map((positions ?? []).map((position) => [position.float_id, position] as const)), [positions]);
+  return { ...query, byId };
 }
 export function useImprestPostingStates(floatId: string | undefined) {
   const orgId = useOrgId();

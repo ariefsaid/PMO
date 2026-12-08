@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { AdapterOperation, CommandResult } from '@/src/lib/adapterSeam/contract';
@@ -72,7 +72,7 @@ export const LIST_LIMIT = 200;
 export interface Bounded<T> { rows: T[]; truncated: boolean }
 const bounded = <T>(rows: T[] | null): Bounded<T> =>
   ({ rows: (rows ?? []).slice(0, LIST_LIMIT), truncated: (rows ?? []).length > LIST_LIMIT });
-const fail = (error: { message: string; code?: string } | null): void => { if (error) throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string } | null): void => { if (error) throw toAppError(error); };
 
 // ── the thin asset reference (OQ-9: hand-made now, adopted to the mirror when #1511/#899 ship) ──────
 export async function listAssets(offset = 0): Promise<Bounded<EquipmentAssetRow>> {

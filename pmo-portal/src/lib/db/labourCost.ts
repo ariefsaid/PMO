@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -41,18 +41,18 @@ export function validateRateInput(i: LabourRateInput): string | null {
 
 export async function getLabourCostEnabled(): Promise<boolean> {
   const { data, error } = await supabase.from('labour_cost_settings').select('enabled').maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.enabled === true;
 }
 
 export async function setLabourCostEnabled(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc('save_labour_cost_settings', { p_enabled: enabled });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function listLabourClasses(): Promise<LabourClass[]> {
   const { data, error } = await supabase.from('labour_cost_classes').select('id, code, name, archived_at').order('created_at', { ascending: true }).limit(200);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => ({ id: r.id, code: r.code, name: r.name, archivedAt: r.archived_at }));
 }
 
@@ -60,17 +60,17 @@ export async function renameLabourClass(id: string, name: string): Promise<void>
   const trimmed = name.trim();
   if (!trimmed || trimmed.length > 60) throw new AppError('validation', 'validation');
   const { error } = await supabase.from('labour_cost_classes').update({ name: trimmed }).eq('id', id);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function addLabourClass(code: string, name: string): Promise<void> {
   const { error } = await supabase.from('labour_cost_classes').insert({ code: code.trim(), name: name.trim() });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function setLabourClassArchived(id: string, archived: boolean): Promise<void> {
   const { error } = await supabase.from('labour_cost_classes').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Live (not archived) rates; Admin, Finance and Executive read them (RLS), anyone else gets none. */
@@ -97,18 +97,18 @@ export async function saveLabourRate(i: LabourRateInput): Promise<string> {
       month_hours: i.monthHours, effective_from: i.effectiveFrom, effective_to: i.effectiveTo || null,
     },
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return String(data);
 }
 
 export async function endLabourRate(id: string, endDate: string): Promise<void> {
   const { error } = await supabase.rpc('end_labour_cost_rate', { p_id: id, p_end: endDate });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function archiveLabourRate(id: string): Promise<void> {
   const { error } = await supabase.rpc('archive_labour_cost_rate', { p_id: id });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 // ── labour class assignments (1720): the class a person in the people register holds from a date ─────────────
@@ -151,16 +151,16 @@ export async function saveLabourClassAssignment(i: LabourClassAssignmentInput): 
   const { data, error } = await supabase.rpc('save_labour_class_assignment', {
     p: { worker_id: i.workerId, class_id: i.classId, effective_from: i.effectiveFrom, effective_to: i.effectiveTo || null },
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return String(data);
 }
 
 export async function endLabourClassAssignment(id: string, endDate: string): Promise<void> {
   const { error } = await supabase.rpc('end_labour_class_assignment', { p_id: id, p_end: endDate });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function archiveLabourClassAssignment(id: string): Promise<void> {
   const { error } = await supabase.rpc('archive_labour_class_assignment', { p_id: id });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -27,7 +27,7 @@ export async function getSectionLinePlans(workOrderId: string, sectionId: string
   const { data, error } = await supabase.rpc('mrq_section_plan_for', {
     p_work_order_id: workOrderId, p_section_id: sectionId, p_item_ids: itemIds, ...(excludeRequestId ? { p_exclude_request: excludeRequestId } : {}),
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return ((data ?? []) as Array<{ item_id: string; section_plan_qty: number | null; section_prior_qty: number | null }>).map((r) => ({
     itemId: r.item_id, sectionPlanQty: r.section_plan_qty === null ? null : Number(r.section_plan_qty),
     sectionPriorQty: r.section_prior_qty === null ? null : Number(r.section_prior_qty),
@@ -47,18 +47,18 @@ export async function listAllocations(workOrderId: string): Promise<SectionAlloc
 export async function setAllocation(workOrderId: string, sectionId: string, itemId: string, quantity: string | null): Promise<void> {
   const { data: existing, error: readError } = await supabase.from('work_order_section_material_plan').select('id')
     .eq('section_id', sectionId).eq('item_id', itemId).maybeSingle();
-  if (readError) throw new AppError(readError.message, readError.code);
+  if (readError) throw toAppError(readError);
   if (quantity === null) {
     if (!existing) return;
     const { error } = await supabase.from('work_order_section_material_plan').delete().eq('id', existing.id);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     return;
   }
   const q = Number(quantity);
   const result = existing
     ? await supabase.from('work_order_section_material_plan').update({ quantity: q }).eq('id', existing.id)
     : await supabase.from('work_order_section_material_plan').insert({ work_order_id: workOrderId, section_id: sectionId, item_id: itemId, quantity: q });
-  if (result.error) throw new AppError(result.error.message, result.error.code);
+  if (result.error) throw toAppError(result.error);
 }
 
 export interface MaterialCheckRow {
@@ -75,7 +75,7 @@ export interface MaterialCheckRow {
 
 export async function getMaterialCheck(workOrderId: string): Promise<MaterialCheckRow[]> {
   const { data, error } = await supabase.rpc('work_order_section_material_check', { p_work_order_id: workOrderId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
     sectionId: (r.section_id as string | null) ?? null, itemId: String(r.item_id),
     planQty: r.plan_qty == null ? null : Number(r.plan_qty), requestedQty: Number(r.requested_qty),

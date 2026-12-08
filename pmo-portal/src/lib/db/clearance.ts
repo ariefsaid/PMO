@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -38,7 +38,7 @@ export interface ClearanceStateInput {
   expected_on?: string | null; reference?: string | null; file_path?: string | null;
 }
 
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 
 export async function listClearanceItems(): Promise<ClearanceItemRow[]> {

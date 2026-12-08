@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -126,7 +126,7 @@ export const CERTIFICATE_PAGE_SIZE = 50;
 
 interface RpcErrorLike { message: string; code?: string; details?: string | null }
 function throwRpc(error: RpcErrorLike): never {
-  throw new AppError(error.message, error.code, error.details ?? undefined);
+  throw toAppError(error);
 }
 
 const CERT_COLUMNS = 'id, po_id, procurement_id, project_id, work_order_id, vendor_company_id, currency, period_start, period_end, status, prepared_by, submitted_by, approved_by, gross, backcharge_total, net, invoice_id, bill_refusal, acceptance_id, returned_reason, cancel_reason, created_at';

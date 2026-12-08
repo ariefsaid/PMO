@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type TaskGroupRow = Tables<'task_groups'>;
@@ -18,7 +18,7 @@ export interface TaskGroupPatch {
 }
 
 function throwWrite(error: { message: string; code?: string }): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** The groups of one project, newest-last. RLS scopes the org; org_id is never sent. */
