@@ -17,6 +17,7 @@ export default defineConfig({
 		starlight({
 			title: { en: 'PMO user guide', id: 'Panduan pengguna PMO' },
 			favicon: '/favicon.svg',
+			customCss: ['./src/styles/custom.css'],
 			// English stays at the site root; Bahasa Indonesia pages live under /id/. Starlight shows the
 			// language menu in the header and falls back to English for a page with no Bahasa part.
 			defaultLocale: 'root',

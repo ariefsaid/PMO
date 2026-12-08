@@ -1,0 +1,4 @@
+/* Starlight sets the header dropdown widths inline (7em language, 6.25em theme), which cuts
+   "Bahasa Indonesia" and the Bahasa word "Otomatis". Widen both to fit their longest label. */
+starlight-lang-select label { --sl-select-width: 12em !important; }
+starlight-theme-select label { --sl-select-width: 7.5em !important; }
