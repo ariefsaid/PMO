@@ -192,6 +192,21 @@ describe('AC-IMP-080 reads', () => {
     expect(await dal.listCounts('f1')).toEqual({ rows: [], truncated: false });
     expect(await dal.listPlanLines('p1')).toEqual([]);
   });
+  it('AC-PERF-2106-1 getPositions asks for every float id in ONE RPC, in the order given', async () => {
+    h.calls.rpc.length = 0;
+    h.result.value = { data: [{ float_id: 'f1' }, { float_id: 'f2' }], error: null };
+    await expect(dal.getPositions(['f1', 'f2'])).resolves.toHaveLength(2);
+    expect(h.calls.rpc).toEqual([['get_imprest_positions', { p_float_ids: ['f1', 'f2'] }]]);
+  });
+  it('AC-PERF-2106-1 getPositions sends no request at all for an empty list', async () => {
+    h.calls.rpc.length = 0;
+    await expect(dal.getPositions([])).resolves.toEqual([]);
+    expect(h.calls.rpc).toEqual([]);
+  });
+  it('AC-PERF-2106-1 getPositions surfaces a read error instead of an empty position set', async () => {
+    h.result.value = { data: null, error: { message: 'nope', code: '42501' } };
+    await expect(dal.getPositions(['f1'])).rejects.toMatchObject({ code: '42501' });
+  });
   it('AC-IMP-080 position, usage and choices call their read RPCs', async () => {
     h.result.value = { data: [{ float_id: 'f1' }], error: null };
     expect(await dal.getPosition('f1')).toEqual({ float_id: 'f1' });

@@ -16,7 +16,7 @@ vi.mock('@/src/hooks/useImprest', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/src/hooks/useImprest')>();
   return {
     useImprestFloatPages: real.useImprestFloatPages,
-    useImprestPosition: () => ({ data: undefined, isPending: false, isError: false }),
+    useImprestPositions: () => ({ byId: new Map(), isPending: false, isError: false }),
     useEstablishFloat: () => ({ mutateAsync: vi.fn(), isPending: false }),
   };
 });

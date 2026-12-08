@@ -12,6 +12,7 @@ describe('imprestRepository', () => {
     ['listAllFloats', 'listAllFloats', [{ search: 'Harbour' }]],
     ['countFloats', 'countFloats', []],
     ['getPosition', 'getPosition', ['f1']],
+    ['getPositions', 'getPositions', [['f1', 'f2']]],
     ['getPlanUsage', 'getPlanUsage', ['f1', '2026-11-01']],
     ['floatChoices', 'floatChoices', ['p1', 'Vehicle']],
     ['listPlans', 'listPlans', ['f1']],

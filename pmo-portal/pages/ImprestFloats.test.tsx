@@ -26,7 +26,8 @@ vi.mock('@/src/hooks/useImprest', async () => {
       h.filtersSeen.push(filters);
       return asPagedQuery(h.floats);
     },
-    useImprestPosition: (id: string) => ({ data: h.positions[id], isPending: !(id in h.positions), isError: false }),
+    // #2106: the page reads every row's position from ONE batched request, so the mock hands back the whole map.
+    useImprestPositions: () => ({ byId: new Map(Object.entries(h.positions).filter(([, row]) => row !== undefined)), isPending: false, isError: false }),
     useEstablishFloat: () => h.establish,
   };
 });
