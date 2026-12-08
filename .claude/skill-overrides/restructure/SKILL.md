@@ -1,6 +1,6 @@
 ---
 name: restructure
-description: Use when redesigning, composing or recomposing a PMO app screen, when the owner asks for a better look or names ReUI as the model, or complains about hierarchy, density or layout. One screen at a time.
+description: Use when redesigning, composing or recomposing a PMO app screen, when the owner asks for a better look or names ReUI as the model, or complains about hierarchy, density or layout.
 ---
 
 # Restructure

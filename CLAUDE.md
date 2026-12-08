@@ -50,9 +50,8 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
   (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
   hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
   of it and a new hand-written table.
-- **A change to how a screen looks is a redesign of that screen**, done with the `restructure` skill,
-  one screen at a time, from a reference picture. The skill holds the pictures, the screens to copy
-  and the proof the owner sees (`node scripts/screen-gallery.mjs`).
+- **A screen redesign** uses the `restructure` skill and a reference picture. The skill holds the
+  pictures, the screens to copy and the proof the owner sees (`node scripts/screen-gallery.mjs`).
 - **Dropping something from a screen needs the owner's words naming it.**
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
 
