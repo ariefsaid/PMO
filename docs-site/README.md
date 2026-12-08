@@ -17,14 +17,30 @@ npm test        # converter tests
 
 ⚑ This repo is public, and so is everything this site publishes. Keep it to user-facing guides.
 
-## Cloudflare Pages setup (owner does this)
+## Publishing
 
-Pages → Create project → connect the repo:
+Cloudflare Pages project `pmo-docs` builds the branch `docs-live` and serves it at
+`docs.pmo-portal.com`. No CI workflow runs on `docs-live`, and only a move of that branch deploys
+the site.
 
-- Root directory: `docs-site`
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Environment variable: `NODE_VERSION` = `22`
-- Custom domain: e.g. `docs.pmo-portal.com`
+To publish, move `docs-live` to the commit you want live, usually the `main` tip after a release:
+
+```
+gh api -X PATCH repos/ariefsaid/PMO/git/refs/heads/docs-live -f sha=$(git rev-parse origin/main)
+```
+
+The call refuses anything except a fast-forward, so a publish never drops a commit.
+
+## Cloudflare Pages setup
+
+| Setting | Value |
+|---|---|
+| Production branch | `docs-live` |
+| Root directory | `docs-site` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Environment variable | `NODE_VERSION` = `22` |
+| Preview deployments | None |
+| Custom domain | `docs.pmo-portal.com` |
 
 The build reads `../docs/user-guide`, so the project needs the whole repo checkout (the default).
