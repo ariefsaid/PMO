@@ -39,7 +39,7 @@
  *                             backfill tick therefore overlaps the next tick's scan — precisely in
  *                             the >1000-row regime that makes any of this matter.)
  */
-import { AppError } from './appError.ts';
+import { toAppError } from './appError.ts';
 
 /**
  * One page's worth of rows.
@@ -84,7 +84,7 @@ export async function fetchAllPages<T>(
   // would step OVER the rows it withheld — losing money mid-scan with no error to show for it.
   for (let from = 0; ; ) {
     const { data, error } = await page(from, from + PAGE_SCAN_SIZE - 1);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const rows = data ?? [];
     for (const row of rows) out.push(row);
     if (rows.length < PAGE_SCAN_SIZE) break;
@@ -115,7 +115,7 @@ export async function fetchAllPagesParallel<T>(
   page: (from: number, to: number, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
 ): Promise<T[]> {
   const first = await page(0, PAGE_SCAN_SIZE - 1, true);
-  if (first.error) throw new AppError(first.error.message, first.error.code);
+  if (first.error) throw toAppError(first.error);
   const head = first.data ?? [];
   if (head.length < PAGE_SCAN_SIZE) return head;
   const total = first.count;
@@ -125,7 +125,7 @@ export async function fetchAllPagesParallel<T>(
   for (let from = PAGE_SCAN_SIZE; from < total; from += PAGE_SCAN_SIZE) starts.push(from);
   const pages = await mapBounded(starts, PARALLEL_PAGES, async (from) => {
     const res = await page(from, from + PAGE_SCAN_SIZE - 1, false);
-    if (res.error) throw new AppError(res.error.message, res.error.code);
+    if (res.error) throw toAppError(res.error);
     return res.data ?? [];
   });
   const out = [...head];
@@ -157,7 +157,7 @@ export async function fetchAllRowsByKeyset<T extends { id: string }>(
   let cursor: string | null = null;
   for (;;) {
     const { data, error } = await page(cursor, PAGE_SCAN_SIZE);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const rows = data ?? [];
     onPage?.(rows);
     for (const row of rows) out.push(row);
@@ -203,7 +203,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
     let result = first;
     for (;;) {
       result ??= await page(cursor, PAGE_SCAN_SIZE, upTo, false);
-      if (result.error) throw new AppError(result.error.message, result.error.code);
+      if (result.error) throw toAppError(result.error);
       const rows = result.data ?? [];
       result = undefined;
       onPage?.(rows);
@@ -215,7 +215,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
   };
 
   const first = await page(null, PAGE_SCAN_SIZE, null, true);
-  if (first.error) throw new AppError(first.error.message, first.error.code);
+  if (first.error) throw toAppError(first.error);
   const firstRows = first.data ?? [];
   const probes = Math.min(MAX_RANGE_PROBES, Math.floor((first.count ?? 0) / PAGE_SCAN_SIZE) - 1);
   if (firstRows.length < PAGE_SCAN_SIZE || probes < 1) return readRange(null, null, first);
@@ -223,7 +223,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
   const edges: string[] = [String(firstRows[firstRows.length - 1]!.id)];
   const found = await Promise.all(Array.from({ length: probes }, (_, i) => boundaryAt((i + 2) * PAGE_SCAN_SIZE - 1)));
   for (const { data, error } of found) {
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const id = data?.[0]?.id;
     if (id === undefined || String(id) <= edges[edges.length - 1]!) break;
     edges.push(String(id));

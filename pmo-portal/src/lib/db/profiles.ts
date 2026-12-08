@@ -1,3 +1,4 @@
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -10,7 +11,7 @@ export const PROFILE_LOOKUP_COLUMNS = 'id,full_name,email,role,built_in_role,sta
 /** Profiles eligible for the PM filter (role = 'Project Manager'; OD-2). RLS scopes org. */
 export async function listProjectManagers(): Promise<ProfileRow[]> {
   const { data, error } = await supabase.from('profiles').select(PROFILE_LOOKUP_COLUMNS).eq('role', 'Project Manager');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data ?? [];
 }
 

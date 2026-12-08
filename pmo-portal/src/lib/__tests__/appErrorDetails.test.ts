@@ -6,7 +6,7 @@ import { toAppError } from '@/src/lib/appError';
 /** #2984: a helper that rebuilds the error from `message` and `code` drops the DETAIL the refusal module reads. */
 const ROOTS = ['src', 'pages', 'components'];
 // The edge-function adapters run under Deno with explicit `.ts` imports; they keep their own conversion.
-const SKIP = ['src/lib/adapterSeam/', 'src/lib/appError.ts', 'src/lib/pagedRead.ts'];
+const SKIP = ['src/lib/adapterSeam/', 'src/lib/appError.ts'];
 
 // Attachment module, converted in a later slice (#2984).
 const PENDING = ['src/lib/db/documents.ts'];

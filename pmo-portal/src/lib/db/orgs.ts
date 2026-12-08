@@ -38,7 +38,7 @@ export async function setOrgSetupWorkflowsEnabled(enabled: boolean): Promise<boo
 export async function getOrgWithholdingAccounts(): Promise<OrgWithholdingAccounts> {
   const { data, error } = await supabase.from('organizations')
     .select('tax_prepaid_account,pph23_prepaid_account,pph4_2_prepaid_account').limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   const row = data?.[0];
   return {
     defaultAccount: row?.tax_prepaid_account ?? null,
@@ -58,7 +58,7 @@ export async function setOrgWithholdingAccounts(input: OrgWithholdingAccounts): 
     throw new Error('Tax-prepaid account must be at most 140 characters.');
   }
   const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   if (data?.length !== 1) throw new Error('Exactly one organization must be readable before changing its tax-prepaid accounts.');
   // The UPDATE selects the changed row and verifies it landed: PostgREST reports no error when an
   // UPDATE policy filters the target out, so a silent no-op must be surfaced as a refusal.
@@ -110,7 +110,7 @@ interface OrgSettingsRow {
  */
 export async function readOrgSettings(): Promise<OrgSettingsRow[]> {
   const { data, error } = await readOrgColumns<OrgSettingsRow>(['default_currency', 'default_locale', 'default_number_locale', 'default_timezone']);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data ? [data] : [];
 }
 
@@ -172,14 +172,14 @@ export async function getOrgProjectNumberPattern(): Promise<string | null> {
     .from('organizations')
     .select('project_number_pattern')
     .limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return data?.[0]?.project_number_pattern ?? null;
 }
 
 /** Admin-only write guarded by the exact set of RLS-readable organization IDs. */
 export async function setOrgProjectNumberPattern(value: string | null): Promise<void> {
   const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   if ((data?.length ?? 0) > 1) {
     throw new Error('More than one organization is readable; refusing to guess which one to write.');
   }
@@ -192,7 +192,7 @@ export async function setOrgProjectNumberPattern(value: string | null): Promise<
     .update({ project_number_pattern: normalized })
     .eq('id', orgId)
     .select('id');
-  if (updateError) throw new Error(updateError.message);
+  if (updateError) throw toAppError(updateError);
   if (!changed?.length) throw new Error('You do not have permission to update this organization setting.');
 }
 
@@ -201,7 +201,7 @@ export async function getOrgTaxDefault(): Promise<TaxTreatment | null> {
     .from('organizations')
     .select('default_tax_treatment')
     .limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   const value = data?.[0]?.default_tax_treatment;
   // ⚑ No fallback constant. A hardcoded 'exclusive' here would be a marker chosen by nobody that
   // survives every failure mode — an unreadable org row, a dropped column, a caller with no org —
@@ -224,7 +224,7 @@ export async function getOrgTaxDefault(): Promise<TaxTreatment | null> {
  */
 export async function getOrgLifecycleState(): Promise<OrgLifecycleState | null> {
   const { data, error } = await readOrgColumns<{ lifecycle_state?: unknown }>(['lifecycle_state']);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   const value = data?.lifecycle_state;
   return isOrgLifecycleState(value) ? value : null;
 }
@@ -249,7 +249,7 @@ export async function setOrgTaxDefault(value: TaxTreatment): Promise<void> {
   // anticipates). Then "the first row Postgres happens to return" silently flips the wrong org's
   // tax posture. Read the whole visible set and refuse ambiguity out loud instead.
   const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   if ((data?.length ?? 0) > 1) {
     throw new Error(
       'More than one organization is readable; refusing to guess which one to write. ' +
@@ -318,7 +318,7 @@ export interface OrgVendorTaxAccounts {
 export async function getOrgVendorTaxAccounts(): Promise<OrgVendorTaxAccounts> {
   const { data, error } = await supabase.from('organizations')
     .select('input_vat_account,pph23_payable_account,pph4_2_payable_account').limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   const row = data?.[0];
   return {
     inputVatAccount: row?.input_vat_account ?? null,
@@ -339,10 +339,10 @@ export async function setOrgVendorTaxAccounts(input: OrgVendorTaxAccounts): Prom
     throw new Error('A tax account name must be at most 140 characters.');
   }
   const { data, error } = await supabase.from('organizations').select('id');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   if (data?.length !== 1) throw new Error('Exactly one organization must be readable before changing its tax accounts.');
   const { data: updated, error: updateError } = await supabase.from('organizations').update(patch).eq('id', data[0].id).select('id');
-  if (updateError) throw new Error(updateError.message);
+  if (updateError) throw toAppError(updateError);
   assertWriteLanded(updated, 'Only an Admin can change the tax accounts.');
 }
 

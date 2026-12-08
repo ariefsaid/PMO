@@ -284,13 +284,13 @@ export async function listProjectNumbers(ids: readonly string[]): Promise<Array<
     .select('id,pmo_project_number')
     .in('id', uniqueIds)
     .limit(uniqueIds.length);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data ?? []) as Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>;
 }
 
 export async function getProject(id: string): Promise<ProjectWithRefs | null> {
   const { data, error } = await supabase.from('projects').select(SELECT).eq('id', id).maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data as unknown as ProjectWithRefs) ?? null;
 }
 
@@ -375,7 +375,7 @@ export async function listProjectsByClient(clientId: string): Promise<ProjectWit
     .from('projects')
     .select(SELECT)
     .eq('client_id', clientId);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data ?? []) as unknown as ProjectWithRefs[];
 }
 
