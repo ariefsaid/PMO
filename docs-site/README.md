@@ -20,7 +20,7 @@ npm test        # converter tests
 ## Publishing
 
 Cloudflare Pages project `pmo-docs` builds the branch `docs-live` and serves it at
-`docs.pmo-portal.com`. No CI workflow runs on `docs-live`, and only a move of that branch deploys
+`docs.pmo-portal.com` (also `pmo-docs-3f0.pages.dev`). Preview builds are off, so no other branch builds. No CI workflow runs on `docs-live`, and only a move of that branch deploys
 the site.
 
 To publish, move `docs-live` to the commit you want live, usually the `main` tip after a release:
