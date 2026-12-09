@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl } from '@/src/lib/attachments';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -140,12 +140,7 @@ export async function archiveExpenseReceipt(id: string): Promise<void> {
 }
 
 export async function getExpenseReceiptUrl(path: string, opts?: { download?: boolean }): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS, opts?.download ? { download: path.split('/').pop() || 'receipt' } : undefined);
-  if (error) throwStorage(error);
-  if (!data?.signedUrl) throw new AppError('Could not generate download link');
-  return data.signedUrl;
+  return signAttachmentUrl(BUCKET, path, { download: opts?.download, downloadFallback: 'receipt' });
 }
 
 export async function cleanupExpenseReceiptObject(path: string): Promise<void> {

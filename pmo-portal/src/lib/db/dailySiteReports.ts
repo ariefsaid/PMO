@@ -3,7 +3,7 @@ import { AppError, toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { isPostgresAuthored42501 } from '@/src/lib/classifyMutationError';
 
 /**
@@ -283,20 +283,23 @@ export function buildSiteReportPhotoPath(orgId: string, reportId: string, photoI
  *  its plain sentence; anything else keeps the generic recoverable handling. */
 export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file: File, kind: DsrPhoto['kind'] = 'paper_form'): Promise<void> {
   const path = buildSiteReportPhotoPath(report.org_id, report.id, crypto.randomUUID(), file.name || 'photo.jpg');
-  const bucket = supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET);
-  const { error: upErr } = await bucket.upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (upErr) throw isPostgresAuthored42501(upErr.message)
-    ? new AppError(upErr.message, '42501')
-    : new AppError(upErr.message);
-  const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
-  if (error) {
-    await bucket.remove([path]);
-    fail(error);
-  }
+  // Keep the existing distinction between a returned insert error and a rejected request.
+  let recordResponded = false;
+  await uploadThenRecord({
+    bucket: SITE_REPORT_PHOTOS_BUCKET, path, file, propagateCleanupError: true,
+    shouldCleanup: () => recordResponded,
+    uploadError: (error) => new AppError(error.message, isPostgresAuthored42501(error.message) ? '42501' : undefined),
+    record: async () => {
+      const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
+      recordResponded = true;
+      if (error) fail(error);
+    },
+  });
 }
 
 export async function photoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the photo');
-  return data.signedUrl;
+  return signAttachmentUrl(SITE_REPORT_PHOTOS_BUCKET, path, {
+    missingMessage: 'Could not open the photo',
+    storageError: (error) => new AppError(error.message),
+  });
 }
