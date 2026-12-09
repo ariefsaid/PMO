@@ -72,7 +72,7 @@ describe('#3297 removing a paper-form photo from a submitted report', () => {
   it('the uploader removes one after a confirmation, and the second photo keeps the report valid', async () => {
     h.m.removePhoto.mutateAsync.mockResolvedValue(undefined);
     renderPhotos(report('submitted'), [paperForm(1, 'u1'), paperForm(2, 'u1')], { currentUserId: 'u1' });
-    await userEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
+    await userEvent.click(screen.getAllByRole('button', { name: /^Remove form-/ })[0]);
     expect(h.m.removePhoto.mutateAsync).not.toHaveBeenCalled();
     expect(screen.getByText('The removal is kept in the report history.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
@@ -81,22 +81,23 @@ describe('#3297 removing a paper-form photo from a submitted report', () => {
 
   it('offers no removal while the report is a draft, and none for the last paper-form photo', () => {
     renderPhotos(report('draft'), [paperForm(1, 'u1'), paperForm(2, 'u1')], { currentUserId: 'u1' });
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove form-/ })).not.toBeInTheDocument();
     renderPhotos(report('submitted'), [paperForm(1, 'u1')], { currentUserId: 'u1' });
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove form-/ })).not.toBeInTheDocument();
   });
 
   it('offers no removal to a member who did not upload it, but an Admin sees it', () => {
     renderPhotos(report('submitted'), [paperForm(1, 'u2'), paperForm(2, 'u2')], { currentUserId: 'u1' });
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove form-/ })).not.toBeInTheDocument();
     renderPhotos(report('submitted'), [paperForm(1, 'u2'), paperForm(2, 'u2')], { currentUserId: 'u1', isAdmin: true });
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Remove form-/ })).toHaveLength(2);
   });
 
   it('offers no removal on another kind of photo, which the database would refuse', () => {
     const other: DsrPhoto = { id: 'o1', kind: 'other', file_path: 'o1/r1/x/site.jpg', created_at: '2026-03-10T10:00:00Z', uploaded_by_id: 'u1' };
     renderPhotos(report('submitted'), [paperForm(1, 'u1'), paperForm(2, 'u1'), other], { currentUserId: 'u1' });
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Remove site.jpg' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Remove form-/ })).toHaveLength(2);
   });
 });
 

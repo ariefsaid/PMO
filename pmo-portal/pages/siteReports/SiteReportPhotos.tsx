@@ -106,7 +106,8 @@ export const SiteReportPhotos: React.FC<{
                 {p.kind === 'paper_form' && <StatusPill variant="neutral">{t('photos.paperForm', 'Paper form')}</StatusPill>}
                 <span className="tabular-nums text-muted-foreground">{formatDay(p.created_at)}</span>
                 {mayRemove(p) && (
-                  <Button variant="ghost" size="sm" onClick={() => { setRemoveError(null); setRemoving(p); }}>{t('photos.remove', 'Remove')}</Button>
+                  <Button variant="ghost" size="sm" aria-label={`${t('photos.remove', 'Remove')} ${p.file_path.split('/').pop()}`}
+                    onClick={() => { setRemoveError(null); setRemoving(p); }}>{t('photos.remove', 'Remove')}</Button>
                 )}
               </span>
             </li>
