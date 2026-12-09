@@ -99,10 +99,7 @@ export async function getWorkOrderReturnSources(workOrderId: string): Promise<Wo
     .eq('document.kind', 'issue')
     .eq('document.status', 'Posted');
   if (error) throw toAppError(error);
-  const issues = ((data ?? []) as unknown as Array<{
-    id: string; line_no: number; item_id: string; quantity: string | number;
-    document: { warehouse_id: string; occurred_on: string };
-  }>).sort((a, b) => a.document.occurred_on.localeCompare(b.document.occurred_on) || a.line_no - b.line_no || a.id.localeCompare(b.id));
+  const issues = [...(data ?? [])].sort((a, b) => a.document.occurred_on.localeCompare(b.document.occurred_on) || a.line_no - b.line_no || a.id.localeCompare(b.id));
   if (issues.length === 0) return [];
   const { data: returned, error: returnedError } = await supabase.from('stock_document_lines')
     .select('source_line_id, quantity, document:stock_documents!inner(kind, status)')
@@ -111,7 +108,8 @@ export async function getWorkOrderReturnSources(workOrderId: string): Promise<Wo
     .eq('document.status', 'Posted');
   if (returnedError) throw toAppError(returnedError);
   const remaining = new Map(issues.map((l) => [l.id, String(l.quantity)]));
-  for (const line of (returned ?? []) as unknown as Array<{ source_line_id: string; quantity: string | number }>) {
+  for (const line of returned ?? []) {
+    if (!line.source_line_id) continue;
     remaining.set(line.source_line_id, subtractDecimal(remaining.get(line.source_line_id) ?? '0', String(line.quantity)));
   }
   return issues
