@@ -466,6 +466,8 @@ export function breadcrumbForPath(
       '/incoming-payments': 'shell.nav.incomingPayments',
       '/revenue-by-project': 'shell.nav.revenueByProject',
       '/settings/profile': 'shell.nav.profileSettings',
+      '/reports': 'financeHub:hub.reports',
+      '/home': 'dashboard:hub.company.title',
     };
     const i18nKey = PLACEHOLDER_I18N_KEY[pathname];
     return i18nKey
