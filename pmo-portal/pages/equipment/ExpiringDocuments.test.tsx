@@ -23,10 +23,42 @@ const row = (over: Record<string, unknown> = {}) => ({
   number: 'WP-1', expires_on: '2026-12-20', days_left: 30, medical_status: null, location_note: 'Site office', ...over,
 });
 import { ToastProvider } from '@/src/components/ui';
-const renderPage = () => render(<MemoryRouter><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter>);
+const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter>);
 
 describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+
+  it.each([
+    ['person', 'Person One', 'Crane One'],
+    ['equipment', 'Crane One', 'Person One'],
+  ])('filters the list to %s documents', (kind, visible, hidden) => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    renderPage(`/?kind=${kind}`);
+    expect(screen.getAllByText(visible).length).toBeGreaterThan(0);
+    expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+  });
+
+  it('keeps the filter available when no documents match', () => {
+    h.q.data = [row()];
+    renderPage('/?kind=equipment');
+    expect(screen.getByText('No documents match this filter')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Subject filter options/ })).toBeInTheDocument();
+  });
+
+  it('lets a reader select equipment and remove the filter', async () => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.click(await screen.findByRole('option', { name: 'Subject' }));
+    await user.click(await screen.findByRole('option', { name: 'is' }));
+    await user.click(await screen.findByRole('option', { name: 'Equipment' }));
+    expect(screen.queryByText('Person One')).not.toBeInTheDocument();
+    expect(screen.getByText('Crane One')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Subject filter options' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove filter' }));
+    expect(screen.getByText('Person One')).toBeInTheDocument();
+  });
 
   it('lists what expires, with days left and where the paper is kept', () => {
     h.q.data = [row(), row({ id: 'd2', subject_name: 'Crane One', type_name: 'Equipment certificate', days_left: -3, number: 'EC-1' })];

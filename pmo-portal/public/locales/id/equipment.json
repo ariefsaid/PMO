@@ -323,6 +323,8 @@
       "unfit": "Tidak layak"
     },
     "subject": "Orang / peralatan",
+    "filterSubject": "Subjek",
+    "filterEmpty": "Tidak ada dokumen yang cocok dengan filter ini",
     "title": "Dokumen akan kedaluwarsa",
     "type": "Dokumen",
     "renew": "Catat perpanjangan",

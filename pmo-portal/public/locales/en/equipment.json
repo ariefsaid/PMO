@@ -310,6 +310,8 @@
   "expiry": {
     "title": "Expiring documents",
     "subject": "Person / equipment",
+    "filterSubject": "Subject",
+    "filterEmpty": "No documents match this filter",
     "type": "Document",
     "detail": "Number / status",
     "expires": "Expires",
