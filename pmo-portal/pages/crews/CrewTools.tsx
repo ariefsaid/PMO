@@ -9,14 +9,16 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCrews } from '@/src/hooks/useCrews';
-import { useOpenToolReports, useToolLines, useToolMayManage, useToolMutations, useToolSettings } from '@/src/hooks/useCrewTools';
-import type { ToolLineRow, ToolReportRow } from '@/src/lib/repositories/crewTools';
+import { useOpenToolReports, useToolKit, useToolLines, useToolMayManage, useToolMutations, useToolSettings } from '@/src/hooks/useCrewTools';
+import type { KitItem, ToolLineRow, ToolReportRow } from '@/src/lib/repositories/crewTools';
 import { crewToolRepository } from '@/src/lib/repositories/crewTools';
 import { canReport, summariseLine, type ToolReport, type ToolReportKind, type ToolResolution } from '@/src/lib/crewToolQuantity';
 import { FileInput } from '@/src/components/ui/FormFields';
 import { formatDay } from '@/src/lib/format';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { useCrewToolErrorText } from './crewErrors';
+
+const TASK_PILL: Record<string, 'open' | 'progress' | 'overdue'> = { 'To Do': 'open', 'In Progress': 'progress', Blocked: 'overdue', Done: 'open' };
 
 const asReport = (r: ToolReportRow): ToolReport => ({ id: r.id, kind: r.kind, qty: r.qty, status: r.status, due_on: r.due_on });
 
@@ -240,6 +242,64 @@ const SettingsCard: React.FC = () => {
   );
 };
 
+/** The organisation's standard kit: the list a crew's register starts from (#3101). Admin, Executive and Project Manager write it. */
+const KitCard: React.FC = () => {
+  const { t } = useTranslation('crewTools');
+  const writeError = useCrewToolErrorText();
+  const { toast } = useToast();
+  const kit = useToolKit();
+  const { addKitItem, archiveKitItem } = useToolMutations();
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [qty, setQty] = useState('1');
+  const [problem, setProblem] = useState<string | null>(null);
+  const n = Number(qty);
+  const add = () => {
+    setProblem(null);
+    void (async () => {
+      try {
+        await addKitItem.mutateAsync({ name: name.trim(), code: code.trim() || null, qty: n });
+        setName(''); setCode(''); setQty('1');
+        toast(t('crewTools:kitItemAdded', 'Added to the kit'), undefined, 'success');
+      } catch (err) { setProblem(writeError(err)); }
+    })();
+  };
+  const remove = (id: string) => {
+    setProblem(null);
+    void (async () => {
+      try {
+        await archiveKitItem.mutateAsync(id);
+        toast(t('crewTools:kitRemoved', 'Removed from the kit'), undefined, 'success');
+      } catch (err) { setProblem(writeError(err)); }
+    })();
+  };
+  const columns: Column<KitItem>[] = [
+    { key: 'name', header: t('crewTools:kitName', 'Tool'), kind: 'primary', rowHeader: true, cell: (k) => <span>{k.name}{k.code && <span className="ml-2 record-id text-muted-foreground">{k.code}</span>}</span> },
+    { key: 'qty', header: t('crewTools:kitQty', 'Quantity'), align: 'num', cell: (k) => k.qty },
+    { key: 'rm', header: '', cell: (k) => <Button variant="ghost" size="sm" onClick={() => remove(k.id)}>{t('crewTools:kitRemove', 'Remove')}</Button> },
+  ];
+  return (
+    <Card seam className="mt-6">
+      <CardHead>{t('crewTools:kitTitle', 'Standard tool kit')}</CardHead>
+      {kit.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : kit.isError ? (
+        <CardPad><ListState variant="error" title={t('crewTools:kitError', 'Could not load the kit')} onRetry={() => void kit.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
+      ) : (
+        <DataTable<KitItem> embedded rows={kit.data} columns={columns} rowKey={(k) => k.id} tableId="crew-tool-kit-table"
+          state={kit.data.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:kitEmpty', 'No standard kit yet')} />
+      )}
+      <CardPad>
+        <div className="grid gap-3 sm:grid-cols-[1fr_140px_120px_auto] sm:items-end">
+          <TextField label={t('crewTools:kitName', 'Tool')} value={name} onChange={setName} />
+          <TextField label={t('crewTools:kitCode', 'Code')} code value={code} onChange={setCode} />
+          <NumberField label={t('crewTools:kitQty', 'Quantity')} value={qty} onChange={setQty} inputMode="numeric" />
+          <Button variant="outline" onClick={add} disabled={name.trim() === '' || !Number.isInteger(n) || n < 1 || addKitItem.isPending}>{t('crewTools:kitAdd', 'Add to kit')}</Button>
+        </div>
+        {problem && <p role="alert" className="mt-2 text-sm text-destructive-text">{problem}</p>}
+      </CardPad>
+    </Card>
+  );
+};
+
 /** Photos of one report, opened through short-lived links (the bucket is private). */
 const ReportPhotos: React.FC<{ reportId: string }> = ({ reportId }) => {
   const { t } = useTranslation('crewTools');
@@ -284,7 +344,7 @@ export const CrewTools: React.FC = () => {
   const [correcting, setCorrecting] = useState<ToolReportRow | null>(null);
   const [archiving, setArchiving] = useState<ToolLineRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const { updateLine } = useToolMutations();
+  const { updateLine, applyKit } = useToolMutations();
 
   const openReport = (l: ToolLineRow) => {
     setDraftReportIds((prev) => (prev[l.id] ? prev : { ...prev, [l.id]: crypto.randomUUID() }));
@@ -325,6 +385,26 @@ export const CrewTools: React.FC = () => {
     })();
   };
 
+  const applyStandardKit = () => {
+    if (!crewId) return;
+    setProblem(null);
+    void (async () => {
+      try {
+        const added = await applyKit.mutateAsync(crewId);
+        toast(added > 0 ? t('crewTools:kitApplied', '{{count}} tools added from the kit', { count: added })
+          : t('crewTools:kitNothing', 'This crew already has every tool in the kit'), undefined, 'success');
+      } catch (err) { setProblem(writeError(err)); }
+    })();
+  };
+
+  const taskStatusLabel = (st: string | null) => {
+    switch (st) {
+      case 'In Progress': return t('crewTools:taskStatus.progress', 'In progress');
+      case 'Done': return t('crewTools:taskStatus.done', 'Done');
+      case 'Blocked': return t('crewTools:taskStatus.blocked', 'Blocked');
+      default: return t('crewTools:taskStatus.todo', 'To do');
+    }
+  };
   const lineColumns: Column<ToolLineRow>[] = [
     { key: 'name', header: t('crewTools:name', 'Tool'), kind: 'primary', rowHeader: true,
       cell: (l) => <span>{l.name}{(l.code || l.serial) && <span className="ml-2 record-id text-muted-foreground">{l.serial ?? l.code}</span>}</span> },
@@ -339,6 +419,10 @@ export const CrewTools: React.FC = () => {
   const reportColumns: Column<ToolReportRow>[] = [
     { key: 'tool', header: t('crewTools:name', 'Tool'), kind: 'primary', rowHeader: true, cell: (r) => `${r.line_name} x${r.qty}` },
     { key: 'kind', header: t('crewTools:kindColumn', 'Type'), cell: (r) => (r.kind === 'damaged' ? t('crewTools:kindDamaged', 'Damaged') : t('crewTools:kindLost', 'Lost')) },
+    { key: 'replacement', header: t('crewTools:replacement', 'Replacement'),
+      cell: (r) => (r.task_name
+        ? (<span className="flex flex-wrap items-center gap-2">{r.task_name}<StatusPill variant={TASK_PILL[r.task_status ?? ''] ?? 'open'}>{taskStatusLabel(r.task_status)}</StatusPill></span>)
+        : <span className="text-muted-foreground">{t('crewTools:noReplacement', 'No task')}</span>) },
     { key: 'due', header: t('crewTools:due', 'Due'),
       cell: (r) => (<span>{formatDay(r.due_on)}{overdue.has(r.id) && <StatusPill variant="overdue" className="ml-2">{t('crewTools:overdue', 'Overdue')}</StatusPill>}</span>) },
     { key: 'by', header: t('crewTools:reportedBy', 'Reported by'), cell: (r) => nameOf(r.reported_by) },
@@ -364,7 +448,11 @@ export const CrewTools: React.FC = () => {
       </div>
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
       <Card seam>
-        <CardHead actions={canManage ? <Button variant="outline" size="sm" onClick={() => setEditing('new')}><Icon name="plus" />{t('crewTools:add', 'Add tool')}</Button> : undefined}>
+        <CardHead actions={canManage ? (
+          <span className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={applyStandardKit} disabled={applyKit.isPending}>{t('crewTools:kitApply', 'Add standard kit')}</Button>
+            <Button variant="outline" size="sm" onClick={() => setEditing('new')}><Icon name="plus" />{t('crewTools:add', 'Add tool')}</Button>
+          </span>) : undefined}>
           {t('crewTools:linesTitle', 'Tools of {{crew}}', { crew: crew?.name ?? '' })}
         </CardHead>
           {lines.isPending ? <CardPad><ListState variant="loading" shape="table" rows={3} /></CardPad> : lines.isError ? (
@@ -386,6 +474,7 @@ export const CrewTools: React.FC = () => {
               state={reportRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noReports', 'Nothing damaged or lost right now')} />
           )}
       </Card>
+      {canConfigure && <KitCard />}
       {canConfigure && <SettingsCard />}
       {reporting && (
         <ReportSheet

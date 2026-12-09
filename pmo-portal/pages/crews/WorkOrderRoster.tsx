@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import {
-  Button, Card, CardHead, CardPad, ConfirmDialog, DataTable, DateField, EntityFormModal, FormGrid, Icon, ListState, ReadState,
+  Button, Card, CardHead, Checkbox, CardPad, ConfirmDialog, DataTable, DateField, EntityFormModal, FormGrid, Icon, ListState, ReadState,
   SelectField, StatusPill, useToast, useUrlFilters, type Column, type SubmitError,
 } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useCrewMutations, useCrews, useWorkOrderCrews, useWorkOrderRoster } from '@/src/hooks/useCrews';
+import { useCrewMutations, useCrewSchedule, useCrewWorkOrders, useCrews, useWorkOrderCrews, useWorkOrderRoster } from '@/src/hooks/useCrews';
 import { useLeaveOnDate } from '@/src/hooks/useLeave';
 import { useReleaseHolds } from '@/src/hooks/useMedicalRelease';
 import type { ReleaseState } from '@/src/lib/repositories/medicalRelease';
@@ -25,10 +25,18 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
   const writeError = useCrewErrorText();
   const { toast } = useToast();
   const crews = useCrews();
-  const { roster } = useCrewMutations();
+  const { rosterReplacing } = useCrewMutations();
   const [crewId, setCrewId] = useState('');
   const [start, setStart] = useState(from);
   const [end, setEnd] = useState('');
+  const [endOld, setEndOld] = useState(true);
+  // #3101: an open-ended placement of this crew on another work order, started before the new one, blocks the roster.
+  // Offer to end it the day before, in the same save. A later-starting one cannot be ended that way; the database refuses it.
+  const schedule = useCrewSchedule(crewId || null);
+  const workOrders = useCrewWorkOrders();
+  const open = (schedule.data ?? []).find((p) => p.work_order_id !== workOrderId && p.valid_to === null && p.valid_from < start) ?? null;
+  const openWo = open ? workOrders.data?.find((w) => w.id === open.work_order_id) : null;
+  const openName = openWo ? (openWo.wo_number ?? openWo.title) : t('crews:anotherWorkOrder', 'another work order');
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const submit = async (e: React.FormEvent) => {
@@ -36,7 +44,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
     setBusy(true);
     setSubmitError(null);
     try {
-      await roster.mutateAsync({ work_order_id: workOrderId, crew_id: crewId, valid_from: start, valid_to: end || null });
+      await rosterReplacing.mutateAsync({ input: { work_order_id: workOrderId, crew_id: crewId, valid_from: start, valid_to: end || null }, endOpen: open !== null && endOld });
       toast(t('crews:rostered', 'Crew rostered'), undefined, 'success');
       onClose();
     } catch (err) {
@@ -53,6 +61,16 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
         <DateField label={t('crews:from', 'From')} required value={start} onChange={setStart} />
         <DateField label={t('crews:to', 'To')} value={end} onChange={setEnd} min={start} />
       </FormGrid>
+      {open && (
+        <div className="mt-3" data-testid="roster-end-old">
+          <Checkbox checked={endOld} onChange={setEndOld} label={t('crews:endOldLabel', 'End the open placement on {{name}}', { name: openName })}>
+            {t('crews:endOldLabel', 'End the open placement on {{name}}', { name: openName })}
+          </Checkbox>
+          <p className="mt-1 text-control text-muted-foreground">
+            {t('crews:endOldHelp', 'This crew has no end date on {{name}}. It stops there the day before {{date}}.', { name: openName, date: formatDay(start) })}
+          </p>
+        </div>
+      )}
     </EntityFormModal>
   );
 };
