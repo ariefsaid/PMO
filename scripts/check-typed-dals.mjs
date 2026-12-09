@@ -51,6 +51,8 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES_FILE = 'pmo-portal/src/lib/supabase/database.types.ts';
 
 const CASTS = ['as unknown as', 'as never'];
+/** The client itself cast to `any` (#2979): `(supabase as any).rpc(...)` or `supabase.from('t' as any)`. */
+const ANY_CLIENT_CAST = /\bsupabase\s+as\s+any\b|\b(?:from|rpc)\(\s*['"\w]+['"]?\s+as\s+any\b/;
 /** Outside the DAL folder, only a file that imports the Supabase client can hold an untyped client. */
 const SCAN_ROOTS = ['pmo-portal/src/lib/db', 'pmo-portal/src/lib/repositories', 'pmo-portal/src/lib/viewspec', 'pmo-portal/pages'];
 const CLIENT_IMPORT = /from\s+['"][^'"]*supabase\/client(?:\.ts)?['"]/;
@@ -73,7 +75,7 @@ const PRE_GATE_DEBT = [
   'src/lib/db/expenseClaims.ts', 'src/lib/db/imprest.ts',
   'src/lib/db/journals.ts', 'src/lib/db/managementPack.ts', 'src/lib/db/materialRequests.ts',
   'src/lib/db/meetings.ts', 'src/lib/db/opportunity.ts',
-  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts', 'src/lib/db/people.ts',
+  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts',
   'src/lib/db/procurementCrud.ts', 'src/lib/db/procurementFiles.ts', 'src/lib/db/procurementImportSkip.ts',
   'src/lib/db/procurementLedger.ts', 'src/lib/db/procurementLifecycle.ts', 'src/lib/db/procurementPaymentCeiling.ts',
   'src/lib/db/procurementRecords.ts', 'src/lib/db/procurements.ts', 'src/lib/db/projectStageEntries.ts',
@@ -140,7 +142,7 @@ export function stripComments(src) {
 export function findCasts(src) {
   const out = [];
   stripComments(src).split('\n').forEach((line, i) => {
-    for (const c of CASTS) if (line.includes(c)) { out.push({ line: i + 1, snippet: line.trim() }); break; }
+    if (CASTS.some((c) => line.includes(c)) || ANY_CLIENT_CAST.test(line)) out.push({ line: i + 1, snippet: line.trim() });
   });
   return out;
 }
@@ -230,6 +232,8 @@ if (isRunAsMain && process.argv.includes('--self-test')) {
   t('catches a Loose client cast', casts.length === 2);
   t('ignores a cast in a line comment', !casts.some((c) => c.line === 3));
   t('ignores a cast in a block comment', !casts.some((c) => c.line === 4));
+  t('catches the client cast to any', findCasts('const { error } = await (supabase as any).rpc("x", {});').length === 1);
+  t('catches a table name cast to any', findCasts("supabase.from('t' as any)").length === 1);
   t('ignores a typed call', !casts.some((c) => c.line === 5));
 
   const client = "import { supabase } from '@/src/lib/supabase/client';";
