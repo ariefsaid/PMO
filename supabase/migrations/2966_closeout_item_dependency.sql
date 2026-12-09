@@ -1,12 +1,12 @@
--- 2965_closeout_item_dependency.sql — a close-out item waits only for the item it records a dependency on (#3143).
+-- 2966_closeout_item_dependency.sql — a close-out item waits only for the item it records a dependency on (#3143).
 -- 1401 made every required item wait for every earlier required item, so an owner whose item came later sat idle while other
 -- roles' items were open. Position now carries no order at all: an item may be done in any order. Where a real dependency
 -- exists the organisation records it: an item in the checklist may name one earlier item it waits for, and the copy on an
 -- issued work order keeps that link. complete_closeout_item refuses an item whose recorded dependency is not done and accepts
 -- every other order; an item that records none is free. Position order and the "next item starts" chain are gone from the
 -- body, so every item is current from the issue day.
--- Proven by supabase/tests/2965_closeout_item_dependency.test.sql (and 1400_work_order_closeout.test.sql for the close guard).
--- REVERSE: rollback/2965_closeout_item_dependency_down.sql
+-- Proven by supabase/tests/2966_closeout_item_dependency.test.sql (and 1400_work_order_closeout.test.sql for the close guard).
+-- REVERSE: rollback/2966_closeout_item_dependency_down.sql
 -- drops: set_closeout_checklist(jsonb) | "insert into public.closeout_checklist_templates (org_id, position, name, required, target_days, owner_job_role)" | the item now also records the earlier item it waits for (#3143)
 -- drops: set_closeout_checklist(jsonb) | "values (v_org, v_pos, btrim(v_item ->> 'name'), coalesce((v_item ->> 'required')::boolean, true), v_days::smallint, v_owner);" | the dependency position is written with the item (#3143)
 -- drops: complete_closeout_item(uuid,date) | "v_prev date;" | the earlier-items order rule and its date chain are gone (#3143)

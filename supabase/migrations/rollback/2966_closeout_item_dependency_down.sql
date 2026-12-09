@@ -1,4 +1,4 @@
--- Reverses 2965_closeout_item_dependency.sql: restores the three bodies from 2040 and 1401 and drops the dependency columns.
+-- Reverses 2966_closeout_item_dependency.sql: restores the three bodies from 2040 and 1401 and drops the dependency columns.
 -- The previous behaviour is back: every required item waits for the earlier required items, and a done required item starts
 -- the next one.
 create or replace function public.set_closeout_checklist(p_items jsonb) returns integer

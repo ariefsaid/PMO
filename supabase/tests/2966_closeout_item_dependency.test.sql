@@ -1,4 +1,4 @@
--- 2965_closeout_item_dependency.test.sql — a close-out item waits only for the item it records a dependency on (#3143).
+-- 2966_closeout_item_dependency.test.sql — a close-out item waits only for the item it records a dependency on (#3143).
 -- An item with no recorded dependency is done in any order, whatever its position; an item whose recorded dependency is
 -- open is refused with item-blocked; the dependency is copied from the organisation's list when the work order is issued.
 -- Ids: 31430000-… (synthetic). Org a1 has the list; users b1 admin, b2 finance, b3 storekeeper (owner job role).
