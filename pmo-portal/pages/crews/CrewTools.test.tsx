@@ -53,7 +53,7 @@ describe('crew tools screen', () => {
   beforeEach(() => {
     h.report.mockClear(); h.close.mockClear(); h.correct.mockClear();
     h.allow = { report: true, manage: true, close: true, configure: false };
-    h.lines = [hammer]; h.reports = [];
+    h.lines = [hammer]; h.reports = []; h.kit = [];
   });
   it('AC-CTR-004 shows held, damaged, lost and usable quantities of each line', () => {
     render(<ToastProvider><CrewTools /></ToastProvider>);
@@ -143,6 +143,7 @@ describe('crew tools screen', () => {
     expect(row).toHaveTextContent('In progress');
   });
   it('#3101 a crew manager adds the standard kit to the crew and is told how many tools were added', async () => {
+    h.kit = [{ id: 'k1', name: 'Level', code: null, qty: 2 }];
     render(<ToastProvider><CrewTools /></ToastProvider>);
     await userEvent.click(screen.getByRole('button', { name: 'Add standard kit' }));
     await waitFor(() => expect(h.applyKit).toHaveBeenCalledWith('c1'));
@@ -155,5 +156,9 @@ describe('crew tools screen', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Tool' }), 'Level');
     await userEvent.click(screen.getByRole('button', { name: 'Add to kit' }));
     await waitFor(() => expect(h.addKitItem).toHaveBeenCalledWith({ name: 'Level', code: null, qty: 1 }));
+  });
+  it('#3101 the Add standard kit button stays off while the organisation has no kit', () => {
+    render(<ToastProvider><CrewTools /></ToastProvider>);
+    expect(screen.getByRole('button', { name: 'Add standard kit' })).toBeDisabled();
   });
 });

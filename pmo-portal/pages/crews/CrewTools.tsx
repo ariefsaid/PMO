@@ -345,6 +345,7 @@ export const CrewTools: React.FC = () => {
   const [archiving, setArchiving] = useState<ToolLineRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const { updateLine, applyKit } = useToolMutations();
+  const kitItems = useToolKit();
 
   const openReport = (l: ToolLineRow) => {
     setDraftReportIds((prev) => (prev[l.id] ? prev : { ...prev, [l.id]: crypto.randomUUID() }));
@@ -450,7 +451,7 @@ export const CrewTools: React.FC = () => {
       <Card seam>
         <CardHead actions={canManage ? (
           <span className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={applyStandardKit} disabled={applyKit.isPending}>{t('crewTools:kitApply', 'Add standard kit')}</Button>
+            <Button variant="outline" size="sm" onClick={applyStandardKit} disabled={applyKit.isPending || (kitItems.data?.length ?? 0) === 0}>{t('crewTools:kitApply', 'Add standard kit')}</Button>
             <Button variant="outline" size="sm" onClick={() => setEditing('new')}><Icon name="plus" />{t('crewTools:add', 'Add tool')}</Button>
           </span>) : undefined}>
           {t('crewTools:linesTitle', 'Tools of {{crew}}', { crew: crew?.name ?? '' })}
