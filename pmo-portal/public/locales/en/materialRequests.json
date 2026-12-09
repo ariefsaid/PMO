@@ -290,7 +290,13 @@
     "jobRoleOff": "Built-in roles are off, so this cannot change. Turn them on in Administration to pick another.",
     "jobRoleHelp": "People without a built-in role count when their access level is the one this role is built on.",
     "roleSetByJobRole": "Set by the built-in role.",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "minLead": "Earliest request day",
+    "minLeadSub": "How many days ahead a request must be needed. 0 allows a request for today.",
+    "minLeadError": "Couldn't load the earliest day",
+    "minLeadDays": "Days ahead",
+    "minLeadSaved": "Earliest day saved",
+    "saveMinLead": "Save earliest day"
   },
   "status": {
     "approved": "Approved",
