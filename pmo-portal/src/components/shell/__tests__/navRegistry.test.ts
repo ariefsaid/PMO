@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UserRole } from '@/types';
 import type { OrgFeatureKey } from '@/src/lib/features';
-import { NAV_REGISTRY, NAV_PLACEMENTS, audienceRoles } from '../navRegistry';
+import { ADMINISTRATION_SECTIONS, NAV_REGISTRY, NAV_PLACEMENTS, audienceRoles } from '../navRegistry';
 import { ALL_ITEMS, visibleNavItems, type NavVisibility } from '../Rail';
 import { MODULES, PLACEHOLDER_TITLES, breadcrumbForPath, modulesForRole } from '../routeMatch';
 import { NAVIGATION_ORDER } from '../navigationOrder';
@@ -29,6 +29,11 @@ const open: NavVisibility = {
 const railPaths = (input: Partial<NavVisibility>) => visibleNavItems({ ...open, ...input }).map((item) => item.to);
 
 describe('navigation registry — every entry is complete', () => {
+  it.each(ADMINISTRATION_SECTIONS)('Administration $id has a group and audience', (entry) => {
+    expect(['access', 'setup', 'connections', 'plan', 'platform']).toContain(entry.group);
+    expect(['organization', 'people', 'finance', 'scheduled', 'operator']).toContain(entry.audience);
+  });
+
   it.each(NAV_REGISTRY.map((entry) => [entry.path, entry] as const))('%s has a placement, an audience, a label and an icon', (_path, entry) => {
     expect(NAV_PLACEMENTS).toContain(entry.placement);
     expect(audienceRoles(entry.audience).length).toBeGreaterThan(0);
@@ -89,4 +94,37 @@ describe('navigation registry — presence and gate per entry and viewer role', 
       if (other) expect(railPaths({ ...asRole, realRole: other })).not.toContain(path);
     }
   });
+});
+
+// The app-menu audience before this refactor, independent of the registry's audience fields.
+// A = Admin, X = Executive, P = Project Manager, F = Finance, E = Engineer.
+const APP_AUDIENCES: Record<string, string> = {
+  '/approvals': 'AXPF', '/': 'AXPFE', '/sales': 'AXPF', '/companies': 'AXPF', '/contacts': 'AXPF',
+  '/projects': 'AXPFE', '/work-orders': 'AXPFE', '/procurement': 'AXPFE', '/stock': 'AXPFE',
+  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE',
+  '/people': 'AXPFE', '/crews': 'AXPFE', '/leave': 'AXPFE', '/clearance': 'AXPFE', '/expiring-documents': 'AXPFE',
+  '/companies?type=Vendor': 'APF', '/incidents': 'AXPFE', '/meetings': 'AXPFE', '/calendar': 'AXPFE',
+  '/finance': 'AXF', '/finance/billing-board': 'AXF', '/finance/billing-plan': 'PE',
+  '/finance/receivables': 'AXF', '/finance/payables': 'AXF', '/finance/reports': 'AXF',
+  '/finance/statements': 'AXF', '/journals': 'AXF', '/timesheets': 'AXPE', '/expenses': 'AXPFE',
+  '/imprest': 'AXPF', '/material-requests': 'AXPFE', '/my-tasks': 'APFE', '/views': 'AXPFE',
+  '/administration': 'AXPF',
+};
+const ROLE_CODE: Record<UserRole, string> = {
+  [UserRole.Admin]: 'A', [UserRole.Executive]: 'X', [UserRole.ProjectManager]: 'P',
+  [UserRole.Finance]: 'F', [UserRole.Engineer]: 'E',
+};
+
+describe('app navigation audience baseline', () => {
+  it('covers every app navigation entry', () => {
+    expect(Object.keys(APP_AUDIENCES).sort()).toEqual(NAV_REGISTRY.map(({ path }) => path).sort());
+  });
+  it.each(NAV_REGISTRY.flatMap((entry) => ROLES.map((role) => [entry, role] as const)))(
+    '$path is visible for %s according to the original role matrix', (entry, role) => {
+      const expected = APP_AUDIENCES[entry.path]?.includes(ROLE_CODE[role]) ?? false;
+      const featureEnabled = (key: OrgFeatureKey) => key !== entry.unlessFeature;
+      expect(railPaths({ role, realRole: role, featureEnabled }).includes(entry.path)).toBe(entry.path !== '/administration' && expected);
+      expect(modulesForRole(role).some((module) => module.module === entry.module)).toBe(expected);
+    },
+  );
 });

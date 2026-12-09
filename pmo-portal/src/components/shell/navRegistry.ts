@@ -50,6 +50,96 @@ const MONEY: readonly UserRole[] = [UserRole.Executive, UserRole.Finance, UserRo
 
 export const audienceRoles = (audience: NavAudience): readonly UserRole[] => (audience === 'everyone' ? ALL_ROLES : audience);
 
+/** Administration sections keep their mobile order here; group controls the desktop order. */
+export const ADMINISTRATION_SECTIONS = [
+  { id: 'users', label: 'Users', labelKey: 'admin.nav.users', group: 'access', audience: 'organization' },
+  { id: 'people', label: 'People', labelKey: 'administration:people.navLabel', group: 'access', audience: 'people' },
+  { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
+  { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
+  { id: 'modules', label: 'Modules', labelKey: 'administration:admin.modulesNav', group: 'setup', audience: 'organization' },
+  { id: 'accounting', label: 'Accounting setup', labelKey: 'admin.nav.accounting', group: 'setup', audience: 'organization' },
+  { id: 'projects', label: 'Project setup', labelKey: 'admin.nav.projects', group: 'setup', audience: 'organization' },
+  { id: 'task-templates', label: 'Task templates', labelKey: 'administration:taskTemplatesNav', group: 'setup', audience: 'organization', navPermission: 'taskTemplates' },
+  { id: 'plan', label: 'Your plan', labelKey: 'plans:yourPlan.navLabel', group: 'plan', audience: 'organization', navPermission: 'plan' },
+  { id: 'credits', label: 'Credits', labelKey: 'admin.nav.credits', group: 'plan', audience: 'organization' },
+  { id: 'terminology', label: 'Terminology', labelKey: 'administration:terminology.nav', group: 'setup', audience: 'organization' },
+  { id: 'document-categories', label: 'Document categories', labelKey: 'administration:documentCategories.nav', group: 'setup', audience: 'organization', navPermission: 'documentCategories', gate: 'documentCategories' },
+  { id: 'exchange-rates', label: 'Exchange rates', labelKey: 'admin.nav.exchangeRates', group: 'setup', audience: 'finance', navPermission: 'fx', gate: 'fx' },
+  { id: 'cost-attribution', label: 'Cost attribution', labelKey: 'costAttribution:title', group: 'setup', audience: 'finance', navPermission: 'costAttribution' },
+  { id: 'scheduled-reports', label: 'Scheduled reports', labelKey: 'emailNotifications:scheduled.title', group: 'connections', audience: 'scheduled', navPermission: 'scheduledReports', gate: 'scheduledReports' },
+  { id: 'usage', label: 'Usage', labelKey: 'admin.nav.usage', group: 'platform', audience: 'operator' },
+  { id: 'features', label: 'Features', labelKey: 'admin.nav.features', group: 'platform', audience: 'operator' },
+] as const;
+
+export type AdministrationSection = typeof ADMINISTRATION_SECTIONS[number]['id'];
+export type AdministrationNavGroup = typeof ADMINISTRATION_SECTIONS[number]['group'];
+
+export interface AdministrationAccess {
+  isAdminViewer: boolean;
+  isFinance: boolean;
+  isOperator: boolean;
+  canViewPeople: boolean;
+  canFx: boolean;
+  canManageCostAttribution: boolean;
+  canManageDocumentCategories: boolean;
+  canManageTaskTemplates: boolean;
+  canManageScheduledReports: boolean;
+}
+
+/** The existing section menu rules, including the distinct Finance and Operator views. */
+export function administrationNavigationSections(access: AdministrationAccess): AdministrationSection[] {
+  return ADMINISTRATION_SECTIONS.filter((entry) => {
+    if (entry.audience === 'operator') return false;
+    if (access.isFinance) {
+      if (entry.audience === 'people') return !('financeRequiresPeople' in entry) || access.canViewPeople;
+      if (entry.audience !== 'finance') return false;
+      return entry.navPermission !== 'costAttribution' || access.canManageCostAttribution;
+    }
+    if (!access.isAdminViewer && !access.isOperator) {
+      return entry.audience === 'people' || (entry.audience === 'scheduled' && access.canManageScheduledReports);
+    }
+    if (!('navPermission' in entry)) return true;
+    switch (entry.navPermission) {
+      case 'fx': return access.canFx;
+      case 'costAttribution': return access.isAdminViewer || access.canManageCostAttribution;
+      case 'documentCategories': return access.canManageDocumentCategories;
+      case 'taskTemplates': return access.canManageTaskTemplates;
+      case 'scheduledReports': return access.canManageScheduledReports;
+      case 'plan': return access.isAdminViewer || access.isOperator;
+    }
+  }).map(({ id }) => id);
+}
+
+/** Entry to the shell is separate from the section's own gate. */
+export function canEnterAdministrationSection(section: AdministrationSection, access: AdministrationAccess): boolean {
+  const entry = ADMINISTRATION_SECTIONS.find((candidate) => candidate.id === section);
+  if (!entry) return false;
+  return access.isAdminViewer || access.isOperator ||
+    (entry.audience === 'people' && access.canViewPeople) ||
+    (entry.audience === 'scheduled' && access.canManageScheduledReports) ||
+    (access.isFinance && 'navPermission' in entry && entry.navPermission === 'fx' && access.canFx) ||
+    (access.isFinance && 'navPermission' in entry && entry.navPermission === 'costAttribution' && access.canManageCostAttribution);
+}
+
+/** Direct routes with breadcrumb titles that do not appear in the app menus. */
+export const PLACEHOLDER_ROUTES = [
+  { path: '/quantity-changes', label: 'Quantity change requests', labelKey: 'quantityChanges:title' },
+  { path: '/settings/profile', label: 'Profile & preferences', labelKey: 'shell.nav.profileSettings' },
+  { path: '/reports', label: 'Reports' },
+  { path: '/integrations', label: 'My integrations', labelKey: 'shell.nav.integrations' },
+  { path: '/sales-invoices', label: 'Sales Invoices', labelKey: 'shell.nav.salesInvoices' },
+  { path: '/incoming-payments', label: 'Incoming Payments', labelKey: 'shell.nav.incomingPayments' },
+  { path: '/revenue-by-project', label: 'Revenue by Project', labelKey: 'shell.nav.revenueByProject' },
+  { path: '/home', label: 'Home' },
+] as const;
+
+/** Breadcrumb-only Administration destinations, including a compatibility route. */
+export const ADMINISTRATION_BREADCRUMB_ROUTES = [
+  ...ADMINISTRATION_SECTIONS,
+  { id: 'clearance', label: 'Clearance', labelKey: 'administration:clearance.navLabel' },
+  { id: 'all-settings', label: 'All settings', labelKey: 'allSettings.title' },
+] as const;
+
 export const NAV_REGISTRY: readonly NavEntry[] = [
   // Exec·PM·Finance·Admin always; any other role when it can decide something (`useApprovalsEntryOffered`).
   { path: '/approvals', module: 'approvals', icon: 'approvals', label: 'Approvals', labelKey: 'shell.nav.approvals', placement: 'top', audience: MASTER_DATA },
