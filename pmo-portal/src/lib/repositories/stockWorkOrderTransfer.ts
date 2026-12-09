@@ -9,5 +9,6 @@ export const stockWorkOrderTransferRepository = {
   setEnabled: (on: boolean) => wrap(() => db.setWoTransfersEnabled(on)),
   returnable: (workOrderId: string) => wrap(() => db.getReturnable(workOrderId)),
   post: (i: db.WoTransferInput, requestId: string) => wrap(() => db.postWorkOrderTransfer(i, requestId)),
+  postWithProof: (i: db.WoTransferInput, requestId: string, orgId: string, file: File) => wrap(() => db.postWorkOrderTransferWithProof(i, requestId, orgId, file)),
   get: (id: string) => wrap(() => db.getWorkOrderTransfer(id)),
 };

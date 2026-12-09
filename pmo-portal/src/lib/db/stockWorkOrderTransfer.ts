@@ -5,6 +5,7 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { uploadThenRecord } from '@/src/lib/attachments';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
 
 export interface ReturnableLine { itemId: string; itemCode: string; itemName: string; unitCode: string; quantity: string; boqItemId: string | null; value: string | null }
@@ -17,6 +18,7 @@ export interface WoTransfer {
   id: string; number: string; projectId: string; warehouseId: string; fromWorkOrderId: string; toWorkOrderId: string; note: string | null;
   occurredOn: string; createdBy: string; createdAt: string; halves: WoTransferHalf[];
 }
+interface WoTransferDraft { transferId: string; issueDocumentId: string }
 
 /** The shape `get_work_order_returnable` builds in jsonb; the RPC states no columns, so this module does. */
 interface ReturnableRpcLine {
@@ -55,6 +57,42 @@ export async function postWorkOrderTransfer(i: WoTransferInput, requestId: strin
   });
   if (error) throw toAppError(error);
   return data;
+}
+
+/**
+ * #3141: the issue half needs a live attachment before it posts under "proof before posting". The move is written as a
+ * draft first, so the paper can be uploaded against the issue document, and the same draft is then posted. A failed post
+ * removes the uploaded object (the shared module) and discards the draft; a retry with the same request id starts again.
+ */
+export async function postWorkOrderTransferWithProof(i: WoTransferInput, requestId: string, orgId: string, file: File): Promise<string> {
+  const header = {
+    warehouse_id: i.warehouseId, from_work_order_id: i.fromWorkOrderId, to_work_order_id: i.toWorkOrderId,
+    note: i.note.trim() || null, discipline_id: i.disciplineId,
+  };
+  const lines = i.lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, ...(l.boqItemId ? { boq_item_id: l.boqItemId } : {}) }));
+  const drafted = await supabase.rpc('create_stock_wo_transfer_draft', { p_header: header, p_lines: lines, p_client_request_id: requestId });
+  if (drafted.error) throw toAppError(drafted.error);
+  const row = drafted.data as unknown as { transfer_id: string; issue_document_id: string };
+  const draft: WoTransferDraft = { transferId: row.transfer_id, issueDocumentId: row.issue_document_id };
+  const id = crypto.randomUUID();
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-160) || 'attachment';
+  const path = `${orgId}/${draft.issueDocumentId}/${id}/${safeName}`;
+  try {
+    return await uploadThenRecord({
+      bucket: 'stock-documents', path, file,
+      record: async () => {
+        const { data, error } = await supabase.rpc('post_stock_wo_transfer_draft', {
+          p_transfer_id: draft.transferId,
+          p_file: { id, file_path: path, label: null },
+        });
+        if (error) throw toAppError(error);
+        return data as string;
+      },
+    });
+  } catch (err) {
+    try { await supabase.rpc('discard_stock_wo_transfer_draft', { p_transfer_id: draft.transferId }); } catch { /* the post error is the one to show */ }
+    throw err;
+  }
 }
 
 export async function getWorkOrderTransfer(id: string): Promise<WoTransfer | null> {
