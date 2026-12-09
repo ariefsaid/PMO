@@ -26,6 +26,7 @@ export const stockTransfersRepository = {
   resolveShortfall: (lineId: string, resolution: db.ShortResolution, reason: string, reasonCode?: db.ShortReasonCode) => wrap(() => db.resolveStockShortfall(lineId, resolution, reason, reasonCode)),
   recordHandover: (id: string, c: db.ConfirmationPayload & { stage: db.HandoverStage }) => wrap(() => db.recordStockHandover(id, c)),
   proofStatus: (f?: { status?: 'outstanding' | 'complete'; from?: string; to?: string }) => wrap(() => db.getMovementProofStatus(f)),
+  siteSupervisorOf: (warehouseId: string) => wrap(() => db.getSiteSupervisorOf(warehouseId)),
   photos: {
     upload: (orgId: string, transferId: string, confirmationId: string, kind: 'goods' | 'person' | 'paper', file: File) =>
       wrap(() => db.uploadHandoverPhoto(orgId, transferId, confirmationId, kind, file)),

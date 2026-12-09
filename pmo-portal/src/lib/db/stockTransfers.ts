@@ -74,6 +74,18 @@ export async function setProofTiming(timing: ProofTiming): Promise<void> {
   if (error) throw toAppError(error);
 }
 
+/**
+ * The responsible person of the one live work order whose site this location is (#3103): the default receiver of a transfer to it.
+ * Null when no work order, or more than one with different people, claims the location. Only a default: the database still decides who may receive.
+ */
+export async function getSiteSupervisorOf(warehouseId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('work_orders').select('responsible_person_id').eq('site_warehouse_id', warehouseId)
+    .neq('status', 'Cancelled').not('responsible_person_id', 'is', null).limit(20);
+  if (error) throw toAppError(error);
+  const ids = [...new Set((data ?? []).map((r) => r.responsible_person_id as string))];
+  return ids.length === 1 ? ids[0] : null;
+}
+
 export async function setReceiptPhotosRequired(required: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_stock_receipt_photos_required', { p_required: required });
   if (error) throw toAppError(error);
