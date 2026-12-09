@@ -65,14 +65,14 @@ describe('writes carry the call, never org_id, project or cost', () => {
 
   it('schedules a pickup by assigning a task and saving its date on the call-off', async () => {
     h.queue.push({ data: null, error: null });
-    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'project1', number: 'CSR-1', date: '2026-12-20', assigneeId: 'storekeeper1' });
-    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ project_id: 'project1', assignee_id: 'storekeeper1', end_date: '2026-12-20' }));
+    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'project1', number: 'CSR-1', workOrderNumber: 'WO-42', date: '2026-12-20', assigneeId: 'storekeeper1' });
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ project_id: 'project1', assignee_id: 'storekeeper1', end_date: '2026-12-20', description: 'CSR-1 · WO-42' }));
     expect(h.calls.rpc[0]).toEqual(['csr_schedule_pickup', { p_requisition_id: 'r1', p_pickup_on: '2026-12-20', p_task_id: 'task1' }]);
   });
 
   it('retries linking a previously created task without creating another one', async () => {
     h.queue.push({ data: null, error: null });
-    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'project1', number: 'CSR-1', date: '2026-12-20', assigneeId: 'storekeeper1', taskId: 'task1' });
+    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'project1', number: 'CSR-1', workOrderNumber: 'WO-42', date: '2026-12-20', assigneeId: 'storekeeper1', taskId: 'task1' });
     expect(createTask).not.toHaveBeenCalled();
     expect(h.calls.rpc[0]).toEqual(['csr_schedule_pickup', { p_requisition_id: 'r1', p_pickup_on: '2026-12-20', p_task_id: 'task1' }]);
   });

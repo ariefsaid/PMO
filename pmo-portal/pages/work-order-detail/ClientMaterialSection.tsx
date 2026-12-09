@@ -24,6 +24,7 @@ import { useSubmitError, type Option } from './clientMaterialText';
 
 interface Props {
   workOrderId: string;
+  workOrderNumber: string;
   projectId: string;
   /** The work order's status: a Closed or Cancelled work order takes no new requisition. */
   workOrderStatus: string;
@@ -60,7 +61,7 @@ export const ClientMaterialSection: React.FC<Props> = (props) => (
   </>
 );
 
-const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, workOrderStatus, allocationOptions }) => {
+const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, allocationOptions }) => {
   const { t } = useTranslation('workOrders');
   const { t: tAll } = useTranslation();
   const submitError = useSubmitError();
@@ -200,7 +201,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, wo
                       {allow('edit') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'edit', requisition: r })}>{t('clientMaterial.edit', 'Edit')}</Button>}
                       {allow('send') && <Button size="sm" variant="primary" onClick={() => act(() => m.send.mutateAsync({ id: r.id }))}>{t('clientMaterial.send', 'Send to client')}</Button>}
                       {allow('cancel') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'cancel', requisition: r })}>{t('clientMaterial.cancel', 'Cancel')}</Button>}
-                      {r.status === 'open' && !r.pickupTaskId && maySchedule && (r.createdBy === userId || realRole === 'Admin') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schedule', requisition: r })}>{t('clientMaterial.schedule.title', 'Schedule pickup')}</Button>}
+                      {woOpen && r.status === 'open' && !r.pickupTaskId && maySchedule && (r.createdBy === userId || realRole === 'Admin') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schedule', requisition: r })}>{t('clientMaterial.schedule.title', 'Schedule pickup')}</Button>}
                     </div>
                   </div>
                   <ul className="mt-2 divide-y divide-border">
@@ -272,7 +273,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, wo
       )}
       {dialog?.kind === 'schedule' && (
         <SchedulePickupDialog people={(people.data ?? []).filter((p) => p.status === 'active' && p.built_in_role === 'storekeeper').map((p) => ({ value: p.id, label: p.full_name }))} onClose={() => setDialog(null)}
-          onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
+          onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
       )}
       {dialog?.kind === 'release' && (
         <ReleaseDialog line={dialog.line} figures={dialog.figures} onClose={() => setDialog(null)}

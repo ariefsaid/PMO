@@ -51,7 +51,7 @@ const HAND = {
   events: [ev('reserved', '60'), ev('reserved', '20'), ev('released', '10')],
   pickups: [{ id: 'p1', requisitionId: 'r1', lineId: 'l1', quantity: '50', pickedUpOn: '2026-11-20', collector: 'Budi', paperReference: 'DN-1', warehouseId: 'w1', stockDocumentId: 'd1' }],
 };
-const renderIt = () => render(<ClientMaterialSection workOrderId="w" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />);
+const renderIt = () => render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />);
 
 it('an engineer editing only the draft reference preserves its contract line', async () => {
   h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
@@ -82,12 +82,17 @@ describe('ClientMaterialSection', () => {
     expect(within(dialog).getByLabelText(/Pickup date/)).toHaveValue('20 Dec 2026');
     await userEvent.selectOptions(within(dialog).getByLabelText(/Storekeeper/), 'u-keeper');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule pickup' }));
-    expect((h.mutations as { schedulePickup: { mutateAsync: ReturnType<typeof vi.fn> } }).schedulePickup.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ requisitionId: 'r1', date: '2026-12-20', assigneeId: 'u-keeper' }));
+    expect((h.mutations as { schedulePickup: { mutateAsync: ReturnType<typeof vi.fn> } }).schedulePickup.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ requisitionId: 'r1', workOrderNumber: 'WO-42', date: '2026-12-20', assigneeId: 'u-keeper' }));
   });
 
   it('does not offer task creation to a field account', () => {
     h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng'; h.builtInRole = 'field_user';
     renderIt();
+    expect(screen.queryByRole('button', { name: 'Schedule pickup' })).toBeNull();
+  });
+  it('does not offer pickup scheduling on a closed work order', () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
     expect(screen.queryByRole('button', { name: 'Schedule pickup' })).toBeNull();
   });
   it('bounds the stock items query to zero-cost tags with a page limit', () => {
@@ -283,7 +288,7 @@ describe('ClientMaterialSection', () => {
     const options = within(dialog).getAllByRole('option').map((o) => o.textContent ?? '');
     expect(options.some((o) => o.includes('CEM'))).toBe(true);
     expect(options.some((o) => o.includes('STL'))).toBe(false);
-    rerender(<ClientMaterialSection workOrderId="w" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+    rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
   });
 
   it('NFR-CSR-003 every English string of the section has a Bahasa Indonesia counterpart, translated', () => {

@@ -79,7 +79,10 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     // 1–3. The storekeeper opens Work orders → [work order] → Client material → Record pickup and attaches the slip.
     await storekeeper.signIn(page);
     await page.goto('/my-tasks');
-    await expect(page.getByRole("link", { name: `Collect client material ${calloff.number}`, exact: true })).toBeVisible({ timeout: 20_000 });
+    const pickupTask = page.getByRole('link', { name: `Collect client material ${calloff.number}`, exact: true });
+    await expect(pickupTask).toBeVisible({ timeout: 20_000 });
+    await pickupTask.click();
+    await expect(page.getByText(`${calloff.number} · ${number}`, { exact: true })).toBeVisible();
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'material');
     await expect(page.getByTestId('client-material-section')).toBeVisible({ timeout: 20_000 });

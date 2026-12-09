@@ -175,8 +175,8 @@ export async function cancelClientRequisition(id: string, reason?: string | null
   if (error) fail(error);
 }
 
-export async function scheduleClientPickup(input: { requisitionId: string; projectId: string; number: string; date: string; assigneeId: string; taskName?: string; taskId?: string; onCreated?: (id: string) => void }): Promise<void> {
-  const taskId = input.taskId ?? (await createTask({ project_id: input.projectId, name: input.taskName ?? input.number, status: 'To Do', assignee_id: input.assigneeId, end_date: input.date, description: input.number })).id;
+export async function scheduleClientPickup(input: { requisitionId: string; projectId: string; number: string; workOrderNumber: string; date: string; assigneeId: string; taskName?: string; taskId?: string; onCreated?: (id: string) => void }): Promise<void> {
+  const taskId = input.taskId ?? (await createTask({ project_id: input.projectId, name: input.taskName ?? input.number, status: 'To Do', assignee_id: input.assigneeId, end_date: input.date, description: `${input.number} · ${input.workOrderNumber}` })).id;
   input.onCreated?.(taskId);
   const { error } = await supabase.rpc('csr_schedule_pickup', { p_requisition_id: input.requisitionId, p_pickup_on: input.date, p_task_id: taskId });
   if (error) fail(error);
