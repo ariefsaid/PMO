@@ -158,7 +158,9 @@
     "title": "Ringkasan keselamatan",
     "workOrder": "$t(common:terms.clientWorkOrder)",
     "noAttendanceHours": "belum ada kehadiran terkunci atau disetujui pada bulan ini",
-    "noAttendanceSafe": "belum ada kehadiran terkunci atau disetujui untuk dihitung"
+    "noAttendanceSafe": "belum ada kehadiran terkunci atau disetujui untuk dihitung",
+    "target": "Target organisasi: {{value}}",
+    "targetError": "Target keselamatan tidak dapat dimuat"
   },
   "toast": {
     "corrected": "Koreksi dimulai",
@@ -192,5 +194,11 @@
     "needNote": "Tulis catatan untuk jawaban Tidak lebih dulu: {{items}}",
     "errNote": "Item daftar periksa yang dijawab Tidak harus diberi catatan. Tulis catatannya, lalu kunci lagi.",
     "errLocked": "Hari ini sudah dikunci. Muat ulang halaman."
+  },
+  "targets": {
+    "title": "Target keselamatan bulanan",
+    "save": "Simpan target",
+    "saved": "Target keselamatan disimpan",
+    "invalid": "Masukkan jumlah bulat tidak negatif atau jam dalam menit penuh."
   }
 }

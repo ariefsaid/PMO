@@ -15034,6 +15034,7 @@ export type Database = {
             | Database["public"]["Enums"]["user_role"]
             | null
           safety_records_enabled: boolean
+          safety_targets: Json
           sector_options: string[]
           service_line_options: string[]
           stock_handover_scope: string
@@ -15107,6 +15108,7 @@ export type Database = {
             | Database["public"]["Enums"]["user_role"]
             | null
           safety_records_enabled?: boolean
+          safety_targets?: Json
           sector_options?: string[]
           service_line_options?: string[]
           stock_handover_scope?: string
@@ -15180,6 +15182,7 @@ export type Database = {
             | Database["public"]["Enums"]["user_role"]
             | null
           safety_records_enabled?: boolean
+          safety_targets?: Json
           sector_options?: string[]
           service_line_options?: string[]
           stock_handover_scope?: string
@@ -34472,6 +34475,7 @@ export type Database = {
           utilisation_target_pct: number
         }[]
       }
+      get_safety_targets: { Args: never; Returns: Json }
       get_executive_dashboard: { Args: never; Returns: Json }
       get_expense_advance_aging: {
         Args: never
@@ -39943,6 +39947,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_safety_targets: { Args: { p_targets: Json }; Returns: undefined }
       set_equipment_working_hours: {
         Args: { p_hours: number }
         Returns: undefined

@@ -54,6 +54,9 @@ export type SafetyFigureKey =
   | 'workedMinutes' | 'safeMinutes' | 'lostTimeIncidents' | 'recordableIncidents'
   | 'nearMisses' | 'toolboxTalks' | 'completeDays' | 'daysWithoutRecord';
 
+/** Targets are whole minutes for hour figures and whole counts for the others. */
+export type SafetyTargets = Partial<Record<SafetyFigureKey, number>>;
+
 export interface SafetyFigure {
   key: SafetyFigureKey;
   value: number | null;

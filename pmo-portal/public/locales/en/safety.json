@@ -158,7 +158,9 @@
     "title": "Safety summary",
     "workOrder": "Work order",
     "noAttendanceHours": "no locked or approved attendance in this month",
-    "noAttendanceSafe": "no locked or approved attendance to count from"
+    "noAttendanceSafe": "no locked or approved attendance to count from",
+    "target": "Organisation target: {{value}}",
+    "targetError": "Could not load safety targets"
   },
   "toast": {
     "corrected": "Correction started",
@@ -192,5 +194,11 @@
     "needNote": "Write a note for the No answers first: {{items}}",
     "errNote": "A checklist item answered No needs a note. Write the note, then lock again.",
     "errLocked": "This day is already locked. Reload the page."
+  },
+  "targets": {
+    "title": "Monthly safety targets",
+    "save": "Save targets",
+    "saved": "Safety targets saved",
+    "invalid": "Enter non-negative whole counts or hours in whole minutes."
   }
 }
