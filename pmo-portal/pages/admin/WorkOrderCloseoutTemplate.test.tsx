@@ -130,3 +130,40 @@ it('AC-WCO-040 explains who completes an item without an owner role', () => {
   setup();
   expect(itemField(1).getByText('Without an owner job role, only an Admin, Finance, or the project manager can complete this item.')).toBeVisible();
 });
+
+describe('AC-WCO-013 the editor records a dependency where one exists', () => {
+  it('saves the earlier item an item waits for as its list position', async () => {
+    const user = userEvent.setup(); setup();
+    await user.selectOptions(itemField(2).getByRole('combobox', { name: 'Waits for' }), 'Item one');
+    await user.click(screen.getByRole('button', { name: 'Save checklist' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith([
+      { name: 'Item one', required: true, targetDays: null },
+      { name: 'Item two', required: false, targetDays: null, dependsOn: 1 },
+    ]));
+  });
+
+  it('shows the item a saved dependency waits for', () => {
+    h.data = [
+      { name: 'Item one', required: true, targetDays: null, dependsOn: null },
+      { name: 'Item two', required: false, targetDays: null, dependsOn: 1 },
+    ];
+    setup();
+    expect(itemField(2).getByRole('combobox', { name: 'Waits for' })).toHaveDisplayValue('Item one');
+    expect(itemField(1).getByRole('combobox', { name: 'Waits for' })).toHaveDisplayValue('Nothing');
+  });
+
+  it('an item offers only the items above it, and a move that breaks the dependency drops it', async () => {
+    h.data = [
+      { name: 'Item one', required: true, targetDays: null, dependsOn: null },
+      { name: 'Item two', required: false, targetDays: null, dependsOn: 1 },
+    ];
+    const user = userEvent.setup(); setup();
+    expect(within(itemField(1).getByRole('combobox', { name: 'Waits for' })).queryByRole('option', { name: 'Item two' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Move Item two up' }));
+    await user.click(screen.getByRole('button', { name: 'Save checklist' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith([
+      { name: 'Item two', required: false, targetDays: null },
+      { name: 'Item one', required: true, targetDays: null },
+    ]));
+  });
+});
