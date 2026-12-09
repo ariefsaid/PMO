@@ -3,7 +3,6 @@ import { getDefaultLibrary, setDefaultLibrary } from '@/src/lib/db/m365DocumentS
 import { ensureRecordFolder, linkExistingRecordFolders } from '@/src/lib/m365/recordFolders';
 import {
   listProjectDocuments,
-  listProjectDocumentPage,
   listWorkOrderDocuments,
   getProjectDocument,
   createProjectDocument,
@@ -31,7 +30,6 @@ import type { AgentAttachmentRepository, DocumentRepository, M365DocumentSetting
 
 export const documentRepository: DocumentRepository = {
   list: (projectId) => wrap(() => listProjectDocuments(projectId)),
-  listPage: (projectId, options) => wrap(() => listProjectDocumentPage(projectId, options)),
   listForWorkOrder: (projectId, workOrderId, linkedIds) => wrap(() => listWorkOrderDocuments(projectId, workOrderId, linkedIds)),
   get: (id) => wrap(() => getProjectDocument(id)),
   create: (projectId, input, authorId, workOrderId) =>
