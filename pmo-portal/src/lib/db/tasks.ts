@@ -483,6 +483,12 @@ export async function createTaskTree(
  * ADR-0056 / AC-CUA-001/030: routes through `dispatchTaskCommand('update', ...)` when the org's
  * `tasks` domain is externally-owned; fail-closed to the direct DAL below otherwise.
  */
+/** One all-or-nothing write for a task and its descendants (#2996). The database function runs as the caller, so RLS and the task triggers judge every row. */
+export async function moveTaskBranch(id: string, patch: Pick<TaskPatch, 'parent_task_id' | 'milestone_id' | 'task_group_id'>): Promise<void> {
+  const { error } = await supabase.rpc('move_task_branch', { p_task: id, p_patch: patch });
+  if (error) throwWrite(error);
+}
+
 export async function updateTask(id: string, patch: TaskPatch, projectId?: string): Promise<void> {
   if (routeTaskWrite(projectId) === 'external') {
     // parent_task_id (re-parent, or null = promote) and milestone_id ride along: the dispatch maps the
