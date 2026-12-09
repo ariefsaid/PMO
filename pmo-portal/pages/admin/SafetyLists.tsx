@@ -110,6 +110,7 @@ export function SafetyTargets() {
   const { toast } = useToast();
   const [draft, setDraft] = useState<Partial<Record<SafetyFigureKey, string>>>({});
   const [error, setError] = useState('');
+  const [invalid, setInvalid] = useState<SafetyFigureKey | null>(null);
 
   const save = async () => {
     const targets: Targets = {};
@@ -119,12 +120,13 @@ export function SafetyTargets() {
       if (!text) continue;
       const value = Number(text.replace(',', '.')) * (figure.hours ? 60 : 1);
       if (!Number.isFinite(value) || value < 0 || value > 2147483647 || Math.abs(value - Math.round(value)) > 1e-8) {
-        setError(t('targets.invalid', 'Enter non-negative whole counts or hours in whole minutes.'));
+        setInvalid(figure.key);
         return;
       }
       targets[figure.key] = Math.round(value);
     }
     setError('');
+    setInvalid(null);
     try {
       await mutation.mutateAsync(targets);
       setDraft({});
@@ -136,7 +138,7 @@ export function SafetyTargets() {
   };
 
   if (query.isPending) return <ListState variant="loading" rows={2} />;
-  if (query.isError) return <ListState variant="error" title={t('summary.targetError', "Couldn't load safety targets")} onRetry={() => void query.refetch()} />;
+  if (query.isError) return <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />;
   return (
     <div className="mt-6 space-y-3">
       <h3 className="text-base font-semibold">{t('targets.title', 'Monthly safety targets')}</h3>
@@ -146,7 +148,8 @@ export function SafetyTargets() {
             const saved = query.data?.[figure.key];
             return <TextField key={figure.key} label={t(`summary.figure.${figure.key}`, figure.label)} inputMode="decimal"
               value={draft[figure.key] ?? (saved == null ? '' : String(figure.hours ? saved / 60 : saved))}
-              onChange={(value) => { setDraft((old) => ({ ...old, [figure.key]: value })); setError(''); }} />;
+              error={invalid === figure.key ? t('targets.invalid', 'Enter non-negative whole counts or hours in whole minutes.') : undefined}
+              onChange={(value) => { setDraft((old) => ({ ...old, [figure.key]: value })); setError(''); setInvalid(null); }} />;
           })}
         </div>
         {error && <FieldError id="safety-target-error">{error}</FieldError>}

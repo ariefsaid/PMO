@@ -30,6 +30,8 @@ describe('safety targets', () => {
     await user.type(screen.getByLabelText('Near misses'), '1.5');
     await user.click(screen.getByRole('button', { name: 'Save targets' }));
     expect(screen.getByText('Enter non-negative whole counts or hours in whole minutes.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Near misses')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Near misses')).toHaveAccessibleDescription('Enter non-negative whole counts or hours in whole minutes.');
     expect(h.save).not.toHaveBeenCalled();
   });
 });
