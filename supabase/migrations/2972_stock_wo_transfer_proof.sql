@@ -1,4 +1,4 @@
--- 2965_stock_wo_transfer_proof.sql — #3141: the move form can take the signed paper before it posts.
+-- 2972_stock_wo_transfer_proof.sql — #3141: the move form can take the signed paper before it posts.
 -- The paper-check lives in stock_post_core for an issue under stock_handover_scope 'transfers_and_issues' with proof timing
 -- 'before_posting'. A work-order transfer posts its issue half in the same transaction, so the paper must exist before that
 -- post. Attachments need the stock document row first (the storage policy and the file-path guard both name its id), so the
@@ -7,7 +7,7 @@
 --   §2 the draft is not the final move yet: the pair check skips it and the row may be discarded while it has no posted_at.
 --   §3 create_stock_wo_transfer_draft, post_stock_wo_transfer_draft and discard_stock_wo_transfer_draft.
 -- The direct post_stock_wo_transfer is unchanged; its insert takes the posted_at default.
--- ── REVERSE: supabase/migrations/rollback/2965_stock_wo_transfer_proof_down.sql.
+-- ── REVERSE: supabase/migrations/rollback/2972_stock_wo_transfer_proof_down.sql.
 
 -- §1 -----------------------------------------------------------------------------------------------------
 alter table public.stock_wo_transfers add column posted_at timestamptz;

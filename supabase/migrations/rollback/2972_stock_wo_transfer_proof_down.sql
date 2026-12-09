@@ -1,4 +1,4 @@
--- Rollback for 2965_stock_wo_transfer_proof.sql (#3141).
+-- Rollback for 2972_stock_wo_transfer_proof.sql (#3141).
 -- Restores the #2691 guard and pair check, then drops the draft column and the three draft functions.
 
 drop function if exists public.discard_stock_wo_transfer_draft(uuid);

@@ -1,4 +1,0 @@
-# 2965: client-callable security-definer writers of the draft work-order transfer (authenticated only; each refuses a field account and checks membership and the keeper rule).
-create_stock_wo_transfer_draft
-post_stock_wo_transfer_draft
-discard_stock_wo_transfer_draft
