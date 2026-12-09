@@ -28,14 +28,24 @@ export function attachmentRefusal(file: { size: number; type: string }, liveCoun
   return null;
 }
 
-/** Upload the object, then write its record. A failed record write removes the object (best effort) and rethrows. */
-export async function uploadThenRecord<T>(a: { bucket: string; path: string; file: File; contentType?: string; record: () => Promise<T>; uploadError?: (error: { message: string }) => Error; propagateCleanupError?: boolean }): Promise<T> {
+/** Upload the object, then write its record. A failed record write normally removes the object (best effort) and rethrows. */
+export async function uploadThenRecord<T>(a: {
+  bucket: string;
+  path: string;
+  file: File;
+  contentType?: string;
+  record: () => Promise<T>;
+  uploadError?: (error: { message: string }) => Error;
+  propagateCleanupError?: boolean;
+  shouldCleanup?: () => boolean;
+}): Promise<T> {
   const bucket = supabase.storage.from(a.bucket);
   const { error } = await bucket.upload(a.path, a.file, { contentType: a.contentType ?? (a.file.type || undefined), upsert: false });
   if (error) throw a.uploadError ? a.uploadError(error) : toStorageAppError(error);
   try {
     return await a.record();
   } catch (recordError) {
+    if (a.shouldCleanup && !a.shouldCleanup()) throw recordError;
     try {
       await bucket.remove([a.path]); // no orphan object behind a refused record
     } catch (cleanupError) {
@@ -47,7 +57,13 @@ export async function uploadThenRecord<T>(a: { bucket: string; path: string; fil
 }
 
 /** A signed link to one object. `download` forces an attachment download under the object's file name. */
-export async function signAttachmentUrl(bucket: string, path: string, opts?: { expiresIn?: number; download?: boolean; downloadFallback?: string; missingMessage?: string; storageError?: (error: { message: string }) => Error }): Promise<string> {
+export async function signAttachmentUrl(bucket: string, path: string, opts?: {
+  expiresIn?: number;
+  download?: boolean;
+  downloadFallback?: string;
+  missingMessage?: string;
+  storageError?: (error: { message: string }) => Error;
+}): Promise<string> {
   const seconds = opts?.expiresIn ?? ATTACHMENT_URL_SECONDS.view;
   const store = supabase.storage.from(bucket);
   const { data, error } = opts?.download

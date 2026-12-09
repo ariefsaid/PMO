@@ -85,6 +85,12 @@ describe('AC-EXP-051 receipts', () => {
     expect(sign).toHaveBeenCalledOnce();
     sign.mockRestore();
   });
+  it('uses the receipt fallback name when a download path ends in a slash', async () => {
+    const createSignedUrl = vi.fn().mockResolvedValue({ data: { signedUrl: 'https://dl' }, error: null });
+    h.storageFrom.mockReturnValueOnce({ createSignedUrl } as never);
+    await expect(getExpenseReceiptUrl('org/', { download: true })).resolves.toBe('https://dl');
+    expect(createSignedUrl).toHaveBeenCalledWith('org/', 3600, { download: 'receipt' });
+  });
   it('AC-EXP-051 the object path is org/claim/file/name with the org read from the claim row', async () => {
     h.result.value = { data: { org_id: 'org-9' }, error: null };
     const out = await prepareExpenseReceiptUpload('claim-1', 'taxi receipt.pdf');

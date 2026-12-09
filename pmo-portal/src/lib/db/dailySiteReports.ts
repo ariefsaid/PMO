@@ -283,11 +283,15 @@ export function buildSiteReportPhotoPath(orgId: string, reportId: string, photoI
  *  its plain sentence; anything else keeps the generic recoverable handling. */
 export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file: File, kind: DsrPhoto['kind'] = 'paper_form'): Promise<void> {
   const path = buildSiteReportPhotoPath(report.org_id, report.id, crypto.randomUUID(), file.name || 'photo.jpg');
+  // Keep the existing distinction between a returned insert error and a rejected request.
+  let recordResponded = false;
   await uploadThenRecord({
     bucket: SITE_REPORT_PHOTOS_BUCKET, path, file, propagateCleanupError: true,
+    shouldCleanup: () => recordResponded,
     uploadError: (error) => new AppError(error.message, isPostgresAuthored42501(error.message) ? '42501' : undefined),
     record: async () => {
       const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
+      recordResponded = true;
       if (error) fail(error);
     },
   });

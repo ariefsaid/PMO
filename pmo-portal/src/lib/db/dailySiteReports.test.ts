@@ -134,6 +134,12 @@ describe('writes', () => {
 });
 
 describe('#2897 photo upload refusals', () => {
+  it('preserves a rejected row request without attempting the returned-error cleanup', async () => {
+    h.from.mockImplementationOnce(() => { throw new Error('request failed'); });
+    await expect(dal.uploadPhoto({ id: 'r1', org_id: 'o1' }, new File(['x'], 'photo.jpg'))).rejects.toThrow('request failed');
+    expect(h.storage.remove).not.toHaveBeenCalled();
+  });
+
   it('keeps the cleanup failure when object removal rejects after a refused record', async () => {
     h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
     h.storage.remove.mockRejectedValueOnce(new Error('cleanup failed'));
