@@ -54978,6 +54978,16 @@
     },
     {
       "schema": "public",
+      "name": "project_document_register_page",
+      "arguments": "p_project_id uuid, p_options jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_options"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_domain_externally_owned",
       "arguments": "p_project_id uuid, p_domain text",
       "argumentNames": [
