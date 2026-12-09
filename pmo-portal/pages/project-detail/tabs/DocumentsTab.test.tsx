@@ -1405,6 +1405,21 @@ describe('DocumentsTab — floor (register controls)', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Site Plan' })).not.toBeChecked();
   });
 
+  it('clears selection when the signed-in user changes', async () => {
+    const view = renderTab('Admin', 'admin-1');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Steel Spec' }));
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), 'Drawing');
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    currentUserId = 'other-user';
+    listState.data = [seed[0]];
+    view.rerender(
+      <QueryClientProvider client={testQueryClient}><ToastProvider>
+        <MemoryRouter initialEntries={['/']}><RouteSearch /><RoutePath />{false && <RouteBack />}<DocumentViewerProvider><DocumentsTab projectId="p1" /></DocumentViewerProvider></MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+  });
+
   it('floor: Copy link copies this register deep link and confirms it', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

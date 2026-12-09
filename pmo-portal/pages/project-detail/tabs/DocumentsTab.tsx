@@ -260,20 +260,26 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         ? 'empty'
         : undefined;
 
-  const [selectedRows, setSelectedRows] = useState<Map<string, ProjectDocumentRow>>(() => new Map());
-  const selectedDocuments = Array.from(selectedIds).flatMap((id) => {
-    const row = all.find((doc) => doc.id === id) ?? selectedRows.get(id);
+  const selectionScope = `${currentUser?.org_id ?? ''}:${currentUser?.id ?? ''}:${currentUser?.role ?? ''}:${projectId}`;
+  const [selectionCache, setSelectionCache] = useState(() => ({ scope: selectionScope, rows: new Map<string, ProjectDocumentRow>() }));
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setSelectionCache({ scope: selectionScope, rows: new Map() });
+  }, [selectionScope]);
+  const selectedDocuments = selectionCache.scope === selectionScope ? Array.from(selectedIds).flatMap((id) => {
+    const row = all.find((doc) => doc.id === id) ?? selectionCache.rows.get(id);
     return row ? [row] : [];
-  });
+  }) : [];
   const documentSelection: DataTableSelection<ProjectDocumentRow> = {
     selectedIds,
     onChange: (ids) => {
       setBulkStatus('');
       setBulkFailure(null);
-      setSelectedRows((previous) => {
-        const next = new Map(previous);
+      setSelectionCache((previous) => {
+        const next = new Map(previous.scope === selectionScope ? previous.rows : []);
+        for (const id of next.keys()) if (!ids.has(id)) next.delete(id);
         all.forEach((doc) => { if (ids.has(doc.id)) next.set(doc.id, doc); });
-        return next;
+        return { scope: selectionScope, rows: next };
       });
       setSelectedIds(ids);
     },
