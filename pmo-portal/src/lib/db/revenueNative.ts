@@ -73,7 +73,7 @@ export function revenueRefusalCode(error: { code?: string; details?: string | nu
 }
 
 function fail(error: { message: string; code?: string; details?: string | null }): never {
-  throw toAppError({ ...error, code: revenueRefusalCode(error) });
+  throw toAppError({ message: error.message, code: revenueRefusalCode(error), details: error.details });
 }
 
 /** The new row's id. A write that reports success with no id is an error, never the string "null". */

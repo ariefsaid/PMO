@@ -514,7 +514,7 @@ export async function getIncomingPayment(id: string): Promise<IncomingPaymentRow
 export async function submitSalesInvoiceSod(siId: string): Promise<void> {
   const { error } = await supabase.rpc('submit_sales_invoice', { p_si_id: siId });
   // #784: keyed on the refusal's machine-readable detail (e.g. `pmo-native`, `sod-self-approval`) when it carries one.
-  if (error) throw toAppError({ ...error, code: revenueRefusalCode(error) });
+  if (error) throw toAppError({ message: error.message, code: revenueRefusalCode(error), details: error.details });
 }
 
 /**
