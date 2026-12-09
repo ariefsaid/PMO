@@ -270,6 +270,7 @@
     "pick": "Machine to put on this work order",
     "choose": "Choose a machine",
     "putOn": "Put on order",
+    "more": "Load more machines",
     "takeOff": "Take off",
     "takeOffLabel": "Take {{code}} off this work order",
     "assigned": "Machine put on the work order",

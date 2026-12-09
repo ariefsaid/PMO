@@ -270,6 +270,7 @@
     "pick": "Mesin untuk dimasukkan ke $t(common:terms.clientWorkOrder) ini",
     "choose": "Pilih mesin",
     "putOn": "Masukkan ke $t(common:terms.clientWorkOrder)",
+    "more": "Muat lebih banyak mesin",
     "takeOff": "Keluarkan",
     "takeOffLabel": "Keluarkan {{code}} dari $t(common:terms.clientWorkOrder) ini",
     "assigned": "Mesin dimasukkan ke $t(common:terms.clientWorkOrder)",

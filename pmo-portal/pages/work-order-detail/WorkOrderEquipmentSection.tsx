@@ -73,8 +73,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-control">
               <span className="text-muted-foreground">{t('equipment.pick', 'Machine to put on this work order')}</span>
-              <NativeSelect size="sm" value={picked ?? ''} aria-label={t('equipment.pick', 'Machine to put on this work order')}
-                onChange={(e) => setPicked(e.target.value || null)}>
+              <NativeSelect size="sm" value={picked ?? ''} onChange={(e) => setPicked(e.target.value || null)}>
                 <option value="">{t('equipment.choose', 'Choose a machine')}</option>
                 {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </NativeSelect>
@@ -82,6 +81,12 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
             <Button size="sm" variant="outline" onClick={() => void putOn()} disabled={!picked || assign.isPending}>
               {t('equipment.putOn', 'Put on order')}
             </Button>
+            {/* The register pages at 200: a machine past the loaded pages is offered once they arrive, never silently missing. */}
+            {assets.hasNextPage && (
+              <Button size="sm" variant="ghost" onClick={() => void assets.fetchNextPage()} disabled={assets.isFetchingNextPage}>
+                {t('equipment.more', 'Load more machines')}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -90,10 +95,10 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
         {notice && <p role="status" className="mb-3 text-control text-muted-foreground">{notice}</p>}
         {q.isPending && <p role="status" className="text-control text-muted-foreground">{t('equipment.loading', 'Loading the equipment…')}</p>}
         {!q.isPending && q.isError && (
-          <p role="alert" className="text-control text-muted-foreground">
-            {t('equipment.error', "Couldn't load the equipment on this work order")}{' '}
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-control text-muted-foreground">{t('equipment.error', "Couldn't load the equipment on this work order")}</p>
             <Button size="sm" variant="ghost" onClick={() => void q.refetch()}>{t('equipment.retry', 'Retry')}</Button>
-          </p>
+          </div>
         )}
         {!q.isPending && !q.isError && rows.length === 0 && (
           <p className="text-control text-muted-foreground">{t('equipment.empty', 'No machine is on this work order yet.')}</p>

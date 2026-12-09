@@ -9,12 +9,14 @@ const h = vi.hoisted(() => ({
   assets: [] as Array<{ id: string; code: string; name: string }>,
   assign: vi.fn().mockResolvedValue(undefined),
   unassign: vi.fn().mockResolvedValue(undefined),
+  more: vi.fn(),
+  hasNextPage: false,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useWorkOrderEquipment: () => h.rows,
-  useEquipmentAssetPages: () => ({ data: { pages: [{ rows: h.assets, truncated: false }] } }),
+  useEquipmentAssetPages: () => ({ data: { pages: [{ rows: h.assets, truncated: h.hasNextPage }] }, hasNextPage: h.hasNextPage, isFetchingNextPage: false, fetchNextPage: h.more }),
   useAssignEquipmentToWorkOrder: () => ({ mutateAsync: h.assign, isPending: false }),
   useUnassignEquipmentFromWorkOrder: () => ({ mutateAsync: h.unassign, isPending: false }),
 }));
@@ -34,6 +36,8 @@ beforeEach(() => {
   h.assets = [{ id: 'a1', code: 'EX-1', name: 'Excavator' }, { id: 'a2', code: 'RD-2', name: 'Roller' }];
   h.assign = vi.fn().mockResolvedValue(undefined);
   h.unassign = vi.fn().mockResolvedValue(undefined);
+  h.more = vi.fn();
+  h.hasNextPage = false;
 });
 
 describe('#3097 the machines on a work order', () => {
@@ -65,6 +69,13 @@ describe('#3097 the machines on a work order', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Put on order' }));
     await waitFor(() => expect(h.assign).toHaveBeenCalledWith({ work_order_id: 'w1', asset_id: 'a2' }));
     expect(await screen.findByText('Machine put on the work order')).toBeInTheDocument();
+  });
+
+  it('AC-WOEQ-002 a machine past the loaded register pages is one click away, not silently missing', async () => {
+    h.hasNextPage = true;
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Load more machines' }));
+    expect(h.more).toHaveBeenCalled();
   });
 
   it('AC-WOEQ-002 the machines already on the order are not offered again', () => {
