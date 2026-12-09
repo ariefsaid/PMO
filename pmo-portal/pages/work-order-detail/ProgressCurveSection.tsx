@@ -5,7 +5,6 @@ import {
 } from 'recharts';
 import { ChartFrame, type ChartState } from '@/src/components/dashboard/ChartFrame';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/src/components/shadcn/chart';
-import { chartTheme } from '@/src/components/ui/chartTheme';
 import { axisTickStyle } from '@/src/components/dashboard/chartChrome';
 import type { ChartConfig } from '@/src/components/shadcn/chart';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -14,7 +13,7 @@ import { buildWorkOrderProgressCurve } from '@/src/lib/workOrderProgressCurve';
 import type { WorkOrderAcceptanceWithLines, WorkOrderLineRow } from '@/src/lib/db/workOrderAcceptances';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
 import { formatSCurveAxisDate, evenAxisTicks } from '@/src/lib/delivery/sCurve';
-import { RecordSection } from '@/src/components/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/shadcn/card';
 
 interface Props {
   startDate: string | null;
@@ -28,9 +27,10 @@ interface Props {
 }
 
 const chartColors = {
-  planned: chartTheme.series.primary,
-  actual: chartTheme.series.success,
+  planned: 'hsl(var(--primary))',
+  actual: 'hsl(var(--success))',
 } as const;
+const gridStroke = 'hsl(var(--border))';
 const curveTickStyle = { ...axisTickStyle, fontSize: 12 } as const;
 
 /** Planned schedule against value-weighted confirmed BAST progress, from reads already mounted on the work-order page. */
@@ -69,7 +69,11 @@ export const ProgressCurveSection: React.FC<Props> = ({
   const ticks = timestamps.length > 0 ? evenAxisTicks(Math.min(...timestamps), Math.max(...timestamps)) : undefined;
 
   return (
-    <RecordSection title={title} data-testid="wo-progress-curve">
+    <Card role="region" aria-label={title} data-testid="wo-progress-curve" className="min-w-0 gap-0 py-0">
+      <CardHeader className="border-b border-border py-4">
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="py-4">
       <ChartFrame
         state={state}
         loadingRows={4}
@@ -87,7 +91,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
             className="h-[240px] w-full aspect-auto"
           >
             <LineChart data={curve.points} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis
                 dataKey="ts"
                 type="number"
@@ -97,7 +101,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
                 tickFormatter={formatSCurveAxisDate}
                 tick={curveTickStyle}
                 tickLine={false}
-                axisLine={{ stroke: chartTheme.grid }}
+                axisLine={{ stroke: gridStroke }}
                 minTickGap={32}
               />
               <YAxis
@@ -106,7 +110,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
                 tickFormatter={(value: number) => `${value}%`}
                 tick={curveTickStyle}
                 tickLine={false}
-                axisLine={{ stroke: chartTheme.grid }}
+                axisLine={{ stroke: gridStroke }}
                 width={44}
               />
               <ChartTooltip
@@ -149,6 +153,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
           </ChartContainer>
         </figure>
       </ChartFrame>
-    </RecordSection>
+      </CardContent>
+    </Card>
   );
 };
