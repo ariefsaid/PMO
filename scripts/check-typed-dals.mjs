@@ -66,9 +66,9 @@ export function inScope(rel, src) {
 
 /** Files that carried a cast before this gate landed. Ordinary debt, one shared reason. */
 const PRE_GATE_DEBT = [
-  'src/lib/db/agentAttachments.ts', 
+  
   'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 
-  'src/lib/db/companies.ts', 'src/lib/db/contacts.ts',
+  'src/lib/db/companies.ts', 
   'src/lib/db/crews.ts', 'src/lib/db/crmActivities.ts',
   'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 
   'src/lib/db/equipment.ts', 
@@ -82,9 +82,9 @@ const PRE_GATE_DEBT = [
   'src/lib/db/projects.ts',
   'src/lib/db/revenue.ts', 'src/lib/db/stockAllowances.ts',
   'src/lib/db/stockDocuments.ts', 'src/lib/db/stockMaster.ts', 'src/lib/db/stockReorder.ts',
-  'src/lib/db/subcontracts.ts',
+  
   'src/lib/db/tasks.ts', 'src/lib/db/threeWayMatch.ts', 'src/lib/db/timeAndMaterials.ts',
-  'src/lib/db/timesheetPush.ts', 'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
+  'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
   'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCosts.ts',
   'src/lib/db/workOrderFinance.ts', 'src/lib/db/workOrders.ts',
   // The repositories folder joined the gate later. These files cast a result shape or a `Json` argument (never the client).

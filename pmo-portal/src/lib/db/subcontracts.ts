@@ -232,7 +232,7 @@ export async function captureSubcontractVendorInvoice(
     })),
   });
   if (error) throwRpc(error);
-  return data as unknown as ProcurementInvoiceRow;
+  return data as ProcurementInvoiceRow;
 }
 
 export async function listPoVariations(poId: string): Promise<PoVariationWithLines[]> {
@@ -330,5 +330,5 @@ export async function attributeSubcontractBillLines(
 export async function voidSubcontractBill(invoiceId: string, reason: string): Promise<ProcurementInvoiceRow> {
   const { data, error } = await supabase.rpc('void_subcontract_bill', { p_invoice_id: invoiceId, p_reason: reason.trim() });
   if (error) throwRpc(error);
-  return data as unknown as ProcurementInvoiceRow;
+  return data as ProcurementInvoiceRow;
 }
