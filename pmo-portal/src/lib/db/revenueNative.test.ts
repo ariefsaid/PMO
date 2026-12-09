@@ -15,6 +15,12 @@ beforeEach(() => {
 });
 
 describe('revenueNative DAL (#784) — names the four RPCs and sends what the user entered', () => {
+  it('preserves structured refusal detail without replacing an unknown SQLSTATE', async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { message: 'rule refused', code: 'P0001', details: '{"available":"5"}' } });
+    await expect(transitionNativeSalesInvoice('si-1', 'Unpaid')).rejects.toMatchObject({
+      message: 'rule refused', code: 'P0001', details: '{"available":"5"}',
+    });
+  });
   it('AC-NAR-001 raises an invoice with its project, customer, lines and work order', async () => {
     const lines = [{ item_code: 'SVC', qty: 2, rate: 500000, description: 'Site survey' }];
     await expect(createNativeSalesInvoice({ projectId: 'p-1', customerId: 'c-1', lines, workOrderId: 'wo-1' })).resolves.toBe('new-id');
