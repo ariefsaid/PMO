@@ -4,7 +4,7 @@
 -- Ids: 31430000-… (synthetic). Org a1 has the list; users b1 admin, b2 finance, b3 storekeeper (owner job role).
 begin;
 create extension if not exists pgtap;
-select plan(18);
+select plan(19);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('31430000-0000-0000-0000-0000000000a1', 'COD Org A', 'IDR', 'UTC', true);
@@ -110,6 +110,15 @@ select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.toda
           'ok', 'AC-WCO-013 the later item with no dependency is done first');
 select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today())$$, pg_temp.item('31430000-0000-0000-0000-000000000032', 1))),
           'ok', 'AC-WCO-013 the earlier item is done afterwards');
+
+-- ── an item issued under the earlier rule has no start day; it counts as started ───────────────────────────────────────
+reset role;
+update work_orders set status = 'Issued' where id = '31430000-0000-0000-0000-000000000032';
+update work_order_closeout_items set done_on = null, done_by = null, done_at = null, started_on = null
+ where work_order_id = '31430000-0000-0000-0000-000000000032' and position = 2;
+select pg_temp.as_user('b2');
+select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today())$$, pg_temp.item('31430000-0000-0000-0000-000000000032', 2))),
+          'ok', 'AC-WCO-013 an open item with no start day can still be done');
 
 select * from finish();
 rollback;

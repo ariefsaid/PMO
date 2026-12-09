@@ -144,14 +144,29 @@ begin
   if v_dep.done_on is not null and p_done_on < v_dep.done_on then
     raise exception 'an item cannot be done before the item it waits for' using errcode = '22023', detail = 'item-date-invalid';
   end if;
-  if v_i.started_on is null or p_done_on < v_i.started_on then
+  -- An item issued under the earlier order rule may carry no start day: it counts as started.
+  if v_i.started_on is not null and p_done_on < v_i.started_on then
     raise exception 'an item cannot be done before it started' using errcode = '22023', detail = 'item-date-invalid';
   end if;
   update public.work_order_closeout_items i
-     set done_on = p_done_on, done_by = auth.uid(), done_at = now()
+     set done_on = p_done_on, done_by = auth.uid(), done_at = now(),
+         -- an item with no start day takes the checklist's issue day (its earliest start), never after the done day
+         started_on = coalesce(i.started_on, least(p_done_on,
+           coalesce((select min(o.started_on) from public.work_order_closeout_items o where o.work_order_id = v_i.work_order_id), p_done_on)))
    where i.id = v_i.id;
   perform public.log_audit('closeout_item.complete', v_i.org_id, auth.uid(), v_i.work_order_id,
     jsonb_build_object('item_id', v_i.id, 'position', v_i.position, 'done_on', p_done_on));
 end; $$;
 revoke all on function public.complete_closeout_item(uuid, date) from public, anon;
 grant execute on function public.complete_closeout_item(uuid, date) to authenticated, service_role;
+
+-- #3143: under the earlier rule a later item started only when the one before it was done, so open checklists carry
+-- items with no start day. Every open item is now current: it takes its work order's issue day (the earliest start
+-- day on that checklist) and the due day that follows from its target days.
+update public.work_order_closeout_items c
+   set started_on = f.first_start,
+       due_on = coalesce(c.due_on, f.first_start + c.target_days)
+  from (select work_order_id, min(started_on) as first_start
+          from public.work_order_closeout_items group by work_order_id) f
+ where c.work_order_id = f.work_order_id
+   and c.started_on is null and c.done_on is null and f.first_start is not null;
