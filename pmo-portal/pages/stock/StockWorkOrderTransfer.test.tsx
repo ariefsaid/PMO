@@ -10,7 +10,10 @@ import stockId from '@/public/locales/id/stock.json';
 import refusalsEn from '@/public/locales/en/refusals.json';
 import refusalsId from '@/public/locales/id/refusals.json';
 
-const h = vi.hoisted(() => ({ enabled: true, role: 'Engineer', real: 'Engineer', post: vi.fn(), navigate: vi.fn() }));
+const h = vi.hoisted(() => ({
+  enabled: true, role: 'Engineer', real: 'Engineer', post: vi.fn(), postWithProof: vi.fn(), navigate: vi.fn(),
+  settings: { handoverScope: 'transfers', proofTiming: 'before_posting' } as { handoverScope: string; proofTiming: string },
+}));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));
 vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
@@ -19,6 +22,7 @@ vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
     { id: 'wa', wo_number: 'WO-1', title: 'Slab', status: 'Issued' }, { id: 'wb', wo_number: 'WO-2', title: 'Wall', status: 'Issued' }, { id: 'wc', wo_number: 'WO-3', title: 'Old', status: 'Cancelled' }] : [] }),
   useReturnable: (w?: string) => ({ data: w === 'wa' ? [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'pc', quantity: '3', boqItemId: 'e1', value: null }] : w ? [] : undefined }),
 }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings }) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useIssuableProjects: () => ({ data: [{ id: 'p1', name: 'Tower A' }] }),
   useStockWarehouses: () => ({ data: [
@@ -26,14 +30,19 @@ vi.mock('@/src/hooks/useStock', () => ({
     { id: 'w3', code: 'SITE9', name: 'Other site', kind: 'site', project_id: 'p1' }] }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'me', warehouse_id: 'w1' }, { user_id: 'me', warehouse_id: 'w2' }], 'me'),
 }));
-vi.mock('@/src/lib/repositories/stockWorkOrderTransfer', () => ({ stockWorkOrderTransferRepository: { post: h.post } }));
+vi.mock('@/src/lib/repositories/stockWorkOrderTransfer', () => ({ stockWorkOrderTransferRepository: { post: h.post, postWithProof: h.postWithProof } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.real, effectiveRole: h.role }) }));
 
 import StockWorkOrderTransfer from './StockWorkOrderTransfer';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.enabled = true; h.role = 'Engineer'; h.real = 'Engineer'; h.post.mockResolvedValue('wot-1'); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.enabled = true; h.role = 'Engineer'; h.real = 'Engineer';
+  h.settings = { handoverScope: 'transfers', proofTiming: 'before_posting' };
+  h.post.mockResolvedValue('wot-1'); h.postWithProof.mockResolvedValue('wot-1');
+});
 const renderPage = () => render(<ToastProvider><MemoryRouter><StockWorkOrderTransfer /></MemoryRouter></ToastProvider>);
 
 const fill = async (qty: string) => {
@@ -96,6 +105,35 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     expect(h.post.mock.calls[0][0]).toEqual({ warehouseId: 'w1', fromWorkOrderId: 'wa', toWorkOrderId: 'wb', note: '', disciplineId: null, lines: [{ itemId: 'i1', quantity: '2', boqItemId: 'e1' }] });
     expect(h.post.mock.calls[0][1]).toMatch(/[0-9a-f-]{36}/);
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/stock/work-order-transfer/wot-1'));
+  });
+
+  it('#3141 when the organisation needs the signed paper before posting, the form takes the file and posts with it', async () => {
+    h.settings = { handoverScope: 'transfers_and_issues', proofTiming: 'before_posting' };
+    renderPage();
+    await fill('2');
+    const paper = new File(['paper'], 'signed.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(screen.getByLabelText('Signed handover paper'), paper);
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move to the other work order' }));
+    await waitFor(() => expect(h.postWithProof).toHaveBeenCalledTimes(1));
+    expect(h.postWithProof).toHaveBeenCalledWith(
+      { warehouseId: 'w1', fromWorkOrderId: 'wa', toWorkOrderId: 'wb', note: '', disciplineId: null, lines: [{ itemId: 'i1', quantity: '2', boqItemId: 'e1' }] },
+      expect.stringMatching(/[0-9a-f-]{36}/), 'org-1', paper,
+    );
+    expect(h.post).not.toHaveBeenCalled();
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/stock/work-order-transfer/wot-1'));
+  });
+
+  it('#3141 without the paper the form names what is missing and posts nothing', async () => {
+    h.settings = { handoverScope: 'transfers_and_issues', proofTiming: 'before_posting' };
+    renderPage();
+    await fill('2');
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    expect(await screen.findByText('Attach the signed paper before posting this move.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.postWithProof).not.toHaveBeenCalled();
+    expect(h.post).not.toHaveBeenCalled();
   });
 
   it('AC-WOT-017 every work-order transfer string and refusal exists in English and Bahasa Indonesia', () => {

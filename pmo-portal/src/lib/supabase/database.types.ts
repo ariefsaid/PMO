@@ -37770,6 +37770,18 @@ export type Database = {
         Args: { p_client_request_id?: string; p_header: Json; p_lines: Json }
         Returns: string
       }
+      create_stock_wo_transfer_draft: {
+        Args: { p_client_request_id?: string; p_header: Json; p_lines: Json }
+        Returns: Json
+      }
+      post_stock_wo_transfer_draft: {
+        Args: { p_file?: Json; p_transfer_id: string }
+        Returns: string
+      }
+      discard_stock_wo_transfer_draft: {
+        Args: { p_transfer_id: string }
+        Returns: undefined
+      }
       pre_cutover_procurement: {
         Args: { p_invoice_id?: string; p_procurement_id: string }
         Returns: boolean
