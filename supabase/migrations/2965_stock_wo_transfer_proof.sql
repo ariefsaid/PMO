@@ -37,7 +37,10 @@ create or replace function public.check_stock_wo_transfer_pair(p_wot uuid) retur
 declare t public.stock_wo_transfers; v_ok boolean;
 begin
   select * into t from public.stock_wo_transfers where id = p_wot;
-  if t.posted_at is null then return; end if;
+  -- An untouched draft has no posted half; a half posted outside the move must still prove the pair.
+  if t.posted_at is null and not exists (select 1 from public.stock_documents d where d.wo_transfer_id = p_wot and d.status = 'Posted') then
+    return;
+  end if;
   v_ok := (select count(*) = 2 and count(*) filter (where d.kind = 'return' and d.work_order_id = t.from_work_order_id) = 1
                 and count(*) filter (where d.kind = 'issue' and d.work_order_id = t.to_work_order_id) = 1
                 and bool_and(d.status = 'Posted' and d.warehouse_id = t.warehouse_id and d.project_id = t.project_id and d.org_id = t.org_id)
@@ -53,6 +56,20 @@ begin
   if not coalesce(v_ok, false) then
     raise exception 'STK_WOT_INCOMPLETE: a work-order transfer needs its posted return and its posted issue, equal and at one location' using errcode = 'P0001'; end if;
 end $$;
+
+-- A move half posted on its own (the ordinary document post) is refused at commit: a WOT posts both halves or none.
+create or replace function public.trg_stock_document_wo_transfer_post() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.wo_transfer_id is not null and new.status = 'Posted' then
+    perform public.check_stock_wo_transfer_pair(new.wo_transfer_id);
+  end if;
+  return null;
+end $$;
+revoke all on function public.trg_stock_document_wo_transfer_post() from public, anon, authenticated;
+create constraint trigger stock_document_wo_transfer_post_check
+  after update of status on public.stock_documents
+  deferrable initially deferred for each row execute function public.trg_stock_document_wo_transfer_post();
 
 -- §3 -----------------------------------------------------------------------------------------------------
 create or replace function public.create_stock_wo_transfer_draft(p_header jsonb, p_lines jsonb, p_client_request_id uuid default null)

@@ -4,6 +4,8 @@
 drop function if exists public.discard_stock_wo_transfer_draft(uuid);
 drop function if exists public.post_stock_wo_transfer_draft(uuid, jsonb);
 drop function if exists public.create_stock_wo_transfer_draft(jsonb, jsonb, uuid);
+drop trigger if exists stock_document_wo_transfer_post_check on public.stock_documents;
+drop function if exists public.trg_stock_document_wo_transfer_post();
 
 create or replace function public.guard_stock_wo_transfer() returns trigger
   language plpgsql set search_path = public as $$

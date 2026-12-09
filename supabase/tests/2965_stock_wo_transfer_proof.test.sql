@@ -55,6 +55,12 @@ create function public.wotp_draft(p_wh uuid, p_from uuid, p_to uuid, p_item uuid
     jsonb_build_array(jsonb_build_object('item_id',p_item,'quantity',p_qty)), p_req) $$;
 create function public.wotp_ledger_count() returns int language sql security definer as $$ select count(*)::int from public.stock_ledger $$;
 create function public.wotp_ledger_item(p_item uuid) returns int language sql security definer as $$ select count(*)::int from public.stock_ledger where item_id = p_item $$;
+-- post one half through the ordinary document path, then make the deferred pair check run now
+create function public.wotp_post_one(p_doc uuid) returns void language plpgsql as $$
+begin
+  perform public.post_stock_document(p_doc);
+  set constraints all immediate;
+end $$;
 
 -- ── setup ────────────────────────────────────────────────────────────────────────────────────────
 select wotp_as('31410000-0000-0000-0000-0000000000a1');
@@ -75,6 +81,16 @@ select is((select count(*)::int from stock_documents where wo_transfer_id = ((se
 select is((select string_agg(distinct status, ',') from stock_documents where wo_transfer_id = ((select r->>'transfer_id' from wotp_one))::uuid), 'Draft', 'both halves are Draft');
 select is(wotp_ledger_count(), (select n from wotp_ledger_before), 'a draft writes no ledger row');
 select lives_ok('set constraints all immediate', 'the pair check accepts a draft move');
+set constraints all deferred;
+
+-- ── a draft half cannot be posted on its own ─────────────────────────────────────────────────────
+select throws_ok(
+  format('select wotp_post_one(%L)',
+    (select d.id from stock_documents d where d.wo_transfer_id = (select (r->>'transfer_id')::uuid from wotp_one) and d.kind = 'return')),
+  'P0001', 'STK_WOT_INCOMPLETE: a work-order transfer needs its posted return and its posted issue, equal and at one location',
+  'posting one draft half alone is refused at commit');
+select is((select count(*)::int from stock_documents where wo_transfer_id = (select (r->>'transfer_id')::uuid from wotp_one) and status = 'Posted'), 0,
+  'the refused half post left both halves Draft');
 
 -- ── the paper is required on the issue half before the move posts ────────────────────────────────
 select throws_ok(
