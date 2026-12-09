@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as attachments from '@/src/lib/attachments';
 
 /** AC-EXP-051 — receipt objects land under the claim's org (read from the row, never the caller). */
 const h = vi.hoisted(() => {
@@ -67,7 +68,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, storage: { from: h.storageFrom } } }));
 
-import { prepareExpenseReceiptUpload, confirmExpenseReceiptUpload, archiveExpenseReceipt, listExpenseReceipts } from './expenseReceipts';
+import { prepareExpenseReceiptUpload, confirmExpenseReceiptUpload, archiveExpenseReceipt, listExpenseReceipts, getExpenseReceiptUrl } from './expenseReceipts';
 
 beforeEach(() => {
   h.from.mockClear(); h.storageFrom.mockClear();
@@ -78,6 +79,12 @@ beforeEach(() => {
 });
 
 describe('AC-EXP-051 receipts', () => {
+  it('signs receipt links through the shared attachment policy', async () => {
+    const sign = vi.spyOn(attachments, 'signAttachmentUrl');
+    await expect(getExpenseReceiptUrl('org/receipt.pdf', { download: true })).resolves.toBe('https://dl');
+    expect(sign).toHaveBeenCalledOnce();
+    sign.mockRestore();
+  });
   it('AC-EXP-051 the object path is org/claim/file/name with the org read from the claim row', async () => {
     h.result.value = { data: { org_id: 'org-9' }, error: null };
     const out = await prepareExpenseReceiptUpload('claim-1', 'taxi receipt.pdf');
