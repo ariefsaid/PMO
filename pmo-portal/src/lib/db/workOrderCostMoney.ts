@@ -49,10 +49,7 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
   const found: Partial<Record<CostSource, Record<string, { amount: number; currency: string }>>> = {};
   const foundIds = new Set<string>();
   for (const projectId of projects) {
-    const { data, error } = await supabase.rpc('work_order_cost_amounts', { p_project_id: projectId }) as unknown as {
-      data: { source: string; record_id: string | null; currency: string | null; amount: string | null }[] | null;
-      error: { message: string; code?: string } | null;
-    };
+    const { data, error } = await supabase.rpc('work_order_cost_amounts', { p_project_id: projectId });
     if (error) {
       if (error.code === '42501') {
         if (wanted.has('equipment_usage')) out.equipment_usage = null;

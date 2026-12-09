@@ -281,10 +281,10 @@ export async function transitionProjectDocument(id: string, status: DocStatus): 
       return;
     }
   }
-  const { error } = (await supabase.rpc('transition_document_status', {
+  const { error } = await supabase.rpc('transition_document_status', {
     p_doc_id: id,
     p_to: status,
-  })) as unknown as { data: null; error: PostgrestErrorLike | null };
+  });
   if (error) throwWrite(error);
 }
 
