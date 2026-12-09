@@ -755,7 +755,16 @@
       "value": "Nilai",
       "unassigned": "Tidak terkait $t(common:terms.clientWorkOrder)",
       "noValue": "—",
-      "zeroCost": "Dari klien, tanpa biaya"
+      "zeroCost": "Dari klien, tanpa biaya",
+      "returnAction": "Kembalikan sisa material",
+      "returnTitle": "Kembalikan sisa material",
+      "returnQty": "Jumlah yang dikembalikan",
+      "returnAvailable": "Maksimal {{qty}} {{unit}}",
+      "returnSubmit": "Kembalikan material",
+      "returnPosted": "Sisa material dikembalikan",
+      "returnNothing": "Tidak ada material yang masih bisa dikembalikan untuk $t(common:terms.clientWorkOrder) ini.",
+      "returnErrQuantity": "Masukkan jumlah di atas nol.",
+      "returnErrExceeds": "Masukkan tidak lebih dari {{qty}}."
     }
   },
   "atRisk": {

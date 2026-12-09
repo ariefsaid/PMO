@@ -8,6 +8,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ATTACHMENT_URL_SECONDS, removeRecordThenObject, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
+import { isPositiveDecimal, subtractDecimal } from '@/src/lib/stockFormat';
 
 export type StockTagRow = Tables<'stock_tags'>;
 export type StockDocumentFileRow = Tables<'stock_document_files'>;
@@ -81,6 +82,40 @@ export async function deleteStockDocumentFile(id: string, filePath: string): Pro
 export async function archiveStockDocumentFile(id: string, reason: string): Promise<void> {
   const { error } = await supabase.rpc('archive_stock_document_file', { p_file_id: id, p_reason: reason });
   if (error) throw toAppError(error);
+}
+
+/** What the work order's posted issue lines can still give back (#3105): each line less the posted returns that cite it. */
+export interface WorkOrderReturnSource { sourceLineId: string; itemId: string; warehouseId: string; remainingQty: string }
+
+/**
+ * The issue lines of one work order that still have something to give back, oldest first. A return document
+ * cites these lines (the database caps each at issued less returned); the balance screen decides the quantities.
+ */
+export async function getWorkOrderReturnSources(workOrderId: string): Promise<WorkOrderReturnSource[]> {
+  const { data, error } = await supabase.from('stock_document_lines')
+    .select('id, line_no, item_id, quantity, document:stock_documents!inner(id, warehouse_id, occurred_on, work_order_id, kind, status)')
+    .eq('document.work_order_id', workOrderId)
+    .eq('document.kind', 'issue')
+    .eq('document.status', 'Posted');
+  if (error) throw toAppError(error);
+  const issues = ((data ?? []) as unknown as Array<{
+    id: string; line_no: number; item_id: string; quantity: string | number;
+    document: { warehouse_id: string; occurred_on: string };
+  }>).sort((a, b) => a.document.occurred_on.localeCompare(b.document.occurred_on) || a.line_no - b.line_no || a.id.localeCompare(b.id));
+  if (issues.length === 0) return [];
+  const { data: returned, error: returnedError } = await supabase.from('stock_document_lines')
+    .select('source_line_id, quantity, document:stock_documents!inner(kind, status)')
+    .in('source_line_id', issues.map((l) => l.id))
+    .eq('document.kind', 'return')
+    .eq('document.status', 'Posted');
+  if (returnedError) throw toAppError(returnedError);
+  const remaining = new Map(issues.map((l) => [l.id, String(l.quantity)]));
+  for (const line of (returned ?? []) as unknown as Array<{ source_line_id: string; quantity: string | number }>) {
+    remaining.set(line.source_line_id, subtractDecimal(remaining.get(line.source_line_id) ?? '0', String(line.quantity)));
+  }
+  return issues
+    .map((l) => ({ sourceLineId: l.id, itemId: l.item_id, warehouseId: l.document.warehouse_id, remainingQty: remaining.get(l.id) ?? '0' }))
+    .filter((l) => isPositiveDecimal(l.remainingQty));
 }
 
 /** Per work order (or, with a project, every bucket incl. unassigned). An empty list is "nothing moved yet", never zero money. */

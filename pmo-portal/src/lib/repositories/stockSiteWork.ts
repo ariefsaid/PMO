@@ -1,13 +1,13 @@
 /** repositories/stockSiteWork.ts (#2523) — the seam over stock tags, document attachments and the per-work-order balance (ADR-0017). */
 import {
-  addStockDocumentFile, archiveStockDocumentFile, createStockTag, deleteStockDocumentFile, getWorkOrderStockBalance, getWorkOrderMaterialCompletion,
+  addStockDocumentFile, archiveStockDocumentFile, createStockTag, deleteStockDocumentFile, getWorkOrderReturnSources, getWorkOrderStockBalance, getWorkOrderMaterialCompletion,
   listStockDocumentFiles, listStockTags, setStockTagArchived, updateStockTag, uploadStockDocumentFile, stockDocumentFileUrl,
-  type StockDocumentFileRow, type StockTagInput, type StockTagRow, type WorkOrderStockRow,
+  type StockDocumentFileRow, type StockTagInput, type StockTagRow, type WorkOrderReturnSource, type WorkOrderStockRow,
 } from '@/src/lib/db/stockSiteWork';
 import { wrap } from './repositoryErrors';
 
 export type { MaterialCompletion, MaterialCompletionRow, MaterialCompletionTotal } from '@/src/lib/db/stockSiteWork';
-export type { StockDocumentFileRow, StockTagInput, StockTagRow, WorkOrderStockRow };
+export type { StockDocumentFileRow, StockTagInput, StockTagRow, WorkOrderReturnSource, WorkOrderStockRow };
 
 export const stockSiteWorkRepository = {
   tags: {
@@ -26,4 +26,5 @@ export const stockSiteWorkRepository = {
   },
   completion: (workOrderId: string) => wrap(() => getWorkOrderMaterialCompletion(workOrderId)),
   balance: (f: { workOrderId?: string; projectId?: string }) => wrap(() => getWorkOrderStockBalance(f)),
+  returnSources: (workOrderId: string) => wrap(() => getWorkOrderReturnSources(workOrderId)),
 };
