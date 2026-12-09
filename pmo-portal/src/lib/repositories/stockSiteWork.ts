@@ -7,6 +7,7 @@ import {
 import { wrap } from './repositoryErrors';
 
 export type { MaterialCompletion, MaterialCompletionRow, MaterialCompletionTotal } from '@/src/lib/db/stockSiteWork';
+export type { MaterialProgress, MaterialProgressItem } from '@/src/lib/db/workOrderMaterialProgress';
 export type { StockDocumentFileRow, StockTagInput, StockTagRow, WorkOrderStockRow };
 
 export const stockSiteWorkRepository = {

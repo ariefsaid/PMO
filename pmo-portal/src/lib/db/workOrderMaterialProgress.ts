@@ -27,9 +27,8 @@ export interface MaterialProgress {
 
 const v = wireValidator('Work order material progress', 'material-progress-malformed');
 
-export async function getWorkOrderMaterialProgress(workOrderId: string): Promise<MaterialProgress> {
-  const { data, error } = await supabase.rpc('get_work_order_material_vs_progress', { p_work_order_id: workOrderId });
-  if (error) throw toAppError(error);
+/** Maps one comparison payload at the wire boundary: the comparison read's answer, or the 'progress' key of the completion read (#3344). */
+export function readMaterialProgress(data: unknown): MaterialProgress {
   const r = v.rec(data, 'response');
   return {
     thresholdPct: v.numOrNull(r.threshold_pct, 'threshold_pct'),
@@ -51,6 +50,12 @@ export async function getWorkOrderMaterialProgress(workOrderId: string): Promise
       };
     }),
   };
+}
+
+export async function getWorkOrderMaterialProgress(workOrderId: string): Promise<MaterialProgress> {
+  const { data, error } = await supabase.rpc('get_work_order_material_vs_progress', { p_work_order_id: workOrderId });
+  if (error) throw toAppError(error);
+  return readMaterialProgress(data);
 }
 
 /** Admin only (the database refuses anyone else). null clears the threshold, which turns the warning off. */

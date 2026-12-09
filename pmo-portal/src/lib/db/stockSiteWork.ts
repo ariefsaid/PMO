@@ -8,6 +8,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ATTACHMENT_URL_SECONDS, removeRecordThenObject, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
+import { readMaterialProgress, type MaterialProgress } from './workOrderMaterialProgress';
 
 export type StockTagRow = Tables<'stock_tags'>;
 export type StockDocumentFileRow = Tables<'stock_document_files'>;
@@ -107,9 +108,10 @@ export interface MaterialCompletionRow {
   issuedValue?: string; returnedValue?: string; balanceValue?: string;
 }
 export interface MaterialCompletionTotal { unitCode: string; issued: string; used: string; returned: string; movedIn: string; movedOut: string; countedDifference: string; balance: string }
-export interface MaterialCompletion { rows: MaterialCompletionRow[]; totals: MaterialCompletionTotal[]; valueTotals: { issued: string; returned: string; balance: string } | null }
+export interface MaterialCompletion { rows: MaterialCompletionRow[]; totals: MaterialCompletionTotal[]; valueTotals: { issued: string; returned: string; balance: string } | null; progress: MaterialProgress }
 
-/** One read for the printable material completion of a work order (1124d). Cost fields arrive only for roles with cost access. */
+/** One read for the printable material completion of a work order (1124d). Cost fields arrive only for roles with cost access.
+ *  The issued-ahead-of-progress comparison rides along (#3344), so the page's banner needs no second read. */
 export async function getWorkOrderMaterialCompletion(workOrderId: string): Promise<MaterialCompletion> {
   const { data, error } = await supabase.rpc('get_work_order_material_completion', { p_work_order_id: workOrderId });
   if (error) throw toAppError(error);
@@ -125,6 +127,7 @@ export async function getWorkOrderMaterialCompletion(workOrderId: string): Promi
     }),
     totals: ((d.totals ?? []) as Json[]).map((x) => ({ unitCode: x.unit_code, issued: x.issued, used: x.used, returned: x.returned, movedIn: x.moved_in, movedOut: x.moved_out, countedDifference: x.counted_difference, balance: x.balance })),
     valueTotals: d.value_totals ? { issued: d.value_totals.issued, returned: d.value_totals.returned, balance: d.value_totals.balance } : null,
+    progress: readMaterialProgress(d.progress),
   };
 }
 
