@@ -51,7 +51,7 @@ export const ORG_SETTINGS = {
   phoneCheckIn: { group: 'people', writers: ['Admin'], route: '/crews', covers: ['organizations.phone_check_in_supervisor_role'] },
   attendanceTarget: { group: 'people', writers: ['Admin'], route: '/administration/projects#attendance-target', manage: 'attendanceTarget', covers: ['organizations.attendance_target_rate'] },
   crewTools: { group: 'people', writers: ['Admin', 'Project Manager'], route: '/crews?view=tools', covers: ['org_crew_tool_settings', 'useToolSettings'] },
-  safetyRecords: { group: 'site', alwaysOn: true, writers: ['Admin'], route: '/administration/projects#safety-records', manage: 'safetyLists', switch: 'safetyRecords', covers: ['organizations.safety_records_enabled'] },
+  safetyRecords: { group: 'site', alwaysOn: true, writers: ['Admin'], route: '/administration/projects#safety-records', manage: 'safetyLists', switch: 'safetyRecords', covers: ['organizations.safety_records_enabled', 'organizations.safety_targets'] },
   performanceIndices: { group: 'site', alwaysOn: true, writers: ['Admin'], route: '/administration/projects#org-performance-indices', manage: 'orgPerformanceIndices', covers: ['organizations.performance_indices_enabled', 'organizations.performance_band_low', 'organizations.performance_band_high', 'usePerformanceSettings'] },
   qsReportRevenue: { group: 'site', writers: ['Admin'], route: '/administration/projects', manage: 'siteReportLists', switch: 'qsReportRevenue', covers: ['organizations.qs_report_revenue_enabled'] },
   revenuePlan: { group: 'site', alwaysOn: true, writers: ['Admin'], route: '/administration/projects#revenue-plan-settings', manage: 'revenuePlanSettings', covers: ['org_revenue_plan_settings', 'useRevenuePlanSettings'] },

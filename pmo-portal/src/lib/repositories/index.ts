@@ -123,7 +123,7 @@ export const repositories: Repositories = {
   taskTemplate: lazyRepository(() => import('./taskTemplates').then((module) => module.taskTemplateRepository),
     { list: true, get: true, save: true, archive: true, apply: true, records: true }),
   safetyDay: lazyRepository(() => import('./safetyDays').then((module) => module.safetyDayRepository),
-    { isEnabled: true, setEnabled: true, listItems: true, addItem: true, renameItem: true, setItemArchived: true, workOrderDays: true, createDay: true, getDay: true, rosterWorkers: true, saveFitness: true, updateFitness: true, deleteFitness: true, answerChecklist: true, saveTalk: true, deleteTalk: true, savePermit: true, setPermitState: true, deletePermit: true, addOfficerEntry: true, submitDay: true, correctDay: true, uploadTalkPhoto: true, deletePhoto: true, photoUrl: true, getSummary: true, getSummaryDetail: true }),
+    { isEnabled: true, setEnabled: true, listItems: true, addItem: true, renameItem: true, setItemArchived: true, workOrderDays: true, createDay: true, getDay: true, rosterWorkers: true, saveFitness: true, updateFitness: true, deleteFitness: true, answerChecklist: true, saveTalk: true, deleteTalk: true, savePermit: true, setPermitState: true, deletePermit: true, addOfficerEntry: true, submitDay: true, correctDay: true, uploadTalkPhoto: true, deletePhoto: true, photoUrl: true, getSummary: true, getTargets: true, setTargets: true, getSummaryDetail: true }),
   workInHand: lazyRepository(() => import('./workInHand').then((module) => module.workInHandRepository),
     { get: true, getCapacity: true, setCapacity: true }),
   openingBalances: lazyRepository(() => import('./openingBalances').then((module) => module.openingBalanceRepository),
