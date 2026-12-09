@@ -12875,6 +12875,7 @@ export type Database = {
           created_by: string
           decided_at: string | null
           id: string
+          manifest_number: string | null
           needed_by: string
           note: string | null
           number: string
@@ -12899,6 +12900,7 @@ export type Database = {
           created_by: string
           decided_at?: string | null
           id?: string
+          manifest_number?: string | null
           needed_by: string
           note?: string | null
           number: string
@@ -12923,6 +12925,7 @@ export type Database = {
           created_by?: string
           decided_at?: string | null
           id?: string
+          manifest_number?: string | null
           needed_by?: string
           note?: string | null
           number?: string
@@ -15079,6 +15082,7 @@ export type Database = {
           service_line_options: string[]
           stock_handover_scope: string
           stock_proof_timing: string
+          stock_receipt_photos_required: boolean
           stock_reservations: boolean
           stock_transfer_mode: string
           stock_wo_transfers: boolean
@@ -15152,6 +15156,7 @@ export type Database = {
           service_line_options?: string[]
           stock_handover_scope?: string
           stock_proof_timing?: string
+          stock_receipt_photos_required?: boolean
           stock_reservations?: boolean
           stock_transfer_mode?: string
           stock_wo_transfers?: boolean
@@ -15225,6 +15230,7 @@ export type Database = {
           service_line_options?: string[]
           stock_handover_scope?: string
           stock_proof_timing?: string
+          stock_receipt_photos_required?: boolean
           stock_reservations?: boolean
           stock_transfer_mode?: string
           stock_wo_transfers?: boolean
@@ -23678,6 +23684,7 @@ export type Database = {
           quality_result: string | null
           reject_reason: string | null
           short_reason: string | null
+          short_reason_code: string | null
           short_resolution: string | null
           short_resolved_at: string | null
           short_resolved_by: string | null
@@ -23695,6 +23702,7 @@ export type Database = {
           quality_result?: string | null
           reject_reason?: string | null
           short_reason?: string | null
+          short_reason_code?: string | null
           short_resolution?: string | null
           short_resolved_at?: string | null
           short_resolved_by?: string | null
@@ -23712,6 +23720,7 @@ export type Database = {
           quality_result?: string | null
           reject_reason?: string | null
           short_reason?: string | null
+          short_reason_code?: string | null
           short_resolution?: string | null
           short_resolved_at?: string | null
           short_resolved_by?: string | null
@@ -36711,6 +36720,10 @@ export type Database = {
         Args: { p_enabled: boolean; p_signature_blocks: string[] }
         Returns: undefined
       }
+      mrq_set_manifest_number: {
+        Args: { p_manifest: string; p_request: string }
+        Returns: undefined
+      }
       mrq_set_stand_in: {
         Args: {
           p_delegator_id: string
@@ -39414,7 +39427,12 @@ export type Database = {
         Returns: undefined
       }
       resolve_stock_transfer_shortfall: {
-        Args: { p_line: string; p_reason?: string; p_resolution: string }
+        Args: {
+          p_line: string
+          p_reason?: string
+          p_reason_code?: string
+          p_resolution: string
+        }
         Returns: undefined
       }
       resolved_org_features: {
@@ -40373,6 +40391,10 @@ export type Database = {
         Returns: string
       }
       set_stock_proof_timing: { Args: { p_timing: string }; Returns: string }
+      set_stock_receipt_photos_required: {
+        Args: { p_required: boolean }
+        Returns: boolean
+      }
       set_stock_reorder_level: {
         Args: {
           p_item_id: string
@@ -41070,6 +41092,10 @@ export type Database = {
       }
       stock_proof_missing: { Args: { p_transfer: string }; Returns: string }
       stock_proof_timing_of: { Args: { p_org: string }; Returns: string }
+      stock_receipt_photos_required_of: {
+        Args: { p_org: string }
+        Returns: boolean
+      }
       stock_reorder_params: {
         Args: never
         Returns: {
@@ -42529,9 +42555,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       budget_category: [

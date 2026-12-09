@@ -1,0 +1,4 @@
+{
+  "tables": [],
+  "definer_functions": ["stock_receipt_photos_required_of(uuid)", "set_stock_receipt_photos_required(boolean)", "resolve_stock_transfer_shortfall(uuid,text,text,text)", "mrq_set_manifest_number(uuid,text)"]
+}

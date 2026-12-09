@@ -17,6 +17,7 @@ import { formatDay } from '@/src/lib/format';
 import { RequestStatusPill, RequestWorkOrder, StepStatusPill } from './materialRequests/shared';
 import { useLabels, useRefusalText, useUserNames } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
+import { ManifestNumber } from './materialRequests/ManifestNumber';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
@@ -124,6 +125,8 @@ const MaterialRequestDetailPage: React.FC = () => {
   const waitingLine = req.status === 'pending' && open
     ? waitingForText({ names: pinned ? [name(pinned.approverId)] : [], role: pinned ? open.label : `${open.label} · ${openRole}`, step: { n: open.position, of: last } }, tc)
     : null;
+  // 3103: the keeper of the transfer's source sets the manifest number; the database refuses anyone else.
+  const canSetManifest = Boolean(req.transferDocumentId) && !req.transferCancelled && may('create', 'stockDocument', { record: { isKeeper: true } });
   const canPrintDeliveryNote = Boolean(dnSettings?.enabled) && (req.status === 'approved' || req.status === 'fulfilled');
 
   const close = () => { setDialog(null); setDialogError(null); };
@@ -169,6 +172,7 @@ const MaterialRequestDetailPage: React.FC = () => {
               <Link to={`/stock/documents/${req.transferDocumentId}`} className="font-medium text-primary-text hover:underline">{t('detail.openTransfer', 'Open the delivery document')}</Link>
             </p>
             {req.transferCancelled && <p role="status" className="text-warning-foreground">{t('detail.transferCancelled', 'The transfer was cancelled. The request is still approved.')}</p>}
+            <ManifestNumber request={req} canEdit={canSetManifest} />
           </RecordSection>
         )}
         {(canRetryTransfer || waitingOnKeeper) && (
