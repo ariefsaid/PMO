@@ -359,7 +359,8 @@ const WorkOrderDetail: React.FC = () => {
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
-            <ProgressCurveSection
+            {/* The scope section above reads the same data and owns its error and Retry; the curve waits for it. */}
+            {!(allocations.isError || boq.isError || bastList.isError) && <ProgressCurveSection
               startDate={row.start_date}
               endDate={row.end_date}
               allocations={allocations.data ?? []}
@@ -368,7 +369,7 @@ const WorkOrderDetail: React.FC = () => {
               isPending={allocations.isPending || boq.isPending || bastList.isPending}
               isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }}
-            />
+            />}
             <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             </WhenNearViewport>
