@@ -133,6 +133,27 @@ describe('writes', () => {
   });
 });
 
+describe('#3297 paper-form photo removal', () => {
+  it('removes the row through the RPC that writes the history, then the stored object', async () => {
+    await dal.removePaperFormPhoto({ id: 'p1', file_path: 'o1/r1/x/form-1.jpg' });
+    expect(h.rpcCalls).toEqual([['dsr_remove_paper_form_photo', { p_photo: 'p1' }]]);
+    expect(h.storage.remove).toHaveBeenCalledWith(['o1/r1/x/form-1.jpg']);
+  });
+
+  it('a refused removal keeps its Postgres code and removes no object', async () => {
+    h.result.value = { data: null, error: { message: 'a submitted report keeps one paper-form photo', code: '23514' } };
+    const err = await dal.removePaperFormPhoto({ id: 'p1', file_path: 'o1/r1/x/form-1.jpg' }).catch((e) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect(err.code).toBe('23514');
+    expect(h.storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('a failed object cleanup does not report the removal as failed, because the row and history are written', async () => {
+    h.storage.remove.mockResolvedValueOnce({ error: { message: 'network unreachable' } } as never);
+    await expect(dal.removePaperFormPhoto({ id: 'p1', file_path: 'o1/r1/x/form-1.jpg' })).resolves.toBeUndefined();
+  });
+});
+
 describe('#2897 photo upload refusals', () => {
   it('preserves a rejected row request without attempting the returned-error cleanup', async () => {
     h.from.mockImplementationOnce(() => { throw new Error('request failed'); });

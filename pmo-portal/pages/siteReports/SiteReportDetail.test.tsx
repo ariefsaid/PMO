@@ -56,6 +56,7 @@ const h = vi.hoisted(() => ({
     validate: { mutateAsync: vi.fn(), isPending: false }, returnReport: { mutateAsync: vi.fn(), isPending: false },
     withdraw: { mutateAsync: vi.fn(), isPending: false },
     correct: { mutateAsync: vi.fn(), isPending: false }, uploadPhoto: { mutateAsync: vi.fn(), isPending: false },
+    removePhoto: { mutateAsync: vi.fn(), isPending: false },
   },
 }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
@@ -184,6 +185,17 @@ describe('site report record — walk fixes', () => {
     h.detail = make('draft'); h.noItems = true;
     renderPage();
     expect(screen.getByTestId('dsr-no-items')).toHaveTextContent('This work order has no items yet. Ask Rina Wati.');
+  });
+
+  it('#3297 the history names who removed a paper-form photo, when, and which file', () => {
+    h.detail = {
+      ...make('submitted'),
+      events: [{ id: 'e3', action: 'photo_removed', actor_id: 'eng', actor: { full_name: 'Budi Santoso' }, reason: 'form-2.jpg', at: '2026-03-11T09:00:00Z' }],
+    };
+    renderPage();
+    const line = screen.getByText(/Paper-form photo removed/);
+    expect(line).toHaveTextContent('Budi Santoso');
+    expect(line).toHaveTextContent('form-2.jpg');
   });
 });
 

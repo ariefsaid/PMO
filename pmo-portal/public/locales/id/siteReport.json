@@ -98,6 +98,7 @@
   "history": {
     "corrected": "Koreksi dimulai",
     "created": "Dibuat",
+    "photo_removed": "Foto formulir kertas dihapus",
     "returned": "Dikembalikan",
     "submitted": "Dikirim",
     "superseded": "Diganti oleh koreksi",
@@ -218,6 +219,10 @@
     "file": "Berkas foto",
     "none": "Belum ada foto",
     "paperForm": "Formulir kertas",
+    "remove": "Hapus",
+    "removeBody": "Penghapusan dicatat di riwayat laporan.",
+    "removeConfirm": "Hapus foto",
+    "removeTitle": "Hapus foto formulir kertas?",
     "retry": "Coba lagi",
     "submittedOnly": "Foto hanya dapat ditambahkan sebelum laporan dikirim.",
     "title": "Foto"

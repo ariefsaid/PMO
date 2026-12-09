@@ -92,5 +92,9 @@ export function useDailySiteReportMutations(projectId?: string) {
       mutationFn: (v: { report: Pick<DsrReport, 'id' | 'org_id'>; file: File; kind?: DsrPhoto['kind'] }) => repo().uploadPhoto(v.report, v.file, v.kind),
       onSuccess: refreshReports,
     }),
+    removePhoto: useMutation({
+      mutationFn: (photo: Pick<DsrPhoto, 'id' | 'file_path'>) => repo().removePhoto(photo),
+      onSuccess: refreshReports,
+    }),
   };
 }

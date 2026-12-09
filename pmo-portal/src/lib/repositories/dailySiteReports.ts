@@ -30,5 +30,6 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   validateRoles: getDailyReportValidateRoles,
   setValidateRoles: setDailyReportValidateRoles,
   uploadPhoto: dal.uploadPhoto,
+  removePhoto: dal.removePaperFormPhoto,
   photoUrl: dal.photoUrl,
 };

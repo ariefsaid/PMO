@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection, StatusPill } from '@/src/components/ui';
+import { Button, ConfirmDialog, RecordSection, StatusPill } from '@/src/components/ui';
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -10,14 +10,26 @@ import type { DsrPhoto, DsrReport } from '@/src/lib/db/dailySiteReports';
 /**
  * FR-DSR-008: the paper form's photo (required to validate, not to save) and other site photos, in the private
  * bucket. On a phone the picker opens the camera. A failed upload keeps the draft and offers Retry.
+ *
+ * #3297: a wrong paper-form photo on a submitted report can be removed by its uploader or an Admin, and the
+ * removal is written to the report history. The report keeps one, so the control hides on the last one.
  */
-export const SiteReportPhotos: React.FC<{ report: DsrReport; photos: DsrPhoto[]; canWrite: boolean }> = ({ report, photos, canWrite }) => {
+export const SiteReportPhotos: React.FC<{
+  report: DsrReport;
+  photos: DsrPhoto[];
+  canWrite: boolean;
+  /** #3297: who is looking, so the removal control follows the database's uploader-or-Admin rule. */
+  currentUserId?: string | null;
+  isAdmin?: boolean;
+}> = ({ report, photos, canWrite, currentUserId = null, isAdmin = false }) => {
   const { t } = useTranslation('siteReport');
-  const { uploadPhoto } = useDailySiteReportMutations();
+  const { uploadPhoto, removePhoto } = useDailySiteReportMutations();
   const input = useRef<HTMLInputElement>(null);
   const [openError, setOpenError] = useState<string | null>(null);
   const [kind, setKind] = useState<DsrPhoto['kind']>('paper_form');
   const [failed, setFailed] = useState<{ file: File; kind: DsrPhoto['kind']; message: string; retryable: boolean } | null>(null);
+  const [removing, setRemoving] = useState<DsrPhoto | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   // #2897 / #3162: photos are accepted while the report is editable; a submitted report awaiting validation takes
   // only the paper-form photo (the server's rule, dsr_photo_addable). The section offers exactly that, whatever the
@@ -26,6 +38,11 @@ export const SiteReportPhotos: React.FC<{ report: DsrReport; photos: DsrPhoto[];
   const allowed = (k: DsrPhoto['kind']) => canWrite && (editable || (report.status === 'submitted' && k === 'paper_form'));
   const writable = allowed('paper_form');
   const submittedNote = () => t('photos.submittedOnly', 'Photos can be added only before the report is submitted.');
+  const paperForms = photos.filter((p) => p.kind === 'paper_form').length;
+
+  // The database allows its uploader or an Admin, and refuses the last paper-form photo. The control follows.
+  const mayRemove = (p: DsrPhoto) => p.kind === 'paper_form' && report.status === 'submitted' && paperForms > 1
+    && (isAdmin || (currentUserId !== null && p.uploaded_by_id === currentUserId));
 
   const send = async (file: File) => {
     if (!allowed(kind)) {
@@ -47,6 +64,16 @@ export const SiteReportPhotos: React.FC<{ report: DsrReport; photos: DsrPhoto[];
     try { const url = await repositories.dailySiteReport.photoUrl(path); window.open(url, '_blank', 'noopener'); } catch (err) { setOpenError(classifyMutationError(err).headline); }
   };
   const pick = (k: DsrPhoto['kind']) => { setKind(k); input.current?.click(); };
+  const remove = async () => {
+    if (!removing) return;
+    setRemoveError(null);
+    try {
+      await removePhoto.mutateAsync(removing);
+      setRemoving(null);
+    } catch (err) {
+      setRemoveError(classifyMutationError(err).headline);
+    }
+  };
 
   return (
     <RecordSection title={t('photos.title', 'Photos')} data-testid="dsr-photos"
@@ -78,11 +105,26 @@ export const SiteReportPhotos: React.FC<{ report: DsrReport; photos: DsrPhoto[];
               <span className="flex items-center gap-2">
                 {p.kind === 'paper_form' && <StatusPill variant="neutral">{t('photos.paperForm', 'Paper form')}</StatusPill>}
                 <span className="tabular-nums text-muted-foreground">{formatDay(p.created_at)}</span>
+                {mayRemove(p) && (
+                  <Button variant="ghost" size="sm" aria-label={`${t('photos.remove', 'Remove')} ${p.file_path.split('/').pop()}`}
+                    onClick={() => { setRemoveError(null); setRemoving(p); }}>{t('photos.remove', 'Remove')}</Button>
+                )}
               </span>
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        tone="destructive"
+        title={t('photos.removeTitle', 'Remove the paper-form photo?')}
+        description={t('photos.removeBody', 'The removal is kept in the report history.')}
+        confirmLabel={t('photos.removeConfirm', 'Remove photo')}
+        loading={removePhoto.isPending}
+        error={removeError}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => void remove()}
+      />
     </RecordSection>
   );
 };

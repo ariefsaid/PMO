@@ -37,5 +37,7 @@ export interface DailySiteReportRepository {
   validateRoles(): Promise<string[]>;
   setValidateRoles(roles: string[]): Promise<string[]>;
   uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file: File, kind?: DsrPhoto['kind']): Promise<void>;
+  /** #3297: the database decides who may remove a submitted report's paper-form photo and writes the history entry. */
+  removePhoto(photo: Pick<DsrPhoto, 'id' | 'file_path'>): Promise<void>;
   photoUrl(path: string): Promise<string>;
 }

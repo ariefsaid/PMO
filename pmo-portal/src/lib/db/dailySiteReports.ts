@@ -49,8 +49,8 @@ export interface DsrReportListRow extends DsrReport { work_order_label: string; 
 export interface DsrProgressLine { id: string; position: number; work_order_line_id: string; sub_stage: string | null; quantity: number; unit: string; section_id?: string | null }
 export interface DsrIdlePeriod { id: string; position: number; minutes: number; reason_id: string }
 export interface DsrConsumable { id: string; position: number; stock_item_id: string; quantity: number; unit: string; work_order_line_id?: string | null }
-export interface DsrPhoto { id: string; kind: 'paper_form' | 'other'; file_path: string; created_at: string }
-export interface DsrEvent { id: string; action: string; actor_id: string | null; reason: string | null; at: string }
+export interface DsrPhoto { id: string; kind: 'paper_form' | 'other'; file_path: string; created_at: string; uploaded_by_id?: string | null }
+export interface DsrEvent { id: string; action: string; actor_id: string | null; reason: string | null; at: string; actor?: { full_name: string | null } | null }
 export interface DsrWorkOrderRef { label: string; currency: string; orderValue: number }
 export interface DsrReportDetail {
   report: DsrReport;
@@ -135,7 +135,7 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')
-    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at)`)
+    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
     .eq('id', id)
     .order('position', { referencedTable: 'progress' }).order('position', { referencedTable: 'idle' }).order('position', { referencedTable: 'consumables' })
     .order('created_at', { referencedTable: 'photos' }).order('id', { referencedTable: 'photos' })
@@ -295,6 +295,20 @@ export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file
       if (error) fail(error);
     },
   });
+}
+
+/**
+ * #3297: remove a paper-form photo from a submitted report. The database decides who may do it (its
+ * uploader or an Admin) and keeps one photo on the report; it also writes the report-history entry.
+ * The stored object goes after the row, because the bucket's delete rule reads the rows.
+ */
+export async function removePaperFormPhoto(photo: Pick<DsrPhoto, 'id' | 'file_path'>): Promise<void> {
+  const { error } = await supabase.rpc('dsr_remove_paper_form_photo', { p_photo: photo.id });
+  if (error) fail(error);
+  // The photo row and the history entry are the record, and both are already written. The object goes after
+  // the row (the bucket's delete rule reads the rows), and a failed cleanup leaves an unreachable orphan
+  // rather than telling the caller the removal failed when it did not.
+  await supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET).remove([photo.file_path]);
 }
 
 export async function photoUrl(path: string): Promise<string> {
