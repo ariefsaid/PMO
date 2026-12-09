@@ -87,14 +87,14 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
   } finally {
     if (siteId) {
       const documents = await service.from('stock_documents').select('id').eq('warehouse_id', siteId);
-      if (documents.error) throw documents.error;
-      const documentIds = documents.data.map((document) => document.id);
+      expect(documents.error).toBeNull();
+      const documentIds = (documents.data ?? []).map((document) => document.id);
       const files = documentIds.length
         ? await service.from('stock_document_files').select('file_path').in('document_id', documentIds)
         : { data: [], error: null };
-      if (files.error) throw files.error;
+      expect(files.error).toBeNull();
       // A posted document's paper cannot be removed through the storage API, so the object row goes with the owner's triggers off.
-      const paths = files.data.map((file) => `'${file.file_path.replace(/'/g, "''")}'`).join(',');
+      const paths = (files.data ?? []).map((file) => `'${file.file_path.replace(/'/g, "''")}'`).join(',');
       sqlAsOwner(`${paths ? `delete from storage.objects where bucket_id = 'stock-documents' and name in (${paths});` : ''}
         delete from stock_document_files where document_id in (select id from stock_documents where warehouse_id = '${siteId}');
         delete from stock_ledger where item_id = '${itemId || '00000000-0000-0000-0000-000000000000'}';
