@@ -9,7 +9,7 @@ import type { ListReturnNavigation } from '@/src/lib/listReturnContext';
 import { UserRole } from '../../../types';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { OrgFeatureKey } from '@/src/lib/features';
-import { NAV_REGISTRY } from './navRegistry';
+import { ADMINISTRATION_BREADCRUMB_ROUTES, NAV_REGISTRY, PLACEHOLDER_ROUTES } from './navRegistry';
 
 export interface ModuleDef {
   module: string;
@@ -90,39 +90,13 @@ export function modulesForRoleWithOperator(role: UserRole, isOperator: boolean):
   return administration ? [...base, administration] : base;
 }
 
-/**
- * C5 — placeholder route titles. These routes are intentionally NOT in the navigation
- * registry (a registry path resolves through its module; navRegistry.test fails a duplicate), so a URL-derived
- * breadcrumb has no module to resolve and would otherwise fall back to
- * "Dashboard". This map is the single source of their page title, kept in sync
- * with the placeholder `<Route>` titles in App.tsx.
- */
-export const PLACEHOLDER_TITLES: Record<string, string> = {
-  '/quantity-changes': 'Quantity change requests', // i18n-exempt: resolved from quantityChanges:title below
-  // Profile & preferences is a directly-routable personal page (account menu entry); keep its
-  // route breadcrumb registered here (AC-ACCT-001).
-  '/settings/profile': 'Profile & preferences',
-  // /tasks + /work-orders routes removed — see App.tsx (Tasks live in the project tab).
-  // /companies + /incidents promoted to MODULES (B-7, AC-W2-IA-002) — no longer placeholders.
-  // /approvals promoted to MODULES (fix #7) — breadcrumb now resolves via the module, not here.
-  // B-10 (AC-W2-IA-005): /reports stays a route (deep-links resolve) but is not a rail item.
-  '/reports': 'Reports',
-  // M365 connection-model (D2): the personal-connect surface. Not a rail MODULE (no detail route,
-  // no ⌘K record drill) but it HAS a rail entry, so register the title here so the breadcrumb
-  // resolves "My integrations" on direct deep-link rather than falling through to "Not found".
-  // The label agrees with the rail + H1 (AC-ADMIA-006) and stays distinct from the ORGANIZATION
-  // surface, whose label is ADMINISTRATION_SECTION_LABELS.integrations ("Organization integrations").
-  '/integrations': 'My integrations',
-  // #781 (AC-FIN-002): the three Finance lists are routable pages (deep-links resolve) but not
-  // shell modules — register each title so the breadcrumb resolves it instead of falling through
-  // to "Not found". The i18n keys (shell.nav.*) already ship and mirror the rail labels.
-  '/sales-invoices': 'Sales Invoices',
-  '/incoming-payments': 'Incoming Payments',
-  '/revenue-by-project': 'Revenue by Project',
-  // #2061: the phone Home (my queue) is a composition of already-modular surfaces, not a module
-  // of its own — register its title so the breadcrumb reads "Home", never "Not found".
-  '/home': 'Home',
-};
+/** Breadcrumb titles for direct routes without a navigation item. */
+export const PLACEHOLDER_TITLES: Record<string, string> = Object.fromEntries(
+  PLACEHOLDER_ROUTES.map(({ path, label }) => [path, label]),
+);
+const PLACEHOLDER_I18N_KEY: Record<string, string> = Object.fromEntries(
+  PLACEHOLDER_ROUTES.flatMap((entry) => 'labelKey' in entry ? [[entry.path, entry.labelKey]] : []),
+);
 
 /**
  * Routes that belong to a rail module without living under its URL. The rail highlights the parent
@@ -213,59 +187,13 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/subcontract-certificates': { label: 'Progress certificates', i18nKey: 'subcontractCertificates:title' }, // i18n-exempt: translated at render
 };
 
-/** Canonical Administration child routes and their route-derived breadcrumb labels (English source). */
-export const ADMINISTRATION_SECTION_LABELS = {
-  users: 'Users',
-  people: 'People',
-  integrations: 'Organization integrations',
-  accounting: 'Accounting setup',
-  projects: 'Project setup',
-  'task-templates': 'Task templates',
-  plan: 'Your plan',
-  credits: 'Credits',
-  usage: 'Usage',
-  features: 'Features',
-  'exchange-rates': 'Exchange rates',
-  terminology: 'Terminology',
-  'cost-attribution': 'Cost attribution',
-  'scheduled-reports': 'Scheduled reports',
-  modules: 'Modules',
-  'document-types': 'Document types',
-  'document-categories': 'Document categories',
-  clearance: 'Clearance',
-  'all-settings': 'All settings',
-} as const;
-
-/**
- * The ONE authoritative label mapping for the Administration sections, keyed to the shell's i18n
- * catalogue (`admin.nav.*`). The breadcrumb carries these keys so the rendered crumb agrees with
- * the section nav and embedded headings in every locale; `ADMINISTRATION_SECTION_LABELS` above is
- * the English source/fallback (i18next-parser convention), never a second translation.
- */
-export const ADMINISTRATION_SECTION_I18N_KEY: Record<
-  keyof typeof ADMINISTRATION_SECTION_LABELS,
-  string
-> = {
-  users: 'admin.nav.users',
-  people: 'administration:people.navLabel',
-  integrations: 'admin.nav.integrations',
-  accounting: 'admin.nav.accounting',
-  projects: 'admin.nav.projects',
-  'task-templates': 'administration:taskTemplatesNav',
-  plan: 'plans:yourPlan.navLabel',
-  credits: 'admin.nav.credits',
-  usage: 'admin.nav.usage',
-  features: 'admin.nav.features',
-  'exchange-rates': 'admin.nav.exchangeRates',
-  terminology: 'administration:terminology.nav',
-  'cost-attribution': 'costAttribution:title',
-  'scheduled-reports': 'emailNotifications:scheduled.title',
-  modules: 'administration:admin.modulesNav',
-  'document-types': 'administration:documentTypesNav',
-  'document-categories': 'administration:documentCategories.nav',
-  clearance: 'administration:clearance.navLabel',
-  'all-settings': 'allSettings.title',
-};
+/** Administration breadcrumb labels share the section registry. */
+export const ADMINISTRATION_SECTION_LABELS: Record<string, string> = Object.fromEntries(
+  ADMINISTRATION_BREADCRUMB_ROUTES.map(({ id, label }) => [id, label]),
+);
+export const ADMINISTRATION_SECTION_I18N_KEY: Record<string, string> = Object.fromEntries(
+  ADMINISTRATION_BREADCRUMB_ROUTES.map(({ id, labelKey }) => [id, labelKey]),
+);
 
 const administrationBreadcrumbForPath = (
   pathname: string,
@@ -459,16 +387,6 @@ export function breadcrumbForPath(
     // (pure) English crumb. #781 (AC-FIN-002): the three Finance routes map to the existing
     // `shell.nav.salesInvoices` / `shell.nav.incomingPayments` / `shell.nav.revenueByProject` keys
     // the Finance rail already uses.
-    const PLACEHOLDER_I18N_KEY: Record<string, string> = {
-      '/quantity-changes': 'quantityChanges:title',
-      '/integrations': 'shell.nav.integrations',
-      '/sales-invoices': 'shell.nav.salesInvoices',
-      '/incoming-payments': 'shell.nav.incomingPayments',
-      '/revenue-by-project': 'shell.nav.revenueByProject',
-      '/settings/profile': 'shell.nav.profileSettings',
-      '/reports': 'financeHub:hub.reports',
-      '/home': 'dashboard:hub.company.title',
-    };
     const i18nKey = PLACEHOLDER_I18N_KEY[pathname];
     return i18nKey
       ? [{ label: placeholderTitle, i18nKey }]

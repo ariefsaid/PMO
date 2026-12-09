@@ -4,45 +4,14 @@ import type { TFunction } from 'i18next';
  * Administration's sections and their labels (#3243). The shell and each section panel read the same
  * labels, so a panel is its own chunk and never imports the shell back.
  */
-export type AdministrationSection =
-  | 'users'
-  | 'people'
-  | 'document-types'
-  | 'integrations'
-  | 'modules'
-  | 'accounting'
-  | 'projects'
-  | 'task-templates'
-  | 'plan'
-  | 'credits'
-  | 'exchange-rates'
-  | 'terminology'
-  | 'document-categories'
-  | 'cost-attribution'
-  | 'scheduled-reports'
-  | 'usage'
-  | 'features';
+import { ADMINISTRATION_SECTIONS, type AdministrationSection } from '@/src/components/shell/navRegistry';
 
-/** English defaults for the shell's labels — the translatable source (i18next-parser convention). */
-export const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
-  users: 'Users',
-  people: 'People',
-  'document-types': 'Document types',
-  integrations: 'Organization integrations',
-  modules: 'Modules',
-  accounting: 'Accounting setup',
-  projects: 'Project setup',
-  'task-templates': 'Task templates',
-  plan: 'Your plan',
-  credits: 'Credits',
-  'exchange-rates': 'Exchange rates',
-  terminology: 'Terminology',
-  'document-categories': 'Document categories',
-  'cost-attribution': 'Cost attribution',
-  'scheduled-reports': 'Scheduled reports',
-  usage: 'Usage',
-  features: 'Features',
-};
+export type { AdministrationSection } from '@/src/components/shell/navRegistry';
+
+/** English defaults shared with navigation and breadcrumbs. */
+export const SECTION_LABEL_DEFAULTS = Object.fromEntries(
+  ADMINISTRATION_SECTIONS.map(({ id, label }) => [id, label]),
+) as Record<AdministrationSection, string>;
 
 /**
  * Section labels resolved through i18n. Reference every key STATICALLY: the completeness gate
