@@ -10,17 +10,22 @@ import { MySection } from './MySection';
  * or other; a note is optional. The database names the person (the signed-in account's own record), tells the crew's roster
  * keeper and, while leave requests are on, the leave approver, and the roster shows the person as reported absent. It is a
  * statement, not leave: nothing is approved by it. Offered only to a person who has a record on a crew (`my_worker_id`).
+ * #3238: a day holds a clock-in or an absence report. Once the person clocked in today the report is not offered; a report the
+ * day already carries stays on screen, so the person knows what the crew leader was told.
  */
 export const AbsentTodaySection: React.FC<{ today: string; workOrders: MyHomeWorkOrder[] }> = ({ today, workOrders }) => {
   const { t } = useTranslation('myHome');
-  const mine = useMyAbsence(today);
+  const personId = workOrders.find((w) => w.my_worker_id)?.my_worker_id ?? null;
+  const mine = useMyAbsence(today, personId);
   const report = useReportAbsence();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
-  if (!workOrders.some((w) => w.my_worker_id)) return null;
+  if (!personId) return null;
+  const clockedIn = workOrders.some((w) => w.check_in?.state === 'clocked_in');
   const reasonLabel = (r: AbsenceReason) => (r === 'sick' ? t('myHome:absent.sick', 'I am sick') : t('myHome:absent.other', 'Another reason'));
   const send = (reason: AbsenceReason) => report.mutate({ reason, note }, { onSuccess: () => { setOpen(false); setNote(''); } });
   const reported = mine.data;
+  if (clockedIn && !reported) return null;
   return (
     <MySection id="my-absent" title={t('myHome:absent.title', 'Not coming in today?')}>
       {reported && (
@@ -28,11 +33,12 @@ export const AbsentTodaySection: React.FC<{ today: string; workOrders: MyHomeWor
           {t('myHome:absent.reported', 'You told your crew leader you are not coming in today: {{reason}}.', { reason: reasonLabel(reported.reason) })}
         </p>
       )}
-      {!open ? (
+      {!clockedIn && !open ? (
         <Button variant="outline" onClick={() => setOpen(true)} data-testid="absent-open">
           {reported ? t('myHome:absent.change', 'Change what I told them') : t('myHome:absent.open', 'I am not coming in today')}
         </Button>
-      ) : (
+      ) : null}
+      {!clockedIn && open ? (
         <div className="space-y-3">
           <TextField label={t('myHome:absent.note', 'Note for your crew leader (optional)')} value={note} onChange={setNote} maxLength={300} />
           <div className="flex flex-wrap gap-2">
@@ -42,7 +48,7 @@ export const AbsentTodaySection: React.FC<{ today: string; workOrders: MyHomeWor
           </div>
           {report.isError && <p role="alert" className="text-sm text-destructive-text">{t('myHome:absent.error', 'Could not send. Check your connection and try again.')}</p>}
         </div>
-      )}
+      ) : null}
     </MySection>
   );
 };

@@ -581,5 +581,8 @@
   "EQ_TERMS_OWNED": "Syarat sewa hanya dapat diisi pada mesin sewaan. Minta Admin mengubah kepemilikannya terlebih dahulu.",
   "SCH_RECIPIENT_FORBIDDEN": "Pilih anggota dan peran aktif di organisasi Anda yang dapat membaca laporan ini.",
   "EXPD_RENEW_ONLY": "Petugas peralatan hanya dapat memperbarui dokumen ini, bukan menambah, mengarsipkan atau mengubah hal lain.",
-  "OPM_OVERHEAD": "Pembelian ini tidak terkait proyek, jadi di luar peran Anda. Minta bantuan Finance atau orang yang mengajukannya."
+  "OPM_OVERHEAD": "Pembelian ini tidak terkait proyek, jadi di luar peran Anda. Minta bantuan Finance atau orang yang mengajukannya.",
+  "ABS_CLOCKED_IN": "Anda sudah absen masuk hari ini, jadi Anda tidak dapat juga melaporkan diri tidak masuk.",
+  "PCI_REPORTED_ABSENT": "Anda sudah memberi tahu mandor bahwa Anda tidak masuk hari ini, jadi absen masuk ini tidak dicatat.",
+  "ATT_REPORTED_ABSENT": "Orang ini melaporkan tidak masuk pada hari itu, jadi absen masuknya tidak dapat disetujui. Catat harinya di daftar hadir."
 }
