@@ -140,7 +140,7 @@ describe('AC-TASK-001 listTasks (per-project, with assignee + deps)', () => {
       q.then = (resolve: (value: unknown) => unknown) => resolve({ data: from === 0 ? rows : [], count: includeCount ? 1000 : null, error: null });
       return q;
     };
-    h.from.mockImplementationOnce(() => q).mockImplementationOnce(() => q);
+    h.from.mockImplementationOnce(() => q).mockImplementationOnce(() => q).mockImplementationOnce(() => q);
     try {
       const result = await listTasks('p1');
       expect(result).toHaveLength(1000);
