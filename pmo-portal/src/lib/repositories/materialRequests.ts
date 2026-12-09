@@ -39,6 +39,7 @@ export const materialRequestRepository = {
   settings: () => wrap(() => dal.getMaterialRequestSettings()),
   cutoff: () => wrap(() => dal.getMaterialRequestCutoff()),
   setCutoff: (cutoff: string | null) => wrap(() => dal.setMaterialRequestCutoff(cutoff)),
+  setMinLead: (days: number) => wrap(() => dal.setMaterialRequestMinLead(days)),
   deliveryNoteSettings: () => wrap(() => dal.getDeliveryNoteSettings()),
   setDeliveryNoteSettings: (enabled: boolean, signatureBlocks: string[]) => wrap(() => dal.setDeliveryNoteSettings(enabled, signatureBlocks)),
   usageThresholds: () => wrap(() => dal.getUsageThresholds()),

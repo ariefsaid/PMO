@@ -12666,6 +12666,7 @@ export type Database = {
         Row: {
           approver_inbox: boolean
           cutoff_time: string | null
+          min_lead_days: number
           delivery_note_enabled: boolean
           delivery_note_signature_blocks: string[]
           org_id: string
@@ -12678,6 +12679,7 @@ export type Database = {
         Insert: {
           approver_inbox?: boolean
           cutoff_time?: string | null
+          min_lead_days?: number
           delivery_note_enabled?: boolean
           delivery_note_signature_blocks?: string[]
           org_id?: string
@@ -12690,6 +12692,7 @@ export type Database = {
         Update: {
           approver_inbox?: boolean
           cutoff_time?: string | null
+          min_lead_days?: number
           delivery_note_enabled?: boolean
           delivery_note_signature_blocks?: string[]
           org_id?: string
@@ -36660,6 +36663,7 @@ export type Database = {
       mrq_set_approver_inbox: { Args: { p_on: boolean }; Returns: undefined }
       mrq_set_chain: { Args: { p_steps: Json }; Returns: undefined }
       mrq_set_cutoff: { Args: { p_cutoff: string }; Returns: undefined }
+      mrq_set_min_lead: { Args: { p_days: number }; Returns: undefined }
       mrq_set_delivery_note_settings: {
         Args: { p_enabled: boolean; p_signature_blocks: string[] }
         Returns: undefined

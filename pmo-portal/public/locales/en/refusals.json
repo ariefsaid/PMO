@@ -164,6 +164,7 @@
   "MRQ_ADMIN_ONLY": "Only an Admin can change delivery note settings.",
   "MRQ_CUTOFF": "Requests for tomorrow close at {{time}}. The earliest date you can request is {{date}}.",
   "MRQ_DESTINATION": "Choose a site, yard or staging location of this work order's project.",
+  "MRQ_NEEDED_BY": "Choose a needed-by date that is not before the earliest day your organisation allows.",
   "MRQ_IMMUTABLE": "Request history cannot be changed.",
   "MRQ_INVALID": "Choose on or off.",
   "MRQ_JOB_ROLE_OFF": "A step can name a built-in role only once built-in roles are on. Turn them on in Administration > People > Built-in roles, or choose an access level for the step.",

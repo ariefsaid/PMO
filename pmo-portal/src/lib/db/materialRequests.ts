@@ -505,6 +505,8 @@ export async function listApprovalChain(): Promise<ChainStep[]> {
 /** Every material-request setting in one read of the org's one row (absent row = defaults); the screens share it through one query. */
 export interface MaterialRequestSettings {
   cutoff: string | null;
+  /** Days ahead of today the earliest request may be needed (0 = today). */
+  minLeadDays: number;
   deliveryNote: DeliveryNoteSettings;
   usageThresholds: UsageThresholds;
   approverInbox: boolean;
@@ -513,9 +515,9 @@ export interface MaterialRequestSettings {
 
 export async function getMaterialRequestSettings(): Promise<MaterialRequestSettings> {
   const { data, error } = await (supabase.from('material_request_settings')
-    .select('cutoff_time, delivery_note_enabled, delivery_note_signature_blocks, usage_warn_pct_1, usage_warn_pct_2, approver_inbox, usage_installed_source')
+    .select('cutoff_time, min_lead_days, delivery_note_enabled, delivery_note_signature_blocks, usage_warn_pct_1, usage_warn_pct_2, approver_inbox, usage_installed_source')
     .limit(1) as unknown as DbResult<Array<{
-      cutoff_time: string | null; delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null;
+      cutoff_time: string | null; min_lead_days: number | null; delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null;
       usage_warn_pct_1: number | string | null; usage_warn_pct_2: number | string | null; approver_inbox: boolean | null; usage_installed_source: string | null;
     }>>);
   if (error) fail(error);
@@ -523,6 +525,7 @@ export async function getMaterialRequestSettings(): Promise<MaterialRequestSetti
   const n = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
   return {
     cutoff: r?.cutoff_time ?? null,
+    minLeadDays: r?.min_lead_days ?? 0,
     deliveryNote: { enabled: Boolean(r?.delivery_note_enabled), signatureBlocks: r?.delivery_note_signature_blocks?.length ? r.delivery_note_signature_blocks : DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS },
     usageThresholds: { pct1: n(r?.usage_warn_pct_1), pct2: n(r?.usage_warn_pct_2) },
     approverInbox: r?.approver_inbox ?? false,
@@ -623,6 +626,11 @@ export async function setApproverInboxSetting(on: boolean): Promise<void> {
 
 export async function setMaterialRequestCutoff(cutoff: string | null): Promise<void> {
   const { error } = await supabase.rpc('mrq_set_cutoff', { p_cutoff: nullableArg(cutoff) });
+  if (error) fail(error);
+}
+
+export async function setMaterialRequestMinLead(days: number): Promise<void> {
+  const { error } = await supabase.rpc('mrq_set_min_lead', { p_days: days });
   if (error) fail(error);
 }
 

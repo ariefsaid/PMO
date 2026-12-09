@@ -81,6 +81,10 @@ export function useApprovalChain() {
 const pickCutoff = (s: MaterialRequestSettings) => s.cutoff;
 const pickDeliveryNote = (s: MaterialRequestSettings) => s.deliveryNote;
 const pickUsageInstalledSource = (s: MaterialRequestSettings) => s.usageInstalledSource;
+const pickMinLead = (s: MaterialRequestSettings) => s.minLeadDays;
+export function useMaterialRequestMinLead() {
+  return useMaterialRequestSetting(pickMinLead);
+}
 export function useMaterialRequestCutoff() {
   return useMaterialRequestSetting(pickCutoff);
 }
@@ -126,6 +130,7 @@ export function useMaterialRequestMutations() {
     retryTransfer: useMutation({ mutationFn: (a: { id: string; sourceWarehouseId: string }) => repo.retryTransfer(a.id, a.sourceWarehouseId), ...opts }),
     setChain: useMutation({ mutationFn: (steps: ChainStepInput[]) => repo.setChain(steps), ...opts }),
     setCutoff: useMutation({ mutationFn: (c: string | null) => repo.setCutoff(c), ...opts }),
+    setMinLead: useMutation({ mutationFn: (d: number) => repo.setMinLead(d), ...opts }),
     setDeliveryNoteSettings: useMutation({
       mutationFn: (a: { enabled: boolean; signatureBlocks: string[] }) => repo.setDeliveryNoteSettings(a.enabled, a.signatureBlocks),
       ...opts,

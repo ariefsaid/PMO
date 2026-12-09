@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeConsumablePlan, remainingQuantity, diffPlan, type PlanLineInput, type UsageStandard } from './consumablePlan';
+import { computeConsumablePlan, normUnit, remainingQuantity, diffPlan, type PlanLineInput, type UsageStandard } from './consumablePlan';
 
 const rod: UsageStandard = { id: 's-rod', itemId: 'rod', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.05', marginPct: '10' };
 const disc: UsageStandard = { id: 's-disc', itemId: 'disc', workUnit: 'dia-inch', boqCodePrefix: null, qtyPerUnit: '0.2', marginPct: '0' };
@@ -86,5 +86,19 @@ describe('diffPlan (#2577, FR-CUS-007)', () => {
   });
   it('unchanged items are not listed', () => {
     expect(diffPlan([{ itemId: 'a', generatedQty: '1.000', adjustedQty: null }], [{ itemId: 'a', generatedQty: '1.000' }])).toEqual([]);
+  });
+});
+
+describe('unit matching (#3098)', () => {
+  it('a standard in "m" matches a contract line in "Meter"; "m2" stays a different unit', () => {
+    const std: UsageStandard = { id: 's', itemId: 'x', workUnit: 'm', boqCodePrefix: null, qtyPerUnit: '2', marginPct: '0' };
+    const r = computeConsumablePlan([
+      { boqItemId: 'a', code: 'A', unit: 'Meter', quantity: '3' },
+      { boqItemId: 'b', code: 'B', unit: 'M.', quantity: '1' },
+      { boqItemId: 'c', code: 'C', unit: 'm2', quantity: '5' },
+    ], [std]);
+    expect(r.items[0].generatedQty).toBe('8.000');
+    expect(r.noStandard.map((l) => l.code)).toEqual(['C']);
+    expect(normUnit('Metres')).toBe('m');
   });
 });
