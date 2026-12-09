@@ -5,21 +5,24 @@ import React from 'react';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ withCost: false, empty: false }));
+const h = vi.hoisted(() => ({ withCost: false, empty: false, warnAhead: false }));
 const completion = () => ({
   rows: h.empty ? [] : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3',
     ...(h.withCost ? { issuedValue: '40.0000', returnedValue: '8', balanceValue: '12.0000' } : {}) }],
   totals: h.empty ? [] : [{ unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3' }],
   valueTotals: h.withCost ? { issued: '40.0000', returned: '8', balance: '12.0000' } : null,
+  // The banner's data rides in the same completion read (#3344).
+  progress: h.warnAhead
+    ? { thresholdPct: 30, progressPct: 25, items: [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', plannedQty: '10', issuedQty: '6', issuedPct: 60, gapPp: 35, unplanned: false, warn: true }] }
+    : { thresholdPct: null, progressPct: null, items: [] },
 });
-vi.mock('./WorkOrderMaterialProgressBanner', () => ({ WorkOrderMaterialProgressBanner: () => <div data-testid="progress-banner" /> }));
 vi.mock('@/src/hooks/useOrgName', () => ({ useOrgName: () => 'Acme' }));
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ isPending: false, isError: false, data: { id: 'wo1', wo_number: 'WO-7', title: 'Pump house', currency: 'IDR' }, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderMaterialCompletion: () => ({ isPending: false, isError: false, data: completion(), refetch: vi.fn() }) }));
 import WorkOrderMaterialCompletion from './WorkOrderMaterialCompletion';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { h.withCost = false; h.empty = false; });
+beforeEach(() => { h.withCost = false; h.empty = false; h.warnAhead = false; });
 const renderPage = () => render(<MemoryRouter initialEntries={['/work-orders/wo1/material-completion']}><Routes><Route path="/work-orders/:id/material-completion" element={<WorkOrderMaterialCompletion />} /></Routes></MemoryRouter>);
 
 describe('WorkOrderMaterialCompletion (1124d)', () => {
@@ -37,9 +40,15 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
     expect(cells.slice(2, 4)).toEqual(['10', '6']);
     expect(cells[cells.length - 1]).toBe('3');
   });
-  it('AC-WMC-005 shows the issued-share warning above the table without printing it', () => {
+  it('AC-WMC-005 shows the issued-share warning above the table, from the completion data, without printing it', () => {
+    h.warnAhead = true;
     renderPage();
-    expect(screen.getByTestId('progress-banner').closest('.print\\:hidden')).not.toBeNull();
+    const banner = screen.getByText('Items issued ahead of progress: 1');
+    expect(banner.closest('.print\\:hidden')).not.toBeNull();
+  });
+  it('AC-WMC-005 no warning when the completion carries no comparison', () => {
+    renderPage();
+    expect(screen.queryByText(/Items issued ahead of progress/)).not.toBeInTheDocument();
   });
   it('AC-WMC-003 shows no cost figures when the database sent none', () => {
     renderPage();
