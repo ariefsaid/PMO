@@ -24,6 +24,7 @@ import { ExpiryDocumentsCard } from './ExpiryDocumentsCard';
 import { VendorResponsePanel } from './VendorResponsePanel';
 import { EquipmentCostingForm } from './EquipmentCostingForm';
 import { basisLabel, driverLabel, unitLabel } from './equipmentLabels';
+import { clientPassLabel, clientPassVariant } from './clientPass';
 import { fromIso, monthStart } from './equipmentWeek';
 
 type T = ReturnType<typeof useTranslation>['t'];
@@ -280,6 +281,8 @@ const EquipmentAssetDetail: React.FC = () => {
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="record-id">{asset.code}</span>
           {asset.external_ref && <span>{t('equipment:assets.refLine', 'ERP reference {{ref}}', { ref: asset.external_ref })}</span>}
+          {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
+          <StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill>
         </span>}
         stats={[
           { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: latestUsageMonth ? formatMonthYear(fromIso(latestUsageMonth)) : '—' },

@@ -60,6 +60,22 @@ describe('asset form', () => {
     expect(h.createRented).not.toHaveBeenCalled();
   });
 
+  it('AC-WOEQ-007 an existing machine records the client reference and pass status with the rest of the unit', async () => {
+    const asset = { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', client_ref: 'CL-77', client_pass_status: 'approved' } as never;
+    open({ asset });
+    expect(screen.getByLabelText(/Client reference/)).toHaveValue('CL-77');
+    expect(screen.getByLabelText('Client pass')).toHaveValue('approved');
+    await userEvent.selectOptions(screen.getByLabelText('Client pass'), 'pending');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.update).toHaveBeenCalledWith({ id: 'a1', patch: expect.objectContaining({ client_ref: 'CL-77', client_pass_status: 'pending' }) }));
+  });
+
+  it('AC-WOEQ-007 a new machine has no client facts yet: the fields belong to an existing unit', () => {
+    open();
+    expect(screen.queryByLabelText(/Client reference/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Client pass')).not.toBeInTheDocument();
+  });
+
   it('AC-EQM-002 an existing machine is edited (code, name, unit) and points to its page for rental terms', async () => {
     const asset = { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours' } as never;
     open({ asset });
@@ -67,6 +83,6 @@ describe('asset form', () => {
     await userEvent.clear(screen.getByLabelText(/^Name/));
     await userEvent.type(screen.getByLabelText(/^Name/), 'Excavator 20t');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(h.update).toHaveBeenCalledWith({ id: 'a1', patch: { code: 'EX-1', name: 'Excavator 20t', default_unit: 'hours' } }));
+    await waitFor(() => expect(h.update).toHaveBeenCalledWith({ id: 'a1', patch: expect.objectContaining({ code: 'EX-1', name: 'Excavator 20t', default_unit: 'hours' }) }));
   });
 });

@@ -5939,6 +5939,8 @@ export type Database = {
       equipment_assets: {
         Row: {
           archived_at: string | null
+          client_pass_status: string
+          client_ref: string | null
           code: string
           created_at: string
           created_by: string | null
@@ -5953,6 +5955,8 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          client_pass_status?: string
+          client_ref?: string | null
           code: string
           created_at?: string
           created_by?: string | null
@@ -5967,6 +5971,8 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          client_pass_status?: string
+          client_ref?: string | null
           code?: string
           created_at?: string
           created_by?: string | null
@@ -27932,6 +27938,79 @@ export type Database = {
           },
           {
             foreignKeyName: "work_order_crews_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_order_equipment: {
+        Row: {
+          archived_at: string | null
+          asset_id: string
+          assigned_at: string
+          assigned_by: string | null
+          id: string
+          org_id: string
+          work_order_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          asset_id: string
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          org_id?: string
+          work_order_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          asset_id?: string
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          org_id?: string
+          work_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_equipment_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "equipment_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_billing"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_uninvoiced_acceptance"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_work_order_id_fkey"
             columns: ["work_order_id"]
             isOneToOne: false
             referencedRelation: "work_orders"

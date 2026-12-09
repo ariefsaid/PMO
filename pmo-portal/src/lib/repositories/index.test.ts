@@ -288,12 +288,13 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     expect(Object.keys(repositories.expensePostings).sort()).toEqual(['listAccountMap', 'listForClaim']);
   });
 
-  it('exposes the equipment repository (#1519 S5): assets, usage, costing and allocations', () => {
+  it('exposes the equipment repository (#1519 S5, #3097): assets, usage, costing, allocations and the work order assignment', () => {
     // #1511 F5: register and maintenance reads, picker and pending-change reads, asset matching
     // (list and accept), and outbox commands deliberately extend this repository seam.
+    // #3097: the machines on a work order (list, assign, take off).
     expect(Object.keys(repositories.equipment).sort()).toEqual(
-      ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
-        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'previewCosting', 'saveCosting', 'saveUsage', 'sendEquipmentCommand', 'transitionUsage', 'updateAsset'].sort(),
+      ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
+        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset'].sort(),
     );
   });
 

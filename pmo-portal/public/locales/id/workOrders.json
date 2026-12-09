@@ -262,6 +262,24 @@
     "hint": "Daftar milik organisasi Anda sendiri. $t(common:terms.clientWorkOrder) dapat menyebutnya; daftar dapat dikelompokkan menurutnya.",
     "description": "Deskripsi (opsional)"
   },
+  "equipment": {
+    "title": "Peralatan pada $t(common:terms.clientWorkOrder) ini",
+    "machine": "Mesin",
+    "clientRef": "Referensi klien",
+    "clientPass": "Izin klien",
+    "pick": "Mesin untuk dimasukkan ke $t(common:terms.clientWorkOrder) ini",
+    "choose": "Pilih mesin",
+    "putOn": "Masukkan ke $t(common:terms.clientWorkOrder)",
+    "more": "Muat lebih banyak mesin",
+    "takeOff": "Keluarkan",
+    "takeOffLabel": "Keluarkan {{code}} dari $t(common:terms.clientWorkOrder) ini",
+    "assigned": "Mesin dimasukkan ke $t(common:terms.clientWorkOrder)",
+    "removed": "Mesin dikeluarkan dari $t(common:terms.clientWorkOrder)",
+    "empty": "Belum ada mesin pada $t(common:terms.clientWorkOrder) ini.",
+    "truncated": "Hanya menampilkan mesin pertama.",
+    "error": "Peralatan pada $t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
+    "action": "Tindakan"
+  },
   "clientMaterial": {
     "schedule": {
       "retry": "Tugas dibuat, tetapi pengambilan belum tersimpan. Coba lagi atau buka tugas.",
