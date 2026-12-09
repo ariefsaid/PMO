@@ -18,13 +18,15 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
+vi.mock('./tasks', () => ({ createTask: vi.fn().mockResolvedValue({ id: 'task1' }) }));
+import { createTask } from './tasks';
 vi.mock('./stockSiteWork', () => ({ uploadStockDocumentFile: vi.fn().mockResolvedValue(undefined) }));
 import { uploadStockDocumentFile } from './stockSiteWork';
 import * as dal from './clientRequisitions';
 import { clientRequisitionRepository } from '@/src/lib/repositories/clientRequisitions';
 
 beforeEach(() => {
-  h.from.mockClear(); h.rpc.mockClear();
+  h.from.mockClear(); h.rpc.mockClear(); vi.mocked(createTask).mockClear();
   h.calls.from.length = 0; h.calls.rpc.length = 0; h.calls.eq.length = 0; h.calls.in.length = 0; h.calls.limit.length = 0; h.calls.range.length = 0;
   h.queue.length = 0;
 });
@@ -52,13 +54,27 @@ describe('writes carry the call, never org_id, project or cost', () => {
     expect(Object.keys(args).some((k) => /cost/i.test(k))).toBe(false);
   });
 
-  it('W1 a slip photo is attached to the receipt the pickup posted, as its own attachment', async () => {
-    h.queue.push({ data: [{ org_id: 'o1', stock_document_id: 'doc1' }], error: null });
+  it('a picking slip on the receipt keeps its type and number', async () => {
+    h.queue.push({ data: [{ org_id: 'o1', stock_document_id: 'doc1', paper_reference: 'PS-42' }], error: null });
     const file = new File(['x'], 'slip.jpg', { type: 'image/jpeg' });
-    await clientRequisitionRepository.attachPickupSlip('p1', file);
+    await clientRequisitionRepository.attachPickupSlip('p1', file, 'Picking slip');
     expect(h.calls.from).toEqual(['client_requisition_pickups']);
     expect(h.calls.eq[0]).toEqual(['id', 'p1']);
-    expect(uploadStockDocumentFile).toHaveBeenCalledWith('o1', 'doc1', file, 'Delivery slip');
+    expect(uploadStockDocumentFile).toHaveBeenCalledWith('o1', 'doc1', file, 'Picking slip · PS-42');
+  });
+
+  it('schedules a pickup by assigning a task and saving its date on the call-off', async () => {
+    h.queue.push({ data: null, error: null });
+    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'project1', number: 'CSR-1', date: '2026-12-20', assigneeId: 'storekeeper1' });
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ project_id: 'project1', assignee_id: 'storekeeper1', end_date: '2026-12-20' }));
+    expect(h.calls.rpc[0]).toEqual(['csr_schedule_pickup', { p_requisition_id: 'r1', p_pickup_on: '2026-12-20', p_task_id: 'task1' }]);
+  });
+
+  it('retries linking a previously created task without creating another one', async () => {
+    h.queue.push({ data: null, error: null });
+    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'project1', number: 'CSR-1', date: '2026-12-20', assigneeId: 'storekeeper1', taskId: 'task1' });
+    expect(createTask).not.toHaveBeenCalled();
+    expect(h.calls.rpc[0]).toEqual(['csr_schedule_pickup', { p_requisition_id: 'r1', p_pickup_on: '2026-12-20', p_task_id: 'task1' }]);
   });
 
   it('FR-CSR-006/008 reservation and release go through their own RPCs', async () => {

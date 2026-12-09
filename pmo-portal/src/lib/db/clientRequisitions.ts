@@ -3,6 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { uploadStockDocumentFile } from './stockSiteWork';
+import { createTask } from './tasks';
 import type { CsrEvent, CsrEventKind, CsrLine } from '@/src/lib/clientRequisitionRollup';
 
 /**
@@ -27,6 +28,8 @@ export interface ClientRequisitionRow {
   createdBy: string;
   createdAt: string;
   sentAt: string | null;
+  pickupOn?: string | null;
+  pickupTaskId?: string | null;
 }
 
 export interface ClientRequisitionLineInput {
@@ -87,13 +90,14 @@ const num = (v: unknown): string => String(v);
  */
 export async function getWorkOrderClientMaterial(workOrderId: string): Promise<WorkOrderClientMaterial> {
   const reqRows = await fetchAllPages((from, to) => supabase.from('client_requisitions')
-    .select('id, number, work_order_id, project_id, client_reference, status, created_by, created_at, sent_at')
+    .select('id, number, work_order_id, project_id, client_reference, status, created_by, created_at, sent_at, pickup_on, pickup_task_id')
     .eq('work_order_id', workOrderId).order('created_at', { ascending: false }).order('id', { ascending: false })
     .range(from, to));
   const requisitions = reqRows.map((r): ClientRequisitionRow => ({
     id: String(r.id), number: String(r.number), workOrderId: String(r.work_order_id), projectId: String(r.project_id),
     clientReference: (r.client_reference as string | null) ?? null, status: r.status as ClientRequisitionStatus,
     createdBy: String(r.created_by), createdAt: String(r.created_at), sentAt: (r.sent_at as string | null) ?? null,
+    pickupOn: r.pickup_on ?? null, pickupTaskId: r.pickup_task_id ?? null,
   }));
   if (requisitions.length === 0) return { requisitions, lines: [], events: [], pickups: [] };
   const ids = requisitions.map((r) => r.id);
@@ -171,6 +175,13 @@ export async function cancelClientRequisition(id: string, reason?: string | null
   if (error) fail(error);
 }
 
+export async function scheduleClientPickup(input: { requisitionId: string; projectId: string; number: string; date: string; assigneeId: string; taskName?: string; taskId?: string; onCreated?: (id: string) => void }): Promise<void> {
+  const taskId = input.taskId ?? (await createTask({ project_id: input.projectId, name: input.taskName ?? input.number, status: 'To Do', assignee_id: input.assigneeId, end_date: input.date, description: input.number })).id;
+  input.onCreated?.(taskId);
+  const { error } = await supabase.rpc('csr_schedule_pickup', { p_requisition_id: input.requisitionId, p_pickup_on: input.date, p_task_id: taskId });
+  if (error) fail(error);
+}
+
 export async function recordClientReservation(
   lineId: string, input: { quantity: string; clientReference: string; reservedOn?: string | null; note?: string | null }, clientRequestId?: string,
 ): Promise<string> {
@@ -206,10 +217,10 @@ export async function recordClientPickup(
 }
 
 /** The slip photo of a pickup: an attachment on the receipt that pickup posted (the same file store the receipt's own Attachments panel uses). */
-export async function attachClientPickupSlip(pickupId: string, file: File): Promise<void> {
-  const { data, error } = await supabase.from('client_requisition_pickups').select('org_id, stock_document_id').eq('id', pickupId).limit(1);
+export async function attachClientPickupSlip(pickupId: string, file: File, type: string): Promise<void> {
+  const { data, error } = await supabase.from('client_requisition_pickups').select('org_id, stock_document_id, paper_reference').eq('id', pickupId).limit(1);
   if (error) fail(error);
   const row = data?.[0];
   if (!row) throw new AppError('The pickup receipt could not be found.', 'PGRST116');
-  await uploadStockDocumentFile(row.org_id, row.stock_document_id, file, 'Delivery slip');
+  await uploadStockDocumentFile(row.org_id, row.stock_document_id, file, [type, row.paper_reference].filter(Boolean).join(' · '));
 }

@@ -739,6 +739,7 @@
       "loading": "Loading stock tags…"
     },
     "balance": {
+      "clientOutstanding": "Client reservation still to collect",
       "connectedUnavailable": "Work-order stock balances are not available for connected inventory.",
       "issuedValue": "Issued value",
       "loading": "Loading stock…",
