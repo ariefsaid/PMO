@@ -42,6 +42,8 @@ export interface NavEntry {
   permission?: [Action, Entity];
   /** The palette checks `permission` too. Without this flag only the rail checks it (behaviour kept as it was before #2986). */
   paletteChecksPermission?: boolean;
+  /** Child destinations of the Administration item. */
+  sections?: typeof ADMINISTRATION_ENTRIES;
 }
 
 const ALL_ROLES: readonly UserRole[] = [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin];
@@ -51,7 +53,7 @@ const MONEY: readonly UserRole[] = [UserRole.Executive, UserRole.Finance, UserRo
 export const audienceRoles = (audience: NavAudience): readonly UserRole[] => (audience === 'everyone' ? ALL_ROLES : audience);
 
 /** Administration sections keep their mobile order here; group controls the desktop order. */
-export const ADMINISTRATION_SECTIONS = [
+const ADMINISTRATION_ENTRIES = [
   { id: 'users', label: 'Users', labelKey: 'admin.nav.users', group: 'access', audience: 'organization' },
   { id: 'people', label: 'People', labelKey: 'administration:people.navLabel', group: 'access', audience: 'people' },
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
@@ -71,8 +73,8 @@ export const ADMINISTRATION_SECTIONS = [
   { id: 'features', label: 'Features', labelKey: 'admin.nav.features', group: 'platform', audience: 'operator' },
 ] as const;
 
-export type AdministrationSection = typeof ADMINISTRATION_SECTIONS[number]['id'];
-export type AdministrationNavGroup = typeof ADMINISTRATION_SECTIONS[number]['group'];
+export type AdministrationSection = typeof ADMINISTRATION_ENTRIES[number]['id'];
+export type AdministrationNavGroup = typeof ADMINISTRATION_ENTRIES[number]['group'];
 
 export interface AdministrationAccess {
   isAdminViewer: boolean;
@@ -131,13 +133,6 @@ export const PLACEHOLDER_ROUTES = [
   { path: '/incoming-payments', label: 'Incoming Payments', labelKey: 'shell.nav.incomingPayments' },
   { path: '/revenue-by-project', label: 'Revenue by Project', labelKey: 'shell.nav.revenueByProject' },
   { path: '/home', label: 'Home' },
-] as const;
-
-/** Breadcrumb-only Administration destinations, including a compatibility route. */
-export const ADMINISTRATION_BREADCRUMB_ROUTES = [
-  ...ADMINISTRATION_SECTIONS,
-  { id: 'clearance', label: 'Clearance', labelKey: 'administration:clearance.navLabel' },
-  { id: 'all-settings', label: 'All settings', labelKey: 'allSettings.title' },
 ] as const;
 
 export const NAV_REGISTRY: readonly NavEntry[] = [
@@ -226,5 +221,15 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   { path: '/views', module: 'views', icon: 'views', label: 'My Views', labelKey: 'shell.rail.myViews', placement: 'top', feature: 'user_views', audience: 'everyone' },
   // The rail shows Administration in its foot, not in the list.
   { path: '/administration', module: 'administration', icon: 'admin', label: 'Administration', labelKey: 'shell.nav.administration', placement: 'foot',
-    audience: [UserRole.Executive, UserRole.Finance, UserRole.Admin, UserRole.ProjectManager] },
+    audience: [UserRole.Executive, UserRole.Finance, UserRole.Admin, UserRole.ProjectManager], sections: ADMINISTRATION_ENTRIES },
 ];
+
+/** Administration sections are children of the Administration navigation item. */
+export const ADMINISTRATION_SECTIONS = NAV_REGISTRY.find((entry) => entry.module === 'administration')!.sections!;
+
+/** Breadcrumb-only Administration destinations, including a compatibility route. */
+export const ADMINISTRATION_BREADCRUMB_ROUTES = [
+  ...ADMINISTRATION_SECTIONS,
+  { id: 'clearance', label: 'Clearance', labelKey: 'administration:clearance.navLabel' },
+  { id: 'all-settings', label: 'All settings', labelKey: 'allSettings.title' },
+] as const;
