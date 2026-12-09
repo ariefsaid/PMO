@@ -138,7 +138,8 @@ describe('breadcrumbForPath (route-derived breadcrumb)', () => {
 
   it('AC-NAV-005: a placeholder route reads its OWN page label, not "Dashboard"', () => {
     expect(breadcrumbForPath('/companies')).toEqual([{ label: 'Companies', i18nKey: 'shell.nav.companies' }]);
-    expect(breadcrumbForPath('/reports')).toEqual([{ label: 'Reports' }]);
+    // A redirecting address too carries its catalogue key (#3093): the Finance reports title, never an English constant.
+    expect(breadcrumbForPath('/reports')).toEqual([{ label: 'Reports', i18nKey: 'financeHub:hub.reports' }]);
     // The shell-owned Administration placeholder carries its i18n key so the crumb localizes.
     expect(breadcrumbForPath('/administration')).toEqual([
       { label: 'Administration', i18nKey: 'shell.nav.administration' },

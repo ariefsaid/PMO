@@ -4641,6 +4641,20 @@
           "ordinal": 17,
           "description": null,
           "select": true
+        },
+        {
+          "name": "pickup_on",
+          "udt_name": "date",
+          "ordinal": 18,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "pickup_task_id",
+          "udt_name": "uuid",
+          "ordinal": 19,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -8099,6 +8113,20 @@
           "udt_name": "date",
           "ordinal": 12,
           "description": null,
+          "select": true
+        },
+        {
+          "name": "client_ref",
+          "udt_name": "text",
+          "ordinal": 13,
+          "description": "The client's own reference for this machine in their system (a gate pass or plant register number). Free text.",
+          "select": true
+        },
+        {
+          "name": "client_pass_status",
+          "udt_name": "text",
+          "ordinal": 14,
+          "description": "Where the client's site pass for this machine stands: not required, pending, approved or rejected.",
           "select": true
         }
       ]
@@ -18133,6 +18161,13 @@
           "ordinal": 10,
           "description": null,
           "select": true
+        },
+        {
+          "name": "min_lead_days",
+          "udt_name": "int2",
+          "ordinal": 11,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -18486,6 +18521,13 @@
           "name": "reservation_checked",
           "udt_name": "bool",
           "ordinal": 22,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "manifest_number",
+          "udt_name": "text",
+          "ordinal": 23,
           "description": null,
           "select": true
         }
@@ -20929,6 +20971,66 @@
     },
     {
       "schema": "public",
+      "name": "org_tool_kit_items",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "code",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "qty",
+          "udt_name": "int4",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "organizations",
       "kind": "r",
       "description": null,
@@ -21416,6 +21518,20 @@
           "name": "pcm_scheduled_reports_enabled",
           "udt_name": "bool",
           "ordinal": 69,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "stock_receipt_photos_required",
+          "udt_name": "bool",
+          "ordinal": 70,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "safety_targets",
+          "udt_name": "jsonb",
+          "ordinal": 71,
           "description": null,
           "select": true
         }
@@ -32055,6 +32171,20 @@
           "ordinal": 15,
           "description": "The role that created this schedule and may change it besides an Admin: \"admin\" or \"project_control_manager\". Written once, when the schedule is created.",
           "select": true
+        },
+        {
+          "name": "interval_hours",
+          "udt_name": "int4",
+          "ordinal": 16,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "interval_end_time",
+          "udt_name": "time",
+          "ordinal": 17,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -34124,6 +34254,13 @@
           "name": "short_resolved_at",
           "udt_name": "timestamptz",
           "ordinal": 15,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "short_reason_code",
+          "udt_name": "text",
+          "ordinal": 16,
           "description": null,
           "select": true
         }
@@ -39461,6 +39598,66 @@
     },
     {
       "schema": "public",
+      "name": "work_order_equipment",
+      "kind": "r",
+      "description": "A machine put on a work order (#3097): one live row per (work order, machine). Archived, never deleted, so the history of which order a machine served survives.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "asset_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "assigned_by",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "assigned_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "work_order_groups",
       "kind": "r",
       "description": null,
@@ -41580,6 +41777,15 @@
       "argumentNames": [
         "p_template",
         "p_record"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "apply_tool_kit",
+      "arguments": "p_crew uuid",
+      "argumentNames": [
+        "p_crew"
       ],
       "execute": true
     },
@@ -43983,6 +44189,13 @@
     },
     {
       "schema": "public",
+      "name": "check_work_order_equipment",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "check_work_order_line_scope",
       "arguments": "",
       "argumentNames": null,
@@ -45333,6 +45546,17 @@
         "p_reserved_on",
         "p_note",
         "p_client_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "csr_schedule_pickup",
+      "arguments": "p_requisition_id uuid, p_pickup_on date, p_task_id uuid",
+      "argumentNames": [
+        "p_requisition_id",
+        "p_pickup_on",
+        "p_task_id"
       ],
       "execute": true
     },
@@ -47884,6 +48108,13 @@
         "p_project",
         "p_month"
       ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_safety_targets",
+      "arguments": "",
+      "argumentNames": null,
       "execute": true
     },
     {
@@ -51620,6 +51851,16 @@
     },
     {
       "schema": "public",
+      "name": "move_task_branch",
+      "arguments": "p_task uuid, p_patch jsonb",
+      "argumentNames": [
+        "p_task",
+        "p_patch"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "mrq_approver_inbox_on",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -51881,6 +52122,25 @@
       "argumentNames": [
         "p_enabled",
         "p_signature_blocks"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "mrq_set_manifest_number",
+      "arguments": "p_request uuid, p_manifest text",
+      "argumentNames": [
+        "p_request",
+        "p_manifest"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "mrq_set_min_lead",
+      "arguments": "p_days integer",
+      "argumentNames": [
+        "p_days"
       ],
       "execute": true
     },
@@ -52234,6 +52494,15 @@
       "arguments": "p_date date",
       "argumentNames": [
         "p_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "norm_unit",
+      "arguments": "p_unit text",
+      "argumentNames": [
+        "p_unit"
       ],
       "execute": true
     },
@@ -56941,11 +57210,12 @@
     {
       "schema": "public",
       "name": "resolve_stock_transfer_shortfall",
-      "arguments": "p_line uuid, p_resolution text, p_reason text DEFAULT NULL::text",
+      "arguments": "p_line uuid, p_resolution text, p_reason text DEFAULT NULL::text, p_reason_code text DEFAULT NULL::text",
       "argumentNames": [
         "p_line",
         "p_resolution",
-        "p_reason"
+        "p_reason",
+        "p_reason_code"
       ],
       "execute": true
     },
@@ -57110,6 +57380,19 @@
       "arguments": "p_role user_role",
       "argumentNames": [
         "p_role"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "roster_crew_replacing",
+      "arguments": "p_work_order uuid, p_crew uuid, p_from date, p_to date, p_end_open boolean",
+      "argumentNames": [
+        "p_work_order",
+        "p_crew",
+        "p_from",
+        "p_to",
+        "p_end_open"
       ],
       "execute": true
     },
@@ -57560,6 +57843,23 @@
     },
     {
       "schema": "public",
+      "name": "save_scheduled_report_interval",
+      "arguments": "p_id uuid, p_name text, p_kind text, p_send_time text, p_user_ids uuid[], p_roles text[], p_enabled boolean, p_interval_hours integer, p_interval_end_time text",
+      "argumentNames": [
+        "p_id",
+        "p_name",
+        "p_kind",
+        "p_send_time",
+        "p_user_ids",
+        "p_roles",
+        "p_enabled",
+        "p_interval_hours",
+        "p_interval_end_time"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "save_stock_draft",
       "arguments": "p_document_id uuid, p_header jsonb, p_lines jsonb",
       "argumentNames": [
@@ -57636,6 +57936,18 @@
         "p_name",
         "subject",
         "body"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "scheduled_report_interval_slot",
+      "arguments": "p_local timestamp without time zone, p_start time without time zone, p_end time without time zone, p_hours integer",
+      "argumentNames": [
+        "p_local",
+        "p_start",
+        "p_end",
+        "p_hours"
       ],
       "execute": false
     },
@@ -58539,6 +58851,15 @@
     },
     {
       "schema": "public",
+      "name": "set_safety_targets",
+      "arguments": "p_targets jsonb",
+      "argumentNames": [
+        "p_targets"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_sales_invoice_billing_kind",
       "arguments": "p_si_id uuid, p_billing_kind text",
       "argumentNames": [
@@ -58631,6 +58952,15 @@
       "arguments": "p_timing text",
       "argumentNames": [
         "p_timing"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_stock_receipt_photos_required",
+      "arguments": "p_required boolean",
+      "argumentNames": [
+        "p_required"
       ],
       "execute": true
     },
@@ -60030,6 +60360,15 @@
         "p_org"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_receipt_photos_required_of",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
     },
     {
       "schema": "public",

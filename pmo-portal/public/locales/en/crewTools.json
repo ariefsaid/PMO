@@ -81,5 +81,22 @@
   "usable": "Usable",
   "usableNow": "{{usable}} usable now",
   "writtenOffHelp": "The crew now holds {{qty}} fewer.",
-  "settingsError": "Could not load coordinator settings"
+  "settingsError": "Could not load coordinator settings",
+  "replacement": "Replacement",
+  "noReplacement": "No task",
+  "taskStatus": {"todo": "To do", "progress": "In progress", "done": "Done", "blocked": "Blocked"},
+  "kitTitle": "Standard tool kit",
+  "kitApply": "Add standard kit",
+  "kitApplied_one": "{{count}} tool added from the kit",
+  "kitApplied_other": "{{count}} tools added from the kit",
+  "kitNothing": "This crew already has every tool in the kit",
+  "kitEmpty": "No standard kit yet",
+  "kitAdd": "Add to kit",
+  "kitItemAdded": "Added to the kit",
+  "kitName": "Tool",
+  "kitCode": "Code",
+  "kitQty": "Quantity",
+  "kitRemove": "Remove",
+  "kitRemoved": "Removed from the kit",
+  "kitError": "Could not load the kit"
 }

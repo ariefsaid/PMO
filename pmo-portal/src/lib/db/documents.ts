@@ -1,6 +1,6 @@
 import { toStorageAppError } from '@/src/lib/storageError';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { assertMicrosoftReference, type MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import { issueMicrosoftDocument } from '@/src/lib/m365/graphClient';
@@ -52,7 +52,7 @@ interface PostgrestErrorLike {
  * (e.g. `42501` RLS-rejected) so the UI can classify the toast.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code, error.details);
+  throw toAppError(error);
 }
 
 /** Empty optional text → null (so a blank input never writes an empty string). */
@@ -317,10 +317,10 @@ export async function transitionProjectDocument(id: string, status: DocStatus): 
       return;
     }
   }
-  const { error } = (await supabase.rpc('transition_document_status', {
+  const { error } = await supabase.rpc('transition_document_status', {
     p_doc_id: id,
     p_to: status,
-  })) as unknown as { data: null; error: PostgrestErrorLike | null };
+  });
   if (error) throwWrite(error);
 }
 

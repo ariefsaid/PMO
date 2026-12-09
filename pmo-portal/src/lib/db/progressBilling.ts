@@ -168,7 +168,7 @@ export async function createProgressClaim(input: ProgressClaimInput): Promise<st
  */
 export async function createNativeProgressClaimInvoice(claimId: string): Promise<string> {
   const { data, error } = await supabase.rpc('create_native_progress_claim_invoice', { p_claim: claimId });
-  if (error) throw new AppError(error.message, revenueRefusalCode(error));
+  if (error) throw toAppError({ message: error.message, code: revenueRefusalCode(error), details: error.details });
   if (typeof data !== 'string' || data === '') throw new AppError('the server recorded the invoice but returned no id', 'claim-invoice-malformed');
   return data;
 }

@@ -63,6 +63,6 @@ it('the tool mutations forward their payloads: add, update, report, correct, clo
   expect(h.setSettings).toHaveBeenCalledWith('u1', 5);
 });
 
-it('the query roots stay the four families the writes invalidate', () => {
-  expect(CREW_TOOL_QUERY_ROOTS).toEqual(['crew-tool-lines', 'crew-tool-reports', 'crew-tool-photos', 'crew-tool-settings']);
+it('the query roots stay the five families the writes invalidate', () => {
+  expect(CREW_TOOL_QUERY_ROOTS).toEqual(['crew-tool-lines', 'crew-tool-reports', 'crew-tool-photos', 'crew-tool-settings', 'crew-tool-kit']);
 });

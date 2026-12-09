@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { arePricesHidden, isHidePricesActive } from '@/src/lib/priceReadPath';
-import { assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { ProcurementError } from './procurementLifecycle';
 import type { BudgetCategory } from '@/src/lib/budget/categoryAccountMap';
 import { assertMicrosoftReference, type MicrosoftReferenceInput } from '@/src/lib/m365/reference';
@@ -61,7 +61,8 @@ interface RpcErrorLike {
 
 /** Rethrows preserving both message and Postgres code (for classifyMutationError). */
 function throwWrite(error: RpcErrorLike): never {
-  throw new ProcurementError(error.message, error.code, error.details);
+  const { message, code, details } = toAppError(error);
+  throw new ProcurementError(message, code, details);
 }
 
 // ---------------------------------------------------------------------------
@@ -324,7 +325,7 @@ export type ProcurementItemPatch = Omit<Partial<ProcurementItemInput>, 'rate'> &
  */
 export async function procurementItemValuesEditable(caseId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('procurement_item_values_editable', { p_case: caseId });
-  if (error) throw new ProcurementError(error.message, error.code);
+  if (error) throwWrite(error);
   return data === true;
 }
 

@@ -389,3 +389,55 @@ it('AC-RSN-004 maps missing legacy equipment decision fields to null', async () 
   h.result.value = { data: [{ id: 'legacy' }], error: null };
   expect((await dal.listUsage({ from: '2026-01-01', to: '2026-01-07' })).rows[0]).toMatchObject({ decision_notes: null, rejected_by: null, rejected_at: null });
 });
+
+/**
+ * #3097 (first part): a machine put ON a work order is a record of its own, and the unit carries the client's reference
+ * and pass status. Writes send only the parents and the archive stamp: org_id, assigned_by and assigned_at are the
+ * database's.
+ */
+describe('#3097 a machine on a work order', () => {
+  it("AC-WOEQ-001 listWorkOrderEquipment reads the live records with the unit's client facts", async () => {
+    h.result.value = { data: [{ id: 'we1', asset_id: 'a1', asset: { code: 'EX-1', name: 'Excavator', client_ref: 'CL-77', client_pass_status: 'approved', default_unit: 'hours' } }], error: null };
+    const out = await dal.listWorkOrderEquipment('w1');
+    expect(out.rows[0]).toMatchObject({ id: 'we1', asset: { client_ref: 'CL-77', client_pass_status: 'approved' } });
+    expect(h.calls.from).toEqual(['work_order_equipment']);
+    expect(h.calls.select[0]).toContain('equipment_assets!work_order_equipment_asset_id_fkey');
+    expect(h.calls.eq).toEqual([['work_order_id', 'w1']]);
+    expect(h.calls.is).toEqual([['archived_at', null]]);
+    expect(h.calls.range).toEqual([[0, LIST_LIMIT]]);
+  });
+
+  it('AC-WOEQ-001 a work order with no machine reads an empty bounded list', async () => {
+    h.result.value = { data: null, error: null };
+    await expect(dal.listWorkOrderEquipment('w1')).resolves.toEqual({ rows: [], truncated: false });
+  });
+
+  it('AC-WOEQ-002 assignEquipmentToWorkOrder sends only the two parents', async () => {
+    h.result.value = { data: [{ id: 'we1' }], error: null };
+    await dal.assignEquipmentToWorkOrder({ work_order_id: 'w1', asset_id: 'a1' });
+    expect(h.calls.from).toEqual(['work_order_equipment']);
+    expect(h.calls.insert).toEqual([{ work_order_id: 'w1', asset_id: 'a1' }]);
+  });
+
+  it('AC-WOEQ-002 a refused assignment is a 42501 naming who may assign', async () => {
+    h.result.value = { data: [], error: null };
+    await expect(dal.assignEquipmentToWorkOrder({ work_order_id: 'w1', asset_id: 'a1' }))
+      .rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('AC-WOEQ-002 a duplicate live assignment keeps its 23505 code', async () => {
+    h.result.value = { data: null, error: { message: 'duplicate key', code: '23505' } };
+    await expect(dal.assignEquipmentToWorkOrder({ work_order_id: 'w1', asset_id: 'a1' })).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('AC-WOEQ-005 unassignEquipmentFromWorkOrder archives the live row and never deletes it', async () => {
+    h.result.value = { data: [{ id: 'we1' }], error: null };
+    await dal.unassignEquipmentFromWorkOrder('we1');
+    expect(h.calls.update[0]).toMatchObject({ archived_at: expect.any(String) });
+    expect(h.calls.eq).toEqual([['id', 'we1']]);
+    expect(h.calls.is).toEqual([['archived_at', null]]);
+    expect(h.calls.delete).toEqual([]);
+    h.result.value = { data: [], error: null };
+    await expect(dal.unassignEquipmentFromWorkOrder('we1')).rejects.toMatchObject({ code: '42501' });
+  });
+});

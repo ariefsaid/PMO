@@ -5,6 +5,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import type { SafetyListKind } from '@/src/lib/db/safetyDays';
+import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
+import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 
 function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
   const { t } = useTranslation('safety');
@@ -84,7 +86,75 @@ const SafetyLists: React.FC = () => {
         <ListEditor kind="permit_type" title={t('admin.permitTypes', 'Permit types')} />
         <ListEditor kind="checklist_item" title={t('admin.checklist', 'Pre-work checklist')} />
       </div>
+      <SafetyTargets />
     </section>
   );
 };
 export default SafetyLists;
+
+const figures: { key: SafetyFigureKey; label: string; hours?: boolean }[] = [
+  { key: 'workedMinutes', label: 'Worked hours', hours: true },
+  { key: 'safeMinutes', label: 'Safe hours', hours: true },
+  { key: 'lostTimeIncidents', label: 'Lost-time incidents' },
+  { key: 'recordableIncidents', label: 'Recordable incidents' },
+  { key: 'nearMisses', label: 'Near misses' },
+  { key: 'toolboxTalks', label: 'Toolbox talks held' },
+  { key: 'completeDays', label: 'Complete days' },
+  { key: 'daysWithoutRecord', label: 'Days worked without a safety record' },
+];
+
+export function SafetyTargets() {
+  const { t } = useTranslation('safety');
+  const query = useSafetyTargets();
+  const mutation = useSetSafetyTargets();
+  const { toast } = useToast();
+  const [draft, setDraft] = useState<Partial<Record<SafetyFigureKey, string>>>({});
+  const [error, setError] = useState('');
+  const [invalid, setInvalid] = useState<SafetyFigureKey | null>(null);
+
+  const save = async () => {
+    const targets: Targets = {};
+    for (const figure of figures) {
+      const existing = query.data?.[figure.key];
+      const text = (draft[figure.key] ?? (existing == null ? '' : String(figure.hours ? existing / 60 : existing))).trim();
+      if (!text) continue;
+      const value = Number(text.replace(',', '.')) * (figure.hours ? 60 : 1);
+      if (!Number.isFinite(value) || value < 0 || value > 2147483647 || Math.abs(value - Math.round(value)) > 1e-8) {
+        setInvalid(figure.key);
+        return;
+      }
+      targets[figure.key] = Math.round(value);
+    }
+    setError('');
+    setInvalid(null);
+    try {
+      await mutation.mutateAsync(targets);
+      setDraft({});
+      toast(t('targets.saved', 'Safety targets saved'), undefined, 'success');
+    } catch (err) {
+      const { headline, detail } = classifyMutationError(err);
+      setError(detail || headline);
+    }
+  };
+
+  if (query.isPending) return <ListState variant="loading" rows={2} />;
+  if (query.isError) return <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />;
+  return (
+    <div className="mt-6 space-y-3">
+      <h3 className="text-base font-semibold">{t('targets.title', 'Monthly safety targets')}</h3>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <div className="grid gap-3 md:grid-cols-4">
+          {figures.map((figure) => {
+            const saved = query.data?.[figure.key];
+            return <TextField key={figure.key} label={t(`summary.figure.${figure.key}`, figure.label)} inputMode="decimal"
+              value={draft[figure.key] ?? (saved == null ? '' : String(figure.hours ? saved / 60 : saved))}
+              error={invalid === figure.key ? t('targets.invalid', 'Enter non-negative whole counts or hours in whole minutes.') : undefined}
+              onChange={(value) => { setDraft((old) => ({ ...old, [figure.key]: value })); setError(''); setInvalid(null); }} />;
+          })}
+        </div>
+        {error && <FieldError id="safety-target-error">{error}</FieldError>}
+        <Button type="submit" variant="primary" disabled={mutation.isPending}>{t('targets.save', 'Save targets')}</Button>
+      </form>
+    </div>
+  );
+}

@@ -36,6 +36,9 @@ export function useClientRequisitionMutations() {
     }),
     send: useMutation({ mutationFn: (a: { id: string; clientRequestId?: string }) => repo.send(a.id, a.clientRequestId), ...opts }),
     cancel: useMutation({ mutationFn: (a: { id: string; reason?: string | null }) => repo.cancel(a.id, a.reason), ...opts }),
+    schedulePickup: useMutation({ mutationFn: repo.schedulePickup, onSuccess: () => Promise.all([
+      refresh(), qc.invalidateQueries({ queryKey: ['tasks', orgId] }), qc.invalidateQueries({ queryKey: ['my-tasks', orgId] }),
+    ]) }),
     recordReservation: useMutation({
       mutationFn: (a: { lineId: string; quantity: string; clientReference: string; reservedOn?: string | null; note?: string | null; clientRequestId?: string }) =>
         repo.recordReservation(a.lineId, { quantity: a.quantity, clientReference: a.clientReference, reservedOn: a.reservedOn, note: a.note }, a.clientRequestId), ...opts,
@@ -46,10 +49,10 @@ export function useClientRequisitionMutations() {
     }),
     recordPickup: useMutation({
       // The photo is a second step on the receipt the pickup posted. Its failure must not read as a failed pickup (a retry would post it twice), so it comes back as a flag.
-      mutationFn: async (a: { lineId: string; quantity: string; warehouseId: string; pickedUpOn?: string | null; collector?: string | null; paperReference?: string | null; slip?: File | null; clientRequestId?: string }) => {
+      mutationFn: async (a: { lineId: string; quantity: string; warehouseId: string; pickedUpOn?: string | null; collector?: string | null; paperReference?: string | null; slip?: File | null; slipType: string; clientRequestId?: string }) => {
         const pickupId = await repo.recordPickup(a.lineId, { quantity: a.quantity, warehouseId: a.warehouseId, pickedUpOn: a.pickedUpOn, collector: a.collector, paperReference: a.paperReference }, a.clientRequestId);
         if (!a.slip) return { pickupId, slipFailed: false };
-        try { await repo.attachPickupSlip(pickupId, a.slip); return { pickupId, slipFailed: false }; } catch { return { pickupId, slipFailed: true }; }
+        try { await repo.attachPickupSlip(pickupId, a.slip, a.slipType); return { pickupId, slipFailed: false }; } catch { return { pickupId, slipFailed: true }; }
       }, ...opts,
     }),
 

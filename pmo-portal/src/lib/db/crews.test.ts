@@ -246,3 +246,15 @@ it("refuses a crew edit that did not land", async () => {
  h.result.value = { data: [], error: null };
  await expect(crews.updateCrew("c", { name: "Changed" })).rejects.toMatchObject({ code: "42501" });
 });
+
+describe('#3101 re-placing a crew', () => {
+  it('goes through one RPC that names every argument, with the end-open choice', async () => {
+    await crews.rosterCrewReplacing({ work_order_id: 'wo1', crew_id: 'c1', valid_from: '2026-12-10', valid_to: null }, true);
+    expect(h.calls.rpc).toEqual([['roster_crew_replacing', { p_work_order: 'wo1', p_crew: 'c1', p_from: '2026-12-10', p_to: null, p_end_open: true }]]);
+  });
+  it('keeps the Postgres code of a refusal', async () => {
+    h.result.value = { data: null, error: { message: 'overlap', code: '23P01' } };
+    await expect(crews.rosterCrewReplacing({ work_order_id: 'wo1', crew_id: 'c1', valid_from: '2026-12-10', valid_to: null }, false))
+      .rejects.toMatchObject({ code: '23P01' });
+  });
+});

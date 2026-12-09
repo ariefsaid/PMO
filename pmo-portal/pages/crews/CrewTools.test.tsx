@@ -6,7 +6,8 @@ import { ToastProvider } from '@/src/components/ui';
 const h = vi.hoisted(() => ({
   report: vi.fn().mockResolvedValue('r1'), close: vi.fn().mockResolvedValue(undefined), correct: vi.fn().mockResolvedValue(undefined),
   allow: { report: true, manage: true, close: true, configure: false } as Record<string, boolean>,
-  lines: [] as unknown[], reports: [] as unknown[],
+  lines: [] as unknown[], reports: [] as unknown[], kit: [] as unknown[],
+  applyKit: vi.fn().mockResolvedValue(2), addKitItem: vi.fn().mockResolvedValue(undefined),
   settings: {} as Record<string, unknown>, saveSettings: vi.fn(), retrySettings: vi.fn(),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => h.allow[action] === true }));
@@ -21,10 +22,13 @@ vi.mock('@/src/hooks/useCrewTools', () => ({
   useOpenToolReports: () => ({ data: h.reports, isPending: false, isError: false }),
   useToolSettings: () => h.settings,
   useToolMayManage: () => false,
+  useToolKit: () => ({ data: h.kit, isPending: false, isError: false, refetch: vi.fn() }),
   useToolMutations: () => ({
     report: { mutateAsync: h.report, isPending: false }, close: { mutateAsync: h.close, isPending: false },
     correct: { mutateAsync: h.correct, isPending: false }, addLine: { mutateAsync: vi.fn(), isPending: false },
     updateLine: { mutateAsync: vi.fn(), isPending: false }, setSettings: { mutateAsync: h.saveSettings, isPending: false },
+    applyKit: { mutateAsync: h.applyKit, isPending: false }, addKitItem: { mutateAsync: h.addKitItem, isPending: false },
+    archiveKitItem: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
 import { CrewTools } from './CrewTools';
@@ -49,7 +53,7 @@ describe('crew tools screen', () => {
   beforeEach(() => {
     h.report.mockClear(); h.close.mockClear(); h.correct.mockClear();
     h.allow = { report: true, manage: true, close: true, configure: false };
-    h.lines = [hammer]; h.reports = [];
+    h.lines = [hammer]; h.reports = []; h.kit = [];
   });
   it('AC-CTR-004 shows held, damaged, lost and usable quantities of each line', () => {
     render(<ToastProvider><CrewTools /></ToastProvider>);
@@ -129,5 +133,32 @@ describe('crew tools screen', () => {
     await user.click(screen.getByRole('button', { name: 'Report a problem' }));
     expect(spy.mock.calls.length).toBe(uuidCountAfterFirstOpen + 1);
     spy.mockRestore();
+  });
+  it('#3101 an open report shows its replacement task and the task status', () => {
+    h.reports = [{ id: 'r1', line_id: 'l1', line_name: 'Hammer', crew_id: 'c1', kind: 'lost', qty: 1, note: null, status: 'open', resolution: null,
+      task_id: 't1', assignee_id: 'u9', task_name: 'Replace: Hammer x1 (Crew one)', task_status: 'In Progress', reported_by: 'u1', reported_on: '2026-12-01', due_on: '2026-12-04' }];
+    render(<ToastProvider><CrewTools /></ToastProvider>);
+    const row = screen.getByRole('row', { name: /Hammer x1/ });
+    expect(row).toHaveTextContent('Replace: Hammer x1 (Crew one)');
+    expect(row).toHaveTextContent('In progress');
+  });
+  it('#3101 a crew manager adds the standard kit to the crew and is told how many tools were added', async () => {
+    h.kit = [{ id: 'k1', name: 'Level', code: null, qty: 2 }];
+    render(<ToastProvider><CrewTools /></ToastProvider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Add standard kit' }));
+    await waitFor(() => expect(h.applyKit).toHaveBeenCalledWith('c1'));
+    expect((await screen.findAllByText('2 tools added from the kit')).length).toBeGreaterThan(0);
+  });
+  it('#3101 the kit list is edited only by who may configure', async () => {
+    h.allow.configure = true;
+    h.settings = { isError: false, isSuccess: true, data: { coordinator_id: null, task_due_days: 3 } };
+    render(<ToastProvider><CrewTools /></ToastProvider>);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Tool' }), 'Level');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to kit' }));
+    await waitFor(() => expect(h.addKitItem).toHaveBeenCalledWith({ name: 'Level', code: null, qty: 1 }));
+  });
+  it('#3101 the Add standard kit button stays off while the organisation has no kit', () => {
+    render(<ToastProvider><CrewTools /></ToastProvider>);
+    expect(screen.getByRole('button', { name: 'Add standard kit' })).toBeDisabled();
   });
 });

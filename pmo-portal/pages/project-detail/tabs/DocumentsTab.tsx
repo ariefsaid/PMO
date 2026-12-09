@@ -1,6 +1,6 @@
 import { isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useDocumentWorkflow } from './useDocumentWorkflow';
@@ -83,6 +83,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const { createRevision } = useRevision(projectId);
 
   const [search, setSearchValue] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [categoryFilter, setCategoryValue] = useState('');
   const [statusFilter, setStatusValue] = useState<DocStatus | ''>('');
   const [sourceFilter, setSourceValue] = useState<'upload' | 'onedrive' | ''>('');
@@ -140,7 +141,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const viewParam = searchParams.get('documentsView');
   const rawCategory = Object.entries(categoryLabels).find(([, label]) => label === categoryFilter)?.[0] ?? categoryFilter;
   const { data, isPending, isError, refetch } = useDocumentRegisterPage(projectId, {
-    page, pageSize: DOCUMENT_PAGE_SIZE, search, category: rawCategory, status: statusFilter,
+    page, pageSize: DOCUMENT_PAGE_SIZE, search: deferredSearch, category: rawCategory, status: statusFilter,
     source: sourceFilter, sortKey: sort.key, sortDirection: sort.dir, grouped: viewParam === 'grouped',
     drawerId: drawerLookupId, categoryLabels, statusLabels: translatedStatuses,
     revisionLabel: t('projectDetail.documents.revLabel', 'Rev'),
@@ -167,8 +168,9 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   // A-7 (rbac-visibility §H): Edit a document = ◆ author. The policy predicate is record-scoped,
   // so pass the row's author_id + the current user. Admin is break-glass (edit is not an SoD
   // axis). RLS/RPC stays the authority; this is FE clarity.
-  const canEditDoc = (d: ProjectDocumentRow) =>
-    may('edit', 'document', { currentUserId, record: { author_id: d.author_id } });
+  // One callback per user and role (#2478): the file cell keeps its identity by it.
+  const canEditDoc = useCallback((d: ProjectDocumentRow) =>
+    may('edit', 'document', { currentUserId, record: { author_id: d.author_id } }), [currentUserId, may]);
 
   const all = useMemo(() => data?.rows ?? [], [data]);
   const profileNames = useMemo(
@@ -196,6 +198,15 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     return map;
   }, [relatedDocuments]);
 
+  // Page rows can change without changing any revision relationships. Keep the maps used by the
+  // column cells stable in that case, so a server-filtered page does not repaint every surviving row.
+  const lineageKey = useMemo(() => JSON.stringify([...(data?.lineage ?? [])].sort((a, b) => a.id.localeCompare(b.id))), [data?.lineage]);
+  const lineageById = useMemo(() => new Map((data?.lineage ?? []).map((doc) => [doc.id, doc])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the serialized rows are the content key
+    [lineageKey]);
+  const revisionRowsKey = useMemo(() => JSON.stringify(Array.from(new Map(relatedDocuments
+    .filter((doc) => doc.parent_document_id)
+    .map((doc) => [doc.id, doc])).values()).sort((a, b) => a.id.localeCompare(b.id))), [relatedDocuments]);
   const childDocumentsByParentId = useMemo(() => {
     const map = new Map<string, ProjectDocumentRow[]>();
     Array.from(new Map(relatedDocuments.map((doc) => [doc.id, doc])).values()).forEach((doc) => {
@@ -206,7 +217,8 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
       }
     });
     return map;
-  }, [relatedDocuments]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the serialized revision rows are the content key
+  }, [revisionRowsKey]);
 
   useEffect(() => {
     if (!isPending && drawerId && !documentsById.has(drawerId)) setDrawerLookupId(drawerId);
@@ -215,6 +227,8 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   // The Drawer resolves its row against the refreshed register, never a stale copy, so a link,
   // unlink or check landing while it is open is reflected without losing focus or state.
   const drawerDoc = drawerId ? (documentsById.get(drawerId) ?? null) : null;
+  const isEarlierRevision = useCallback((doc: ProjectDocumentRow) => childDocumentsByParentId.has(doc.id), [childDocumentsByParentId]);
+
   // The tree's tops: every linked Microsoft project folder in the register (work-order folders live on their work order).
   const folderRoots = useMemo<FolderTreeRoot[]>(() => (data?.folders ?? []).flatMap((doc) => {
     if (doc.work_order_id) return [];
@@ -237,7 +251,6 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     key,
     dir: current.key === key && current.dir === 'asc' ? 'desc' : 'asc',
   }));
-  const filtered = all;
   const pagedRows = all;
   const total = data?.total ?? 0;
   useClampPage(page, isPending ? undefined : total, DOCUMENT_PAGE_SIZE, setPage);
@@ -250,7 +263,20 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     return Array.from(rowsById.values());
   }, [drawerDoc, pagedRows]);
   const verification = useDocumentVerification(projectId, verificationRows, !isError);
-  const verificationIds = useMemo(() => new Set(verification.documentIds), [verification.documentIds]);
+  // Keyed by content (#2478): a search changes the page, and with it the array of files that await
+  // a check, while the files themselves are often the same. An unchanged set keeps its identity.
+  const checkedIds = verification.documentIds.join(',');
+  const verificationIds = useMemo(
+    () => new Set(verification.documentIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the joined ids are the key
+    [checkedIds],
+  );
+  // `retry` is a new closure on every render and reads the check's current batch. The Microsoft
+  // cell below keeps its identity between renders, so its Retry action calls the latest closure.
+  const retryVerification = useRef(verification.retry);
+  useEffect(() => { retryVerification.current = verification.retry; });
+  const verificationChecking = verification.checking;
+  const verificationFailed = Boolean(verification.error);
 
   const state: 'loading' | 'empty' | 'error' | undefined = isPending
     ? 'loading'
@@ -286,16 +312,18 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     rowLabel: (doc) => t('projectDetail.documents.selectDocument', 'Select {{title}}', { title: doc.title }),
   };
 
-  const cells = createDocumentRegisterCells({
-    t,
-    profileNames,
-    currentUserId,
-    fileCell,
-  });
+  // #2478: the table repaints a row only while the columns array keeps its identity (the `columns`
+  // contract on DataTable). The tab rebuilt its columns in the render body, so every keystroke
+  // repainted the 50-row page, deferred search or not. The cells, the Microsoft cell and the
+  // columns are each one value until something a cell reads changes.
+  const cells = useMemo(
+    () => createDocumentRegisterCells({ t, profileNames, currentUserId, fileCell }),
+    [t, profileNames, currentUserId, fileCell],
+  );
   const { ownerLabel, sourceName, documentHasFile, statusLabels } = cells;
   // A complete Microsoft reference renders through the shared linked-document details in the
   // preview; a row with an incomplete reference remains an ordinary upload/source row.
-  const microsoftCell = (d: ProjectDocumentRow, compact = false): React.ReactNode => {
+  const microsoftCell = useMemo<(d: ProjectDocumentRow, compact?: boolean) => React.ReactNode>(() => (d, compact = false) => {
     const reference = projectReference(d);
     return reference ? (
       <LinkedDocumentCell
@@ -304,16 +332,22 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         owner={projectOwner(d)}
         compact={compact}
         verification={verificationIds.has(d.id) ? {
-          checking: verification.checking,
-          failed: Boolean(verification.error),
-          retry: () => verification.retry(isError ? [d] : undefined),
+          checking: verificationChecking,
+          failed: verificationFailed,
+          retry: () => retryVerification.current(isError ? [d] : undefined),
         } : undefined}
       />
     ) : null;
-  };
-  const columns = buildDocumentRegisterColumns({
-    t, documentsById, childDocumentsByParentId, setDrawerDoc, categoryName, filtered, cells, microsoftCell,
-  });
+  }, [isError, retryVerification, verificationChecking, verificationFailed, verificationIds]);
+  // The File column appears only when a visible row can carry a file. The builder takes that one
+  // answer, not the filtered list: a search changes the list on every deferred commit.
+  const hasFileColumn = useMemo(() => pagedRows.some(documentHasFile), [pagedRows, documentHasFile]);
+  const columns = useMemo(
+    () => buildDocumentRegisterColumns({
+      t, documentsById: lineageById, childDocumentsByParentId, setDrawerDoc, categoryName, hasFileColumn, cells, microsoftCell,
+    }),
+    [t, lineageById, childDocumentsByParentId, setDrawerDoc, categoryName, hasFileColumn, cells, microsoftCell],
+  );
   const mobileCardDetails = buildDocumentMobileCardDetails({ categoryName, cells, microsoftCell, canEditDoc });
 
   const projectHasFolder = (data?.folders.length ?? 0) > 0;
@@ -482,7 +516,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   };
 
   const previewParentDoc = drawerDoc?.parent_document_id ? documentsById.get(drawerDoc.parent_document_id) ?? null : null;
-  const previewChildDocs = drawerDoc ? childDocumentsByParentId.get(drawerDoc.id) ?? [] : [];
+  const previewChildDocs = drawerDoc && isEarlierRevision(drawerDoc) ? childDocumentsByParentId.get(drawerDoc.id) ?? [] : [];
   const previewTransitions = drawerDoc ? statusActions(drawerDoc).filter((action) => action.label !== reviewUnavailableLabel) : [];
   const previewSodBlocked = Boolean(drawerDoc && drawerDoc.status === 'Issued' && canApprove && isOwnDocument(drawerDoc));
   const previewCanEdit = Boolean(drawerDoc && canEditDoc(drawerDoc) && drawerDoc.status !== 'Closed' && drawerDoc.status !== 'Superseded');

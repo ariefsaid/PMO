@@ -81,6 +81,10 @@ vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
     <div data-testid="client-material-stub" data-wo={p.workOrderId}>{p.allocationOptions.map((o) => o.label).join('|')}</div>,
 }));
+vi.mock('./work-order-detail/WorkOrderEquipmentSection', () => ({
+  WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string }) =>
+    <div data-testid="wo-equipment-stub">{`${p.workOrderId}|${p.workOrderStatus}`}</div>,
+}));
 vi.mock('./project-detail/WorkOrderCostVariations', () => ({
   WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,
 }));

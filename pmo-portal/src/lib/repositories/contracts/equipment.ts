@@ -7,6 +7,9 @@ export interface EquipmentRepository {
   createAsset: typeof dal.createAsset;
   updateAsset: typeof dal.updateAsset;
   deleteAsset: typeof dal.deleteAsset;
+  listWorkOrderEquipment: typeof dal.listWorkOrderEquipment;
+  assignEquipmentToWorkOrder: typeof dal.assignEquipmentToWorkOrder;
+  unassignEquipmentFromWorkOrder: typeof dal.unassignEquipmentFromWorkOrder;
   listUsage: typeof dal.listUsage;
   saveUsage: typeof dal.saveUsage;
   transitionUsage: typeof dal.transitionUsage;
