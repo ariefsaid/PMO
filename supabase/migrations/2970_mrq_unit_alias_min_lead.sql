@@ -26,6 +26,7 @@ create or replace function public.mrq_set_min_lead(p_days integer) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_uid uuid := auth.uid();
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
   if public.auth_role() is distinct from 'Admin' then

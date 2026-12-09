@@ -8,6 +8,7 @@ create trigger organizations_audit_safety_targets after update on public.organiz
 create function public.get_safety_targets() returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   return (select safety_targets from public.organizations where id = public.auth_org_id());
 end $$;

@@ -71,13 +71,13 @@ begin
   if v_asset_org is null or v_asset_org is distinct from new.org_id then
     raise exception 'the machine must be in the assignment''s own organisation' using errcode = '23514';
   end if;
-  if v_status = 'Cancelled' then
+  if v_status = 'Cancelled' and new.archived_at is null then
     raise exception 'a cancelled work order takes no machine' using errcode = '23514';
   end if;
   return new;
 end $$;
 revoke all on function public.check_work_order_equipment() from public, anon, authenticated;
-create trigger work_order_equipment_yy_check before insert on public.work_order_equipment
+create trigger work_order_equipment_yy_check before insert or update of archived_at on public.work_order_equipment
   for each row execute function public.check_work_order_equipment();
 
 -- ── RLS and grants: the equipment read audience; the unit's existing edit roles ────────────────────────────────
@@ -85,16 +85,24 @@ alter table public.work_order_equipment enable row level security;
 alter table public.work_order_equipment force row level security;
 
 create policy work_order_equipment_select on public.work_order_equipment for select
-  using (org_id = public.auth_org_id() and public.is_active_member());
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()));
 create policy work_order_equipment_insert on public.work_order_equipment for insert
-  with check (org_id = public.auth_org_id() and public.is_active_member()
+  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member())
               and public.auth_role() in ('Admin', 'Project Manager'));
 create policy work_order_equipment_update on public.work_order_equipment for update
-  using (org_id = public.auth_org_id() and public.is_active_member()
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
          and public.auth_role() in ('Admin', 'Project Manager'))
-  with check (org_id = public.auth_org_id());
+  with check (org_id = (select public.auth_org_id()));
 create policy work_order_equipment_delete on public.work_order_equipment for delete
-  using (org_id = public.auth_org_id() and public.is_active_member() and public.auth_role() = 'Admin');
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.auth_role() = 'Admin');
+
+-- A field (light) account reads and writes nothing here, like every other org table (2711 sweep).
+create policy light_account_deny_select on public.work_order_equipment as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
+create policy light_account_deny_insert on public.work_order_equipment as restrictive for insert to authenticated
+  with check ((select public.actor_is_light()) is not true);
+create policy light_account_deny_update on public.work_order_equipment as restrictive for update to authenticated
+  using ((select public.actor_is_light()) is not true) with check ((select public.actor_is_light()) is not true);
 
 revoke all on public.work_order_equipment from public, anon, authenticated;
 grant select, delete on public.work_order_equipment to authenticated;

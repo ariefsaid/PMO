@@ -45,6 +45,14 @@ create policy org_tool_kit_items_insert on public.org_tool_kit_items for insert
 create policy org_tool_kit_items_update on public.org_tool_kit_items for update
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.crew_can_manage()))
   with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()));
+
+-- A field (light) account reads and writes nothing here, like every other org table (2711 sweep).
+create policy light_account_deny_select on public.org_tool_kit_items as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
+create policy light_account_deny_insert on public.org_tool_kit_items as restrictive for insert to authenticated
+  with check ((select public.actor_is_light()) is not true);
+create policy light_account_deny_update on public.org_tool_kit_items as restrictive for update to authenticated
+  using ((select public.actor_is_light()) is not true) with check ((select public.actor_is_light()) is not true);
 revoke all on public.org_tool_kit_items from public, anon, authenticated;
 grant select on public.org_tool_kit_items to authenticated;
 grant insert (id, name, code, qty) on public.org_tool_kit_items to authenticated;
