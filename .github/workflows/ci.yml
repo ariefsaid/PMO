@@ -368,6 +368,7 @@ jobs:
           node scripts/check-e2e-skips.mjs --self-test
           node scripts/check-browser-shard-inventory.mjs --self-test
           node scripts/check-e2e-time-budget.mjs --self-test
+          node scripts/check-slow-journey-files.mjs --self-test
           node scripts/check-redirect-targets.mjs --self-test
           node scripts/ci-test-scope.mjs --self-test
           node scripts/ci-tree-proof.mjs --self-test
@@ -1134,8 +1135,13 @@ jobs:
             /tmp/browser-shard-${{ matrix.shard }}.json
           retention-days: 1
           if-no-files-found: error
-      # #2958: a Chromium pass that used 60% or more of its limit keeps its request and navigation summary
-      # (e2e/support/slowJourney.mjs). Passing tests keep no trace, so the timing audit reads this file instead.
+      # #2958: a Chromium pass that used 60% or more of its limit keeps its route steps, request and navigation
+      # summary (e2e/support/slowJourney.mjs). Passing tests keep no trace, so the timing audit reads this file
+      # instead. The check below proves the path the upload glob collects on the run that made it.
+      - name: Check slow-journey summary files
+        if: ${{ always() }}
+        working-directory: pmo-portal
+        run: node ../scripts/check-slow-journey-files.mjs /tmp/pmo-portal-test-results /tmp/pw-chromium-${{ matrix.shard }}.json
       - name: Upload Chromium slow-journey summaries
         if: ${{ always() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
