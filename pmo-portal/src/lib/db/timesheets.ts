@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { EntryUpsert } from '@/src/lib/timesheet-edit';
@@ -146,18 +146,17 @@ interface PostgrestErrorLike {
  * (e.g. `42501` RLS-rejected, `23505` unique-violation) so the UI can classify
  * the failure. Extends Error, so `err instanceof Error` / `.message` keep working.
  */
-export class TimesheetWriteError extends Error {
-  readonly code?: string;
-  constructor(message: string, code?: string) {
-    super(message);
+export class TimesheetWriteError extends AppError {
+  constructor(message: string, code?: string, details?: string) {
+    super(message, code, details);
     this.name = 'TimesheetWriteError';
-    this.code = code;
   }
 }
 
-/** Throws a TimesheetWriteError preserving both message and code. */
+/** Throws a TimesheetWriteError preserving the database refusal. */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new TimesheetWriteError(error.message, error.code);
+  const { message, code, details } = toAppError(error);
+  throw new TimesheetWriteError(message, code, details);
 }
 
 /**

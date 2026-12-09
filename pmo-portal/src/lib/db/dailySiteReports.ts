@@ -285,9 +285,11 @@ export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file
   const path = buildSiteReportPhotoPath(report.org_id, report.id, crypto.randomUUID(), file.name || 'photo.jpg');
   const bucket = supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET);
   const { error: upErr } = await bucket.upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (upErr) throw isPostgresAuthored42501(upErr.message)
-    ? new AppError(upErr.message, '42501')
-    : new AppError(upErr.message);
+  if (upErr) throw toAppError({
+    message: upErr.message,
+    code: isPostgresAuthored42501(upErr.message) ? '42501' : undefined,
+    details: (upErr as { details?: unknown }).details,
+  });
   const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
   if (error) {
     await bucket.remove([path]);
@@ -297,6 +299,7 @@ export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file
 
 export async function photoUrl(path: string): Promise<string> {
   const { data, error } = await supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the photo');
+  if (error) throw toAppError(error);
+  if (!data?.signedUrl) throw new AppError('Could not open the photo');
   return data.signedUrl;
 }
