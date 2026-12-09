@@ -287,7 +287,7 @@ const MyTasks: React.FC = () => {
     .map((task) => [task.work_order_id!, task.work_order_name!] as const)).entries()]
     .map(([value, label]) => ({ value, label }));
   const hasActiveFilters = Boolean(search.trim() || dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
-  useClampPage(page, visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
+  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
   const orderedTasks = React.useMemo(() => [...visibleTasks].sort((a, b) => {
     const urgency = urgencyKey(a, today) - urgencyKey(b, today);
     if (urgency !== 0) return urgency;
