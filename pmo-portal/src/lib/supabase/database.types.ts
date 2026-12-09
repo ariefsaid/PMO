@@ -3334,6 +3334,7 @@ export type Database = {
       closeout_checklist_templates: {
         Row: {
           created_at: string
+          depends_on_position: number | null
           id: string
           name: string
           org_id: string
@@ -3344,6 +3345,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          depends_on_position?: number | null
           id?: string
           name: string
           org_id: string
@@ -3354,6 +3356,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          depends_on_position?: number | null
           id?: string
           name?: string
           org_id?: string
@@ -3363,6 +3366,13 @@ export type Database = {
           target_days?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "closeout_checklist_templates_depends_fk"
+            columns: ["org_id", "depends_on_position"]
+            isOneToOne: false
+            referencedRelation: "closeout_checklist_templates"
+            referencedColumns: ["org_id", "position"]
+          },
           {
             foreignKeyName: "closeout_checklist_templates_org_id_fkey"
             columns: ["org_id"]
@@ -27575,6 +27585,7 @@ export type Database = {
         Row: {
           attached_at: string | null
           attached_by: string | null
+          depends_on_id: string | null
           document_id: string | null
           done_at: string | null
           done_by: string | null
@@ -27595,6 +27606,7 @@ export type Database = {
         Insert: {
           attached_at?: string | null
           attached_by?: string | null
+          depends_on_id?: string | null
           document_id?: string | null
           done_at?: string | null
           done_by?: string | null
@@ -27615,6 +27627,7 @@ export type Database = {
         Update: {
           attached_at?: string | null
           attached_by?: string | null
+          depends_on_id?: string | null
           document_id?: string | null
           done_at?: string | null
           done_by?: string | null
@@ -27638,6 +27651,13 @@ export type Database = {
             columns: ["attached_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_closeout_items_depends_on_id_fkey"
+            columns: ["depends_on_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_closeout_items"
             referencedColumns: ["id"]
           },
           {
@@ -35979,6 +35999,7 @@ export type Database = {
         Returns: {
           attached_at: string | null
           attached_by: string | null
+          depends_on_id: string | null
           document_id: string | null
           done_at: string | null
           done_by: string | null
