@@ -81,5 +81,21 @@
   "usable": "Bisa dipakai",
   "usableNow": "{{usable}} bisa dipakai sekarang",
   "writtenOffHelp": "Kru sekarang memegang {{qty}} lebih sedikit.",
-  "settingsError": "Pengaturan koordinator tidak dapat dimuat"
+  "settingsError": "Pengaturan koordinator tidak dapat dimuat",
+  "replacement": "Pengganti",
+  "noReplacement": "Tidak ada tugas",
+  "taskStatus": {"todo": "Belum dikerjakan", "progress": "Dikerjakan", "done": "Selesai", "blocked": "Terhambat"},
+  "kitTitle": "Paket alat standar",
+  "kitApply": "Tambah paket standar",
+  "kitApplied": "{{count}} alat ditambahkan dari paket",
+  "kitNothing": "Kru ini sudah punya semua alat dalam paket",
+  "kitEmpty": "Belum ada paket standar",
+  "kitAdd": "Tambah ke paket",
+  "kitItemAdded": "Ditambahkan ke paket",
+  "kitName": "Alat",
+  "kitCode": "Kode",
+  "kitQty": "Jumlah",
+  "kitRemove": "Hapus",
+  "kitRemoved": "Dihapus dari paket",
+  "kitError": "Paket tidak dapat dimuat"
 }

@@ -14974,6 +14974,44 @@ export type Database = {
           },
         ]
       }
+      org_tool_kit_items: {
+        Row: {
+          archived_at: string | null
+          code: string | null
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          qty: number
+        }
+        Insert: {
+          archived_at?: string | null
+          code?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string
+          qty: number
+        }
+        Update: {
+          archived_at?: string | null
+          code?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          qty?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_tool_kit_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           attendance_backdate_days: number
@@ -31455,6 +31493,7 @@ export type Database = {
         Args: { p_record: string; p_template: string }
         Returns: Json
       }
+      apply_tool_kit: { Args: { p_crew: string }; Returns: number }
       approvals_inbox: {
         Args: { p_view_role?: Database["public"]["Enums"]["user_role"] }
         Returns: Json
@@ -39442,6 +39481,16 @@ export type Database = {
       role_rank: {
         Args: { p_role: Database["public"]["Enums"]["user_role"] }
         Returns: number
+      }
+      roster_crew_replacing: {
+        Args: {
+          p_crew: string
+          p_end_open: boolean
+          p_from: string
+          p_to: string
+          p_work_order: string
+        }
+        Returns: string
       }
       rsv_assert_may: {
         Args: { p_org: string; p_uid: string; p_warehouse: string }

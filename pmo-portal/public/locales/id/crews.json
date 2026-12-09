@@ -452,5 +452,8 @@
   "week": "Minggu",
   "decision": "Keputusan",
   "presentOf": "{{present}} dari {{total}} hadir",
-  "headcountInvalid": "Masukkan jumlah orang berupa bilangan bulat di atas nol."
+  "headcountInvalid": "Masukkan jumlah orang berupa bilangan bulat di atas nol.",
+  "anotherWorkOrder": "perintah kerja lain",
+  "endOldLabel": "Akhiri penempatan terbuka di {{name}}",
+  "endOldHelp": "Kru ini tidak punya tanggal akhir di {{name}}. Penempatan di sana berhenti sehari sebelum {{date}}."
 }
