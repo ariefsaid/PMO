@@ -1,5 +1,5 @@
 /** Project documents, agent attachments and Microsoft settings/folders contracts. */
-import type { ProjectDocumentRow, ProjectDocumentInput, DocStatus } from '@/src/lib/db/documents';
+import type { ProjectDocumentRow, ProjectDocumentInput, ProjectDocumentPageOptions, DocStatus } from '@/src/lib/db/documents';
 import type { MicrosoftReferenceInput, MicrosoftLibraryDefault } from '@/src/lib/m365/reference';
 import type {
   RecordFolderBackfillPage,
@@ -12,6 +12,7 @@ import type { PreparedAgentAttachmentUpload } from '@/src/lib/db/agentAttachment
 export interface DocumentRepository {
   /** The per-project document register (metadata only; ordered by code). */
   list(projectId: string): Promise<ProjectDocumentRow[]>;
+  listPage(projectId: string, options: ProjectDocumentPageOptions): Promise<{ rows: ProjectDocumentRow[]; total: number }>;
   /** One work order's slice of the register: its own documents plus the named linked ones; same rows the project list holds for them. */
   listForWorkOrder(projectId: string, workOrderId: string, linkedIds: string[]): Promise<ProjectDocumentRow[]>;
   /** A single document by id, or null when not found / not readable. */

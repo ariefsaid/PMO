@@ -86,6 +86,26 @@ export async function listProjectDocuments(projectId: string): Promise<ProjectDo
   });
 }
 
+export interface ProjectDocumentPageOptions {
+  page: number;
+  pageSize: number;
+  sort: { key: 'title' | 'category' | 'status'; dir: 'asc' | 'desc' };
+}
+
+/** Read one stable, server-ordered page and the exact size of the project register. */
+export async function listProjectDocumentPage(projectId: string, options: ProjectDocumentPageOptions): Promise<{ rows: ProjectDocumentRow[]; total: number }> {
+  const from = (options.page - 1) * options.pageSize;
+  const { data, count, error } = await supabase.from('project_documents')
+    .select('*', { count: 'exact' })
+    .eq('project_id', projectId)
+    .order(options.sort.key, { ascending: options.sort.dir === 'asc', nullsFirst: false })
+    .order('id', { ascending: true })
+    .range(from, from + options.pageSize - 1);
+  if (error) throwWrite(error);
+  if (count == null) throw new AppError('Document count unavailable');
+  return { rows: data ?? [], total: count };
+}
+
 /**
  * The slice of a project's document register that one work order's record page shows: the documents filed
  * on the work order itself, plus the named linked documents (acceptance and claim documents, which may carry no
