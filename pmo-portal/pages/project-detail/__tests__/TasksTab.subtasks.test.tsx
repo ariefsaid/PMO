@@ -10,7 +10,7 @@
  *                own group (not vanished), at depth 0 (no indentation — its parent isn't in this slice).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -27,6 +27,7 @@ const { listState, profilesState, mutations, milestoneState } = vi.hoisted(() =>
     create: { mutateAsync: vi.fn(), isPending: false },
     createTree: { mutateAsync: vi.fn(), isPending: false },
     update: { mutateAsync: vi.fn(), isPending: false },
+    moveBranch: { mutateAsync: vi.fn(), isPending: false },
     updateStatus: { mutateAsync: vi.fn(), isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
     addDependency: { mutateAsync: vi.fn(), isPending: false },
@@ -179,7 +180,22 @@ describe('TasksTab — Move offers no parent that would make a cycle (AC-SUB-UI-
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByText('Order task')).toBeInTheDocument();
   });
-  it('reports a partially moved branch and retries only its failed children', async () => {
+  it('#2996: moving a branch is one call that carries the whole patch', async () => {
+    listState.data = [t('p', 'Parent task'), t('c', 'Child task', 'p')];
+    milestoneState.data = [{ id: 'm', name: 'New phase', task_count: 0, calculated_pct: 0, effective_pct: 0 }];
+    mutations.update.mutateAsync.mockClear();
+    mutations.moveBranch.mutateAsync.mockReset().mockResolvedValue(undefined);
+    renderTab();
+    const dialog = await openEditFor('Parent task');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Group'), 'm:m');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Move$/ }));
+    await waitFor(() => expect(mutations.moveBranch.mutateAsync).toHaveBeenCalledTimes(1));
+    expect(mutations.moveBranch.mutateAsync.mock.calls[0][0]).toMatchObject({ id: 'p', patch: { milestone_id: 'm' } });
+    expect(mutations.update.mutateAsync).not.toHaveBeenCalled();
+  });
+  it('reports a partially moved branch and retries only its failed children (externally owned project)', async () => {
+    setTaskOwnership([{ domain: 'tasks', externalTier: 'external' }] as never);
+    setProjectBindings([{ projectId: 'p1' }] as never);
     listState.data = [t('p', 'Parent task'), t('c', 'Child task', 'p'), t('d', 'Other child', 'p')];
     milestoneState.data = [{ id: 'm', name: 'New phase', task_count: 0, calculated_pct: 0, effective_pct: 0 }];
     mutations.update.mutateAsync.mockImplementation(async ({ id }) => { if (id === 'c') throw new Error('Connection lost'); });

@@ -369,7 +369,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // 'sourceIssues' added deliberately with JOB-F17 (a task made from an issue links back to it:
       // one batched read of the incident_tasks join gives a page its source-issue links). This list is an exhaustive API-seam contract (ADR-0017) — extending
       // the repository surface must be an explicit change here, never an accident.
-      ['addDependency', 'archive', 'create', 'createTree', 'delete', 'findOpenForRecord', 'get', 'linkedRecords', 'list', 'listByIds', 'listByAssignee', 'listByMeeting', 'listCalendar', 'countByWorkOrder', 'listDueRows', 'listOpenByWorkOrder', 'listTab', 'removeDependency', 'sourceIssues', 'unarchive', 'update', 'updateStatus'].sort(),
+      ['addDependency', 'archive', 'create', 'createTree', 'delete', 'findOpenForRecord', 'get', 'linkedRecords', 'list', 'listByIds', 'listByAssignee', 'listByMeeting', 'listCalendar', 'countByWorkOrder', 'listDueRows', 'listOpenByWorkOrder', 'listTab', 'removeDependency', 'sourceIssues', 'unarchive', 'update', 'moveBranch', 'updateStatus'].sort(),
     );
     expect(Object.keys(repositories.meeting).sort()).toEqual(
       // #526 (OD-MTG-1/2): grants are add/revoke ONLY — no update method on purpose (a grant is

@@ -109,7 +109,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
   }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles } = useAssignableProfiles();
-  const { create, createTree, update, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
+  const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
   // callbacks below depend on the function and keep their identity.
@@ -549,6 +549,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     if (recovery && (recovery.taskId !== task.id || recovery.parent !== parentTaskId || recovery.place !== place)) {
       throw new Error(t('projectDetail.tasks.move.finishRetry', 'Retry the unfinished move with its original destination first.'));
     }
+    if (!recovery && !externallyOwned) {
+      // #2996: one all-or-nothing write. The partial-result path below stays for externally owned projects.
+      await moveBranch.mutateAsync({ id: task.id, patch: { ...(parentTaskId !== (task.parent_task_id ?? null) ? { parent_task_id: parentTaskId } : {}), ...(placed ?? {}) } });
+      toast(t('projectDetail.tasks.toast.moved', 'Task moved'), task.name, 'success');
+      setMoveTarget(null);
+      return;
+    }
     if (!recovery) {
       await update.mutateAsync({ id: task.id, patch: { ...(parentTaskId !== (task.parent_task_id ?? null) ? { parent_task_id: parentTaskId } : {}), ...(placed ?? {}) } });
       recovery = { taskId: task.id, parent: parentTaskId, place, patch: placed ?? {}, failed: placed ? [...collectDescendants(task.id, all)] : [], moved: 1 };
@@ -567,7 +574,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setMoveRecovery(null);
     toast(t('projectDetail.tasks.toast.moved', 'Task moved'), task.name, 'success');
     setMoveTarget(null);
-  }, [all, canStructure, moveRecovery, t, toast, update]);
+  }, [all, canStructure, externallyOwned, moveBranch, moveRecovery, t, toast, update]);
 
   // #3278: the list block's configuration. Everything below is data the block renders; the page
   // keeps its reads, its permissions and its dialogs.

@@ -36375,6 +36375,10 @@ export type Database = {
         Args: { p_item: string; p_stock_item: string }
         Returns: undefined
       }
+      move_task_branch: {
+        Args: { p_patch: Json; p_task: string }
+        Returns: number
+      }
       mark_erp_full_sweep_done: {
         Args: { p_holder: string; p_org_id: string }
         Returns: boolean
