@@ -46,6 +46,8 @@ describe('WorkOrderMaterialCompletion reads (#3344)', () => {
     );
     // The banner rendered from the completion payload proves the same read reached the screen.
     expect(await screen.findByText('Items issued ahead of progress: 1')).toBeInTheDocument();
+    // Let any late read start before counting, so a second request cannot hide behind the first paint.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(h.rpc.mock.calls.map((call) => call[0])).toEqual(['get_work_order_material_completion']);
   });
 });
