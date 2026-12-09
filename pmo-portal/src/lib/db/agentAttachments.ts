@@ -6,7 +6,7 @@ import {
   ALLOWED_AGENT_ATTACHMENT_MIME,
   getAgentAttachmentContentType,
 } from '@/src/lib/agent/attachmentMime';
-import type { Tables } from '@/src/lib/supabase/database.types';
+import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 
 const BUCKET = 'agent-attachments';
 
@@ -35,7 +35,7 @@ function throwWrite(error: PostgrestErrorLike): never {
 }
 
 function validateAttachmentUpload(input: PrepareAgentAttachmentUploadInput): void {
-  if (!ALLOWED_AGENT_ATTACHMENT_MIME.includes(input.mimeType as never)) {
+  if (!(ALLOWED_AGENT_ATTACHMENT_MIME as readonly string[]).includes(input.mimeType)) {
     throw new AppError('File type not allowed', 'P0001');
   }
   if (input.sizeBytes <= 0 || input.sizeBytes > AGENT_ATTACHMENT_MAX_BYTES) {
@@ -68,7 +68,7 @@ async function prepareAgentAttachmentUpload(
       mime_type: input.mimeType,
       size_bytes: input.sizeBytes,
       original_filename: input.fileName,
-    } as never)
+    } as TablesInsert<'agent_attachments'>)
     .select('id, storage_path')
     .single();
   if (insertError) throwWrite(insertError);

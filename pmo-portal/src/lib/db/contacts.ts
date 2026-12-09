@@ -1,7 +1,7 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type ContactRow = Tables<'contacts'>;
@@ -131,7 +131,7 @@ export async function listContacts(params?: {
       query = query.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
     }
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<ContactRow>>;
+    return query;
   });
   return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
@@ -152,7 +152,7 @@ export async function listContactsByCompany(companyId: string): Promise<ContactR
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<ContactRow>>;
+    return query;
   });
   return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
 }

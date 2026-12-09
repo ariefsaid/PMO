@@ -51,6 +51,8 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES_FILE = 'pmo-portal/src/lib/supabase/database.types.ts';
 
 const CASTS = ['as unknown as', 'as never'];
+/** The client itself cast to `any` (#2979): `(supabase as any).rpc(...)` or `supabase.from('t' as any)`. */
+const ANY_CLIENT_CAST = /\bsupabase\s+as\s+any\b|\b(?:from|rpc)\(\s*['"\w]+['"]?\s+as\s+any\b/;
 /** Outside the DAL folder, only a file that imports the Supabase client can hold an untyped client. */
 const SCAN_ROOTS = ['pmo-portal/src/lib/db', 'pmo-portal/src/lib/repositories', 'pmo-portal/src/lib/viewspec', 'pmo-portal/pages'];
 const CLIENT_IMPORT = /from\s+['"][^'"]*supabase\/client(?:\.ts)?['"]/;
@@ -64,26 +66,26 @@ export function inScope(rel, src) {
 
 /** Files that carried a cast before this gate landed. Ordinary debt, one shared reason. */
 const PRE_GATE_DEBT = [
-  'src/lib/db/adminUsers.ts', 'src/lib/db/agentAttachments.ts', 'src/lib/db/approvalRoutes.ts',
-  'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 'src/lib/db/comments.ts',
-  'src/lib/db/companies.ts', 'src/lib/db/companyCollections.ts', 'src/lib/db/contacts.ts',
+  
+  'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 
+  'src/lib/db/companies.ts', 
   'src/lib/db/crews.ts', 'src/lib/db/crmActivities.ts',
-  'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 'src/lib/db/documents.ts',
+  'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 
   'src/lib/db/equipment.ts', 
   'src/lib/db/expenseClaims.ts', 'src/lib/db/imprest.ts',
   'src/lib/db/journals.ts', 'src/lib/db/managementPack.ts', 'src/lib/db/materialRequests.ts',
   'src/lib/db/meetings.ts', 'src/lib/db/opportunity.ts',
-  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts', 'src/lib/db/people.ts',
+  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts',
   'src/lib/db/procurementCrud.ts', 'src/lib/db/procurementFiles.ts', 'src/lib/db/procurementImportSkip.ts',
   'src/lib/db/procurementLedger.ts', 'src/lib/db/procurementLifecycle.ts', 'src/lib/db/procurementPaymentCeiling.ts',
-  'src/lib/db/procurementRecords.ts', 'src/lib/db/procurements.ts', 'src/lib/db/projectStageEntries.ts',
+  'src/lib/db/procurementRecords.ts', 'src/lib/db/procurements.ts', 
   'src/lib/db/projects.ts',
-  'src/lib/db/revenue.ts', 'src/lib/db/spendApprovers.ts', 'src/lib/db/stockAllowances.ts',
+  'src/lib/db/revenue.ts', 'src/lib/db/stockAllowances.ts',
   'src/lib/db/stockDocuments.ts', 'src/lib/db/stockMaster.ts', 'src/lib/db/stockReorder.ts',
-  'src/lib/db/subcontracts.ts',
+  
   'src/lib/db/tasks.ts', 'src/lib/db/threeWayMatch.ts', 'src/lib/db/timeAndMaterials.ts',
-  'src/lib/db/timesheetPush.ts', 'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
-  'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCostMoney.ts', 'src/lib/db/workOrderCosts.ts',
+  'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
+  'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCosts.ts',
   'src/lib/db/workOrderFinance.ts', 'src/lib/db/workOrders.ts',
   // The repositories folder joined the gate later. These files cast a result shape or a `Json` argument (never the client).
   'src/lib/repositories/budgetOccupant.ts', 'src/lib/repositories/budgetProjection.ts', 'src/lib/repositories/costAttribution.ts',
@@ -140,7 +142,7 @@ export function stripComments(src) {
 export function findCasts(src) {
   const out = [];
   stripComments(src).split('\n').forEach((line, i) => {
-    for (const c of CASTS) if (line.includes(c)) { out.push({ line: i + 1, snippet: line.trim() }); break; }
+    if (CASTS.some((c) => line.includes(c)) || ANY_CLIENT_CAST.test(line)) out.push({ line: i + 1, snippet: line.trim() });
   });
   return out;
 }
@@ -230,6 +232,8 @@ if (isRunAsMain && process.argv.includes('--self-test')) {
   t('catches a Loose client cast', casts.length === 2);
   t('ignores a cast in a line comment', !casts.some((c) => c.line === 3));
   t('ignores a cast in a block comment', !casts.some((c) => c.line === 4));
+  t('catches the client cast to any', findCasts('const { error } = await (supabase as any).rpc("x", {});').length === 1);
+  t('catches a table name cast to any', findCasts("supabase.from('t' as any)").length === 1);
   t('ignores a typed call', !casts.some((c) => c.line === 5));
 
   const client = "import { supabase } from '@/src/lib/supabase/client';";
