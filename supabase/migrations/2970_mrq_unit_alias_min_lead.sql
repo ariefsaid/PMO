@@ -1,6 +1,8 @@
 -- #3098: units match case- and alias-insensitively ("m" = "Meter"), and the earliest request day is a setting.
 -- norm_unit folds a unit to one spelling. Matching in cus_plan_matches and cus_standard_match_counts uses it.
 -- material_request_settings.min_lead_days: 0 (default) allows a request for today; mrq_submit refuses an earlier day.
+-- drops: cus_plan_matches(uuid) | "and lower(btrim(s.work_unit)) = lower(btrim(b.unit))" | the unit match goes through norm_unit, so "m" matches "Meter"
+-- drops: cus_standard_match_counts() | "on lower(btrim(m.unit)) = lower(btrim(s.work_unit))" | the unit match goes through norm_unit, so "m" matches "Meter"
 -- mut:min_lead
 create or replace function public.norm_unit(p_unit text) returns text
   language sql immutable set search_path = pg_catalog, pg_temp as $$
