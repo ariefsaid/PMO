@@ -164,6 +164,7 @@
   "MRQ_ADMIN_ONLY": "Hanya Admin yang dapat mengubah pengaturan surat jalan.",
   "MRQ_CUTOFF": "Permintaan untuk besok ditutup pukul {{time}}. Tanggal paling awal yang bisa diminta adalah {{date}}.",
   "MRQ_DESTINATION": "Pilih lokasi lapangan, yard, atau staging milik proyek $t(common:terms.clientWorkOrder) ini.",
+  "MRQ_NEEDED_BY": "Pilih tanggal dibutuhkan yang tidak lebih awal dari hari paling awal yang diizinkan organisasi Anda.",
   "MRQ_IMMUTABLE": "Riwayat permintaan tidak bisa diubah.",
   "MRQ_INVALID": "Pilih aktif atau nonaktif.",
   "MRQ_JOB_ROLE_OFF": "Langkah dapat memakai peran bawaan hanya setelah peran bawaan aktif. Aktifkan di Administrasi > Orang > Peran bawaan, atau pilih tingkat akses untuk langkah ini.",
