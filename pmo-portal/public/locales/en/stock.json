@@ -755,7 +755,16 @@
       "value": "Value",
       "unassigned": "Not assigned to a work order",
       "noValue": "—",
-      "zeroCost": "Client-supplied, no cost"
+      "zeroCost": "Client-supplied, no cost",
+      "returnAction": "Return leftover material",
+      "returnTitle": "Return leftover material",
+      "returnQty": "Quantity to return",
+      "returnAvailable": "Up to {{qty}} {{unit}}",
+      "returnSubmit": "Return material",
+      "returnPosted": "Leftover material returned",
+      "returnNothing": "Nothing issued to this work order can still be returned.",
+      "returnErrQuantity": "Enter a quantity above zero.",
+      "returnErrExceeds": "Enter no more than {{qty}}."
     }
   },
   "atRisk": {
