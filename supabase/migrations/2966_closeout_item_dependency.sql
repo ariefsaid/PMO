@@ -149,9 +149,9 @@ begin
     raise exception 'an item cannot be done before it started' using errcode = '22023', detail = 'item-date-invalid';
   end if;
   update public.work_order_closeout_items i
-     set done_on = p_done_on, done_by = auth.uid(), done_at = now(),
+     set done_on = p_done_on, done_by = auth.uid(), done_at = now()
          -- an item with no start day takes the checklist's issue day (its earliest start), never after the done day
-         started_on = coalesce(i.started_on, least(p_done_on,
+       , started_on = coalesce(i.started_on, least(p_done_on,
            coalesce((select min(o.started_on) from public.work_order_closeout_items o where o.work_order_id = v_i.work_order_id), p_done_on)))
    where i.id = v_i.id;
   perform public.log_audit('closeout_item.complete', v_i.org_id, auth.uid(), v_i.work_order_id,
