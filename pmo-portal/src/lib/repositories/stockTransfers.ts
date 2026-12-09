@@ -4,7 +4,7 @@ import { wrap } from './repositoryErrors';
 
 export type {
   TransferSettings, TransferMode, ProofTiming, HandoverScope, ProofRule, StockTransfer, StockTransferLine, HandoverConfirmation, SendTransferInput, ReceiveLineInput,
-  ConfirmationPayload, ProofStatusRow, TransferStatus, ShortResolution, QualityResult, SignerKind, HandoverProofType, HandoverStage,
+  ConfirmationPayload, ShortReasonCode, ProofStatusRow, TransferStatus, ShortResolution, QualityResult, SignerKind, HandoverProofType, HandoverStage,
 } from '@/src/lib/db/stockTransfers';
 
 export const stockTransfersRepository = {
@@ -12,6 +12,7 @@ export const stockTransfersRepository = {
     get: () => wrap(() => db.getTransferSettings()),
     setMode: (m: db.TransferMode) => wrap(() => db.setTransferMode(m)),
     setTiming: (t: db.ProofTiming) => wrap(() => db.setProofTiming(t)),
+    setReceiptPhotos: (required: boolean) => wrap(() => db.setReceiptPhotosRequired(required)),
     setScope: (s: db.HandoverScope) => wrap(() => db.setHandoverScope(s)),
     setTagProof: (tagId: string, rule: db.ProofRule) => wrap(() => db.setTagProofRule(tagId, rule)),
     setItemQuality: (itemId: string, needs: boolean) => wrap(() => db.setItemQualityCheck(itemId, needs)),
@@ -22,7 +23,7 @@ export const stockTransfersRepository = {
   send: (i: db.SendTransferInput, requestId: string) => wrap(() => db.sendStockTransfer(i, requestId)),
   receive: (id: string, lines: db.ReceiveLineInput[], confirmation: db.ConfirmationPayload | null) => wrap(() => db.receiveStockTransfer(id, lines, confirmation)),
   recall: (id: string, reason: string) => wrap(() => db.recallStockTransfer(id, reason)),
-  resolveShortfall: (lineId: string, resolution: db.ShortResolution, reason: string) => wrap(() => db.resolveStockShortfall(lineId, resolution, reason)),
+  resolveShortfall: (lineId: string, resolution: db.ShortResolution, reason: string, reasonCode?: db.ShortReasonCode) => wrap(() => db.resolveStockShortfall(lineId, resolution, reason, reasonCode)),
   recordHandover: (id: string, c: db.ConfirmationPayload & { stage: db.HandoverStage }) => wrap(() => db.recordStockHandover(id, c)),
   proofStatus: (f?: { status?: 'outstanding' | 'complete'; from?: string; to?: string }) => wrap(() => db.getMovementProofStatus(f)),
   photos: {

@@ -142,8 +142,11 @@ describe('StockTransferDetail receive (AC-TST-024)', () => {
     expect(await screen.findByRole('button', { name: 'It arrived' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send back' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Write off' })).not.toBeInTheDocument();
+    // 3103: a shortfall takes a reason from the list before any outcome can be chosen.
+    expect(screen.getByRole('button', { name: 'Send back' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Why is it short/ }), 'Damaged');
     await userEvent.click(screen.getByRole('button', { name: 'Send back' }));
-    await waitFor(() => expect(h.resolve).toHaveBeenCalledWith('l1', 'returned', ''));
+    await waitFor(() => expect(h.resolve).toHaveBeenCalledWith('l1', 'returned', '', 'damaged'));
   });
 
   it('AC-TST-024 quantities that arrive as JSON numbers (PostgREST numeric) render and submit as decimal strings', async () => {

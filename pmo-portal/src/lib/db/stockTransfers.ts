@@ -20,11 +20,13 @@ export type HandoverProofType = 'in_app' | 'paper';
 export type SignerKind = 'account' | 'guest';
 
 export type HandoverScope = 'transfers' | 'transfers_and_issues';
-export interface TransferSettings { mode: TransferMode; proofTiming: ProofTiming; handoverScope: HandoverScope }
+export interface TransferSettings { mode: TransferMode; proofTiming: ProofTiming; handoverScope: HandoverScope; receiptPhotosRequired: boolean }
+import type { ShortReasonCode } from '@/src/lib/stockShortReasons';
+export type { ShortReasonCode };
 export interface StockTransferLine {
   itemName?: string; needsQualityCheck?: boolean; proofRule?: ProofRule;
   id: string; lineNo: number; itemId: string; qtySent: string; qtyCounted: string | null; qtyAccepted: string | null; qtyRejected: string | null;
-  rejectReason: string | null; qualityResult: QualityResult | null; shortResolution: ShortResolution | null; shortReason: string | null;
+  rejectReason: string | null; qualityResult: QualityResult | null; shortResolution: ShortResolution | null; shortReason: string | null; shortReasonCode?: ShortReasonCode | null;
 }
 export interface StockTransfer {
   fromWarehouseName?: string; toWarehouseName?: string;
@@ -57,10 +59,11 @@ export interface ProofStatusRow {
 }
 
 export async function getTransferSettings(): Promise<TransferSettings> {
-  const { data, error } = await readOrgColumnsStrict(['stock_transfer_mode', 'stock_proof_timing', 'stock_handover_scope'], { limit: true });
+  const { data, error } = await readOrgColumnsStrict(['stock_transfer_mode', 'stock_proof_timing', 'stock_handover_scope', 'stock_receipt_photos_required'], { limit: true });
   if (error) throw toAppError(error);
   return { mode: data?.stock_transfer_mode === 'two_step' ? 'two_step' : 'one_step', proofTiming: data?.stock_proof_timing === 'may_follow' ? 'may_follow' : 'before_posting',
-    handoverScope: data?.stock_handover_scope === 'transfers_and_issues' ? 'transfers_and_issues' : 'transfers' };
+    handoverScope: data?.stock_handover_scope === 'transfers_and_issues' ? 'transfers_and_issues' : 'transfers',
+    receiptPhotosRequired: data?.stock_receipt_photos_required !== false };
 }
 export async function setTransferMode(mode: TransferMode): Promise<void> {
   const { error } = await supabase.rpc('set_stock_transfer_mode', { p_mode: mode });
@@ -68,6 +71,11 @@ export async function setTransferMode(mode: TransferMode): Promise<void> {
 }
 export async function setProofTiming(timing: ProofTiming): Promise<void> {
   const { error } = await supabase.rpc('set_stock_proof_timing', { p_timing: timing });
+  if (error) throw toAppError(error);
+}
+
+export async function setReceiptPhotosRequired(required: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_stock_receipt_photos_required', { p_required: required });
   if (error) throw toAppError(error);
 }
 
@@ -86,13 +94,13 @@ type TransferRow = {
 };
 type LineRow = {
   id: string; line_no: number; item_id: string; qty_sent: number; qty_counted: number | null; qty_accepted: number | null; qty_rejected: number | null;
-  reject_reason: string | null; quality_result: string | null; short_resolution: string | null; short_reason: string | null;
+  reject_reason: string | null; quality_result: string | null; short_resolution: string | null; short_reason: string | null; short_reason_code?: string | null;
 };
 /** Every enum-ish column here is `text` with a CHECK, which the generated row states as `string`. */
 const mapLine = (l: LineRow): StockTransferLine => ({
   id: l.id, lineNo: l.line_no, itemId: l.item_id, qtySent: String(l.qty_sent), qtyCounted: qty(l.qty_counted), qtyAccepted: qty(l.qty_accepted),
   qtyRejected: qty(l.qty_rejected), rejectReason: l.reject_reason ?? null, qualityResult: (l.quality_result ?? null) as QualityResult | null,
-  shortResolution: (l.short_resolution ?? null) as ShortResolution | null, shortReason: l.short_reason ?? null,
+  shortResolution: (l.short_resolution ?? null) as ShortResolution | null, shortReason: l.short_reason ?? null, shortReasonCode: (l.short_reason_code ?? null) as ShortReasonCode | null,
 });
 const mapTransfer = (t: TransferRow): StockTransfer => ({
   id: t.id, number: t.number, fromWarehouseId: t.from_warehouse_id, toWarehouseId: t.to_warehouse_id, transitWarehouseId: t.transit_warehouse_id,
@@ -158,8 +166,8 @@ export async function recallStockTransfer(transferId: string, reason: string): P
   const { error } = await supabase.rpc('recall_stock_transfer', { p_transfer: transferId, p_reason: reason });
   if (error) throw toAppError(error);
 }
-export async function resolveStockShortfall(lineId: string, resolution: ShortResolution, reason: string): Promise<void> {
-  const { error } = await supabase.rpc('resolve_stock_transfer_shortfall', { p_line: lineId, p_resolution: resolution, p_reason: nullableArg(reason.trim() || null) });
+export async function resolveStockShortfall(lineId: string, resolution: ShortResolution, reason: string, reasonCode?: ShortReasonCode): Promise<void> {
+  const { error } = await supabase.rpc('resolve_stock_transfer_shortfall', { p_line: lineId, p_resolution: resolution, p_reason: nullableArg(reason.trim() || null), ...(reasonCode ? { p_reason_code: reasonCode } : {}) });
   if (error) throw toAppError(error);
 }
 export async function recordStockHandover(transferId: string, confirmation: ConfirmationPayload & { stage: HandoverStage }): Promise<string> {
