@@ -63,14 +63,16 @@ test('networkSummary caps the list at twenty requests', () => {
   assert.equal(networkSummary(samples).requests, 25);
 });
 
-test('stepSummary keeps each route with its time and drops the query string', () => {
+test('stepSummary keeps each route with its time, gap and no query string', () => {
   const steps = stepSummary([
     { url: 'http://localhost:3000/login', atMs: 12.4 },
     { url: 'http://localhost:3000/terms?from=footer', atMs: 1234.6 },
+    { url: 'http://localhost:3000/privacy', atMs: 1300 },
   ]);
   assert.deepEqual(steps, [
-    { atMs: 12, path: '/login' },
-    { atMs: 1235, path: '/terms' },
+    { atMs: 12, sinceMs: 12, path: '/login' },
+    { atMs: 1235, sinceMs: 1223, path: '/terms' },
+    { atMs: 1300, sinceMs: 65, path: '/privacy' },
   ]);
   assert.equal(stepSummary(Array.from({ length: 250 }, () => ({ url: 'http://h/x', atMs: 1 }))).length, 200);
   assert.deepEqual(stepSummary([]), []);

@@ -1,7 +1,7 @@
 // Slow-journey evidence (#2958). A passing journey that uses at least SLOW_JOURNEY_SHARE of its
-// time limit keeps a small JSON summary: the route steps with their times, request timings and page
-// navigation timings. A full trace for every pass would cost too much storage, so only the slow
-// passes keep anything.
+// time limit keeps a small JSON summary: the route steps with their times and gaps, request timings
+// and page navigation timings. A full trace for every pass would cost too much storage, so only the
+// slow passes keep anything.
 // The timing audit (scripts/check-e2e-time-budget.mjs) reads SLOW_JOURNEY_FILE from the report and
 // names it in its output. Keep DEFAULT_SLOW_JOURNEY_SHARE equal to the audit's SLOW_SHARE.
 // E2E_SLOW_JOURNEY_SHARE overrides the share so a local run can keep a summary for a fast journey
@@ -45,9 +45,15 @@ export function requestPath(url) {
   }
 }
 
-/** steps: [{ url, atMs }] → the route steps with their time, capped; the query string is dropped. */
+/** steps: [{ url, atMs }] → each route with its time and its gap from the previous step, capped. */
 export function stepSummary(steps) {
-  return steps.slice(0, MAX_STEPS).map((step) => ({ atMs: Math.round(step.atMs), path: requestPath(step.url) }));
+  let previous = 0;
+  return steps.slice(0, MAX_STEPS).map((step) => {
+    const atMs = Math.round(step.atMs);
+    const sinceMs = atMs - previous;
+    previous = atMs;
+    return { atMs, sinceMs, path: requestPath(step.url) };
+  });
 }
 
 /** samples: [{ url, method, resourceType, startMs, durationMs, failed }] */
