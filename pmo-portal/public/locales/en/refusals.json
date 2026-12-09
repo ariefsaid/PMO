@@ -310,6 +310,7 @@
   "STK_PROJECT_NOT_ACTIVE": "The project is not active, so stock cannot be issued to it.",
   "STK_PROOF_MODE": "A handover confirmation can only be required when transfers are two-step.",
   "STK_PROOF_REQUIRED": "This transfer needs its proof before it can be received.",
+  "STK_PHOTOS_REQUIRED": "Attach both photos to confirm this handover.",
   "STK_QUALITY": "This item needs a quality check: record pass or fail.",
   "STK_RANK": "Your role is not allowed to do this.",
   "STK_RETURN_EXCEEDS": "You cannot return more than was issued.",

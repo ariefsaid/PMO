@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, TextField } from '@/src/components/ui';
+import { Button } from '@/src/components/shadcn/button';
+import { Input } from '@/src/components/shadcn/input';
 import { useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
 import { useRefusalText } from './useMaterialRequestText';
 
@@ -22,7 +23,10 @@ export const ManifestNumber: React.FC<{ request: { id: string; manifestNumber: s
   };
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3">
-      <TextField id="manifest-number" label={t('detail.manifestNumber', 'Manifest number')} value={value} onChange={setDraft} maxLength={60} wrapperClassName="min-w-56" />
+      <div className="min-w-56 space-y-1">
+        <label htmlFor="manifest-number" className="block text-sm font-medium">{t('detail.manifestNumber', 'Manifest number')}</label>
+        <Input id="manifest-number" value={value} onChange={(e) => setDraft(e.currentTarget.value)} maxLength={60} autoComplete="off" />
+      </div>
       <Button variant="outline" disabled={m.setManifestNumber.isPending || draft === null || value === (request.manifestNumber ?? '')} onClick={() => void save()}>{t('detail.manifestSave', 'Save manifest number')}</Button>
       {error && <p role="alert">{error}</p>}
     </div>
