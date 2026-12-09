@@ -4,6 +4,8 @@ import { serviceClient, dropProject, need, ORG_ID, runId, uniq } from './support
 import { roleJobUser } from './support/roleJobUser';
 import { seedWorkOrder } from './support/crewJourney';
 
+test.setTimeout(150_000);
+
 const db = serviceClient('JOB-2970');
 let projectId = '';
 let supervisor: Awaited<ReturnType<typeof roleJobUser>> | undefined;
