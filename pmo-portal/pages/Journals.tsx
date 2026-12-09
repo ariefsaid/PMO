@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge, Button, DataTable, GateNotice, Icon, ListPage, ListState, StatusPill,
@@ -46,13 +46,14 @@ const JournalsPage: React.FC = () => {
   const [ledgerRow, setLedgerRow] = useState<JournalListRow | null>(null);
   const [form, setForm] = useState<{ draft?: JournalDetail } | null>(null);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [chipFilters, setChipFilters] = useState<Record<string, string>>({});
   const all = useMemo(() => data ?? [], [data]);
   const kindFilter = chipFilters.kind ?? '';
   const statusFilter = chipFilters.status ?? '';
   const originFilter = chipFilters.origin ?? '';
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return all.filter((r) => {
       if (kindFilter && (r.kind ?? '') !== kindFilter) return false;
       if (statusFilter && r.status !== statusFilter) return false;
@@ -60,7 +61,7 @@ const JournalsPage: React.FC = () => {
       if (!q) return true;
       return [r.memo, r.ledger_name, r.kind ? journalKindLabel(t, r.kind) : null].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [all, kindFilter, originFilter, search, statusFilter, t]);
+  }, [all, kindFilter, originFilter, deferredSearch, statusFilter, t]);
   const filterDefs = useMemo<ListFilterDef[]>(() => {
     const kinds = new Set<string>();
     const statuses = new Set<string>();
