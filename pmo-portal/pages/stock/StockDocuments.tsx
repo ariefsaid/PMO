@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -54,6 +54,7 @@ const StockDocuments: React.FC = () => {
   const status = values.status;
   const setStatus = (value: string) => setFilters({ status: value });
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'status'>('none');
   const warehouses = useStockWarehouses(false);
   const q = useStockDocuments({
@@ -63,11 +64,11 @@ const StockDocuments: React.FC = () => {
   });
   const loaded = useMemo(() => [...(q.data?.pages ?? []).flat()].sort(compareDocuments), [q.data]);
   const rows = useMemo(() => {
-    const text = search.trim().toLowerCase();
+    const text = deferredSearch.trim().toLowerCase();
     return loaded
       .filter((r) => !values.project || (r.project?.name ?? '') === values.project)
       .filter((r) => !text || `${r.number} ${t(`kinds.${r.kind}`)} ${r.warehouse?.name ?? ''} ${r.to_warehouse?.name ?? ''} ${r.project?.name ?? ''}`.toLowerCase().includes(text));
-  }, [loaded, values.project, search, t]);
+  }, [loaded, values.project, deferredSearch, t]);
   const total = q.total;
 
   const columns: Column<StockDocumentListRow>[] = useMemo(() => [
