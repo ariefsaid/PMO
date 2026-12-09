@@ -262,6 +262,23 @@
     "hint": "Your organisation’s own list. Work orders can name one; the work-order list can be grouped by it.",
     "description": "Description (optional)"
   },
+  "equipment": {
+    "title": "Equipment on this work order",
+    "machine": "Machine",
+    "clientRef": "Client reference",
+    "clientPass": "Client pass",
+    "pick": "Machine to put on this work order",
+    "choose": "Choose a machine",
+    "putOn": "Put on order",
+    "takeOff": "Take off",
+    "takeOffLabel": "Take {{code}} off this work order",
+    "assigned": "Machine put on the work order",
+    "removed": "Machine taken off the work order",
+    "empty": "No machine is on this work order yet.",
+    "truncated": "Showing the first machines only.",
+    "error": "Couldn't load the equipment on this work order",
+    "action": "Action"
+  },
   "clientMaterial": {
     "title": "Client material",
     "status": {
