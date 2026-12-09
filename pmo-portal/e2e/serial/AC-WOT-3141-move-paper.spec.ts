@@ -93,7 +93,10 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
         ? await service.from('stock_document_files').select('file_path').in('document_id', documentIds)
         : { data: [], error: null };
       if (files.error) throw files.error;
-      sqlAsOwner(`delete from stock_document_files where document_id in (select id from stock_documents where warehouse_id = '${siteId}');
+      // A posted document's paper cannot be removed through the storage API, so the object row goes with the owner's triggers off.
+      const paths = files.data.map((file) => `'${file.file_path.replace(/'/g, "''")}'`).join(',');
+      sqlAsOwner(`${paths ? `delete from storage.objects where bucket_id = 'stock-documents' and name in (${paths});` : ''}
+        delete from stock_document_files where document_id in (select id from stock_documents where warehouse_id = '${siteId}');
         delete from stock_ledger where item_id = '${itemId || '00000000-0000-0000-0000-000000000000'}';
         delete from stock_balances where item_id = '${itemId || '00000000-0000-0000-0000-000000000000'}';
         delete from stock_document_lines where document_id in (select id from stock_documents where warehouse_id = '${siteId}');
@@ -101,10 +104,6 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
         delete from stock_wo_transfers where warehouse_id = '${siteId}';
         delete from stock_warehouse_keepers where warehouse_id = '${siteId}';
         delete from stock_warehouses where id = '${siteId}';`);
-      if (files.data.length) {
-        const removed = await service.storage.from('stock-documents').remove(files.data.map((file) => file.file_path));
-        if (removed.error) throw removed.error;
-      }
     }
     if (woIds.length) sqlAsOwner(`delete from work_orders where id in (${woIds.map((id) => `'${id}'`).join(',')});`);
     if (workItemId) sqlAsOwner(`delete from boq_items where id = '${workItemId}';`);
