@@ -123,6 +123,7 @@ declare
   v_i    public.work_order_closeout_items;
   v_dep  public.work_order_closeout_items;
 begin
+  perform public.assert_not_light();  -- 1480 added this line at run time to the earlier body; the rewrite keeps it
   perform public.assert_is_active_member();
   if p_item is null then raise exception 'close-out item not found' using errcode = 'P0002'; end if;
   v_i := public.lock_closeout_item(p_item);

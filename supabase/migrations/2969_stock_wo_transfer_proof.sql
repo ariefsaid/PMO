@@ -69,7 +69,10 @@ end $$;
 revoke all on function public.trg_stock_document_wo_transfer_post() from public, anon, authenticated;
 create constraint trigger stock_document_wo_transfer_post_check
   after update of status on public.stock_documents
-  deferrable initially deferred for each row execute function public.trg_stock_document_wo_transfer_post();
+  deferrable initially deferred for each row
+  -- Only a work-order move that posts queues a commit-time check; every other stock document queues nothing.
+  when (new.wo_transfer_id is not null and new.status = 'Posted')
+  execute function public.trg_stock_document_wo_transfer_post();
 
 -- §3 -----------------------------------------------------------------------------------------------------
 create or replace function public.create_stock_wo_transfer_draft(p_header jsonb, p_lines jsonb, p_client_request_id uuid default null)
