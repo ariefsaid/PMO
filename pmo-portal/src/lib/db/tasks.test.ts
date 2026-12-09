@@ -44,7 +44,7 @@ const h = vi.hoisted(() => {
     calls.from.push(table);
     return builder;
   });
-  return { from, calls, result };
+  return { from, calls, result, builder };
 });
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
@@ -128,6 +128,29 @@ describe('task archive writes', () => {
 });
 
 describe('AC-TASK-001 listTasks (per-project, with assignee + deps)', () => {
+  it('returns all 1,000 project tasks without an empty follow-up read', async () => {
+    const rows = Array.from({ length: 1000 }, (_, n) => ({ id: `task-${n}`, name: `Task ${n}` }));
+    let reads = 0;
+    let includeCount = false;
+    const q: Record<string, unknown> = {};
+    q.select = (_columns: string, options?: { count?: string }) => { includeCount = options?.count === 'exact'; return q; };
+    for (const method of ['eq', 'is', 'order']) q[method] = () => q;
+    q.range = (from: number) => {
+      reads += 1;
+      q.then = (resolve: (value: unknown) => unknown) => resolve({ data: from === 0 ? rows : [], count: includeCount ? 1000 : null, error: null });
+      return q;
+    };
+    h.from.mockImplementationOnce(() => q).mockImplementationOnce(() => q);
+    try {
+      const result = await listTasks('p1');
+      expect(result).toHaveLength(1000);
+      expect(result[999].name).toBe('Task 999');
+      expect(reads).toBe(1);
+    } finally {
+      h.from.mockReset();
+      h.from.mockImplementation((table: string) => { h.calls.from.push(table); return h.builder; });
+    }
+  });
   it('AC-TASK-001: selects tasks for one project, never sends org_id, ordered by created_at', async () => {
     h.result.value = {
       data: [

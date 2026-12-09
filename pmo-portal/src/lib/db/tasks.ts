@@ -1,5 +1,5 @@
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { fetchAllPages, mapBounded } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllPagesParallel, mapBounded } from '@/src/lib/pagedRead';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
@@ -127,10 +127,11 @@ export async function listTasks(
   projectId: string,
   opts: { workOrderId?: string | 'none' } = {},
 ): Promise<TaskWithRefs[]> {
-  const rows = await fetchAllPages((from, to) => {
+  // An exact count avoids an empty second request when the project has exactly one full page.
+  const rows = await fetchAllPagesParallel((from, to, withCount) => {
     let q = supabase
       .from('tasks')
-      .select(SELECT + ', task_group:task_groups!tasks_task_group_id_fkey(milestone_id, archived_at)')
+      .select(SELECT + ', task_group:task_groups!tasks_task_group_id_fkey(milestone_id, archived_at)', withCount ? { count: 'exact' } : undefined)
       .eq('project_id', projectId)
       .is('tombstoned_at', null);
     // #2531 FR-TWOP-003: filter by work order; 'none' lists the tasks linked to no work order.
