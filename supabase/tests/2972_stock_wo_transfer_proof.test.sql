@@ -74,7 +74,7 @@ select set_stock_proof_timing('before_posting');
 -- ── the draft writes the move and both halves, without a ledger row ────────────────────────────────
 select wotp_as('31410000-0000-0000-0000-0000000000a2');
 create temp table wotp_ledger_before as select wotp_ledger_count() as n;
-create temp table wotp_one as select wotp_draft('31410000-0000-0000-0000-000000002001', '31410000-0000-0000-0000-000000000401', '31410000-0000-0000-0000-000000000402', '31410000-0000-0000-0000-000000001001', 2) as r;
+create temp table wotp_one as select wotp_draft('31410000-0000-0000-0000-000000002001', '31410000-0000-0000-0000-000000000401', '31410000-0000-0000-0000-000000000402', '31410000-0000-0000-0000-000000001001', 2, '31410000-0000-0000-0000-0000000000f2') as r;
 select is((select count(*)::int from stock_wo_transfers), 1, 'the draft move exists');
 select is((select posted_at from stock_wo_transfers), null::timestamptz, 'the draft move has no posted_at');
 select is((select count(*)::int from stock_documents where wo_transfer_id = ((select r->>'transfer_id' from wotp_one))::uuid), 2, 'the draft owns both halves');
@@ -116,6 +116,11 @@ select is(wotp_ledger_item('31410000-0000-0000-0000-000000001001'), 4, 'the post
 select lives_ok(
   format('select post_stock_wo_transfer_draft(%L)', (select (r->>'transfer_id')::uuid from wotp_one)),
   'posting the same move again is a replay, not a second move');
+
+select is((wotp_draft('31410000-0000-0000-0000-000000002001', '31410000-0000-0000-0000-000000000401',
+  '31410000-0000-0000-0000-000000000402', '31410000-0000-0000-0000-000000001001', 2,
+  '31410000-0000-0000-0000-0000000000f2')->>'posted')::boolean, true,
+  'retrying the original request reports that the move was already posted');
 
 -- ── an abandoned draft is discarded whole ────────────────────────────────────────────────────────
 create temp table wotp_two as select wotp_draft('31410000-0000-0000-0000-000000002001', '31410000-0000-0000-0000-000000000401', '31410000-0000-0000-0000-000000000402', '31410000-0000-0000-0000-000000001001', 1) as r;

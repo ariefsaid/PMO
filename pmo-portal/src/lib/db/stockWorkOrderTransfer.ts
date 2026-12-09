@@ -72,7 +72,8 @@ export async function postWorkOrderTransferWithProof(i: WoTransferInput, request
   const lines = i.lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, ...(l.boqItemId ? { boq_item_id: l.boqItemId } : {}) }));
   const drafted = await supabase.rpc('create_stock_wo_transfer_draft', { p_header: header, p_lines: lines, p_client_request_id: requestId });
   if (drafted.error) throw toAppError(drafted.error);
-  const row = drafted.data as unknown as { transfer_id: string; issue_document_id: string };
+  const row = drafted.data as unknown as { transfer_id: string; issue_document_id: string; posted: boolean };
+  if (row.posted) return row.transfer_id;
   const draft: WoTransferDraft = { transferId: row.transfer_id, issueDocumentId: row.issue_document_id };
   const id = crypto.randomUUID();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-160) || 'attachment';

@@ -19,8 +19,7 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
   const admin = await userClient('admin@acme.test');
   const service = serviceClient('#3141');
   const storekeeper = await roleJobUser(service, 'storekeeper', runId('3141-keeper'));
-  let scopeChanged = false;
-  let woTransfersChanged = false;
+  let originalSettings: { stock_handover_scope: string; stock_proof_timing: string; stock_wo_transfers: boolean } | null = null;
   let siteId = '';
   let itemId = '';
   let workItemId = '';
@@ -29,6 +28,8 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
   try {
     const project = await service.from('projects').select('org_id,currency').eq('id', SEED_PROJECT_ID).single();
     if (project.error) throw project.error;
+    originalSettings = need('stock settings', await service.from('organizations').select('stock_handover_scope, stock_proof_timing, stock_wo_transfers').eq('id', project.data.org_id).single());
+    expect((await admin.rpc('set_stock_handover_scope', { p_scope: 'transfers' })).error).toBeNull();
     const mkWo = async (tag: string) => {
       const id = randomUUID();
       const wo = await service.from('work_orders').insert({ id, org_id: project.data.org_id, project_id: SEED_PROJECT_ID, title: `Paper ${tag} ${sfx}`, wo_number: `WO-${tag}${sfx}`,
@@ -57,10 +58,8 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
 
     // After the setup issue: the organisation now needs the signed paper before an issue posts.
     expect((await admin.rpc('set_stock_handover_scope', { p_scope: 'transfers_and_issues' })).error).toBeNull();
-    scopeChanged = true;
     expect((await admin.rpc('set_stock_proof_timing', { p_timing: 'before_posting' })).error).toBeNull();
     expect((await admin.rpc('set_stock_wo_transfers', { p_on: true })).error).toBeNull();
-    woTransfersChanged = true;
     await keeperOf(admin, siteId, storekeeper.id);
 
     await storekeeper.signIn(page);
@@ -87,6 +86,13 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     expect(files.data?.[0]?.file_path).toContain('/signed.jpg');
   } finally {
     if (siteId) {
+      const documents = await service.from('stock_documents').select('id').eq('warehouse_id', siteId);
+      if (documents.error) throw documents.error;
+      const documentIds = documents.data.map((document) => document.id);
+      const files = documentIds.length
+        ? await service.from('stock_document_files').select('file_path').in('document_id', documentIds)
+        : { data: [], error: null };
+      if (files.error) throw files.error;
       sqlAsOwner(`delete from stock_document_files where document_id in (select id from stock_documents where warehouse_id = '${siteId}');
         delete from stock_ledger where item_id = '${itemId || '00000000-0000-0000-0000-000000000000'}';
         delete from stock_balances where item_id = '${itemId || '00000000-0000-0000-0000-000000000000'}';
@@ -95,14 +101,20 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
         delete from stock_wo_transfers where warehouse_id = '${siteId}';
         delete from stock_warehouse_keepers where warehouse_id = '${siteId}';
         delete from stock_warehouses where id = '${siteId}';`);
+      if (files.data.length) {
+        const removed = await service.storage.from('stock-documents').remove(files.data.map((file) => file.file_path));
+        if (removed.error) throw removed.error;
+      }
     }
     if (woIds.length) sqlAsOwner(`delete from work_orders where id in (${woIds.map((id) => `'${id}'`).join(',')});`);
     if (workItemId) sqlAsOwner(`delete from boq_items where id = '${workItemId}';`);
     if (itemId) sqlAsOwner(`delete from stock_items where id = '${itemId}';`);
     if (unitId) sqlAsOwner(`delete from stock_units where id = '${unitId}';`);
-    if (scopeChanged) await admin.rpc('set_stock_handover_scope', { p_scope: 'transfers' });
-    if (woTransfersChanged) await admin.rpc('set_stock_wo_transfers', { p_on: true });
-    await admin.rpc('set_stock_proof_timing', { p_timing: 'before_posting' });
+    if (originalSettings) {
+      expect((await admin.rpc('set_stock_handover_scope', { p_scope: originalSettings.stock_handover_scope })).error).toBeNull();
+      expect((await admin.rpc('set_stock_proof_timing', { p_timing: originalSettings.stock_proof_timing })).error).toBeNull();
+      expect((await admin.rpc('set_stock_wo_transfers', { p_on: originalSettings.stock_wo_transfers })).error).toBeNull();
+    }
     await storekeeper.cleanup();
   }
 });

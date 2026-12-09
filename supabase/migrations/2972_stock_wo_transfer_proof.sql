@@ -91,10 +91,11 @@ begin
   if not public.stock_wo_transfers_on(v_org) then
     raise exception 'STK_WOT_OFF: work-order transfers are not turned on for your organisation' using errcode = 'P0001'; end if;
   if p_client_request_id is not null then                                                               -- replay returns the original
-    select x.id into v_id from public.stock_wo_transfers x where x.org_id = v_org and x.created_by = v_uid and x.client_request_id = p_client_request_id;
+    select x.* into v_wot from public.stock_wo_transfers x where x.org_id = v_org and x.created_by = v_uid and x.client_request_id = p_client_request_id;
+    v_id := v_wot.id;
     if v_id is not null then
       select d.id into v_iss_id from public.stock_documents d where d.wo_transfer_id = v_id and d.kind = 'issue';
-      return jsonb_build_object('transfer_id', v_id, 'issue_document_id', v_iss_id);
+      return jsonb_build_object('transfer_id', v_id, 'issue_document_id', v_iss_id, 'posted', v_wot.posted_at is not null);
     end if;
   end if;
   perform public.stock_assert_standalone(v_org);
@@ -173,7 +174,7 @@ begin
   perform public.stock_insert_lines(v_iss, v_iss_lines);
   perform set_config('pmo.stock_system_write', 'off', true);
 
-  return jsonb_build_object('transfer_id', v_wot.id, 'issue_document_id', v_iss.id);
+  return jsonb_build_object('transfer_id', v_wot.id, 'issue_document_id', v_iss.id, 'posted', false);
 end $$;
 revoke all on function public.create_stock_wo_transfer_draft(jsonb, jsonb, uuid) from public, anon;
 grant execute on function public.create_stock_wo_transfer_draft(jsonb, jsonb, uuid) to authenticated;

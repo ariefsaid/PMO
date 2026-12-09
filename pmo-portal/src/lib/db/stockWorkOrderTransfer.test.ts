@@ -68,6 +68,17 @@ describe('stockWorkOrderTransfer DAL (AC-WOT-016)', () => {
     expect(posted[1].p_file).toEqual({ id: path.split('/')[2], file_path: path, label: null });
   });
 
+  it('#3141 retrying an already posted move returns it without uploading another paper', async () => {
+    h.queue.push({ data: { transfer_id: 't1', issue_document_id: 'd1', posted: true }, error: null });
+    const file = new File(['paper'], 'signed.jpg', { type: 'image/jpeg' });
+    await expect(postWorkOrderTransferWithProof({
+      warehouseId: 'w', fromWorkOrderId: 'a', toWorkOrderId: 'b', note: '', disciplineId: null,
+      lines: [{ itemId: 'i1', quantity: '2', boqItemId: 'e1' }],
+    }, 'req-1', 'org-1', file)).resolves.toBe('t1');
+    expect(h.storageUpload).not.toHaveBeenCalled();
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('#3141 a failed post removes the uploaded paper and discards the draft, then reports the original refusal', async () => {
     h.queue.push({ data: { transfer_id: 't1', issue_document_id: 'd1' }, error: null });
     h.queue.push({ data: null, error: { message: 'STK_PAPER_REQUIRED: attach the signed handover document before posting this issue', code: 'P0001' } });
