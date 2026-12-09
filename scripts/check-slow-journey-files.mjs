@@ -84,17 +84,18 @@ function selfTest() {
 
     ok(check(root, [fixture(700)]).ok, 'a 70% pass with its file passes');
     ok(!check(root, [fixture(700), fixture(800)]).ok, 'two slow passes with one file fail');
-    ok(check(root, [fixture(610)]).ok, 'a pass within the boundary margin may keep no file');
-    ok(check(root, [fixture(500)]).ok, 'a fast pass needs no file');
-    ok(check(root, [fixture(700, 1000, 'expected', 'failed')]).ok, 'a failed attempt needs no summary');
-    ok(check(root, [fixture(0, 1000, 'skipped', 'skipped')]).ok, 'a skipped test needs no summary');
 
     // Playwright stores its own copy as slow-journey-summary-json-<hash>.json in attachments/; the upload
     // glob matches only the exact name, so that copy must not stand in for a missing original.
     writeFileSync(path.join(testDirectory, 'attachments', `${SLOW_JOURNEY_FILE}-json-abc.json`), '{}\n');
     ok(check(root, [fixture(700)]).found === 1, 'the hashed attachment copy is not the upload target');
 
+    // With the only file gone, each case below fails if its rule wrongly demands a summary.
     rmSync(file);
+    ok(check(root, [fixture(610)]).ok, 'a pass within the boundary margin may keep no file');
+    ok(check(root, [fixture(500)]).ok, 'a fast pass needs no file');
+    ok(check(root, [fixture(700, 1000, 'expected', 'failed')]).ok, 'a failed attempt needs no summary');
+    ok(check(root, [fixture(0, 1000, 'skipped', 'skipped')]).ok, 'a skipped test needs no summary');
     ok(!check(root, [fixture(700)]).ok, 'a missing file at the upload path fails');
   } finally {
     rmSync(root, { recursive: true, force: true });
