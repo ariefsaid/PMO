@@ -3223,6 +3223,8 @@ export type Database = {
       }
       client_requisitions: {
         Row: {
+          pickup_on: string | null
+          pickup_task_id: string | null
           cancelled_at: string | null
           cancelled_by: string | null
           client_reference: string | null
@@ -3242,6 +3244,8 @@ export type Database = {
           work_order_id: string
         }
         Insert: {
+          pickup_on?: string | null
+          pickup_task_id?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
           client_reference?: string | null
@@ -3261,6 +3265,8 @@ export type Database = {
           work_order_id: string
         }
         Update: {
+          pickup_on?: string | null
+          pickup_task_id?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
           client_reference?: string | null
@@ -3280,6 +3286,13 @@ export type Database = {
           work_order_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "client_requisitions_pickup_task_id_fkey"
+            columns: ["pickup_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "client_requisitions_created_by_fkey"
             columns: ["created_by"]
@@ -33536,6 +33549,10 @@ export type Database = {
       }
       csr_send: {
         Args: { p_client_request_id?: string; p_requisition_id: string }
+        Returns: undefined
+      }
+      csr_schedule_pickup: {
+        Args: { p_requisition_id: string; p_pickup_on: string; p_task_id: string }
         Returns: undefined
       }
       csr_update_draft: {

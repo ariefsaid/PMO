@@ -1,26 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ImportButton } from '@/src/components/import';
 import { makeClientTakeoffImportDescriptor } from '@/src/lib/import';
 import { Button, ConfirmDialog, ListState, RecordSection, StatusPill, type StatusVariant } from '@/src/components/ui';
 import { useOptionalToast } from '@/src/components/ui/Toast';
 import { useAuth } from '@/src/auth/useAuth';
+import { isLightAccount } from '@/src/auth/lightAccount';
 import { usePermission } from '@/src/auth/usePermission';
 import { getWorkOrderSiteLocation } from '@/src/lib/db/dsrStockIssue';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Action } from '@/src/auth/policy';
 import { useClientRequisitionMutations, useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
+import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { rollupClientRequisitions, rollupEvents, type CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
 import type { ClientRequisitionLineRow, ClientRequisitionRow, ClientRequisitionStatus } from '@/src/lib/repositories/clientRequisitions';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { OwnerMaterialPipeline } from './OwnerMaterialPipeline';
-import { PickupDialog, ReleaseDialog, RequisitionFormDialog, ReservationDialog, type RequisitionDraftLine } from './ClientMaterialDialogs';
+import { PickupDialog, ReleaseDialog, RequisitionFormDialog, ReservationDialog, SchedulePickupDialog, type RequisitionDraftLine } from './ClientMaterialDialogs';
 import { useSubmitError, type Option } from './clientMaterialText';
 
 interface Props {
   workOrderId: string;
+  workOrderNumber: string;
   projectId: string;
   /** The work order's status: a Closed or Cancelled work order takes no new requisition. */
   workOrderStatus: string;
@@ -33,6 +37,7 @@ const STATUS_VARIANT: Record<ClientRequisitionStatus, StatusVariant> = { draft: 
 type Dialog =
   | { kind: 'new' }
   | { kind: 'edit'; requisition: ClientRequisitionRow }
+  | { kind: 'schedule'; requisition: ClientRequisitionRow }
   | { kind: 'reserve' | 'release' | 'pickup'; line: ClientRequisitionLineRow; figures: CsrLineFigures }
   | { kind: 'cancel'; requisition: ClientRequisitionRow };
 
@@ -56,16 +61,19 @@ export const ClientMaterialSection: React.FC<Props> = (props) => (
   </>
 );
 
-const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, workOrderStatus, allocationOptions }) => {
+const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, allocationOptions }) => {
   const { t } = useTranslation('workOrders');
   const { t: tAll } = useTranslation();
   const submitError = useSubmitError();
   const may = usePermission();
-  const userId = useAuth().currentUser?.id;
+  const currentUser = useAuth().currentUser;
+  const userId = currentUser?.id;
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = realRole !== effectiveRole;                  // view-as is view-only (ADR-0016)
   const q = useWorkOrderClientMaterial(workOrderId);
   const m = useClientRequisitionMutations();
+  const maySchedule = !viewOnly && !isLightAccount(currentUser) && may('create', 'task');
+  const people = useAssignableProfiles({ enabled: maySchedule });
   const toast = useOptionalToast();
   const tags = useStockTags();
   const zeroCostTagIds = useMemo(() => (tags.data ?? []).filter((tg) => tg.zero_cost).map((tg) => tg.id), [tags.data]);
@@ -186,11 +194,14 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, wo
                       <span className="font-medium tabular-nums">{r.number}</span>
                       <StatusPill variant={STATUS_VARIANT[r.status]}>{statusLabel(r.status)}</StatusPill>
                       {r.clientReference && <span className="text-control text-muted-foreground">{t('clientMaterial.clientReference', 'Client reference {{ref}}', { ref: r.clientReference })}</span>}
+                      {r.pickupOn && <span className="text-control text-muted-foreground">{t('clientMaterial.schedule.scheduled', 'Pickup scheduled for {{date}}', { date: formatDay(r.pickupOn) })}</span>}
+                      {r.pickupTaskId && <Link className="text-control text-primary-text underline" to={`/tasks/${r.pickupTaskId}`}>{t('clientMaterial.schedule.viewTask', 'View pickup task')}</Link>}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {allow('edit') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'edit', requisition: r })}>{t('clientMaterial.edit', 'Edit')}</Button>}
                       {allow('send') && <Button size="sm" variant="primary" onClick={() => act(() => m.send.mutateAsync({ id: r.id }))}>{t('clientMaterial.send', 'Send to client')}</Button>}
                       {allow('cancel') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'cancel', requisition: r })}>{t('clientMaterial.cancel', 'Cancel')}</Button>}
+                      {woOpen && r.status === 'open' && !r.pickupTaskId && maySchedule && (r.createdBy === userId || realRole === 'Admin') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schedule', requisition: r })}>{t('clientMaterial.schedule.title', 'Schedule pickup')}</Button>}
                     </div>
                   </div>
                   <ul className="mt-2 divide-y divide-border">
@@ -259,6 +270,10 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, wo
       {dialog?.kind === 'reserve' && (
         <ReservationDialog line={dialog.line} figures={dialog.figures} onClose={() => setDialog(null)}
           onSave={(v) => m.recordReservation.mutateAsync({ lineId: dialog.line.id, ...v, clientRequestId: crypto.randomUUID() })} />
+      )}
+      {dialog?.kind === 'schedule' && (
+        <SchedulePickupDialog people={(people.data ?? []).filter((p) => p.status === 'active' && p.built_in_role === 'storekeeper').map((p) => ({ value: p.id, label: p.full_name }))} onClose={() => setDialog(null)}
+          onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
       )}
       {dialog?.kind === 'release' && (
         <ReleaseDialog line={dialog.line} figures={dialog.figures} onClose={() => setDialog(null)}

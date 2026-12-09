@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormGrid, FormSection, NumberField, SelectField, TextArea, TextField, type SubmitError } from '@/src/components/ui';
+import { DateField, EntityFormModal, FormGrid, FormSection, NumberField, SelectField, TextArea, TextField, type SubmitError } from '@/src/components/ui';
 import { FileInput } from '@/src/components/ui/FormFields';
 import { formatNumberExact } from '@/src/lib/format';
 import type { ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
@@ -105,6 +106,35 @@ interface LineDialogProps {
   onClose: () => void;
 }
 
+export const SchedulePickupDialog: React.FC<{
+  people: Option[]; onClose: () => void;
+  onSave: (date: string, assigneeId: string, onCreated: (id: string) => void, taskId?: string) => Promise<unknown>;
+}> = ({ people, onClose, onSave }) => {
+  const { t } = useTranslation('workOrders');
+  const submitError = useSubmitError();
+  const [date, setDate] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [taskId, setTaskId] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SubmitError | null>(null);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!date || !assignee) return;
+    setBusy(true); setError(null);
+    void onSave(date, assignee, setTaskId, taskId).then(onClose).catch((err: unknown) => setError(submitError(err))).finally(() => setBusy(false));
+  };
+  return <EntityFormModal open title={t('clientMaterial.schedule.title', 'Schedule pickup')} submitLabel={t('clientMaterial.schedule.title', 'Schedule pickup')}
+    onSubmit={submit} onClose={onClose} submitError={error} loading={busy} dirty={!!date || !!assignee}>
+    <FormGrid>
+      <DateField id="csr-schedule-date" label={t('clientMaterial.schedule.date', 'Pickup date')} value={date} onChange={setDate} required disabled={!!taskId} />
+      <SelectField id="csr-schedule-person" label={t('clientMaterial.schedule.person', 'Storekeeper')} value={assignee} onChange={setAssignee} options={people}
+        placeholder={t('clientMaterial.schedule.choose', 'Choose a storekeeper')} required disabled={!!taskId} />
+    </FormGrid>
+    {taskId && error && <p className="mt-3 text-control">{t('clientMaterial.schedule.retry', 'The task was created, but the pickup was not saved. Try again or open the task.')}{' '}
+      <Link className="text-primary-text underline" to={`/tasks/${taskId}`}>{t('clientMaterial.schedule.viewTask', 'View pickup task')}</Link></p>}
+  </EntityFormModal>;
+};
+
 const LineHeading: React.FC<{ line: ClientRequisitionLineRow; note: string }> = ({ line, note }) => (
   <p className="mb-3 text-sm tabular-nums" data-testid="csr-dialog-line">{line.requisitionNumber} · {line.itemCode} · {line.itemName} ({line.unit}) — {note}</p>
 );
@@ -198,7 +228,7 @@ export const PickupDialog: React.FC<LineDialogProps & {
   locations: Option[];
   /** The work order's own site location (1320): preselected when the offered locations include it. */
   preferredLocationId?: string | null;
-  onSave: (v: { quantity: string; warehouseId: string; pickedUpOn: string | null; collector: string | null; paperReference: string | null; slip: File | null }) => Promise<unknown>;
+  onSave: (v: { quantity: string; warehouseId: string; pickedUpOn: string | null; collector: string | null; paperReference: string | null; slip: File | null; slipType: string }) => Promise<unknown>;
 }> = ({ line, figures, locations, preferredLocationId, onClose, onSave }) => {
   const { t } = useTranslation('workOrders');
   const submitError = useSubmitError();
@@ -212,6 +242,7 @@ export const PickupDialog: React.FC<LineDialogProps & {
   const [collector, setCollector] = useState('');
   const [paper, setPaper] = useState('');
   const [slip, setSlip] = useState<File | null>(null);
+  const [slipType, setSlipType] = useState('picking');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
@@ -232,7 +263,7 @@ export const PickupDialog: React.FC<LineDialogProps & {
     if (Object.keys(next).length || q === null) return;
     setBusy(true);
     setSaveError(null);
-    void onSave({ quantity: q, warehouseId, pickedUpOn: on || null, collector: collector.trim() || null, paperReference: paper.trim() || null, slip })
+    void onSave({ quantity: q, warehouseId, pickedUpOn: on || null, collector: collector.trim() || null, paperReference: paper.trim() || null, slip, slipType: slipType === 'picking' ? t('clientMaterial.pickup.pickingSlip', 'Picking slip') : t('clientMaterial.pickup.deliverySlip', 'Delivery slip') })
       .then(onClose).catch((err: unknown) => setSaveError(submitError(err))).finally(() => setBusy(false));
   };
   return (
@@ -246,9 +277,10 @@ export const PickupDialog: React.FC<LineDialogProps & {
         <TextField id="csr-pick-date" type="date" label={t('clientMaterial.pickup.date', 'Date collected')} value={on} onChange={setOn}
           helper={t('clientMaterial.pickup.dateHelper', 'Leave blank for today.')} />
         <TextField id="csr-pick-collector" label={t('clientMaterial.pickup.collector', 'Collected by')} value={collector} onChange={setCollector} maxLength={200} />
-        <TextField id="csr-pick-paper" label={t('clientMaterial.pickup.paper', 'Delivery paper reference')} value={paper} onChange={setPaper} maxLength={200} code />
+        <TextField id="csr-pick-paper" label={t('clientMaterial.pickup.paper', 'Slip number')} value={paper} onChange={setPaper} maxLength={200} code />
+        <SelectField id="csr-pick-slip-type" label={t('clientMaterial.pickup.slipType', 'Slip type')} value={slipType} onChange={setSlipType} options={[{ value: 'picking', label: t('clientMaterial.pickup.pickingSlip', 'Picking slip') }, { value: 'delivery', label: t('clientMaterial.pickup.deliverySlip', 'Delivery slip') }]} />
         <div className="space-y-1">
-          <label htmlFor="csr-pick-slip" className="block text-sm font-medium">{t('clientMaterial.pickup.slip', 'Delivery slip photo')}</label>
+          <label htmlFor="csr-pick-slip" className="block text-sm font-medium">{t('clientMaterial.pickup.slip', 'Slip photo')}</label>
           <FileInput id="csr-pick-slip" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setSlip(e.currentTarget.files?.[0] ?? null)} />
         </div>
       </FormGrid>

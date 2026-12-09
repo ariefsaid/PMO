@@ -263,6 +263,16 @@
     "description": "Deskripsi (opsional)"
   },
   "clientMaterial": {
+    "schedule": {
+      "retry": "Tugas dibuat, tetapi pengambilan belum tersimpan. Coba lagi atau buka tugas.",
+      "viewTask": "Lihat tugas pengambilan",
+      "title": "Jadwalkan pengambilan",
+      "date": "Tanggal pengambilan",
+      "person": "Penjaga Gudang",
+      "choose": "Pilih penjaga gudang",
+      "scheduled": "Pengambilan dijadwalkan pada {{date}}",
+      "task": "Ambil material klien {{number}}"
+    },
     "awaiting": "Menunggu reservasi",
     "cancel": "Batalkan",
     "cancelBody": "{{number}} tetap menyimpan riwayatnya tetapi tidak menerima reservasi atau pengambilan lagi.",
@@ -308,9 +318,12 @@
       "locationPlaceholder": "Pilih lokasi",
       "needsQualityCheck": "Barang ini perlu pemeriksaan mutu, sehingga tidak dapat dicatat sebagai pengambilan.",
       "locationRequired": "Pilih lokasi penerimaan material.",
-      "paper": "Referensi surat jalan",
+      "paper": "Nomor bukti",
       "slipFailed": "Pengambilan tercatat, tetapi foto surat jalan belum tersimpan. Tambahkan di Lampiran pada tanda terima.",
-      "slip": "Foto surat jalan",
+      "slip": "Foto bukti",
+      "slipType": "Jenis bukti",
+      "pickingSlip": "Bukti pengambilan",
+      "deliverySlip": "Surat jalan",
       "quantity": "Kuantitas diambil",
       "room": "{{n}} belum diambil",
       "submit": "Catat pengambilan",

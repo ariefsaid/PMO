@@ -739,6 +739,7 @@
       "loading": "Memuat label stok…"
     },
     "balance": {
+      "clientOutstanding": "Reservasi klien yang belum diambil",
       "connectedUnavailable": "Sisa stok $t(common:terms.clientWorkOrder) tidak tersedia untuk inventaris yang terhubung.",
       "issuedValue": "Nilai terpakai",
       "loading": "Memuat stok…",
