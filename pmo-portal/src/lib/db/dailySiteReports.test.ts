@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AppError } from '@/src/lib/appError';
+import * as attachments from '@/src/lib/attachments';
 
 /** #1522 daily site report DAL: list filter/order/paging (AC-DSR-015), the write payloads (no org_id), refusals. */
 const h = vi.hoisted(() => {
@@ -15,7 +16,7 @@ const h = vi.hoisted(() => {
   builder.then = (resolve: (v: unknown) => unknown) => resolve(table === 'people_directory' ? directoryResult.value : result.value);
   const from = vi.fn((t: string) => { table = t; calls.push(['from', [t]]); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { rpcCalls.push([n, a]); return Promise.resolve(result.value); });
-  const storage = { upload: vi.fn(() => Promise.resolve({ error: null })), remove: vi.fn(() => Promise.resolve({ error: null })) };
+  const storage = { upload: vi.fn(() => Promise.resolve({ error: null })), remove: vi.fn(() => Promise.resolve({ error: null })), createSignedUrl: vi.fn() };
   return { from, rpc, calls, rpcCalls, result, directoryResult, storage };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc, storage: { from: () => h.storage } } }));
@@ -86,6 +87,15 @@ describe('AC-SRC crew and person link', () => {
 });
 
 describe('writes', () => {
+  it('routes a refused photo record through the shared attachment cleanup', async () => {
+    const upload = vi.spyOn(attachments, 'uploadThenRecord');
+    h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
+    await expect(dal.uploadPhoto({ id: 'r1', org_id: 'o1' }, new File(['x'], 'photo.jpg'))).rejects.toMatchObject({ code: '42501' });
+    expect(upload).toHaveBeenCalledOnce();
+    const path = (h.storage.upload.mock.calls[0] as unknown as [string])[0];
+    expect(h.storage.remove).toHaveBeenCalledWith([path]);
+    upload.mockRestore();
+  });
   it('saves a draft with a client request id and never sends org_id', async () => {
     h.result.value = { data: 'r1', error: null };
     await expect(dal.saveDraft({
@@ -124,6 +134,18 @@ describe('writes', () => {
 });
 
 describe('#2897 photo upload refusals', () => {
+  it('keeps the cleanup failure when object removal rejects after a refused record', async () => {
+    h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
+    h.storage.remove.mockRejectedValueOnce(new Error('cleanup failed'));
+    await expect(dal.uploadPhoto({ id: 'r1', org_id: 'o1' }, new File(['x'], 'photo.jpg'))).rejects.toThrow('cleanup failed');
+  });
+
+  it('preserves the photo link error and missing-link messages', async () => {
+    h.storage.createSignedUrl.mockResolvedValueOnce({ data: null, error: { message: 'link failed' } });
+    await expect(dal.photoUrl('path')).rejects.toThrow('link failed');
+    h.storage.createSignedUrl.mockResolvedValueOnce({ data: null, error: null });
+    await expect(dal.photoUrl('path')).rejects.toThrow('Could not open the photo');
+  });
   it('a database-authored upload refusal carries 42501 so the screen can say the submitted rule', async () => {
     h.storage.upload.mockResolvedValueOnce({ error: { message: 'new row violates row-level security policy' } } as never);
     const file = new File(['x'], 'form.jpg', { type: 'image/jpeg' });
