@@ -22214,6 +22214,8 @@ export type Database = {
           enabled: boolean
           frequency: string
           id: string
+          interval_end_time: string | null
+          interval_hours: number | null
           kind: string
           managed_by: string
           name: string
@@ -22231,6 +22233,8 @@ export type Database = {
           enabled?: boolean
           frequency: string
           id?: string
+          interval_end_time?: string | null
+          interval_hours?: number | null
           kind: string
           managed_by?: string
           name: string
@@ -22248,6 +22252,8 @@ export type Database = {
           enabled?: boolean
           frequency?: string
           id?: string
+          interval_end_time?: string | null
+          interval_hours?: number | null
           kind?: string
           managed_by?: string
           name?: string
@@ -39718,6 +39724,20 @@ export type Database = {
         }
         Returns: string
       }
+      save_scheduled_report_interval: {
+        Args: {
+          p_enabled: boolean
+          p_id: string
+          p_interval_end_time: string
+          p_interval_hours: number
+          p_kind: string
+          p_name: string
+          p_roles: string[]
+          p_send_time: string
+          p_user_ids: string[]
+        }
+        Returns: string
+      }
       save_stock_draft: {
         Args: { p_document_id: string; p_header: Json; p_lines: Json }
         Returns: undefined
@@ -39767,6 +39787,10 @@ export type Database = {
           body: string
           subject: string
         }[]
+      }
+      scheduled_report_interval_slot: {
+        Args: { p_end: string; p_hours: number; p_local: string; p_start: string }
+        Returns: string
       }
       scheduled_report_may_read: {
         Args: { p_kind: string; p_org: string; p_recipient: string }
