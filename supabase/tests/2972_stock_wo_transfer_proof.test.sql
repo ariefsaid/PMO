@@ -1,4 +1,4 @@
--- 2972_stock_wo_transfer_proof.test.sql — #3141. Migration under test: 2972.
+-- 2969_stock_wo_transfer_proof.test.sql — #3141. Migration under test: 2972.
 -- Proves the move can take the signed paper before it posts: a draft move saves the two halves without a ledger row, the issue
 -- half is refused without the paper under handover scope 'transfers_and_issues' + timing 'before_posting', the paper on the draft
 -- issue lets the move post, and an abandoned draft is discarded without leaving a half move.
