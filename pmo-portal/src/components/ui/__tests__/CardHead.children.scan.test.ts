@@ -85,7 +85,11 @@ describe('CardHead children scan (interactive content goes in `actions`)', () =>
     const flaggedAllowed = new Set<string>();
     for (const file of all) {
       const rel = relative(ROOT, file);
-      const found = violations(rel, readFileSync(file, 'utf8'));
+      const source = readFileSync(file, 'utf8');
+      // Parse only files that can hold a <CardHead> element: parsing every .tsx with the TypeScript
+      // parser took past this test's 15 s limit under coverage in CI.
+      if (!/<\s*CardHead\b/.test(source)) continue;
+      const found = violations(rel, source);
       if (found.length && rel in ALLOWED) flaggedAllowed.add(rel);
       else offenders.push(...found);
     }
