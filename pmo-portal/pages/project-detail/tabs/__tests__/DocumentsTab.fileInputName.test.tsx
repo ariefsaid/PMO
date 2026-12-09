@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-W2-5-03: Hidden Documents file input has an accessible name.
  */
@@ -33,6 +35,7 @@ const { listState, mutations, fileUploadState, revisionState, repositoryState } 
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
   useDocuments: () => listState,
   useDocumentMutations: () => mutations,
   useChildDocument: () => ({ data: null, isPending: false }),

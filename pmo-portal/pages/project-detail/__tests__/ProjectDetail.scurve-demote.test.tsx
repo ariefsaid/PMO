@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-IFW-RECORD-02 — S-curve scope: the Progress curve renders ONLY when the Overview
  * tab is active (it is an Overview-panel widget, not a shell-level widget). It must NOT
@@ -128,6 +130,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(({ data: [], isPending: false, isError: false, refetch: vi.fn() }), options),
   useDocuments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useDocumentMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false },

@@ -23,6 +23,9 @@
  * count, whether `rows` and `columns` are the same values as on the previous render, and how many
  * rows were painted during that render).
  */
+import { useMemo } from 'react';
+import { mockDocumentRegisterPage } from './mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
@@ -73,6 +76,7 @@ const { listState, childDocs, mutations, fileUploadState, revisionState, reposit
   },
 }));
 
+const pageSearches = vi.hoisted(() => [] as string[]);
 const destinationState = vi.hoisted(() => ({ value: { kind: 'private' } as { kind: 'private' | 'microsoft' | 'unknown' } }));
 vi.mock('@/src/hooks/useDocumentCategories', async () => {
   const { SYSTEM_CATEGORIES } = await import('./categoryFixtures');
@@ -88,6 +92,10 @@ vi.mock('@/src/lib/m365/graphClient', async (orig) => ({
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
   useDocuments: () => listState,
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => {
+    pageSearches.push(options.search);
+    return useMemo(() => mockDocumentRegisterPage(listState, options), [listState.data, listState.isPending, listState.isError, JSON.stringify(options)]);
+  },
   useDocumentMutations: () => ({ ...mutations, refresh: vi.fn() }),
   useChildDocument: (parentId: string | null) => ({
     data: parentId ? childDocs[parentId] ?? null : null,
@@ -182,6 +190,7 @@ beforeEach(() => {
   fileUploadState.progress = {};
   fileUploadState.uploadErrors = {};
   tableProbe.reset();
+  pageSearches.length = 0;
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -198,8 +207,11 @@ describe('DocumentsTab — typing in the search (#2478)', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Drawing 003' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Select Report 002' })).not.toBeInTheDocument();
     const before = tableProbe.renders.length;
+    const searchesBefore = pageSearches.length;
 
     fireEvent.change(input, { target: { value: 'Report' } });
+    expect(pageSearches.slice(searchesBefore)[0]).toBe('');
+    expect(pageSearches.slice(searchesBefore)).toContain('Report');
 
     const renders = tableProbe.renders.slice(before);
     console.info(`[perf #2478] one keystroke (120 documents, page of 50): ${JSON.stringify(paints(renders))} perRender=${JSON.stringify(renders.map((tableRender) => [tableRender.rowCount, tableRender.sameRows, tableRender.sameColumns, tableRender.rowRenders]))}`);
