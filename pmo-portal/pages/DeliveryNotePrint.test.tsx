@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   dnSettings: { data: { enabled: true, signatureBlocks: ['Dispatched by', 'Delivered by', 'Received by'] }, isPending: false, isError: false },
   orgName: 'PT Mega Konstruksi',
   navigate: vi.fn(),
+  completion: { data: undefined as unknown },
 }));
 
 vi.mock('react-router', async () => {
@@ -28,6 +29,8 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: () => h.req,
   useDeliveryNoteSettings: () => h.dnSettings,
 }));
+
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderMaterialCompletion: () => h.completion }));
 
 vi.mock('@/src/hooks/useOrgName', () => ({
   useOrgName: () => h.orgName,
@@ -54,6 +57,7 @@ const mockApprovedRequest = {
   submittedAt: '2026-11-21T08:30:00Z',
   transferDocumentId: 'trans-1',
   transferCancelled: false,
+  manifestNumber: null as string | null,
   // The names come with the request in its one read (no stock, work order or project list is read).
   workOrder: { wo_number: 'WO-2026-088', title: 'Foundation Piling' },
   project: { name: 'Harbour Logistics Terminal', short_name: null },
@@ -111,6 +115,23 @@ describe('DeliveryNotePrintPage (#2687)', () => {
       isError: false,
       refetch: vi.fn(),
     };
+    h.completion = { data: undefined };
+  });
+
+  it('AC-3103-06 the delivery note shows its manifest number and the work order balance of each item', () => {
+    h.req = { data: { ...mockApprovedRequest, manifestNumber: 'MAN-77' }, isPending: false, isError: false, refetch: vi.fn() };
+    h.completion = { data: { rows: [{ itemId: 'item-1', balance: '12' }, { itemId: 'item-2', balance: '0' }] } };
+    renderPage();
+    expect(screen.getAllByText('Manifest number').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('MAN-77').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Work order balance').length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('delivery-note-balance').map((e) => e.textContent)).toEqual(['12', '0']);
+  });
+
+  it('AC-3103-06 with no manifest number and no balance read yet, the note shows neither a number nor a figure', () => {
+    renderPage();
+    expect(screen.queryByText('Manifest number')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('delivery-note-balance').map((e) => e.textContent)).toEqual(['—', '—']);
   });
 
   it('AC-DNP-003 shows disabled alert when delivery note setting is disabled', () => {

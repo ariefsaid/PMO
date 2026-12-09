@@ -124,6 +124,7 @@ export function useMaterialRequestMutations() {
     }),
     cancel: useMutation({ mutationFn: (a: { id: string; reason?: string | null }) => repo.cancel(a.id, a.reason), ...opts }),
     retryTransfer: useMutation({ mutationFn: (a: { id: string; sourceWarehouseId: string }) => repo.retryTransfer(a.id, a.sourceWarehouseId), ...opts }),
+    setManifestNumber: useMutation({ mutationFn: (a: { id: string; manifest: string }) => repo.setManifestNumber(a.id, a.manifest), ...opts }),
     setChain: useMutation({ mutationFn: (steps: ChainStepInput[]) => repo.setChain(steps), ...opts }),
     setCutoff: useMutation({ mutationFn: (c: string | null) => repo.setCutoff(c), ...opts }),
     setDeliveryNoteSettings: useMutation({

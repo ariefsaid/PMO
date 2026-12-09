@@ -51,6 +51,8 @@ export interface MaterialRequestRow {
   submittedAt: string | null;
   transferDocumentId: string | null;
   transferCancelled: boolean;
+  /** The carrier's manifest number on the delivery note (#3103). Set by the keeper of the transfer's source. */
+  manifestNumber: string | null;
 }
 
 export interface MaterialRequestLine {
@@ -255,16 +257,16 @@ export function materialRequestRefusal(err: unknown): MaterialRequestRefusal {
 interface RequestDbRow {
   id: string; number: string; work_order_id: string; project_id: string; section_id: string | null; to_warehouse_id: string | null; needed_by: string;
   note: string | null; status: string; round: number; created_by: string; created_at: string; submitted_at: string | null;
-  transfer_document_id: string | null; transfer_cancelled: boolean;
+  transfer_document_id: string | null; transfer_cancelled: boolean; manifest_number: string | null;
 }
 
 const REQUEST_COLUMNS =
-  'id, number, work_order_id, project_id, section_id, to_warehouse_id, needed_by, note, status, round, created_by, created_at, submitted_at, transfer_document_id, transfer_cancelled';
+  'id, number, work_order_id, project_id, section_id, to_warehouse_id, needed_by, note, status, round, created_by, created_at, submitted_at, transfer_document_id, transfer_cancelled, manifest_number';
 
 const toRow = (r: RequestDbRow): MaterialRequestRow => ({
   id: r.id, number: r.number, workOrderId: r.work_order_id, projectId: r.project_id, sectionId: r.section_id ?? null, toWarehouseId: r.to_warehouse_id,
   neededBy: r.needed_by, note: r.note, status: r.status as MaterialRequestStatus, round: r.round, createdBy: r.created_by,
-  createdAt: r.created_at, submittedAt: r.submitted_at, transferDocumentId: r.transfer_document_id, transferCancelled: r.transfer_cancelled,
+  createdAt: r.created_at, submittedAt: r.submitted_at, transferDocumentId: r.transfer_document_id, transferCancelled: r.transfer_cancelled, manifestNumber: r.manifest_number ?? null,
 });
 
 type DbResult<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
@@ -602,6 +604,11 @@ export async function retryMaterialRequestTransfer(id: string, sourceWarehouseId
   const { data, error } = await supabase.rpc('mrq_retry_transfer', { p_request_id: id, p_source_warehouse_id: sourceWarehouseId });
   if (error) fail(error);
   return String(data);
+}
+
+export async function setMaterialRequestManifestNumber(id: string, manifest: string): Promise<void> {
+  const { error } = await supabase.rpc('mrq_set_manifest_number', { p_request: id, p_manifest: manifest.trim() });
+  if (error) fail(error);
 }
 
 export async function setApprovalChain(steps: ChainStepInput[]): Promise<void> {
