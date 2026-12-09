@@ -7,6 +7,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { ATTACHMENT_URL_SECONDS, removeRecordThenObject, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { readMaterialProgress, type MaterialProgress } from './workOrderMaterialProgress';
 import { isPositiveDecimal, subtractDecimal } from '@/src/lib/stockFormat';
@@ -93,22 +94,25 @@ export interface WorkOrderReturnSource { sourceLineId: string; itemId: string; w
  * cites these lines (the database caps each at issued less returned); the balance screen decides the quantities.
  */
 export async function getWorkOrderReturnSources(workOrderId: string): Promise<WorkOrderReturnSource[]> {
-  const { data, error } = await supabase.from('stock_document_lines')
+  // Every page: a long-running work order can pass the 1,000-row response cap in issue or return lines.
+  const lines = await fetchAllPages((from, to) => supabase.from('stock_document_lines')
     .select('id, line_no, item_id, quantity, document:stock_documents!inner(id, warehouse_id, occurred_on, work_order_id, kind, status)')
     .eq('document.work_order_id', workOrderId)
     .eq('document.kind', 'issue')
-    .eq('document.status', 'Posted');
-  if (error) throw toAppError(error);
-  const issues = [...(data ?? [])].sort((a, b) => a.document.occurred_on.localeCompare(b.document.occurred_on) || a.line_no - b.line_no || a.id.localeCompare(b.id));
+    .eq('document.status', 'Posted')
+    .order('id')
+    .range(from, to));
+  const issues = [...lines].sort((a, b) => a.document.occurred_on.localeCompare(b.document.occurred_on) || a.line_no - b.line_no || a.id.localeCompare(b.id));
   if (issues.length === 0) return [];
-  const { data: returned, error: returnedError } = await supabase.from('stock_document_lines')
-    .select('source_line_id, quantity, document:stock_documents!inner(kind, status)')
+  const returned = await fetchAllPages((from, to) => supabase.from('stock_document_lines')
+    .select('id, source_line_id, quantity, document:stock_documents!inner(kind, status)')
     .in('source_line_id', issues.map((l) => l.id))
     .eq('document.kind', 'return')
-    .eq('document.status', 'Posted');
-  if (returnedError) throw toAppError(returnedError);
+    .eq('document.status', 'Posted')
+    .order('id')
+    .range(from, to));
   const remaining = new Map(issues.map((l) => [l.id, String(l.quantity)]));
-  for (const line of returned ?? []) {
+  for (const line of returned) {
     if (!line.source_line_id) continue;
     remaining.set(line.source_line_id, subtractDecimal(remaining.get(line.source_line_id) ?? '0', String(line.quantity)));
   }
