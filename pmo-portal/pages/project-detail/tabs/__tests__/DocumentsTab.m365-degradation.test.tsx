@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,6 +21,10 @@ vi.mock('@/src/components/m365/useRecordFolderAction', () => ({
   useRecordFolderAction: () => ({ allowed: false, hasNotice: false, canStart: false, pending: false, start: () => {}, label: '', outcome: null, remedies: null, reconnectError: null }),
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(({
+    data: [makeLinkedDoc({ status: 'Issued', ms_drift_state: 'drifted', ms_last_verified_at: '2026-06-03T00:00:00Z' })],
+    isPending: false, isError: false, refetch: vi.fn(),
+  }), options),
   useDocuments: () => ({
     data: [makeLinkedDoc({ status: 'Issued', ms_drift_state: 'drifted', ms_last_verified_at: '2026-06-03T00:00:00Z' })],
     isPending: false, isError: false, refetch: vi.fn(),

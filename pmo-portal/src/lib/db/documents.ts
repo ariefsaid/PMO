@@ -65,6 +65,42 @@ const nullable = (v: string): string | null => {
 const categoryColumns = (input: Pick<ProjectDocumentInput, 'category' | 'category_id'>) =>
   input.category_id ? { category_id: input.category_id } : { category: input.category.trim() };
 
+export interface DocumentRegisterPageOptions {
+  page: number;
+  pageSize: number;
+  search: string;
+  category: string;
+  status: string;
+  source: string;
+  sortKey: string;
+  sortDirection: 'asc' | 'desc';
+  grouped: boolean;
+  drawerId?: string | null;
+  categoryLabels?: Record<string, string>;
+  statusLabels?: Record<string, string>;
+  revisionLabel?: string;
+}
+
+export interface DocumentRegisterPage {
+  rows: ProjectDocumentRow[];
+  total: number;
+  registerTotal: number;
+  categories: string[];
+  folders: ProjectDocumentRow[];
+  lineage: ProjectDocumentRow[];
+  drawer: ProjectDocumentRow | null;
+  missing: number;
+  expired: number;
+}
+
+export async function listDocumentRegisterPage(projectId: string, options: DocumentRegisterPageOptions): Promise<DocumentRegisterPage> {
+  const { data, error } = await supabase.rpc('project_document_register_page', { p_project_id: projectId, p_options: { ...options } });
+  if (error) throwWrite(error);
+  if (!data) throw new AppError('Document register returned no result');
+  // JSON results describe the register page in the interface above.
+  return data as unknown as DocumentRegisterPage;
+}
+
 /**
  * List the document register for a project (AC-DOC-001). org_id is NEVER sent — RLS
  * (project_documents_select: org_id = auth_org_id()) scopes rows. Ordered by code (nulls

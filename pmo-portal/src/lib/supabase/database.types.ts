@@ -38126,6 +38126,10 @@ export type Database = {
           validated_lines: number
         }[]
       }
+      project_document_register_page: {
+        Args: { p_options: Json; p_project_id: string }
+        Returns: Json
+      }
       project_domain_externally_owned: {
         Args: { p_domain: string; p_project_id: string }
         Returns: boolean

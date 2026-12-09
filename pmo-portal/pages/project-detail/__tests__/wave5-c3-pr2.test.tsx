@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-IXD-PROJ-W5-C3 — Wave-5 Cluster-3 PR-2:
  *   D15 role-adaptive header (finance-forward vs delivery-forward)
@@ -117,6 +119,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(({ data: [], isPending: false, isError: false, refetch: vi.fn() }), options),
   useDocuments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useDocumentMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false },

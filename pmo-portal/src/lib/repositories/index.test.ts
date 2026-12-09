@@ -342,6 +342,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'getChild',
         'getSignedUrl',
         'listForWorkOrder',
+        'listRegisterPage',
         'linkMicrosoftDocument',
         'list',
         'prepareUpload',

@@ -20,7 +20,7 @@ import {
 } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
-import { useDocuments, useDocumentMutations } from '@/src/hooks/useDocuments';
+import { useDocumentRegisterPage, useDocumentMutations } from '@/src/hooks/useDocuments';
 import { useDocumentVerification } from '@/src/hooks/useDocumentVerification';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useRevision } from '@/src/hooks/useRevision';
@@ -78,10 +78,6 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const documentLinkPermissions = useDocumentLinkPermissions();
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const { data, isPending, isError, refetch } = useDocuments(projectId);
-  useEffect(() => {
-    onCountChange?.(isPending || isError || data == null ? null : data.length);
-  }, [data, isError, isPending, onCountChange]);
   const { data: orgProfiles } = useAssignableProfiles();
   const { create, update, transition, bulkTransition, refresh, remove, link, unlink } = useDocumentMutations(projectId);
   const { createRevision } = useRevision(projectId);
@@ -121,6 +117,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const [deleteError, setDeleteError] = useState<{ headline: string; detail: string } | null>(null);
   // The selected document lives in URL state so copied register links reopen the same preview.
   const drawerId = searchParams.get('open');
+  const [drawerLookupId, setDrawerLookupId] = useState(drawerId);
   const setDrawerDoc = useCallback((doc: ProjectDocumentRow | null) => {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -131,6 +128,26 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   }, [setSearchParams]);
   const [revisionParent, setRevisionParent] = useState<ProjectDocumentRow | null>(null);
   const [revisionError, setRevisionError] = useState<{ headline: string; detail: string } | null>(null);
+
+  const categoryLabels = useMemo(() => Object.fromEntries(
+    ['Drawing', 'Specification', 'Report', 'Transmittal', 'Submittal', 'Certificate', 'Other', 'Reference', 'Delivery record']
+      .map((name) => [name, documentCategoryLabel(t, name)]),
+  ), [t]);
+  const translatedStatuses = useMemo(() => Object.fromEntries(
+    ['Draft', 'Issued', 'Approved', 'Rejected', 'Closed', 'Superseded'].map((status) =>
+      [status, statusLabel('document', status as DocStatus, t)]),
+  ), [t]);
+  const viewParam = searchParams.get('documentsView');
+  const rawCategory = Object.entries(categoryLabels).find(([, label]) => label === categoryFilter)?.[0] ?? categoryFilter;
+  const { data, isPending, isError, refetch } = useDocumentRegisterPage(projectId, {
+    page, pageSize: DOCUMENT_PAGE_SIZE, search, category: rawCategory, status: statusFilter,
+    source: sourceFilter, sortKey: sort.key, sortDirection: sort.dir, grouped: viewParam === 'grouped',
+    drawerId: drawerLookupId, categoryLabels, statusLabels: translatedStatuses,
+    revisionLabel: t('projectDetail.documents.revLabel', 'Rev'),
+  });
+  useEffect(() => {
+    onCountChange?.(isPending || isError || data == null ? null : data.registerTotal);
+  }, [data, isError, isPending, onCountChange]);
 
   const currentUserId = currentUser?.id ?? null;
   const canCreate = may('create', 'document');
@@ -153,9 +170,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const canEditDoc = (d: ProjectDocumentRow) =>
     may('edit', 'document', { currentUserId, record: { author_id: d.author_id } });
 
-  const all = useMemo(() => (data ?? []) as ProjectDocumentRow[], [data]);
-  const { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
-    useDocumentFiles(projectId, all, canEditDoc);
+  const all = useMemo(() => data?.rows ?? [], [data]);
   const profileNames = useMemo(
     () => new Map<string, string>((orgProfiles ?? []).map((profile) => [profile.id, profile.full_name?.trim() ?? ''] as const)),
     [orgProfiles],
@@ -165,22 +180,25 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
       ? t('projectDetail.documents.category.microsoftFolders', 'Microsoft folders')
       : t('projectDetail.documents.category.uncategorized', 'Uncategorized')), [t]);
   const categories = useMemo(
-    () => Array.from(new Set(all.map(categoryName))).sort((a, b) => a.localeCompare(b)),
-    [all, categoryName],
+    () => (data?.categories ?? []).map((name) => documentCategoryLabel(t, name)).sort((a, b) => a.localeCompare(b)),
+    [data, t],
   );
-  const needsAction = all.filter((doc) => ['Missing', 'Expired'].includes(String(doc.status)));
-  const missingCount = needsAction.filter((doc) => String(doc.status) === 'Missing').length;
-  const expiredCount = needsAction.filter((doc) => String(doc.status) === 'Expired').length;
+  const missingCount = data?.missing ?? 0;
+  const expiredCount = data?.expired ?? 0;
+  const needsActionCount = missingCount + expiredCount;
+  const relatedDocuments = useMemo(() => [...all, ...(data?.lineage ?? []), ...(data?.drawer ? [data.drawer] : [])], [all, data]);
+  const { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
+    useDocumentFiles(projectId, relatedDocuments, canEditDoc);
 
   const documentsById = useMemo(() => {
     const map = new Map<string, ProjectDocumentRow>();
-    all.forEach((doc) => map.set(doc.id, doc));
+    relatedDocuments.forEach((doc) => map.set(doc.id, doc));
     return map;
-  }, [all]);
+  }, [relatedDocuments]);
 
   const childDocumentsByParentId = useMemo(() => {
     const map = new Map<string, ProjectDocumentRow[]>();
-    all.forEach((doc) => {
+    Array.from(new Map(relatedDocuments.map((doc) => [doc.id, doc])).values()).forEach((doc) => {
       if (doc.parent_document_id) {
         const children = map.get(doc.parent_document_id) ?? [];
         children.push(doc);
@@ -188,42 +206,21 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
       }
     });
     return map;
-  }, [all]);
+  }, [relatedDocuments]);
+
+  useEffect(() => {
+    if (!isPending && drawerId && !documentsById.has(drawerId)) setDrawerLookupId(drawerId);
+  }, [drawerId, documentsById, isPending]);
 
   // The Drawer resolves its row against the refreshed register, never a stale copy, so a link,
   // unlink or check landing while it is open is reflected without losing focus or state.
   const drawerDoc = drawerId ? (documentsById.get(drawerId) ?? null) : null;
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    // One field finds a document by name, number, category, status (in the reader's language) or revision.
-    const matches = (d: ProjectDocumentRow) => [
-      d.title,
-      d.code ?? '',
-      categoryName(d),
-      isMicrosoftFolder(d) ? '' : statusLabel('document', d.status, t),
-      isMicrosoftFolder(d) ? '' : String(d.status),
-      d.revision ? `${t('projectDetail.documents.revLabel', 'Rev')} ${d.revision}` : '',
-    ].some((value) => value.toLowerCase().includes(q));
-    return all.filter(
-      (d) =>
-        (!q || matches(d)) &&
-        (!categoryFilter || categoryName(d) === categoryFilter) &&
-        (!statusFilter || (!isMicrosoftFolder(d) && d.status === statusFilter)) &&
-        (!sourceFilter || (sourceFilter === 'onedrive' ? d.source === 'onedrive' : d.source !== 'onedrive')),
-    );
-  }, [all, search, categoryFilter, statusFilter, sourceFilter, categoryName, t]);
-  // A row is an earlier revision when a later revision of it is in the register. Earlier
-  // revisions stay listed (never hidden), but each sits under its latest so the latest is read first.
-  const isEarlierRevision = useCallback((doc: ProjectDocumentRow) => childDocumentsByParentId.has(doc.id), [childDocumentsByParentId]);
-
   // The tree's tops: every linked Microsoft project folder in the register (work-order folders live on their work order).
-  const folderRoots = useMemo<FolderTreeRoot[]>(() => all.flatMap((doc) => {
+  const folderRoots = useMemo<FolderTreeRoot[]>(() => (data?.folders ?? []).flatMap((doc) => {
     if (doc.work_order_id) return [];
     const reference = isMicrosoftFolder(doc) ? projectReference(doc) : null;
     return reference ? [{ key: doc.id, title: doc.title, drive_id: reference.drive_id, item_id: reference.item_id, web_url: reference.web_url }] : [];
-  }), [all]);
-
-  const viewParam = searchParams.get('documentsView');
+  }), [data]);
   // A project whose files live in a linked folder opens on that folder (#2806: seeing the files must
   // not need another click); a chosen view, kept in the address, always wins.
   const documentsView: DocumentsView = viewParam === 'register' || viewParam === 'grouped' || viewParam === 'folders'
@@ -240,27 +237,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     key,
     dir: current.key === key && current.dir === 'asc' ? 'desc' : 'asc',
   }));
-  const sortedFiltered = useMemo(() => {
-    const compareValue = (doc: ProjectDocumentRow) => {
-      if (sort.key === 'category') return categoryName(doc);
-      if (sort.key === 'status') return String(doc.status);
-      return doc.title;
-    };
-    return [...filtered].sort((a, b) => {
-      const groupOrder = documentsView === 'grouped' ? categoryName(a).localeCompare(categoryName(b)) : 0;
-      if (groupOrder !== 0) return groupOrder;
-      const sorted = compareValue(a).localeCompare(compareValue(b), undefined, { numeric: true, sensitivity: 'base' });
-      if (sorted !== 0) return sort.dir === 'asc' ? sorted : -sorted;
-      // Same document name: the latest revision first, its earlier revisions under it.
-      return Number(isEarlierRevision(a)) - Number(isEarlierRevision(b));
-    });
-  }, [filtered, categoryName, documentsView, sort, isEarlierRevision]);
-
-  useClampPage(page, isPending ? undefined : sortedFiltered.length, DOCUMENT_PAGE_SIZE, setPage);
-  const pagedRows = useMemo(
-    () => sortedFiltered.slice((page - 1) * DOCUMENT_PAGE_SIZE, page * DOCUMENT_PAGE_SIZE),
-    [sortedFiltered, page],
-  );
+  const filtered = all;
+  const pagedRows = all;
+  const total = data?.total ?? 0;
+  useClampPage(page, isPending ? undefined : total, DOCUMENT_PAGE_SIZE, setPage);
 
   // The register and its open preview share one display-triggered verification batch. Include the
   // live drawer row even when filters hide it, and deduplicate it against the visible register.
@@ -276,16 +256,25 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     ? 'loading'
     : isError || !data
       ? 'error'
-      : all.length === 0
+      : (data.registerTotal === 0)
         ? 'empty'
         : undefined;
 
-  const selectedDocuments = all.filter((doc) => selectedIds.has(doc.id));
+  const [selectedRows, setSelectedRows] = useState<Map<string, ProjectDocumentRow>>(() => new Map());
+  const selectedDocuments = Array.from(selectedIds).flatMap((id) => {
+    const row = all.find((doc) => doc.id === id) ?? selectedRows.get(id);
+    return row ? [row] : [];
+  });
   const documentSelection: DataTableSelection<ProjectDocumentRow> = {
     selectedIds,
     onChange: (ids) => {
       setBulkStatus('');
       setBulkFailure(null);
+      setSelectedRows((previous) => {
+        const next = new Map(previous);
+        all.forEach((doc) => { if (ids.has(doc.id)) next.set(doc.id, doc); });
+        return next;
+      });
       setSelectedIds(ids);
     },
     rowLabel: (doc) => t('projectDetail.documents.selectDocument', 'Select {{title}}', { title: doc.title }),
@@ -321,7 +310,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   });
   const mobileCardDetails = buildDocumentMobileCardDetails({ categoryName, cells, microsoftCell, canEditDoc });
 
-  const projectHasFolder = all.some((d) => !d.work_order_id && d.source === 'onedrive' && d.ms_item_kind === 'folder');
+  const projectHasFolder = (data?.folders.length ?? 0) > 0;
   const folder = useRecordFolderAction({
     target: { kind: 'project', id: projectId },
     hasFolder: projectHasFolder,
@@ -533,10 +522,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         </GateNotice>
       )}
 
-      {needsAction.length > 0 && (
+      {needsActionCount > 0 && (
         <GateNotice variant="blocked" className="mb-3.5" data-testid="documents-action-banner">
           {t('projectDetail.documents.needsAction', '{{count}} documents need action · {{missing}} missing · {{expired}} expired', {
-            count: needsAction.length,
+            count: needsActionCount,
             missing: missingCount,
             expired: expiredCount,
           })}
@@ -578,7 +567,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
       {/* One card assembly (DESIGN.md §3): the register toolbar seams to the rows below it, so the
           filters and the register read as one surface in every state, like the record's other tabs. */}
-      <div className={sortedFiltered.length <= 2 ? "min-w-0 max-w-[900px]" : "min-w-0"} data-testid="documents-register-assembly">
+      <div className={total <= 2 ? "min-w-0 max-w-[900px]" : "min-w-0"} data-testid="documents-register-assembly">
         <DocumentsToolbar
           search={search}
           setSearch={setSearch}
@@ -645,7 +634,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
           <DataTable<ProjectDocumentRow>
             embedded
             rows={pagedRows}
-            total={sortedFiltered.length}
+            total={total}
             pagination={{ page, pageSize: DOCUMENT_PAGE_SIZE, onPageChange: setPage }}
             columns={columns}
             rowKey={(d) => d.id}
@@ -656,7 +645,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             sort={sort}
             onSort={setSortBy}
             groupBy={documentsView === 'grouped' ? categoryName : undefined}
-            state={sortedFiltered.length === 0 ? 'empty' : undefined}
+            state={total === 0 ? 'empty' : undefined}
             mobileCardDetails={mobileCardDetails}
             emptyTitle={t('projectDetail.documents.noSearchMatch', 'No documents match your search')}
             emptySub={t('projectDetail.documents.noSearchMatchSub', 'Try a different title, code, or category.')}
