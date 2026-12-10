@@ -207,7 +207,7 @@ export function Tabs<V extends string = string>({
               pill
                 ? 'h-full flex-none shrink-0 snap-start px-3 data-active:font-medium'
                 : cn(
-                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start rounded-none px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
+                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start rounded-none border-0 px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
                   insetFirstTab === 'panel'
                     ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                     : insetFirstTab
