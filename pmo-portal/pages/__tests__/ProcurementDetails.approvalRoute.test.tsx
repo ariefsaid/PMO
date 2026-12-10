@@ -204,7 +204,7 @@ describe('AC-APR-031 approval routing on the request page', () => {
     mockUserId = 'u-finance';
     detailState.data = { ...base, status: 'Requested', budget_category: 'Materials', approvalRoute: routedTo('u-finance', 'Fay Finance') };
     renderPage();
-    expect(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.queryByTestId('approval-route-note')).not.toBeInTheDocument();
   });
 
@@ -213,7 +213,7 @@ describe('AC-APR-031 approval routing on the request page', () => {
     mockUserId = 'u-finance';
     detailState.data = { ...base, status: 'Requested' };
     renderPage();
-    expect(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
   it('AC-APR-031: an Admin who is not named keeps break-glass', () => {
@@ -221,7 +221,7 @@ describe('AC-APR-031 approval routing on the request page', () => {
     mockUserId = 'u-admin';
     detailState.data = { ...base, status: 'Requested', budget_category: 'Materials', approvalRoute: routedTo('u-pm2', 'Pia Approver') };
     renderPage();
-    expect(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 });
 
