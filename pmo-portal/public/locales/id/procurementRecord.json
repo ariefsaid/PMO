@@ -162,6 +162,8 @@
     "overdue": "Terlambat {{days}} hari",
     "title": "Linimasa",
     "inDateOrder": "berdasarkan tanggal · langkah yang tidak tercatat tidak diwajibkan perusahaan",
+    "activityTitle": "Aktivitas",
+    "activityDescription": "Perubahan pada pembelian ini dan dokumennya.",
     "fullHistory": "Riwayat lengkap",
     "procurementRaised": "Pengadaan diajukan",
     "all": "Semua",

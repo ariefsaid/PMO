@@ -57,7 +57,13 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   mobileSelectorTestId?: string;
   tabListClassName?: string;
   tabsTestId?: string;
+  /** @deprecated The page template draws its own tab strip; kept so callers keep compiling. */
   tabsInsetFirstTab?: boolean | 'panel';
+  /**
+   * A panel beside the tabs and the body (a record's activity). It sits to the right when the page is wide
+   * and under the body when it is narrow. Use an `ActivityPanel` block.
+   */
+  sidePanel?: React.ReactNode;
   /** Content that belongs to the record header band and must precede the section navigation. */
   beforeTabs?: React.ReactNode;
   onTabIntent?: (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => void;
@@ -145,17 +151,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   const mobileNavigation = props.mobileNavigation ?? 'tabs';
   const handleIntent = (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => props.onTabIntent?.(event);
 
-  return (
-    <div data-testid="record-shell" className={cn('min-w-0', props.className)}>
-      {/* A phone already has the top-bar breadcrumb and the Back bar: the trail would be a third copy above the fold. */}
-      <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />
-      {props.back && (
-        <div data-testid={props.back.testId} className={props.back.className}>
-          <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
-        </div>
-      )}
-      {renderHeader(props.header, 'page')}
-      {props.beforeTabs}
+  const main = (
+    <>
       {hasSections && mobileNavigation === 'select' && (
         <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-2 bg-background py-1.5 md:hidden', props.mobileSelectorClassName)}>
           <SelectField
@@ -178,17 +175,37 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
           onFocusCapture={handleIntent}
         >
           <Tabs
+            variant="pill"
             items={items}
             value={props.value}
             onChange={props.onChange}
             ariaLabel={props.ariaLabel}
             idBase={props.idBase}
-            insetFirstTab={props.tabsInsetFirstTab}
             className={props.tabListClassName}
           />
         </div>
       )}
       {props.children}
+    </>
+  );
+
+  return (
+    <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
+      {/* A phone already has the top-bar breadcrumb and the Back bar: the trail would be a third copy above the fold. */}
+      <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />
+      {props.back && (
+        <div data-testid={props.back.testId} className={props.back.className}>
+          <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
+        </div>
+      )}
+      {renderHeader(props.header, 'page')}
+      {props.beforeTabs}
+      {props.sidePanel ? (
+        <div className="grid gap-4 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:items-start">
+          <div className="min-w-0">{main}</div>
+          <aside data-testid="record-shell-side" className="min-w-0 @5xl:sticky @5xl:top-4">{props.sidePanel}</aside>
+        </div>
+      ) : main}
     </div>
   );
 }

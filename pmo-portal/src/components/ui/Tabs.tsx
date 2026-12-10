@@ -25,6 +25,8 @@ export interface TabItem<V extends string = string> {
 export interface TabsProps<V extends string = string> {
   /** Record pages: the heading sits inside the bordered record header, so the first label starts on that inset instead of the page edge. */
   insetFirstTab?: boolean | 'panel';
+  /** `line` (default): an underline under the active tab. `pill`: a segmented control, as on the record page template. */
+  variant?: 'line' | 'pill';
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
@@ -63,7 +65,9 @@ export function Tabs<V extends string = string>({
   idBase,
   className,
   insetFirstTab = false,
+  variant = 'line',
 }: TabsProps<V>) {
+  const pill = variant === 'pill';
   const { t } = useTranslation('common');
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
@@ -170,14 +174,16 @@ export function Tabs<V extends string = string>({
       </button>
     )}
     <TabsList
-      variant="line"
+      variant={pill ? 'default' : 'line'}
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
       style={{ maskImage: edgeMask, scrollPaddingInline: 'var(--space-content-inset)' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
-        'mb-4 flex h-10 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
+        pill
+          ? 'mb-3 flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap'
+          : 'mb-4 flex h-10 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -198,12 +204,16 @@ export function Tabs<V extends string = string>({
             aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
               // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
-              'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start rounded-none px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
-              insetFirstTab === 'panel'
-                ? 'first:ps-[calc(var(--panel-inset)+1px)]'
-                : insetFirstTab
-                  ? 'first:ps-[calc(var(--space-content-inset)+1px)]'
-                  : 'first:ps-0 first:pe-0',
+              pill
+                ? 'h-full flex-none shrink-0 snap-start px-3 data-active:font-medium'
+                : cn(
+                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start rounded-none px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
+                  insetFirstTab === 'panel'
+                    ? 'first:ps-[calc(var(--panel-inset)+1px)]'
+                    : insetFirstTab
+                      ? 'first:ps-[calc(var(--space-content-inset)+1px)]'
+                      : 'first:ps-0 first:pe-0',
+                ),
             )}
           >
             <span className="min-w-0 truncate">{t.label}</span>

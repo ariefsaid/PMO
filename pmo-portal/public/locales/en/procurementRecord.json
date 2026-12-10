@@ -162,6 +162,8 @@
     "overdue": "Overdue {{days}} days",
     "title": "Timeline",
     "inDateOrder": "in date order · missing steps aren’t required by your company",
+    "activityTitle": "Activity",
+    "activityDescription": "Changes to this purchase and its documents.",
     "fullHistory": "Full history",
     "procurementRaised": "Procurement raised",
     "all": "All",

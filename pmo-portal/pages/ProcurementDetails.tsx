@@ -86,6 +86,7 @@ import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContex
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
+import { ProcurementActivity } from './procurement/ProcurementActivity';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { LinkErpDocumentsDialog } from './procurement/LinkErpDocumentsDialog';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
@@ -904,7 +905,6 @@ const ProcurementDetails: React.FC = () => {
       {/* The record header carries the one current-stage action and document/menu actions. */}
       <RecordHeader
         panelInset
-        className="mb-3!"
         icon={null}
         name={p.title}
         statusBelowMetaOnMobile
@@ -969,8 +969,7 @@ const ProcurementDetails: React.FC = () => {
       onChange={setTab}
       ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
       idBase="procurement-detail"
-      tabsInsetFirstTab
-      tabListClassName="mb-0!"
+      sidePanel={<ProcurementActivity procurementId={p.id} />}
       beforeTabs={(
         <>
           {handoffTarget && <RunOnMount run={runHandoff} />}
@@ -1019,7 +1018,6 @@ const ProcurementDetails: React.FC = () => {
         id={tabPanelId('procurement-detail', tab)}
         aria-labelledby={tabId('procurement-detail', tab)}
         data-testid={`procurement-tabpanel-${tab}`}
-        className="pt-4 md:pt-6"
       >
         {tab === 'overview' && <RecordStack>
           <TimelineWithOrders focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />

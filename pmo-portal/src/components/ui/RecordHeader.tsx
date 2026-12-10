@@ -58,7 +58,7 @@ export interface RecordHeaderProps {
    * actions on their own row so the name is never truncated by them.
    */
   variant?: 'page' | 'drawer';
-  /** Page variant: keep the action zone on the title row at every width (a phone's lone ⋯ never gets its own row). */
+  /** Page variant: the action zone stays on the title row at every width (the default). Pass false to let it wrap to its own row. A drawer always wraps. */
   actionsOnTitleRow?: boolean;
   /** Page variant: collapse `secondaryOnMobile` stats behind a Details toggle on phone (<640px) so page content starts above the fold. */
   compactStatsOnMobile?: boolean;
@@ -100,7 +100,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   actions,
   actionsAfterPrimary = false,
   variant = 'page',
-  actionsOnTitleRow = false,
+  actionsOnTitleRow: actionsOnTitleRowProp,
   compactStatsOnMobile = false,
   band,
   children,
@@ -111,6 +111,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const label = menuLabel ?? t('uxs14.moreActions', 'More actions');
   const hasMenu = Boolean(menuItems && menuItems.length > 0);
   const isDrawer = variant === 'drawer';
+  // The record template puts the actions top right at every width, as its model does. A drawer keeps them on their own row.
+  const actionsOnTitleRow = actionsOnTitleRowProp ?? !isDrawer;
   const Heading = headingLevel === 2 ? 'h2' : 'h1';
   const [nameOpen, setNameOpen] = React.useState(false);
   const [mobileStatsOpen, setMobileStatsOpen] = React.useState(false);
