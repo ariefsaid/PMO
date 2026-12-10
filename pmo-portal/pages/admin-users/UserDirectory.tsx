@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ListState, DataTable, ListPage, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/ui';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import type { Tone } from '@/src/components/blocks/tone';
@@ -322,11 +323,14 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   );
 
   return (
+    <div className="min-w-0">
+    {/* The Administration title row carries the one title: the count chip follows it and the invite action ends it. */}
+    {state === undefined && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{total}</Badge></AdministrationTitleAddon>}
+    {actions && <AdministrationActions>{actions}</AdministrationActions>}
     <ListPage
       title={title ?? t('admin.users.allUsers', 'All users')}
       headingLevel={2}
-      count={state === undefined ? total : undefined}
-      primaryAction={actions}
+      hideHeader
       banner={state === undefined ? note : undefined}
       searchConfig={{
         value: typed,
@@ -400,6 +404,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
                 rows={rows}
                 columns={columns}
                 hiddenColumns={columnVisibility.hiddenColumns}
+                cardMenuCorner
                 mobileCardTitle={(u) => columns[0].cell(u)}
                 mobileCardDetails={(u) => (
                   <span className="flex min-w-0 flex-col gap-1.5">
@@ -434,5 +439,6 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
           </>
         )}
     </ListPage>
+    </div>
   );
 };
