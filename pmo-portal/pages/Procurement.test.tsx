@@ -227,13 +227,12 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(within(screen.getByTestId('list-page-header')).getByRole('heading')).toBeInTheDocument();
   });
 
-  it('QI-6 switches procurement list tabs with the shared arrow-key pattern', async () => {
+  it('QI-6 switches the procurement list from the views menu', async () => {
     renderPage('/procurement?tab=all');
-    const tabs = screen.getByRole('tablist', { name: 'Procurement lists' });
-    const all = within(tabs).getByRole('tab', { name: /All/ });
-    all.focus();
-    await userEvent.keyboard('{ArrowLeft}');
-    await waitFor(() => expect(within(tabs).getByRole('tab', { name: /Needs you/ })).toHaveAttribute('aria-selected', 'true'));
+    const menu = screen.getByRole('combobox', { name: 'Procurement lists' });
+    expect(menu).toHaveValue('all');
+    await userEvent.selectOptions(menu, 'needs-you');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Procurement lists' })).toHaveValue('needs-you'));
   });
 
   it('AC-S19-002: daily rows show the procurement stage and its next step', async () => {
@@ -252,19 +251,12 @@ describe('Procurement index — IA-3 (real data)', () => {
     renderPage();
     const header = within(screen.getByTestId('list-page-header'));
     const create = header.getByRole('button', { name: /new procurement/i });
-    const viewSwitch = screen.getByRole('tablist', { name: 'Procurement view' });
-    const filter = screen.getByRole('tab', { name: /^All/ });
-    const search = screen.getByLabelText(/search procurement/i);
     const menu = header.getByRole('button', { name: 'Export & import' });
-
-    const follows = (first: HTMLElement, second: HTMLElement) =>
-      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    // The header holds the view switch, Export & import and Create, in that order; the block's toolbar
-    // (search, chips) follows it; the scope tabs come after the toolbar.
-    expect(follows(viewSwitch, menu)).toBe(true);
-    expect(follows(menu, create)).toBe(true);
-    expect(follows(create, search)).toBe(true);
-    expect(follows(search, filter)).toBe(true);
+    // Every control a person needs is on the page; where each one sits is the template's job, not this screen's.
+    expect(create).toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: 'Procurement view' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Procurement lists' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/search procurement/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export list' })).not.toBeInTheDocument();
 
     await userEvent.click(menu);

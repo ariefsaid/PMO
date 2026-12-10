@@ -70,7 +70,8 @@
     "externalReferences": "External references",
     "value": "Value",
     "lifecycle": "Lifecycle",
-    "status": "Status"
+    "status": "Status",
+    "nextStep": "Next step"
   },
   "unknownRequester": "Unknown",
   "filter": {
@@ -78,7 +79,8 @@
     "supplier": "Supplier",
     "raisedBy": "Raised by",
     "status": "Status",
-    "filters": "Filters"
+    "filters": "Filters",
+    "stage": "Stage"
   },
   "statusFilter": {
     "all": "All statuses",
@@ -103,7 +105,8 @@
     "board": "Board",
     "label": "Procurement view",
     "groupBy": "Group by",
-    "groupNone": "None"
+    "groupNone": "None",
+    "groupNext": "Next step"
   },
   "age": {
     "oneDay": "1 day",
@@ -123,7 +126,11 @@
     "inProgress": "In progress",
     "invoiced": "Invoiced, not paid",
     "done": "Done",
-    "empty": "No procurements in this group."
+    "empty": "No procurements in this group.",
+    "needsApprovalHint": "Approve or return each request",
+    "inProgressHint": "Quotes, orders and deliveries under way",
+    "invoicedHint": "Supplier invoice received, payment due",
+    "doneHint": "Paid, returned or cancelled"
   },
   "grouped": {
     "label": "Procurements grouped by next step"
@@ -198,5 +205,10 @@
       "term": "Invoice age",
       "text": "Days since the oldest unpaid supplier invoice was dated, or recorded when it has no date."
     }
+  },
+  "card": {
+    "needsApproval": "Waiting for a decision",
+    "inProgress": "Quoted, ordered or delivered",
+    "invoiced": "Supplier invoice awaiting payment"
   }
 }

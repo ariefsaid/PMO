@@ -344,7 +344,7 @@ export function DataTableMobile<Row>({
         <li className="p-0">{listStateNode}</li>
       ) : (
         groupedRows.map((entry, entryIndex) => {
-          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-wrap items-center justify-between gap-x-4 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
+          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-nowrap items-center justify-between gap-x-3 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-left [&>*:last-child]:shrink-0 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
           if (entry.group && collapsedGroups.has(entry.group)) return null;
           const modelRow = entry.modelRow;
           return (
