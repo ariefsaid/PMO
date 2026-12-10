@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockingFindings, rawColours, critiqueScore, renderPlan, TEXT_SIZES, WIDTHS } from './proof.mjs';
+import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, TEXT_SIZES, WIDTHS } from './proof.mjs';
 
 test('the plan is 12 renders: 2 widths x 3 text sizes x app and reference', () => {
   const plan = renderPlan();
@@ -56,4 +56,11 @@ test('the same finding on two widths is one line with a count', () => {
 
 test('an allowed id does not block', () => {
   assert.equal(blockingFindings({ detect: [{ antipattern: 'nested-cards', severity: 'warning' }], allow: ['nested-cards'] }).length, 0);
+});
+
+test('the reference clip: an empty value means the whole page, "preview" means the block preview frame, anything else is a selector', () => {
+  assert.equal(refClipSelector(undefined), null);
+  assert.equal(refClipSelector(''), null);
+  assert.equal(refClipSelector('preview'), 'iframe[src*="/preview/"]');
+  assert.equal(refClipSelector('#frame'), '#frame');
 });
