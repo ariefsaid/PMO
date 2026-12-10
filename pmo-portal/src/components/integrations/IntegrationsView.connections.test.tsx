@@ -315,7 +315,7 @@ describe('Admin view (write controls visible)', () => {
 
       await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument());
       const alertDialog = screen.getByRole('alertdialog');
-      const confirmButton = alertDialog.querySelector('button[class*="destructive"]') as HTMLButtonElement;
+      const confirmButton = within(alertDialog).getByRole('button', { name: /^disconnect clickup$/i });
       fireEvent.click(confirmButton);
 
       await waitFor(() => {
@@ -496,7 +496,7 @@ describe('AC-IRUX-008 disconnect failure recovery', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^disconnect clickup$/i }));
     const dialog = screen.getByRole('alertdialog');
-    const confirm = dialog.querySelector('button[class*="destructive"]') as HTMLButtonElement;
+    const confirm = within(dialog).getByRole('button', { name: /^disconnect clickup$/i });
     expect(confirm).toBeTruthy();
     await user.click(confirm);
 

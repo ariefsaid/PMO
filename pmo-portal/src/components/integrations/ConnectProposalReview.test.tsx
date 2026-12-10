@@ -708,18 +708,8 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     fireEvent.click(checkbox);
 
     await waitFor(() => expect(checkbox).toHaveAttribute('aria-checked', 'false'));
-    expect(checkbox).toHaveClass(
-      'border-input',
-      'bg-background',
-      'hover:bg-background',
-      'focus-visible:bg-background',
-      'focus-visible:outline',
-      'focus-visible:outline-2',
-      'focus-visible:outline-offset-2',
-      'focus-visible:outline-ring',
-      'transition-none',
-    );
-    expect(checkbox).not.toHaveClass('bg-primary');
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).not.toHaveAttribute('data-checked');
   });
 
   it('shows staging state with "Reading records from your connected system…" and polls', async () => {

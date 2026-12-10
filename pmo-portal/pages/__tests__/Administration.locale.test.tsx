@@ -112,7 +112,8 @@ const renderPage = (section: 'users' | 'credits') =>
 describe('FR-L10N — embedded Users & Credits headings agree with the shell in Bahasa', () => {
   it('renders the Users embedded section heading as "Pengguna"', async () => {
     renderPage('users');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Pengguna' })).toBeInTheDocument();
+    // The users directory shows one title, the shell's h1 (no second embedded h2).
+    expect(await screen.findAllByRole('heading', { name: 'Pengguna' })).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Users' })).not.toBeInTheDocument();
   });
 
