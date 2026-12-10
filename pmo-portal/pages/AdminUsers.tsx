@@ -436,8 +436,8 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
 
   return (
     <div>
-      {/* The card's title band shows the name; this heading keeps it in the page outline. */}
-      {embedded ? <h2 className="sr-only">{t('admin.nav.users', 'Users')}</h2> : <h1 className="sr-only">{t('admin.nav.users', 'Users')}</h1>}
+      {/* Embedded, the Administration title row is the one heading. */}
+      {!embedded && <h1 className="sr-only">{t('admin.nav.users', 'Users')}</h1>}
 
       {/* Directory body (CROSS-65): toolbar, states, columns, row menu and manager navigation
           live in admin-users/UserDirectory; this page keeps the gates, mutations and confirms. */}

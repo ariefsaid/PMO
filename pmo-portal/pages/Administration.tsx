@@ -61,6 +61,7 @@ const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: 
     <PageHeader
       title={title ?? t('admin.nav.title', 'Administration')}
       action={<div className="flex flex-wrap items-center gap-2"><div id="administration-page-actions" className="flex gap-2" /><SettingsSaveAction /></div>}
+      titleAddon={section === 'users' ? <span id="administration-title-addon" className="contents" /> : undefined}
       help={section === 'accounting' ? <AccountingHelp /> : undefined}
       helpSubject={t('admin.nav.accounting', 'Accounting setup')}
     />

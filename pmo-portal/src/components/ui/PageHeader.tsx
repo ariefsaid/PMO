@@ -27,6 +27,8 @@ export interface PageHeaderProps {
    * because ~80 callers still pass one; `scripts/check-date-formatting.mjs` lists them and blocks new ones.
    */
   subtitle?: React.ReactNode;
+  /** Extra content right after the title and its count chip (a portal target, for a page whose list owns the count). */
+  titleAddon?: React.ReactNode;
   /** The title band of a framed list card: padded to the frame, no margin below. */
   framed?: boolean;
   className?: string;
@@ -45,6 +47,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   help,
   helpSubject,
   framed = false,
+  titleAddon,
   className,
   'data-testid': dataTestId = 'page-header',
 }) => {
@@ -66,6 +69,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           {count}
         </Badge>
       )}
+      {titleAddon}
       {hasHelp && (
         <HelpPopover subject={helpSubject ?? (typeof title === 'string' ? title : '')}>
           {help}
