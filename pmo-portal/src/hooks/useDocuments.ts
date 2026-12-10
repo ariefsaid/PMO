@@ -5,7 +5,7 @@ import {
   type ProjectDocumentInput,
   type DocStatus,
 } from '@/src/lib/repositories';
-import type { DocumentRegisterPage, DocumentRegisterPageOptions } from '@/src/lib/db/documents';
+import type { DocumentRegisterPage, DocumentRegisterPageOptions } from '@/src/lib/repositories/types';
 import { useAuth } from '@/src/auth/useAuth';
 import { AppError } from '@/src/lib/appError';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';

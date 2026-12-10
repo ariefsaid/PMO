@@ -9,6 +9,8 @@ import type {
 } from '@/src/lib/m365/recordFolders';
 import type { PreparedAgentAttachmentUpload } from '@/src/lib/db/agentAttachments';
 
+export type { DocumentRegisterPage, DocumentRegisterPageOptions };
+
 export interface DocumentRepository {
   /** The per-project document register (metadata only; ordered by code). */
   list(projectId: string): Promise<ProjectDocumentRow[]>;
