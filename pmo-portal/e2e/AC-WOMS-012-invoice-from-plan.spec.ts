@@ -100,9 +100,9 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
 
     await page.goto('/projects/' + projectId + '/overview');
     // For a role that sees money, the count sits in the Money position block (no lazy slot to wait for).
-    const milestonesLink = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
-    await milestonesLink.scrollIntoViewIfNeeded();
-    await milestonesLink.click();
+    const milestonesLinkAgain = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
+    await milestonesLinkAgain.scrollIntoViewIfNeeded();
+    await milestonesLinkAgain.click();
     const updatedOrder = page.getByRole('table', { name: 'Work order', exact: true })
       .getByRole('row').filter({ hasText: workOrderNumber });
     await expect(updatedOrder.getByTestId('billing-milestone-' + workOrderId)
