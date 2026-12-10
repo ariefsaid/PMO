@@ -24,14 +24,15 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
   // The case code only: the header's pr_number and po_number columns are not proof that such a record exists.
   const reference = p.code ?? null;
   const rental = p.rental_from ? [day(p.rental_from), day(p.rental_to)].filter(Boolean).join(' - ') : null;
-  const extra: DetailRow[] = [
+  const candidates: Array<DetailRow | null> = [
     reference ? { label: t('overview.reference', 'Reference'), value: <span className="record-id">{reference}</span> } : null,
     { label: t('overview.created', 'Created'), value: day(p.created_at) ?? '—' },
     day(p.needed_by) ? { label: t('overview.neededBy', 'Needed by'), value: day(p.needed_by) } : null,
     rental ? { label: t('overview.rental', 'Rental period'), value: rental } : null,
     maySeePrices ? { label: t('overview.value', 'Value'), value: <span className="tabular-nums">{formatCurrency(Number(p.total_value), p.currency)}</span> } : null,
     { label: t('overview.updated', 'Updated'), value: <time dateTime={p.updated_at}>{day(p.updated_at) ?? '—'}</time> },
-  ].filter((row): row is DetailRow => row !== null);
+  ];
+  const extra = candidates.filter((row): row is DetailRow => row !== null);
   const rows = [...detailRows, ...extra];
   const net = itemsNetTotal(p.items);
 
