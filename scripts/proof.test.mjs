@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, TEXT_SIZES, WIDTHS } from './proof.mjs';
+import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, takeClicks, TEXT_SIZES, WIDTHS } from './proof.mjs';
 
 test('the plan is 12 renders: 2 widths x 3 text sizes x app and reference', () => {
   const plan = renderPlan();
@@ -63,4 +63,12 @@ test('the reference clip: an empty value means the whole page, "preview" means t
   assert.equal(refClipSelector(''), null);
   assert.equal(refClipSelector('preview'), 'iframe[src*="/preview/"]');
   assert.equal(refClipSelector('#frame'), '#frame');
+});
+
+test('--click flags are pulled out in order and the other arguments stay', () => {
+  const { steps, rest } = takeClicks(['/x', '--click', '[data-testid=a]', '--ref', 'https://r.example', '--click', 'button.b']);
+  assert.deepEqual(steps, ['[data-testid=a]', 'button.b']);
+  assert.deepEqual(rest, ['/x', '--ref', 'https://r.example']);
+  assert.deepEqual(takeClicks(['/x']).steps, []);
+  assert.deepEqual(takeClicks(['/x', '--click']).rest, ['/x', '--click']);
 });

@@ -61,7 +61,8 @@ export {
 } from './ConfirmDialog';
 export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from './UnsavedChangesDialog';
 export { DecisionContextSummary, type DecisionContextSummaryProps } from './DecisionContextSummary';
-export { Drawer, type DrawerProps } from './Drawer';
+export { Drawer, DrawerSection, DrawerTotals, type DrawerProps, type DrawerTotalRow } from './Drawer';
+export { FormLines, FormLine, FormLineFigure, type FormLinesProps, type FormLinesHead } from './FormLines';
 
 export { Kanban, KanbanColumn, KanbanCard, type KanbanColumnProps, type KanbanCardProps, type DropState } from './Kanban';
 export { KanbanStageIndicator, type KanbanStageItem, type KanbanStageIndicatorProps } from './KanbanStageIndicator';
@@ -162,3 +163,4 @@ export {
 export { FilterBar, type FilterBarProps, type FilterBarFilter } from './FilterBar';
 export { useUrlFilters } from './useUrlFilters';
 export { parsePageParam, useClampPage } from './usePageParam';
+export { useIsDesktop } from './useIsDesktop';
