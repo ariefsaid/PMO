@@ -50,7 +50,7 @@ describe('material request approval settings', () => {
   it('AC-MRQ-021 a non-Admin does not see the cut-off control', () => {
     h.role = 'Engineer';
     render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
-    expect(screen.queryByText('Daily cut-off')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Daily cut-off' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Time$/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe('material request approval settings', () => {
   it('AC-MRQ-021 an Admin sees the cut-off control and can save it', () => {
     h.role = 'Admin';
     render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
-    expect(screen.getByText('Daily cut-off')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Daily cut-off' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Time$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });

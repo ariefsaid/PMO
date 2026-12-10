@@ -3,7 +3,10 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, PageHeader, Checkbox, DateField, ListState, RecordSection, RecordStack, SelectField, TextField, useToast } from '@/src/components/ui';
+import { Button, Checkbox, DateField, ListState, SelectField, TextField, useToast } from '@/src/components/ui';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
+import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';
 import { useAuth } from '@/src/auth/useAuth';
@@ -50,16 +53,17 @@ const ChainEditor: React.FC = () => {
   const valid = steps.length > 0 && steps.every((s) => s.label.trim());
   const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save } : null);
   return (
-    <RecordSection title={t('settings.chain', 'Approval chain')} subline={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}>
-      {chain.isPending && <ListState variant="loading" rows={2} />}
-      {chain.isError && <ListState variant="error" title={t('settings.chainError', "Couldn't load the chain")} onRetry={() => void chain.refetch()} />}
+    <SettingsSection title={t('settings.chain', 'Approval chain')} description={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}
+      notice={<>
+        {chain.isPending && <ListState variant="loading" rows={2} />}
+        {chain.isError && <ListState variant="error" title={t('settings.chainError', "Couldn't load the chain")} onRetry={() => void chain.refetch()} />}
+        {chain.data && error && <FormErrorStrip>{error}</FormErrorStrip>}
+        {chain.data && steps.length === 0 && <p className="text-muted-foreground">{t('settings.noChain', 'No steps yet. Requests cannot be sent until a chain exists.')}</p>}
+      </>}>
       {chain.data && <>
-        {error && <FormErrorStrip>{error}</FormErrorStrip>}
-        {steps.length === 0 && <p className="text-muted-foreground">{t('settings.noChain', 'No steps yet. Requests cannot be sent until a chain exists.')}</p>}
-        <ol className="space-y-3">
-          {steps.map((s, i) => (
-            <li key={i} className="grid gap-3 border-b border-border py-4 last:border-b-0 md:grid-cols-2" data-testid="chain-step">
-              <p className="font-medium md:col-span-2">{t('settings.stepN', 'Step {{n}}', { n: i + 1 })}</p>
+        {steps.map((s, i) => (
+          <SettingRow key={i} label={t('settings.stepN', 'Step {{n}}', { n: i + 1 })}>
+            <div className="grid w-full gap-3" data-testid="chain-step">
               {(builtInOn || s.jobRole) && (
                 <SelectField label={t('settings.jobRole', 'Built-in role that decides')} value={s.jobRole ?? ''} fullWidth disabled={!canManage || !builtInOn}
                   onChange={(v) => { const base = baseLevelOf(v); edit(i, base ? { jobRole: v, role: base } : { jobRole: null }); }}
@@ -71,25 +75,27 @@ const ChainEditor: React.FC = () => {
               <SelectField label={t('settings.role', 'Role')} value={s.role} onChange={(v) => edit(i, { role: v as Role })} fullWidth disabled={!canManage || !!s.jobRole}
                 options={ROLES.map((r) => ({ value: r, label: labels.role[r] ?? r }))}
                 helper={s.jobRole ? t('settings.roleSetByJobRole', 'Set by the built-in role.') : undefined} />
-              <TextField label={t('settings.purpose', 'What this step checks')} value={s.label} onChange={(v) => edit(i, { label: v })} disabled={!canManage} />
+              <TextField label={t('settings.purpose', 'What this step checks')} value={s.label} onChange={(v) => edit(i, { label: v })} disabled={!canManage} fullWidth />
               <Checkbox checked={s.onlyOverPlan} disabled={!canManage} onChange={(v) => edit(i, { onlyOverPlan: v })}
                 label={t('settings.onlyOverPlan', 'Only when a line is over plan')}>{t('settings.onlyOverPlan', 'Only when a line is over plan')}</Checkbox>
-              {canManage && <span className="flex flex-wrap gap-2 md:col-span-2">
+              {canManage && <span className="flex flex-wrap gap-2">
                 <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>{t('settings.moveUp', 'Move up')}</Button>
                 <Button variant="ghost" size="sm" disabled={i === steps.length - 1} onClick={() => move(i, 1)}>{t('settings.moveDown', 'Move down')}</Button>
                 <Button variant="ghost" size="sm" onClick={() => setDraft(steps.filter((_, j) => j !== i))}>{t('settings.removeStep', 'Remove step')}</Button>
               </span>}
-            </li>
-          ))}
-        </ol>
+            </div>
+          </SettingRow>
+        ))}
         <CanWrite entity="approvalChain" action="manage">
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setDraft([...steps, { role: 'Project Manager', jobRole: null, label: '', onlyOverPlan: false }])}>{t('settings.addStep', 'Add step')}</Button>
-            {!pageSave && <Button variant="primary" disabled={!draft || !valid} loading={m.setChain.isPending} onClick={() => void save()}>{t('settings.saveChain', 'Save chain')}</Button>}
-          </div>
+          <SettingRow label={t('settings.stepsLabel', 'Steps')}>
+            <span className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setDraft([...steps, { role: 'Project Manager', jobRole: null, label: '', onlyOverPlan: false }])}>{t('settings.addStep', 'Add step')}</Button>
+              {!pageSave && <Button variant="primary" disabled={!draft || !valid} loading={m.setChain.isPending} onClick={() => void save()}>{t('settings.saveChain', 'Save chain')}</Button>}
+            </span>
+          </SettingRow>
         </CanWrite>
       </>}
-    </RecordSection>
+    </SettingsSection>
   );
 };
 
@@ -109,14 +115,16 @@ const CutoffEditor: React.FC = () => {
   };
   const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: cutoff.isError, busy: m.setCutoff.isPending, save });
   return (
-    <RecordSection title={t('settings.cutoff', 'Daily cut-off')} subline={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}>
-      {cutoff.isError && <ListState variant="error" title={t('settings.cutoffError', "Couldn't load the cut-off")} onRetry={() => void cutoff.refetch()} />}
-      {error && <FormErrorStrip>{error}</FormErrorStrip>}
-      {!cutoff.isError && <div className="flex flex-wrap items-end gap-2">
-        <TextField label={t('settings.cutoffTime', 'Time')} type="time" value={shown} onChange={setValue} />
+    <SettingsSection title={t('settings.cutoff', 'Daily cut-off')} description={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}
+      notice={<>
+        {cutoff.isError && <ListState variant="error" title={t('settings.cutoffError', "Couldn't load the cut-off")} onRetry={() => void cutoff.refetch()} />}
+        {error && <FormErrorStrip>{error}</FormErrorStrip>}
+      </>}>
+      {!cutoff.isError && <SettingRow label={t('settings.cutoffTime', 'Time')}>
+        <TextField label={t('settings.cutoffTime', 'Time')} hideLabel type="time" value={shown} onChange={setValue} />
         {!pageSave && <Button variant="primary" disabled={value === null} loading={m.setCutoff.isPending} onClick={() => void save()}>{t('settings.saveCutoff', 'Save cut-off')}</Button>}
-      </div>}
-    </RecordSection>
+      </SettingRow>}
+    </SettingsSection>
   );
 };
 
@@ -165,67 +173,63 @@ const DeliveryNoteEditor: React.FC = () => {
 
   const pageSave = useSettingsSaveEntry({ dirty, invalid: !valid, busy: m.setDeliveryNoteSettings.isPending, save });
   return (
-    <RecordSection
+    <SettingsSection
       title={t('settings.deliveryNote', 'Printable delivery note')}
-      subline={t('settings.deliveryNoteSub', 'Generate a printable delivery note with signature blocks for approved material requests.')}
+      description={t('settings.deliveryNoteSub', 'Generate a printable delivery note with signature blocks for approved material requests.')}
+      notice={<>
+        {dnQuery.isPending && <ListState variant="loading" rows={2} />}
+        {dnQuery.isError && (
+          <ListState
+            variant="error"
+            title={t('settings.deliveryNoteError', "Couldn't load delivery note settings")}
+            onRetry={() => void dnQuery.refetch()}
+          />
+        )}
+        {dnQuery.data && error && <FormErrorStrip>{error}</FormErrorStrip>}
+      </>}
     >
-      {dnQuery.isPending && <ListState variant="loading" rows={2} />}
-      {dnQuery.isError && (
-        <ListState
-          variant="error"
-          title={t('settings.deliveryNoteError', "Couldn't load delivery note settings")}
-          onRetry={() => void dnQuery.refetch()}
-        />
-      )}
       {dnQuery.data && (
-        <div className="space-y-4" data-testid="delivery-note-settings-editor">
-          {error && <FormErrorStrip>{error}</FormErrorStrip>}
-          <div className="space-y-3">
-              <p className="text-sm font-medium text-foreground">
-                {t('settings.signatureBlocks', 'Signature blocks')}
-              </p>
-              <div className="space-y-2">
-                {blocks.map((block, idx) => (
-                  <div key={idx} className="flex items-center gap-2" data-testid={`signature-block-input-${idx}`}>
-                    <TextField
-                      label={`${t('settings.signatureBlock', 'Signature block')} ${idx + 1}`}
-                      hideLabel
-                      value={block}
-                      onChange={(v) => editBlock(idx, v)}
-                      placeholder={`Block ${idx + 1}`}
-                      fullWidth
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={blocks.length <= 1}
-                      onClick={() => removeBlock(idx)}
-                      aria-label={`${t('settings.removeSignatureBlock', 'Remove')} ${idx + 1}`}
-                    >
-                      {t('settings.removeSignatureBlock', 'Remove')}
-                    </Button>
-                  </div>
-                ))}
+        <SettingRow label={t('settings.signatureBlocks', 'Signature blocks')}>
+          <div className="flex w-full flex-col gap-3" data-testid="delivery-note-settings-editor">
+            {blocks.map((block, idx) => (
+              <div key={idx} className="flex items-center gap-2" data-testid={`signature-block-input-${idx}`}>
+                <TextField
+                  label={`${t('settings.signatureBlock', 'Signature block')} ${idx + 1}`}
+                  hideLabel
+                  value={block}
+                  onChange={(v) => editBlock(idx, v)}
+                  placeholder={`Block ${idx + 1}`}
+                  fullWidth
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={blocks.length <= 1}
+                  onClick={() => removeBlock(idx)}
+                  aria-label={`${t('settings.removeSignatureBlock', 'Remove')} ${idx + 1}`}
+                >
+                  {t('settings.removeSignatureBlock', 'Remove')}
+                </Button>
               </div>
+            ))}
+            <span className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={addBlock}>
                 {t('settings.addSignatureBlock', 'Add signature block')}
               </Button>
+              {!pageSave && <Button
+                variant="primary"
+                disabled={!dirty || !valid}
+                loading={m.setDeliveryNoteSettings.isPending}
+                onClick={() => void save()}
+                data-testid="save-delivery-note-settings-button"
+              >
+                {t('settings.saveDeliveryNote', 'Save delivery note settings')}
+              </Button>}
+            </span>
           </div>
-
-          <div className="pt-2">
-            {!pageSave && <Button
-              variant="primary"
-              disabled={!dirty || !valid}
-              loading={m.setDeliveryNoteSettings.isPending}
-              onClick={() => void save()}
-              data-testid="save-delivery-note-settings-button"
-            >
-              {t('settings.saveDeliveryNote', 'Save delivery note settings')}
-            </Button>}
-          </div>
-        </div>
+        </SettingRow>
       )}
-    </RecordSection>
+    </SettingsSection>
   );
 };
 
@@ -264,28 +268,32 @@ const StandInEditor: React.FC = () => {
   };
   const live = (standIns.data ?? []).filter((s) => !s.revokedAt);
   return (
-    <RecordSection title={t('settings.standIn', 'Stand-ins')} subline={t('settings.standInSub', 'Someone who can approve in your place for a date range. One hop only: a stand-in cannot hand it on.')}>
-      {standIns.isError && <ListState variant="error" title={t('settings.standInError', "Couldn't load stand-ins")} onRetry={() => void standIns.refetch()} />}
-      {live.length === 0 && standIns.data && <p className="mb-3 text-muted-foreground">{t('settings.noStandIns', 'No stand-ins set.')}</p>}
-      <ul className="mb-3 space-y-2">
-        {live.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2" data-testid="stand-in-row">
-            <span>{t('settings.standInRow', '{{standIn}} for {{delegator}}, {{from}} to {{to}}', { standIn: displayName(s.standInId), delegator: displayName(s.delegatorId), from: formatDay(s.startsOn), to: formatDay(s.endsOn) })}</span>
-            {may('manage', 'standIn', { record: { delegator_id: s.delegatorId }, currentUserId: currentUser?.id }) &&
-              <Button variant="ghost" size="sm" onClick={() => void revoke(s.id)}>{t('settings.revoke', 'End')}</Button>}
-          </li>
-        ))}
-      </ul>
-      {error && <FormErrorStrip>{error}</FormErrorStrip>}
-      <div className="space-y-2">
-        {isAdmin && <SelectField label={t('settings.delegator', 'Person who is away')} value={delegator} onChange={setDelegator} fullWidth options={people} />}
-        <SelectField label={t('settings.standInPerson', 'Stand-in')} required value={standIn} onChange={setStandIn} fullWidth
-          options={[{ value: '', label: t('settings.chooseStandIn', 'Choose a colleague') }, ...people.filter((p) => p.value !== delegator)]} />
-        <DateField label={t('settings.from', 'From')} required value={from} onChange={setFrom} fullWidth />
-        <DateField label={t('settings.to', 'To')} required value={to} min={from || undefined} onChange={setTo} fullWidth />
-        <Button variant="primary" disabled={!may_ || !standIn || !from || !to} loading={m.setStandIn.isPending} onClick={() => void add()}>{t('settings.addStandIn', 'Add stand-in')}</Button>
-      </div>
-    </RecordSection>
+    <SettingsSection title={t('settings.standIn', 'Stand-ins')} description={t('settings.standInSub', 'Someone who can approve in your place for a date range. One hop only: a stand-in cannot hand it on.')}
+      notice={standIns.isError && <ListState variant="error" title={t('settings.standInError', "Couldn't load stand-ins")} onRetry={() => void standIns.refetch()} />}>
+      <SettingRow label={t('settings.currentStandIns', 'Current stand-ins')}>
+        {live.length === 0 && standIns.data && <p className="text-muted-foreground">{t('settings.noStandIns', 'No stand-ins set.')}</p>}
+        <ul className="flex w-full flex-col gap-2">
+          {live.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2" data-testid="stand-in-row">
+              <span>{t('settings.standInRow', '{{standIn}} for {{delegator}}, {{from}} to {{to}}', { standIn: displayName(s.standInId), delegator: displayName(s.delegatorId), from: formatDay(s.startsOn), to: formatDay(s.endsOn) })}</span>
+              {may('manage', 'standIn', { record: { delegator_id: s.delegatorId }, currentUserId: currentUser?.id }) &&
+                <Button variant="ghost" size="sm" onClick={() => void revoke(s.id)}>{t('settings.revoke', 'End')}</Button>}
+            </li>
+          ))}
+        </ul>
+      </SettingRow>
+      <SettingRow label={t('settings.addStandIn', 'Add stand-in')}>
+        <div className="grid w-full gap-3">
+          {error && <FormErrorStrip>{error}</FormErrorStrip>}
+          {isAdmin && <SelectField label={t('settings.delegator', 'Person who is away')} value={delegator} onChange={setDelegator} fullWidth options={people} />}
+          <SelectField label={t('settings.standInPerson', 'Stand-in')} required value={standIn} onChange={setStandIn} fullWidth
+            options={[{ value: '', label: t('settings.chooseStandIn', 'Choose a colleague') }, ...people.filter((p) => p.value !== delegator)]} />
+          <DateField label={t('settings.from', 'From')} required value={from} onChange={setFrom} fullWidth />
+          <DateField label={t('settings.to', 'To')} required value={to} min={from || undefined} onChange={setTo} fullWidth />
+          <span><Button variant="primary" disabled={!may_ || !standIn || !from || !to} loading={m.setStandIn.isPending} onClick={() => void add()}>{t('settings.addStandIn', 'Add stand-in')}</Button></span>
+        </div>
+      </SettingRow>
+    </SettingsSection>
   );
 };
 
@@ -294,17 +302,18 @@ const MaterialRequestSettingsPage: React.FC = () => {
   const { t } = useTranslation('materialRequests');
   const navigate = useNavigate();
   return (
-    <div>
-      <BackBar label={t('form.back', 'Material requests')} onBack={() => navigate('/material-requests')} />
-      <PageHeader title={t('settings.title', 'Material request settings')} action={<SettingsSaveAction />} />
-      <RecordStack>
-        <ChainEditor />
-        <CanWrite entity="approvalChain" action="manage"><CutoffEditor /></CanWrite>
-        <CanWrite entity="approvalChain" action="manage"><ModuleGate module="modulePurchasingExtras"><DeliveryNoteEditor /></ModuleGate></CanWrite>
-        <CanWrite entity="approvalChain" action="manage"><UsageThresholdsEditor /><UsageInstalledSourceEditor /></CanWrite>
-        <StandInEditor />
-      </RecordStack>
-    </div>
+    <SettingsPage
+      title={t('settings.title', 'Material request settings')}
+      navLabel={t('settings.navLabel', 'On this page')}
+      back={<BackBar label={t('form.back', 'Material requests')} onBack={() => navigate('/material-requests')} />}
+      action={<SettingsSaveAction />}
+    >
+      <ChainEditor />
+      <CanWrite entity="approvalChain" action="manage"><CutoffEditor /></CanWrite>
+      <CanWrite entity="approvalChain" action="manage"><ModuleGate module="modulePurchasingExtras"><DeliveryNoteEditor /></ModuleGate></CanWrite>
+      <CanWrite entity="approvalChain" action="manage"><UsageThresholdsEditor /><UsageInstalledSourceEditor /></CanWrite>
+      <StandInEditor />
+    </SettingsPage>
   );
 };
 const MaterialRequestSettings: React.FC = () => <SettingsSaveProvider><MaterialRequestSettingsPage /></SettingsSaveProvider>;

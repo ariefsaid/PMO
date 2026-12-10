@@ -26,14 +26,14 @@ describe('AC-MUT-010 usage warning settings are Admin-only', () => {
   it('a non-Admin does not see the threshold fields', () => {
     h.role = 'Engineer';
     render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
-    expect(screen.queryByText('Usage warnings')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Usage warnings' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('First warning (% of plan)')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Installed material comes from')).not.toBeInTheDocument();
   });
   it('an Admin sees both fields and the save button', () => {
     h.role = 'Admin';
     render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
-    expect(screen.getByText('Usage warnings')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Usage warnings' })).toBeInTheDocument();
     expect(screen.getByLabelText('First warning (% of plan)')).toBeInTheDocument();
     expect(screen.getByLabelText('Second warning (% of plan)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();

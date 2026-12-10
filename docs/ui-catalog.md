@@ -40,6 +40,7 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
 | `EntityFormModal` | Page template | The form dialog: title, fields, error summary, save and cancel in a fixed place | A user creates or edits one record | `pages/AdministrationDocumentCategories.tsx` |
 | `Drawer` | Page template | A side panel that opens over a list and closes back to the same place | A user reads or edits a record without leaving the list | `pages/TimesheetReview.tsx` |
+| `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows in one frame card, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
 
 ### Blocks
 
@@ -53,3 +54,5 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `GroupHeader` | Block | The line that opens a group of rows: a coloured dot, the name, a hint and the row count | A list groups its rows (for example by next step) | `pages/Procurement.tsx` |
 | `TwoLineCell` | Block | The first cell of a row: a name over one grey line, each line cut to one row | A table cell holds a name and a small fact | `pages/Procurement.tsx` |
 | `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line | A table cell shows who owns a row | `pages/Procurement.tsx` |
+| `SettingsSection` | Block | One group of settings: a title and description on the frame, a notice line, and rows divided by a line in a white card | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
+| `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |
