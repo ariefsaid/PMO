@@ -48,6 +48,32 @@ export function refClipSelector(value) {
   return value === 'preview' ? 'iframe[src*="/preview/"]' : value;
 }
 
+/**
+ * Pure: the detector's spawn result -> its findings. The detector exits 0 with no finding and 2 with findings,
+ * both with a JSON array on stdout. Any other exit, a failed start, empty output or output that is not an array
+ * is a blocking `detector-error`, never "no findings".
+ */
+export function detectorFindings({ status, stdout, stderr, error } = {}) {
+  const fail = (message) => [{ antipattern: 'detector-error', severity: 'error', message: String(message).slice(0, 200) }];
+  if (error) return fail(error.message ?? error);
+  if (status !== 0 && status !== 2) return fail(`exit ${status}: ${stderr || stdout || 'no output'}`);
+  if (!stdout || !stdout.trim()) return fail(stderr || 'empty output');
+  try {
+    const found = JSON.parse(stdout);
+    return Array.isArray(found) ? found : fail('output is not a list of findings');
+  } catch (e) {
+    return fail(`output is not JSON: ${e.message}`);
+  }
+}
+
+/** Pure: did the page land on the route? A redirect (to the sign-in page, say) does not end with it. */
+export function landedOnRoute(url, route) {
+  let path;
+  try { path = new URL(url).pathname; } catch { return false; }
+  const bare = (p) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
+  return bare(path).endsWith(bare(route));
+}
+
 /** Pure: pull every `--click <selector>` out of the arguments. Returns the selectors, in order, and the arguments left. */
 export function takeClicks(args) {
   const steps = [];
@@ -207,8 +233,12 @@ async function main() {
         // The app render, the detector and the raw colour scan share one live page.
         const ctx = await browser.newContext({ viewport, colorScheme: 'light', storageState: state });
         const page = await ctx.newPage();
-        await page.goto(base + route, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+        let navError = '';
+        await page.goto(base + route, { waitUntil: 'networkidle', timeout: 45000 }).catch((e) => { navError = e.message; });
         await page.waitForTimeout(2000);
+        if (!landedOnRoute(page.url(), route)) {
+          detect.push({ antipattern: 'wrong-page', severity: 'error', message: `landed on ${page.url()}, not ${route}${navError ? ` (${navError.slice(0, 100)})` : ''}`, width, size: s.name });
+        }
         for (const selector of clicks) {
           await page.locator(selector).first().click({ timeout: 15000 });
           await page.waitForTimeout(3000);
@@ -220,9 +250,7 @@ async function main() {
         const elements = await page.evaluate(() => [...document.querySelectorAll('[style],[class]')].map((e) => ({ style: e.getAttribute('style') || '', cls: typeof e.className === 'string' ? e.className : '' })));
         for (const hit of rawColours(elements)) raw.push({ ...hit, width, size: s.name });
         const d = spawnSync(join(ROOT, '.claude/skills/impeccable/scripts/impeccable'), ['detect', '--cdp', String(cdpPort), '--target', new URL(base).host + route, '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 });
-        try { for (const f of JSON.parse(d.stdout || '[]')) detect.push({ ...f, width, size: s.name }); } catch {
-          detect.push({ antipattern: 'detector-error', severity: 'error', message: (d.stderr || d.stdout || 'no output').slice(0, 200), width, size: s.name });
-        }
+        for (const f of detectorFindings(d)) detect.push({ ...f, width, size: s.name });
         await ctx.close();
 
         // The reference render, zoomed like the app's text size so the two compare.

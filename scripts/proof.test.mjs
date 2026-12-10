@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, takeClicks, TEXT_SIZES, WIDTHS } from './proof.mjs';
+import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, takeClicks, detectorFindings, landedOnRoute, TEXT_SIZES, WIDTHS } from './proof.mjs';
 
 test('the plan is 12 renders: 2 widths x 3 text sizes x app and reference', () => {
   const plan = renderPlan();
@@ -71,4 +71,26 @@ test('--click flags are pulled out in order and the other arguments stay', () =>
   assert.deepEqual(rest, ['/x', '--ref', 'https://r.example']);
   assert.deepEqual(takeClicks(['/x']).steps, []);
   assert.deepEqual(takeClicks(['/x', '--click']).rest, ['/x', '--click']);
+});
+
+test('the detector: empty output, a failed start or a bad exit is a blocking detector-error, never no findings', () => {
+  for (const r of [{ status: 0, stdout: '' }, { status: 1, stdout: '[]', stderr: 'boom' }, { status: null, stdout: '', error: new Error('ENOENT') }, { status: 0, stdout: 'not json' }, { status: 0, stdout: '{}' }]) {
+    const found = detectorFindings(r);
+    assert.equal(found.length, 1);
+    assert.equal(found[0].antipattern, 'detector-error');
+    assert.equal(blockingFindings({ detect: found }).length, 1);
+  }
+});
+
+test('the detector: exit 0 and exit 2 with a JSON list are real results', () => {
+  assert.deepEqual(detectorFindings({ status: 0, stdout: '[]' }), []);
+  assert.deepEqual(detectorFindings({ status: 2, stdout: '[{"antipattern":"x"}]' }), [{ antipattern: 'x' }]);
+});
+
+test('the page must land on the route: a redirect to the sign-in page fails', () => {
+  assert.equal(landedOnRoute('http://localhost:5173/procurement', '/procurement'), true);
+  assert.equal(landedOnRoute('http://localhost:5173/procurement/?tab=a#x', '/procurement'), true);
+  assert.equal(landedOnRoute('http://localhost:5173/login', '/procurement'), false);
+  assert.equal(landedOnRoute('http://localhost:5173/login?next=%2Fprocurement', '/procurement'), false);
+  assert.equal(landedOnRoute('http://localhost:5173/', '/'), true);
 });
