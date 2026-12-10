@@ -6,6 +6,8 @@
  *   node scripts/proof.mjs /procurement --ref https://reui.io/blocks/data-grid/advanced/data-grid-advanced-28 --as exec@acme.test
  *   options: --base http://localhost:5173   the running dev server (or SHOT_BASE)
  *            --allow id,id                   finding ids to let through (a known, ticketed defect); they are named on the page
+ *            --ref-clip preview|<css selector> clip the reference render to one element ("preview" = the block's preview
+ *                                             frame on reui.io, opened on its own address at the frame's width, so no site menu); default: the whole page
  *            --out docs/private/proof/<name> where the page and the pictures go (default: from the route)
  *
  * On every app render it runs three checks:
@@ -36,6 +38,12 @@ export const TEXT_SIZES = [
 ];
 export const WIDTHS = [1440, 390];
 const HEIGHT = { 1440: 900, 390: 844 };
+
+/** Pure: the element the reference render is clipped to; null = the whole page. */
+export function refClipSelector(value) {
+  if (!value) return null;
+  return value === 'preview' ? 'iframe[src*="/preview/"]' : value;
+}
 
 /** Pure: the 12 renders. */
 export function renderPlan() {
@@ -135,10 +143,11 @@ async function main() {
   const ref = take('--ref');
   const role = take('--as', 'exec@acme.test');
   const base = (take('--base', process.env.SHOT_BASE || 'http://localhost:5173')).replace(/\/$/, '');
+  const refClip = refClipSelector(take('--ref-clip', ''));
   const allow = take('--allow', '').split(',').filter(Boolean);
   const route = args[0];
   if (!route?.startsWith('/') || !ref || !/^https?:/.test(ref)) {
-    console.error('usage: node scripts/proof.mjs /route --ref https://reference.example/page [--as seed-user-email] [--base http://localhost:5173] [--out dir]');
+    console.error('usage: node scripts/proof.mjs /route --ref https://reference.example/page [--as seed-user-email] [--base http://localhost:5173] [--ref-clip preview] [--out dir]');
     process.exit(2);
   }
   const out = resolve(take('--out', join(ROOT, 'docs/private/proof', route.replace(/^\//, '').replace(/[^\w-]+/g, '-') || 'home')));
@@ -152,6 +161,7 @@ async function main() {
   const browser = await chromium.launch({ args: [`--remote-debugging-port=${cdpPort}`] });
   const secrets = mkdtempSync(join(tmpdir(), 'proof-'));
   const shots = {};
+  let frameSrc = null; // the block preview's own address, read at the first width that shows the frame
   const results = [];
   try {
     // One real sign-in. Each text size is the same session plus its own localStorage value.
@@ -205,7 +215,35 @@ async function main() {
         await rpage.evaluate((z) => { document.documentElement.style.zoom = String(z); }, s.zoom);
         await rpage.waitForTimeout(500);
         const rfile = `reference-${s.name}-${width}.png`;
-        await rpage.screenshot({ path: join(out, rfile), fullPage: true });
+        const clipTarget = refClip ? rpage.locator(refClip).first() : null;
+        const found = clipTarget ? await clipTarget.count() : 0;
+        const tag = found ? await clipTarget.evaluate((e) => e.tagName) : '';
+        if (found && tag === 'IFRAME') frameSrc = await clipTarget.getAttribute('src');
+        if (refClip && refClip.startsWith('iframe') && !found && frameSrc) {
+          // A phone-width page has no frame: open the frame's address at the phone width.
+          const fctx = await browser.newContext({ viewport, colorScheme: 'light', deviceScaleFactor: 1 });
+          const fpage = await fctx.newPage();
+          await fpage.goto(new URL(frameSrc, ref).href, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+          await fpage.waitForTimeout(2500);
+          await fpage.evaluate((z) => { document.documentElement.style.zoom = String(z); }, s.zoom);
+          await fpage.waitForTimeout(500);
+          await fpage.screenshot({ path: join(out, rfile), fullPage: true });
+          await fctx.close();
+        } else if (found && tag === 'IFRAME') {
+          // A block preview is a framed page. A shot of the frame element shows the site's sticky menu over it and
+          // an unloaded body, so open the frame's own address in a page as wide as the frame, and shoot that.
+          const box = await clipTarget.boundingBox();
+          const src = await clipTarget.getAttribute('src');
+          const fctx = await browser.newContext({ viewport: { width: Math.round(box.width), height: viewport.height }, colorScheme: 'light', deviceScaleFactor: 1 });
+          const fpage = await fctx.newPage();
+          await fpage.goto(new URL(src, ref).href, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+          await fpage.waitForTimeout(2500);
+          await fpage.evaluate((z) => { document.documentElement.style.zoom = String(z); }, s.zoom);
+          await fpage.waitForTimeout(500);
+          await fpage.screenshot({ path: join(out, rfile), fullPage: true });
+          await fctx.close();
+        } else if (found) await clipTarget.screenshot({ path: join(out, rfile) });
+        else await rpage.screenshot({ path: join(out, rfile), fullPage: true });
         shots[`reference-${s.name}-${width}`] = rfile;
         await rctx.close();
       }
