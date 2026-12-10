@@ -347,8 +347,8 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     const critical = pillCls('Critical', 'Spill');
     // Medium = warn (amber label); Critical = destructive (red label); Low = quiet muted — all distinct.
     expect(medium.cls).toContain('text-warning-foreground');
-    expect(critical.style).toContain('--status-lost-text');
-    expect(low.cls).toContain('text-count-foreground');
+    expect(critical.cls).toContain('text-destructive-text');
+    expect(low.cls).toContain('text-secondary-foreground');
     expect(medium.cls).not.toEqual(critical.cls);
     expect(low.cls).not.toEqual(medium.cls);
     // Freed-Blue Status Rule (CW-2): neither severity NOR workflow status renders the

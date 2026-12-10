@@ -305,7 +305,7 @@ describe('AC-IXD-PIPE-W5-C5 — Pipeline table attention signals (N14)', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
     const winBar = screen.getByRole('progressbar', { name: /% Go 92%/i });
     const fill = winBar.querySelector('[data-testid="progress-fill"]')!;
-    expect(fill).toHaveClass('bg-primary');
+    expect(fill).toHaveClass('bg-primary-text');
     expect(fill).not.toHaveClass('bg-destructive');
   });
 
