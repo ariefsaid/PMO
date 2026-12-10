@@ -1425,7 +1425,7 @@ describe('DocumentsTab — floor (register controls)', () => {
     listState.data = [seed[0]];
     view.rerender(
       <QueryClientProvider client={testQueryClient}><ToastProvider>
-        <MemoryRouter initialEntries={['/']}><RouteSearch /><RoutePath />{false && <RouteBack />}<DocumentViewerProvider><DocumentsTab projectId="p1" /></DocumentViewerProvider></MemoryRouter>
+        <MemoryRouter initialEntries={['/']}><RouteSearch /><RoutePath /><DocumentViewerProvider><DocumentsTab projectId="p1" /></DocumentViewerProvider></MemoryRouter>
       </ToastProvider></QueryClientProvider>,
     );
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument();

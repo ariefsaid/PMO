@@ -201,7 +201,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
                       {allow('edit') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'edit', requisition: r })}>{t('clientMaterial.edit', 'Edit')}</Button>}
                       {allow('send') && <Button size="sm" variant="primary" onClick={() => act(() => m.send.mutateAsync({ id: r.id }))}>{t('clientMaterial.send', 'Send to client')}</Button>}
                       {allow('cancel') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'cancel', requisition: r })}>{t('clientMaterial.cancel', 'Cancel')}</Button>}
-                      {woOpen && r.status === 'open' && !r.pickupTaskId && maySchedule && (r.createdBy === userId || realRole === 'Admin') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schedule', requisition: r })}>{t('clientMaterial.schedule.title', 'Schedule pickup')}</Button>}
+                      {woOpen && r.status === 'open' && !r.pickupTaskId && maySchedule && allow('schedulePickup') && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schedule', requisition: r })}>{t('clientMaterial.schedule.title', 'Schedule pickup')}</Button>}
                     </div>
                   </div>
                   <ul className="mt-2 divide-y divide-border">
