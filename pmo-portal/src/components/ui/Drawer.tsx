@@ -166,7 +166,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             )}
           >
             {/* Header */}
-            <div data-drawer-header className="flex items-start gap-2 border-b border-border bg-secondary px-[var(--space-content-inset)] py-3">
+            <div data-drawer-header className="flex items-start gap-2 border-b border-border px-[var(--space-content-inset)] py-3">
               {useCustomHeader ? (
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <span id={titleId} className="sr-only">{title}</span>
@@ -194,7 +194,7 @@ export const Drawer: React.FC<DrawerProps> = ({
                 <div className="min-w-0 flex-1">
                   <h2
                     id={titleId}
-                    className="break-words text-control font-semibold text-popover-foreground"
+                    className="break-words text-section font-semibold text-popover-foreground"
                   >
                     {title}
                   </h2>
@@ -221,7 +221,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
             {/* Optional footer action row */}
             {footer && (
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-[var(--space-content-inset)] pt-2 pb-4">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-secondary/50 px-[var(--space-content-inset)] py-3">
                 {footer}
               </div>
             )}
