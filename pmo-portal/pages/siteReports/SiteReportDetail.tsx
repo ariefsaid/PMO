@@ -5,10 +5,9 @@ import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button, DataTable, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill,
-  TextArea, TextField, useToast, type IconName, type MobileDecisionAction,
+  TextArea, TextField, useToast, type Column, type IconName, type MobileDecisionAction,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
-import type { Column } from '@/src/components/ui';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
