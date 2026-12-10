@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useCrewPunctuality } from '@/src/hooks/useSiteCheckpoints';
 import { usePermission } from '@/src/auth/usePermission';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonVariants } from '@/src/components/shadcn/button';
 import { checkpointToday } from './checkpointTime';
 
 /**
@@ -22,6 +22,6 @@ export const CrewsLink: React.FC = () => {
   const crews = useCrewPunctuality(filter, !readsAll);
   if (!readsAll && (crews.data?.crews.length ?? 0) === 0) return null;
   return (
-    <Link to="/site-reports/crews" className={buttonClasses('outline')} data-testid="crews-link">{t('crews.link', 'Missed checkpoints, crews on time and lost time')}</Link>
+    <Link to="/site-reports/crews" className={buttonVariants({ variant: 'outline' })} data-testid="crews-link">{t('crews.link', 'Missed checkpoints, crews on time and lost time')}</Link>
   );
 };
