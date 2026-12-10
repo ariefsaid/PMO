@@ -39,7 +39,7 @@ const keys = (columns: Array<{ key: string }>) => columns.map((c) => c.key);
 
 describe('#3284 each delivery list states its whole floor in one set of builders', () => {
   it('/site-reports keeps its status pills, crew chip, group options and loaded export columns', () => {
-    expect(keys(siteReportColumns(t, undefined))).toEqual(['workOrder', 'date', 'crew', 'author', 'status']);
+    expect(keys(siteReportColumns(t, undefined))).toEqual(['workOrder', 'date', 'crew', 'author', 'status', 'waiting']);
     const viewOptions = siteReportViewOptions(t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', 'submitted', 'draft', 'returned', 'validated']);
     expect(viewOptions[0]?.label).toBe('All reports');

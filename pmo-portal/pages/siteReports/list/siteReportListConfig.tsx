@@ -1,3 +1,4 @@
+import { orgDayNow } from '@/src/hooks/useOrgToday';
 import type { TFunction } from 'i18next';
 import type { Column } from '@/src/components/ui';
 import { StatusPill } from '@/src/components/ui';
@@ -106,7 +107,7 @@ export function siteReportColumns(
 const LATE_AFTER_DAYS = 1;
 
 /** Whole days from the work date to today, for a report waiting to be validated; null for every other state. */
-export function daysWaiting(r: Pick<DsrReportListRow, 'status' | 'work_date'>, today = new Date().toISOString().slice(0, 10)): number | null {
+export function daysWaiting(r: Pick<DsrReportListRow, 'status' | 'work_date'>, today = orgDayNow()): number | null {
   if (r.status !== 'submitted') return null;
   const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${r.work_date.slice(0, 10)}T00:00:00Z`);
   return Math.max(0, Math.round(ms / 86_400_000));
