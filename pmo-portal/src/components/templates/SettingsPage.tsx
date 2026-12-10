@@ -16,7 +16,7 @@ export interface SettingsPageProps {
 interface Entry { el: HTMLElement; title: string }
 
 /**
- * The settings page: a title, a list of the sections on the page, the sections as cards with labelled rows,
+ * The settings page: a title, a list of the sections on the page, the sections as labelled rows in one frame card,
  * and one save place under them. On a phone the section list is a row of buttons above the sections.
  * The list follows what renders, so a section hidden by permission is not listed.
  */
@@ -43,17 +43,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
       {back}
       <h1 className="mb-4 text-group font-semibold text-foreground">{title}</h1>
       <div className="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6">
-        <nav aria-label={navLabel} className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:overflow-visible">
+        <nav aria-label={navLabel} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
           {entries.map((e) => (
-            <Button key={e.title} type="button" variant="ghost" size="sm" className="shrink-0 justify-start"
+            <Button key={e.title} type="button" variant="ghost" size="sm" className="shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground"
               onClick={() => e.el.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               {e.title}
             </Button>
           ))}
         </nav>
-        <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4">
+        <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/40 p-1 pt-3">
           {children}
-          {action != null && <div className="flex justify-end border-t border-border bg-background py-3 lg:sticky lg:bottom-0">{action}</div>}
+          {action != null && <div className="flex justify-end rounded-lg bg-muted px-3 py-2 lg:sticky lg:bottom-0">{action}</div>}
         </div>
       </div>
     </div>
