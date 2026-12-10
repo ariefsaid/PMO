@@ -290,9 +290,9 @@ describe('#1278 round D', () => {
     await toPreview(lng, rows);
     await screen.findByText(T[lng].there);
     const pill = screen.getByText(lng === 'en' ? 'Skipped' : 'Dilewati');
-    const surface = pill.closest('[class*="bg-status-"]');
-    expect(surface?.className).toContain('bg-status-neutral-surface');
-    expect(surface?.className).not.toContain('bg-status-danger-surface');
+    const surface = pill.closest('[data-slot="badge"]');
+    expect(surface?.className).toContain('bg-secondary');
+    expect(surface?.className).not.toContain('destructive');
     expect(screen.getByText(T[lng].there)).not.toHaveTextContent(/skipped|dilewati/i);
   });
 
