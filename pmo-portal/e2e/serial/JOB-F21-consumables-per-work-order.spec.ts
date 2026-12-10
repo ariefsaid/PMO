@@ -10,6 +10,7 @@ import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from '../support/j
 import { roleJobUser } from '../support/roleJobUser';
 import { expectOnHand } from '../support/stockUi';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
+import { waitingReportLink } from '../support/waitingReports';
 
 test.setTimeout(240_000);
 
@@ -82,8 +83,7 @@ test('JOB-F21 the project administrator enters consumables on the daily report a
 
     await pm.signIn(page);
     await page.goto('/site-reports');
-    const queue = page.getByTestId('dsr-queue');
-    const link = queue.getByRole('link', { name: new RegExp(`${run} pipe run`) });
+    const link = await waitingReportLink(page, new RegExp(`${run} pipe run`));
     await expect(link).toBeVisible({ timeout: 15_000 });
     await link.click();
     await page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true }).click();

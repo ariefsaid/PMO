@@ -37,7 +37,7 @@ test('JOB-Q1 the supervisor of a work order sees its approved attendance day und
     await supervisor.signIn(page);
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'cost');
-    const costs = page.getByRole('heading', { name: 'Costs' }).locator('xpath=ancestor::section[1]');
+    const costs = page.getByRole('region', { name: 'Costs', exact: true });
     await expect(costs).toBeVisible({ timeout: 20_000 });
     // Goal: the approved day of the crew member is on the supervisor's own work order costs.
     await expect(costs.getByText('Attendance', { exact: true }).first()).toBeVisible({ timeout: 20_000 });

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
+import { ToastProvider } from '@/src/components/ui';
 
 /** #1522 site reports list: the QS queue first (FR-DSR-017), then the filtered, paged list (AC-DSR-015). */
 const h = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
 vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
   useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
 }));
+vi.mock('@/src/hooks/useScheduledReportsAccess', () => ({ useScheduledReportsAccess: () => ({ canManage: true, isAdmin: true, canEditRow: () => true }) }));
 vi.mock('./NewSiteReportDialog', () => ({ NewSiteReportDialog: () => <div data-testid="new-dialog" /> }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', built_in_role: h.builtInRole } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
@@ -127,5 +129,14 @@ describe('site reports list', () => {
     h.realRole = 'Engineer';
     renderAt();
     expect(screen.getByText('No site reports yet')).toBeInTheDocument();
+  });
+
+  // AC-PCP-010: the schedule action sits under "Export & import" on the report list.
+  it('an Admin finds "Send this report every …" under Export & import', async () => {
+    h.realRole = 'Admin';
+    h.rows = [row('a', 'submitted')];
+    render(<QueryClientTestProvider><ToastProvider><MemoryRouter initialEntries={['/site-reports']}><SiteReports /></MemoryRouter></ToastProvider></QueryClientTestProvider>);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Export & import' })[0]);
+    expect(screen.getAllByRole('button', { name: /Send this report every/ }).length).toBeGreaterThan(0);
   });
 });

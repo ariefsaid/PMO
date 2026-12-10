@@ -15,6 +15,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { signIn, requireServiceRoleKey } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { waitingReportLink } from './support/waitingReports';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 // Seed contract (supabase/seed.sql §D): the seeded full Project Manager id. The journey reads that ONE row in
@@ -116,9 +117,9 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
 
   await signIn(page, 'finance@acme.test');
   await page.goto('/site-reports');
-  const queue = page.getByTestId('dsr-queue');
-  await expect(queue.getByRole('link', { name: new RegExp(`${tag} pipe run`) })).toBeVisible({ timeout: 15_000 });
-  await queue.getByRole('link', { name: new RegExp(`${tag} pipe run`) }).click();
+  const link = await waitingReportLink(page, new RegExp(`${tag} pipe run`));
+  await expect(link).toBeVisible({ timeout: 15_000 });
+  await link.click();
   await expect(page.getByTestId('dsr-photos')).toContainText('form.jpg');
   await expect(page.getByTestId('dsr-progress')).toContainText('12.5');
   await expect(page.getByRole('button', { name: 'Validate' })).toBeEnabled();

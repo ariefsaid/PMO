@@ -69,7 +69,8 @@ test('JOB-F2 the office keys in a paper report with its photo and the project ma
 
     // Goal: the saved report names the person who keyed it in as its author.
     await page.goto('/site-reports');
-    const mine = page.getByTestId('dsr-list').getByRole('row').filter({ hasText: `${run} pipe run` });
+    // Reports sit under their work order's group header; the report's own row is the one with its link.
+    const mine = page.getByTestId('dsr-list').getByRole('row').filter({ has: page.getByRole('link', { name: new RegExp(`${run} pipe run`) }) });
     await expect(mine).toContainText(paName, { timeout: 20_000 });
 
     // 4. The assigned project manager sees the paper photo on the report and validates it.

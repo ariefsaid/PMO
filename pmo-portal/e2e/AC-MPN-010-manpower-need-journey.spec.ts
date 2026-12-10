@@ -41,8 +41,9 @@ test('AC-MPN-010 a need shows filled, in progress and open from the checklist an
   await form.getByRole('button', { name: 'Record need' }).click();
   await expect(visibleToast(page, 'Need recorded')).toBeVisible({ timeout: 15_000 });
 
-  // The need is a row; it opens in the side drawer (kept in the address, so a reload reopens it).
-  await page.getByRole('row', { name: new RegExp(`${run} Welder`) }).getByRole('button', { name: /Open the need/ }).click();
+  // The need opens in the side drawer (kept in the address, so a reload reopens it). It is a table row on a wide screen
+  // and a card on a narrower one; either way it carries the same "Open the need" button.
+  await page.getByRole('button', { name: new RegExp(`Open the need for ${run} Welder`) }).click();
   const drawer = page.getByRole('dialog');
   const card = drawer.locator('[data-testid^="manpower-need-"]');
   for (const name of [nameA, nameB]) {
