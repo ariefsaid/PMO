@@ -939,10 +939,6 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     const stageRows = rows.filter((row) => stageForStatus(row.status) === key);
     return { key, rows: stageRows, currencyTotals: totalsByStage.get(key) ?? [] };
   });
-  // The stage band is a funnel: its bars share ONE scale (the largest stage in the first currency), so the
-  // stages compare by length as well as by number.
-  const scaleCurrency = stageStats.flatMap((stage) => stage.currencyTotals)[0]?.currency;
-  const scaleMax = Math.max(0, ...stageStats.map((stage) => stage.currencyTotals.find((item) => item.currency === scaleCurrency)?.value ?? 0));
   const moneyTooltip = t(
     'procurement.moneyTooltip',
     'Most recorded amount: paid, invoiced, ordered, then requested. Source: procurement records.',
@@ -970,25 +966,17 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   type="button"
                   aria-pressed={selectedStage === key}
                   onClick={() => setSelectedStage(selectedStage === key ? null : key)}
-                  className={`flex min-h-[68px] w-full min-w-0 flex-col items-start justify-center px-3 py-2 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
+                  className={`flex w-full min-w-0 flex-col items-start justify-center px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
-                  <span className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 text-sm font-semibold text-muted-foreground">
-                    <span>{stageLabel}</span>
-                    {forYou > 0 && <span className="shrink-0 font-medium text-primary-text">{t('projectDetail.procurement.forYou', '{{count}} for you', { count: forYou })}</span>}
-                  </span>
-                  <span className="mt-1 flex w-full min-w-0 flex-col items-start gap-1">
-                    <span className="text-[18px] font-semibold leading-tight tabular text-foreground">{stageRows.length}</span>
-                  {canSeeMoney && currencyTotals.length > 0 && (
-                    <span className="flex min-w-0 flex-col text-sm text-muted-foreground">
-                      {currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency)}>{index > 0 ? '+ ' : ''}{formatShortMoney(item.value, item.currency)}</span>)}
+                  <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
+                  <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
+                    <span className="text-section font-semibold leading-tight tabular-nums text-foreground">{stageRows.length}</span>
+                    <span className="min-w-0 text-label tabular-nums text-muted-foreground">
+                      {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency)}>{index > 0 ? ' + ' : ''}{formatShortMoney(item.value, item.currency)}</span>)}
+                      {canSeeMoney && currencyTotals.length > 0 && forYou > 0 && ' · '}
+                      {forYou > 0 && <span className="font-medium text-primary-text">{t('projectDetail.procurement.forYou', '{{count}} for you', { count: forYou })}</span>}
                     </span>
-                  )}
                   </span>
-                  {canSeeMoney && scaleMax > 0 && (
-                    <span aria-hidden="true" data-testid={`stage-bar-${key}`} className="mt-2 block h-1.5 w-full rounded-full bg-secondary">
-                      <span className="block h-full rounded-full bg-mark-neutral/60" style={{ width: `${Math.max(0, Math.min(100, ((currencyTotals.find((item) => item.currency === scaleCurrency)?.value ?? 0) / scaleMax) * 100))}%` }} />
-                    </span>
-                  )}
                 </button>
               </Tooltip>
             );

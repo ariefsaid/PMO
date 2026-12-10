@@ -17,7 +17,7 @@ export const GroupHeader: React.FC<GroupHeaderProps> = ({ label, tone = 'neutral
   <span className={cn('inline-flex min-w-0 items-center gap-2', className)}>
     <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground in-aria-[expanded=false]:-rotate-90" />
     <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT_TONE[tone])} />
-    <span className="font-semibold text-foreground">{label}</span>
+    <span className="whitespace-nowrap font-semibold text-foreground">{label}</span>
     {hint && <span className="truncate text-label font-normal text-muted-foreground">{hint}</span>}
     {count !== undefined && <span className="text-label font-normal tabular-nums text-muted-foreground">{count}</span>}
   </span>

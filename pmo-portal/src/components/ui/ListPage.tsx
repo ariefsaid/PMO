@@ -407,7 +407,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           size="sm"
           value={viewsConfig.value}
           onChange={(e) => viewsConfig.onChange(e.target.value)}
-          className="shrink-0 font-medium"
+          className="shrink-0 font-medium max-sm:max-w-28"
         >
           {viewsConfig.options.map((o) => (
             <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
@@ -519,10 +519,15 @@ export const ListPage: React.FC<ListPageProps> = ({
             )}
             {hasControlRow && (
               <Toolbar flat className="items-start">
-                {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
-                {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className={viewsMenu ? 'min-w-0 flex-1 basis-32' : 'w-full min-w-0'}>
-                    {renderSearchField('w-full min-w-0')}
+                {(viewsMenu || searchConfig) && (
+                  // The view menu and the search stay on one row at every text size.
+                  <div className="flex w-full min-w-0 items-center gap-2">
+                    {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
+                    {searchConfig && (
+                      <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
+                        {renderSearchField('w-full min-w-0')}
+                      </div>
+                    )}
                   </div>
                 )}
                 {(filterBuilder || filterBuilderPending) && (
