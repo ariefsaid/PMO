@@ -28,7 +28,7 @@ import {
 } from '@/src/components/shadcn/dropdown-menu';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { ListPage } from '@/src/components/ui/ListPage';
-import type { StatTile } from '@/src/components/ui/StatTiles';
+import { StatTiles, type StatTile } from '@/src/components/ui/StatTiles';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
@@ -463,6 +463,9 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
     bar: { share: tile.share, line: tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null) },
   }));
 
+  const figuresLabel = t('projectDetail.budget.figures', 'Budget figures');
+  const figuresSummary = { tiles: statTiles, tilesLabel: figuresLabel, tilesTestId: 'project-budget-figures' };
+
   const chip = (label: string, active: boolean, onClick: () => void, tone?: Tone) => (
     <Button key={label} variant="outline" size="sm" aria-pressed={active} onClick={onClick} className={cn(active && 'bg-muted')}>
       {tone && <span aria-hidden className={cn('size-2 rounded-full', DOT_TONE[tone])} />}
@@ -593,12 +596,13 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
 
   return (
     <section aria-label={t('projectDetail.budget.budgetVsActual', 'Budget vs actual')} className="min-w-0">
+      {/* 390: the work (view, version, categories) comes first and the figures close the board, so the work is above the fold. */}
       <ListPage
         embedded
         title={title}
         help={figureHelp}
         primaryAction={primaryAction ? <Button onClick={primaryAction.onClick}>{primaryAction.label}</Button> : undefined}
-        summary={{ tiles: statTiles, tilesLabel: t('projectDetail.budget.figures', 'Budget figures'), tilesTestId: 'project-budget-figures' }}
+        summary={narrow ? undefined : figuresSummary}
         banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p>{tilesNote && <p>{tilesNote}</p>}</div>}
         viewsConfig={{
           options: [
@@ -630,6 +634,11 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
             : <SelectionContext.Provider value={selection}>{narrow ? phoneList : grid}</SelectionContext.Provider>}
         {view === 'actual' && belowGrid && <div className="flex flex-col gap-2 px-3 py-3">{belowGrid}</div>}
       </ListPage>
+      {narrow && (
+        <section aria-label={figuresLabel} data-testid="project-budget-figures" className="mt-3">
+          <StatTiles tiles={statTiles} columns={4} />
+        </section>
+      )}
     </section>
   );
 };

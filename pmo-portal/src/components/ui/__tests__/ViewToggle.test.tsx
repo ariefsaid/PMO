@@ -96,4 +96,11 @@ describe('ViewToggle (segmented control)', () => {
     expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
     expect(tabs.some((t) => t.getAttribute('aria-selected') === 'true')).toBe(false);
   });
+
+  it('AC-NBR-030: the line variant overrides the library tab height with a same-variant class, so it matches its 40px loading skeleton', () => {
+    render(<ViewToggle variant="line" options={opts} value="table" onChange={() => {}} ariaLabel="View" />);
+    const list = screen.getByRole('tablist', { name: 'View' });
+    expect(list.className).toContain('group-data-[orientation=horizontal]/tabs:h-10');
+    expect(list.className).not.toContain('group-data-[orientation=horizontal]/tabs:h-8');
+  });
 });

@@ -70,8 +70,10 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     await page.goto('/projects/' + projectId + '/overview');
     // AC-PERF-003: the Overview count links to the owning Orders list, whose order card carries
     // the derived milestone status and the invoice action.
-    await page.locator('[data-near-viewport]').scrollIntoViewIfNeeded();
-    await page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') }).click();
+    // For a role that sees money, the count sits in the Money position block (no lazy slot to wait for).
+    const milestonesLink = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
+    await milestonesLink.scrollIntoViewIfNeeded();
+    await milestonesLink.click();
     const order = page.getByRole('table', { name: 'Work order', exact: true })
       .getByRole('row').filter({ hasText: workOrderNumber });
     await expect(order.getByTestId('billing-milestone-' + workOrderId)
@@ -97,8 +99,10 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     expect(Number(saved.data.amount)).toBe(amount);
 
     await page.goto('/projects/' + projectId + '/overview');
-    await page.locator('[data-near-viewport]').scrollIntoViewIfNeeded();
-    await page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') }).click();
+    // For a role that sees money, the count sits in the Money position block (no lazy slot to wait for).
+    const milestonesLink = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
+    await milestonesLink.scrollIntoViewIfNeeded();
+    await milestonesLink.click();
     const updatedOrder = page.getByRole('table', { name: 'Work order', exact: true })
       .getByRole('row').filter({ hasText: workOrderNumber });
     await expect(updatedOrder.getByTestId('billing-milestone-' + workOrderId)
