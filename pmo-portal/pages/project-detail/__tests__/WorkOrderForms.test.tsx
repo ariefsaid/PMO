@@ -214,7 +214,9 @@ describe('WorkOrderFormModal — create', () => {
     renderCreate();
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '1.234');
-    await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    // The field validates when the user leaves it. Create is disabled meanwhile (a value needs a tax basis),
+    // and the library button's disabled state takes no pointer focus, so leave by keyboard.
+    await userEvent.tab();
 
     expect(await screen.findByText(/Enter the order value as a non-negative amount with at most 2 decimal places/i, {
       selector: 'span[role="alert"]',
