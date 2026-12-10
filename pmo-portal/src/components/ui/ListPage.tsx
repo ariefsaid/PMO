@@ -12,6 +12,7 @@ import { ViewToggle, type ViewOption } from './ViewToggle';
 import { MobileToolbarDisclosure } from './MobileToolbarDisclosure';
 import { ColumnChooser } from './ColumnChooser';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
+import { StatTiles } from './StatTiles';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
 import type { ListColumnsConfig } from './useColumnVisibility';
 import type { IconName } from './icons';
@@ -119,6 +120,8 @@ export interface ListPageProps {
   description?: React.ReactNode;
   /** The page's ONE help control (what a definition on this screen means). */
   help?: React.ReactNode;
+  /** Names the help button when the title is not plain text. */
+  helpSubject?: string;
   /**
    * Optional result count chip riding alongside the title. Rendered only when a
    * number is supplied (0 still renders, so an empty list reads "0").
@@ -242,6 +245,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   headingLevel = 1,
   embedded = false,
   help,
+  helpSubject,
   description,
   count,
   total,
@@ -672,7 +676,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   // Figure cards stand beside the list card, never inside it: a card in a card is not drawn.
   const summaryConfig = summary && typeof summary === 'object' && !React.isValidElement(summary) ? (summary as ListSummaryConfig) : null;
   const figureCards = summaryConfig?.cards?.length ? summaryConfig.cards : null;
-  const summaryInCard = figureCards && summaryConfig ? { ...summaryConfig, cards: undefined } : summary;
+  const figureTiles = summaryConfig?.tiles?.length ? summaryConfig.tiles : null;
+  const summaryInCard = summaryConfig && (figureCards || figureTiles) ? { ...summaryConfig, cards: undefined, tiles: undefined } : summary;
 
   return (
     <div className={cnMerge('min-w-0', className)}>
@@ -683,6 +688,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           title={title}
           headingLevel={effectiveHeadingLevel}
           help={help}
+          helpSubject={helpSubject}
           action={headerAction}
           count={
             count === undefined
@@ -692,6 +698,11 @@ export const ListPage: React.FC<ListPageProps> = ({
                 : count
           }
         />
+      )}
+      {figureTiles && summaryConfig && (
+        <section aria-label={summaryConfig.tilesLabel} data-testid={summaryConfig.tilesTestId ?? 'list-page-figure-tiles'} className="mb-3">
+          <StatTiles tiles={figureTiles} columns={4} />
+        </section>
       )}
       {figureCards && <div className="mb-3"><ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone, bare: true }} embedded={embedded} /></div>}
       <Card className="min-w-0 gap-0 overflow-visible bg-card py-0">

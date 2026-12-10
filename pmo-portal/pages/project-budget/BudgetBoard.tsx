@@ -8,8 +8,7 @@ import {
   type SortingState,
   type ColumnVisibilityState,
 } from '@tanstack/react-table';
-import { CircleHelpIcon, Columns3Icon, DownloadIcon, EllipsisIcon, SearchIcon, type LucideIcon } from 'lucide-react';
-import { Badge } from '@/src/components/reui/badge';
+import { DownloadIcon, EllipsisIcon, type LucideIcon } from 'lucide-react';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import {
@@ -19,7 +18,6 @@ import {
   DataGridTableRowExpand,
 } from '@/src/components/reui/data-grid/data-grid-table';
 import { Button } from '@/src/components/shadcn/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/shadcn/card';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
 import {
@@ -29,10 +27,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
-import { Input } from '@/src/components/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
-import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
+import { ListPage, type StatTile } from '@/src/components/ui';
+import { StatusBadge } from '@/src/components/blocks/StatusBadge';
+import { VarianceCell } from '@/src/components/blocks/VarianceCell';
+import { ProgressCell } from '@/src/components/blocks/ProgressCell';
+import { DOT_TONE, type Tone } from '@/src/components/blocks/tone';
 
 /**
  * The project budget tab as ONE card, after the approved "Project Budget" reference: title band,
@@ -46,14 +46,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 
 export type BudgetTone = 'violet' | 'blue' | 'amber' | 'green' | 'red';
 
-/** Literal class sets per tone (Tailwind reads whole class names). */
-const TONE: Record<BudgetTone, { tile: string; icon: string; bar: string; track: string }> = {
-  violet: { tile: 'border-violet/25 bg-violet/[0.06]', icon: 'bg-violet/[0.14] text-violet', bar: 'bg-violet', track: 'bg-violet/20' },
-  blue: { tile: 'border-primary/25 bg-primary/[0.05]', icon: 'bg-primary/[0.12] text-primary', bar: 'bg-primary', track: 'bg-primary/20' },
-  amber: { tile: 'border-warning/30 bg-warning/[0.07]', icon: 'bg-warning/[0.18] text-warning-foreground', bar: 'bg-warning', track: 'bg-warning/25' },
-  green: { tile: 'border-success/25 bg-success/[0.06]', icon: 'bg-success/[0.14] text-success', bar: 'bg-success', track: 'bg-success/20' },
-  red: { tile: 'border-destructive/25 bg-destructive/[0.05]', icon: 'bg-destructive/[0.12] text-destructive-text', bar: 'bg-destructive', track: 'bg-destructive/20' },
-};
+/** A tile's highlight role. The colour itself comes from the `--hl-*` roles; this file holds no colour. */
+const TILE_TONE: Record<BudgetTone, Tone> = { violet: 'accent', blue: 'info', amber: 'warning', green: 'positive', red: 'danger' };
 
 export interface BudgetTile {
   key: string;
@@ -117,6 +111,8 @@ export interface BudgetBoardTotals {
   spent: string | null;
   committed: string;
   left: string | null;
+  /** The number behind `left`, so a negative total takes the variance highlight. */
+  leftValue?: number | null;
   used: string | null;
 }
 
@@ -170,12 +166,7 @@ type GridRow =
   | (BudgetBoardRow & { kind: 'category'; subRows: GridRow[] })
   | (BudgetBoardLine & { kind: 'line' });
 
-const STATUS_BADGE: Record<BudgetStatusTone, 'success-light' | 'warning-light' | 'destructive-light'> = {
-  neutral: 'success-light',
-  warn: 'warning-light',
-  lost: 'destructive-light',
-};
-const STATUS_DOT: Record<BudgetStatusTone, string> = { neutral: 'bg-success', warn: 'bg-warning', lost: 'bg-destructive' };
+const STATUS_TONE: Record<BudgetStatusTone, Tone> = { neutral: 'positive', warn: 'warning', lost: 'danger' };
 
 const UNBREAKABLE = /(≈ IDR [\d.,]+ \([^)]*\)|≈ IDR [\d.,]+|\([^)]*\))/;
 
@@ -207,44 +198,6 @@ function RowCheck({ id, label }: { id: string; label: string }) {
 function AllCheck({ label }: { label: string }) {
   const { all, some, any, toggleAll } = useContext(SelectionContext);
   return <Checkbox aria-label={label} checked={all} indeterminate={some && !all} disabled={!any} onCheckedChange={(value) => toggleAll(Boolean(value))} />;
-}
-
-function Tile({ tile, shareLabel }: { tile: BudgetTile; shareLabel: string }) {
-  const tone = TONE[tile.tone];
-  const unknown = tile.value === null;
-  const TileIcon = tile.icon;
-  return (
-    <div className={cn('flex min-w-0 flex-col gap-3 rounded-xl border p-3.5', tone.tile)}>
-      <div className="flex min-w-0 items-start gap-3">
-        <span aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-4.5', tone.icon)}><TileIcon /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-foreground">{tile.label}</div>
-          <div className={cn('whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight', tile.negative ? 'text-destructive-text' : 'text-foreground')}>
-            {unknown ? '—' : tile.exactValue ? (
-              <>
-                <span aria-hidden="true" title={tile.exactValue}>{tile.value}</span>
-                <span className="sr-only">{tile.exactValue}</span>
-              </>
-            ) : tile.value}
-          </div>
-          {tile.caption && (
-            <div className="break-words text-sm text-muted-foreground">
-              {tile.caption.split(UNBREAKABLE).map((part, index) => UNBREAKABLE.test(part) ? <span key={index} className="whitespace-nowrap">{part}</span> : part)}
-              {tile.captionNote && <span className="sr-only">{` (${tile.captionNote})`}</span>}
-              {unknown && tile.captionLink && <>{' · '}<Link to={tile.captionLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{tile.captionLink.label}</Link></>}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="mt-auto flex flex-col gap-1.5">
-        <div aria-hidden className={cn('h-1.5 overflow-hidden rounded-full', tone.track)}>
-          <div className={cn('h-full rounded-full', tone.bar)} style={{ width: `${tile.share ?? 0}%` }} />
-        </div>
-        {/* Every bar says what it measures, so the four bars sit on one line across the row. */}
-        <div className="min-h-5 text-sm text-muted-foreground">{tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null)}</div>
-      </div>
-    </div>
-  );
 }
 
 const BudgetBoard: React.FC<BudgetBoardProps> = ({
@@ -304,10 +257,15 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   };
 
   const usedBadge = (row: BudgetBoardRow) => row.used === null ? null : (
-    <Badge variant={row.status ? STATUS_BADGE[row.status.tone] : 'outline'} size="xl" title={sources.used} className="tabular-nums">{Math.round(row.used)}%</Badge>
+    <ProgressCell
+      value={row.used}
+      tone={row.status ? STATUS_TONE[row.status.tone] : 'neutral'}
+      title={sources.used}
+      label={t('projectDetail.budget.percentUsedFor', '{{category}} percent used', { category: row.name })}
+    >{Math.round(row.used)}%</ProgressCell>
   );
   const statusBadge = (row: BudgetBoardRow) => row.status && row.openable
-    ? <Badge variant={STATUS_BADGE[row.status.tone]} size="xl" radius="full">{row.status.label}</Badge>
+    ? <StatusBadge tone={STATUS_TONE[row.status.tone]}>{row.status.label}</StatusBadge>
     : null;
   const rowMenu = (row: BudgetBoardRow) => row.menu.length === 0 ? null : (
     <DropdownMenu>
@@ -407,7 +365,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         : <span title={sources.spent}>{row.spentText}</span>),
       moneyColumn('committed', t('projectDetail.budget.committed', 'Committed'), 130, (row) => <span title={sources.committed}>{row.committedText}</span>),
       moneyColumn('left', t('projectDetail.budget.leftAfterSpending', 'Left after spending'), 170, (row) => row.leftText === null ? null
-        : <span title={sources.left} className={row.left !== null && row.left < 0 ? 'text-destructive-text' : undefined}>{row.leftText}</span>),
+        : <VarianceCell value={row.left} title={sources.left}>{row.leftText}</VarianceCell>),
       {
         id: 'used',
         accessorFn: (row) => (row.kind === 'category' ? row.used ?? undefined : undefined),
@@ -472,101 +430,83 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   // ponytail: the library grid takes no accessible name on this branch; name its table once it is in the page.
   const nameTable = (node: HTMLDivElement | null) => node?.querySelector('table')?.setAttribute('aria-label', tableName);
   const shown = (id: string) => visibility[id] !== false;
-  const hideable = table.getAllLeafColumns().filter((column) => column.getCanHide());
   const totalCells: { id: string; node: React.ReactNode; className?: string }[] = totals ? [
     { id: 'budget', node: <span title={sources.budget} tabIndex={0}>{totals.budget}</span>, className: money },
     { id: 'spent', node: totals.spent === null ? null : <span title={sources.spent} tabIndex={0}>{totals.spent}</span>, className: money },
     { id: 'committed', node: <span title={sources.committed} tabIndex={0}>{totals.committed}</span>, className: money },
-    { id: 'left', node: totals.left === null ? null : <span title={sources.totalLeft} tabIndex={0}>{totals.left}</span>, className: money },
+    { id: 'left', node: totals.left === null ? null : <VarianceCell value={totals.leftValue ?? null} title={sources.totalLeft}><span tabIndex={0}>{totals.left}</span></VarianceCell>, className: money },
     { id: 'used', node: totals.used === null ? null : <span title={sources.totalUsed} tabIndex={0}>{totals.used}</span>, className: money },
     { id: 'status', node: null },
   ] : [];
 
   const figureHelp = (
-    <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t('ui:helpPopover.label', 'About {{subject}}', { subject: title })} />}>
-        <CircleHelpIcon />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="max-w-[min(24rem,calc(100vw-2rem))] text-sm leading-snug">
-        <dl className="flex flex-col gap-2" data-testid="figure-help-list">
-          {tiles.flatMap((tile) => [{ label: tile.label, text: tile.help }, ...(tile.shareHelp ? [tile.shareHelp] : [])]).map((entry) => <div key={entry.label}><dt className="font-semibold">{entry.label}</dt><dd>{entry.text}</dd></div>)}
-        </dl>
-      </PopoverContent>
-    </Popover>
+    <dl className="flex flex-col gap-2" data-testid="figure-help-list">
+      {tiles.flatMap((tile) => [{ label: tile.label, text: tile.help }, ...(tile.shareHelp ? [tile.shareHelp] : [])]).map((entry) => <div key={entry.label}><dt className="font-semibold">{entry.label}</dt><dd>{entry.text}</dd></div>)}
+    </dl>
   );
 
-  const chip = (label: string, active: boolean, onClick: () => void, dot?: string) => (
-    <Button key={label} variant="outline" size="sm" aria-pressed={active} onClick={onClick} className={cn('rounded-lg', active && 'bg-muted')}>
-      {dot && <span aria-hidden className={cn('size-2 rounded-full', dot)} />}
+  const shareLabel = t('projectDetail.budget.shareOfBudget', 'of budget');
+  const statTiles: StatTile[] = tiles.map((tile) => ({
+    label: tile.label,
+    value: tile.value ?? '—',
+    exactValue: tile.value === null ? undefined : tile.exactValue,
+    tone: tile.negative ? 'neg' : undefined,
+    highlight: TILE_TONE[tile.tone],
+    icon: <tile.icon />,
+    sub: tile.caption ? (
+      <>
+        {tile.caption.split(UNBREAKABLE).map((part, index) => UNBREAKABLE.test(part) ? <span key={index} className="whitespace-nowrap">{part}</span> : part)}
+        {tile.captionNote && <span className="sr-only">{` (${tile.captionNote})`}</span>}
+        {tile.value === null && tile.captionLink && <>{' · '}<Link to={tile.captionLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{tile.captionLink.label}</Link></>}
+      </>
+    ) : undefined,
+    bar: { share: tile.share, line: tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null) },
+  }));
+
+  const chip = (label: string, active: boolean, onClick: () => void, tone?: Tone) => (
+    <Button key={label} variant="outline" size="sm" aria-pressed={active} onClick={onClick} className={cn(active && 'bg-muted')}>
+      {tone && <span aria-hidden className={cn('size-2 rounded-full', DOT_TONE[tone])} />}
       {label}
     </Button>
   );
 
-  const toolbar = selected.size > 0 && view === 'actual' ? (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" role="toolbar" aria-label={t('projectDetail.budget.selectedCategories', 'Selected categories')}>
-      <span className="text-sm font-medium">{t('projectDetail.budget.selectedCount', '{{count}} selected', { count: selected.size })}</span>
+  const bulkBar = selected.size > 0 && view === 'actual' ? (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 border-t px-3 py-2" role="toolbar" aria-label={t('projectDetail.budget.selectedCategories', 'Selected categories')}>
+      <span className="text-control font-medium">{t('projectDetail.budget.selectedCount', '{{count}} selected', { count: selected.size })}</span>
       {onAdjustSelected && <Button variant="outline" size="sm" onClick={onAdjustSelected}>{t('projectDetail.budget.adjustInDraft', 'Adjust in a draft')}</Button>}
       <Button variant="outline" size="sm" onClick={onExportSelected}>{t('projectDetail.budget.exportRows', 'Export lines')}</Button>
       <Button variant="ghost" size="sm" onClick={() => onSelectedChange(new Set())}>{t('common.clear', 'Clear')}</Button>
     </div>
-  ) : (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {/* The tab list also reports its current value when its tabs change; only a real switch is passed on. */}
-        <Tabs value={view} onValueChange={(next) => { if (next !== view) onViewChange(next as 'actual' | 'forecast'); }}>
-          <TabsList aria-label={t('projectDetail.budget.budgetView', 'Budget view')}>
-            <TabsTrigger value="actual" className="px-2.5 text-foreground/75">{t('projectDetail.budget.budgetVsActual', 'Budget vs actual')}</TabsTrigger>
-            {forecastAvailable && <TabsTrigger value="forecast" className="px-2.5 text-foreground/75">{t('projectDetail.budget.forecast', 'Forecast')}</TabsTrigger>}
-          </TabsList>
-        </Tabs>
-        {view === 'actual' && statuses.length > 0 && (
-          <div role="group" aria-label={t('projectDetail.budget.filterByStatus', 'Filter by status')} className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {chip(t('projectDetail.budget.filterAll', 'All'), activeFilter === null, () => setStatusFilter(null))}
-            {statuses.map((status) => chip(status.label, activeFilter === status.label, () => setStatusFilter(status.label), STATUS_DOT[status.tone]))}
-          </div>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {view === 'actual' && rows !== null && (
-          <div className="relative max-sm:w-full">
-            <SearchIcon aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label={t('projectDetail.budget.searchCategories', 'Search categories or lines')}
-              placeholder={t('projectDetail.budget.searchCategories', 'Search categories or lines')}
-              className="h-7 w-56 pl-8 max-sm:w-full"
-            />
-          </div>
-        )}
-        <NativeSelect
-          size="sm"
-          aria-label={t('projectDetail.budget.version', 'Version')}
-          value={versionId}
-          disabled={view === 'forecast'}
-          onChange={(event) => onVersionChange(event.target.value)}
-        >
-          {versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>{version.label}</NativeSelectOption>)}
-        </NativeSelect>
-        {view === 'actual' && rows !== null && !narrow && (
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-              <Columns3Icon />{t('projectDetail.budget.columns', 'Columns')}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-48">
-              {hideable.map((column) => (
-                <DropdownMenuCheckboxItem key={column.id} checked={column.getIsVisible()} onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}>
-                  {(column.columnDef.meta as { headerTitle?: string } | undefined)?.headerTitle ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {view === 'actual' && <Button variant="outline" size="sm" onClick={onExport}><DownloadIcon />{t('projectDetail.budget.export', 'Export')}</Button>}
-      </div>
+  ) : null;
+
+  const filterRow = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {view === 'actual' && statuses.length > 0 && (
+        <div role="group" aria-label={t('projectDetail.budget.filterByStatus', 'Filter by status')} className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {chip(t('projectDetail.budget.filterAll', 'All'), activeFilter === null, () => setStatusFilter(null))}
+          {statuses.map((status) => chip(status.label, activeFilter === status.label, () => setStatusFilter(status.label), STATUS_TONE[status.tone]))}
+        </div>
+      )}
+      <NativeSelect
+        size="sm"
+        aria-label={t('projectDetail.budget.version', 'Version')}
+        value={versionId}
+        disabled={view === 'forecast'}
+        onChange={(event) => onVersionChange(event.target.value)}
+      >
+        {versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>{version.label}</NativeSelectOption>)}
+      </NativeSelect>
+      {view === 'actual' && <Button variant="outline" size="sm" onClick={onExport}><DownloadIcon />{t('projectDetail.budget.export', 'Export')}</Button>}
     </div>
   );
+
+  const hideable = table.getAllLeafColumns().filter((column) => column.getCanHide());
+  const columnsConfig = view === 'actual' && rows !== null && !narrow ? {
+    listId: 'project-budget',
+    columns: hideable.map((column) => ({ key: column.id, label: (column.columnDef.meta as { headerTitle?: string } | undefined)?.headerTitle ?? column.id })),
+    hiddenKeys: new Set(hideable.filter((column) => !column.getIsVisible()).map((column) => column.id)),
+    onChange: (hidden: Set<string>) => setColumnVisibility(Object.fromEntries(hideable.map((column) => [column.id, !hidden.has(column.id)]))),
+  } : undefined;
 
   const emptyMessage = allRows.length === 0 ? (
     <span className="flex flex-col items-center gap-1 py-6 text-center">
@@ -576,6 +516,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   ) : t('projectDetail.budget.noMatchingCategories', 'No category matches this filter.');
 
   // 390: the job is one category at a time, so each category is a labelled block and the total closes the list.
+  const leftLabel = t('projectDetail.budget.leftAfterSpending', 'Left after spending');
   const phoneList = (
     <ul aria-label={tableName} className="flex flex-col divide-y divide-border border-y border-border">
       {shownRows.length === 0 && <li className="p-4 text-sm text-muted-foreground">{emptyMessage}</li>}
@@ -594,7 +535,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
               [t('projectDetail.budget.committed', 'Committed'), row.committedText],
               [t('projectDetail.budget.leftAfterSpending', 'Left after spending'), row.leftText],
             ] as const).filter(([, value]) => value !== null).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
+              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left}>{value}</VarianceCell> : value}</dd></div>
             ))}
             {row.used !== null && <div className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{t('projectDetail.budget.percentUsed', '% used')}</dt><dd>{usedBadge(row)}</dd></div>}
           </dl>
@@ -651,32 +592,45 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   );
 
   return (
-    <Card role="region" aria-label={t('projectDetail.budget.budgetVsActual', 'Budget vs actual')} className="min-w-0 gap-0 py-0">
-      <CardHeader className="border-b border-border py-4">
-        <CardTitle>
-          <h2 className="flex flex-wrap items-center gap-x-1 text-base font-semibold">{title}{figureHelp}</h2>
-        </CardTitle>
-        <CardDescription>{unit}</CardDescription>
-        {primaryAction && <CardAction><Button onClick={primaryAction.onClick}>{primaryAction.label}</Button></CardAction>}
-      </CardHeader>
-      {/* 390: the work (view, version, categories) comes first and the figures close the card. */}
-      <CardContent className="flex flex-col gap-3 py-4 max-sm:order-last max-sm:border-t max-sm:border-border">
-        <section aria-label={t('projectDetail.budget.figures', 'Budget figures')} data-testid="project-budget-figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {tiles.map((tile) => <Tile key={tile.key} tile={tile} shareLabel={t('projectDetail.budget.shareOfBudget', 'of budget')} />)}
-        </section>
-        {tilesNote && <p className="text-sm text-muted-foreground">{tilesNote}</p>}
-      </CardContent>
-      <CardContent className="flex flex-col gap-3 border-border py-3 sm:border-t">
-        {toolbar}
-        {aboveGrid}
-      </CardContent>
-      {view === 'forecast'
-        ? <CardContent className="pb-4">{forecast}</CardContent>
-        : rows === null
-          ? noVersion && <CardContent className="pb-4">{noVersion}</CardContent>
-          : <SelectionContext.Provider value={selection}>{narrow ? phoneList : grid}</SelectionContext.Provider>}
-      {view === 'actual' && belowGrid && <CardContent className="flex flex-col gap-2 py-3">{belowGrid}</CardContent>}
-    </Card>
+    <section aria-label={t('projectDetail.budget.budgetVsActual', 'Budget vs actual')} className="min-w-0">
+      <ListPage
+        embedded
+        title={title}
+        help={figureHelp}
+        primaryAction={primaryAction ? <Button onClick={primaryAction.onClick}>{primaryAction.label}</Button> : undefined}
+        summary={{ tiles: statTiles, tilesLabel: t('projectDetail.budget.figures', 'Budget figures'), tilesTestId: 'project-budget-figures' }}
+        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p>{tilesNote && <p>{tilesNote}</p>}</div>}
+        viewsConfig={{
+          options: [
+            { value: 'actual', label: t('projectDetail.budget.budgetVsActual', 'Budget vs actual') },
+            ...(forecastAvailable ? [{ value: 'forecast', label: t('projectDetail.budget.forecast', 'Forecast') }] : []),
+          ],
+          value: view,
+          // The tab list also reports its current value when its tabs change; only a real switch is passed on.
+          onChange: (next) => { if (next !== view) onViewChange(next as 'actual' | 'forecast'); },
+          ariaLabel: t('projectDetail.budget.budgetView', 'Budget view'),
+          semantics: 'tabs',
+        }}
+        searchConfig={view === 'actual' && rows !== null ? {
+          value: search,
+          onChange: setSearch,
+          ariaLabel: t('projectDetail.budget.searchCategories', 'Search categories or lines'),
+          placeholder: t('projectDetail.budget.searchCategories', 'Search categories or lines'),
+        } : undefined}
+        filterBuilder={filterRow}
+        columnsConfig={columnsConfig}
+        bulkBar={bulkBar}
+        showing={view === 'actual' && rows !== null ? { shown: shownRows.length, total: allRows.length } : undefined}
+      >
+        {aboveGrid && <div className="flex flex-col gap-3 px-3 py-3 empty:hidden">{aboveGrid}</div>}
+        {view === 'forecast'
+          ? <div className="p-3">{forecast}</div>
+          : rows === null
+            ? noVersion && <div className="p-3">{noVersion}</div>
+            : <SelectionContext.Provider value={selection}>{narrow ? phoneList : grid}</SelectionContext.Provider>}
+        {view === 'actual' && belowGrid && <div className="flex flex-col gap-2 px-3 py-3">{belowGrid}</div>}
+      </ListPage>
+    </section>
   );
 };
 

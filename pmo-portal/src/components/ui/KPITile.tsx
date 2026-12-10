@@ -9,18 +9,19 @@ import { ListState } from './ListState';
 import { Tooltip } from './Tooltip';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';
+import { FIGURE_TONE } from '@/src/components/blocks/tone';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
 export type { KPITone };
 
-/** Tinted icon-tile tones — all on-palette DESIGN.md hues (Wave-6 H1: off-palette cyan removed). */
+/** The icon chip of a tile takes the figure highlight role of its tone (`--hl-figure-*`), never a colour of its own. */
 const TONE_CLASS: Record<KPITone, string> = {
-  blue: 'bg-primary/[0.12] text-primary',
-  violet: 'bg-violet/[0.12] text-violet',
-  amber: 'bg-warning/[0.18] text-warning-foreground',
-  red: 'bg-destructive/[0.12] text-destructive',
-  green: 'bg-success/[0.13] text-success',
+  blue: FIGURE_TONE.info,
+  violet: FIGURE_TONE.accent,
+  amber: FIGURE_TONE.warning,
+  red: FIGURE_TONE.danger,
+  green: FIGURE_TONE.positive,
 };
 
 /** @deprecated A second line on a tile. A tile has ONE caption: pass `caption`. */
@@ -101,12 +102,12 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
   return wrap ? (
     // A phone has no hover: a caption that carries a fact is shown whole, never cut to a title.
     // An equivalent (amount and rate phrase together) is one unbreakable unit: a line may break before or after it, never inside it.
-    <div className="mt-auto break-words text-xs text-muted-foreground">
+    <div className="mt-auto break-words text-label text-muted-foreground">
       {children.split(UNBREAKABLE).map((part, i) => UNBREAKABLE.test(part) ? <span key={i} className="whitespace-nowrap">{part}</span> : part)}
       {tail}
     </div>
   ) : (
-    <div className="mt-auto truncate text-xs text-muted-foreground" title={children}>{children}{tail}</div>
+    <div className="mt-auto truncate text-label text-muted-foreground" title={children}>{children}{tail}</div>
   );
 };
 
@@ -207,7 +208,7 @@ export function KPITile({
       >
         <Icon name={icon} />
       </span>}
-      <span className={cn('text-xs font-medium text-muted-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
+      <span className={cn('text-label font-medium text-muted-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -287,9 +288,9 @@ export function KPITileError({ label, caption, onRetry, testId }: { label: strin
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
     <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-1.5 bg-card py-3', row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3')}>
-      <span className="break-words text-xs font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
+      <span className="break-words text-label font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
-      {caption !== undefined && <span aria-hidden className="mt-auto text-xs text-muted-foreground">{caption || '\u00a0'}</span>}
+      {caption !== undefined && <span aria-hidden className="mt-auto text-label text-muted-foreground">{caption || '\u00a0'}</span>}
     </div>
   );
 }

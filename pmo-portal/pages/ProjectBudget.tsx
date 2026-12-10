@@ -768,6 +768,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     spent: totalSpent === null ? null : formatAmount(totalSpent, totalSpentCurrency),
     committed: formatAmount(totalCommitted),
     left: tableLeftTotal === null ? null : formatAmount(tableLeftTotal),
+    leftValue: tableLeftTotal,
     used: activeVersionSelected
       ? position.usedPercent === null ? null : `${position.usedPercent}%`
       : historicalLeftKnown && tableBudgetTotal ? `${Math.round(canonicalConsumption! / tableBudgetTotal * 100)}%` : null,

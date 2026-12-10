@@ -53,6 +53,13 @@ describe('KPITile', () => {
     expect(el).not.toHaveAttribute('title');
   });
 
+  it('the icon chip takes the figure highlight role of its tone, never a raw colour', () => {
+    const { container } = render(<KPITile icon="dollar" tone="red" label="Margin" value="$1" />);
+    const chip = container.querySelector('span.grid') as HTMLElement;
+    expect(chip.className).toContain('bg-hl-figure-danger');
+    expect(chip.className).not.toMatch(/\b(?:bg|text)-(?:destructive|primary|success|violet)/);
+  });
+
   it('negative value turns destructive', () => {
     render(<KPITile icon="dollar" tone="red" label="Margin" value="-$120K" negative />);
     expect(screen.getByText('-$120K').className).toContain('text-destructive');
