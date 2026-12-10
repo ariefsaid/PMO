@@ -2,7 +2,7 @@ import { orgDayNow } from '@/src/hooks/useOrgToday';
 import type { TFunction } from 'i18next';
 import type { Column } from '@/src/components/ui';
 import { StatusPill } from '@/src/components/ui';
-import { Badge } from '@/src/components/shadcn/badge';
+import { Badge } from '@/src/components/reui/badge';
 import { formatDay } from '@/src/lib/format';
 import type { ListFilterDef } from '../../lists/ListFilterChips';
 import type { DsrQueueRow, DsrReportListRow, DsrStatus } from '@/src/lib/db/dailySiteReports';
@@ -99,7 +99,7 @@ export function siteReportColumns(
             <span className={`tabular-nums${n > LATE_AFTER_DAYS ? ' text-destructive-text' : ''}`} data-testid="dsr-waiting">
               {t('list.waitingDays', { defaultValue: '{{count}} days', count: n })}
             </span>
-            {q && q.unrated_lines > 0 && <Badge variant="destructive" data-testid="dsr-unrated">{t('queue.unrated', { defaultValue: '{{count}} without rate', count: q.unrated_lines })}</Badge>}
+            {q && q.unrated_lines > 0 && <Badge variant="warning-light" data-testid="dsr-unrated">{t('queue.unrated', { defaultValue: '{{count}} without rate', count: q.unrated_lines })}</Badge>}
             {q?.waiting_for_validator && <Badge variant="outline" data-testid="dsr-no-validator">{t('queue.noValidator', 'Waiting for a validator')}</Badge>}
           </div>
         );
