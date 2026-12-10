@@ -12,7 +12,7 @@ import { useCloseoutTemplate, useSaveCloseoutTemplate } from '@/src/hooks/useClo
 /** At most this many items (the table's check). */
 const MAX_ITEMS = 20;
 
-interface Row { key: number; name: string; required: boolean; targetDays: string; ownerJobRole: string }
+interface Row { key: number; name: string; required: boolean; targetDays: string; ownerJobRole: string; dependsOnKey: number | null }
 
 /**
  * The organisation's work-order close-out checklist (#2593, FR-WCO-001): an ordered list of items, each flagged required or
@@ -23,6 +23,7 @@ interface Row { key: number; name: string; required: boolean; targetDays: string
  * day + the target, worked out by the database. Blank means no target, and a list saved before targets existed reads and
  * saves exactly as it did.
  * Each item can also name an owner job role (2040): a holder of that job role marks the item done too.
+ * Position carries no order (#3143). An item may name one earlier item it waits for; everything else can be done in any order.
  */
 export default function WorkOrderCloseoutTemplate() {
   const { t } = useTranslation('closeout');
@@ -41,10 +42,16 @@ export default function WorkOrderCloseoutTemplate() {
 
   useEffect(() => {
     if (rows !== null || !query.data) return;
-    setRows(query.data.map((i) => ({
+    const loaded = query.data.map((i) => ({
       key: nextKey.current++, name: i.name, required: i.required, targetDays: i.targetDays === null ? '' : String(i.targetDays),
-      ownerJobRole: i.ownerJobRole ?? '',
-    })));
+      ownerJobRole: i.ownerJobRole ?? '', dependsOnKey: null as number | null,
+    }));
+    // The list read gives a dependency as a list position; the editor keeps rows by key so a move cannot mix them up.
+    const keyAt = new Map(loaded.map((r, index) => [index + 1, r.key]));
+    setRows(loaded.map((r, index) => {
+      const dependsOn = query.data?.[index]?.dependsOn ?? null;
+      return dependsOn === null ? r : { ...r, dependsOnKey: keyAt.get(dependsOn) ?? null };
+    }));
   }, [query.data, rows]);
 
   const title = t('admin.title', 'Close-out checklist');
@@ -55,11 +62,19 @@ export default function WorkOrderCloseoutTemplate() {
   }
   if (rows === null) return <ListState variant="loading" rows={2} />;
 
-  const edit = (next: Row[]) => { setRows(next); setDirty(true); setBadTarget(null); };
+  // An item waits only for an item above it: a move or a removal that breaks that drops the dependency.
+  const normalise = (next: Row[]): Row[] => {
+    const at = new Map(next.map((r, index) => [r.key, index]));
+    return next.map((r, index) => {
+      const dependency = r.dependsOnKey === null ? undefined : at.get(r.dependsOnKey);
+      return dependency !== undefined && dependency < index ? r : { ...r, dependsOnKey: null };
+    });
+  };
+  const edit = (next: Row[]) => { setRows(normalise(next)); setDirty(true); setBadTarget(null); };
   const update = (key: number, patch: Partial<Row>) => edit(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const move = (index: number) => { const a = [...rows]; [a[index - 1], a[index]] = [a[index], a[index - 1]]; edit(a); };
   const remove = (key: number) => edit(rows.filter((r) => r.key !== key));
-  const add = () => edit([...rows, { key: nextKey.current++, name: '', required: true, targetDays: '', ownerJobRole: '' }]);
+  const add = () => edit([...rows, { key: nextKey.current++, name: '', required: true, targetDays: '', ownerJobRole: '', dependsOnKey: null }]);
 
   const submit = async () => {
     const blank = rows.some((r) => r.name.trim() === '');
@@ -68,8 +83,10 @@ export default function WorkOrderCloseoutTemplate() {
     setBadTarget(invalid?.key ?? null);
     if (blank || invalid) return;
     try {
+      const position = new Map(rows.map((r, index) => [r.key, index + 1]));
       await save.mutateAsync(rows.map((r) => ({ name: r.name.trim(), required: r.required, targetDays: parseTargetDays(r.targetDays) ?? null,
-        ...(r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}) })));
+        ...(r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}),
+        ...(r.dependsOnKey === null ? {} : { dependsOn: position.get(r.dependsOnKey) }) })));
       setDirty(false);
       toast(t('admin.saved', 'Close-out checklist saved'), t('admin.savedSub', 'Work orders issued from now on use this list.'), 'success');
     } catch (err) {
@@ -92,6 +109,11 @@ export default function WorkOrderCloseoutTemplate() {
               helper={t('admin.targetDaysHelp', 'Optional. Counted from the day the work order is issued. Leave blank for no target.')}
               onChange={(v) => update(row.key, { targetDays: v })}
               error={badTarget === row.key ? t('admin.targetDaysInvalid', 'Use a whole number of days from 1 to 365, or leave it blank.') : undefined} />
+            <SelectField label={t('admin.dependsOn', 'Waits for')} value={row.dependsOnKey === null ? '' : String(row.dependsOnKey)} disabled={!canEdit}
+              options={[{ value: '', label: t('admin.noDependsOn', 'Nothing') },
+                ...rows.slice(0, index).map((earlier, earlierIndex) => ({ value: String(earlier.key), label: earlier.name.trim() || t('admin.itemN', 'Item {{n}}', { n: earlierIndex + 1 }) }))]}
+              helper={t('admin.dependsOnHelp', 'Optional. This item cannot be done until the earlier item is done.')}
+              onChange={(v) => update(row.key, { dependsOnKey: v === '' ? null : Number(v) })} />
             <SelectField label={t('admin.owner', 'Owner job role')} value={row.ownerJobRole} disabled={!canEdit} options={ownerOptions}
               helper={row.ownerJobRole ? t('admin.ownerHelp', 'Optional. A person with this job role can also mark the item done.') : t('admin.noOwnerHelp', 'Without an owner job role, only an Admin, Finance, or the project manager can complete this item.')}
               onChange={(v) => update(row.key, { ownerJobRole: v })} />

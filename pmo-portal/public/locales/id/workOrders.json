@@ -19,6 +19,16 @@
       "line": "Baris kontrak",
       "accepted": "Diterima",
       "percent": "Selesai"
+    },
+    "progressCurve": {
+      "title": "Kurva kemajuan",
+      "emptyTitle": "Belum ada rencana kemajuan bertanggal",
+      "emptySub": "Tambahkan tanggal mulai dan selesai serta alokasikan baris kontrak untuk membandingkan kemajuan rencana dan aktual.",
+      "loadError": "Kurva kemajuan tidak dapat dimuat",
+      "errorSub": "Lingkup perintah kerja tidak dapat dibaca. Coba lagi.",
+      "planned": "Rencana",
+      "actual": "Aktual",
+      "summary": "Kurva kemajuan perintah kerja: aktual {{actual}}, rencana {{planned}} pada {{date}}."
     }
   },
   "costs": {

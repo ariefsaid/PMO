@@ -42,7 +42,7 @@ export function useWorkOrderCloser(workOrderId: string | undefined, enabled: boo
   return useOrgQuery(['work-order-closer', workOrderId], () => repositories.closeoutChecklist.getCloser(workOrderId as string), { enabled: enabled && Boolean(workOrderId) });
 }
 
-/** An item write refreshes the checklist (a done item starts the next one; closing is decided by the database). */
+/** An item write refreshes the checklist (a done dependency frees the item that waits for it; closing is decided by the database). */
 export function useCloseoutItemMutations(workOrderId: string) {
   const qc = useQueryClient();
   const orgId = useOrgId();

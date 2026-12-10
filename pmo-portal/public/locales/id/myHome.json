@@ -32,7 +32,8 @@
     "refused": "{{who}} menolak absen ini: {{reason}}",
     "again": "Absen masuk lagi",
     "pendingOutsideShort": "Anda berada di luar area kerja.",
-    "noPersonHere": "Anda belum ada di daftar pekerja, jadi belum bisa absen masuk. Minta pengawas Anda menambahkan Anda."
+    "noPersonHere": "Anda belum ada di daftar pekerja, jadi belum bisa absen masuk. Minta pengawas Anda menambahkan Anda.",
+    "reportedAbsent": "Anda sudah memberi tahu mandor bahwa Anda tidak masuk hari ini, jadi Anda tidak dapat absen masuk. Minta mandor mencatat kehadiran Anda."
   },
   "roster": {
     "title": "Regu saya hari ini",

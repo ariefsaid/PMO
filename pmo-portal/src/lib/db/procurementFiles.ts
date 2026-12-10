@@ -2,10 +2,10 @@ import { toStorageAppError } from '@/src/lib/storageError';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { sanitizeFilename } from '@/src/lib/storageKey';
+import { signAttachmentUrl } from '@/src/lib/attachments';
 import {
   ALLOWED_FILE_TYPES,
   DENIED_EXTENSIONS,
-  SIGNED_URL_EXPIRY_SECONDS,
 } from '@/src/lib/fileConstants';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from '@/src/lib/db/limits';
@@ -492,23 +492,14 @@ async function patchProcurementFile(
 
 /**
  * Generate a signed URL for downloading/previewing a procurement file (FR-PF-006).
- * Uses SIGNED_URL_EXPIRY_SECONDS. `opts.download` forces an attachment download
+ * Uses the shared attachment expiry. `opts.download` forces an attachment download
  * (cross-origin storage host ignores the anchor `download` attribute).
  */
 export async function getSignedDownloadUrl(
   filePath: string,
   opts?: { download?: boolean; expiresIn?: number },
 ): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .createSignedUrl(
-      filePath,
-      opts?.expiresIn ?? SIGNED_URL_EXPIRY_SECONDS,
-      opts?.download ? { download: filePath.split('/').pop() || 'file' } : undefined,
-    );
-  if (error) throwStorage(error);
-  if (!data?.signedUrl) throw new AppError('Could not generate download link');
-  return data.signedUrl;
+  return signAttachmentUrl(BUCKET, filePath, opts);
 }
 
 /**

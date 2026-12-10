@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/ui';
-import { WorkOrderMaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
+import { MaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useWorkOrderMaterialCompletion } from '@/src/hooks/useStockSiteWork';
@@ -13,8 +13,8 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
  * Material completion of one work order (1124d): per material what was issued, returned, moved in and out, the counted difference and the balance,
- * with totals. Read-only, one database read over the stock ledger; print it to PDF and attach it to the close-out item as its document. Cost figures
- * show only when the database sent them (roles without cost access never receive them).
+ * with totals. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
+ * to the close-out item as its document. Cost figures show only when the database sent them (roles without cost access never receive them).
  */
 const WorkOrderMaterialCompletion: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -54,7 +54,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
     <div className="min-h-screen bg-surface-canvas print:bg-transparent" data-testid="material-completion-page">
       <PrintActionBar title={`${title} ${row.wo_number ?? ''}`.trim()} onBack={back} printLabel={t('materialCompletion.print')} backLabel={t('materialCompletion.back')} />
       <main className="p-4 sm:p-6 print:p-0">
-        <div className="mx-auto mb-4 max-w-4xl print:hidden"><WorkOrderMaterialProgressBanner workOrderId={row.id} /></div>
+        <div className="mx-auto mb-4 max-w-4xl print:hidden"><MaterialProgressBanner progress={data.progress} /></div>
         <PrintDocument>
           <PrintHeader orgName={orgName} documentTitle={title} documentNumber={row.wo_number ?? ''} metaItems={[
             { label: t('materialCompletion.workOrder'), value: row.title ?? '' },

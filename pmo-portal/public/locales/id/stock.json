@@ -755,7 +755,16 @@
       "value": "Nilai",
       "unassigned": "Tidak terkait $t(common:terms.clientWorkOrder)",
       "noValue": "—",
-      "zeroCost": "Dari klien, tanpa biaya"
+      "zeroCost": "Dari klien, tanpa biaya",
+      "returnAction": "Kembalikan sisa material",
+      "returnTitle": "Kembalikan sisa material",
+      "returnQty": "Jumlah yang dikembalikan",
+      "returnAvailable": "Maksimal {{qty}} {{unit}}",
+      "returnSubmit": "Kembalikan material",
+      "returnPosted": "Sisa material dikembalikan",
+      "returnNothing": "Tidak ada material yang masih bisa dikembalikan untuk $t(common:terms.clientWorkOrder) ini.",
+      "returnErrQuantity": "Masukkan jumlah di atas nol.",
+      "returnErrExceeds": "Masukkan tidak lebih dari {{qty}}."
     }
   },
   "atRisk": {
@@ -988,6 +997,9 @@
     "available": "Dipegang $t(common:terms.clientWorkOrder): {{qty}} {{unit}}",
     "nothingHeld": "$t(common:terms.clientWorkOrder) ini tidak memegang material yang dapat dipindahkan.",
     "move": "Pindahkan ke $t(common:terms.clientWorkOrder) lain",
+    "paper": "Kertas serah terima bertanda tangan",
+    "paperRequired": "Organisasi memerlukan kertas bertanda tangan sebelum pemindahan ini dapat diposting.",
+    "paperOptional": "Kertas bertanda tangan dapat dilampirkan sekarang atau setelah posting.",
     "entry": "Pindahkan sisa ke $t(common:terms.clientWorkOrder) lain",
     "postedToast": "Material dipindahkan antar $t(common:terms.clientWorkOrder)",
     "notFound": "Transfer antar $t(common:terms.clientWorkOrder) ini tidak ditemukan.",
@@ -1006,7 +1018,8 @@
       "same": "Pilih $t(common:terms.clientWorkOrder) yang berbeda.",
       "location": "Pilih lokasi material.",
       "duplicate": "Setiap barang hanya boleh di satu baris.",
-      "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini."
+      "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini.",
+      "paper": "Lampirkan kertas bertanda tangan sebelum memposting pemindahan ini."
     }
   },
   "reservations": {

@@ -4,7 +4,7 @@
 -- b4 another PM, b5 engineer, b8 foreign admin. Item names are generic on purpose: the list is client data.
 begin;
 create extension if not exists pgtap;
-select plan(58);
+select plan(57);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('14000000-0000-0000-0000-0000000000a1', 'WCO Org A', 'IDR', 'UTC'),
@@ -119,8 +119,6 @@ select is(pg_temp.detail(format($$select attach_closeout_item_document(%L, '1400
 -- ── AC-WCO-004: order and dates ────────────────────────────────────────────────────────────────────────────────────────
 select is(pg_temp.detail(format($$select attach_closeout_item_document(%L, '14000000-0000-0000-0000-000000000f02')$$, pg_temp.item('14000000-0000-0000-0000-000000000031', 2))),
           'ok', 'AC-WCO-004 an Issued document attaches to the second item');
-select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today())$$, pg_temp.item('14000000-0000-0000-0000-000000000031', 2))),
-          '55000 item-out-of-order', 'AC-WCO-004 the second item cannot be done while the first is open');
 select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today() + 1)$$, pg_temp.item('14000000-0000-0000-0000-000000000031', 1))),
           '22023 item-date-invalid', 'AC-WCO-004 a future done date is refused');
 select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today() - 1)$$, pg_temp.item('14000000-0000-0000-0000-000000000031', 1))),
@@ -131,7 +129,7 @@ reset role;
 select is((select done_by::text || ' ' || (done_at is not null)::text from work_order_closeout_items where work_order_id = '14000000-0000-0000-0000-000000000031' and position = 1),
           '14000000-0000-0000-0000-0000000000b2 true', 'AC-WCO-004 who marked it and when are recorded');
 select is((select started_on from work_order_closeout_items where work_order_id = '14000000-0000-0000-0000-000000000031' and position = 2),
-          pg_temp.today(), 'AC-WCO-004 the next item starts on the previous done date');
+          pg_temp.today(), 'AC-WCO-004 every item is current from the issue day (#3143: position chains no start date)');
 select pg_temp.as_user('b2');
 select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today())$$, pg_temp.item('14000000-0000-0000-0000-000000000031', 1))),
           '55000 item-already-done', 'AC-WCO-004 a done item cannot be marked again');
@@ -185,7 +183,7 @@ select is((select status::text || ' ' || closing_value::text || ' ' || closed_by
 select is((select count(*)::int from audit_events where action in ('closeout_item.complete','closeout_item.document.attach','closeout_checklist.set')), 12,
           'AC-WCO-006 every write left an audit event');
 
--- ── ordering counts REQUIRED items only ─────────────────────────────────────────────────────────────────────────────────
+-- ── no item records a dependency, so every item is done in any order ────────────────────────────────────────────────────
 select pg_temp.as_user('b1');
 select set_closeout_checklist('[{"name":"Optional first","required":false},{"name":"Required second","required":true},{"name":"Required third","required":true}]'::jsonb);
 reset role;
@@ -198,7 +196,7 @@ select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.toda
           'ok', 'AC-WCO-004 an open optional item before a required item does not block marking the required item done');
 select attach_closeout_item_document(pg_temp.item('14000000-0000-0000-0000-000000000035', 3), '14000000-0000-0000-0000-000000000f02');
 select is(pg_temp.detail(format($$select complete_closeout_item(%L, pg_temp.today())$$, pg_temp.item('14000000-0000-0000-0000-000000000035', 3))),
-          'ok', 'AC-WCO-004 the next required item waits only on earlier required items, which are done');
+          'ok', 'AC-WCO-004 the third item records no dependency, so it is done while the optional first item is open');
 select is(pg_temp.detail($$select transition_work_order('14000000-0000-0000-0000-000000000035', 'Closed')$$), 'ok',
           'AC-WCO-007 the work order closes with the optional first item still open');
 select pg_temp.as_user('b1');

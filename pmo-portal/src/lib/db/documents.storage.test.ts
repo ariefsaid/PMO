@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as attachments from '@/src/lib/attachments';
 
 type QueryResult<TData> = { data: TData; error: { message: string; code?: string } | null };
 type StorageResult<TData> = { data: TData; error: { message: string; name?: string } | null };
@@ -118,6 +119,14 @@ import {
   deleteProjectDocument,
 } from './documents';
 import { AppError } from '@/src/lib/appError';
+
+it('signs document downloads through the shared attachment policy', async () => {
+  const sign = vi.spyOn(attachments, 'signAttachmentUrl');
+  h.storageResult.value = { data: { signedUrl: 'https://example.com/signed' }, error: null };
+  await expect(getSignedDownloadUrl('org/file.pdf', { expiresIn: 300, download: true })).resolves.toBe('https://example.com/signed');
+  expect(sign).toHaveBeenCalledOnce();
+  sign.mockRestore();
+});
 
 type MockDocRow = {
   id: string;

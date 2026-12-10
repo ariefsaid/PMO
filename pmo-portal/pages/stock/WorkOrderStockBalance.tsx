@@ -1,23 +1,121 @@
 import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useSyncExternalStore } from 'react';
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
-import { DataTable, type Column } from '@/src/components/ui';
+import { useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
+import { Button, DataTable, EntityFormModal, FormGrid, TextField, useToast, type Column } from '@/src/components/ui';
 import { PrimaryCell } from '@/src/components/ui/DataTableShared';
+import { useMyStockLocations, useStockDocumentMutations } from '@/src/hooks/useStock';
+import { usePermission } from '@/src/auth/usePermission';
+import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { WorkOrderStockRow } from '@/src/lib/db/stockSiteWork';
-import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
+import { formatQuantity, formatStockValue, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { WorkOrderReservations } from '@/src/components/stock/WorkOrderReservations';
+import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
+import { allocateReturnLines, exceedsQuantity, returnableQuantity, type ReturnableSource, type ReturnPick } from '@/src/lib/stockReturn';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { WorkOrderMaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 
 /**
+ * One return document per location, citing the work order's posted issue lines (#3105). The database still decides
+ * whether the quantity may be given back; this form only collects the leftover quantities and names the lines.
+ */
+const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRow[]; onClose: () => void }> = ({ workOrderId, rows, onClose }) => {
+  const { t } = useTranslation('stock');
+  const { toast } = useToast();
+  const errorText = useStockErrorText();
+  const sources = useWorkOrderReturnSources(workOrderId);
+  const { create } = useStockDocumentMutations();
+  const loc = getNumberLocale();
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const requestIds = useRef<Record<string, string>>({});
+  const lines = useMemo(() => (sources.data ?? []) as ReturnableSource[], [sources.data]);
+  const keyOf = (r: WorkOrderStockRow) => `${r.itemId}|${r.warehouseId}`;
+  const available = (r: WorkOrderStockRow) => returnableQuantity(r.itemId, r.warehouseId, lines, r.issuedQty);
+  const candidates = rows.filter((r) => isPositiveDecimal(available(r)));
+  const dirty = Object.values(quantities).some((v) => v.trim() !== '');
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitError(null);
+    const next: Record<string, string> = {};
+    const byWarehouse = new Map<string, ReturnPick[]>();
+    for (const row of candidates) {
+      const quantity = normalizeDecimal(quantities[keyOf(row)] ?? '');
+      if (!quantity) continue;
+      if (!isPositiveDecimal(quantity)) { next[keyOf(row)] = t('siteWork.balance.returnErrQuantity'); continue; }
+      if (exceedsQuantity(quantity, available(row))) {
+        next[keyOf(row)] = t('siteWork.balance.returnErrExceeds', { qty: formatQuantity(available(row), loc) });
+        continue;
+      }
+      const picks = byWarehouse.get(row.warehouseId) ?? [];
+      picks.push({ itemId: row.itemId, warehouseId: row.warehouseId, quantity });
+      byWarehouse.set(row.warehouseId, picks);
+    }
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    setSubmitError(null);
+    try {
+      for (const [warehouseId, picks] of byWarehouse) {
+        const allocation = allocateReturnLines(lines, picks);
+        if ('short' in allocation) {
+          setErrors({ [`${allocation.short.itemId}|${allocation.short.warehouseId}`]: t('siteWork.balance.returnErrExceeds', { qty: formatQuantity(allocation.short.available, loc) }) });
+          return;
+        }
+        // One stable id per location: a retry after a partial submit replays that document instead of posting it twice.
+        requestIds.current[warehouseId] ??= crypto.randomUUID();
+        await create.mutateAsync({
+          input: { kind: 'return', warehouseId, lines: allocation.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, sourceLineId: l.sourceLineId })) },
+          post: true,
+          clientRequestId: requestIds.current[warehouseId],
+        });
+      }
+      requestIds.current = {};
+      toast(t('siteWork.balance.returnPosted'), undefined, 'success');
+      onClose();
+    } catch (err) {
+      setSubmitError(errorText(err));
+    }
+  };
+
+  return (
+    <EntityFormModal open title={t('siteWork.balance.returnTitle')} submitLabel={t('siteWork.balance.returnSubmit')}
+      onSubmit={(e) => void submit(e)} onClose={onClose} loading={create.isPending} dirty={dirty}
+      submitDisabled={!dirty || candidates.length === 0} hideSubmit={candidates.length === 0}
+      submitError={submitError ? { headline: submitError } : null}>
+      {sources.isLoading ? (
+        <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
+      ) : sources.isError ? (
+        <p role="alert" className="text-sm text-destructive">{t('siteWork.balance.error')}</p>
+      ) : candidates.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('siteWork.balance.returnNothing')}</p>
+      ) : (
+        <FormGrid>
+          {candidates.map((row) => (
+            <TextField key={keyOf(row)} id={`return-${row.itemId}-${row.warehouseId}`}
+              label={`${t('siteWork.balance.returnQty')} · ${row.itemName} · ${row.warehouseCode}`}
+              helper={t('siteWork.balance.returnAvailable', { qty: formatQuantity(available(row), loc), unit: row.unitCode })}
+              inputMode="decimal" autoComplete="off" value={quantities[keyOf(row)] ?? ''} error={errors[keyOf(row)]}
+              onChange={(value) => {
+                setQuantities((current) => ({ ...current, [keyOf(row)]: value }));
+                setErrors((current) => ({ ...current, [keyOf(row)]: '' }));
+              }} />
+          ))}
+        </FormGrid>
+      )}
+    </EntityFormModal>
+  );
+};
+
+/**
  * Stock held for one work order (#2523, FR-SSW-030/031). Ledger-derived by the database; an empty list is an empty state,
  * never a row of zeros. A tag's name (e.g. the org's word for client-supplied stock) comes from data. Value is shown only when the
- * server sent it (roles that read stock value).
+ * server sent it (roles that read stock value). Leftover material is returned from here (#3105), in one flow.
  */
 export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: string }> = ({ workOrderId, currency }) => {
   const { t } = useTranslation('stock');
@@ -25,7 +123,15 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const q = useWorkOrderStockBalance({ workOrderId });
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
+  const may = usePermission();
+  const { realRole, effectiveRole } = useEffectiveRole();
+  const viewOnly = realRole !== effectiveRole;
+  const mine = useMyStockLocations(true, { skipAdmin: true });
+  const [returning, setReturning] = useState(false);
   const rows = q.data ?? [];
+  const returnableRows = rows.filter((r) => isPositiveDecimal(r.issuedQty));
+  const canReturn = ownership === 'pmo' && !viewOnly
+    && returnableRows.some((r) => may('create', 'stockDocument', { record: { isKeeper: mine.keeps(r.warehouseId), viewOnly } }));
   const showValue = maySeePrices && rows.some((r) => r.onSiteValue !== undefined);
   const loc = getNumberLocale();
   // Show the unit with the item on desktop; phone cards keep it beside each quantity.
@@ -79,6 +185,12 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
           accessibleName={t('siteWork.balance.title')} embedded cardValuesEnd cardBelow={900}
           mobileCardTitle={(r) => <PrimaryCell title={r.itemName} secondary={r.tagName ?? undefined} />} mobileCardDetails={cardDetails} />
       )}
+      {canReturn && (
+        <p className="px-[var(--table-cell-inset)]">
+          <Button variant="outline" size="sm" onClick={() => setReturning(true)}>{t('siteWork.balance.returnAction')}</Button>
+        </p>
+      )}
+      {returning && <ReturnLeftoverForm workOrderId={workOrderId} rows={returnableRows} onClose={() => setReturning(false)} />}
       {woTransfers && rows.length > 0 && <p className="px-[var(--table-cell-inset)] text-control"><Link to="/stock/work-order-transfer" className="inline-flex min-h-9 items-center font-medium text-primary-text underline underline-offset-4">{t('workOrderTransfer.entry')}</Link></p>}
       <WorkOrderReservations workOrderId={workOrderId} />
     </section>

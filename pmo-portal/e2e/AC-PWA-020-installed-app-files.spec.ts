@@ -30,6 +30,10 @@ test('AC-PWA-020 second open serves scripts from the device and data from the ne
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(async () => (await keptUrls(page)).length, { timeout: 30_000 }).toBeGreaterThan(5);
 
+  // The first open's own late loads (fetched before the worker took over) must finish before counting starts,
+  // or a slow machine records them as second-open scripts that skipped the device.
+  await page.waitForLoadState('networkidle');
+
   // Second open: reload; scripts come from the device, the data API from the network.
   const responses: { url: string; fromWorker: boolean }[] = [];
   page.on('response', (r) => responses.push({ url: r.url(), fromWorker: r.fromServiceWorker() }));

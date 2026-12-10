@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "work_order_material_progress(uuid,jsonb)"
+  ]
+}

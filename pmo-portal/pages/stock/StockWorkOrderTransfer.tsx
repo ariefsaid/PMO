@@ -2,11 +2,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, ConfirmDialog, FormActions, FormGrid, ListState, MobileActionBar, PageHeader, SelectField, TextField, useToast } from '@/src/components/ui';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { FileInput, FormErrorStrip } from '@/src/components/ui/FormFields';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useAuth } from '@/src/auth/useAuth';
 import { useIssuableProjects, useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrdersForStock, useReturnable, useWoTransferRefresh } from '@/src/hooks/useStockWorkOrderTransfer';
+import { useTransferSettings } from '@/src/hooks/useStockTransfers';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -24,6 +26,8 @@ const StockWorkOrderTransfer: React.FC = () => {
   const errorText = useStockErrorText();
   const refresh = useWoTransferRefresh();
   const enabled = useOrgSwitch('stockWoTransfers').data === true;
+  const settings = useTransferSettings();
+  const orgId = useAuth().currentUser?.org_id ?? '';
   const { realRole, effectiveRole } = useEffectiveRole();
   const projects = useIssuableProjects();
   const warehouses = useStockWarehouses(false);
@@ -34,6 +38,7 @@ const StockWorkOrderTransfer: React.FC = () => {
   const [to, setTo] = useState('');
   const [location, setLocation] = useState('');
   const [note, setNote] = useState('');
+  const [paper, setPaper] = useState<File | null>(null);
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: '', quantity: '' }]);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -52,6 +57,9 @@ const StockWorkOrderTransfer: React.FC = () => {
   const held = useMemo(() => new Map((returnable.data ?? []).map((r) => [r.itemId, r])), [returnable.data]);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const toName = wos.find((w) => w.id === to);
+  // #3141: the issue half is the one that needs the paper when the organisation extends handover proof to issues.
+  const offersPaper = settings.data?.handoverScope === 'transfers_and_issues';
+  const paperRequired = offersPaper && settings.data?.proofTiming !== 'may_follow';
 
   if (!enabled) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} /></div>;
   if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /></div>;
@@ -63,6 +71,7 @@ const StockWorkOrderTransfer: React.FC = () => {
     if (!to) next.to = t('workOrderTransfer.errors.to');
     if (from && to && from === to) next.to = t('workOrderTransfer.errors.same');
     if (!location) next.location = t('workOrderTransfer.errors.location');
+    if (paperRequired && !paper) next.paper = t('workOrderTransfer.errors.paper');
     const seen = new Set<string>();
     for (const l of lines) {
       if (!l.itemId) next[`item${l.key}`] = t('form.errors.item');
@@ -80,11 +89,14 @@ const StockWorkOrderTransfer: React.FC = () => {
 
   const submit = async () => {
     setBusy(true); setError('');
+    const input = {
+      warehouseId: location, fromWorkOrderId: from, toWorkOrderId: to, note, disciplineId: null,
+      lines: lines.map((l) => ({ itemId: l.itemId, quantity: normalizeDecimal(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
+    };
     try {
-      const id = await stockWorkOrderTransferRepository.post({
-        warehouseId: location, fromWorkOrderId: from, toWorkOrderId: to, note, disciplineId: null,
-        lines: lines.map((l) => ({ itemId: l.itemId, quantity: normalizeDecimal(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
-      }, requestId.current);
+      const id = paper
+        ? await stockWorkOrderTransferRepository.postWithProof(input, requestId.current, orgId, paper)
+        : await stockWorkOrderTransferRepository.post(input, requestId.current);
       await refresh();
       toast(t('workOrderTransfer.postedToast'), '', 'success');
       navigate(`/stock/work-order-transfer/${id}`);
@@ -120,8 +132,18 @@ const StockWorkOrderTransfer: React.FC = () => {
         })}</ul>
         <Button variant="outline" onClick={() => setLines((ls) => [...ls, { key: nextKey.current++, itemId: '', quantity: '' }])}>{t('form.addLine')}</Button>
         <TextField label={t('form.note')} value={note} onChange={setNote} />
+        {offersPaper && (
+          <div className="space-y-1.5">
+            <label htmlFor="wo-transfer-paper" className="block text-sm font-medium text-foreground">{t('workOrderTransfer.paper')}</label>
+            <FileInput id="wo-transfer-paper" accept="application/pdf,image/png,image/jpeg,image/webp"
+              aria-describedby="wo-transfer-paper-help"
+              onChange={(e) => { setPaper(e.currentTarget.files?.[0] ?? null); setErrors((x) => ({ ...x, paper: '' })); }} />
+            <p id="wo-transfer-paper-help" className="text-control text-muted-foreground">{paperRequired ? t('workOrderTransfer.paperRequired') : t('workOrderTransfer.paperOptional')}</p>
+            {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
+          </div>
+        )}
         <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
-          <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/documents')} loading={busy} />
+          <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/documents')} loading={busy} disabled={settings.isPending} />
         </MobileActionBar>
       </form>
       <ConfirmDialog

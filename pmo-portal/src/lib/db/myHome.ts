@@ -79,9 +79,13 @@ export async function reportAbsence(reason: AbsenceReason, note: string): Promis
   if (error) throw toAppError(error);
 }
 
-/** The caller's report for a date, if any (RLS shows a worker only their own). */
-export async function getMyAbsence(workDate: string): Promise<MyAbsence | null> {
-  const { data, error } = await supabase.from('absence_reports').select('reason, note').eq('work_date', workDate).limit(1);
+/**
+ * The caller's report for a date, if any. The read names the person (#3200): RLS also shows a crew leader and a crew manager the
+ * reports of the people they cover, so a read by date alone answered with a crew member's report as the caller's own.
+ */
+export async function getMyAbsence(workDate: string, personId: string): Promise<MyAbsence | null> {
+  const { data, error } = await supabase.from('absence_reports').select('reason, note')
+    .eq('person_id', personId).eq('work_date', workDate).limit(1);
   if (error) throw toAppError(error);
   const row = (data as MyAbsence[] | null)?.[0];
   return row ?? null;

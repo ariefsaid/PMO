@@ -8,10 +8,10 @@ import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AppError } from '@/src/lib/appError';
-import type { DsrReport } from '@/src/lib/db/dailySiteReports';
+import type { DsrPhoto, DsrReport } from '@/src/lib/db/dailySiteReports';
 
 const h = vi.hoisted(() => ({
-  m: { uploadPhoto: { mutateAsync: vi.fn(), isPending: false } },
+  m: { uploadPhoto: { mutateAsync: vi.fn(), isPending: false }, removePhoto: { mutateAsync: vi.fn(), isPending: false } },
 }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailySiteReportMutations: () => h.m,
@@ -43,13 +43,13 @@ const report = (status: DsrReport['status']): DsrReport => ({
   note: null, crew_id: null, person_id: null, area_id: null,
 });
 
-function renderPhotos(report: DsrReport) {
+function renderPhotos(report: DsrReport, photos: DsrPhoto[] = [], opts: { currentUserId?: string | null; isAdmin?: boolean } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const i18n = makeI18n('en');
   const tree = (value: DsrReport) => (
     <QueryClientProvider client={qc}>
       <I18nextProvider i18n={i18n}>
-        <SiteReportPhotos report={value} photos={[]} canWrite />
+        <SiteReportPhotos report={value} photos={photos} canWrite currentUserId={opts.currentUserId} isAdmin={opts.isAdmin} />
       </I18nextProvider>
     </QueryClientProvider>
   );
@@ -60,6 +60,45 @@ function renderPhotos(report: DsrReport) {
 beforeEach(() => {
   h.m.uploadPhoto.mutateAsync.mockReset();
   h.m.uploadPhoto.isPending = false;
+  h.m.removePhoto.mutateAsync.mockReset();
+  h.m.removePhoto.isPending = false;
+});
+
+const paperForm = (n: number, uploadedBy: string): DsrPhoto => ({
+  id: `p${n}`, kind: 'paper_form', file_path: `o1/r1/x/form-${n}.jpg`, created_at: '2026-03-10T10:00:00Z', uploaded_by_id: uploadedBy,
+});
+
+describe('#3297 removing a paper-form photo from a submitted report', () => {
+  it('the uploader removes one after a confirmation, and the second photo keeps the report valid', async () => {
+    h.m.removePhoto.mutateAsync.mockResolvedValue(undefined);
+    renderPhotos(report('submitted'), [paperForm(1, 'u1'), paperForm(2, 'u1')], { currentUserId: 'u1' });
+    await userEvent.click(screen.getAllByRole('button', { name: /^Remove form-/ })[0]);
+    expect(h.m.removePhoto.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('The removal is kept in the report history.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(h.m.removePhoto.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', file_path: 'o1/r1/x/form-1.jpg' }));
+  });
+
+  it('offers no removal while the report is a draft, and none for the last paper-form photo', () => {
+    renderPhotos(report('draft'), [paperForm(1, 'u1'), paperForm(2, 'u1')], { currentUserId: 'u1' });
+    expect(screen.queryByRole('button', { name: /^Remove form-/ })).not.toBeInTheDocument();
+    renderPhotos(report('submitted'), [paperForm(1, 'u1')], { currentUserId: 'u1' });
+    expect(screen.queryByRole('button', { name: /^Remove form-/ })).not.toBeInTheDocument();
+  });
+
+  it('offers no removal to a member who did not upload it, but an Admin sees it', () => {
+    renderPhotos(report('submitted'), [paperForm(1, 'u2'), paperForm(2, 'u2')], { currentUserId: 'u1' });
+    expect(screen.queryByRole('button', { name: /^Remove form-/ })).not.toBeInTheDocument();
+    renderPhotos(report('submitted'), [paperForm(1, 'u2'), paperForm(2, 'u2')], { currentUserId: 'u1', isAdmin: true });
+    expect(screen.getAllByRole('button', { name: /^Remove form-/ })).toHaveLength(2);
+  });
+
+  it('offers no removal on another kind of photo, which the database would refuse', () => {
+    const other: DsrPhoto = { id: 'o1', kind: 'other', file_path: 'o1/r1/x/site.jpg', created_at: '2026-03-10T10:00:00Z', uploaded_by_id: 'u1' };
+    renderPhotos(report('submitted'), [paperForm(1, 'u1'), paperForm(2, 'u1'), other], { currentUserId: 'u1' });
+    expect(screen.queryByRole('button', { name: 'Remove site.jpg' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Remove form-/ })).toHaveLength(2);
+  });
 });
 
 describe('#2897 photos on a submitted site report', () => {

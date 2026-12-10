@@ -44,10 +44,10 @@ export function useSeatReport(enabled: boolean) {
 
 export const MY_ABSENCE_KEY = 'my-absence';
 
-/** Today's absence report of the signed-in person. */
-export function useMyAbsence(today: string) {
+/** The absence report of the signed-in person for a day. `personId` is the person's own workforce record (`my_worker_id`); null waits. */
+export function useMyAbsence(today: string, personId: string | null) {
   const { currentUser } = useAuth();
-  return useQuery({ queryKey: [MY_ABSENCE_KEY, currentUser?.id, today], queryFn: () => myHomeRepository.myAbsence(today), enabled: Boolean(currentUser?.id && today) });
+  return useQuery({ queryKey: [MY_ABSENCE_KEY, currentUser?.id, today, personId], queryFn: () => myHomeRepository.myAbsence(today, personId!), enabled: Boolean(currentUser?.id && today && personId) });
 }
 
 export function useReportAbsence() {
