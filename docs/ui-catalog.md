@@ -40,6 +40,7 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
 | `EntityFormModal` | Page template | The form dialog: title, fields, error summary, save and cancel in a fixed place | A user creates or edits one record | `pages/AdministrationDocumentCategories.tsx` |
 | `Drawer` | Page template | A side panel that opens over a list and closes back to the same place | A user reads or edits a record without leaving the list | `pages/TimesheetReview.tsx` |
+| `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
 
 ### Blocks
 
@@ -48,3 +49,5 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
 | `KPITile` | Block | One figure with a label, a delta and an optional colour highlight | A dashboard or summary shows one number | `pages/ManagementPack.tsx` |
 | `StatTiles` | Block | A row of figure tiles with equal widths | A page shows three to five figures together | `pages/procurement/ProcurementOverviewTab.tsx` |
+| `SettingsSection` | Block | One card of settings: a title, a description, a notice line, and rows divided by a line | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
+| `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |

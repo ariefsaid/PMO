@@ -1,7 +1,9 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, RecordSection, SelectField, useToast } from '@/src/components/ui';
+import { Button, ListState, SelectField, useToast } from '@/src/components/ui';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';
 import { materialRequestRepository as repo } from '@/src/lib/repositories/materialRequests';
 import type { UsageInstalledSource } from '@/src/lib/db/materialRequests';
@@ -29,15 +31,17 @@ export const UsageInstalledSourceEditor: React.FC = () => {
   };
   const pageSave = useSettingsSaveEntry({ dirty: edited !== null && edited !== q.data, invalid: unavailable, busy: saving, save });
   return (
-    <RecordSection title={t('usage.installedTitle', 'What counts as installed')} subline={t('usage.installedSub', 'The usage warning compares installed material with the plan. Choose where installed quantities come from.')}>
-      {error && <FormErrorStrip>{error}</FormErrorStrip>}
-      {q.isError && <ListState variant="error" quiet title={t('usage.sourceLoadError', 'Could not load the installed material source.')} onRetry={() => void q.refetch()} />}
-      {q.isPending && <ListState variant="loading" rows={1} />}
-      <div className="flex flex-wrap items-end gap-2">
-        <SelectField disabled={unavailable || saving} label={t('usage.installedLabel', 'Installed material comes from')} value={value} onChange={(v) => setEdited(v as UsageInstalledSource)}
+    <SettingsSection title={t('usage.installedTitle', 'What counts as installed')} description={t('usage.installedSub', 'The usage warning compares installed material with the plan. Choose where installed quantities come from.')}
+      notice={<>
+        {error && <FormErrorStrip>{error}</FormErrorStrip>}
+        {q.isError && <ListState variant="error" quiet title={t('usage.sourceLoadError', 'Could not load the installed material source.')} onRetry={() => void q.refetch()} />}
+        {q.isPending && <ListState variant="loading" rows={1} />}
+      </>}>
+      <SettingRow label={t('usage.installedLabel', 'Installed material comes from')}>
+        <SelectField disabled={unavailable || saving} label={t('usage.installedLabel', 'Installed material comes from')} hideLabel fullWidth value={value} onChange={(v) => setEdited(v as UsageInstalledSource)}
           options={[{ value: 'site_reports', label: t('usage.installedSiteReports', 'Validated site reports') }, { value: 'stock_issues', label: t('usage.installedStockIssues', 'Storekeeper issues to the work order (less returns)') }]} />
         {!pageSave && <Button variant="primary" disabled={unavailable || edited === null || edited === q.data} loading={saving} onClick={() => void save()}>{t('usage.installedSave', 'Save source')}</Button>}
-      </div>
-    </RecordSection>
+      </SettingRow>
+    </SettingsSection>
   );
 };
