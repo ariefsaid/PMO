@@ -230,7 +230,7 @@ function startDataGridColumnResizeOnEnd<TData extends object>(
   const ownerWindow = ownerDocument.defaultView
   const previousBodyCursor = ownerDocument.body.style.cursor
   const previousDocumentCursor = ownerDocument.documentElement.style.cursor
-  const startSize = header.getSize()
+  let startSize = header.getSize()
   // Track the initiating finger so a second touch cannot move or commit the
   // resize with the wrong clientX.
   const touchIdentifier = isTouchSession
@@ -261,6 +261,14 @@ function startDataGridColumnResizeOnEnd<TData extends object>(
     .getVisibleLeafColumns()
     .find((visibleColumn) => visibleColumn.columnDef.meta?.fillWidth)?.id
   const leafColumns = getDataGridHeaderLeafColumns(header)
+  // The fill column shows its size plus the free space. A drag on it starts
+  // from that shown width, so its edge follows the pointer from the first
+  // pixel instead of first eating the free space.
+  const startFill =
+    leafColumns.length === 1 && leafColumns[0]?.id === fillColumnId
+      ? Math.max(0, liveContainerWidth - totalSizeStart)
+      : 0
+  startSize += startFill
   // An end-pinned column is anchored at its end edge and grows from its
   // START edge, so its whole resize geometry runs mirrored, exactly like
   // RTL: the anchor is the opposite edge and the drag direction inverts.
@@ -285,7 +293,8 @@ function startDataGridColumnResizeOnEnd<TData extends object>(
   ownerDocument.documentElement.style.cursor = "col-resize"
 
   const columnSizingStart = leafColumns.map(
-    (leafColumn) => [leafColumn.id, leafColumn.getSize()] as [string, number]
+    (leafColumn) =>
+      [leafColumn.id, leafColumn.getSize() + startFill] as [string, number]
   )
   // Group and merged header cells size from their own variables, which
   // must follow their leaves through a live drag too.
@@ -357,7 +366,7 @@ function startDataGridColumnResizeOnEnd<TData extends object>(
     })
 
     if (liveTableElement) {
-      let totalSize = totalSizeStart
+      let totalSize = totalSizeStart + startFill
       columnSizingStart.forEach(([columnId, headerSize]) => {
         const nextSize = nextColumnSizing[columnId]
         if (typeof nextSize !== "number") return

@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test';
 import { visibleToast } from './helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { waitingReportLink } from './support/waitingReports';
 
 test.setTimeout(180_000);
 
@@ -76,11 +77,11 @@ test('JOB-F2 the office keys in a paper report with its photo and the project ma
     // 4. The assigned project manager sees the paper photo on the report and validates it.
     await pm.signIn(page);
     await page.goto('/site-reports');
-    const queue = page.getByTestId('dsr-queue');
-    const link = queue.getByRole('link', { name: new RegExp(`${run} pipe run`) });
+    // The validation queue is the list's "Waiting to validate" view (#3465).
+    const link = await waitingReportLink(page, new RegExp(`${run} pipe run`));
     await expect(link).toBeVisible({ timeout: 20_000 });
     // The validator's queue names the entering person as the report's author.
-    await expect(queue.getByRole('listitem').filter({ hasText: `${run} pipe run` })).toContainText(paName);
+    await expect(page.getByTestId('dsr-list').getByRole('row').filter({ has: page.getByRole('link', { name: new RegExp(`${run} pipe run`) }) })).toContainText(paName);
     await link.click();
     await expect(page.getByTestId('dsr-photos')).toContainText('crew-paper-form.png');
     await page.getByRole('button', { name: 'Validate' }).click();

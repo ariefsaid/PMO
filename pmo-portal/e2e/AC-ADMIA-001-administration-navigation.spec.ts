@@ -121,7 +121,8 @@ test('AC-ADMIA-001: /administration aliases to the Users destination and exposes
   await expectOnlySelectedPanel(page, ORGANIZATION_SECTIONS[0]);
   // The user directory itself is visible (FR-ADMIA-005's reachable surface — read-only observe).
   await expect(page.getByRole('searchbox', { name: 'Search users' })).toBeVisible();
-  await expect(page.getByText('All users')).toBeVisible();
+  // The Administration title row carries the one title (#3470); the directory's own table is the surface.
+  await expect(page.getByRole('table').first()).toBeVisible();
 
   // A non-Operator org Admin sees organization destinations, including Cost attribution, never Usage/Features.
   await expect(sectionNav(page).getByRole('link')).toHaveCount(EXPECTED_ORGANIZATION_LINKS.length);

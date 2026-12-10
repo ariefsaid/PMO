@@ -594,8 +594,8 @@ test(
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
 
     // The PR and VI references from this run must appear in the ledger.
-    await expect(page.getByText(currentFixture.fullPrRef)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText(currentFixture.fullInvoiceRef)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('dt-table-branch').getByText(currentFixture.fullPrRef)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('dt-table-branch').getByText(currentFixture.fullInvoiceRef)).toBeVisible({ timeout: 10_000 });
 
     // ── GOAL ORACLE 3 (F18): PR-less case also committed — verify via its detail ─
     await page.goBack();

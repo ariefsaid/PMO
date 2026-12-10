@@ -36,6 +36,7 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const [openedForDecision, setOpenedForDecision] = useState(false);
 
   if (q.isPending || (q.data && !q.data.detail)) return null;
   const close = () => { setDialog(null); setError(null); };
@@ -82,7 +83,9 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
   const workers = data?.workers ?? [];
   const anyUndecided = workers.some((w) => w.undecided);
   // A day that needs a decision opens by itself; otherwise the table stays folded under its total.
-  const expanded = userOpen ?? anyUndecided;
+  // Once open, it stays open after the decision is saved, so the manager sees which hours now stand.
+  if (anyUndecided && !openedForDecision) setOpenedForDecision(true);
+  const expanded = userOpen ?? (anyUndecided || openedForDecision);
   const totalHours = workers.reduce((sum, w) => (w.day && w.day.status === 'present' ? sum + standingTotal(w.day) : sum), 0);
 
   const columns: Column<ReportDayWorker>[] = data ? [

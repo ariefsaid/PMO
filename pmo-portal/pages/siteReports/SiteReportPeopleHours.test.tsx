@@ -118,6 +118,15 @@ describe('SiteReportPeopleHours', () => {
     await user.click(screen.getByRole('button', { name: 'Save second record' }));
     expect(h.enter).toHaveBeenCalledWith({ workOrderId: 'wo1', workDate: '2026-11-03', rows: [{ worker_id: 'w1', status: 'present', hours: 5, overtime_hours: null, note: null }] }, expect.anything());
   });
+  it('a table that opened for a decision stays open once the decision is saved, so the manager sees the result', () => {
+    const second = { status: 'present', hours: 5, overtimeHours: null, note: null, standing: null, decidedAt: null, decisionReason: null };
+    const { rerender } = view({ mayDecide: true, workers: [worker({ undecided: true, second })] }, true);
+    expect(screen.getByTestId('dsr-people-row-w1')).toBeInTheDocument();
+    h.data = { detail: true, mayEnter: false, mayDecide: true, workers: [worker({ second: { ...second, standing: 'second', decidedAt: '2026-11-04', decisionReason: 'signed' } })] };
+    rerender(<ToastProvider><SiteReportPeopleHours reportId="r1" workOrderId="wo1" workDate="2026-11-03" /></ToastProvider>);
+    expect(rowOf('w1')).toHaveTextContent('Second record stands (signed)');
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+  });
   it('offers no second record on a decided day, and shows who stood', () => {
     view({ mayEnter: true, workers: [worker({ second: { status: 'present', hours: 5, overtimeHours: null, note: null, standing: 'second', decidedAt: '2026-11-04', decisionReason: 'signed' } })] });
     const row = rowOf('w1');

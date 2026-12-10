@@ -338,6 +338,8 @@ export function DataTableGrid<Row>({
     getSubRows: (datum) => (datum.kind === 'group' ? datum.subRows : undefined),
     manualSorting: true,
     manualPagination: true,
+    // Groups start open and only a person closes one: new rows must not reset them to closed.
+    autoResetExpanded: false,
     columnResizeMode: 'onChange',
     state: { sorting, columnSizing, columnPinning, expanded },
     onSortingChange,
