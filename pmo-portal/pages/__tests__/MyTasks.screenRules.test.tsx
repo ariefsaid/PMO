@@ -60,7 +60,7 @@ describe('screen rules: My Tasks hierarchy and overdue emphasis', () => {
     const waiting = screen.getByTestId('my-tasks-waiting-summary');
     expect(waiting).toHaveClass('bg-waiting-surface');
     expect(within(waiting).getByTestId('my-tasks-open-count')).toHaveClass('text-metric');
-    expect(within(waiting).getByTestId('my-tasks-overdue-count')).toHaveClass('bg-status-danger-surface');
+    expect(within(waiting).getByTestId('my-tasks-overdue-count')).toHaveClass('bg-destructive/10', 'text-destructive-text');
     expect(within(waiting).getByTestId('my-tasks-overdue-count')).toHaveTextContent('3');
 
     const overdueRows = screen.getAllByTestId(/^my-task-late-status-/);

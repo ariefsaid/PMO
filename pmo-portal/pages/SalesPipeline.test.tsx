@@ -934,7 +934,7 @@ describe('SalesPipeline funnel truth and table stage names (RD-S5)', () => {
     renderPage('/sales?status=Tender%20Submitted');
     const funnel = screen.getByLabelText('Pipeline summary');
     const fills = Array.from(funnel.querySelectorAll('[data-funnel-stage-bar]')).map((b) => (b.firstElementChild as HTMLElement).style.background);
-    expect(fills.every((f) => f === 'hsl(var(--primary))')).toBe(true);
+    expect(fills.every((f) => f === 'hsl(var(--primary-text))')).toBe(true);
   });
 });
 
