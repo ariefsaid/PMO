@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -71,6 +73,7 @@ vi.mock('@/src/lib/m365/graphClient', async (orig) => ({
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
   useDocuments: () => listState,
   useDocumentMutations: () => ({ ...mutations, refresh }),
   useChildDocument: (parentId: string | null) => ({
@@ -1411,6 +1414,21 @@ describe('DocumentsTab — floor (register controls)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select Site Plan' })).not.toBeChecked();
+  });
+
+  it('clears selection when the signed-in user changes', async () => {
+    const view = renderTab('Admin', 'admin-1');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Steel Spec' }));
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), 'Drawing');
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    currentUserId = 'other-user';
+    listState.data = [seed[0]];
+    view.rerender(
+      <QueryClientProvider client={testQueryClient}><ToastProvider>
+        <MemoryRouter initialEntries={['/']}><RouteSearch /><RoutePath /><DocumentViewerProvider><DocumentsTab projectId="p1" /></DocumentViewerProvider></MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
   });
 
   it('floor: Copy link copies this register deep link and confirms it', async () => {

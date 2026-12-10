@@ -61,7 +61,7 @@ export async function addProof(assetId: string, proofDate: string, fileName: str
 /** Uploads the file to the private bucket at the path the proof row returned (RLS: status roles only). */
 export async function uploadProof(path: string, file: File): Promise<void> {
   const { error } = await supabase.storage.from('equipment-proof').upload(path, file, { upsert: false });
-  if (error) throw new AppError(error.message);
+  if (error) throw toAppError(error);
 }
 export async function getMetrics(assetIds: string[], from: string, to: string, grain: 'day' | 'week' | 'month'): Promise<MetricsRow[]> {
   return ((await call('equipment_metrics', { p_asset_ids: assetIds, p_from: from, p_to: to, p_grain: grain })) ?? []) as MetricsRow[];
@@ -115,7 +115,7 @@ export async function rentalCheck(assetId: string, from: string, to: string, inv
 }
 export async function proofUrl(path: string): Promise<string> {
   const { data, error } = await supabase.storage.from('equipment-proof').createSignedUrl(path, 60);
-  if (error) throw new AppError(error.message);
+  if (error) throw toAppError(error);
   if (!data?.signedUrl) throw new AppError('Proof link is unavailable');
   return data.signedUrl;
 }

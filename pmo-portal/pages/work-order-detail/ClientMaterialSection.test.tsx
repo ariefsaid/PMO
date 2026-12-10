@@ -12,17 +12,18 @@ import workOrdersId from '@/public/locales/id/workOrders.json';
  * the empty state, FR-CSR-021 every action behind can(), refusals in plain words, both languages.
  */
 const h = vi.hoisted(() => ({
-  role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm',
+  role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
   query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[],
 }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (a: never, e: never, ctx?: object) => can(a, e, { realRole: h.role as never, ...ctx }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.role }) }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRole } }) }));
 vi.mock('@/src/hooks/useClientRequisitions', () => ({
   useWorkOrderClientMaterial: () => h.query, useClientRequisitionMutations: () => h.mutations,
 }));
+vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'u-keeper', full_name: 'Storekeeper', built_in_role: 'storekeeper', status: 'active' }] }) }));
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 vi.mock('@/src/lib/db/dsrStockIssue', () => ({ getWorkOrderSiteLocation: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('@/src/hooks/useStock', () => ({
@@ -50,7 +51,7 @@ const HAND = {
   events: [ev('reserved', '60'), ev('reserved', '20'), ev('released', '10')],
   pickups: [{ id: 'p1', requisitionId: 'r1', lineId: 'l1', quantity: '50', pickedUpOn: '2026-11-20', collector: 'Budi', paperReference: 'DN-1', warehouseId: 'w1', stockDocumentId: 'd1' }],
 };
-const renderIt = () => render(<ClientMaterialSection workOrderId="w" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />);
+const renderIt = () => render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />);
 
 it('an engineer editing only the draft reference preserves its contract line', async () => {
   h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
@@ -64,13 +65,36 @@ it('an engineer editing only the draft reference preserves its contract line', a
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
-  h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm';
+  h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm'; h.builtInRole = null;
   h.query = ok(HAND);
-  h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
+  h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
   h.stockItemsArgs.length = 0;
 });
 
 describe('ClientMaterialSection', () => {
+  it('lets the call-off author schedule a pickup for a storekeeper', async () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule pickup' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Pickup date/), '2026-12-20');
+    await userEvent.tab();
+    expect(within(dialog).getByLabelText(/Pickup date/)).toHaveValue('20 Dec 2026');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Storekeeper/), 'u-keeper');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule pickup' }));
+    expect((h.mutations as { schedulePickup: { mutateAsync: ReturnType<typeof vi.fn> } }).schedulePickup.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ requisitionId: 'r1', workOrderNumber: 'WO-42', date: '2026-12-20', assigneeId: 'u-keeper' }));
+  });
+
+  it('does not offer task creation to a field account', () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng'; h.builtInRole = 'field_user';
+    renderIt();
+    expect(screen.queryByRole('button', { name: 'Schedule pickup' })).toBeNull();
+  });
+  it('does not offer pickup scheduling on a closed work order', () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+    expect(screen.queryByRole('button', { name: 'Schedule pickup' })).toBeNull();
+  });
   it('bounds the stock items query to zero-cost tags with a page limit', () => {
     renderIt();
     expect(h.stockItemsArgs.length).toBeGreaterThan(0);
@@ -179,11 +203,13 @@ describe('ClientMaterialSection', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Quantity collected/), '20');
     const slip = new File(['x'], 'slip.jpg', { type: 'image/jpeg' });
-    await userEvent.upload(within(dialog).getByLabelText('Delivery slip photo'), slip);
+    await userEvent.upload(within(dialog).getByLabelText('Slip photo'), slip);
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Slip type/), 'picking');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record pickup' }));
     const fn = (h.mutations as { recordPickup: { mutateAsync: ReturnType<typeof vi.fn> } }).recordPickup.mutateAsync;
     await vi.waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
     expect(fn.mock.calls[0][0].slip).toBe(slip);
+    expect(fn.mock.calls[0][0].slipType).toBe('Picking slip');
   });
 
   it('FR-CSR-006/007 a reservation over what can still be reserved is refused before the call', async () => {
@@ -262,7 +288,7 @@ describe('ClientMaterialSection', () => {
     const options = within(dialog).getAllByRole('option').map((o) => o.textContent ?? '');
     expect(options.some((o) => o.includes('CEM'))).toBe(true);
     expect(options.some((o) => o.includes('STL'))).toBe(false);
-    rerender(<ClientMaterialSection workOrderId="w" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+    rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
   });
 
   it('NFR-CSR-003 every English string of the section has a Bahasa Indonesia counterpart, translated', () => {

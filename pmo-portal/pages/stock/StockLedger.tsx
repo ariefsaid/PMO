@@ -1,6 +1,6 @@
 import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -144,11 +144,12 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   });
   const loaded = useMemo(() => (ledger.data?.pages ?? []).flatMap((p) => p.rows), [ledger.data]);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'warehouse'>('none');
   const rows = useMemo(() => {
-    const text = search.trim().toLowerCase();
+    const text = deferredSearch.trim().toLowerCase();
     return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
-  }, [loaded, search]);
+  }, [loaded, deferredSearch]);
   const total = ledger.data && !ledger.hasNextPage ? rows.length : undefined;
   const showCost = maySeePrices && rows.some((r) => r.valueDelta !== undefined);
 

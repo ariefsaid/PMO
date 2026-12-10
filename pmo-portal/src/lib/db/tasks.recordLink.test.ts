@@ -18,7 +18,7 @@ vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeTaskWrite: () => '
 vi.mock('@/src/lib/adapterSeam/dispatchClient', () => ({ dispatchTaskCommand: vi.fn() }));
 
 import {
-  createTask, updateTask, taskLinkedRecords, findOpenTaskForRecord, recordLinkOf, closedReasonOf,
+  createTask, updateTask, moveTaskBranch, taskLinkedRecords, findOpenTaskForRecord, recordLinkOf, closedReasonOf,
 } from './tasks';
 
 const has = (m: string, ...args: unknown[]) =>
@@ -94,5 +94,16 @@ describe('row helpers', () => {
   it('closedReasonOf is present only for a system close', () => {
     expect(closedReasonOf({ closed_by_record_type: 'expense_claim', closed_by_record_status: 'Paid' })).toEqual({ type: 'expense_claim', status: 'Paid' });
     expect(closedReasonOf({ closed_by_record_type: null, closed_by_record_status: null })).toBeNull();
+  });
+});
+
+describe('#2996 moving a branch is one call', () => {
+  it('sends the task and its patch to the one database function', async () => {
+    await moveTaskBranch('t1', { milestone_id: 'm1', task_group_id: null });
+    expect(h.rpcCalls).toEqual([['move_task_branch', { p_task: 't1', p_patch: { milestone_id: 'm1', task_group_id: null } }]]);
+  });
+  it('throws when the database refuses', async () => {
+    h.result.value = { data: null, error: { code: '42501', message: 'refused' } };
+    await expect(moveTaskBranch('t1', { milestone_id: null })).rejects.toMatchObject({ code: '42501' });
   });
 });

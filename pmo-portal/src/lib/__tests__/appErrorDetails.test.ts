@@ -8,9 +8,6 @@ const ROOTS = ['src', 'pages', 'components'];
 // The edge-function adapters run under Deno with explicit `.ts` imports; they keep their own conversion.
 const SKIP = ['src/lib/adapterSeam/', 'src/lib/appError.ts'];
 
-// Attachment module, converted in a later slice (#2984).
-const PENDING = ['src/lib/db/documents.ts'];
-
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
@@ -27,7 +24,7 @@ describe('error helpers keep the database detail', () => {
 
   it('no data helper builds an AppError from message and code alone', () => {
     const offenders = ROOTS.flatMap(sources)
-      .filter((p) => !SKIP.some((s) => p.startsWith(s)) && !PENDING.includes(p))
+      .filter((p) => !SKIP.some((s) => p.startsWith(s)))
       .filter((p) => /new AppError\(([\w.]+)\.message, \1\.code[,)]/.test(readFileSync(p, 'utf8')));
     expect(offenders).toEqual([]);
   });

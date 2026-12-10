@@ -452,5 +452,8 @@
   "week": "Week",
   "decision": "Decision",
   "presentOf": "{{present}} of {{total}} present",
-  "headcountInvalid": "Enter a whole headcount above zero."
+  "headcountInvalid": "Enter a whole headcount above zero.",
+  "anotherWorkOrder": "another work order",
+  "endOldLabel": "End the open placement on {{name}}",
+  "endOldHelp": "This crew has no end date on {{name}}. It stops there the day before {{date}}."
 }

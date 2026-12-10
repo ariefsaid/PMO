@@ -39,6 +39,8 @@ export const TransferModeSettings: React.FC = () => {
         options={[{ value: 'before_posting', label: t('transferSettings.beforePosting') }, { value: 'may_follow', label: t('transferSettings.mayFollow') }]} helper={t('transferSettings.timingHelp')} />
       <SelectField label={t('transferSettings.scope')} value={settings.data.handoverScope} onChange={(v) => change.mutate(() => repo.settings.setScope(v as HandoverScope))}
         options={[{ value: 'transfers', label: t('transferSettings.scopeTransfers') }, { value: 'transfers_and_issues', label: t('transferSettings.scopeIssues') }]} helper={t('transferSettings.scopeHelp')} />
+      <SelectField label={t('transferSettings.receiptPhotos')} value={settings.data.receiptPhotosRequired ? 'required' : 'optional'} onChange={(v) => change.mutate(() => repo.settings.setReceiptPhotos(v === 'required'))}
+        options={[{ value: 'required', label: t('transferSettings.receiptPhotosRequired') }, { value: 'optional', label: t('transferSettings.receiptPhotosOptional') }]} helper={t('transferSettings.receiptPhotosHelp')} />
       {error && <p role="alert">{error}</p>}
     </div>
   );

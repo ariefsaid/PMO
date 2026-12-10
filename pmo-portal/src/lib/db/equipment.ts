@@ -15,6 +15,10 @@ import type { Database, Json, Tables } from '@/src/lib/supabase/database.types';
  * primer bucket 5). Reads never carry an amount an RPC withheld: the server (not this module) decides who sees money.
  */
 export type EquipmentAssetRow = Tables<'equipment_assets'>;
+/** A machine on a work order (#3097) with the unit's own client facts, read in the same trip. */
+export type WorkOrderEquipmentRow = Tables<'work_order_equipment'> & {
+  asset: Pick<EquipmentAssetRow, 'code' | 'name' | 'default_unit' | 'client_ref' | 'client_pass_status'> | null;
+};
 export type EquipmentUsageRow = Tables<'equipment_usage_entries'>;
 export type EquipmentUsageWithRejecter = EquipmentUsageRow & { rejecter: { full_name: string } | null };
 export type EquipmentCostingRow = Database['public']['Functions']['list_equipment_costing']['Returns'][number];
@@ -97,7 +101,7 @@ export async function createAsset(input: { code: string; name: string; default_u
 }
 export async function updateAsset(
   id: string,
-  patch: Partial<Pick<EquipmentAssetRow, 'code' | 'name' | 'default_unit' | 'archived_at'>>,
+  patch: Partial<Pick<EquipmentAssetRow, 'code' | 'name' | 'default_unit' | 'archived_at' | 'client_ref' | 'client_pass_status'>>,
 ): Promise<void> {
   const { data, error } = await supabase.from('equipment_assets').update(patch as never).eq('id', id).select('id');
   fail(error);
@@ -108,6 +112,29 @@ export async function deleteAsset(id: string): Promise<void> {
   const { data, error } = await supabase.from('equipment_assets').delete().eq('id', id).select('id');
   fail(error);
   assertWriteLanded(data, 'the asset was not deleted: only an Admin deletes the equipment reference');
+}
+
+// ── a machine on a work order (#3097): a record of its own, not a plan figure ─────────────────────
+/** The live machines of one work order, each with the unit's client reference and pass status in the same trip. */
+export async function listWorkOrderEquipment(workOrderId: string): Promise<Bounded<WorkOrderEquipmentRow>> {
+  const { data, error } = await supabase.from('work_order_equipment')
+    .select('*, asset:equipment_assets!work_order_equipment_asset_id_fkey(code, name, default_unit, client_ref, client_pass_status)')
+    .eq('work_order_id', workOrderId).is('archived_at', null).order('assigned_at').range(0, LIST_LIMIT);
+  fail(error);
+  return bounded(data as WorkOrderEquipmentRow[] | null);
+}
+/** Only the two parents: org, assigner and time are the database's (RLS decides who may write). */
+export async function assignEquipmentToWorkOrder(input: { work_order_id: string; asset_id: string }): Promise<void> {
+  const { data, error } = await supabase.from('work_order_equipment').insert(input as never).select('id');
+  fail(error);
+  assertWriteLanded(data, 'the machine was not put on this work order: only an Admin or a Project Manager may assign it');
+}
+/** Taking a machine off archives the record; the row and its history stay. */
+export async function unassignEquipmentFromWorkOrder(id: string): Promise<void> {
+  const { data, error } = await supabase.from('work_order_equipment')
+    .update({ archived_at: new Date().toISOString() } as never).eq('id', id).is('archived_at', null).select('id');
+  fail(error);
+  assertWriteLanded(data, 'the machine was not taken off this work order: only an Admin or a Project Manager may change it');
 }
 
 // ── usage (0447): reads over granted columns, every write an RPC ──────────────────────────────────

@@ -83,6 +83,12 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
     await waitFor(() => expect(sched.setEnabled).toHaveBeenCalledWith('r1', false));
   });
 
+  it('lists an hourly schedule with its time window', async () => {
+    sched.list.mockResolvedValue([{ ...REPORT, frequency: 'hourly', intervalHours: 1, endTime: '17:00' }]);
+    renderUi();
+    expect(await screen.findByText(/Every hour, 08:00–17:00/)).toBeInTheDocument();
+  });
+
   it('#2814 shows one recipient hint when no recipient is selected', async () => {
     renderUi();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
@@ -108,6 +114,34 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
       id: null, name: 'Weekly overdue', kind: 'overdue_tasks', frequency: 'weekly', weekday: 5, sendTime: '17:30',
       recipientUserIds: ['u1'], recipientRoles: ['Finance'], enabled: true,
     }));
+  });
+
+  it('an Admin schedules a report every two hours during a chosen time window', async () => {
+    renderUi();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
+    const form = await screen.findByRole('form', { name: 'Scheduled report' });
+    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: 'Site updates' } });
+    fireEvent.change(within(form).getByLabelText('Repeats'), { target: { value: 'hourly' } });
+    fireEvent.change(within(form).getByLabelText('Every (hours)'), { target: { value: '2' } });
+    fireEvent.change(within(form).getByLabelText(/^From/), { target: { value: '08:00' } });
+    fireEvent.change(within(form).getByLabelText(/^Until/), { target: { value: '17:00' } });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Finance' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Save report' }));
+    await waitFor(() => expect(sched.save).toHaveBeenCalledWith(expect.objectContaining({
+      frequency: 'hourly', sendTime: '08:00', intervalHours: 2, endTime: '17:00',
+    })));
+  });
+
+  it('does not save an interval whose end is at or before its start', async () => {
+    renderUi();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
+    const form = await screen.findByRole('form', { name: 'Scheduled report' });
+    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: 'Site updates' } });
+    fireEvent.change(within(form).getByLabelText('Repeats'), { target: { value: 'hourly' } });
+    fireEvent.change(within(form).getByLabelText(/^Until/), { target: { value: '08:00' } });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Finance' }));
+    expect(within(form).getByRole('button', { name: 'Save report' })).toBeDisabled();
+    expect(within(form).getByRole('alert')).toHaveTextContent('The end must be later than the start.');
   });
 
   it('archives a report after confirmation', async () => {

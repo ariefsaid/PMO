@@ -6,6 +6,7 @@ import { ToastProvider } from '@/src/components/ui';
 
 const h = vi.hoisted(() => ({
   tz: 'Asia/Jakarta',
+  minLead: 0,
   existing: null as null | Record<string, unknown>,
   sections: [] as Array<{ id: string; code: string; name: string }>,
   sectionPlans: [] as Array<{ itemId: string; sectionPlanQty: number | null; sectionPriorQty: number | null }>,
@@ -22,6 +23,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
     isPending: false, isError: false,
   }),
   useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
+  useMaterialRequestMinLead: () => ({ data: (h as { minLead?: number }).minLead ?? 0 }),
   usePriorRequests: (_wo: string, _item: string, _ex: unknown, enabled: boolean) => ({ data: enabled ? h.prior : undefined, isPending: false, isError: false }),
   useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false }),
 }));
@@ -296,6 +298,16 @@ describe('raise a material request', () => {
       h.tz = 'America/Los_Angeles';
       render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
       expect(shown()).toBe('21 Nov 2026');
+    });
+
+    it('#3098 with the earliest day set to 3 the default is 3 days out; at 0 a request for today is allowed', () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T23:30:00Z') });
+      h.tz = 'Asia/Jakarta';
+      h.minLead = 3;
+      const { unmount } = render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+      expect(shown()).toBe('24 Nov 2026');
+      unmount();
+      h.minLead = 0;
     });
 
     it('the saved draft carries the organisation-calendar date', async () => {

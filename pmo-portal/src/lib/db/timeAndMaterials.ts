@@ -390,7 +390,7 @@ export async function confirmTmSignoff(claimId: string): Promise<TmConfirmResult
  */
 export async function invoiceTmClaimNative(claimId: string): Promise<string> {
   const { data, error } = await supabase.rpc('create_native_tm_invoice', { p_claim: claimId });
-  if (error) throw new AppError(error.message, revenueRefusalCode(error));
+  if (error) throw toAppError({ message: error.message, code: revenueRefusalCode(error), details: error.details });
   if (typeof data !== 'string' || data === '') throw new AppError('the server recorded the invoice but returned no id', 'tm-malformed');
   return data;
 }

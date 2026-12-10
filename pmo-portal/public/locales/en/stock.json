@@ -739,6 +739,7 @@
       "loading": "Loading stock tags…"
     },
     "balance": {
+      "clientOutstanding": "Client reservation still to collect",
       "connectedUnavailable": "Work-order stock balances are not available for connected inventory.",
       "issuedValue": "Issued value",
       "loading": "Loading stock…",
@@ -862,6 +863,16 @@
     },
     "shortfalls": "Shortfalls",
     "shortReason": "Reason (needed to write off)",
+    "shortReasonList": "Why is it short?",
+    "shortReasonChoose": "Choose a reason",
+    "shortReasonDetail": "More detail (optional)",
+    "shortReasons": {
+      "damaged": "Damaged",
+      "not_loaded": "Not loaded",
+      "miscounted": "Counted wrong at sending",
+      "lost_in_transit": "Lost on the way",
+      "other": "Other"
+    },
     "shortQty": "{{qty}} short",
     "resolveAs": {
       "delivered": "It arrived",
@@ -921,6 +932,7 @@
     "signingAs": "Signing as {{name}}",
     "goodsPhoto": "Photo of the goods",
     "personPhoto": "Photo of the person receiving",
+    "optional": "(optional)",
     "paperPhoto": "Photo of the signed paper",
     "confirmNow": "Confirm the handover in PMO now",
     "recorded": "Handover confirmations",
@@ -973,6 +985,10 @@
     "scopeTransfers": "Transfers between locations only",
     "scopeIssues": "Transfers, and issues to a project or work order",
     "scopeHelp": "An issue then posts only with its signed document attached, or, if proof may follow later, it posts and waits on the \"proof still owed\" list until the document is attached.",
+    "receiptPhotos": "Photos to confirm a receipt",
+    "receiptPhotosRequired": "Two photos required",
+    "receiptPhotosOptional": "Photos optional",
+    "receiptPhotosHelp": "Applies when the receiver confirms a receipt in PMO. Sending a transfer always keeps both photos.",
     "proofPerTag": "Proof that counts, per tag",
     "qualityItems": "Items that need a quality check on receipt",
     "inTransit_one": "{{count}} stock transfer is in transit. Switch back to one step after it is received or recalled.",

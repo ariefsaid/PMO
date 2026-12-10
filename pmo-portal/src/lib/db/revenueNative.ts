@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { BillingKind } from '@/src/lib/billingKind';
 
 /**
@@ -73,7 +73,7 @@ export function revenueRefusalCode(error: { code?: string; details?: string | nu
 }
 
 function fail(error: { message: string; code?: string; details?: string | null }): never {
-  throw new AppError(error.message, revenueRefusalCode(error));
+  throw toAppError({ message: error.message, code: revenueRefusalCode(error), details: error.details });
 }
 
 /** The new row's id. A write that reports success with no id is an error, never the string "null". */

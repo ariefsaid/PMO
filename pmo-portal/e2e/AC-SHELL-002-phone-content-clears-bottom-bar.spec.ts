@@ -101,6 +101,8 @@ test.describe('AC-SHELL-002 phone content clears the bottom bar', () => {
     await page.goto('/approvals');
     await expect(page.getByTestId('phone-nav')).toBeVisible();
     await page.waitForLoadState('networkidle');
+    // The 10 Dec box run measured while a section still said "Loading…" at the page end: measure the loaded page.
+    await expect(page.locator('#main').getByText('Loading…')).toHaveCount(0, { timeout: 15_000 });
     expect(await coveredText(page)).toEqual([]);
   });
 

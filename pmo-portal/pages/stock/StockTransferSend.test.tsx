@@ -7,9 +7,9 @@ import { ToastProvider } from '@/src/components/ui';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], kept: ['w1', 'w2'] as string[], key: null as string | null }));
+const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useIsTwoStep: () => h.twoStep, useTransferRefresh: () => async () => [] }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useIsTwoStep: () => h.twoStep, useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [] }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },
@@ -21,7 +21,7 @@ vi.mock('@/src/hooks/useStock', () => ({
   useMySupervisedSites: () => ({ data: h.supervised }),
   useKeptLocations: () => ({ data: h.kept }),
 }));
-vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'p2', full_name: 'Site Foreman', is_active: true }, { id: 'p3', full_name: 'Central Clerk', is_active: true }, { id: 'me', full_name: 'Me', is_active: true }] }) }));
+vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'p2', full_name: 'Site Foreman', is_active: true }, { id: 'p3', full_name: 'Central Clerk', is_active: true }, { id: 'me', full_name: 'Me', is_active: true }, { id: 'sup', full_name: 'Site Supervisor', is_active: true, built_in_role: 'site_supervisor' }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { send: h.send } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', built_in_role: h.key } }) }));
 vi.mock('@/src/auth/usePermission', async () => {
@@ -34,7 +34,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 import StockTransferSend from './StockTransferSend';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
+beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
 const renderPage = () => render(<ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
@@ -107,6 +107,25 @@ describe('StockTransferSend (AC-TST-023)', () => {
     expect(within(receiver).getByRole('option', { name: 'Site Foreman' })).toBeInTheDocument();
     expect(within(receiver).queryByRole('option', { name: 'Central Clerk' })).not.toBeInTheDocument();   // keeps the source, not the destination
     expect(within(receiver).queryByRole('option', { name: 'Me' })).not.toBeInTheDocument();
+  });
+});
+
+describe('StockTransferSend: the destination work order supervisor is the default receiver (#3103)', () => {
+  it('J3103-1 the supervisor is offered and preselected for the destination; the sender can still pick another receiver', async () => {
+    h.destSupervisor = 'sup';
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /To warehouse/ }), 'w2');
+    const receiver = screen.getByRole('combobox', { name: /Receiver/ });
+    expect(receiver).toHaveValue('sup');
+    await userEvent.selectOptions(receiver, 'p2');
+    expect(receiver).toHaveValue('p2');
+  });
+  it('J3103-2 with no supervisor on the destination nobody is preselected and no supervisor is offered', async () => {
+    h.destSupervisor = null;
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /To warehouse/ }), 'w2');
+    expect(screen.getByRole('combobox', { name: /Receiver/ })).toHaveValue('');
+    expect(within(screen.getByRole('combobox', { name: /Receiver/ })).queryByRole('option', { name: 'Site Supervisor' })).not.toBeInTheDocument();
   });
 });
 

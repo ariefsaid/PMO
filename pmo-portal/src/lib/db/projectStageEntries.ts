@@ -24,7 +24,7 @@ export async function listStageEntries(projectId: string): Promise<StageEntry[]>
     .eq('project_id', projectId)
     .order('position', { ascending: false });
   if (error) throw toAppError(error);
-  return (data ?? []) as unknown as StageEntry[];
+  return (data ?? []) as StageEntry[];
 }
 
 export async function redateStageEntry(entryId: string, enteredOn: string): Promise<void> {

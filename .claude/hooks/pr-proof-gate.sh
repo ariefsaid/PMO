@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# PreToolUse(Bash): opening a pull request starts CI, so the commit must carry a full proof stamp
-# from scripts/prove.sh (owner, 2026-12-07: CI confirms a change, it does not find what is broken).
+# PreToolUse(Bash): opening a pull request starts CI, so the commit must carry the stamp of
+# scripts/prove.sh, the fast checks (CI is the full proof, owner 10 Dec 2026).
 # Blocks only a command that RUNS `gh pr create`. A command that mentions it passes.
 # The stamp is checked in the folder the command runs in: the last `cd <dir>` before it, else here.
 # Reads the hook payload on stdin; prints a deny decision or nothing. Exits 0 in every path.

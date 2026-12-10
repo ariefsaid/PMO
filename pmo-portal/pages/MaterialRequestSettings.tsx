@@ -9,7 +9,7 @@ import { FormErrorStrip } from '@/src/components/ui/FormFields';
 import { useAuth } from '@/src/auth/useAuth';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useUsers } from '@/src/hooks/useUsers';
-import { useApprovalChain, useDeliveryNoteSettings, useMaterialRequestCutoff, useMaterialRequestMutations, useStandIns } from '@/src/hooks/useMaterialRequests';
+import { useApprovalChain, useDeliveryNoteSettings, useMaterialRequestCutoff, useMaterialRequestMinLead, useMaterialRequestMutations, useStandIns } from '@/src/hooks/useMaterialRequests';
 import type { ChainStepInput } from '@/src/lib/repositories/materialRequests';
 import type { Role } from '@/src/auth/AuthContext';
 import { formatDay } from '@/src/lib/format';
@@ -115,6 +115,34 @@ const CutoffEditor: React.FC = () => {
       {!cutoff.isError && <div className="flex flex-wrap items-end gap-2">
         <TextField label={t('settings.cutoffTime', 'Time')} type="time" value={shown} onChange={setValue} />
         {!pageSave && <Button variant="primary" disabled={value === null} loading={m.setCutoff.isPending} onClick={() => void save()}>{t('settings.saveCutoff', 'Save cut-off')}</Button>}
+      </div>}
+    </RecordSection>
+  );
+};
+
+const MinLeadEditor: React.FC = () => {
+  const { t } = useTranslation('materialRequests');
+  const { toast } = useToast();
+  const refusal = useRefusalText();
+  const lead = useMaterialRequestMinLead();
+  const m = useMaterialRequestMutations();
+  const [value, setValue] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shown = value ?? String(lead.data ?? 0);
+  const valid = /^\d+$/.test(shown) && Number(shown) <= 30;
+  const save = async () => {
+    setError(null);
+    try { await m.setMinLead.mutateAsync(Number(shown)); setValue(null); toast(t('settings.minLeadSaved', 'Earliest day saved'), undefined, 'success'); }
+    catch (err) { setError(refusal(err)); }
+  };
+  const pageSave = useSettingsSaveEntry({ dirty: value !== null && valid, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save });
+  return (
+    <RecordSection title={t('settings.minLead', 'Earliest request day')} subline={t('settings.minLeadSub', 'How many days ahead a request must be needed. 0 allows a request for today.')}>
+      {lead.isError && <ListState variant="error" title={t('settings.minLeadError', "Couldn't load the earliest day")} onRetry={() => void lead.refetch()} />}
+      {error && <FormErrorStrip>{error}</FormErrorStrip>}
+      {!lead.isError && <div className="flex flex-wrap items-end gap-2">
+        <TextField label={t('settings.minLeadDays', 'Days ahead')} type="number" value={shown} onChange={setValue} />
+        {!pageSave && <Button variant="primary" disabled={value === null || !valid} loading={m.setMinLead.isPending} onClick={() => void save()}>{t('settings.saveMinLead', 'Save earliest day')}</Button>}
       </div>}
     </RecordSection>
   );
@@ -299,7 +327,7 @@ const MaterialRequestSettingsPage: React.FC = () => {
       <PageHeader title={t('settings.title', 'Material request settings')} action={<SettingsSaveAction />} />
       <RecordStack>
         <ChainEditor />
-        <CanWrite entity="approvalChain" action="manage"><CutoffEditor /></CanWrite>
+        <CanWrite entity="approvalChain" action="manage"><CutoffEditor /><MinLeadEditor /></CanWrite>
         <CanWrite entity="approvalChain" action="manage"><ModuleGate module="modulePurchasingExtras"><DeliveryNoteEditor /></ModuleGate></CanWrite>
         <CanWrite entity="approvalChain" action="manage"><UsageThresholdsEditor /><UsageInstalledSourceEditor /></CanWrite>
         <StandInEditor />

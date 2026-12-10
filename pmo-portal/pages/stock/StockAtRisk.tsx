@@ -1,6 +1,6 @@
 import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DataTable, ListPage, ListState, useColumnVisibility, useUrlFilters, type Column,
@@ -35,6 +35,7 @@ const StockAtRisk: React.FC = () => {
   const loc = getNumberLocale();
   const atRisk = useStockAtRisk();
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const { values, setFilters } = useUrlFilters(['kind', 'project', 'exposed']);
   const [group, setGroup] = useState<'none' | 'project' | 'kind'>('none');
 
@@ -43,13 +44,13 @@ const StockAtRisk: React.FC = () => {
   const showGuardCover = !showCost && all.some((r) => r.uncovered !== undefined);
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return all
       .filter((r) => !values.kind || r.warehouseKind === values.kind)
       .filter((r) => !values.project || (r.projectName ?? '') === values.project)
       .filter((r) => values.exposed !== '1' || isNonZero(r.atRisk))
       .filter((r) => !q || `${r.warehouseCode} ${r.warehouseName} ${r.projectName ?? ''}`.toLowerCase().includes(q));
-  }, [all, values.kind, values.project, values.exposed, search]);
+  }, [all, values.kind, values.project, values.exposed, deferredSearch]);
 
   const totalAtRisk = showCost ? sumDecimal(rows.flatMap((r) => (r.atRisk === undefined ? [] : [r.atRisk]))) : null;
   const totalHeld = showCost ? sumDecimal(rows.flatMap((r) => (r.stockValue === undefined ? [] : [r.stockValue]))) : null;

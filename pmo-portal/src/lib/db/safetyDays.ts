@@ -3,7 +3,7 @@ import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
-import type { SafetySummary } from '@/src/lib/safetyDay';
+import type { SafetySummary, SafetyTargets } from '@/src/lib/safetyDay';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 
@@ -227,6 +227,15 @@ export async function photoUrl(path: string): Promise<string> {
 }
 
 // ── the monthly summary ─────────────────────────────────────────────────────────────────────────────────
+export async function getSafetyTargets(): Promise<SafetyTargets> {
+  const { data, error } = await supabase.rpc('get_safety_targets');
+  if (error) fail(error);
+  return (data ?? {}) as SafetyTargets;
+}
+export async function setSafetyTargets(targets: SafetyTargets): Promise<void> {
+  const { error } = await supabase.rpc('set_safety_targets', { p_targets: targets });
+  if (error) fail(error);
+}
 const count = (raw: unknown, what: string): number => {
   const n = typeof raw === 'string' ? Number(raw) : raw;
   if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) throw new AppError(`Malformed safety figure: ${what}`);

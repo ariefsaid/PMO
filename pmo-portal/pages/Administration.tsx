@@ -16,24 +16,13 @@ import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
 import { SETTINGS_GROUPS, settingsGroupLabel } from './admin/settingsGroups';
 import { SECTION_PANELS } from './admin/panels';
+import { ADMINISTRATION_SECTIONS, administrationNavigationSections, canEnterAdministrationSection, type AdministrationNavGroup } from '@/src/components/shell/navRegistry';
 
 export type { AdministrationSection } from './admin/sectionLabels';
 
-/** Canonical section order (Task 4/6): the four organization destinations, then the Operator-only pair. */
-const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'document-types', 'integrations', 'modules', 'accounting', 'projects', 'task-templates', 'plan', 'credits', 'terminology', 'document-categories', 'exchange-rates'];
-const OPERATOR_SECTIONS: AdministrationSection[] = ['usage', 'features'];
-/** #1271: Finance's second destination, beside Exchange rates. Admin/Executive reach cost attribution inside Accounting setup, so it is not in their nav. */
-const FINANCE_SECTIONS: AdministrationSection[] = ['people', 'document-types', 'exchange-rates', 'cost-attribution'];
-const ALL_SECTIONS: AdministrationSection[] = [...ORGANIZATION_SECTIONS, 'cost-attribution', 'scheduled-reports', ...OPERATOR_SECTIONS];
-
-/** The sections grouped by the job they serve, in the order the side navigation lists them (#1126). */
-type NavGroup = 'access' | 'setup' | 'connections' | 'plan';
-const NAV_GROUPS: ReadonlyArray<{ id: NavGroup; sections: ReadonlyArray<AdministrationSection> }> = [
-  { id: 'access', sections: ['users', 'people', 'document-types'] },
-  { id: 'setup', sections: ['modules', 'accounting', 'projects', 'task-templates', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
-  { id: 'connections', sections: ['integrations', 'scheduled-reports'] },
-  { id: 'plan', sections: ['plan', 'credits'] },
-];
+/** The groups are shown in this order; section membership lives in the registry. */
+type NavGroup = Exclude<AdministrationNavGroup, 'platform'>;
+const NAV_GROUPS: readonly NavGroup[] = ['access', 'setup', 'connections', 'plan'];
 
 const navGroupLabel = (t: TFunction, id: NavGroup): string => {
   switch (id) {
@@ -49,11 +38,11 @@ function administrationSectionForPath(pathname: string): AdministrationSection |
   if (!pathname.startsWith(prefix)) return undefined;
   const section = pathname.slice(prefix.length);
   if (section.includes('/')) return undefined;
-  return ALL_SECTIONS.some((id) => id === section) ? (section as AdministrationSection) : undefined;
+  return ADMINISTRATION_SECTIONS.find((entry) => entry.id === section)?.id;
 }
 
 const isOperatorSection = (section: AdministrationSection): boolean =>
-  section === 'usage' || section === 'features';
+  ADMINISTRATION_SECTIONS.some((entry) => entry.id === section && entry.audience === 'operator');
 
 const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: string }> = ({ section, title }) => {
   const { t } = useTranslation();
@@ -76,8 +65,8 @@ const AdministrationNavigation: React.FC<{
   showAllSettings?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = [...ORGANIZATION_SECTIONS, 'cost-attribution' as const, 'scheduled-reports' as const].filter((id) => sections.includes(id));
-  const operatorListed = isOperator ? OPERATOR_SECTIONS : [];
+  const listed = sections;
+  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
   const navRef = useRef<HTMLElement>(null);
@@ -111,9 +100,8 @@ const AdministrationNavigation: React.FC<{
   // Wider screens: one list down the side, grouped by the job each section serves; the open section lists its own
   // setting groups under it, so a setting is found by what it does without scrolling a long page (#1126).
   const groups = NAV_GROUPS
-    .map((g) => ({ id: g.id, items: g.sections.filter((id) => listed.includes(id)) }))
+    .map((id) => ({ id, items: ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id) }))
     .filter((g) => g.items.length > 0);
-  const ungrouped = listed.filter((id) => !NAV_GROUPS.some((g) => g.sections.includes(id)));
   const subGroups = SETTINGS_GROUPS[section] ?? [];
   const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
   const item = (id: AdministrationSection) => (
@@ -150,7 +138,6 @@ const AdministrationNavigation: React.FC<{
           <ul className="space-y-0.5">{g.items.map(item)}</ul>
         </div>
       ))}
-      {ungrouped.length > 0 && <ul className="mt-2 space-y-0.5">{ungrouped.map(item)}</ul>}
       {showAllSettings && (
         <ul className="mt-3 border-t border-border pt-3">
           <li><Link to="/administration/all-settings" className={sideLinkClass(false)}>{t('allSettings.title', 'All settings')}</Link></li>
@@ -239,14 +226,14 @@ const Administration: React.FC = () => {
   const canManageCostAttribution = may('manage', 'costAttribution');
   const canManageDocumentCategories = may('manage', 'documentCategory');
   const canManageTaskTemplates = may('manage', 'taskTemplate');
-  const canViewCostAttribution = isAdminViewer || canManageCostAttribution;
   const isFinance = realRole === 'Finance';
   const isOperator = operatorMembership.isOperator;
+  const sectionEntry = ADMINISTRATION_SECTIONS.find((entry) => entry.id === section);
+  const sectionGate = sectionEntry && 'gate' in sectionEntry ? sectionEntry.gate : undefined;
   const operatorRoute = section !== undefined && isOperatorSection(section);
-  const fxRoute = section === 'exchange-rates';
-  const costAttributionRoute = section === 'cost-attribution';
+  const fxRoute = sectionGate === 'fx';
   const canViewPeople = may('view', 'person');
-  const peopleRoute = (section === 'people' || section === 'document-types') && canViewPeople;
+  const peopleRoute = sectionEntry?.audience === 'people' && canViewPeople;
   const authCtx = useContext(AuthContext);
   const builtInRoleKey = currentUser?.built_in_role ?? authCtx?.currentUser?.built_in_role ?? null;
   const viewOnly = realRole !== effectiveRole;
@@ -260,24 +247,12 @@ const Administration: React.FC = () => {
       pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled,
     },
   });
-  const scheduledReportsRoute = section === 'scheduled-reports' && canManageScheduledReports;
-  const canEnterAdministration = isAdminViewer || isOperator || peopleRoute || scheduledReportsRoute || (fxRoute && isFinance && canFx) || (costAttributionRoute && isFinance && canManageCostAttribution);
+  const scheduledReportsRoute = sectionEntry?.audience === 'scheduled' && canManageScheduledReports;
+  const access = { isAdminViewer, isFinance, isOperator, canViewPeople, canFx, canManageCostAttribution,
+    canManageDocumentCategories, canManageTaskTemplates, canManageScheduledReports };
+  const canEnterAdministration = section !== undefined && canEnterAdministrationSection(section, access);
   const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !scheduledReportsRoute);
-  const navigationSections: AdministrationSection[] = !isAdminViewer && !isFinance && !isOperator
-    ? ['people', 'document-types', ...(canManageScheduledReports ? ['scheduled-reports' as const] : [])]
-    : isFinance
-    ? FINANCE_SECTIONS.filter((id) => (id !== 'cost-attribution' || canManageCostAttribution) && (id !== 'document-types' || canViewPeople))
-    : [
-      ...ORGANIZATION_SECTIONS.filter((id) => id !== 'exchange-rates' || canFx)
-        // "Your plan" is the org Admin's read-only page (FR-PLN-014); an Operator reaches it too.
-        .filter((id) => id !== 'plan' || isAdminViewer || isOperator)
-        // #2579: document categories are an Admin-only page; the nav entry is not rendered for anyone else.
-        .filter((id) => id !== 'document-categories' || canManageDocumentCategories)
-        // #3194: task templates are an Admin-only page.
-        .filter((id) => id !== 'task-templates' || canManageTaskTemplates),
-      ...(canViewCostAttribution ? ['cost-attribution' as const] : []),
-      ...(canManageScheduledReports ? ['scheduled-reports' as const] : []),
-    ];
+  const navigationSections = administrationNavigationSections(access);
   const sectionLabels = buildSectionLabels(t);
   const label = (id: AdministrationSection) => sectionLabels[id];
 
@@ -320,13 +295,13 @@ const Administration: React.FC = () => {
             {t('fx.denied', 'Exchange rates are available to Finance and Admin.')}
           </GateNotice>
         </AdministrationFrame>
-      ) : section === 'document-categories' && !canManageDocumentCategories ? (
+      ) : sectionGate === 'documentCategories' && !canManageDocumentCategories ? (
         <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
           <GateNotice variant="blocked">
             {t('administration:documentCategories.denied', 'Document categories are managed by an Admin.')}
           </GateNotice>
         </AdministrationFrame>
-      ) : section === 'scheduled-reports' && !canManageScheduledReports ? (
+      ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (
         <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
           <GateNotice variant="blocked">
             {t('emailNotifications:scheduled.denied', 'Scheduled reports are managed by an Admin or an enabled Project Control Manager.')}
