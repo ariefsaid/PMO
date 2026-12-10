@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global document -- used only inside page.evaluate callbacks, which run in the browser */
 /**
  * The rendered proof of one screen: the app page beside its reference page, in 12 renders
  * (2 widths x 3 text sizes x app and reference), written as one page a person reads in one look.

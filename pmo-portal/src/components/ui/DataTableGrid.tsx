@@ -323,11 +323,11 @@ export function DataTableGrid<Row>({
         },
       });
     }
-    return defs.map((def) => ({
-      ...def,
-      ...(typeof def.header === 'function' ? { header: stableRenderer(`${def.id}:header`, def.header) } : {}),
-      ...(typeof def.cell === 'function' ? { cell: stableRenderer(`${def.id}:cell`, def.cell) } : {}),
-    }));
+    for (const def of defs) {
+      if (typeof def.header === 'function') def.header = stableRenderer(`${def.id}:header`, def.header);
+      if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
+    }
+    return defs;
   }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
