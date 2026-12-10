@@ -139,7 +139,7 @@ fi
 if [ "${PROVE_LOCAL:-}" = box ] && [ -z "${PROVE_ON_BOX:-}" ]; then
   lbranch="box/local-$(git rev-parse --short HEAD)"
   git push -q --force origin "HEAD:refs/heads/$lbranch" || { echo "prove: could not push $lbranch for the test box." >&2; exit 1; }
-  run "test box: the local steps ($(echo $steps))" "$root/scripts/test-box.sh" "$lbranch" run bash -c 'git update-index --assume-unchanged supabase/config.toml; PROVE_ON_BOX=1 PROVE_UNIT=box PROVE_BASE="$1" scripts/prove.sh; rc=$?; git update-index --no-assume-unchanged supabase/config.toml; exit $rc' _ "$(git merge-base "$base" HEAD)"
+  run "test box: the local steps ($(echo $steps))" "$root/scripts/test-box.sh" "$lbranch" run bash -c 'PATH="$HOME/.local/bin:$PATH"; git update-index --assume-unchanged supabase/config.toml; PROVE_ON_BOX=1 PROVE_UNIT=box PROVE_BASE="$1" scripts/prove.sh; rc=$?; git update-index --no-assume-unchanged supabase/config.toml; exit $rc' _ "$(git merge-base "$base" HEAD)"
   git push -q origin ":refs/heads/$lbranch" 2>/dev/null || true
   steps=""
 fi
