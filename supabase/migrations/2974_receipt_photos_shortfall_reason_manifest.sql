@@ -43,7 +43,7 @@ alter table public.stock_handover_confirmations add constraint stock_handover_sh
 
 -- The 1470 body plus one test: the stored stage and proof decide whether the two photos are needed.
 create or replace function public.stock_insert_handover(p_t public.stock_transfers, p_conf jsonb) returns uuid
-  language plpgsql volatile security definer set search_path = public as $$
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_id uuid; v_stage text; v_type text; v_kind text; v_name text; v_counts jsonb; v_uid uuid := auth.uid();
 begin
   if p_conf is null or jsonb_typeof(p_conf) <> 'object' then raise exception 'STK_INVALID: the confirmation is malformed' using errcode = 'P0001'; end if;

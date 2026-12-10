@@ -88,13 +88,13 @@ create policy work_order_equipment_select on public.work_order_equipment for sel
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member()));
 create policy work_order_equipment_insert on public.work_order_equipment for insert
   with check (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-              and public.auth_role() in ('Admin', 'Project Manager'));
+              and (select public.auth_role()) in ('Admin', 'Project Manager'));
 create policy work_order_equipment_update on public.work_order_equipment for update
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-         and public.auth_role() in ('Admin', 'Project Manager'))
+         and (select public.auth_role()) in ('Admin', 'Project Manager'))
   with check (org_id = (select public.auth_org_id()));
 create policy work_order_equipment_delete on public.work_order_equipment for delete
-  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.auth_role() = 'Admin');
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.auth_role()) = 'Admin');
 
 -- A field (light) account reads and writes nothing here, like every other org table (2711 sweep).
 create policy light_account_deny_select on public.work_order_equipment as restrictive for select to authenticated

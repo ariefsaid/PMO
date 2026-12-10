@@ -1,7 +1,9 @@
 -- A scheduled client pickup keeps the existing task and its due date on the call-off.
 alter table public.client_requisitions
   add column pickup_on date,
-  add column pickup_task_id uuid references public.tasks(id);
+  -- No foreign key on purpose: a key to tasks would place the call-off tables below a purchase, under the
+  -- Operational Manager purchase rule (2952). csr_schedule_pickup checks the task; a deleted task leaves a stale id.
+  add column pickup_task_id uuid;
 
 -- A slip label includes the paper type and the full 200-character reference.
 alter table public.stock_document_files drop constraint stock_document_files_label_check;

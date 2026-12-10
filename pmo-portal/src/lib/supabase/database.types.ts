@@ -3287,13 +3287,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "client_requisitions_pickup_task_id_fkey"
-            columns: ["pickup_task_id"]
-            isOneToOne: false
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "client_requisitions_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false

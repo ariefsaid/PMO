@@ -26,6 +26,7 @@ create function public.save_scheduled_report_interval(
 declare v_id uuid; v_start time := p_send_time::time; v_end time := p_interval_end_time::time;
 begin
   perform public.assert_not_light();
+  perform public.assert_is_active_member();
   if p_interval_hours is null or p_interval_hours not between 1 and 23 or v_end is null
      or v_start is null or v_end <= v_start then
     raise exception 'invalid interval or working hours' using errcode = '22023';
