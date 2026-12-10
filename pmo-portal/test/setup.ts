@@ -46,12 +46,6 @@ vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({
   CostAttributionFields: ({ idPrefix }: { idPrefix?: string }) => createElement('div', { 'data-testid': 'cost-attribution-stub', 'data-prefix': idPrefix }),
 }));
 
-// The purchase page's side panel reads the record history (many queries) and needs a query client, which the purchase
-// page suites do not provide. ProcurementActivity.test.tsx unmocks and proves it.
-vi.mock('@/pages/procurement/ProcurementActivity', () => ({
-  ProcurementActivity: () => null,
-}));
-
 // The supplier-bill form's hold note reads the purchase rules and the three-way-match setting (auth + queries), which the
 // record-capture suites do not provide. BillHoldNotice.test.tsx unmocks and proves it.
 vi.mock('@/pages/procurement/BillHoldNotice', () => ({

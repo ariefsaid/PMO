@@ -182,7 +182,7 @@ export function Tabs<V extends string = string>({
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
         pill
-          ? 'mb-3 flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap'
+          ? 'mb-3 flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap bg-border'
           : 'mb-4 flex h-10 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',

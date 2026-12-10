@@ -162,8 +162,6 @@
     "overdue": "Overdue {{days}} days",
     "title": "Timeline",
     "inDateOrder": "in date order · missing steps aren’t required by your company",
-    "activityTitle": "Activity",
-    "activityDescription": "Changes to this purchase and its documents.",
     "fullHistory": "Full history",
     "procurementRaised": "Procurement raised",
     "all": "All",
@@ -238,5 +236,24 @@
     "needsSupplier": "An order needs its supplier. Choose it, then record the order.",
     "confirmTitle": "Record this order?",
     "confirmBody": "Order {{amount}} from {{supplier}}. This records the order; it does not send it to the supplier."
+  },
+  "overview": {
+    "details": "Order details",
+    "reference": "Reference",
+    "created": "Created",
+    "neededBy": "Needed by",
+    "rental": "Rental period",
+    "value": "Value",
+    "updated": "Updated",
+    "lines": "Line items",
+    "linesCount_one": "{{count}} line",
+    "linesCount_other": "{{count}} lines",
+    "noLines": "No line items yet.",
+    "item": "Item",
+    "quantity": "Qty",
+    "unitPrice": "Unit price",
+    "amount": "Amount",
+    "subtotal": "Line items total",
+    "total": "Request total"
   }
 }

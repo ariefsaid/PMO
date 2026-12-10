@@ -209,8 +209,8 @@ beforeEach(() => {
 // "Pending", "None yet", "no PO yet" or "awaiting delivery" — holds. The "fewer than 4 tiles" test pinned
 // the old sparse layout (the five-figure summary is deliberate), so it is dropped.
 const MISLEADING = ['Pending', 'None yet', 'no PO yet', 'awaiting delivery'];
-// The record's money lives in the header band: the money block and, on a request, the budget impact that carries its total.
-const moneyText = () => screen.getByTestId('record-header-band').textContent ?? '';
+// The record's money lives in the stage row under the header and in the side column: the money block and, on a request, the budget impact.
+const moneyText = () => `${screen.getByTestId('procurement-band').textContent ?? ''} ${screen.getByTestId('record-shell-side').textContent ?? ''}`;
 
 describe('I3: Draft money summary has no misleading placeholder', () => {
   it('I3: a Draft case shows the requested value and no Pending/None-yet placeholders', () => {

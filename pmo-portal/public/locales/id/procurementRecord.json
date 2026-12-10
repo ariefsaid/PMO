@@ -162,8 +162,6 @@
     "overdue": "Terlambat {{days}} hari",
     "title": "Linimasa",
     "inDateOrder": "berdasarkan tanggal · langkah yang tidak tercatat tidak diwajibkan perusahaan",
-    "activityTitle": "Aktivitas",
-    "activityDescription": "Perubahan pada pembelian ini dan dokumennya.",
     "fullHistory": "Riwayat lengkap",
     "procurementRaised": "Pengadaan diajukan",
     "all": "Semua",
@@ -238,5 +236,24 @@
     "needsSupplier": "Pesanan harus punya supplier. Pilih supplier-nya, lalu catat pesanan.",
     "confirmTitle": "Catat pesanan ini?",
     "confirmBody": "Pesan {{amount}} dari {{supplier}}. Ini hanya mencatat pesanan; pesanan tidak dikirim ke supplier."
+  },
+  "overview": {
+    "details": "Detail pesanan",
+    "reference": "Referensi",
+    "created": "Dibuat",
+    "neededBy": "Dibutuhkan pada",
+    "rental": "Periode sewa",
+    "value": "Nilai",
+    "updated": "Diperbarui",
+    "lines": "Item baris",
+    "linesCount_one": "{{count}} baris",
+    "linesCount_other": "{{count}} baris",
+    "noLines": "Belum ada item baris.",
+    "item": "Item",
+    "quantity": "Jml",
+    "unitPrice": "Harga satuan",
+    "amount": "Jumlah",
+    "subtotal": "Total item baris",
+    "total": "Total permintaan"
   }
 }

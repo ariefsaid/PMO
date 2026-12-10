@@ -201,9 +201,9 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {renderHeader(props.header, 'page')}
       {props.beforeTabs}
       {props.sidePanel ? (
-        <div className="grid gap-4 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:items-start">
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
           <div className="min-w-0">{main}</div>
-          <aside data-testid="record-shell-side" className="min-w-0 @5xl:sticky @5xl:top-4">{props.sidePanel}</aside>
+          <aside data-testid="record-shell-side" className="min-w-0">{props.sidePanel}</aside>
         </div>
       ) : main}
     </div>
