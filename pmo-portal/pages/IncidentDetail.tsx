@@ -215,7 +215,7 @@ const IncidentDetail: React.FC = () => {
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         name={incident.type}
-        iconColor="hsl(var(--primary))"
+        iconColor="hsl(var(--primary-text))"
         icon={<Icon name="alert" />}
         status={
           <span className="flex items-center gap-2" data-testid="incident-pills" data-status={incident.status}>

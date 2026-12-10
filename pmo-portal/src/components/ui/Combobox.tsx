@@ -419,7 +419,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                   <button
                     type="button"
                     onClick={() => (ss ? ss.onRetry() : onRetry ? onRetry() : load())}
-                    className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary"
+                    className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary-text"
                   >
                     <Icon name="refresh" className="size-[14px]" />
                     {t('combobox.error.retry', 'Retry')}
@@ -446,7 +446,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                       const sideSub = Boolean(opt.sub) && !opt.wrapLabel && !opt.badges?.length;
                       const check = (
                         <BaseCombobox.ItemIndicator className="ml-auto shrink-0">
-                          <Icon name="check" className="size-[15px] text-primary" />
+                          <Icon name="check" className="size-[15px] text-primary-text" />
                         </BaseCombobox.ItemIndicator>
                       );
                       return (
@@ -510,7 +510,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
               )}
 
               {state === 'ready' && ss?.hasMore && ss.onLoadMore && (
-                <button type="button" onClick={ss.onLoadMore} className="w-full border-t border-border px-3 py-2 text-control font-semibold text-primary hover:bg-accent">
+                <button type="button" onClick={ss.onLoadMore} className="w-full border-t border-border px-3 py-2 text-control font-semibold text-primary-text hover:bg-accent">
                   {ss.moreLabel ?? 'Show more'}
                 </button>
               )}

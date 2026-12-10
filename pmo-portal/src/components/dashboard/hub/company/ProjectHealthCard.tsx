@@ -17,7 +17,7 @@ import { bulletFor, overBudget, overdueTaskCount, type Bullet, type BulletTone }
 const PHONE_ROW = 'max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[160px]';
 const PHONE_ROW_LONG = 'max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[182px]';
 
-const FILL: Record<BulletTone, string> = { data: 'bg-primary', ahead: 'bg-warning', over: 'bg-destructive' };
+const FILL: Record<BulletTone, string> = { data: 'bg-primary-text', ahead: 'bg-warning', over: 'bg-destructive' };
 
 /** Budget track with the spent share filled and a tick at the share delivered. The words beside it carry the values. */
 export const BulletBar: React.FC<{ bullet: Bullet | null }> = ({ bullet }) => (

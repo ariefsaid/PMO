@@ -206,8 +206,8 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
     expect(screen.getByTestId('list-page-header')).toBeInTheDocument();
     expect(screen.getByTestId('list-page-toolbar')).toBeInTheDocument();
     expect(within(screen.getByTestId('list-page-header')).getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
-    // the view-switcher sits in the header line, right-aligned beside the primary action (filter-vs-view trap)
-    expect(within(screen.getByTestId('list-page-header')).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
+    // the view-switcher sits at the far end of the toolbar row (filter-vs-view trap)
+    expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
   });
 
   it('AC-EXP-008 / AC-IMP-009: renders live Export and Import affordances in the toolbar', async () => {
@@ -673,7 +673,7 @@ describe('Projects table — compact layout (#1)', () => {
       projectsState.data = [{ ...seed[0], status: 'Ongoing Project' }] as unknown as ProjectWithRefs[];
       deliverySummaryState.p1 = { deliveryPct: 95, committedSpend: 2_100_000, budget: 4_700_000 };
       renderPage();
-      expect(screen.getByLabelText('Delivery 95%').querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-primary');
+      expect(screen.getByLabelText('Delivery 95%').querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-primary-text');
     } finally {
       deliverySummaryState.p1 = previousDelivery;
     }
@@ -991,7 +991,8 @@ describe('Projects table — Actual uses the canonical collection money read (AC
     const row = body.querySelector('tr')!;
     // #2060: an unknown Actual is the em dash (with the table note), never a blank cell.
     expect(row.cells[actualHeaderIndex]).toHaveTextContent('—');
-    expect(row.cells[actualHeaderIndex].querySelector('[title]')).toBeNull();
+    // The grid gives every plain cell its own text as a tooltip, so only a tooltip with a reason counts.
+    expect(row.cells[actualHeaderIndex].querySelector('[title]:not([title="—"])')).toBeNull();
     // Absence reads one way in every column (#design-1115): the dash, carrying its reason.
     expect(within(row.cells[budgetHeaderIndex]).getByRole('img', { name: 'No active budget' })).toHaveTextContent('—');
     // The column stays (another row has a figure), so there is no hidden-figures line for it.

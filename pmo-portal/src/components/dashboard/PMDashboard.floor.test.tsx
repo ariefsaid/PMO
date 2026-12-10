@@ -211,7 +211,7 @@ describe('PM home — floor (floor-tests/home-pm.md)', () => {
     overviewLayout();
     state.projects.isError = true;
     renderDashboard();
-    const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('.panel-card') as HTMLElement;
+    const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('[data-card-surface="framed"]') as HTMLElement;
     const alert = within(plan).getByText("Couldn't load projects").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(state.projects.refetch).toHaveBeenCalledOnce();

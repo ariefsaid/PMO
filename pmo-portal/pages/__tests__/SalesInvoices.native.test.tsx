@@ -280,9 +280,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       expect(within(row).getByText(label)).toBeInTheDocument();
       // One StatusPill per row: the status label sits inside the pill's paired
       // status surface (owner ban 2026-10-29: pills are text-only, no dot).
-      const pill = within(row).getByText(label).closest('span[class*="bg-status-"]');
+      const pill = within(row).getByText(label).closest('[data-slot="badge"]');
       expect(pill).not.toBeNull();
-      expect(row.querySelectorAll('span[class*="bg-status-"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
     }
     const partlyPaid = rowFor('PARTIAL');
     // One age text, once: the late badge carries it, nothing else in the row repeats it.

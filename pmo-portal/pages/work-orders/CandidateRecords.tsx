@@ -39,7 +39,7 @@ export const CandidateRecords: React.FC<{ projectId: string }> = ({ projectId })
               {c.client_reference && <span className="text-muted-foreground">{c.client_reference}</span>}
               <span className="text-muted-foreground">{formatDay(c.offered_on)}</span>
               <span className="text-foreground">{statusText[c.status]}</span>
-              {c.work_order_id && <Link className="text-primary underline-offset-2 hover:underline" to={`/work-orders/${c.work_order_id}`}>{t('candidateRecords.openWorkOrder', 'Open the work order')}</Link>}
+              {c.work_order_id && <Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${c.work_order_id}`}>{t('candidateRecords.openWorkOrder', 'Open the work order')}</Link>}
             </div>
             {c.decision_reason && <p className="text-muted-foreground">{c.decision_reason}</p>}
             {c.items.length > 0 && (

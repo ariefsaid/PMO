@@ -1,7 +1,7 @@
 import React from 'react';
-import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
 import { initials as toInitials } from '@/src/lib/initials';
-import { cn } from './cn';
+import { cn } from '@/src/components/shadcn/cn';
+import { Avatar as LibraryAvatar, AvatarFallback, AvatarImage } from '@/src/components/shadcn/avatar';
 
 // The ONE avatar (#2059): photo when `src` loads, else neutral initials. Image-load fallback
 // behaviour comes from Base UI; the look is DESIGN.md tokens only (no per-person hue).
@@ -10,10 +10,10 @@ export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg';
 // A minimum square that GROWS with wide initials ("HW" at 14px is wider than a 24px circle), so the
 // chip always contains them instead of clipping; a loaded photo is laid over it and keeps the square.
 const sizeClasses: Record<AvatarSize, string> = {
-  xs: 'h-5 min-w-5',
-  sm: 'h-6 min-w-6',
-  md: 'h-[30px] min-w-[30px]',
-  lg: 'h-9 min-w-9',
+  xs: 'size-auto h-5 min-w-5',
+  sm: 'size-auto h-6 min-w-6',
+  md: 'size-auto h-[30px] min-w-[30px]',
+  lg: 'size-auto h-9 min-w-9',
 };
 
 export interface AvatarProps {
@@ -30,15 +30,17 @@ export interface AvatarProps {
 }
 
 export const Avatar: React.FC<AvatarProps> = ({ name, src, size = 'sm', initials, decorative = false, fallback, className }) => (
-  <AvatarPrimitive.Root
+  <LibraryAvatar
     {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name || undefined, title: name || undefined })}
     className={cn(
-      'relative inline-grid shrink-0 select-none place-items-center overflow-hidden whitespace-nowrap rounded-full px-1 bg-secondary text-control font-semibold text-secondary-foreground',
+      'inline-grid place-items-center overflow-hidden whitespace-nowrap bg-secondary text-control font-semibold text-secondary-foreground',
       sizeClasses[size],
       className
     )}
   >
-    {src ? <AvatarPrimitive.Image src={src} alt="" className="absolute inset-0 size-full object-cover" /> : null}
-    <AvatarPrimitive.Fallback>{initials ?? toInitials(name, { fallback })}</AvatarPrimitive.Fallback>
-  </AvatarPrimitive.Root>
+    {src ? <AvatarImage src={src} alt="" className="absolute inset-0" /> : null}
+    <AvatarFallback className="bg-transparent px-1 text-control font-semibold text-secondary-foreground">
+      {initials ?? toInitials(name, { fallback })}
+    </AvatarFallback>
+  </LibraryAvatar>
 );

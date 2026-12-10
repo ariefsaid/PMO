@@ -68,7 +68,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     // which the row memo alone would not show.
     const rowTarget = vi.fn((r: Row) => `row-${r.id}`);
     const { container } = renderTable(
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowTarget={rowTarget} tableId="memo-drag" />,
+      <DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowTarget={rowTarget} tableId="memo-drag" />,
     );
     record.length = 0;
     setItem.mockClear();
@@ -99,7 +99,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const record: string[] = [];
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     renderTable(
-      <DataTable rows={rows} columns={countingColumns(record)} rowKey={(r) => r.id} tableId="memo-touch" />,
+      <DataTable engine="table" rows={rows} columns={countingColumns(record)} rowKey={(r) => r.id} tableId="memo-touch" />,
     );
     record.length = 0;
     setItem.mockClear();
@@ -122,7 +122,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const columns = countingColumns(record);
     const view = renderTable(
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} tableId="memo-lostup" />,
+      <DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} tableId="memo-lostup" />,
     );
     record.length = 0;
     setItem.mockClear();
@@ -140,7 +140,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     expect(handle).toHaveAttribute('aria-valuenow', '210');
 
     const renamed: Row[] = [{ ...rows[0], name: 'Alpha II' }, rows[1], rows[2]];
-    view.rerender(<DataTable rows={renamed} columns={columns} rowKey={(r) => r.id} tableId="memo-lostup" />);
+    view.rerender(<DataTable engine="table" rows={renamed} columns={columns} rowKey={(r) => r.id} tableId="memo-lostup" />);
     expect(screen.getByText('Alpha II')).toBeInTheDocument();
     expect(writes()).toHaveLength(1); // a gesture end is one write, never one per ended signal
   });
@@ -151,7 +151,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const columns = countingColumns(record);
     const view = renderTable(
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} tableId="memo-cancel" />,
+      <DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} tableId="memo-cancel" />,
     );
     record.length = 0;
     setItem.mockClear();
@@ -163,7 +163,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     expect(setItem.mock.calls.filter(([key]) => key === widthsKey('memo-cancel'))).toHaveLength(1);
 
     view.rerender(
-      <DataTable rows={[{ ...rows[0], name: 'Alpha II' }, rows[1], rows[2]]} columns={columns} rowKey={(r) => r.id} tableId="memo-cancel" />,
+      <DataTable engine="table" rows={[{ ...rows[0], name: 'Alpha II' }, rows[1], rows[2]]} columns={columns} rowKey={(r) => r.id} tableId="memo-cancel" />,
     );
     expect(screen.getByText('Alpha II')).toBeInTheDocument();
   });
@@ -173,7 +173,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const record: string[] = [];
     const columns = countingColumns(record);
     const rowMenu = () => [{ label: 'Edit', onClick: vi.fn() }];
-    const view = renderTable(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
+    const view = renderTable(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} />);
     const bodyRow = () => screen.getAllByRole('row')[1]!;
     expect(screen.getAllByRole('columnheader')).toHaveLength(2);
     expect(within(bodyRow()).getAllByRole('cell')).toHaveLength(2);
@@ -181,14 +181,14 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     // A permission-gated menu appears while `columns` keeps its identity: the header gains the
     // actions column, and every memoised row must gain its cell too — otherwise the menu header
     // sits over the data and the row has no ⋯ trigger at all.
-    view.rerender(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} />);
+    view.rerender(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} />);
     expect(screen.getAllByRole('columnheader')).toHaveLength(3);
     expect(within(screen.getAllByRole('row')[1]!).getAllByRole('cell')).toHaveLength(3);
     expect(within(screen.getAllByRole('row')[1]!).getByRole('button', { name: /row actions|more|⋯/i })).toBeInTheDocument();
 
     // Same hole on the selection column.
     view.rerender(
-      <DataTable
+      <DataTable engine="table"
         rows={rows}
         columns={columns}
         rowKey={(r) => r.id}
@@ -205,7 +205,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const record: string[] = [];
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     renderTable(
-      <DataTable rows={rows} columns={countingColumns(record)} rowKey={(r) => r.id} tableId="memo-keys" />,
+      <DataTable engine="table" rows={rows} columns={countingColumns(record)} rowKey={(r) => r.id} tableId="memo-keys" />,
     );
     record.length = 0;
     setItem.mockClear();
@@ -223,7 +223,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const columns = countingColumns(record);
     const rowMenu = () => [{ label: 'Edit', onClick: vi.fn() }];
     const ui = (
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} onActivate={vi.fn()} />
+      <DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} onActivate={vi.fn()} />
     );
     const view = renderTable(ui);
     record.length = 0;
@@ -239,7 +239,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
       const columns = useMemo(() => countingColumns(record), []);
       const rowMenu = useCallback(() => [{ label: 'Edit', onClick: vi.fn() }], []);
       return (
-        <DataTable
+        <DataTable engine="table"
           rows={rows}
           columns={columns}
           rowKey={(r) => r.id}
@@ -260,7 +260,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const record: string[] = [];
     // ManagementPack pattern: the cell closure reads page state captured at columns-build time.
     const view = renderTable(
-      <DataTable
+      <DataTable engine="table"
         rows={rows}
         columns={[{ key: 'name', header: 'Name', cell: (row) => { record.push(row.id); return `status-1:${row.name}`; } }]}
         rowKey={(r) => r.id}
@@ -269,7 +269,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     expect(screen.getByText('status-1:Alpha')).toBeInTheDocument();
     record.length = 0;
     view.rerender(
-      <DataTable
+      <DataTable engine="table"
         rows={rows}
         columns={[{ key: 'name', header: 'Name', cell: (row) => { record.push(row.id); return `status-2:${row.name}`; } }]}
         rowKey={(r) => r.id}
@@ -284,10 +284,10 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     desktopViewport();
     const record: string[] = [];
     const columns = countingColumns(record);
-    const view = renderTable(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
+    const view = renderTable(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} />);
     record.length = 0;
     const renamed: Row[] = [{ ...rows[0], name: 'Alpha II' }, rows[1], rows[2]];
-    view.rerender(<DataTable rows={renamed} columns={columns} rowKey={(r) => r.id} />);
+    view.rerender(<DataTable engine="table" rows={renamed} columns={columns} rowKey={(r) => r.id} />);
     expect(screen.getByText('Alpha II')).toBeInTheDocument();
     // The blank-column probe also calls a non-first column's cell once per row-list change, so
     // assert on who re-rendered (the renamed row), not on the exact call list.
@@ -304,7 +304,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
     const onActivate = vi.fn();
     // ONE render with a STABLE columns array, then only the language changes: a new columns
     // identity would re-render the rows by itself and prove nothing about `fingerprint`.
-    renderTable(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} onActivate={onActivate} />);
+    renderTable(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} onActivate={onActivate} />);
     record.length = 0;
     await act(async () => { await i18nextTest.changeLanguage('id'); });
     expect(record.length).toBeGreaterThan(0);
@@ -319,7 +319,7 @@ describe('DataTable body render cost while resizing (issue #2102)', () => {
       // so a selection toggle re-renders only the toggled row.
       const columns = useMemo(() => countingColumns(record), []);
       return (
-        <DataTable
+        <DataTable engine="table"
           rows={rows}
           columns={columns}
           rowKey={(r) => r.id}
@@ -346,7 +346,7 @@ describe('DataTable mobile card render cost (issue #2102)', () => {
     function Harness({ tick }: { tick: number }) {
       const columns = useMemo(() => countingColumns(record), []);
       return (
-        <DataTable
+        <DataTable engine="table"
           rows={rows}
           columns={columns}
           rowKey={(r) => r.id}
@@ -369,11 +369,11 @@ describe('DataTable mobile card render cost (issue #2102)', () => {
     const record: string[] = [];
     const columns = countingColumns(record);
     const rowMenu = () => [{ label: 'Edit', onClick: vi.fn() }];
-    const view = renderTable(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowLabel={(r) => `Open ${r.name}`} />);
+    const view = renderTable(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowLabel={(r) => `Open ${r.name}`} />);
     expect(screen.queryByRole('checkbox', { name: /Select / })).not.toBeInTheDocument();
 
     view.rerender(
-      <DataTable
+      <DataTable engine="table"
         rows={rows}
         columns={columns}
         rowKey={(r) => r.id}
@@ -395,7 +395,7 @@ describe('DataTable mobile card render cost (issue #2102)', () => {
       const [ids, setIds] = useState<Set<string>>(new Set());
       const columns = useMemo(() => countingColumns(record), []);
       return (
-        <DataTable
+        <DataTable engine="table"
           rows={rows}
           columns={columns}
           rowKey={(r) => r.id}
@@ -415,12 +415,12 @@ describe('DataTable mobile card render cost (issue #2102)', () => {
     const record: string[] = [];
     const columns = countingColumns(record);
     const view = renderTable(
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowLabel={(r) => `Open ${r.name}`} />,
+      <DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowLabel={(r) => `Open ${r.name}`} />,
     );
     record.length = 0;
     const renamed: Row[] = [rows[0], { ...rows[1], name: 'Beta II' }, rows[2]];
     view.rerender(
-      <DataTable rows={renamed} columns={columns} rowKey={(r) => r.id} rowLabel={(r) => `Open ${r.name}`} />,
+      <DataTable engine="table" rows={renamed} columns={columns} rowKey={(r) => r.id} rowLabel={(r) => `Open ${r.name}`} />,
     );
     expect(screen.getByText('Beta II')).toBeInTheDocument();
     expect(record).toContain('B');
@@ -437,7 +437,7 @@ describe('DataTable row memo follows what the row callbacks produce (review C1/I
   function Harness({ busy, label, tag, onOpen }: { busy: boolean; label: string; tag: string; onOpen: (id: string, tag: string) => void }) {
     // rows and columns are STABLE; only the closures' outputs depend on the props.
     return (
-      <DataTable
+      <DataTable engine="table"
         rows={stableRows}
         columns={stableColumns}
         rowKey={key}
@@ -506,10 +506,10 @@ it("refreshes memoised money cells when only the number locale changes", () => {
   setActiveLocale({ locale: "en", numberLocale: "en-US", timezone: "UTC" });
   const moneyRows = [{ id: "money", name: "Money", amount: 1234.5 }];
   const columns: Column<Row>[] = [{ key: "amount", header: "Amount", cell: row => formatCurrency(row.amount, "USD") }];
-  const table = <DataTable rows={moneyRows} columns={columns} rowKey={row => row.id} />;
+  const table = <DataTable engine="table" rows={moneyRows} columns={columns} rowKey={row => row.id} />;
   const view = renderTable(table);
   expect(screen.getByText(formatCurrency(1234.5, "USD"))).toBeInTheDocument();
   setActiveLocale({ locale: "en", numberLocale: "id-ID", timezone: "UTC" });
-  view.rerender(<DataTable rows={moneyRows} columns={columns} rowKey={row => row.id} />);
+  view.rerender(<DataTable engine="table" rows={moneyRows} columns={columns} rowKey={row => row.id} />);
   expect(screen.getByText(formatCurrency(1234.5, "USD"))).toBeInTheDocument();
 });

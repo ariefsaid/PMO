@@ -15,7 +15,7 @@ export const chartTheme = {
   grid: 'hsl(var(--border))',
   /** Semantic series, derived from brand + status tokens. */
   series: {
-    primary: 'hsl(var(--primary))',
+    primary: 'hsl(var(--primary-text))',
     success: 'hsl(var(--success))',
     warning: 'hsl(var(--warning))',
     destructive: 'hsl(var(--destructive))',

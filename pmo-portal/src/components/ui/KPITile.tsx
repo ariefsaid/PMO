@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from './cn';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Icon, type IconName } from './icons';
 import { ListState } from './ListState';
@@ -100,19 +101,19 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
   return wrap ? (
     // A phone has no hover: a caption that carries a fact is shown whole, never cut to a title.
     // An equivalent (amount and rate phrase together) is one unbreakable unit: a line may break before or after it, never inside it.
-    <div className="mt-auto break-words text-control text-muted-foreground">
+    <div className="mt-auto break-words text-xs text-muted-foreground">
       {children.split(UNBREAKABLE).map((part, i) => UNBREAKABLE.test(part) ? <span key={i} className="whitespace-nowrap">{part}</span> : part)}
       {tail}
     </div>
   ) : (
-    <div className="mt-auto truncate text-control text-muted-foreground" title={children}>{children}{tail}</div>
+    <div className="mt-auto truncate text-xs text-muted-foreground" title={children}>{children}{tail}</div>
   );
 };
 
 /** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
 const KPIRowContext = React.createContext<false | 'tile' | 'panel'>(false);
 /** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
-export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-2.5';
+export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-1.5';
 
 export interface KPIRowProps {
   children: React.ReactNode;
@@ -135,7 +136,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
   <section
     aria-label={ariaLabel}
     className={cn(
-      'grid min-w-0 gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+      'grid min-w-0 gap-px overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-border [&>*]:bg-card max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
       className,
     )}
@@ -185,9 +186,9 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    'relative flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4',
-    row === 'panel' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4',
-    !inRow && 'rounded-lg border border-border',
+    'relative flex min-w-0 flex-col gap-1.5 bg-card py-3',
+    row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3',
+    !inRow && 'rounded-xl ring-1 ring-foreground/10',
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
@@ -197,16 +198,16 @@ export function KPITile({
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', inRow && 'min-h-10 items-start', row === 'panel' && 'min-[900px]:self-start')}>
+    <div className={cn('flex items-center gap-2', inRow && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
       {!inRow && <span
         className={cn(
-          'grid size-[30px] shrink-0 place-items-center rounded-lg [&_svg]:size-4',
+          'grid size-7 shrink-0 place-items-center rounded-md [&_svg]:size-4',
           TONE_CLASS[tone]
         )}
       >
         <Icon name={icon} />
       </span>}
-      <span className={cn('text-control font-medium text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
+      <span className={cn('text-xs font-medium text-muted-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -235,12 +236,12 @@ export function KPITile({
         <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2.5 pointer-events-none', row === 'panel' && PANEL_TILE_LINES)}>
           {head}
           {loading && !error ? (
-            <div data-testid="kpi-skeleton" className="skel h-9 w-2/3" />
+            <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
           ) : error ? null : (
             <div
               className={cn(
                 FIGURE_LINE_CLASS,
-                'text-metric font-semibold tracking-[-0.02em]',
+                'text-lg font-semibold',
                 negative ? 'text-destructive' : 'text-foreground'
               )}
             >
@@ -258,12 +259,12 @@ export function KPITile({
       {head}
 
       {loading && !error ? (
-        <div data-testid="kpi-skeleton" className="skel h-9 w-2/3" />
+        <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
       ) : error ? null : (
         <div
           className={cn(
             FIGURE_LINE_CLASS,
-                'text-metric font-semibold tracking-[-0.02em]',
+                'text-lg font-semibold',
             negative ? 'text-destructive' : 'text-foreground'
           )}
         >
@@ -285,10 +286,10 @@ export function KPITileError({ label, caption, onRetry, testId }: { label: strin
   const row = React.useContext(KPIRowContext);
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
-    <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4', row === 'panel' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4')}>
-      <span className="break-words text-control font-medium text-foreground min-[900px]:self-start">{label}</span>
+    <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-1.5 bg-card py-3', row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3')}>
+      <span className="break-words text-xs font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
-      {caption !== undefined && <span aria-hidden className="mt-auto text-control text-muted-foreground">{caption || '\u00a0'}</span>}
+      {caption !== undefined && <span aria-hidden className="mt-auto text-xs text-muted-foreground">{caption || '\u00a0'}</span>}
     </div>
   );
 }

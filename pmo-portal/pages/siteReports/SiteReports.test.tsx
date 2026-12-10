@@ -13,13 +13,14 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[],
   hasMore: false, queueError: false, retryQueue: vi.fn(),
   queue: [] as unknown[],
+  counts: { draft: 1, submitted: 3, returned: 0, validated: 5 } as Record<string, number> | undefined,
   calls: [] as Array<[unknown, number]>,
   crews: [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }] as unknown[],
 }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: false, refetch: vi.fn() }; },
-  useDsrValidationQueue: (enabled: boolean) => ({ data: enabled ? h.queue : undefined, isError: h.queueError, refetch: h.retryQueue }),
+  useDailySiteReportStatusCounts: () => ({ data: h.counts }),
 }));
 vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
   useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
@@ -70,31 +71,42 @@ describe('site reports list', () => {
     expect(screen.queryByTestId('dsr-filter-chips')).toBeNull();
   });
 
-  it('FR-DSR-017 a validator sees the queue first with age and unrated count', () => {
-    h.queue = [{ report_id: 'r9', work_order_label: 'WO-1 · Pipe', work_date: '2026-03-08', author_name: 'Field One', age_days: 2, unrated_lines: 1, waiting_for_validator: false }];
+  it('FR-DSR-017 the Waiting to validate tab carries the count and the table ages each waiting report', () => {
+    h.rows = [{ ...row('a', 'submitted'), work_date: '2026-03-01' }, row('b', 'draft')];
     renderAt();
-    const queue = screen.getByTestId('dsr-queue');
-    expect(queue).toHaveTextContent('To validate');
-    expect(queue).toHaveTextContent('Due 2 days');
-    expect(queue).toHaveTextContent('1 without rate');
+    expect(screen.queryByTestId('dsr-queue')).toBeNull();
+    expect(screen.getByRole('button', { name: /Waiting to validate/ })).toHaveTextContent('3');
+    expect(screen.getAllByTestId('dsr-waiting')).toHaveLength(1);
+    expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
+    expect(screen.getByTestId('dsr-waiting')).toHaveClass('text-destructive-text');
   });
 
-  // FR-RSD-003 (28 Nov ruling): the field role (Engineer) now validates by default, so the queue doorway follows
-  // the database queue, which returns rows for reports authored by others (pgTAP AC-RSD-003).
-  it('the field role (Engineer) gets the New report doorway and the validation queue', () => {
-    h.realRole = 'Engineer';
-    h.queue = [{ report_id: 'r9' }];
+  it('groups by work order by default, so the work order shows once and each report is one line', () => {
+    h.rows = [row('a', 'submitted'), row('b', 'draft')];
     renderAt();
-    expect(screen.getByTestId('dsr-queue')).toBeVisible();
+    expect(screen.getByRole('link', { name: /WO a/ })).toHaveAttribute('href', '/site-reports/a');
+    expect(screen.getAllByText('WO a').length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'Work date' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Work order' })).toBeNull();
+  });
+
+  it('shows Showing x of y from the status counts', () => {
+    h.rows = [row('a', 'submitted')];
+    renderAt('/site-reports?status=submitted');
+    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+  });
+
+  // FR-RSD-003 (28 Nov ruling): the field role (Engineer) validates by default, so the Waiting to validate tab is theirs too.
+  it('the field role (Engineer) gets the New report doorway', () => {
+    h.realRole = 'Engineer';
+    renderAt();
     expect(screen.getAllByRole('button', { name: 'New report' }).length).toBeGreaterThan(0);
   });
 
-  it('a field account gets neither the New report doorway nor the queue', () => {
+  it('a field account gets no New report doorway', () => {
     h.realRole = 'Field user';
-    h.queue = [{ report_id: 'r9' }];
     renderAt();
     expect(screen.queryByRole('button', { name: 'New report' })).toBeNull();
-    expect(screen.queryByTestId('dsr-queue')).toBeNull();
   });
 
   it('a Finance user (validator, not enterer) gets no New report action', () => {
@@ -116,17 +128,4 @@ describe('site reports list', () => {
     renderAt();
     expect(screen.getByText('No site reports yet')).toBeInTheDocument();
   });
-
-  it('AC-DRVR-007 an Engineer holding an assigned validator job role sees the validation queue without revenue figures', () => {
-    h.realRole = 'Engineer';
-    h.builtInRole = 'site_supervisor';
-    h.validateRoles = ['site_supervisor'];
-    h.queue = [{ report_id: 'r9', work_order_label: 'WO-1 · Pipe', work_date: '2026-03-08', author_name: 'Field One', total_revenue: null, age_days: 2, unrated_lines: 0, waiting_for_validator: false }];
-    renderAt();
-    const queue = screen.getByTestId('dsr-queue');
-    expect(queue).toHaveTextContent('To validate');
-    expect(queue).toHaveTextContent('WO-1 · Pipe');
-  });
 });
-
-it("shows retry when the validation queue read fails", async () => { h.realRole = "Finance"; h.queueError = true; renderAt(); await userEvent.click(screen.getByRole("button", { name: /retry/i })); expect(h.retryQueue).toHaveBeenCalled(); });

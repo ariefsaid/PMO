@@ -579,6 +579,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           ariaLabel={t('tabs.label', 'Procurement lists')}
           idBase="procurement-list-tabs"
           startAtFirst
+          insetFirstTab
           className="mb-0 min-w-0 gap-5"
         />
 

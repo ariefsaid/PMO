@@ -253,6 +253,37 @@ describe('site report record', () => {
     expect(within(amounts[1]).getByText('No rate')).toBeInTheDocument();
   });
 
+  it('a read-only report lists progress as a table with code, name, quantity, unit and amount', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
+    for (const name of ['Code', 'Name', 'Quantity', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+  });
+
+  it('a read-only report shows work time and weather as plain facts, not inputs', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    const facts = screen.getByTestId('dsr-time-weather');
+    expect(facts).toHaveTextContent('07:00');
+    expect(within(facts).queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('the reason Validate is off sits beside it', () => {
+    h.detail = { ...make('submitted'), photos: [] }; h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
+    expect(screen.getByTestId('dsr-validate-why')).toHaveTextContent('A photo of the paper form is needed to validate');
+  });
+
+  it('equipment hours read "1 day" and "2 days"', () => {
+    h.detail = make('validated', { validated_by: 'fin', validated_at: '2026-03-11T09:00:00Z' });
+    h.equipment = [{ id: 'e1', asset_name: 'Crane', quantity: 1, unit: 'days', kind: 'work', status: 'Approved' }, { id: 'e2', asset_name: 'Roller', quantity: 2, unit: 'days', kind: 'work', status: 'Approved' }];
+    renderPage();
+    const block = screen.getByTestId('dsr-equipment');
+    expect(within(block).getByText('1 day')).toBeInTheDocument();
+    expect(within(block).getByText('2 days')).toBeInTheDocument();
+  });
+
   it('AC-DSR-005 a validator validates through the RPC', async () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
     h.m.validate.mutateAsync.mockResolvedValue(undefined);

@@ -42,7 +42,7 @@ class TestResizeObserver {
 function mount() {
   const cell = vi.fn((r: Row) => r.name);
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell }];
-  render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />);
+  render(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />);
   return { cell };
 }
 
@@ -110,7 +110,7 @@ describe('DataTable render count (desktop sticky seam)', () => {
     const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell }];
     const rowMenu = () => [{ label: 'Edit', onClick: vi.fn() }];
     const { rerender } = render(
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} />,
+      <DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} />,
     );
     const scrollport = screen.getByTestId('dt-table-branch');
     expect(scrollport).not.toHaveAttribute('data-dt-overflowing');
@@ -123,7 +123,7 @@ describe('DataTable render count (desktop sticky seam)', () => {
     expect(cell).toHaveBeenCalledTimes(rows.length); // a measurement flip alone re-renders no body row
 
     metrics.scrollWidth = 300; // next page shrinks to one UNCHANGED row (the same object) that fits
-    rerender(<DataTable rows={[rows[0]!]} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} />);
+    rerender(<DataTable engine="table" rows={[rows[0]!]} columns={columns} rowKey={(r) => r.id} rowMenu={rowMenu} />);
     // The shrink removes two rows and repaints NONE of them (#2102 row memo: untouched data)…
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.queryByText('Beta')).not.toBeInTheDocument();
@@ -139,12 +139,12 @@ describe('DataTable render count (desktop sticky seam)', () => {
     stubLayout({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
     const cell = vi.fn((r: Row) => r.name);
     const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell }];
-    const { rerender } = render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
+    const { rerender } = render(<DataTable engine="table" rows={rows} columns={columns} rowKey={(r) => r.id} />);
     expect(screen.getAllByRole('row')).toHaveLength(rows.length + 1); // header + 3
     expect(cell).toHaveBeenCalledTimes(rows.length);
 
     // The surviving row is the SAME object, so the shrink removes two rows and repaints none.
-    rerender(<DataTable rows={[rows[0]!]} columns={columns} rowKey={(r) => r.id} />);
+    rerender(<DataTable engine="table" rows={[rows[0]!]} columns={columns} rowKey={(r) => r.id} />);
     expect(screen.getAllByRole('row')).toHaveLength(2); // header + the survivor
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.queryByText('Beta')).not.toBeInTheDocument();
@@ -157,7 +157,7 @@ it('speed: fitting tables without actions do not allocate resize observers', () 
   TestResizeObserver.instances = [];
   vi.stubGlobal('ResizeObserver', TestResizeObserver);
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name }];
-  render(<><DataTable rows={rows} columns={columns} rowKey={r => r.id} /><DataTable rows={rows} columns={columns} rowKey={r => r.id} /></>);
+  render(<><DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} /><DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} /></>);
   expect(TestResizeObserver.instances).toHaveLength(0);
 });
 
@@ -167,7 +167,7 @@ it('speed: an overflow-store tick leaves table row callbacks untouched', () => {
   vi.stubGlobal('ResizeObserver', TestResizeObserver);
   const rowLabel = vi.fn((r: Row) => r.name);
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name }];
-  render(<DataTable rows={rows} columns={columns} rowKey={r => r.id} rowLabel={rowLabel} rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />);
+  render(<DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} rowLabel={rowLabel} rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />);
   rowLabel.mockClear();
   metrics.clientWidth = 200;
   act(() => TestResizeObserver.instances[0].trigger());
@@ -181,7 +181,7 @@ it('speed: a resize burst reads table geometry once in the next frame', () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { callbacks.push(cb); return callbacks.length; });
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name }];
-  render(<DataTable rows={rows} columns={columns} rowKey={r => r.id} />);
+  render(<DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} />);
   const width = vi.spyOn(Element.prototype, 'scrollWidth', 'get');
   width.mockClear();
   fireEvent(window, new Event('resize'));
@@ -194,7 +194,7 @@ it('speed: a resize burst reads table geometry once in the next frame', () => {
 it('resizing a column wider marks the table overflowing on a table that initially fits', () => {
   const metrics = stubLayout({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name, size: 200, maxSize: 600 }];
-  render(<DataTable rows={rows} columns={columns} rowKey={r => r.id} />);
+  render(<DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} />);
   expect(screen.getByTestId('dt-table-branch')).not.toHaveAttribute('data-dt-overflowing');
   metrics.scrollWidth = 600;
   fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize Name column' }), { key: 'End' });
@@ -204,9 +204,9 @@ it('resizing a column wider marks the table overflowing on a table that initiall
 it('showing a column marks the table overflowing without changing the rows', () => {
   const metrics = stubLayout({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name }];
-  const page = render(<DataTable rows={rows} columns={columns} rowKey={r => r.id} />);
+  const page = render(<DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} />);
   metrics.scrollWidth = 600;
-  page.rerender(<DataTable rows={rows} columns={[...columns, { key: 'extra', header: 'Extra', cell: r => r.id }]} rowKey={r => r.id} />);
+  page.rerender(<DataTable engine="table" rows={rows} columns={[...columns, { key: 'extra', header: 'Extra', cell: r => r.id }]} rowKey={r => r.id} />);
   expect(screen.getByTestId('dt-table-branch')).toHaveAttribute('data-dt-overflowing');
 });
 
@@ -223,7 +223,7 @@ it('opening a side panel marks tables overflowing using one shared page observer
     disconnect() {}
   });
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name }];
-  render(<main><DataTable rows={rows} columns={columns} rowKey={r => r.id} /><DataTable rows={rows} columns={columns} rowKey={r => r.id} /></main>);
+  render(<main><DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} /><DataTable engine="table" rows={rows} columns={columns} rowKey={r => r.id} /></main>);
   expect(observers).toHaveLength(1);
   expect(observers[0].targets).toEqual([screen.getByRole('main')]);
   metrics.clientWidth = 200;
@@ -239,7 +239,7 @@ it('sorting an observed table keeps its resize observer', () => {
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name, sortKey: 'name' }];
   function Sortable() {
     const [sorted, setSorted] = useState(rows);
-    return <DataTable rows={sorted} columns={columns} rowKey={r => r.id} onSort={() => setSorted([...sorted].reverse())} rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />;
+    return <DataTable engine="table" rows={sorted} columns={columns} rowKey={r => r.id} onSort={() => setSorted([...sorted].reverse())} rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />;
   }
   render(<Sortable />);
   const count = TestResizeObserver.instances.length;

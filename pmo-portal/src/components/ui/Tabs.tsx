@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Tabs as BaseTabs } from '@base-ui/react/tabs';
-import { cn } from './cn';
+import { cn } from '@/src/components/shadcn/cn';
+import { Tabs as LibraryTabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
+import { Badge } from '@/src/components/reui/badge';
 import { Icon } from './icons';
 import { tabId, tabPanelId } from './tabIds';
 import { scrollBehavior } from '@/src/lib/motion';
@@ -155,7 +156,7 @@ export function Tabs<V extends string = string>({
         : undefined;
 
   return (
-    <BaseTabs.Root value={value} onValueChange={(next) => onChange(next as V)} className="contents">
+    <LibraryTabs value={value} onValueChange={(next) => onChange(next as V)} className="contents">
     <div className="relative flex min-w-0 items-center gap-1">
     {(overflow.left || overflow.right) && (
       <button
@@ -168,14 +169,15 @@ export function Tabs<V extends string = string>({
         <span className="rotate-180"><Icon name="chev" /></span>
       </button>
     )}
-    <BaseTabs.List
+    <TabsList
+      variant="line"
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
       style={{ maskImage: edgeMask, scrollPaddingInline: 'var(--space-content-inset)' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
-        'mb-4 flex min-w-0 flex-1 flex-nowrap whitespace-nowrap gap-0.5 border-b border-border',
+        'mb-4 flex h-10 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -186,7 +188,7 @@ export function Tabs<V extends string = string>({
       {items.map((t) => {
         const active = t.value === value;
         return (
-          <BaseTabs.Tab
+          <TabsTrigger
             key={t.value}
             value={t.value}
             id={tabId(idBase, t.value)}
@@ -195,21 +197,13 @@ export function Tabs<V extends string = string>({
               : undefined}
             aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
-              // 52px tab rhythm; remains above the WCAG 2.5.5 coarse-pointer target floor.
-              // snap-start: this tab is the snap destination when scrolling the strip.
-              // shrink-0: prevents tabs from squishing (needed for proper snap behaviour).
-              'relative inline-flex h-[var(--table-head-height)] max-w-[calc(100%-2*var(--space-content-inset))] shrink-0 snap-start items-center px-4 text-control font-normal',
+              // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
+              'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start rounded-none px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
               insetFirstTab === 'panel'
                 ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                 : insetFirstTab
                   ? 'first:ps-[calc(var(--space-content-inset)+1px)]'
                   : 'first:ps-0 first:pe-0',
-              active
-                // AC-RAM-004 (#688): raw text-primary as small text is ~3.5:1 on the dark canvas
-                // (sub-AA, DESIGN.md accessibility posture). text-primary-text is the AA on-canvas
-                // variant; the underline (::after, decorative, non-text) keeps --primary.
-                ? 'ptab-active text-primary-text'
-                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <span className="min-w-0 truncate">{t.label}</span>
@@ -219,18 +213,14 @@ export function Tabs<V extends string = string>({
               </span>
             )}
             {t.count != null && t.countPresentation !== 'inline' && (
-              // Count badge: neutral fill + accessible neutral text, full radius, text-support
-              // (DESIGN.md §5 Count badge). The number is part of the tab's accessible
-              // name (a11y: count read in label, not color-only).
-              <span className="ml-1.5 inline-flex h-5 shrink-0 min-w-5 items-center justify-center rounded-full bg-status-neutral-surface px-1.5 text-support font-medium text-count-foreground">
-                {t.count}
-              </span>
+              // The number is part of the tab's accessible name (a11y: count read in label, not color-only).
+              <Badge variant="secondary" radius="full" className="ml-1.5 font-normal tabular-nums">{t.count}</Badge>
             )}
             {t.detail && <span className="ml-1.5 shrink-0 tabular text-control font-normal text-muted-foreground">{t.detail}</span>}
-          </BaseTabs.Tab>
+          </TabsTrigger>
         );
       })}
-    </BaseTabs.List>
+    </TabsList>
     {(overflow.left || overflow.right) && (
       <button
         type="button"
@@ -243,6 +233,6 @@ export function Tabs<V extends string = string>({
       </button>
     )}
     </div>
-    </BaseTabs.Root>
+    </LibraryTabs>
   );
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { cn } from './cn';
 import { Icon } from './icons';
+import { Checkbox as LibraryCheckbox } from '@/src/components/shadcn/checkbox';
 
 export interface CheckboxProps {
   /** true | false | 'mixed' (indeterminate, e.g. a partial select-all). */
@@ -45,7 +46,25 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   disabled = false,
   className,
   children,
-}) => (
+}) => {
+  // The library box draws a check only. The visible-copy and mixed (dash) variants keep the Base UI path below.
+  if (!children && checked !== 'mixed') {
+    return (
+      <LibraryCheckbox
+        checked={checked}
+        onCheckedChange={(next) => onChange(next)}
+        nativeButton
+        render={<button type="button" />}
+        disabled={disabled}
+        aria-disabled={disabled || undefined}
+        aria-label={labelledBy ? undefined : label}
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        className={cn('touch-target touch-target-overlay cursor-pointer data-[disabled]:cursor-not-allowed', className)}
+      />
+    );
+  }
+  return (
   <BaseCheckbox.Root
     checked={checked === true}
     indeterminate={checked === 'mixed'}
@@ -94,3 +113,4 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     )}
   </BaseCheckbox.Root>
 );
+};

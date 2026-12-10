@@ -2,6 +2,8 @@ import React from 'react';
 import { cn } from './cn';
 import { Icon, type IconName } from './icons';
 import { Badge } from './StatusPill';
+import { Badge as CountBadge } from '@/src/components/reui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 
 export interface ViewOption<V extends string = string> {
   value: V;
@@ -42,6 +44,11 @@ export interface ViewToggleProps<V extends string = string> {
    *   (all buttons are directly focusable at tabIndex 0).
    */
   semantics?: 'tabs' | 'toggle';
+  /**
+   * `'segmented'` (default) is the pill track. `'line'` is the underlined tab strip with count badges that
+   * frames a list's saved views (library Tabs; tabs semantics only, a `'toggle'` always stays segmented).
+   */
+  variant?: 'segmented' | 'line';
 }
 
 /**
@@ -57,9 +64,37 @@ export function ViewToggle<V extends string = string>({
   className,
   labelClassName,
   semantics = 'tabs',
+  variant = 'segmented',
 }: ViewToggleProps<V>) {
   const isToggle = semantics === 'toggle';
   const rootRef = React.useRef<HTMLDivElement>(null);
+  if (variant === 'line' && !isToggle) {
+    return (
+      <Tabs value={value} onValueChange={(v) => onChange(v as V)}>
+        <TabsList variant="line" aria-label={ariaLabel} className={cn('h-10 gap-4 p-0 [&>*]:shrink-0', className)}>
+          {options.map((opt) => {
+            const trigger = (
+              <TabsTrigger
+                key={opt.value}
+                value={opt.value}
+                data-value={opt.value}
+                aria-label={opt.ariaLabel}
+                data-testid={opt.testId}
+                className="px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]"
+              >
+                {opt.icon && <Icon name={opt.icon} />}
+                <span className={labelClassName}>{opt.label}</span>
+                {opt.count !== undefined && opt.count > 0 && (
+                  <CountBadge variant="secondary" radius="full" className="font-normal tabular-nums">{opt.count}</CountBadge>
+                )}
+              </TabsTrigger>
+            );
+            return opt.wrapperClassName ? <span key={opt.value} className={opt.wrapperClassName}>{trigger}</span> : trigger;
+          })}
+        </TabsList>
+      </Tabs>
+    );
+  }
 
   const focusOption = (v: V) => {
     const root = rootRef.current;

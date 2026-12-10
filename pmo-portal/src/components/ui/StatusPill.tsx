@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel, statusVariantOf, type StatusRecord } from '@/src/lib/status/statusMap';
-import { cn } from './cn';
+import { cn } from '@/src/components/shadcn/cn';
+import { Badge as LibraryBadge, type BadgeProps as LibraryBadgeProps } from '@/src/components/reui/badge';
 
 export type StatusVariant =
   | 'open'
@@ -16,35 +17,25 @@ export type StatusVariant =
   | 'violet';
 
 /**
- * Status is conveyed through a paired semantic surface + text token. The label always
- * carries the status meaning, including for people who do not distinguish the colours;
- * the former decorative leading dot is banned (owner taste ban 2026-10-29) — colour
- * plus label carry the state, so pills render text only.
+ * Status is conveyed through a light library badge: the tone picks the badge variant, whose text uses the
+ * "*-text" colours. The label always carries the status meaning, including for people who do not
+ * distinguish the colours; there is no decorative dot (owner taste ban 2026-10-29).
  */
-interface PillStyle {
-  /** Label text color as a Tailwind utility (neutral + warning variants). */
-  labelCls?: string;
-  /** Label text color via an AA token (hsl(var(--status-*-text))) — colored variants. */
-  labelColor?: string;
-  /** Paired semantic status surface. */
-  surfaceCls: string;
-}
+type PillTone = { variant: LibraryBadgeProps['variant']; className?: string };
 
-const STYLES: Record<StatusVariant, PillStyle> = {
-  // Colored variants use the matching status surface and AA text tokens.
-  open: { labelColor: 'hsl(var(--status-open-text))', surfaceCls: 'bg-status-neutral-surface' },
-  won: { labelColor: 'hsl(var(--status-won-text))', surfaceCls: 'bg-status-success-surface' },
-  lost: { labelColor: 'hsl(var(--status-lost-text))', surfaceCls: 'bg-status-danger-surface' },
-  violet: { labelColor: 'hsl(var(--status-violet-text))', surfaceCls: 'bg-status-violet-surface' },
-  // Warning variants use the AA amber label on the matching pale surface.
-  warn: { labelCls: 'text-warning-foreground', surfaceCls: 'bg-status-warning-surface' },
-  // Overdue is an exception: red, same as `lost` (screen rule: overdue / over budget / rejected = red).
-  overdue: { labelColor: 'hsl(var(--status-lost-text))', surfaceCls: 'bg-status-danger-surface' },
-  // Neutral variants share the AA neutral label + surface pair.
-  progress: { labelCls: 'text-count-foreground', surfaceCls: 'bg-status-neutral-surface' },
-  neutral: { labelCls: 'text-count-foreground', surfaceCls: 'bg-status-neutral-surface' },
-  draft: { labelCls: 'text-count-foreground', surfaceCls: 'bg-status-neutral-surface' },
-  superseded: { labelCls: 'text-count-foreground', surfaceCls: 'bg-status-neutral-surface' },
+const STYLES: Record<StatusVariant, PillTone> = {
+  open: { variant: 'primary-light' },
+  won: { variant: 'success-light' },
+  lost: { variant: 'destructive-light' },
+  // Overdue is red, same as `lost` (screen rule: overdue / over budget / rejected = red).
+  overdue: { variant: 'destructive-light' },
+  warn: { variant: 'warning-light' },
+  // The library has no violet badge: a light outline in the violet status tokens.
+  violet: { variant: 'outline', className: 'border-transparent bg-status-violet-surface text-status-violet-text' },
+  progress: { variant: 'secondary' },
+  neutral: { variant: 'secondary' },
+  draft: { variant: 'secondary' },
+  superseded: { variant: 'secondary' },
 };
 
 interface StatusPillBase extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
@@ -81,22 +72,23 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
 }) => {
   const s = STYLES[variant];
   return (
-    <span
+    <LibraryBadge
+      variant={s.variant}
+      size="lg"
+      radius="full"
       className={cn(
-        'inline-flex h-auto min-h-6 items-center rounded-full px-2 text-control font-normal',
-        s.surfaceCls,
-        'min-w-0 max-w-full',
+        'h-auto min-h-5.5 min-w-0 max-w-full font-normal',
+        s.className,
         !wrap && 'whitespace-nowrap',
-        s.labelCls,
         className
       )}
-      style={s.labelColor ? { color: s.labelColor, ...style } : style}
+      style={style}
       title={typeof children === 'string' ? children : undefined}
       {...rest}
     >
       {/* Not `.truncate`: table cells rewrite that class to wrap. */}
       <span className={wrap ? 'min-w-0 break-words' : 'min-w-0 overflow-hidden text-ellipsis'}>{children}</span>
-    </span>
+    </LibraryBadge>
   );
 };
 
@@ -120,16 +112,14 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   active?: boolean;
 }
 
-/** Count badge — quiet secondary fill; primary tint in an active context. */
+/** Count badge: a quiet secondary library badge; primary tint in an active context. */
 export const Badge: React.FC<BadgeProps> = ({ active = false, className, children, ...rest }) => (
-  <span
-    className={cn(
-      'inline-grid min-w-[20px] place-items-center rounded-full px-2 text-support font-semibold tabular',
-      active ? 'bg-primary/15 text-primary' : 'bg-secondary text-muted-foreground',
-      className
-    )}
+  <LibraryBadge
+    variant={active ? 'primary-light' : 'secondary'}
+    radius="full"
+    className={cn('font-normal tabular-nums', className)}
     {...rest}
   >
     {children}
-  </span>
+  </LibraryBadge>
 );
