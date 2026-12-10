@@ -336,7 +336,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the Won row opens the period-filtered Won projects', async () => {
     const user = userEvent.setup();
     renderPage();
-    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('.panel-card') as HTMLElement;
+    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('[data-card-surface]') as HTMLElement;
     await user.click(within(sales).getByRole('button', { name: /Won · 2/ }));
     expect(screen.getByTestId('location')).toHaveTextContent('/projects?status=Won');
   });
@@ -356,7 +356,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     state.role = 'Finance';
     financePositionState.isError = true;
     renderPage();
-    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('.panel-card') as HTMLElement;
+    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('[data-card-surface]') as HTMLElement;
     const alert = within(card).getByText("Couldn't load overdue invoices").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(financePositionState.retry).toHaveBeenCalledOnce();
