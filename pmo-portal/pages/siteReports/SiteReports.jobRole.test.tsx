@@ -27,6 +27,7 @@ vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }))
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: false, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
+  useDsrValidationQueue: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
   useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),

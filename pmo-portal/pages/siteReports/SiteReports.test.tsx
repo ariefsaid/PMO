@@ -22,6 +22,7 @@ vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }))
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: false, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
+  useDsrValidationQueue: () => ({ data: h.queue, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
   useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
@@ -81,6 +82,21 @@ describe('site reports list', () => {
     expect(screen.getAllByTestId('dsr-waiting')).toHaveLength(1);
     expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
     expect(screen.getByTestId('dsr-waiting')).toHaveClass('text-destructive-text');
+  });
+
+  it('the Waiting to validate rows show "without rate" and "Waiting for a validator" from the queue', () => {
+    h.realRole = 'Admin';
+    h.rows = [row('a', 'submitted'), row('b', 'submitted'), row('c', 'draft')];
+    h.queue = [
+      { report_id: 'a', unrated_lines: 2, waiting_for_validator: false },
+      { report_id: 'b', unrated_lines: 0, waiting_for_validator: true },
+    ];
+    renderAt('/site-reports?status=submitted');
+    const rowOf = (name: RegExp) => screen.getByRole('link', { name }).closest('tr') as HTMLElement;
+    expect(within(rowOf(/WO a/)).getByText('2 without rate')).toBeInTheDocument();
+    expect(within(rowOf(/WO a/)).queryByText('Waiting for a validator')).toBeNull();
+    expect(within(rowOf(/WO b/)).getByText('Waiting for a validator')).toBeInTheDocument();
+    expect(within(rowOf(/WO b/)).queryByText(/without rate/)).toBeNull();
   });
 
   it('groups by work order by default, so the work order shows once and each report is one line', () => {
