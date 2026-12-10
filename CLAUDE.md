@@ -88,7 +88,7 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
 | Money: budgets, invoices, payments, procurement, timesheet push | `docs/money-path-primer.md` |
 | Supabase environments, secrets, deploys | `docs/environments.md` |
 | A browser test | `docs/e2e-parallel-conventions.md` |
-| A screen | `docs/ux/screen-rules.md`; redesigning one, `.claude/skill-overrides/restructure/SKILL.md` (the tracked text; an installed copy can be older) |
+| A screen | `docs/ui-catalog.md` (the tiers, and every block and template to build from); `docs/ux/screen-rules.md`; redesigning one, `.claude/skill-overrides/restructure/SKILL.md` (the tracked text; an installed copy can be older) |
 | A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |

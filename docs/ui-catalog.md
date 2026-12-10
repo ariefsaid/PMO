@@ -1,0 +1,50 @@
+# UI catalog
+
+Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
+from the pieces on this page. Do not rebuild a piece by hand.
+
+## The five tiers
+
+| Tier | What it holds | Where it lives |
+|---|---|---|
+| Tokens | A raw colour ramp, then named roles for colour, text size, spacing, radius and height | The theme files in `pmo-portal/` |
+| Parts | Free shadcn and ReUI components, unchanged | `pmo-portal/src/components/shadcn/`, `pmo-portal/src/components/reui/` |
+| Blocks | Parts put together for one job | `pmo-portal/src/components/blocks/` |
+| Page templates | A whole page frame with its phone layout | `pmo-portal/src/components/templates/` |
+| Screens | Columns, fields, data, actions and permissions only | `pmo-portal/pages/`, and the feature folders of `pmo-portal/src/components/` |
+
+## Where a new piece goes
+
+- A block is one `.tsx` file in `blocks/`. A page template is one `.tsx` file in `templates/`.
+- A piece with helper files gets a folder. The folder holds an `index.tsx` that exports the piece.
+- The file name, or the folder name, is the piece name. Use one name everywhere.
+- A new piece needs a row in the tables below in the same commit. `npm run check:catalog` fails
+  without it. The first cell of the row is the name in backticks.
+- A block imports parts. A page template imports parts and blocks. A screen imports blocks and
+  page templates. A screen does not import a part where a block or template covers the job.
+  `npm run check:screen-imports` fails a new breach. Add a line to `COVERS` in
+  `scripts/check-screen-imports.mjs` when a new piece takes over a part.
+- Existing breaches are listed once in `scripts/screen-imports-baseline.json`. The list only
+  shrinks. Run `node scripts/check-screen-imports.mjs --update` after you fix one.
+
+## Existing shared pieces
+
+These five pieces predate the `blocks/` and `templates/` folders. They still sit in
+`pmo-portal/src/components/ui/`. They move into the folders when the rebuild reaches them.
+
+### Page templates
+
+| Name | Tier | What it does | Use when | Example screen |
+|---|---|---|---|---|
+| `ListPage` | Page template | The list frame: header, search, filters, view toggle, column chooser, table or cards, pagination | A screen shows a list of records | `pages/Projects.tsx` |
+| `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
+| `EntityFormModal` | Page template | The form dialog: title, fields, error summary, save and cancel in a fixed place | A user creates or edits one record | `pages/AdministrationDocumentCategories.tsx` |
+| `Drawer` | Page template | A side panel that opens over a list and closes back to the same place | A user reads or edits a record without leaving the list | `pages/TimesheetReview.tsx` |
+
+### Blocks
+
+| Name | Tier | What it does | Use when | Example screen |
+|---|---|---|---|---|
+| `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
+| `KPITile` | Block | One figure with a label, a delta and an optional colour highlight | A dashboard or summary shows one number | `pages/ManagementPack.tsx` |
+| `StatTiles` | Block | A row of figure tiles with equal widths | A page shows three to five figures together | `pages/procurement/ProcurementOverviewTab.tsx` |
