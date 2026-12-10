@@ -712,9 +712,10 @@ describe('AC-805: role-gated transition actions (FR-PROC-006, UI gate)', () => {
     const header = screen.getByTestId('record-header');
     // The record trail (shell spec) repeats the record's name after its project, so the header's own instance is the one asserted here.
     expect(within(header).getByText('Workstations for HQ')).toBeInTheDocument();
-    expect(screen.getByText('PROC-2026-001')).toBeInTheDocument();
+    expect(screen.getAllByText('PROC-2026-001').length).toBeGreaterThan(0);
     expect(within(money).getAllByText('$50,000').length).toBeGreaterThan(0);
-    expect(within(header).getByRole('button', { name: 'Approve' }).className).toContain('bg-primary');
+    // The decision sits in its own band under the header, beside the budget evidence in the side column.
+    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' }).className).toContain('bg-primary');
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
     await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
@@ -2324,8 +2325,8 @@ describe('Procurement detail restructure fixes', () => {
 
     renderPage();
 
-    const header = screen.getByTestId('record-header');
-    expect(within(header).getByText('Waiting for project manager or Finance')).toBeInTheDocument();
+    const band = screen.getByTestId('procurement-band');
+    expect(within(band).getByText('Waiting for project manager or Finance')).toBeInTheDocument();
     expect(screen.queryByTestId('sod-ready-hint')).toBeNull();
   });
 
@@ -2480,8 +2481,8 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.isError = true;
     renderPage();
-    const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: 'Retry' }));
+    const band = screen.getByTestId('procurement-band');
+    await userEvent.click(within(band).getByRole('button', { name: 'Retry' }));
     expect(receiptWaiting.refetch).toHaveBeenCalled();
   });
 });
