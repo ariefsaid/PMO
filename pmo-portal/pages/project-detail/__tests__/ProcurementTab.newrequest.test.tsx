@@ -239,12 +239,13 @@ describe('project procurement tab', () => {
       procurement('supplier invoice', 'Vendor Invoiced'),
     ];
     renderTab('Project Manager');
-    await userEvent.click(screen.getByRole('button', { name: /Pay/ }));
+    // The row's next step is also a "Pay" button, so the stage band's one is the toggle (aria-pressed).
+    await userEvent.click(screen.getByRole('button', { name: /Pay/, pressed: false }));
     expect(screen.getByText('supplier invoice')).toBeInTheDocument();
     expect(screen.getByText('Supplier invoice')).toBeInTheDocument();
     expect(screen.queryByText('awaiting review')).not.toBeInTheDocument();
     // #2497: pressing the chosen stage again clears it (the band is the one stage control).
-    await userEvent.click(screen.getByRole('button', { name: /Pay/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Pay/, pressed: true }));
     expect(screen.getByText('awaiting review')).toBeInTheDocument();
   });
 

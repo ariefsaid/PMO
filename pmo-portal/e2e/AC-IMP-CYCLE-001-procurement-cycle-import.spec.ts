@@ -610,7 +610,7 @@ test(
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
 
     // The PR-less case's VI + Payment references from this run must land.
-    await expect(page.getByText(currentFixture.invoiceOnlyInvoiceRef)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText(currentFixture.invoiceOnlyPaymentRef)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('dt-table-branch').getByText(currentFixture.invoiceOnlyInvoiceRef)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('dt-table-branch').getByText(currentFixture.invoiceOnlyPaymentRef)).toBeVisible({ timeout: 10_000 });
   },
 );

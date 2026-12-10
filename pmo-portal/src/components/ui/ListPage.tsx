@@ -390,7 +390,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           role="group"
           aria-label={`${viewsConfig.ariaLabel} loading`}
           aria-busy="true"
-          className="flex h-10 min-w-full items-center gap-4 overflow-hidden"
+          className="flex h-8 min-w-full items-center gap-4 overflow-hidden"
         >
           {viewsConfig.options.map((_, index) => (
             <span
@@ -525,8 +525,10 @@ export const ListPage: React.FC<ListPageProps> = ({
             {hasControlRow && (
               <Toolbar flat className="items-start">
                 {(viewsMenu || searchConfig) && (
-                  // The view menu and the search stay on one row at every text size.
-                  <div className="flex w-full min-w-0 items-center gap-2">
+                  // With the view menu: the menu and the search stay on one row at every text size.
+                  // Without it: the search shares its row with the filter button and Options (one row on a phone),
+                  // and only wraps below the floor width.
+                  <div className={cn('flex min-w-0 items-center gap-2', viewsMenu ? 'w-full' : 'min-w-[8rem] flex-1')}>
                     {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
                     {searchConfig && (
                       <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
@@ -695,7 +697,8 @@ export const ListPage: React.FC<ListPageProps> = ({
             count === undefined
               ? undefined
               : total !== undefined
-                ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
+                // The footer states "Showing x of y" itself; the title does not repeat it.
+                ? showingFooterText ? undefined : t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
                 : count
           }
         />

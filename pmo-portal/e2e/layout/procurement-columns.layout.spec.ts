@@ -39,7 +39,8 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
     for (const th of heads) widths[th.dataset.colKey ?? 'actions'] = Math.round(th.getBoundingClientRect().width);
     const owner = table.querySelector<HTMLElement>('thead th[data-col-key="owner"]')!;
     const actions = heads[heads.length - 1];
-    const rowEls = Array.from(table.querySelectorAll<HTMLElement>('tbody tr'));
+    // The list groups its rows by next step: a group heading row spans the table, so only rows with a cell per column count.
+    const rowEls = Array.from(table.querySelectorAll<HTMLElement>('tbody tr')).filter((tr) => tr.children.length === heads.length);
     const col = (key: string) => heads.findIndex((h) => h.dataset.colKey === key);
     // Every cell in these columns holds its text whole: nothing clipped sideways, no ellipsis.
     const clipped = (key: string) => rowEls.filter((tr) => {
@@ -74,29 +75,20 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
   expect(m.titleMax).toBeLessThanOrEqual(2);
 });
 
-for (const locale of ['en', 'id'] as const) test(`@layout #1791: at 390px the procurement tabs sit on one line and the selected tab is whole inside the strip (${locale})`, async ({ page }) => {
+for (const locale of ['en', 'id'] as const) test(`@layout #1791: at 390px the procurement list menu sits whole inside the screen and shows the chosen list (${locale})`, async ({ page }) => {
   await overrideProfile(page, { locale });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'admin@acme.test');
   await page.goto('/procurement?tab=all');
-  await expect(page.getByRole('tab').first()).toBeVisible({ timeout: 20_000 });
+  const menu = page.getByRole('combobox', { name: locale === 'id' ? /Daftar pengadaan/i : 'Procurement lists' });
+  await expect(menu).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
-  const edges = await page.evaluate(() => {
-    const list = document.querySelector<HTMLElement>('[role="tablist"]')!;
-    const box = list.getBoundingClientRect();
-    return Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]')).map((t) => { const r = t.getBoundingClientRect(); return { top: Math.round(r.top), selected: t.getAttribute('aria-selected') === 'true', left: r.left - box.left, right: box.right - r.right }; });
-  });
-  // Owner 2026-11-17: one line that scrolls sideways, never two wrapped lines.
-  expect(new Set(edges.map((e) => e.top)).size).toBe(1);
-  // The strip deliberately starts at its first tab. Selecting a tab must reveal it.
-  const strip = page.getByRole('tablist').first();
-  const selectedName = await strip.getByRole('tab', { selected: true }).getAttribute('id');
-  await strip.getByRole('tab').first().click();
-  await page.locator(`[id="${selectedName}"]`).click();
-  await expect.poll(async () => page.evaluate(() => {
-    const list = document.querySelector<HTMLElement>('[role="tablist"]')!;
-    const box = list.getBoundingClientRect();
-    const r = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!.getBoundingClientRect();
-    return r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
-  })).toBe(true);
+  // The views are one compact menu (not a strip of tabs): it is fully on screen and the page does not scroll sideways.
+  const box = await menu.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // The chosen list is the selected option.
+  await expect(menu).toHaveValue('all');
 });

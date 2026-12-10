@@ -28,7 +28,7 @@ test('JOB-3135 the inspector submits their Draft purchase for approval from the 
 
   await inspector.signIn(page);
   await page.goto('/procurement');
-  await page.getByRole('tab', { name: /^All/ }).click();
+  await page.getByRole('combobox', { name: 'Procurement lists' }).selectOption('all');
   const row = page.getByRole('row', { name: new RegExp(run) });
   await row.getByRole('button', { name: 'Row actions' }).click();
   await page.getByRole('menuitem', { name: 'Submit for approval' }).click();

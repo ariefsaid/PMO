@@ -246,8 +246,8 @@ export function DataTableGrid<Row>({
           headerAriaLabel: spoken || title,
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           headerClassName: cn(alignClass, 'text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
-          // One line per cell: the library truncates; the cell's full text is its title tooltip.
-          cellClassName: cn(alignClass, 'text-sm'),
+          // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
+          cellClassName: cn(alignClass, 'text-sm break-words whitespace-normal! overflow-visible! text-clip!'),
           fillWidth: colIndex === 0,
         },
         header: ({ column }) => (hint
@@ -284,7 +284,7 @@ export function DataTableGrid<Row>({
           const hit = painted.get(col.key);
           if (hit && hit.key === key) return hit.node;
           const content = col.kind === 'primary'
-            ? <PrimaryCell truncate title={col.cell(record)} titleText={col.primaryTitle?.(record)} secondary={col.secondaryCell?.(record)} />
+            ? <PrimaryCell title={col.cell(record)} titleText={col.primaryTitle?.(record)} secondary={col.secondaryCell?.(record)} />
             : withTitle(col.cell(record));
           // Only a named row gets the open control (the hand-built table's `canActivate`): an unnamed one
           // would wrap the cell's own link in a button with no name.
