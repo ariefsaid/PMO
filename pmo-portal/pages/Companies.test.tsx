@@ -272,10 +272,12 @@ describe('Companies index — server paging (#1989)', () => {
     h.directory = bigDirectory;
     h.allTotal = 60;
     renderPage();
-    // unfiltered: count === directory total → the bare count, no "Showing" split
+    // unfiltered: count === directory total → the bare count in the title, no "Showing" split
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('60');
     await userEvent.click(screen.getByRole('tab', { name: /^Supplier$/ }));
-    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('Showing 1 of 60'));
+    // Filtered: the "Showing x of y" count sits once, in the list footer, not also in the title.
+    await waitFor(() => expect(screen.getAllByText('Showing 1 of 60')).toHaveLength(1));
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
 
   it('an out-of-range page corrects down instead of showing an empty page as truth', async () => {

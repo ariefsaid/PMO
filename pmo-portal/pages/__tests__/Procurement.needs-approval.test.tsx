@@ -91,9 +91,8 @@ describe('Procurement — approver reaches requests needing approval (B-2, AC-W2
     'AC-W2-IXD-003: %s opens "Needs you" from its tab with the Requested PR awaiting their approval, and can filter Status to "Needs approval"',
     async (role) => {
       renderAs(role, '/?tab=needs-you');
-      const needsYou = screen.getByRole('tab', { name: /^Needs you/ });
-      expect(needsYou).toHaveAttribute('aria-selected', 'true');
-      expect(needsYou).toHaveTextContent('1');
+      const needsYou = screen.getByRole('option', { name: /^Needs you 1/ }) as HTMLOptionElement;
+      expect(needsYou.selected).toBe(true);
       // The queue holds the pending request only — not the Draft that needs no approval.
       expect(screen.getAllByText('Pending PR').length).toBeGreaterThan(0);
       expect(screen.queryByText('Draft PR')).not.toBeInTheDocument();
@@ -103,8 +102,8 @@ describe('Procurement — approver reaches requests needing approval (B-2, AC-W2
 
   it('AC-W2-IXD-003: an Engineer has an empty "Needs you" queue and no "Needs approval" status (cannot approve)', async () => {
     renderAs('Engineer');
-    expect(screen.getByRole('tab', { name: /^Needs you/ })).toHaveTextContent('0');
-    expect(screen.getByRole('tab', { name: /^All/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: /^Needs you 0/ })).toBeInTheDocument();
+    expect((screen.getByRole('option', { name: /^All/ }) as HTMLOptionElement).selected).toBe(true);
     expect(await statusOptionNames()).not.toContain('Needs approval');
     // Engineer only sees their own request, never the approval-pending one raised by someone else.
     expect(screen.queryByText('Pending PR')).not.toBeInTheDocument();

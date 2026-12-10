@@ -350,7 +350,7 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
   });
 
   it.each([
-    [90, 'bg-primary'],
+    [90, 'bg-primary-text'],
     [91, 'bg-warning'],
     [100, 'bg-warning'],
     [101, 'bg-destructive'],
