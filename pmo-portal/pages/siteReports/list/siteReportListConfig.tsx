@@ -2,9 +2,10 @@ import { orgDayNow } from '@/src/hooks/useOrgToday';
 import type { TFunction } from 'i18next';
 import type { Column } from '@/src/components/ui';
 import { StatusPill } from '@/src/components/ui';
+import { Badge } from '@/src/components/shadcn/badge';
 import { formatDay } from '@/src/lib/format';
 import type { ListFilterDef } from '../../lists/ListFilterChips';
-import type { DsrReportListRow, DsrStatus } from '@/src/lib/db/dailySiteReports';
+import type { DsrQueueRow, DsrReportListRow, DsrStatus } from '@/src/lib/db/dailySiteReports';
 
 /**
  * `/site-reports`' half of the list block (#3277 rule 2, #3284 phase B). The block (`ListPage`) owns the
@@ -25,7 +26,7 @@ const day = (value: string) => formatDay(value);
 export function siteReportColumns(
   t: TFunction,
   stockFlags: Set<string> | undefined,
-  opts: { groupedByWorkOrder?: boolean; today?: string } = {},
+  opts: { groupedByWorkOrder?: boolean; today?: string; queue?: Map<string, Pick<DsrQueueRow, 'unrated_lines' | 'waiting_for_validator'>> } = {},
 ): Column<DsrReportListRow>[] {
   const workOrder: Column<DsrReportListRow> = {
       key: 'workOrder',
@@ -92,10 +93,15 @@ export function siteReportColumns(
       cell: (r) => {
         const n = daysWaiting(r, opts.today);
         if (n === null) return '—';
+        const q = opts.queue?.get(r.id);
         return (
-          <span className={`tabular-nums${n > LATE_AFTER_DAYS ? ' text-destructive-text' : ''}`} data-testid="dsr-waiting">
-            {t('list.waitingDays', { defaultValue: '{{count}} days', count: n })}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`tabular-nums${n > LATE_AFTER_DAYS ? ' text-destructive-text' : ''}`} data-testid="dsr-waiting">
+              {t('list.waitingDays', { defaultValue: '{{count}} days', count: n })}
+            </span>
+            {q && q.unrated_lines > 0 && <Badge variant="destructive" data-testid="dsr-unrated">{t('queue.unrated', { defaultValue: '{{count}} without rate', count: q.unrated_lines })}</Badge>}
+            {q?.waiting_for_validator && <Badge variant="outline" data-testid="dsr-no-validator">{t('queue.noValidator', 'Waiting for a validator')}</Badge>}
+          </div>
         );
       },
       exportValue: (r) => daysWaiting(r, opts.today) ?? '',

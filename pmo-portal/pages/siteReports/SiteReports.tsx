@@ -10,7 +10,7 @@ import { ListFilterChips } from '../lists/ListFilterChips';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
-import { useDailySiteReports, useDailySiteReportStatusCounts } from '@/src/hooks/useDailySiteReports';
+import { useDailySiteReports, useDailySiteReportStatusCounts, useDsrValidationQueue } from '@/src/hooks/useDailySiteReports';
 import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
 import { useCrews } from '@/src/hooks/useCrews';
 import { NewSiteReportDialog } from './NewSiteReportDialog';
@@ -48,7 +48,10 @@ const SiteReports: React.FC = () => {
   const asOwnPm = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { project_manager_id: userId } };
   const mayEnter = can('create', 'dailySiteReport', asOwnPm);
   const filter = useMemo<DsrListFilter>(() => ({ ...(status ? { status } : {}), ...(crewId ? { crewId } : {}) }), [status, crewId]);
+  const mayValidate = can('approve', 'dailySiteReport', { ...asOwnPm, record: { ...asOwnPm.record, author_id: null } });
   const list = useDailySiteReports(filter, page);
+  const queueData = useDsrValidationQueue(mayValidate).data;
+  const queue = useMemo(() => new Map((queueData ?? []).map((q) => [q.report_id, q])), [queueData]);
   const counts = useDailySiteReportStatusCounts(crewId).data;
   const stockOn = useDsrStockSettings().data?.enabled === true;
   const stockFlags = useDsrStockFlags((list.data?.rows ?? []).filter((r) => r.status === 'validated').map((r) => r.id), stockOn).data;
@@ -66,7 +69,7 @@ const SiteReports: React.FC = () => {
     () => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })),
     [crews.data],
   );
-  const columns = useMemo(() => siteReportColumns(t, stockFlags, { groupedByWorkOrder: groupMode === 'workOrder' }), [t, stockFlags, groupMode]);
+  const columns = useMemo(() => siteReportColumns(t, stockFlags, { groupedByWorkOrder: groupMode === 'workOrder', queue }), [t, stockFlags, groupMode, queue]);
   // The export always carries the work order column, grouped or not.
   const exportColumns = useMemo(() => siteReportColumns(t, stockFlags), [t, stockFlags]);
   const columnVisibility = useColumnVisibility('siteReports', columns, userId ?? undefined);
