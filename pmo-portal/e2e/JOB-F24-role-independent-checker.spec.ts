@@ -8,6 +8,7 @@
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { waitingReportLink } from './support/waitingReports';
 
 test.setTimeout(180_000);
 
@@ -72,9 +73,9 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     // 3. Goal: the independent project manager validates the report from the queue.
     await pm.signIn(page);
     await page.goto('/site-reports');
-    const queue = page.getByTestId('dsr-queue');
-    await expect(queue.getByRole('link', { name: new RegExp(`${run} trenching`) })).toBeVisible({ timeout: 15_000 });
-    await queue.getByRole('link', { name: new RegExp(`${run} trenching`) }).click();
+    const link = await waitingReportLink(page, new RegExp(`${run} trenching`));
+    await expect(link).toBeVisible({ timeout: 15_000 });
+    await link.click();
     const validateAction = page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true });
     await expect(validateAction).toBeEnabled();
     await validateAction.click();

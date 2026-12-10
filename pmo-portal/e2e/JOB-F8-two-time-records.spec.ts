@@ -12,6 +12,7 @@ import { orgDay } from './support/orgDay';
 import { signIn, visibleToast } from './helpers';
 import { formatDay } from '../src/lib/format';
 import { markEveryonePresent } from './support/crewJourney';
+import { openAddSecondRecord, peopleHoursRow, showPeopleHours, standingHours } from './support/peopleHoursRow';
 
 test.setTimeout(180_000);
 
@@ -49,9 +50,10 @@ test('JOB-F8 the Construction Manager sees both time records on the daily report
     }).select('id').single()).id;
     await signIn(page, 'pm@acme.test');
     await page.goto(`/site-reports/${reportId}`);
-    const pmRow = page.getByTestId(`dsr-people-row-${workerId}`);
-    await expect(pmRow).toContainText('Stands: 8 h', { timeout: 20_000 });
-    await pmRow.getByRole('button', { name: 'Add second record' }).click();
+    await showPeopleHours(page);
+    const pmRow = peopleHoursRow(page, workerId);
+    await expect(standingHours(pmRow)).toHaveText('8 h', { timeout: 20_000 });
+    await openAddSecondRecord(page, pmRow);
     await page.getByRole('dialog').getByRole('textbox').first().fill('5');
     await page.getByRole('button', { name: 'Save second record' }).click();
     await expect(visibleToast(page, 'Second record saved')).toBeVisible({ timeout: 15_000 });
@@ -62,9 +64,9 @@ test('JOB-F8 the Construction Manager sees both time records on the daily report
     await page.goto(`/site-reports/${reportId}`);
     const hours = page.getByTestId('dsr-people-hours');
     await expect(hours.getByRole('heading', { name: 'Hours by person' })).toBeVisible({ timeout: 20_000 });
-    const row = page.getByTestId(`dsr-people-row-${workerId}`);
-    await expect(row).toContainText('Stands: 8 h');             // both records show
-    await expect(row).toContainText('Second record: 5 h');
+    const row = peopleHoursRow(page, workerId);               // a day with two differing records opens the table by itself
+    await expect(standingHours(row)).toHaveText('8 h');       // both records show
+    await expect(row.getByRole('cell').nth(3)).toContainText('5 h');
     await expect(row).toContainText('The two records differ');
 
     // Decide: the second record stands, with a reason; the report records who decided and when.

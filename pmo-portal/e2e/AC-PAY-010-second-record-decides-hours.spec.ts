@@ -15,6 +15,7 @@ import { signIn, requireServiceRoleKey, visibleToast } from './helpers';
 import { inDays } from './support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { markEveryonePresent } from './support/crewJourney';
+import { openAddSecondRecord, peopleHoursRow, showPeopleHours, standingHours } from './support/peopleHoursRow';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const PM_ID = '00000000-0000-0000-0000-0000000000a2';
@@ -98,9 +99,10 @@ test('AC-PAY-010 a second record of 5 hours against the foreman\'s 8 is decided 
   // 2. A Project Manager who recorded none of the tick adds the second record on the site report.
   await signIn(page, 'pm@acme.test');
   await page.goto(`/site-reports/${reportId}`);
-  const row = page.getByTestId(`dsr-people-row-${ana.id}`);
-  await expect(row).toContainText('Stands: 8 h', { timeout: 20_000 });
-  await row.getByRole('button', { name: 'Add second record' }).click();
+  await showPeopleHours(page);
+  const row = peopleHoursRow(page, ana.id);
+  await expect(standingHours(row)).toHaveText('8 h', { timeout: 20_000 });
+  await openAddSecondRecord(page, row);
   await page.getByRole('dialog').getByRole('textbox').first().fill('5');
   await page.getByRole('button', { name: 'Save second record' }).click();
   await expect(visibleToast(page, 'Second record saved')).toBeVisible({ timeout: 15_000 });
@@ -109,12 +111,12 @@ test('AC-PAY-010 a second record of 5 hours against the foreman\'s 8 is decided 
   // 3. An Admin, who recorded neither, decides the second record stands.
   await signIn(page, 'admin@acme.test');
   await page.goto(`/site-reports/${reportId}`);
-  await page.getByTestId(`dsr-people-row-${ana.id}`).getByRole('button', { name: 'Decide' }).click();
+  await peopleHoursRow(page, ana.id).getByRole('button', { name: 'Decide' }).click();
   await page.getByRole('combobox', { name: /Which figure stands/ }).selectOption('second');
   await page.getByRole('dialog').getByRole('textbox', { name: /Why this figure stands/ }).fill('Survey sheet is signed');
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(visibleToast(page, 'Decision saved')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId(`dsr-people-row-${ana.id}`)).toContainText('Stands: 5 h');
+  await expect(standingHours(peopleHoursRow(page, ana.id))).toHaveText('5 h');
 
   // 4. The field controller sends the week; an Executive (not the Project Manager who entered the second record, who is refused by the separation rule) approves it.
   await signIn(page, 'engineer@acme.test');

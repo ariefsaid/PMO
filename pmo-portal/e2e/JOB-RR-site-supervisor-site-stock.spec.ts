@@ -14,6 +14,7 @@ import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
 import { sqlAsOwner } from './support/jobFixtures';
 import { chooseItem } from './support/jobStock';
+import { waitingReportLink } from './support/waitingReports';
 
 test.setTimeout(240_000);
 
@@ -119,7 +120,7 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     // 4. The supervisor validates the quantity surveyor's report from the queue.
     await supervisor.signIn(page);
     await page.goto('/site-reports');
-    const link = page.getByTestId('dsr-queue').getByRole('link', { name: /Quay wall/ });
+    const link = await waitingReportLink(page, /Quay wall/);
     await expect(link).toBeVisible({ timeout: 20_000 });
     await link.click();
     await page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true }).click();
