@@ -777,7 +777,8 @@ test('#3252 pgTAP shards: one plan, extra proofs on shard 1 only, a proof per sh
   assert.ok(steps.length > 20);
   for (const st of steps) {
     if (everyShard.test(st)) continue;
-    assert.match(st, /\n {8}if: matrix\.shard == 1\n/, `${st.split('\n')[0]} must run once, on shard 1`);
+    // Steps also carry `!cancelled() && steps.reset_db.outcome == 'success'`, so a red step does not hide the next.
+    assert.match(st, /\n {8}if: (matrix\.shard == 1|\$\{\{ !cancelled\(\) && steps\.reset_db\.outcome == 'success' && \(matrix\.shard == 1\) \}\})\n/, `${st.split('\n')[0]} must run once, on shard 1`);
   }
 });
 
