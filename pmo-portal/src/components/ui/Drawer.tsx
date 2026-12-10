@@ -242,7 +242,7 @@ Drawer.displayName = 'Drawer';
 /** A titled group in a drawer body. Groups are divided by a line; the first has none above it. */
 export const DrawerSection: React.FC<{ title?: React.ReactNode; children: React.ReactNode; className?: string }> = ({ title, children, className }) => (
   <section className={cn('border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0', className)}>
-    {title && <h2 className="mb-3 text-control font-semibold text-foreground">{title}</h2>}
+    {title && <h3 className="mb-3 text-control font-semibold text-foreground">{title}</h3>}
     {children}
   </section>
 );

@@ -88,6 +88,17 @@ describe('ListPage template', () => {
     expect(screen.queryByRole('combobox', { name: 'Group by' })).not.toBeInTheDocument();
   });
 
+  it('shows the saved-views slot beside the view menu', () => {
+    renderPage({
+      viewsConfig: {
+        semantics: 'menu', ariaLabel: 'Order lists', value: 'all', onChange: () => {}, options: [{ value: 'all', label: 'All', count: 24 }],
+        savedViewsSlot: <button type="button">Saved views</button>,
+      },
+    });
+    expect(screen.getByRole('combobox', { name: 'Order lists' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saved views' })).toBeInTheDocument();
+  });
+
   it('says how many rows are shown', () => {
     renderPage({ showing: { shown: 3, total: 24 } });
     expect(screen.getByText(/3 of 24/)).toBeInTheDocument();

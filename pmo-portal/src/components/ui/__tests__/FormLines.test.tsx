@@ -29,7 +29,7 @@ describe('DrawerSection and DrawerTotals', () => {
         <DrawerTotals rows={[{ label: 'Subtotal', value: '85,000' }, { label: 'Total', value: '94,350', strong: true }]} />
       </DrawerSection>,
     );
-    expect(screen.getByRole('heading', { name: 'Amounts' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Amounts' })).toBeInTheDocument();
     const total = screen.getByText('Total').closest('div') as HTMLElement;
     expect(within(total).getByText('94,350')).toHaveClass('tabular-nums');
     expect(total).toHaveClass('font-semibold');
