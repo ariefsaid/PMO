@@ -64,6 +64,13 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
    * and under the body when it is narrow. Use an `ActivityPanel` block.
    */
   sidePanel?: React.ReactNode;
+  /**
+   * The evidence for the decision on this record (a budget impact). It sits at the top of the side column when the
+   * page is wide. On a narrow page it comes before the tabs and the body, so the evidence is read before the decision.
+   */
+  sideTop?: React.ReactNode;
+  /** A full-width row under the header and above the evidence and the tabs (a stage track). */
+  afterHeader?: React.ReactNode;
   /** Content that belongs to the record header band and must precede the section navigation. */
   beforeTabs?: React.ReactNode;
   onTabIntent?: (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => void;
@@ -188,6 +195,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {props.children}
     </>
   );
+  const sideColumn = Boolean(props.sidePanel || props.sideTop);
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
@@ -199,13 +207,16 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
         </div>
       )}
       {renderHeader(props.header, 'page')}
-      {props.beforeTabs}
-      {props.sidePanel ? (
-        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:items-start">
-          <div className="min-w-0">{main}</div>
-          <aside data-testid="record-shell-side" className="min-w-0">{props.sidePanel}</aside>
+      {props.afterHeader}
+      {sideColumn ? (
+        // Narrow: evidence, then the notes, tabs and body, then the side panel. Wide: the body on the left, the evidence
+        // and the side panel stacked in the right column.
+        <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:grid-rows-[auto_1fr] @3xl:items-start">
+          {props.sideTop && <aside data-testid="record-shell-evidence" className="min-w-0 @3xl:col-start-2 @3xl:row-start-1">{props.sideTop}</aside>}
+          <div className="min-w-0 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1">{props.beforeTabs}{main}</div>
+          {props.sidePanel && <aside data-testid="record-shell-side" className={cn('min-w-0 @3xl:col-start-2', props.sideTop ? '@3xl:row-start-2' : '@3xl:row-start-1')}>{props.sidePanel}</aside>}
         </div>
-      ) : main}
+      ) : <>{props.beforeTabs}{main}</>}
     </div>
   );
 }

@@ -902,6 +902,7 @@ const ProcurementDetails: React.FC = () => {
 
   // The header is compact, as its models are: name, status, one meta line and the actions. Everything else that used to
   // sit inside it now sits under it (the stage row, the notes that gate its actions, the decision) or in the side column.
+  const followUp = <FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} />;
   const procurementHeader = (
     <RecordHeader
       panelInset
@@ -916,7 +917,10 @@ const ProcurementDetails: React.FC = () => {
       // Each later item carries its dot before it in a fixed 16px slot; the row is shifted left by one slot inside a
       // clipping wrapper, so the dot that starts a wrapped line falls outside it and no line begins with "·".
       meta={meta.length ? <span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">{meta.map((part, i) => <span key={part.key} className={i === 0 ? 'sm:whitespace-nowrap sm:pl-4' : 'sm:whitespace-nowrap'}>{i > 0 && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}</span></span> : undefined}
-      actions={!isNarrow ? <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} /> : undefined}
+      actions={<>
+        {!isNarrow && followUp}
+        {!isNarrow ? <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} /> : null}
+      </>}
       // B4: below 640px the phone action bar owns the one filled main action and the menu.
       // When deciding an approval, Approve + Return sit directly under the approval note in the tinted decision band.
       primaryAction={mainAction && !isNarrow && !decidesHere ? (
@@ -924,27 +928,29 @@ const ProcurementDetails: React.FC = () => {
       ) : undefined}
       menuItems={mainAction && isNarrow ? undefined : moreMenuItems}
       menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
-    />
+    >
+      {/* A phone has no room beside the name: the follow-up action sits under the meta line, inside the header. */}
+      {isNarrow ? <div>{followUp}</div> : null}
+    </RecordHeader>
   );
 
   // Under the header: the stage row, then the decision waiting on this viewer, the notes that speak about the header's
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
+  const stageRow = <Card className="mb-4 py-3"><CardContent><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></CardContent></Card>;
   const procurementBand = (
-    <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4">
-      <Card className="py-3"><CardContent><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></CardContent></Card>
+    <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (
         <div data-testid="procurement-decision" className="rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4">
           {decisionAside}
         </div>
       )}
       {(headerNotes.length > 0 || p.vendor_id) && (
-        <div data-testid="record-header-notes" className="flex flex-col gap-1 text-xs text-muted-foreground empty:hidden">
+        <div data-testid="procurement-notes" className="flex flex-col gap-1 text-xs text-muted-foreground empty:hidden">
           {headerNotes}
           {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
         </div>
       )}
       <OdooCaseStatus procurementId={p.id} />
-      <div><FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} /></div>
     </div>
   );
 
@@ -955,13 +961,13 @@ const ProcurementDetails: React.FC = () => {
     status={p.status}
     currency={p.currency}
   />} />;
-  const sideColumn = (
+  const evidenceColumn = budgetImpact || moneySummary ? (
     <div className="flex flex-col gap-4">
       {budgetImpact && <PanelCard data-testid="procurement-budget-impact">{budgetImpact}</PanelCard>}
       <PanelCard data-testid="procurement-money-card">{moneySummary}</PanelCard>
-      <TimelineWithOrders variant="panel" focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => { if (tab === 'overview') setHistoryOpen((open) => !open); else { setHistoryOpen(true); setTab('overview'); } }} />
     </div>
-  );
+  ) : null;
+  const timelineColumn = <TimelineWithOrders variant="panel" focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => { if (tab === 'overview') setHistoryOpen((open) => !open); else { setHistoryOpen(true); setTab('overview'); } }} />;
 
   return (
     <FigureScope>
@@ -976,7 +982,9 @@ const ProcurementDetails: React.FC = () => {
       onChange={setTab}
       ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
       idBase="procurement-detail"
-      sidePanel={sideColumn}
+      afterHeader={stageRow}
+      sideTop={evidenceColumn}
+      sidePanel={timelineColumn}
       beforeTabs={(
         <>
           {procurementBand}

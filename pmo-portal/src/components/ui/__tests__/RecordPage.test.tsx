@@ -20,7 +20,7 @@ const tabs = [
   { value: 'lines', label: 'Line items', count: 4 },
 ];
 
-function Page({ withPanel = true }: { withPanel?: boolean }) {
+function Page({ withPanel = true, withEvidence = false }: { withPanel?: boolean; withEvidence?: boolean }) {
   return (
     <MemoryRouter>
       <RecordShell
@@ -39,6 +39,8 @@ function Page({ withPanel = true }: { withPanel?: boolean }) {
         onChange={() => {}}
         ariaLabel="Order sections"
         idBase="po"
+        sideTop={withEvidence ? <p>Budget evidence</p> : undefined}
+        afterHeader={<p>Stage row</p>}
         sidePanel={withPanel ? <ActivityPanel title="Activity" countLabel="3 events" description="Receiving notes"><p>Order submitted</p></ActivityPanel> : undefined}
       >
         <div role="tabpanel" id={tabPanelId('po', 'overview')} aria-labelledby={tabId('po', 'overview')}><p>Overview body</p></div>
@@ -61,6 +63,15 @@ describe('record page template', () => {
     // The tabs and body sit in the main column, the panel in its own complementary column.
     expect(screen.getByTestId('record-shell-side')).toContainElement(panel);
     expect(screen.getByTestId('record-shell-side')).not.toContainElement(screen.getByText('Overview body'));
+  });
+
+  it('reads in this order: header, stage row, evidence, body, then the side panel', () => {
+    render(<Page withEvidence />);
+    const order = ['PO-2041', 'Stage row', 'Budget evidence', 'Overview body', 'Order submitted'].map((text) => screen.getAllByText(text)[0]);
+    for (let i = 1; i < order.length; i += 1) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(screen.getByTestId('record-shell-evidence')).toContainElement(screen.getByText('Budget evidence'));
   });
 
   it('draws no side column without a side panel', () => {

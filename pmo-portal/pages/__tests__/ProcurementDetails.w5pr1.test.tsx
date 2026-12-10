@@ -302,9 +302,7 @@ describe('AC-IXD-PROC-W5-1 (a): policy context follows the request evidence', ()
     renderPage();
     const evidence = screen.getByRole('heading', { name: /budget impact/i });
     const policy = screen.getByTestId('sod-ready-hint');
-    // The approval note sits in the decision band under the header; the evidence sits in the side column beside the body.
-    expect(evidence).toBeInTheDocument();
-    expect(policy).toBeInTheDocument();
+    expect(appearsBeforeInDOM(evidence, policy)).toBe(true);
   });
 
   it('AC-IXD-PROC-W5-1a: the lifecycle tracker and the line-items evidence are on the page for the approver', () => {

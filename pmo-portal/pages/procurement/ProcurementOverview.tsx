@@ -40,11 +40,12 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
       <Card data-testid="procurement-overview-details" role="region" aria-labelledby="po-overview-details">
         <CardHeader><CardTitle id="po-overview-details" className="text-group font-semibold">{t('overview.details', 'Order details')}</CardTitle></CardHeader>
         <CardContent>
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 sm:gap-y-3">
           {rows.map((row) => (
-            <div key={row.label} className="min-w-0">
-              <dt className="text-support font-medium text-muted-foreground">{row.label}</dt>
-              <dd className="mt-0.5 min-w-0 break-words text-sm">{row.value}</dd>
+            // Phone: label on the left, value on the right, one line per fact. From sm up: the label over its value.
+            <div key={row.label} className="flex min-w-0 items-baseline justify-between gap-4 border-b border-border py-2 last:border-b-0 sm:block sm:border-b-0 sm:py-0">
+              <dt className="shrink-0 text-support font-medium text-muted-foreground">{row.label}</dt>
+              <dd className="min-w-0 break-words text-right text-sm sm:mt-0.5 sm:text-left">{row.value}</dd>
             </div>
           ))}
         </dl>

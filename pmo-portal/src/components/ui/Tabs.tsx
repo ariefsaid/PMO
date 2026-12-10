@@ -162,7 +162,7 @@ export function Tabs<V extends string = string>({
   return (
     <LibraryTabs value={value} onValueChange={(next) => onChange(next as V)} className="contents">
     <div className="relative flex min-w-0 items-center gap-1">
-    {(overflow.left || overflow.right) && (
+    {!pill && (overflow.left || overflow.right) && (
       <button
         type="button"
         aria-label={t('ui:tabs.scrollLeft', 'Scroll tabs left')}
@@ -231,7 +231,7 @@ export function Tabs<V extends string = string>({
         );
       })}
     </TabsList>
-    {(overflow.left || overflow.right) && (
+    {!pill && (overflow.left || overflow.right) && (
       <button
         type="button"
         aria-label={t('ui:tabs.scrollRight', 'Scroll tabs right')}
