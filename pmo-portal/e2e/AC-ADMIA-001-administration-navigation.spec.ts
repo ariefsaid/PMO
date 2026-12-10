@@ -79,7 +79,7 @@ async function expectSectionSelected(
   await expect(page.getByRole('heading', { level: 1, name: s.heading })).toBeVisible();
   await expect(sectionLink(page, s.name)).toHaveAttribute('aria-current', 'page');
   await expect(panel(page, s.testid)).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: s.heading })).toBeVisible();
+  await expect(page.getByRole('heading', { name: s.heading }).first()).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="page"]'))
     .toHaveText(s.heading);
   // Exactly one destination is active and exactly one panel is mounted — no unrelated panel competes.

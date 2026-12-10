@@ -38,6 +38,21 @@ describe('BudgetBoard', () => {
     expect(within(figures).getByText('$4,500,000')).toHaveClass('sr-only');
   });
 
+  it('on a phone the figures close the board, after the work (UIP-005 above the fold)', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<Harness />);
+      const figures = screen.getByRole('region', { name: 'Budget figures' });
+      const list = screen.getByRole('list', { name: 'Budget vs actual by category' });
+      expect(list.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('selects a category from its checkbox and shows the selection toolbar', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Labor' }));
