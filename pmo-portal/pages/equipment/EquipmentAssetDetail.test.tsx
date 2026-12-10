@@ -80,6 +80,13 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     expect(screen.getByRole('heading', { name: 'Rental terms' })).toBeInTheDocument();
   });
 
+  it('AC-WOEQ-007 the machine says the client reference and the pass state it was given', () => {
+    h.assets = assetPages([{ id: 'a1', code: 'EQU-1', name: 'Loader 1', default_unit: 'hours', external_ref: null, external_tier: null, archived_at: null, client_ref: 'CL-77', client_pass_status: 'approved' }]);
+    renderPage();
+    expect(screen.getByText('Client reference CL-77')).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
+  });
+
   it('#2088: the usage window and Stop costing use the organization day, not the UTC day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

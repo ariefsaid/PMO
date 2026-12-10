@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-W3-B2 — Document: Rejected → Draft / Rejected → Closed not offered (lifecycle dead-end fix).
  *
@@ -51,6 +53,7 @@ const { listState, mutations, fileUploadState, revisionState } = vi.hoisted(() =
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
   useDocuments: () => listState,
   useDocumentMutations: () => mutations,
   useChildDocument: () => ({ data: null, isPending: false }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { receiverCandidates } from './stockReceivers';
+import { defaultReceiver, receiverCandidates } from './stockReceivers';
 
 const profiles = [
   { id: 'sender', is_active: true, built_in_role: 'engineer' },
@@ -18,5 +18,23 @@ describe('receiverCandidates (#1122 item 1)', () => {
   });
   it('offers only field accounts until a destination is chosen', () => {
     expect(receiverCandidates(profiles, keepers, '', 'sender').map((p) => p.id)).toEqual(['foreman']);
+  });
+});
+
+describe('site supervisor as the default receiver (#3103)', () => {
+  const withSupervisor = [...profiles, { id: 'sup', is_active: true, built_in_role: 'site_supervisor' }, { id: 'plainSup', is_active: true, built_in_role: 'engineer' }];
+  it('offers the destination supervisor only when they hold the site supervisor key', () => {
+    expect(receiverCandidates(withSupervisor, keepers, 'dest', 'sender', 'sup').map((p) => p.id)).toEqual(['keeper', 'foreman', 'sup']);
+    expect(receiverCandidates(withSupervisor, keepers, 'dest', 'sender', 'plainSup').map((p) => p.id)).toEqual(['keeper', 'foreman']);
+    expect(receiverCandidates(withSupervisor, keepers, 'dest', 'sender').map((p) => p.id)).toEqual(['keeper', 'foreman']);
+  });
+  it('never offers the sender, even as the supervisor', () => {
+    expect(receiverCandidates(withSupervisor, keepers, 'dest', 'sup', 'sup').map((p) => p.id)).not.toContain('sup');
+  });
+  it('defaults to the supervisor only when they are a candidate', () => {
+    const c = receiverCandidates(withSupervisor, keepers, 'dest', 'sender', 'sup');
+    expect(defaultReceiver(c, 'sup')).toBe('sup');
+    expect(defaultReceiver(c, 'stranger')).toBe('');
+    expect(defaultReceiver(c, null)).toBe('');
   });
 });

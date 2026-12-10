@@ -13,10 +13,12 @@ interface Props {
   proofs?: HandoverProofType[];
   signerName: string;          // the logged-in person's name, shown as who signs
   disabled?: boolean;
+  /** False where the organisation waived the receipt photos (#3103): the two photo fields say they are optional. */
+  photosRequired?: boolean;
 }
 
 /** Phone-first handover capture: take the photos with the camera, name the signer (a guest types a name). Used at send, receive and later proof. */
-export const HandoverCapture: React.FC<Props> = ({ idPrefix, value, onChange, proofs = ['in_app', 'paper'], signerName, disabled }) => {
+export const HandoverCapture: React.FC<Props> = ({ idPrefix, value, onChange, proofs = ['in_app', 'paper'], signerName, disabled, photosRequired = true }) => {
   const { t } = useTranslation('stock');
   const set = (patch: Partial<HandoverValue>) => onChange({ ...value, ...patch });
   const pick = (key: 'goods' | 'person' | 'paper') => (e: React.ChangeEvent<HTMLInputElement>) => set({ [key]: e.currentTarget.files?.[0] ?? null } as Partial<HandoverValue>);
@@ -41,11 +43,11 @@ export const HandoverCapture: React.FC<Props> = ({ idPrefix, value, onChange, pr
       {value.proofType === 'in_app' ? (
         <>
           <div className="space-y-1">
-            <label htmlFor={`${idPrefix}-goods`} className="block text-sm font-medium">{t('handover.goodsPhoto')}</label>
+            <label htmlFor={`${idPrefix}-goods`} className="block text-sm font-medium">{t('handover.goodsPhoto')}{photosRequired ? '' : ` ${t('handover.optional')}`}</label>
             <FileInput id={`${idPrefix}-goods`} accept="image/*" capture="environment" onChange={pick('goods')} className="block w-full text-sm" />
           </div>
           <div className="space-y-1">
-            <label htmlFor={`${idPrefix}-person`} className="block text-sm font-medium">{t('handover.personPhoto')}</label>
+            <label htmlFor={`${idPrefix}-person`} className="block text-sm font-medium">{t('handover.personPhoto')}{photosRequired ? '' : ` ${t('handover.optional')}`}</label>
             <FileInput id={`${idPrefix}-person`} accept="image/*" capture="user" onChange={pick('person')} className="block w-full text-sm" />
           </div>
         </>

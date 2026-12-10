@@ -17,7 +17,7 @@ delete it.
 
 | Rule | What refuses the action |
 |---|---|
-| Prove a change before CI sees it | `scripts/prove.sh` stamps a commit only when every step passes. `.githooks/pre-push` refuses an unstamped commit. `.claude/hooks/pr-proof-gate.sh` refuses a pull request without the `full` stamp. |
+| Fast checks before CI sees a change | `scripts/prove.sh` stamps a commit only when every fast check passes. `.githooks/pre-push` refuses an unstamped commit. `.claude/hooks/pr-proof-gate.sh` refuses a pull request without the stamp. |
 | A fourth CI round needs the owner's words | `scripts/ci-round.sh check`, called by the pre-push hook |
 | One branch open to `dev` at a time | `scripts/ci-round.sh check` |
 | A push to `main` or `production` needs the owner's words | `.githooks/pre-push` asks for `OWNER_OK` |

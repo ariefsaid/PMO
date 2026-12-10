@@ -38,8 +38,8 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 |---|---|---|---|---|
 | `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
-| `EntityFormModal` | Page template | The form dialog: title, fields, error summary, save and cancel in a fixed place | A user creates or edits one record | `pages/AdministrationDocumentCategories.tsx` |
-| `Drawer` | Page template | A side panel that opens over a list and closes back to the same place | A user reads or edits a record without leaving the list | `pages/TimesheetReview.tsx` |
+| `EntityFormModal` | Page template | The form dialog: a side sheet on desktop and full screen on a phone, a large title, fields in a two-column grid, the footer fixed at the bottom, the error summary and the discard check | A user creates or edits one record | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
+| `Drawer` | Page template | A side panel that opens over a list and closes back to the same place: a header with the name, status chip and actions, a scrolling body, a footer band | A user reads or edits a record without leaving the list | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
 | `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows in one frame card, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
 
 ### Blocks
@@ -47,14 +47,19 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | Name | Tier | What it does | Use when | Example screen |
 |---|---|---|---|---|
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
+| `ActivityPanel` | Block | The side panel of a record page: a titled card with a count, one muted line, a scrolling list of events and an optional footer | A record page shows its activity or notes beside the tabs, in the `sidePanel` slot of `RecordShell` | `pages/ProcurementDetails.tsx` |
+| `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline` and `ActivityTimelineItem`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |
+| `PanelCard` | Block | A plain padded card for the side panel of a record page, hidden when its content is empty | A record page shows a summary such as budget impact or money beside the tabs | `pages/ProcurementDetails.tsx` |
 | `KPITile` | Block | One figure with a label, a delta and an optional colour highlight | A dashboard or summary shows one number | `pages/ManagementPack.tsx` |
 | `StatTiles` | Block | A row of figure tiles with equal widths. A tile that sets `highlight` is drawn tinted from the figure roles, with an optional icon and bar | A page shows three to five figures together | `pages/procurement/ProcurementOverviewTab.tsx` |
 | `StatusBadge` | Block | A status as one coloured chip, with an optional icon, from the badge highlight roles | A row or a record shows a status | `pages/Procurement.tsx` |
 | `FigureCard` | Block | One figure with a coloured dot, a count chip and a caption. It is a button when it filters the list | A list page shows what needs you, what waits and what is next | `pages/Procurement.tsx` |
 | `GroupHeader` | Block | The line that opens a group of rows: a coloured dot, the name, a hint and the row count | A list groups its rows (for example by next step) | `pages/Procurement.tsx` |
 | `TwoLineCell` | Block | The first cell of a row: a name over one grey line, each line cut to one row | A table cell holds a name and a small fact | `pages/Procurement.tsx` |
-| `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line | A table cell shows who owns a row | `pages/Procurement.tsx` |
+| `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line. `size="md"` gives the people-list size (larger avatar, medium-weight name) | A table cell shows who owns a row | `pages/Procurement.tsx` |
 | `VarianceCell` | Block | An amount that is a difference, in equal-width digits. Below zero it takes the warning variance role | A table cell shows what is left, over or under | `pages/project-budget/BudgetBoard.tsx` |
 | `ProgressCell` | Block | A small bar with its number, filled from the bar highlight roles | A table cell shows how much of a limit is used | `pages/project-budget/BudgetBoard.tsx` |
 | `SettingsSection` | Block | One group of settings: a title and description on the frame, a notice line, and rows divided by a line in a white card | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
 | `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |
+| `FormLines` | Block | The priced lines of a form dialog: one grid row per line under column headings from tablet width, a stack on a phone (with `FormLine` and `FormLineFigure`) | A form holds lines with a quantity, a price and an amount | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
+| `DrawerSection` | Block | A titled group in a drawer body, divided from the next group by a line (with `DrawerTotals`, a right-aligned totals block) | The body of a `Drawer` holds more than one group, or money figures | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |

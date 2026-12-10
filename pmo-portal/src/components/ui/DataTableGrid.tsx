@@ -211,6 +211,21 @@ export function DataTableGrid<Row>({
     [columns, t, Boolean(onActivate)],
   );
 
+  // flexRender draws a function cell or header as a component, so a new function on each rebuild is a new
+  // component type: React would remount every cell (a checkbox loses its focus and its node) whenever the
+  // screen passes new columns. Each column keeps one function that calls the newest renderer instead.
+  const renderers = useRef(new Map<string, { latest: (ctx: never) => React.ReactNode; stable: (ctx: never) => React.ReactNode }>());
+  const stableRenderer = <F,>(slot: string, render: F): F => {
+    let entry = renderers.current.get(slot);
+    if (!entry) {
+      const created = { latest: render as unknown as (ctx: never) => React.ReactNode, stable: (ctx: never) => created.latest(ctx) };
+      entry = created;
+      renderers.current.set(slot, entry);
+    }
+    entry.latest = render as unknown as (ctx: never) => React.ReactNode;
+    return entry.stable as unknown as F;
+  };
+
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
@@ -307,6 +322,10 @@ export function DataTableGrid<Row>({
             : null;
         },
       });
+    }
+    for (const def of defs) {
+      if (typeof def.header === 'function') def.header = stableRenderer(`${def.id}:header`, def.header);
+      if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
   }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);

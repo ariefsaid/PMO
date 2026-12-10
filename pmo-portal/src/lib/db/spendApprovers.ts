@@ -35,7 +35,7 @@ export async function listSpendApprovers(): Promise<SpendApproverRow[]> {
     let q = supabase.from('spend_approvers').select(SELECT).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     const res = await q.limit(limit);
-    return { data: res.data as unknown as RawRow[] | null, error: res.error };
+    return { data: res.data as RawRow[] | null, error: res.error };
   });
   return data
     .map((r) => ({

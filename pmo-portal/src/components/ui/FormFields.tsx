@@ -256,6 +256,11 @@ export interface TextFieldProps
   hideLabel?: boolean;
   /** A code or reference: browser text help off (no spellcheck, autocorrect or autocapitalise). Sets no font. */
   code?: boolean;
+  /**
+   * The record's name in a form dialog: a large borderless field at the top, like a title (the reference's
+   * "Create Project" sheet). The label stays as the accessible name and the placeholder is the visible prompt.
+   */
+  titleField?: boolean;
 }
 
 export const TextField: React.FC<TextFieldProps> = ({
@@ -268,6 +273,7 @@ export const TextField: React.FC<TextFieldProps> = ({
   fullWidth,
   hideLabel,
   code,
+  titleField,
   wrapperClassName,
   className,
   type = 'text',
@@ -291,7 +297,7 @@ export const TextField: React.FC<TextFieldProps> = ({
       helper={helper}
       error={error}
       fullWidth={fullWidth}
-      hideLabel={hideLabel}
+      hideLabel={hideLabel || titleField}
       className={wrapperClassName}
     >
       {(ctl) => (
@@ -313,6 +319,7 @@ export const TextField: React.FC<TextFieldProps> = ({
               formControlShell,
               error && formControlInvalid,
               isSecret && 'pr-8',
+              titleField && 'h-auto border-transparent bg-transparent px-0 py-1 text-page font-semibold hover:enabled:border-transparent',
               monthDisplay && 'peer text-transparent [&::-webkit-datetime-edit]:text-transparent focus:text-foreground focus:[&::-webkit-datetime-edit]:text-foreground',
               className,
             )}

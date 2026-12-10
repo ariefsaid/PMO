@@ -152,11 +152,11 @@ export interface ProcurementPageProps {
 type ProcurementGroupBy = 'next' | 'status' | 'category' | 'owner';
 
 // The next-step groups, in the order a reader works them: what waits on a decision first, what is done last.
-const NEXT_GROUPS: ReadonlyArray<{ key: ReturnType<typeof groupKeyForStatus>; label: string; hint: string; tone: Tone; fallback: string; hintFallback: string }> = [
-  { key: 'needs-approval', label: 'group.needsApproval', hint: 'group.needsApprovalHint', tone: 'warning', fallback: 'Needs approval', hintFallback: 'Approve or return each request' },
-  { key: 'in-progress', label: 'group.inProgress', hint: 'group.inProgressHint', tone: 'info', fallback: 'In progress', hintFallback: 'Quotes, orders and deliveries under way' },
-  { key: 'invoiced', label: 'group.invoiced', hint: 'group.invoicedHint', tone: 'warning', fallback: 'Invoiced, not paid', hintFallback: 'Supplier invoice received, payment due' },
-  { key: 'done', label: 'group.done', hint: 'group.doneHint', tone: 'positive', fallback: 'Done', hintFallback: 'Paid, returned or cancelled' },
+const NEXT_GROUPS: ReadonlyArray<{ key: ReturnType<typeof groupKeyForStatus>; labelKey: string; hintKey: string; tone: Tone; fallback: string; hintFallback: string }> = [
+  { key: 'needs-approval', labelKey: 'group.needsApproval', hintKey: 'group.needsApprovalHint', tone: 'warning', fallback: 'Needs approval', hintFallback: 'Approve or return each request' },
+  { key: 'in-progress', labelKey: 'group.inProgress', hintKey: 'group.inProgressHint', tone: 'info', fallback: 'In progress', hintFallback: 'Quotes, orders and deliveries under way' },
+  { key: 'invoiced', labelKey: 'group.invoiced', hintKey: 'group.invoicedHint', tone: 'warning', fallback: 'Invoiced, not paid', hintFallback: 'Supplier invoice received, payment due' },
+  { key: 'done', labelKey: 'group.done', hintKey: 'group.doneHint', tone: 'positive', fallback: 'Done', hintFallback: 'Paid, returned or cancelled' },
 ];
 
 export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fixedProjectId, projectName, embedded = false, figureCards: showFigureCards = false, onCountChange }) => {
@@ -361,7 +361,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     : rawGroupBy === 'none' ? 'none' : (['status', 'category', 'owner', 'next'].includes(rawGroupBy) ? rawGroupBy as ProcurementGroupBy : defaultGroup);
   const nextGroupLabel = useCallback((key: ReturnType<typeof groupKeyForStatus>) => {
     const group = NEXT_GROUPS.find((item) => item.key === key) ?? NEXT_GROUPS[1];
-    return t(group.label, group.fallback);
+    return t(group.labelKey, group.fallback);
   }, [t]);
   const procurementGroupLabel = useCallback((row: ProcurementWithRefs) => {
     if (groupByValue === 'next') return nextGroupLabel(groupKeyForStatus(row.status));
@@ -384,15 +384,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     return counts;
   }, [filtered, groupByValue, procurementGroupLabel]);
   const procurementGroupOrder = useMemo(() => (groupByValue === 'next'
-    ? NEXT_GROUPS.map((group) => t(group.label, group.fallback)).filter((label) => procurementGroupCounts.has(label))
+    ? NEXT_GROUPS.map((group) => t(group.labelKey, group.fallback)).filter((label) => procurementGroupCounts.has(label))
     : [...procurementGroupCounts.keys()].sort((a, b) => a.localeCompare(b))), [groupByValue, procurementGroupCounts, t]);
   const groupTotal = useCallback((_label: string, rows: ProcurementWithRefs[]) => {
     const money = tabMoney(totalsByCurrency(rows, realRole as ProcurementListRole, 'most-real'), home);
     return money ? <span className="text-control font-medium tabular-nums text-foreground">{money}</span> : null;
   }, [home, realRole]);
   const groupHeading = useCallback((label: string) => {
-    const meta = groupByValue === 'next' ? NEXT_GROUPS.find((group) => t(group.label, group.fallback) === label) : undefined;
-    return <GroupHeader label={label} tone={meta?.tone} hint={meta ? t(meta.hint, meta.hintFallback) : undefined} count={procurementGroupCounts.get(label) ?? 0} />;
+    const meta = groupByValue === 'next' ? NEXT_GROUPS.find((group) => t(group.labelKey, group.fallback) === label) : undefined;
+    return <GroupHeader label={label} tone={meta?.tone} hint={meta ? t(meta.hintKey, meta.hintFallback) : undefined} count={procurementGroupCounts.get(label) ?? 0} />;
   }, [groupByValue, procurementGroupCounts, t]);
 
   const onOpen = useCallback((row: ProcurementWithRefs) => {
@@ -457,7 +457,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   }), [t]);
   const nextDef = useMemo<ListFilterDef>(() => ({
     key: 'next', label: t('view.groupNext', 'Next step'), kind: 'select',
-    options: NEXT_GROUPS.map((group) => ({ value: group.key, label: t(group.label, group.fallback) })),
+    options: NEXT_GROUPS.map((group) => ({ value: group.key, label: t(group.labelKey, group.fallback) })),
   }), [t]);
   const filterDefs = useMemo<ListFilterDef[]>(() => [...procurementFilterDefs({
     t, tProcurement, statusOptions: statusOptions.filter((option) => option.value !== 'All'),
@@ -553,7 +553,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       const rows = byKey.get(key) ?? [];
       const money = maySeePrices && linkedReady ? tabMoney(totalsByCurrency(rows, role, basis), home) : '';
       return {
-        label: t(group.label, group.fallback),
+        label: t(group.labelKey, group.fallback),
         tone: group.tone,
         count: t('count.procurements', { count: rows.length, defaultValue_one: '{{count}} procurement', defaultValue_other: '{{count}} procurements' }),
         value: money || String(rows.length),

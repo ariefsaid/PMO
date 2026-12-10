@@ -1,0 +1,12 @@
+{
+  "tables": [
+    { "table": "org_tool_kit_items", "has_org": true, "pk": "id", "columns": "id,org_id,name", "b_read": "own-org-only", "by_id": "applicable" },
+    { "table": "work_order_equipment", "has_org": true, "pk": "id", "columns": "id,org_id,work_order_id", "b_read": "own-org-only", "by_id": "applicable" }
+  ],
+  "definer_functions": [
+    "csr_schedule_pickup(uuid,date,uuid)",
+    "get_safety_targets()",
+    "mrq_set_min_lead(integer)",
+    "set_safety_targets(jsonb)"
+  ]
+}

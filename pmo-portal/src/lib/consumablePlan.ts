@@ -31,11 +31,18 @@ function scaled(value: string, dp: number): bigint {
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
+// Mirrors public.norm_unit (migration 2970): one spelling per unit, so "m" and "Meter" match.
+const UNIT_ALIASES: Record<string, string> = {
+  mtr: 'm', meter: 'm', metre: 'm', meters: 'm', metres: 'm', kgs: 'kg', kilogram: 'kg', kilograms: 'kg',
+  sqm: 'm2', 'm²': 'm2', cbm: 'm3', 'm³': 'm3', pc: 'pcs', piece: 'pcs', pieces: 'pcs',
+  ltr: 'l', liter: 'l', litre: 'l', liters: 'l', litres: 'l', lumpsum: 'ls', 'lump sum': 'ls',
+};
+export const normUnit = (u: string): string => { const k = norm(u).replace(/[.\s]+$/, ''); return UNIT_ALIASES[k] ?? k; };
 const prefixOf = (s: UsageStandard) => norm(s.boqCodePrefix ?? '');
 
-/** A standard applies when its work unit equals the line's unit (trimmed, case-blind) and the prefix, if set, starts the line code (case-blind). */
+/** A standard applies when its work unit equals the line's unit (trimmed, case-blind, alias-blind) and the prefix, if set, starts the line code (case-blind). */
 function applies(s: UsageStandard, l: PlanLineInput): boolean {
-  return norm(s.workUnit) === norm(l.unit) && norm(l.code).startsWith(prefixOf(s));
+  return normUnit(s.workUnit) === normUnit(l.unit) && norm(l.code).startsWith(prefixOf(s));
 }
 
 const RESULT_SCALE = 13;   // work qty (3) x qty per unit (6) x (100 + margin) / 100 (4)

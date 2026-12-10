@@ -117,6 +117,11 @@ export function useTaskMutations(projectId: string) {
     onSettled: invalidate,
   });
 
+  const moveBranch = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof repositories.task.moveBranch>[1] }) => repositories.task.moveBranch(id, patch),
+    onSuccess: invalidate,
+  });
+
   const update = useMutation({
     mutationFn: ({ id, patch }: UpdateTaskArgs) => repositories.task.update(id, patch, projectId),
     onMutate: ({ id }) => {
@@ -209,5 +214,5 @@ export function useTaskMutations(projectId: string) {
     [],
   );
 
-  return { create, createTree, update, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
+  return { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
 }

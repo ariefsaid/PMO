@@ -28,5 +28,7 @@ export const safetyDayRepository: SafetyDayRepository = {
   deletePhoto: dal.deletePhoto,
   photoUrl: dal.photoUrl,
   getSummary: dal.getSummary,
+  getTargets: dal.getSafetyTargets,
+  setTargets: dal.setSafetyTargets,
   getSummaryDetail: dal.getSummaryDetail,
 };

@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { nullableArg } from './nullableArg';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
@@ -347,6 +348,15 @@ export async function listWorkOrderCrews(workOrderId: string): Promise<WorkOrder
 
 export async function rosterCrew(input: RosterInput): Promise<void> {
   const { error } = await supabase.from('work_order_crews').insert(input);
+  fail(error);
+}
+
+/** Place the crew and, when `endOpen`, end its open-ended placement on another work order the day before, in one call (#3101). */
+export async function rosterCrewReplacing(input: RosterInput, endOpen: boolean): Promise<void> {
+  const { error } = await supabase.rpc('roster_crew_replacing', {
+    p_work_order: input.work_order_id, p_crew: input.crew_id, p_from: input.valid_from,
+    p_to: nullableArg(input.valid_to), p_end_open: endOpen,
+  });
   fail(error);
 }
 

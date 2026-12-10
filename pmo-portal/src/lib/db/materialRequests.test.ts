@@ -356,6 +356,14 @@ describe('material request reads and the rest of the writes', () => {
     await expect(materialRequestRepository.revokeStandIn('s1')).rejects.toMatchObject({ code: '42501' });
     await expect(materialRequestRepository.setCutoff(null)).rejects.toBeInstanceOf(AppError);
   });
+  it('AC-3103-07 the manifest number goes through its RPC, trimmed, and a refusal surfaces', async () => {
+    h.calls.rpc.length = 0;
+    h.result.value = { data: null, error: null };
+    await materialRequestRepository.setManifestNumber('mr1', '  MAN-77 ');
+    expect(h.calls.rpc).toEqual([['mrq_set_manifest_number', { p_request: 'mr1', p_manifest: 'MAN-77' }]]);
+    h.result.value = { data: null, error: { message: 'STK_NOT_KEEPER: you do not keep this warehouse', code: 'P0001' } };
+    await expect(materialRequestRepository.setManifestNumber('mr1', 'X')).rejects.toBeInstanceOf(AppError);
+  });
   it('reads that fail throw instead of returning an empty screen', async () => {
     h.result.value = { data: null, error: { message: 'down', code: '08006' } };
     await expect(materialRequestRepository.waitingForMe()).rejects.toMatchObject({ code: '08006' });

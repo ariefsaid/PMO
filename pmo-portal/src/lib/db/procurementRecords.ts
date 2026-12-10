@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ProcurementError } from './procurementLifecycle';
+import { toAppError } from '@/src/lib/appError';
 
 // ---------------------------------------------------------------------------
 // Procurement Record-type DAL (Slice 5.2, FR-PR-005/006/007/008/017).
@@ -35,7 +36,8 @@ interface RpcErrorLike {
 
 /** Throws a ProcurementError preserving both message and Postgres code. */
 function throwRpc(error: RpcErrorLike): never {
-  throw new ProcurementError(error.message, error.code);
+  const { message, code, details } = toAppError(error);
+  throw new ProcurementError(message, code, details);
 }
 
 /**

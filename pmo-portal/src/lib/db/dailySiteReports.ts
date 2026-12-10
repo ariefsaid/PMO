@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
@@ -301,7 +301,11 @@ export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file
   await uploadThenRecord({
     bucket: SITE_REPORT_PHOTOS_BUCKET, path, file, propagateCleanupError: true,
     shouldCleanup: () => recordResponded,
-    uploadError: (error) => new AppError(error.message, isPostgresAuthored42501(error.message) ? '42501' : undefined),
+    uploadError: (error) => toAppError({
+      message: error.message,
+      code: isPostgresAuthored42501(error.message) ? '42501' : undefined,
+      details: (error as { details?: unknown }).details,
+    }),
     record: async () => {
       const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
       recordResponded = true;
@@ -327,6 +331,6 @@ export async function removePaperFormPhoto(photo: Pick<DsrPhoto, 'id' | 'file_pa
 export async function photoUrl(path: string): Promise<string> {
   return signAttachmentUrl(SITE_REPORT_PHOTOS_BUCKET, path, {
     missingMessage: 'Could not open the photo',
-    storageError: (error) => new AppError(error.message),
+    storageError: (error) => toAppError(error),
   });
 }

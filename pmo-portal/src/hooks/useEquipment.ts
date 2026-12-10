@@ -12,7 +12,7 @@ import type { CostingDraft, UsageInput, UsageStatus } from '@/src/lib/db/equipme
  */
 export const EQUIPMENT_QUERY_ROOTS = ['equipment-assets', 'equipment-usage', 'equipment-usage-totals', 'equipment-costing',
   'equipment-allocations', 'equipment-register', 'equipment-maintenance', 'equipment-pickers', 'equipment-pending',
-  'equipment-asset-matches'] as const;
+  'equipment-asset-matches', 'equipment-work-order'] as const;
 const PROJECT_FINANCES_ROOT = 'project-finances';
 
 /** A totals/allocations read names an asset OR a project: the RPCs require one and refuse a bare range (22023). */
@@ -22,7 +22,7 @@ const namesOne = (q: { assetId?: string; projectId?: string }): boolean => Boole
  *  Every screen that names an asset reads through this page chain, so nothing stops silently at the first page.
  *  `withTotal`: the screens that print the count (the register and the equipment home). When the first page holds every asset
  *  the count is its row count; only a register past one page asks the server for it. */
-export function useEquipmentAssetPages({ withTotal = false }: { withTotal?: boolean } = {}) {
+export function useEquipmentAssetPages({ withTotal = false, enabled = true }: { withTotal?: boolean; enabled?: boolean } = {}) {
   const orgId = useOrgId();
   const pages = useInfiniteQuery({
     queryKey: ['equipment-assets', orgId, 'pages'],
@@ -31,7 +31,7 @@ export function useEquipmentAssetPages({ withTotal = false }: { withTotal?: bool
     getNextPageParam: (lastPage, pages) => lastPage.truncated
       ? pages.reduce((loaded, page) => loaded + page.rows.length, 0)
       : undefined,
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
   const count = useQuery({
     queryKey: ['equipment-assets', orgId, 'count'],
@@ -112,6 +112,19 @@ export const useCreateRentedAsset = () =>
 export const useUpdateAsset = () =>
   useEquipmentMutation((a: { id: string; patch: Parameters<typeof repositories.equipment.updateAsset>[1] }) => repositories.equipment.updateAsset(a.id, a.patch));
 export const useDeleteAsset = () => useEquipmentMutation((id: string) => repositories.equipment.deleteAsset(id));
+/** The machines one work order carries (#3097); a unit's client facts ride the same read. */
+export function useWorkOrderEquipment(workOrderId: string | undefined) {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: ['equipment-work-order', orgId, workOrderId],
+    queryFn: () => repositories.equipment.listWorkOrderEquipment(workOrderId as string),
+    enabled: Boolean(orgId && workOrderId),
+  });
+}
+export const useAssignEquipmentToWorkOrder = () =>
+  useEquipmentMutation((input: { work_order_id: string; asset_id: string }) => repositories.equipment.assignEquipmentToWorkOrder(input));
+export const useUnassignEquipmentFromWorkOrder = () =>
+  useEquipmentMutation((id: string) => repositories.equipment.unassignEquipmentFromWorkOrder(id));
 export const useSaveUsage = () => useEquipmentMutation((input: UsageInput) => repositories.equipment.saveUsage(input), { roots: USAGE_QUERY_ROOTS });
 export const useTransitionUsage = (opts: { deferInvalidate?: boolean } = {}) =>
   useEquipmentMutation((a: { id: string; to: UsageStatus; notes?: string }) => repositories.equipment.transitionUsage(a.id, a.to, a.notes),

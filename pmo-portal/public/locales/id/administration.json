@@ -752,7 +752,7 @@
       },
       "filters": {
         "button": "Filter",
-        "anyStatus": "Semua status",
+        "allStatus": "Semua",
         "clear": "Hapus"
       },
       "viewSettings": "Pengaturan tampilan",

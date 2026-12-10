@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { fetchAllRowsByKeyset, mapBounded, type PageResult } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset, mapBounded } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 /** A canonical PMO company to ERP Customer document-name mapping, read under external_refs RLS. */
@@ -46,7 +46,7 @@ async function listRefsBy(column: 'pmo_record_id' | 'external_record_id', values
         .in(column, chunk)
         .order('id', { ascending: true });
       if (afterId !== null) query = query.gt('id', afterId);
-      return query.limit(limit) as unknown as PromiseLike<PageResult<ExternalRefRow>>;
+      return query.limit(limit);
     });
 
     const found: CompanyCustomerRef[] = [];

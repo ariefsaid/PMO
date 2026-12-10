@@ -26,6 +26,15 @@
     "backToList": "Kembali ke aset",
     "code": "Kode",
     "create": "Buat aset",
+    "clientRef": "Referensi klien",
+    "clientPass": "Izin klien",
+    "clientRefLine": "Referensi klien {{ref}}",
+    "pass": {
+      "not_required": "Tidak diperlukan",
+      "pending": "Menunggu",
+      "approved": "Disetujui",
+      "rejected": "Ditolak"
+    },
     "created": "Aset dibuat",
     "delete": "Hapus",
     "deleteBody": "{{name}} dihapus permanen. Aset yang memiliki pemakaian atau penetapan biaya tidak dapat dihapus; arsipkan saja.",

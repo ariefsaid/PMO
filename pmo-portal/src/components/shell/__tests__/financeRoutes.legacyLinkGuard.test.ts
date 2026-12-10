@@ -54,11 +54,12 @@ const ALLOWED: Record<string, { re: RegExp; why: string }[]> = {
   'pmo-portal/src/auth/policy.ts': [
     { re: /\/\/ \/incoming-payments render /, why: 'comment only — no navigation' },
   ],
-  'pmo-portal/src/components/shell/routeMatch.ts': [
+  'pmo-portal/src/components/shell/navRegistry.ts': [
     // Deep-link route matching: legacy addresses still resolve (via the redirect) so their
     // breadcrumb title and i18n key must stay registered.
-    { re: /'\/(reports|sales-invoices|incoming-payments|revenue-by-project)': '/, why: 'PLACEHOLDER_TITLES / i18n key map for legacy deep-links' },
-    { re: /\/\/ B-10 \(AC-W2-IA-005\): \/reports stays a route/, why: 'comment only — no navigation' },
+    { re: /\{ path: '\/(reports|sales-invoices|incoming-payments|revenue-by-project)', label: /, why: 'placeholder breadcrumb title and i18n key for legacy deep-links' },
+  ],
+  'pmo-portal/src/components/shell/routeMatch.ts': [
     { re: /\[\^\/\]\+\$\/\.test\(pathname\)/, why: 'finance record routes (/sales-invoices/:id) are real routes; rail parent resolution' },
     { re: /const (invoiceRecord|paymentRecord) = /, why: 'breadcrumb ancestry for the real record routes' },
   ],

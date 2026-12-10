@@ -31,7 +31,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useWaitingForMe: () => h.waiting,
   useDeliveryNoteSettings: () => h.dnSettings,
   useMaterialRequestMutations: () => ({
-    decide: h.decide, cancel: { mutateAsync: vi.fn(), isPending: false }, retryTransfer: { mutateAsync: vi.fn(), isPending: false },
+    decide: h.decide, cancel: { mutateAsync: vi.fn(), isPending: false }, retryTransfer: { mutateAsync: vi.fn(), isPending: false }, setManifestNumber: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({

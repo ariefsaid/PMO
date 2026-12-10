@@ -94,6 +94,8 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     await expect(visibleToast(page, 'Receipt recorded')).toBeVisible({ timeout: 20_000 });
     // Goal: the shortfall is recorded on the delivery, and the keeper settles it.
     await expect(page.getByText('Received, shortfall open')).toBeVisible({ timeout: 20_000 });
+    // #3103: the keeper says why it is short before settling it.
+    await page.getByRole('combobox', { name: /Why is it short/ }).selectOption({ label: 'Not loaded' });
     await page.getByRole('region', { name: 'Shortfalls' }).getByRole('button', { name: 'Send back' }).click();
     await expect(page.getByText('Received, shortfall open')).toHaveCount(0, { timeout: 20_000 });
 

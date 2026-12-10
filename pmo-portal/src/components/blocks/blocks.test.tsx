@@ -72,6 +72,13 @@ describe('blocks', () => {
     expect((screen.getByRole('progressbar', { name: 'Over' }).firstElementChild as HTMLElement).style.width).toBe('100%');
   });
 
+  it('OwnerCell shows a name over its grey line at the people-list size', () => {
+    render(<OwnerCell name="Tomas Beck" detail="tomas@example.test" empty="Unassigned" size="md" />);
+    expect(screen.getByText('Tomas Beck')).toBeInTheDocument();
+    expect(screen.getByText('tomas@example.test')).toBeInTheDocument();
+    expect(screen.getByText('TB')).toBeInTheDocument();
+  });
+
   it('has no serious accessibility violation', async () => {
     const { container } = render(
       <div>

@@ -111,8 +111,37 @@ const SEEDED = [
   }),
 ];
 
+type Row = Record<string, unknown>;
+const isStoredFolder = (r: Row) => r.source === 'onedrive' && r.ms_item_kind === 'folder';
+
+/**
+ * #2995: the Documents tab reads one register page through `project_document_register_page`. Put the synthetic
+ * linked rows on that page too: a project folder joins `folders`, and every synthetic row joins `rows`.
+ */
+export async function seedRegisterPage(page: Page, seeded: Row[]) {
+  await page.route('**/rest/v1/rpc/project_document_register_page*', async (route) => {
+    const request = route.request();
+    const body = request.postDataJSON() as { p_project_id?: string } | null;
+    if (request.method() !== 'POST' || body?.p_project_id !== PROJECT_ID) return route.fallback();
+    const response = await route.fetch({ maxRetries: 2 });
+    const pageData = (await response.json().catch(() => null)) as { rows?: Row[]; folders?: Row[]; total?: number; registerTotal?: number } | null;
+    if (!pageData || !Array.isArray(pageData.rows)) return route.fulfill({ response });
+    const rows = pageData.rows.filter((r) => !isStoredFolder(r));
+    const folders = (pageData.folders ?? []).filter((r) => !isStoredFolder(r));
+    const added = seeded.length - (pageData.rows.length - rows.length);
+    return route.fulfill({ response, json: {
+      ...pageData,
+      rows: [...seeded, ...rows],
+      folders: [...seeded.filter((r) => isStoredFolder(r) && !r.work_order_id), ...folders],
+      total: (pageData.total ?? 0) + added,
+      registerTotal: (pageData.registerTotal ?? 0) + added,
+    } });
+  });
+}
+
 /** Prepend the synthetic linked rows to the project's document read and drop stored OneDrive FOLDER rows. */
 export async function seedLinkedRows(page: Page) {
+  await seedRegisterPage(page, SEEDED as Row[]);
   await page.route('**/rest/v1/project_documents?*', async (route) => {
     const request = route.request();
     if (request.method() !== 'GET' || !request.url().includes(`project_id=eq.${PROJECT_ID}`)) return route.fallback();

@@ -101,6 +101,8 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "panelAmounts": "Jumlah",
+    "panelDetails": "Rincian",
     "title": "Piutang",
     "owed": "Piutang kepada Anda",
     "overdue": "Terlambat",

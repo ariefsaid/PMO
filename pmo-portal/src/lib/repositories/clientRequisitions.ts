@@ -19,11 +19,12 @@ export const clientRequisitionRepository = {
     wrap(() => dal.updateClientRequisitionDraft(id, header, lines)),
   send: (id: string, clientRequestId?: string) => wrap(() => dal.sendClientRequisition(id, clientRequestId)),
   cancel: (id: string, reason?: string | null) => wrap(() => dal.cancelClientRequisition(id, reason)),
+  schedulePickup: (input: Parameters<typeof dal.scheduleClientPickup>[0]) => wrap(() => dal.scheduleClientPickup(input)),
   recordReservation: (lineId: string, input: Parameters<typeof dal.recordClientReservation>[1], clientRequestId?: string) =>
     wrap(() => dal.recordClientReservation(lineId, input, clientRequestId)),
   recordRelease: (lineId: string, input: { quantity: string; reason: string }, clientRequestId?: string) =>
     wrap(() => dal.recordClientRelease(lineId, input, clientRequestId)),
   recordPickup: (lineId: string, input: Parameters<typeof dal.recordClientPickup>[1], clientRequestId?: string) =>
     wrap(() => dal.recordClientPickup(lineId, input, clientRequestId)),
-  attachPickupSlip: (pickupId: string, file: File) => wrap(() => dal.attachClientPickupSlip(pickupId, file)),
+  attachPickupSlip: (pickupId: string, file: File, type: string) => wrap(() => dal.attachClientPickupSlip(pickupId, file, type)),
 };
