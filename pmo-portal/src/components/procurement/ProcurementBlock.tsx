@@ -1005,7 +1005,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         // The phone card names the requester in its details, so its title carries no context line.
         mobileCardTitle={(row) => (
           <TwoLineCell
-            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full line-clamp-1 text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
+            titleLines={2}
+            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
             subtitle={[row.code || row.pr_number, row.vendor?.name].filter(Boolean).join(' · ') || undefined}
           />
         )}

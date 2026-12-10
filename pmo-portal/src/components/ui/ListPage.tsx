@@ -407,7 +407,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           size="sm"
           value={viewsConfig.value}
           onChange={(e) => viewsConfig.onChange(e.target.value)}
-          className="shrink-0 font-medium max-sm:max-w-28"
+          className="shrink-0 font-medium max-sm:max-w-24"
         >
           {viewsConfig.options.map((o) => (
             <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
