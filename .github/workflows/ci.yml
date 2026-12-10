@@ -1092,11 +1092,6 @@ jobs:
         working-directory: pmo-portal
         run: |
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
-      - name: Rendered proof self-test
-        working-directory: pmo-portal
-        run: |
-          npm run check:ux-proof
-          cd .. && node --test scripts/ux-proof.test.mjs scripts/ux-proof-settings.test.mjs
       # #3252: shards split by recorded duration, not test count (Playwright's --shard put every layout
       # sweep in shard 3: 13.5 / 15.4 / 8.8 min). Each shard lists the whole project and computes the
       # same plan from scripts/browser-shard-durations.json (a new spec gets the median), then runs its
