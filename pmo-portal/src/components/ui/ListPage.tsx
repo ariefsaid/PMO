@@ -44,6 +44,8 @@ export interface ListViewPreset<V extends string = string> {
   ariaLabel?: string;
   icon?: IconName;
   count?: number;
+  /** A short grey fact after the count in the view menu (the money a view holds). */
+  detail?: string;
   testId?: string;
 }
 
@@ -52,7 +54,11 @@ export interface ListViewsConfig<V extends string = string> {
   value: V;
   onChange(value: V): void;
   ariaLabel: string;
-  semantics?: 'tabs' | 'toggle';
+  /**
+   * `'tabs'` and `'toggle'` draw the views as a strip of pills. `'menu'` draws them as one compact menu
+   * in the toolbar row, each option followed by its count (the list page template's default look).
+   */
+  semantics?: 'tabs' | 'toggle' | 'menu';
   /** Keep the final view slot present while its options are being resolved. */
   pending?: boolean;
   /** Optional test id for the inert pending view slot. */
@@ -355,6 +361,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
   );
 
+  const viewsMenu = Boolean(viewsConfig && !viewsConfig.pending && viewsConfig.semantics === 'menu');
+
   const renderSearchField = (containerClassName: string) =>
     searchConfig ? (
       <SearchMini
@@ -392,6 +400,21 @@ export const ListPage: React.FC<ListPageProps> = ({
         </div>
       );
     }
+    if (viewsConfig.semantics === 'menu') {
+      return (
+        <NativeSelect
+          aria-label={viewsConfig.ariaLabel}
+          size="sm"
+          value={viewsConfig.value}
+          onChange={(e) => viewsConfig.onChange(e.target.value)}
+          className="shrink-0 font-medium"
+        >
+          {viewsConfig.options.map((o) => (
+            <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
+          ))}
+        </NativeSelect>
+      );
+    }
     return (
       <ViewToggle
         variant="line"
@@ -421,9 +444,11 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const renderGroupControl = () =>
     showGroup && groupConfig ? (
-      <div className="min-w-0 shrink-0">
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+        <span aria-hidden="true" className="text-control text-muted-foreground">{groupConfig.label}</span>
         <NativeSelect
           id="list-page-group-by"
+          size="sm"
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}
@@ -477,11 +502,11 @@ export const ListPage: React.FC<ListPageProps> = ({
         </MobileToolbarDisclosure>
       ) : null;
       // Options joins the control row, so the status tabs keep the full width and are never covered.
-      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu);
+      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsMenu);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
-            {viewsConfig && (
+            {viewsConfig && !viewsMenu && (
               <div className="flex min-w-0 items-start gap-2 border-b px-3">
                 <ScrollSelectedIntoView
                   value={viewsConfig.value}
@@ -494,6 +519,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             )}
             {hasControlRow && (
               <Toolbar flat className="items-start">
+                {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="w-full min-w-0">
                     {renderSearchField('w-full min-w-0')}
@@ -513,11 +539,11 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && exportImportMenu),
+      viewsMenu || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
-        {viewsConfig && (
+        {viewsConfig && !viewsMenu && (
           <div
             data-testid="status-filter-scroll"
             className={cn(
@@ -532,6 +558,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         {hasControls && (
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
+              {viewsMenu && renderViewPills()}
               {renderSearchField('w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
@@ -637,11 +664,16 @@ export const ListPage: React.FC<ListPageProps> = ({
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
       : null);
 
+  // Figure cards stand beside the list card, never inside it: a card in a card is not drawn.
+  const summaryConfig = summary && typeof summary === 'object' && !React.isValidElement(summary) ? (summary as ListSummaryConfig) : null;
+  const figureCards = summaryConfig?.cards?.length ? summaryConfig.cards : null;
+  const summaryInCard = figureCards && summaryConfig ? { ...summaryConfig, cards: undefined } : summary;
+
   return (
-    <Card className={cnMerge('min-w-0 gap-0 overflow-visible py-0', hideHeader ? 'bg-card' : 'bg-muted/50', className)}>
+    <div className={cnMerge('min-w-0', className)}>
       {!hideHeader && (
         <PageHeader
-          framed
+          className="mb-3"
           data-testid="list-page-header"
           title={title}
           headingLevel={effectiveHeadingLevel}
@@ -656,10 +688,12 @@ export const ListPage: React.FC<ListPageProps> = ({
           }
         />
       )}
-      <div className={cn('min-w-0 rounded-xl bg-card', !hideHeader && 'rounded-t-xl border-t')}>
+      {figureCards && <div className="mb-3"><ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone, bare: true }} embedded={embedded} /></div>}
+      <Card className="min-w-0 gap-0 overflow-visible bg-card py-0">
+      <div className="min-w-0 rounded-xl">
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {summary && <ListPageSummary summary={summary} embedded={embedded} />}
+        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
@@ -685,6 +719,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           />
         )}
       </div>
-    </Card>
+      </Card>
+    </div>
   );
 };

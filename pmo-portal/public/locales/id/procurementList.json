@@ -70,7 +70,8 @@
     "externalReferences": "Referensi eksternal",
     "value": "Nilai",
     "lifecycle": "Tahapan",
-    "status": "Status"
+    "status": "Status",
+    "nextStep": "Langkah berikutnya"
   },
   "unknownRequester": "Tidak diketahui",
   "filter": {
@@ -78,7 +79,8 @@
     "supplier": "Supplier",
     "raisedBy": "Pemohon",
     "status": "Status",
-    "filters": "Filter"
+    "filters": "Filter",
+    "stage": "Tahap"
   },
   "statusFilter": {
     "all": "Semua status",
@@ -103,7 +105,8 @@
     "board": "Papan",
     "label": "Tampilan pengadaan",
     "groupBy": "Kelompokkan berdasarkan",
-    "groupNone": "Tidak ada"
+    "groupNone": "Tidak ada",
+    "groupNext": "Langkah berikutnya"
   },
   "age": {
     "oneDay": "1 hari",
@@ -123,7 +126,11 @@
     "inProgress": "Sedang berlangsung",
     "invoiced": "Ditagih, belum dibayar",
     "done": "Selesai",
-    "empty": "Tidak ada pengadaan dalam kelompok ini."
+    "empty": "Tidak ada pengadaan dalam kelompok ini.",
+    "needsApprovalHint": "Setujui atau kembalikan setiap permintaan",
+    "inProgressHint": "Penawaran, pesanan, dan pengiriman sedang berjalan",
+    "invoicedHint": "Invoice supplier diterima, pembayaran jatuh tempo",
+    "doneHint": "Sudah dibayar, dikembalikan, atau dibatalkan"
   },
   "grouped": {
     "label": "Pengadaan dikelompokkan menurut langkah berikutnya"
@@ -198,5 +205,10 @@
       "term": "Usia tagihan",
       "text": "Hari sejak invoice supplier tertua yang belum dibayar bertanggal, atau dicatat bila tanpa tanggal."
     }
+  },
+  "card": {
+    "needsApproval": "Menunggu keputusan",
+    "inProgress": "Ditawar, dipesan, atau dikirim",
+    "invoiced": "Invoice supplier menunggu pembayaran"
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { StatTiles, type StatTile } from './StatTiles';
 import { useIsDesktop } from './useIsDesktop';
+import { FigureCard, type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
 export interface ListSummaryFigure {
   key: string;
@@ -18,11 +19,15 @@ export interface ListSummaryFigure {
 export interface ListSummaryConfig {
   /** Compact exception figures; clicking a figure applies or toggles its filter. */
   exceptions?: ListSummaryFigure[];
+  /** Figure cards with a coloured dot and a count chip, in one row above the list. A card with `onClick` filters the list. */
+  cards?: FigureCardProps[];
   /** Position / KPI figures rendered alongside or below exceptions. */
   figures?: StatTile[];
   /** Collapse behind a tap on phone viewports per screen rules (default `true`). */
   collapsibleOnPhone?: boolean;
   summaryLabel?: string;
+  /** Draw the figures without the divider strip around them (used when the cards stand beside the list card). */
+  bare?: boolean;
 }
 
 export const ListPageSummary: React.FC<{
@@ -34,7 +39,7 @@ export const ListPageSummary: React.FC<{
 
   if (summary == null || summary === false) return null;
 
-  if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary)) {
+  if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary)) {
     return (
       <div data-testid="list-page-summary" className="border-b px-3 py-2.5">
         {summary as React.ReactNode}
@@ -45,7 +50,8 @@ export const ListPageSummary: React.FC<{
   const config = summary as ListSummaryConfig;
   const exceptions = config.exceptions ?? [];
   const figures = config.figures ?? [];
-  if (exceptions.length === 0 && figures.length === 0) return null;
+  const cards = config.cards ?? [];
+  if (exceptions.length === 0 && figures.length === 0 && cards.length === 0) return null;
 
   const toneClass = (tone?: ListSummaryFigure['tone']) =>
     tone === 'destructive'
@@ -56,6 +62,11 @@ export const ListPageSummary: React.FC<{
 
   const body = (
     <div className="space-y-4">
+      {cards.length > 0 && (
+        <div data-testid="list-page-figure-cards" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {cards.map((card, index) => <FigureCard key={card.testId ?? card.label ?? index} {...card} />)}
+        </div>
+      )}
       {exceptions.length > 0 && (
         <div className="flex flex-wrap gap-x-8 gap-y-1 px-0 py-0.5">
           {exceptions.map((item) => (
@@ -91,11 +102,11 @@ export const ListPageSummary: React.FC<{
 
   if (!isDesktop && config.collapsibleOnPhone !== false) {
     return (
-      <details data-testid="list-page-summary" className="border-b">
-        <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium">
+      <details data-testid="list-page-summary" className={cn(!config.bare && 'border-b')}>
+        <summary className={cn('cursor-pointer text-sm font-medium', config.bare ? 'py-1' : 'px-3 py-2.5')}>
           {config.summaryLabel ?? t('table.summary', 'Summary')}
         </summary>
-        <div className="px-3 pb-3">{body}</div>
+        <div className={cn(!config.bare && 'px-3 pb-3', config.bare && 'pt-2')}>{body}</div>
       </details>
     );
   }
@@ -103,7 +114,7 @@ export const ListPageSummary: React.FC<{
   return (
     <div
       data-testid="list-page-summary"
-      className={cn('border-b px-3 py-2.5', embedded && '[--space-content-inset:var(--panel-inset)]')}
+      className={cn(!config.bare && 'border-b px-3 py-2.5', embedded && '[--space-content-inset:var(--panel-inset)]')}
     >
       {body}
     </div>
