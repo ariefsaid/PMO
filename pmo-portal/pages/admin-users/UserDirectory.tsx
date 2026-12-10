@@ -1,23 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ListState, DataTable, type Column, type RowMenuItem } from '@/src/components/ui';
-import { ChevronLeftIcon, ChevronRightIcon, FunnelIcon, FunnelXIcon, Settings2Icon } from 'lucide-react';
+import { ListState, DataTable, ListPage, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/ui';
+import { OwnerCell } from '@/src/components/blocks/OwnerCell';
+import { StatusBadge } from '@/src/components/blocks/StatusBadge';
+import type { Tone } from '@/src/components/blocks/tone';
+import { ChevronLeftIcon, ChevronRightIcon, FunnelIcon, FunnelXIcon } from 'lucide-react';
 import { Badge } from '@/src/components/reui/badge';
-import { Card } from '@/src/components/shadcn/card';
 import { Button } from '@/src/components/shadcn/button';
-import { ButtonGroup, ButtonGroupText } from '@/src/components/shadcn/button-group';
-import { Input } from '@/src/components/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
-  DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
-import { Avatar, AvatarFallback } from '@/src/components/shadcn/avatar';
 import { useTranslation } from 'react-i18next';
 import { formatNumberWhole } from '@/src/lib/format';
 import { scrollBehavior } from '@/src/lib/motion';
 import type { UserDirectoryRow, UserRole } from '@/src/lib/db/adminUsers';
-import { initialsOf } from './avatar';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -88,11 +86,11 @@ const NO_ROLES: UserRole[] = [];
 const noop = () => {};
 
 /** One colour per access level, so a column of roles reads at a glance. */
-const ROLE_BADGE: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
-  Admin: 'destructive-light',
-  Executive: 'info-light',
-  Finance: 'warning-light',
-  'Project Manager': 'success-light',
+const ROLE_TONE: Record<string, Tone> = {
+  Admin: 'danger',
+  Executive: 'info',
+  Finance: 'warning',
+  'Project Manager': 'positive',
 };
 
 export const UserDirectory: React.FC<UserDirectoryProps> = ({
@@ -190,32 +188,19 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return () => clearTimeout(timer);
   }, [focus?.state, focus?.userId, rows]);
 
-  const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(new Set());
-  const filterCount = roleFilter.length + (statusFilter ? 1 : 0);
+  const filterCount = roleFilter.length;
   const allColumns: Column<UserDirectoryRow>[] = [
     {
       key: 'user',
       header: t('admin.users.columns.user', 'User'),
-      cell: (u) => (
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar aria-hidden><AvatarFallback className="text-xs font-medium">{initialsOf(u.full_name)}</AvatarFallback></Avatar>
-          <div className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate text-sm font-medium" title={u.full_name}>
-              {u.full_name}
-            </span>
-            <span className="truncate text-xs text-muted-foreground" title={u.email}>
-              {u.email}
-            </span>
-          </div>
-        </div>
-      ),
+      cell: (u) => <OwnerCell size="md" name={u.full_name} detail={u.email} empty="" />,
     },
     {
       key: 'role',
       header: t('admin.users.columns.role', 'Access level'),
       cell: (u) => (
         <span>
-          <Badge variant={ROLE_BADGE[u.role] ?? 'secondary'} size="lg">{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</Badge>
+          <StatusBadge tone={ROLE_TONE[u.role] ?? 'neutral'}>{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</StatusBadge>
           {u.built_in_role && <span className="ml-2 text-muted-foreground">{roleNames.label(u.role)}</span>}
           {isSoleAdmin(u) && <span className="ml-2 text-muted-foreground">{t('administration:onlyActiveAdmin', 'The only active Admin cannot be disabled')}</span>}
           {setupGap(u) === 'unknown' && (
@@ -238,17 +223,15 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
         </span>
       ),
     },
-    // Everyone active is the normal case: the column appears only once someone is disabled.
-    ...(statusFilter !== undefined || rows.some((u) => u.status === 'disabled') ? [{
+    {
       key: 'status',
       header: t('admin.users.columns.status', 'Status'),
       cell: (u: UserDirectoryRow) => (
-        <Badge variant="outline" size="lg">
-          <span aria-hidden className={`size-1.5 rounded-full ${u.status === 'disabled' ? 'bg-muted-foreground' : 'bg-success'}`} />
+        <StatusBadge tone={u.status === 'disabled' ? 'neutral' : 'positive'}>
           {u.status === 'disabled' ? t('admin.users.status.disabled', 'Disabled') : t('admin.users.status.active', 'Active')}
-        </Badge>
+        </StatusBadge>
       ),
-    }] : []),
+    },
     {
       key: 'manager',
       header: t('admin.users.columns.manager', 'Manager'),
@@ -275,7 +258,8 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     },
   ];
 
-  const columns = allColumns.filter((c) => !hiddenColumns.has(c.key));
+  const columnVisibility = useColumnVisibility('admin-users', allColumns, currentUserId);
+  const columns = allColumns;
 
   const rowMenu = (u: UserDirectoryRow): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -307,93 +291,67 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     total: formatNumberWhole(total),
   });
 
-  return (
-    <Card className="gap-0 bg-muted/50 py-0">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-5">{title ?? t('admin.users.allUsers', 'All users')}</p>
-          <p className="text-xs leading-4 text-muted-foreground">
-            {state === undefined && <span data-testid="admin-users-total" className="tabular-nums">{t('administration:admin.users.count', '{{count}} users', { count: total })}</span>}
-            {state === undefined && note && <span aria-hidden> · </span>}
-            {note}
-          </p>
-        </div>
-        {actions}
-      </div>
-      <div className="min-w-0 overflow-hidden rounded-xl border-t bg-card">
-        {state !== 'loading' && (
-          <div data-testid="admin-users-toolbar" className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
-            <ButtonGroup className="max-sm:w-full">
-              <ButtonGroupText className="bg-background">{t('admin.users.columns.user', 'User')}</ButtonGroupText>
-              <ButtonGroupText className="bg-background font-normal text-muted-foreground">{t('administration:admin.users.search.contains', 'contains')}</ButtonGroupText>
-              <Input
-                type="search"
-                placeholder={t('admin.users.search.placeholder', 'Search by name or email…')}
-                aria-label={t('admin.users.search.label', 'Search users')}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                className="w-64 max-sm:w-auto"
-              />
-            </ButtonGroup>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" />}>
-                <FunnelIcon aria-hidden />{t('administration:admin.users.filters.button', 'Filters')}
-                {filterCount > 0 && <Badge variant="secondary" radius="full" className="tabular-nums">{filterCount}</Badge>}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-auto min-w-52">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>{t('admin.users.columns.role', 'Access level')}</DropdownMenuLabel>
-                  {roleNames.options.map((o) => (
-                    <DropdownMenuCheckboxItem
-                      key={o.value}
-                      checked={roleFilter.includes(o.value)}
-                      onCheckedChange={(on) => onRoleFilterChange(on ? [...roleFilter, o.value] : roleFilter.filter((r) => r !== o.value))}
-                    >
-                      {o.label}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>{t('admin.users.columns.status', 'Status')}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={statusFilter ?? 'all'} onValueChange={(v) => onStatusFilterChange(v === 'all' ? undefined : (v as 'active' | 'disabled'))}>
-                    <DropdownMenuRadioItem value="all">{t('administration:admin.users.filters.anyStatus', 'Any status')}</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="active">{t('admin.users.status.active', 'Active')}</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="disabled">{t('admin.users.status.disabled', 'Disabled')}</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <div className="ms-auto flex items-center gap-2">
-              {(filterCount > 0 || typed !== '') && (
-                <Button variant="outline" onClick={() => { setTyped(''); onRoleFilterChange([]); onStatusFilterChange(undefined); }}>
-                  <FunnelXIcon aria-hidden />{t('administration:admin.users.filters.clear', 'Clear')}
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" />}>
-                  <Settings2Icon aria-hidden />{t('administration:admin.users.viewSettings', 'View settings')}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto min-w-48">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>{t('administration:admin.users.columnsLabel', 'Columns')}</DropdownMenuLabel>
-                    {allColumns.map((c) => (
-                      <DropdownMenuCheckboxItem
-                        key={c.key}
-                        disabled={c.key === 'user'}
-                        checked={!hiddenColumns.has(c.key)}
-                        onCheckedChange={() => setHiddenColumns((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; })}
-                      >
-                        {c.header}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        )}
+  const filtersMenu = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+          <FunnelIcon aria-hidden />{t('administration:admin.users.filters.button', 'Filters')}
+          {filterCount > 0 && <Badge variant="secondary" radius="full" className="tabular-nums">{filterCount}</Badge>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-auto min-w-52">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('admin.users.columns.role', 'Access level')}</DropdownMenuLabel>
+            {roleNames.options.map((o) => (
+              <DropdownMenuCheckboxItem
+                key={o.value}
+                checked={roleFilter.includes(o.value)}
+                onCheckedChange={(on) => onRoleFilterChange(on ? [...roleFilter, o.value] : roleFilter.filter((r) => r !== o.value))}
+              >
+                {o.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {(filterCount > 0 || statusFilter !== undefined || typed !== '') && (
+        <Button variant="outline" size="sm" onClick={() => { setTyped(''); onRoleFilterChange([]); onStatusFilterChange(undefined); }}>
+          <FunnelXIcon aria-hidden />{t('administration:admin.users.filters.clear', 'Clear')}
+        </Button>
+      )}
+    </div>
+  );
 
+  return (
+    <ListPage
+      title={title ?? t('admin.users.allUsers', 'All users')}
+      headingLevel={2}
+      count={state === undefined ? total : undefined}
+      primaryAction={actions}
+      banner={state === undefined ? note : undefined}
+      searchConfig={{
+        value: typed,
+        onChange: setTyped,
+        pending: state === 'loading',
+        placeholder: t('admin.users.search.placeholder', 'Search by name or email…'),
+        ariaLabel: t('admin.users.search.label', 'Search users'),
+      }}
+      viewsConfig={{
+        semantics: 'menu',
+        ariaLabel: t('administration:admin.users.columns.status', 'Status'),
+        value: statusFilter ?? 'all',
+        onChange: (v) => onStatusFilterChange(v === 'all' ? undefined : (v as 'active' | 'disabled')),
+        pending: state === 'loading',
+        options: [
+          { value: 'all', label: t('administration:admin.users.filters.allStatus', 'All') },
+          { value: 'active', label: t('admin.users.status.active', 'Active') },
+          { value: 'disabled', label: t('admin.users.status.disabled', 'Disabled') },
+        ],
+      }}
+      filterBuilder={state === 'loading' ? undefined : filtersMenu}
+      columnsConfig={state === undefined ? columnVisibility.columnsConfig : undefined}
+      mobileToolbarTestId="admin-users-toolbar"
+      desktopToolbarTestId="admin-users-toolbar"
+    >
         {state === 'loading' && <ListState variant="loading" shape="table" columns={7} rows={6} />}
 
         {state === 'error' && (
@@ -441,6 +399,14 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
                 embedded
                 rows={rows}
                 columns={columns}
+                hiddenColumns={columnVisibility.hiddenColumns}
+                mobileCardTitle={(u) => columns[0].cell(u)}
+                mobileCardDetails={(u) => (
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">{columns[1].cell(u)}{columns[2].cell(u)}</span>
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-control text-muted-foreground">{columns[3].header}{columns[3].cell(u)}</span>
+                  </span>
+                )}
                 rowKey={(u) => u.id}
                 rowTarget={(u) => rowDomId(u.id)}
                 rowMenu={canManage || canDisable ? rowMenu : undefined}
@@ -467,7 +433,6 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
             )}
           </>
         )}
-      </div>
-    </Card>
+    </ListPage>
   );
 };
