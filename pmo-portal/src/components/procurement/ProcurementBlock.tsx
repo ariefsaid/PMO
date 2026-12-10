@@ -97,6 +97,8 @@ export interface ProcurementBlockProps {
   filtersOutside?: boolean;
   /** Column keys the person has hidden with the list page's column menu. */
   hiddenColumns?: ReadonlySet<string>;
+  /** The right-hand line of a group heading (the group's total). */
+  groupHeader?: (label: string, rows: ProcurementWithRefs[]) => React.ReactNode;
   /** Clears the host page's filters too when the user clears a zero-match table. */
   onClearFilters?: () => void;
   /** Reports the already-loaded project list count to its host tab. */
@@ -276,7 +278,7 @@ function ProcurementBudgetLeft({
 /** Amber means waiting on someone: a request left undecided for over a month. A purchase order that has been open a long time is not an exception by itself. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, onClearFilters, onCountChange }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange }) {
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
@@ -812,6 +814,30 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     return tableColumns;
   }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, navigate, setSelected]);
 
+  // The columns that do not fit leave first: Raised by, then Project. The width read is the list's own layout width,
+  // so it already follows the person's text size.
+  const [listWidth, setListWidth] = useState(0);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const read = () => setListWidth(el.clientWidth);
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const shownHidden = useMemo(() => {
+    const hidden = new Set(hiddenColumns ?? []);
+    if (listWidth === 0) return hidden;
+    const need = () => 80 + columns.filter((col) => !col.exportOnly && !hidden.has(col.key)).reduce((sum, col) => sum + (col.minSize ?? 120) + 32, 0);
+    for (const key of ['owner', 'project']) {
+      if (need() <= listWidth) break;
+      if (columns.some((col) => col.key === key)) hidden.add(key);
+    }
+    return hidden;
+  }, [columns, hiddenColumns, listWidth]);
   const exportColumns = columns;
   const selectedForExport = selectedRows;
   const onSort = (key: string) => setSort((current) => ({
@@ -927,7 +953,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       {!maySeePrices && data && <WithheldPrice />}
       {isPending ? (
         <div className={projectId ? undefined : 'rounded-lg border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
-      ) : !isError && data && !filtersOutside && (
+      ) : !isError && data && (
         <ProcurementStageBand label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
           {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {
             const stageLabel = stageText(key, t);
@@ -970,6 +996,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         </ProcurementStageBand>
       )}
 
+      <div ref={listRef} className="min-w-0">
       <ProcurementList
         label={heading}
         rows={pageRows}
@@ -981,13 +1008,19 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         accessibleName={projectId ? t('projectDetail.procurement.table.accessibleName', 'Project procurement') : t('procurement.table.accessibleName', 'Procurement')}
         rowMenu={(row) => rowMenu(row)}
         compactRows
-        hiddenColumns={hiddenColumns}
         groupBy={groupBy}
         groupOrder={groupOrder}
         groupLabel={groupLabel}
         groupHeaderSpan={Boolean(groupBy)}
+        groupHeader={groupBy ? groupHeader : undefined}
+        hiddenColumns={shownHidden}
         // The phone card names the requester in its details, so its title carries no context line.
-        mobileCardTitle={(row) => titleCell(row, false)}
+        mobileCardTitle={(row) => (
+          <TwoLineCell
+            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full line-clamp-1 text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
+            subtitle={[row.code || row.pr_number, row.vendor?.name].filter(Boolean).join(' · ') || undefined}
+          />
+        )}
         mobileCardDetails={(row) => {
           // L3: a phone row reads title · stage · one amount · next step; age and raiser ride along unlabelled.
           const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
@@ -997,8 +1030,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
             <div className="space-y-1.5">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="inline-flex min-w-0 items-center gap-2">
-                  <ProcurementStatusPill status={row.status} />
-                  <span className={`text-sm tabular ${waitingLong(row, days) ? 'text-warning-foreground' : 'text-muted-foreground'}`}>
+                  <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
+                  <span className={`text-label tabular-nums ${waitingLong(row, days) ? 'font-medium text-hl-badge-warning-ink' : 'text-muted-foreground'}`}>
                     {days === 0 ? ageText(days) : t('procurement.inStageDaysLong', { count: days, defaultValue_one: '{{count}} day in stage', defaultValue_other: '{{count}} days in stage' })}
                   </span>
                 </span>
@@ -1010,10 +1043,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                 </div>
               )}
               {/* #2434: the owner takes its own line under the action, so a long Bahasa label never cuts the name. */}
-              <span className="block min-w-0 break-words text-sm text-muted-foreground">
-                <span className="sr-only">{t('procurement.raisedBy', 'Raised by')}</span>
-                {owner}
-              </span>
+              <span className="sr-only">{t('procurement.raisedBy', 'Raised by')}</span>
+              <OwnerCell name={row.requested_by?.full_name} empty={owner} />
             </div>
           );
         }}
@@ -1104,6 +1135,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         </div>}
 
       </ProcurementList>
+      </div>
 
       <Drawer
         open={selected !== null}

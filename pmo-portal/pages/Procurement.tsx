@@ -141,6 +141,11 @@ export interface ProcurementPageProps {
   projectId?: string;
   projectName?: string;
   embedded?: boolean;
+  /**
+   * Draw the three figure cards above the list. Off by default: with the stage band (Request, Order, Receive, Pay)
+   * on the page too, seven tiles are crowded, so the owner picks one. `?cards=1` turns it on for a look.
+   */
+  figureCards?: boolean;
   onCountChange?: (count: number | null) => void;
 }
 
@@ -154,7 +159,7 @@ const NEXT_GROUPS: ReadonlyArray<{ key: ReturnType<typeof groupKeyForStatus>; la
   { key: 'done', label: 'group.done', hint: 'group.doneHint', tone: 'positive', fallback: 'Done', hintFallback: 'Paid, returned or cancelled' },
 ];
 
-export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fixedProjectId, projectName, embedded = false, onCountChange }) => {
+export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fixedProjectId, projectName, embedded = false, figureCards: showFigureCards = false, onCountChange }) => {
   const { t } = useTranslation('procurementList');
   const { t: tProcurement } = useTranslation('procurement');
   const navigate = useNavigate();
@@ -257,7 +262,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const cycleSupplierLookup = useMemo(() => makeRefLookup(importRefs.suppliers, 'Supplier'), [importRefs.suppliers]);
 
   const { workingSet, setWorkingSet } = useListWorkingSet('procurement', { sessionView: readProcurementView() });
-  const urlFilters = useUrlFilters(['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'groupBy']);
+  const urlFilters = useUrlFilters(['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'groupBy', 'next']);
   // Live-address writer (1201): tab / view / stage changes must compose onto whatever the router
   // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
   const updateQuery = useUpdateQuery();
@@ -301,6 +306,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const supplierId = urlFilters.values.supplier;
   const raisedById = urlFilters.values.raisedBy;
   const categoryValue = urlFilters.values.category;
+  const nextValue = urlFilters.values.next;
   const scopedIds = useMemo(() => new Set(all.map((row) => row.id)), [all]);
   const rowFilter = useCallback((row: ProcurementWithRefs) => {
     return scopedIds.has(row.id)
@@ -311,8 +317,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       && (!supplierId || row.vendor_id === supplierId)
       && (!raisedById || row.requested_by_id === raisedById)
       && matchesCategory(row, categoryValue)
-      && matchesStage(row, selectedStage);
-  }, [categoryValue, needsById, projectId, raisedById, scopedIds, search, selectedStage, supplierId, tab, workingSet]);
+      && matchesStage(row, selectedStage)
+      && (!nextValue || groupKeyForStatus(row.status) === nextValue);
+  }, [nextValue, categoryValue, needsById, projectId, raisedById, scopedIds, search, selectedStage, supplierId, tab, workingSet]);
   const needsYouOrder = useCallback((a: ProcurementWithRefs, b: ProcurementWithRefs) =>
     (needsById.get(a.id)?.result.since.getTime() ?? 0) - (needsById.get(b.id)?.result.since.getTime() ?? 0),
   [needsById]);
@@ -340,10 +347,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       .filter((row) => !raisedById || row.requested_by_id === raisedById)
       .filter((row) => matchesCategory(row, categoryValue))
       .filter((row) => matchesStage(row, selectedStage))
+      .filter((row) => !nextValue || groupKeyForStatus(row.status) === nextValue)
       .sort((a, b) => tab === 'needs-you'
         ? (needsById.get(a.id)?.result.since.getTime() ?? 0) - (needsById.get(b.id)?.result.since.getTime() ?? 0)
         : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [categoryValue, needsById, projectId, raisedById, search, selectedStage, supplierId, tab, tabRows, workingSet]);
+  }, [nextValue, categoryValue, needsById, projectId, raisedById, search, selectedStage, supplierId, tab, tabRows, workingSet]);
 
   const rawGroupBy = urlFilters.values.groupBy;
   // The Needs you view is read oldest first, so it groups only when asked to.
@@ -378,6 +386,10 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const procurementGroupOrder = useMemo(() => (groupByValue === 'next'
     ? NEXT_GROUPS.map((group) => t(group.label, group.fallback)).filter((label) => procurementGroupCounts.has(label))
     : [...procurementGroupCounts.keys()].sort((a, b) => a.localeCompare(b))), [groupByValue, procurementGroupCounts, t]);
+  const groupTotal = useCallback((_label: string, rows: ProcurementWithRefs[]) => {
+    const money = tabMoney(totalsByCurrency(rows, realRole as ProcurementListRole, 'most-real'), home);
+    return money ? <span className="text-control font-medium tabular-nums text-foreground">{money}</span> : null;
+  }, [home, realRole]);
   const groupHeading = useCallback((label: string) => {
     const meta = groupByValue === 'next' ? NEXT_GROUPS.find((group) => t(group.label, group.fallback) === label) : undefined;
     return <GroupHeader label={label} tone={meta?.tone} hint={meta ? t(meta.hint, meta.hintFallback) : undefined} count={procurementGroupCounts.get(label) ?? 0} />;
@@ -443,11 +455,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       { value: 'receive', label: t('stage.receive', 'Receive') }, { value: 'pay', label: t('stage.pay', 'Pay') },
     ],
   }), [t]);
+  const nextDef = useMemo<ListFilterDef>(() => ({
+    key: 'next', label: t('view.groupNext', 'Next step'), kind: 'select',
+    options: NEXT_GROUPS.map((group) => ({ value: group.key, label: t(group.label, group.fallback) })),
+  }), [t]);
   const filterDefs = useMemo<ListFilterDef[]>(() => [...procurementFilterDefs({
     t, tProcurement, statusOptions: statusOptions.filter((option) => option.value !== 'All'),
     projectOptions: projectFilters, supplierOptions: supplierFilters, raisedByOptions: raisedByFilters,
     categoryOptions: categoryFilters,
-  }).filter((def) => !(fixedProjectId && def.key === 'project')), stageDef], [stageDef, categoryFilters, fixedProjectId, projectFilters, raisedByFilters, statusOptions, supplierFilters, t, tProcurement]);
+  }).filter((def) => !(fixedProjectId && def.key === 'project')), stageDef, nextDef], [nextDef, stageDef, categoryFilters, fixedProjectId, projectFilters, raisedByFilters, statusOptions, supplierFilters, t, tProcurement]);
   const procurementGroupOptions = useMemo(() => [
     ...(fixedProjectId ? [] : [{ value: 'next', label: t('view.groupNext', 'Next step') }]),
     { value: 'none', label: t('view.groupNone', 'None') },
@@ -464,7 +480,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     category: urlFilters.values.category,
     status: statusValue,
     stage: selectedStage ?? '',
-  }), [selectedStage, fixedProjectId, urlFilters.values.category, urlFilters.values.project, urlFilters.values.q, urlFilters.values.raisedBy, urlFilters.values.supplier, statusValue]);
+    next: nextValue,
+  }), [nextValue, selectedStage, fixedProjectId, urlFilters.values.category, urlFilters.values.project, urlFilters.values.q, urlFilters.values.raisedBy, urlFilters.values.supplier, statusValue]);
 
   const onMoreOpenChange = useCallback((open: boolean) => {
     // The import wizards' project and supplier lists are read when the Export & import menu (their
@@ -475,7 +492,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const onChipChange = useCallback((next: Record<string, string>) => {
     const status = next.status ?? '';
     if (status !== statusValue) changeStatusFilter(status);
-    for (const key of ['project', 'supplier', 'raisedBy', 'category', 'stage'] as const) {
+    for (const key of ['project', 'supplier', 'raisedBy', 'category', 'stage', 'next'] as const) {
       if (key === 'project' && fixedProjectId) continue;
       const value = next[key] ?? '';
       if ((urlFilters.values[key] ?? '') !== value) urlFilters.setFilter(key, value);
@@ -542,6 +559,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         value: money || String(rows.length),
         caption,
         testId: `procurement-card-${key}`,
+        active: nextValue === key,
+        onClick: () => urlFilters.setFilter('next', nextValue === key ? '' : key),
       };
     };
     return [
@@ -549,7 +568,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       card('in-progress', t('card.inProgress', 'Quoted, ordered or delivered'), 'most-real'),
       card('invoiced', t('card.invoiced', 'Supplier invoice awaiting payment'), 'pay'),
     ];
-  }, [all, home, linkedReady, maySeePrices, realRole, t]);
+  }, [all, home, linkedReady, maySeePrices, nextValue, realRole, t, urlFilters]);
   // The column menu lists the table's columns; the block keeps the cells and hides what the menu says.
   const chooserColumns = useMemo<Column<ProcurementWithRefs>[]>(() => [
     { key: 'procurement', header: t('column.procurement', 'Procurement'), kind: 'text', rowHeader: true, cell: () => null },
@@ -624,7 +643,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: (value: string) => setTab(value as ProcurementTab),
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
-      summary={tab !== 'orphans' && ready ? { cards: figureCards } : undefined}
+      summary={tab !== 'orphans' && ready && (showFigureCards || new URLSearchParams(location.search).get('cards') === '1') ? { cards: figureCards } : undefined}
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {
         label: t('view.groupBy', 'Group by'),
@@ -713,6 +732,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupBy={groupByValue !== 'none' ? procurementGroupLabel : undefined}
               groupOrder={groupByValue !== 'none' ? procurementGroupOrder : undefined}
               groupLabel={groupByValue !== 'none' ? groupHeading : undefined}
+              groupHeader={groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
               showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
               filtersOutside

@@ -521,7 +521,7 @@ export const ListPage: React.FC<ListPageProps> = ({
               <Toolbar flat className="items-start">
                 {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className="w-full min-w-0">
+                  <div data-testid="list-page-mobile-search-row" className={viewsMenu ? 'min-w-0 flex-1 basis-32' : 'w-full min-w-0'}>
                     {renderSearchField('w-full min-w-0')}
                   </div>
                 )}

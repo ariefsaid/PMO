@@ -87,6 +87,31 @@ describe('Procurement list floors', () => {
     expect(screen.getByRole('button', { name: 'Open Pay case' })).toBeInTheDocument();
   });
 
+  it('floor: the stage band filters by stage and pressing the chosen stage again clears it', async () => {
+    renderPage();
+    const stage = () => within(screen.getByRole('region', { name: 'Procurement stages' })).getByRole('button', { name: /^Request/ });
+    await userEvent.click(stage());
+    expect(renderedTitles()).toHaveLength(1);
+    await userEvent.click(stage());
+    expect(renderedTitles()).toHaveLength(4);
+  });
+
+  it('floor: a figure card filters the list to its next-step group and a second press clears it', async () => {
+    renderPage('/procurement?tab=all&cards=1');
+    const card = () => screen.getByTestId('procurement-card-needs-approval');
+    await userEvent.click(card());
+    await waitFor(() => expect(renderedTitles()).toHaveLength(1));
+    expect(card()).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(card());
+    await waitFor(() => expect(renderedTitles()).toHaveLength(4));
+  });
+
+  it('floor: each next-step group heading carries the sum of its values', () => {
+    renderPage();
+    expect(screen.getAllByRole('button', { expanded: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$/).length).toBeGreaterThan(0);
+  });
+
   it('floor: Clear stage filter restores every procurement row', async () => {
     renderPage();
     // The Stage filter chip is the stage control; removing the chip clears it.

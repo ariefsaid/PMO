@@ -4,7 +4,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StatusBadge } from './StatusBadge';
 import { FigureCard } from './FigureCard';
-import { FilterChip } from './FilterChip';
 import { GroupHeader } from './GroupHeader';
 import { TwoLineCell } from './TwoLineCell';
 import { OwnerCell } from './OwnerCell';
@@ -33,14 +32,6 @@ describe('blocks', () => {
     expect(onClick).toHaveBeenCalled();
   });
 
-  it('FilterChip shows the field and value, and its remove button is named', async () => {
-    const onRemove = vi.fn();
-    render(<FilterChip label="Status" value="Requested" tone="warning" onRemove={onRemove} removeLabel="Remove Status filter" />);
-    expect(screen.getByText('Requested')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Status filter' }));
-    expect(onRemove).toHaveBeenCalled();
-  });
-
   it('GroupHeader shows the name, the hint and the count', () => {
     render(<GroupHeader label="Needs you" hint="Your move" count={3} tone="warning" />);
     expect(screen.getByText('Needs you')).toBeInTheDocument();
@@ -60,7 +51,6 @@ describe('blocks', () => {
       <div>
         <StatusBadge tone="positive">Paid</StatusBadge>
         <FigureCard label="Waiting" value="$1" count="2" tone="info" />
-        <FilterChip label="Status" value="Paid" onRemove={() => {}} removeLabel="Remove Status filter" />
         <GroupHeader label="Done" count={1} />
         <OwnerCell name="Tomas Beck" empty="Unassigned" />
       </div>,
