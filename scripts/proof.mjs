@@ -3,7 +3,7 @@
  * The rendered proof of one screen: the app page beside its reference page, in 12 renders
  * (2 widths x 3 text sizes x app and reference), written as one page a person reads in one look.
  *
- *   node scripts/proof.mjs /procurement --ref https://margin-finance.reui.io/ledger/transactions --as exec@acme.test
+ *   node scripts/proof.mjs /procurement --ref https://reui.io/blocks/data-grid/advanced/data-grid-advanced-28 --as exec@acme.test
  *   options: --base http://localhost:5173   the running dev server (or SHOT_BASE)
  *            --allow id,id                   finding ids to let through (a known, ticketed defect); they are named on the page
  *            --out docs/private/proof/<name> where the page and the pictures go (default: from the route)
