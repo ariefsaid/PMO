@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge } from '@/src/components/reui/badge';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/src/components/shadcn/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/src/components/shadcn/card';
 
 export interface ActivityPanelProps {
   /** The panel heading (an h2). It names the region. */

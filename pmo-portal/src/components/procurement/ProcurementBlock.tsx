@@ -640,25 +640,6 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     ? t('procurement.inStageToday', 'Today')
     : t('procurement.inStageDaysLong', { count: days, defaultValue_one: '{{count}} day in stage', defaultValue_other: '{{count}} days in stage' })), [t]);
 
-  /** The purchase cell: its name, then number · supplier; below 1280 the table also folds project and requester in here. */
-  const titleCell = useCallback((row: ProcurementWithRefs, withContext: boolean) => (
-          <div className="min-w-0 space-y-0.5">
-            <button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="w-full min-w-0 line-clamp-2 break-words text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-              {row.title}
-            </button>
-            {(row.code || row.pr_number || row.vendor?.name) && (
-              <span className="block min-w-0 break-words text-sm font-normal text-muted-foreground">
-                {(row.code || row.pr_number) && <span className="record-id">{row.code || row.pr_number}</span>}{(row.code || row.pr_number) && row.vendor?.name && ' · '}{row.vendor?.name}
-              </span>
-            )}
-            {withContext && (row.project || row.requested_by) && (
-              <span className="hidden min-w-0 break-words text-sm font-normal text-muted-foreground md:block xl:hidden">
-                {[!projectId && row.project ? projectDisplayName(row.project) : null, row.requested_by?.full_name].filter(Boolean).join(' · ')}
-              </span>
-            )}
-          </div>
-        
-  ), [projectId, setSelected, t]);
 
   const columns = useMemo<Column<ProcurementWithRefs>[]>(() => {
     // Owner tidy ruling 2026-10-29: when every row in view is uncategorized the category carries no information.
