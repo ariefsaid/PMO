@@ -38,7 +38,8 @@ import { CloseoutSection } from './CloseoutSection';
 
 const doc = (id: string, title: string, status = 'Approved', file: string | null = `o/p/${id}/f.pdf`) => ({ id, title, status, file_path: file });
 const item = (p: Partial<WorkOrderCloseoutItem> & Pick<WorkOrderCloseoutItem, 'id' | 'position' | 'name'>): WorkOrderCloseoutItem => ({
-  required: true, startedOn: null, doneOn: null, documentId: null, doneBy: null, doneByName: null, targetDays: null, dueOn: null, ...p,
+  required: true, startedOn: null, doneOn: null, documentId: null, doneBy: null, doneByName: null, targetDays: null, dueOn: null,
+  dependsOnId: null, ...p,
 });
 
 function items(): WorkOrderCloseoutItem[] {
@@ -99,12 +100,32 @@ describe('CloseoutSection', () => {
     expect(h.attach).toHaveBeenCalledWith({ itemId: 'i1', documentId: 'd2' });
   });
 
-  it('AC-WCO-004 a refusal from the database is explained in words', async () => {
-    h.complete.mockRejectedValue(new AppError('x', 'item-out-of-order'));
+  it('AC-WCO-013 a refusal from the database is explained in words', async () => {
+    h.complete.mockRejectedValue(new AppError('x', 'item-blocked'));
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Update Item two' }));
     await user.click(screen.getByRole('button', { name: 'Mark Item two done' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Complete the earlier items first.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Complete the item this one waits for first.');
+  });
+
+  it('AC-WCO-013 an item that records no dependency is current, and a later item waits for the one it names', async () => {
+    h.items = [
+      item({ id: 'i1', position: 1, name: 'Item one', startedOn: '2026-03-01' }),
+      item({ id: 'i3', position: 3, name: 'Item three', startedOn: '2026-03-01' }),
+      item({ id: 'i2', position: 2, name: 'Item two', startedOn: '2026-03-01', dependsOnId: 'i1' }),
+    ];
+    const user = renderIt();
+    const row = (name: string) => within(screen.getByRole('list', { name: 'Close-out checklist' })).getByRole('listitem', { name });
+    expect(within(row('Item three')).getByText('Current')).toBeInTheDocument();
+    expect(within(row('Item two')).getByText('Waiting')).toBeInTheDocument();
+    expect(within(row('Item two')).getByTestId('closeout-blocked-i2')).toHaveTextContent('Waits for Item one');
+    // The blocked item says what it waits for and offers no way to record it; the item with no dependency can be recorded.
+    await user.click(within(row('Item two')).getByRole('button', { name: 'Update Item two' }));
+    const drawer = within(screen.getByRole('dialog', { name: 'Item two' }));
+    expect(drawer.getByText('Waits for Item one · required')).toBeInTheDocument();
+    expect(drawer.queryByRole('button', { name: 'Mark Item two done' })).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(within(row('Item three')).getByRole('button', { name: 'Update Item three' })).toBeInTheDocument();
   });
 
   it('AC-WCO-011 once every required item is done it says the work order can be closed', () => {

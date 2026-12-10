@@ -26,3 +26,13 @@ export function useWorkOrderMaterialCompletion(workOrderId: string | undefined) 
     enabled: Boolean(orgId) && Boolean(workOrderId),
   });
 }
+
+/** The issue lines of one work order that a return can still cite (#3105). Read only when the return form is open. */
+export function useWorkOrderReturnSources(workOrderId: string | undefined, enabled = true) {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery({
+    queryKey: ['wo-return-sources', orgId, workOrderId ?? null],
+    queryFn: () => stockSiteWorkRepository.returnSources(workOrderId!),
+    enabled: Boolean(orgId) && Boolean(workOrderId) && enabled,
+  });
+}

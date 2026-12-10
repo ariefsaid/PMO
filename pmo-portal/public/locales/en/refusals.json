@@ -583,5 +583,8 @@
   "EQ_TERMS_OWNED": "Rental terms can only be entered on a rented machine. Ask an Admin to change its ownership first.",
   "SCH_RECIPIENT_FORBIDDEN": "Choose active people and roles in your organisation who can read this report.",
   "EXPD_RENEW_ONLY": "An equipment officer can renew this document but not add, archive or change anything else.",
-  "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it."
+  "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it.",
+  "ABS_CLOCKED_IN": "You clocked in today, so you cannot also report yourself absent.",
+  "PCI_REPORTED_ABSENT": "You told your crew leader you are not coming in today, so this clock-in is not recorded.",
+  "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead."
 }

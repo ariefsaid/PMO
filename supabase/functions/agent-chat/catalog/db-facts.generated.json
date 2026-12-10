@@ -4722,6 +4722,13 @@
           "ordinal": 8,
           "description": null,
           "select": true
+        },
+        {
+          "name": "depends_on_position",
+          "udt_name": "int2",
+          "ordinal": 9,
+          "description": "The list position this item waits for, or null when it waits for nothing. Always an earlier item, so a list cannot wait in a circle.",
+          "select": true
         }
       ]
     },
@@ -34794,6 +34801,13 @@
           "ordinal": 12,
           "description": null,
           "select": true
+        },
+        {
+          "name": "posted_at",
+          "udt_name": "timestamptz",
+          "ordinal": 13,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -39323,6 +39337,13 @@
           "udt_name": "text",
           "ordinal": 18,
           "description": "A job-role key whose holder (held, not by access level) may attach the item's document and mark it done, besides Finance, an Admin and the project's manager. Copied from the organisation's checklist when the work order is issued; null names no owner.",
+          "select": true
+        },
+        {
+          "name": "depends_on_id",
+          "udt_name": "uuid",
+          "ordinal": 19,
+          "description": "The item on the same work order this one waits for, copied when the work order was issued (#3143); null means it waits for nothing.",
           "select": true
         }
       ]
@@ -45298,6 +45319,17 @@
     },
     {
       "schema": "public",
+      "name": "create_stock_wo_transfer_draft",
+      "arguments": "p_header jsonb, p_lines jsonb, p_client_request_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_header",
+        "p_lines",
+        "p_client_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "create_task_from_incident",
       "arguments": "p_incident uuid",
       "argumentNames": [
@@ -45874,6 +45906,15 @@
         "p_actor_id"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "discard_stock_wo_transfer_draft",
+      "arguments": "p_transfer_id uuid",
+      "argumentNames": [
+        "p_transfer_id"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -48493,6 +48534,13 @@
     },
     {
       "schema": "public",
+      "name": "guard_absence_report_day",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_account_outbox_hold",
       "arguments": "",
       "argumentNames": null,
@@ -48832,6 +48880,20 @@
     {
       "schema": "public",
       "name": "guard_payment_voided_bill",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_phone_check_in_day",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_phone_record_day",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -54318,6 +54380,16 @@
         "p_header",
         "p_lines",
         "p_client_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "post_stock_wo_transfer_draft",
+      "arguments": "p_transfer_id uuid, p_file jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_transfer_id",
+        "p_file"
       ],
       "execute": true
     },
@@ -61404,6 +61476,13 @@
     },
     {
       "schema": "public",
+      "name": "trg_stock_document_wo_transfer_post",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "trg_stock_wo_transfer_pair",
       "arguments": "",
       "argumentNames": null,
@@ -62242,6 +62321,16 @@
         "basis",
         "headroom",
         "signed_headroom"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "work_order_material_progress",
+      "arguments": "p_work_order_id uuid, p_rows jsonb",
+      "argumentNames": [
+        "p_work_order_id",
+        "p_rows"
       ],
       "execute": false
     },

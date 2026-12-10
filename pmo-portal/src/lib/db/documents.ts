@@ -341,10 +341,10 @@ export async function deleteProjectDocument(id: string): Promise<void> {
 // ── Storage operations ──────────────────────────────────────────────────────
 
 import { buildStoragePath } from '@/src/lib/storageKey';
+import { signAttachmentUrl } from '@/src/lib/attachments';
 import {
   ALLOWED_FILE_TYPES,
   DENIED_EXTENSIONS,
-  SIGNED_URL_EXPIRY_SECONDS,
 } from '@/src/lib/fileConstants';
 
 const BUCKET = 'project-documents';
@@ -426,7 +426,7 @@ export async function cleanupStorageObject(filePath: string): Promise<void> {
 
 /**
  * Generate a signed URL for downloading/previewing a document file (FR-DOC-041).
- * Uses SIGNED_URL_EXPIRY_SECONDS (60 min). Returns the signed URL string.
+ * Uses the shared attachment expiry. Returns the signed URL string.
  *
  * When `opts.download` is set, the URL forces a browser download via
  * `Content-Disposition: attachment` (Supabase `download` option) — required
@@ -439,16 +439,7 @@ export async function getSignedDownloadUrl(
   filePath: string,
   opts?: { download?: boolean; expiresIn?: number },
 ): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .createSignedUrl(
-      filePath,
-      opts?.expiresIn ?? SIGNED_URL_EXPIRY_SECONDS,
-      opts?.download ? { download: filePath.split('/').pop() || 'file' } : undefined,
-    );
-  if (error) throw toStorageAppError(error);
-  if (!data?.signedUrl) throw new AppError('Could not generate download link');
-  return data.signedUrl;
+  return signAttachmentUrl(BUCKET, filePath, opts);
 }
 
 /**

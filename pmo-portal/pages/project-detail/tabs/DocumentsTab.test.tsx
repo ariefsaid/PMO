@@ -318,6 +318,17 @@ describe('DocumentsTab — register rows (AC-DOC-001)', () => {
     expect(screen.getByText('Site Plan')).toBeInTheDocument();
     expect(screen.queryByText('Steel Spec')).not.toBeInTheDocument();
   });
+
+  it('keeps a category found only beyond the first page available to filter', async () => {
+    listState.data = [
+      ...withDocumentCount(50),
+      { ...seed[0], id: 'tail-doc', title: 'ZZZ Tail Document', category: 'Tail-only', category_id: 'cat-tail' },
+    ];
+    renderTab();
+    expect(screen.queryByText('ZZZ Tail Document')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), 'Tail-only');
+    expect(screen.getByText('ZZZ Tail Document')).toBeInTheDocument();
+  });
 });
 
 describe('DocumentsTab — register views and selection', () => {
@@ -1622,6 +1633,14 @@ describe('DocumentsTab — Folders view (#2806 AC-DOCTREE-001)', () => {
       drive_id: 'drive-1', item_id: 'file-9', name: 'Survey.pdf', item_kind: 'file', modified_at: '2026-06-02T00:00:00Z', size: 2048,
       web_url: 'https://tenant.sharepoint.com/sites/project/ReferenceSet/Survey.pdf', parent_path: null, content_tag: null, sharepoint_ids: null,
     }] });
+  });
+
+  it('opens the linked folder when its register row falls beyond the first page', async () => {
+    listState.data = [...withDocumentCount(50), { ...linkedFolder, title: 'ZZZ Reference folder' }];
+    renderTab();
+    expect(screen.getByRole('heading', { name: 'Project folders' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ZZZ Reference folder' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open Survey.pdf in SharePoint' })).toBeInTheDocument();
   });
 
   it('AC-DOCTREE-001: a project with a linked folder opens on the folder tree, with the register filters stepped aside', async () => {

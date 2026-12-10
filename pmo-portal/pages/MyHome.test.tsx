@@ -1,7 +1,7 @@
 /** AC-LA-011 (#2710) — the light account's phone home screen: four sections, Foreman roster, clock-in through the existing path. */
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -127,6 +127,61 @@ describe('AC-SD-007 a field worker says they are not coming in today', () => {
     h.get.mockResolvedValue({ ...home, work_orders: [{ ...home.work_orders[0], my_worker_id: null }] });
     mount();
     await screen.findByText('Pour slab');
+    expect(screen.queryByTestId('absent-open')).toBeNull();
+  });
+
+  it('#3200 reads the report by the signed-in person’s own workforce record, never the first report of the day', async () => {
+    mount();
+    await screen.findByRole('heading', { name: 'Not coming in today?' });
+    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21', 'pw1'));
+  });
+});
+
+const clockedIn = { ...home, work_orders: [{ ...home.work_orders[0], check_in: { state: 'clocked_in', at: '2026-11-21T00:14:00Z' } }] };
+
+describe('#3238 a day holds a clock-in or an absence report, not both', () => {
+  it('once clocked in today, the absence report is not offered', async () => {
+    h.get.mockResolvedValue(clockedIn);
+    mount();
+    await screen.findByText(/Clocked in at/);
+    expect(screen.queryByTestId('absent-open')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Not coming in today?' })).toBeNull();
+  });
+
+  it('clocking in from the home withdraws the absence report that was offered', async () => {
+    mount();
+    expect(await screen.findByTestId('absent-open')).toBeInTheDocument();
+    h.get.mockResolvedValue(clockedIn);
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Clock in' }));
+    await waitFor(() => expect(screen.queryByTestId('absent-open')).toBeNull());
+  });
+
+  it('a check-in still waiting for a supervisor is not a clock-in: the absence report is still offered', async () => {
+    h.get.mockResolvedValue({ ...home, work_orders: [{ ...home.work_orders[0], check_in: { state: 'pending', at: '2026-11-21T00:14:00Z', outcome: 'outside' } }] });
+    mount();
+    expect(await screen.findByTestId('absent-open')).toBeInTheDocument();
+  });
+
+  it('once reported absent today, Clock in is not offered and the card says why', async () => {
+    h.myAbsence.mockResolvedValue({ reason: 'sick', note: null });
+    mount();
+    expect(await screen.findByTestId('clock-in-absent')).toHaveTextContent('You told your crew leader you are not coming in today, so you cannot clock in. Ask them to record your attendance.');
+    expect(screen.queryByRole('button', { name: /Clock in/ })).toBeNull();
+  });
+
+  it('the person still sees the work order they are rostered on', async () => {
+    h.myAbsence.mockResolvedValue({ reason: 'sick', note: null });
+    mount();
+    await screen.findByTestId('clock-in-absent');
+    expect(screen.getByText('Slab works')).toBeInTheDocument();
+    expect(screen.getByText('Crew: Crew 1')).toBeInTheDocument();
+  });
+
+  it('a day written with both before this rule keeps the report it already sent, and offers no change', async () => {
+    h.get.mockResolvedValue(clockedIn);
+    h.myAbsence.mockResolvedValue({ reason: 'sick', note: null });
+    mount();
+    expect(await screen.findByTestId('absent-reported')).toHaveTextContent('I am sick');
     expect(screen.queryByTestId('absent-open')).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('phone home reads', () => {
-  it('starts lower absence and delivery sections only when they enter the viewport', async () => {
+  it('the delivery read waits for its section to enter the viewport; the absence read starts with the home, and both cards share it', async () => {
     const reveal: Array<() => void> = [];
     vi.stubGlobal('IntersectionObserver', class {
       constructor(callback: (rows: Array<{ isIntersecting: boolean }>) => void) { reveal.push(() => callback([{ isIntersecting: true }])); }
@@ -44,11 +44,14 @@ describe('phone home reads', () => {
     h.get.mockResolvedValue(home([wo('pw1')]));
     mount();
     await screen.findByRole('heading', { name: 'Clock in' });
-    expect(h.myAbsence).not.toHaveBeenCalled();
+    // #3238: the clock-in card is first on the screen and offers no tap to a person who reported absent, so it needs the report at
+    // once. That read no longer waits for the absence section. It is the same request for both cards: one is sent.
+    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21', 'pw1'));
     expect(h.deliveries).not.toHaveBeenCalled();
     act(() => reveal.forEach((show) => show()));
-    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21'));
     await waitFor(() => expect(h.deliveries).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('heading', { name: 'Not coming in today?' })).toBeInTheDocument();
+    expect(h.myAbsence).toHaveBeenCalledTimes(1);
   });
   it('the notices read starts with the home read, not after it', async () => {
     h.get.mockReturnValue(new Promise(() => undefined)); // the home never answers in this test
@@ -88,6 +91,6 @@ describe('phone home reads', () => {
     h.get.mockResolvedValue(home([wo('pw1')]));
     mount();
     await screen.findByRole('heading', { name: 'Not coming in today?' });
-    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21'));
+    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21', 'pw1'));
   });
 });

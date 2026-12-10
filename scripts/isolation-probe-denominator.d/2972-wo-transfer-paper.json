@@ -1,0 +1,7 @@
+{
+  "definer_functions": [
+    "create_stock_wo_transfer_draft(jsonb,jsonb,uuid)",
+    "post_stock_wo_transfer_draft(uuid,jsonb)",
+    "discard_stock_wo_transfer_draft(uuid)"
+  ]
+}

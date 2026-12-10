@@ -98,6 +98,7 @@
   "history": {
     "corrected": "Correction started",
     "created": "Created",
+    "photo_removed": "Paper-form photo removed",
     "returned": "Returned",
     "submitted": "Submitted",
     "superseded": "Replaced by a correction",
@@ -218,6 +219,10 @@
     "file": "Photo file",
     "none": "No photos yet",
     "paperForm": "Paper form",
+    "remove": "Remove",
+    "removeBody": "The removal is kept in the report history.",
+    "removeConfirm": "Remove photo",
+    "removeTitle": "Remove the paper-form photo?",
     "retry": "Retry",
     "submittedOnly": "Photos can be added only before the report is submitted.",
     "title": "Photos"

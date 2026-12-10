@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { closeoutItemActionable, closeoutItemAgeDays, closeoutRemaining } from './closeoutChecklist';
+import { closeoutItemActionable, closeoutItemAgeDays, closeoutItemBlocker, closeoutRemaining, type CloseoutItemLike } from './closeoutChecklist';
 
 describe('closeout checklist derivations', () => {
   it('AC-WCO-008 an open first item counts from the issue date to today', () => {
     expect(closeoutItemAgeDays({ startedOn: '2026-03-01', doneOn: null }, '2026-03-11')).toBe(10);
   });
-  it('AC-WCO-008 a later item counts from the previous item done date, and a done item stops at its done date', () => {
+  it('AC-WCO-008 every item counts from its started day, and a done item stops at its done date', () => {
     expect(closeoutItemAgeDays({ startedOn: '2026-03-05', doneOn: null }, '2026-03-11')).toBe(6);
     expect(closeoutItemAgeDays({ startedOn: '2026-03-05', doneOn: '2026-03-08' }, '2026-03-30')).toBe(3);
   });
@@ -22,14 +22,27 @@ describe('closeout checklist derivations', () => {
     expect(closeoutRemaining(items)).toBe(2);
     expect(closeoutRemaining([])).toBe(0);
   });
-  it('AC-WCO-004 a required item waits only on earlier required items; an optional item never waits', () => {
+  it('AC-WCO-013 an item that records no dependency never waits, whatever its position', () => {
     const items = [
-      { required: false, doneOn: null },
-      { required: true, doneOn: null },
-      { required: true, doneOn: null },
-      { required: false, doneOn: null },
+      { id: 'i1', required: true, startedOn: '2026-03-01', doneOn: null },
+      { id: 'i2', required: true, startedOn: '2026-03-01', doneOn: null },
+      { id: 'i3', required: false, startedOn: '2026-03-01', doneOn: null },
     ];
-    expect(items.map((_, i) => closeoutItemActionable(items, i))).toEqual([true, true, false, true]);
-    expect(closeoutItemActionable([{ required: true, doneOn: '2026-03-02' }], 0)).toBe(false);
+    expect(items.map((_, i) => closeoutItemActionable(items, i))).toEqual([true, true, true]);
+    expect(closeoutItemActionable([{ required: true, startedOn: null, doneOn: '2026-03-02' }], 0)).toBe(false);
+  });
+  it('AC-WCO-013 an item waits only for the item it records a dependency on', () => {
+    const items: CloseoutItemLike[] = [
+      { id: 'i1', required: true, startedOn: '2026-03-01', doneOn: null },
+      { id: 'i2', required: true, startedOn: '2026-03-01', doneOn: null, dependsOnId: 'i1' },
+      { id: 'i3', required: true, startedOn: '2026-03-01', doneOn: null },
+    ];
+    expect(closeoutItemActionable(items, 1)).toBe(false);
+    expect(closeoutItemBlocker(items, 1)).toBe('i1');
+    expect(closeoutItemActionable(items, 2)).toBe(true);
+    expect(closeoutItemBlocker(items, 2)).toBeNull();
+    items[0].doneOn = '2026-03-02';
+    expect(closeoutItemActionable(items, 1)).toBe(true);
+    expect(closeoutItemBlocker(items, 1)).toBeNull();
   });
 });

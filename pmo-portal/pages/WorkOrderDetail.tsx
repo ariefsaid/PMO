@@ -38,6 +38,7 @@ import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 
 const WorkOrderSupplyWarning = React.lazy(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));
 const ScopeSection = React.lazy(() => import('./work-order-detail/ScopeSection').then((module) => ({ default: module.ScopeSection })));
+const ProgressCurveSection = React.lazy(() => import('./work-order-detail/ProgressCurveSection').then((module) => ({ default: module.ProgressCurveSection })));
 const SiteReportsSection = React.lazy(() => import('./work-order-detail/SiteReportsSection').then((module) => ({ default: module.SiteReportsSection })));
 const SectionsSection = React.lazy(() => import('./work-order-detail/SectionsSection').then((module) => ({ default: module.SectionsSection })));
 const SiteCheckpointFlag = React.lazy(() => import('./work-order-detail/SiteCheckpointFlag').then((module) => ({ default: module.SiteCheckpointFlag })));
@@ -360,6 +361,17 @@ const WorkOrderDetail: React.FC = () => {
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
+            {/* The scope section above reads the same data and owns its error and Retry; the curve waits for it. */}
+            {!(allocations.isError || boq.isError || bastList.isError) && <ProgressCurveSection
+              startDate={row.start_date}
+              endDate={row.end_date}
+              allocations={allocations.data ?? []}
+              items={boq.data ?? []}
+              acceptances={acceptances}
+              isPending={allocations.isPending || boq.isPending || bastList.isPending}
+              isError={allocations.isError || boq.isError || bastList.isError}
+              onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }}
+            />}
             <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             </WhenNearViewport>

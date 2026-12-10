@@ -19,6 +19,16 @@
       "line": "Contract line",
       "accepted": "Accepted",
       "percent": "Complete"
+    },
+    "progressCurve": {
+      "title": "Progress curve",
+      "emptyTitle": "No dated progress plan yet",
+      "emptySub": "Add start and end dates and allocate contract lines to compare planned and actual progress.",
+      "loadError": "Couldn't load the progress curve",
+      "errorSub": "The work-order scope could not be read. Try again.",
+      "planned": "Planned",
+      "actual": "Actual",
+      "summary": "Work-order progress curve: actual {{actual}}, planned {{planned}} on {{date}}."
     }
   },
   "costs": {

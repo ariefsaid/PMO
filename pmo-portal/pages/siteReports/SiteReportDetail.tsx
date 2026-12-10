@@ -408,7 +408,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
         <SiteCheckpoints workOrderId={report.work_order_id} workDate={report.work_date} projectManagerId={project?.project_manager_id ?? null} canRecordDay />
 
-        <SiteReportPhotos report={report} photos={detail.photos} canWrite={report.author_id === userId || can('create', 'dailySiteReport', ctx)} />
+        <SiteReportPhotos report={report} photos={detail.photos} canWrite={report.author_id === userId || can('create', 'dailySiteReport', ctx)} currentUserId={userId} isAdmin={can('delete', 'dailySiteReport', ctx)} />
 
         <RecordSection title={t('note.title', 'Note')}>
           <TextArea label={t('note.title', 'Note')} hideLabel value={form.note} disabled={!editable} onChange={(v) => update({ note: v })} maxLength={2000} />
@@ -418,7 +418,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <ol className="space-y-1">
             {detail.events.map((e) => (
               <li key={e.id} className="text-foreground">
-                <span className="tabular-nums text-muted-foreground">{formatDay(e.at)}</span> {t(`history.${e.action}`, e.action)}{e.reason ? ` · ${e.reason}` : ''}
+                <span className="tabular-nums text-muted-foreground">{formatDay(e.at)}</span> {t(`history.${e.action}`, e.action)}{e.actor?.full_name ? ` · ${e.actor.full_name}` : ''}{e.reason ? ` · ${e.reason}` : ''}
               </li>
             ))}
           </ol>
