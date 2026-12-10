@@ -22,13 +22,13 @@ import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
-import { ListPage, type StatTile } from '@/src/components/ui';
+import { ListPage } from '@/src/components/ui/ListPage';
+import type { StatTile } from '@/src/components/ui/StatTiles';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
