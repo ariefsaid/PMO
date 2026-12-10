@@ -5,7 +5,7 @@
  * jsdom has no layout, so a real pointer drag cannot resolve a date. The gantt is wrapped to
  * capture its props, and the commit gate (`onEventUpdate`, the call ReUI makes when a drag or
  * resize is released) is invoked exactly as the gantt invokes it. The pointer path itself is
- * proven in the browser (scripts/ux-proof.sh + the Timeline e2e).
+ * proven in the browser (the Timeline e2e).
  */
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';

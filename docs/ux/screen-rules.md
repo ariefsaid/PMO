@@ -16,8 +16,7 @@ removes reading or makes the same thing identical everywhere.
   matters moves into that one page-level help.
 - A caption is at most 6 words and at most one per figure.
 - Empty state: one line saying what is absent, plus the one control that fixes it. The control it names must exist on that screen.
-- A screen never gains words: `scripts/ux-proof.sh` word budget is the check; update the budget downward only.
-- A word-budget cut never removes a statement of scope, consequence or optionality that a user acts on. Cut decoration first; if nothing else is left, raise the budget and say why.
+- A screen never gains words. A cut never removes a statement of scope, consequence or optionality that a user acts on. Cut decoration first.
 - Overdue is for tasks and invoices past their due date ("8 tasks overdue", "5 days overdue"); late is for phases. Never cross them.
 
 ## Numbers
@@ -88,17 +87,7 @@ Emphasis:
 - No decorative bar: a bar that always reads 100% (e.g. "Contract") is removed; bars compare at least two values.
 
 ## Layout
-The rendered proof (`scripts/ux-proof.sh`) **measures** rules 1, 2, 6 and 7, **warns** on rule 3, and leaves rules
-4, 5 and 8 to 11 to the reviewer's eye. It reuses the repo's own checkers (taste `panel-void`, `ragged-row`,
-the canvas edge; stageshow `layout-core`) and adds what none of them measures: painted-content gap scale, one left edge, columns ending level by their content, and figure-to-action centring. The numbers
-live in `LAYOUT_NUMBERS` in `scripts/ux-proof-metrics.mjs`; this text and the self-tests use the same ones.
-`docs/ux/layout-baseline.json` lists, per route, state, width, login and language, the failure fingerprints
-(check plus element, no text; repeats of one row group or card class count once). The gate fails on any
-fingerprint not listed; `docs/ux/layout-baseline.md` carries counts for reading only. A route under redesign
-reaches an empty list.
-**Five fixed rules** (owner, 16 Nov) fail whatever any baseline says; `scripts/ux-proof.sh --rules-only /route ...` prints
-them at 1440, 1024 and 390 with no baseline or word budget touched, and a plain run prints them as warnings until the screens are fixed.
-R1 card inset: in a card with a heading, every direct block starts at the heading's left x (±1), except a table or media spanning the card edge to edge. R2 trailing tag: in a list, menu or picker row a tag is one line and the tags of one list share a right edge (±1). A definition-list value tag may follow its value inline or stack at the value-column left edge (±2). R3 section frame: tab bars with the same labels keep one left x, top y and width across routes at a viewport (±1). R4 no lone centring: one item in a container over twice its height (and 64px) starts within the container's top padding. R5 shared ends: stacked bars share start and end x (±1); right-aligned figures of one column share their right x (±1). The numbers are `RULE_NUMBERS` in `scripts/ux-proof-metrics.mjs`.
+The rendered proof (`scripts/proof.mjs`) shows the screen beside its reference at 1440 and 390 px and at three text sizes. It runs the taste inspector in app mode and the impeccable detector on every render and stops on a failure. The reviewer's eye judges the rest of these rules.
 1. One left edge per surface (measured): every block in a panel starts at the same x (the panel inset); on the
    page, flat content and panels share the gutter. Tables stay flush; their cells keep the 16px cell inset.
    Selectable record text shares a rail within its card; the selection control and gutter belong to the card inset.

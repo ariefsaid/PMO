@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { blockingFindings, rawColours, critiqueScore, renderPlan, TEXT_SIZES, WIDTHS } from './proof.mjs';
+
+test('the plan is 12 renders: 2 widths x 3 text sizes x app and reference', () => {
+  const plan = renderPlan();
+  assert.equal(plan.length, 12);
+  assert.deepEqual(TEXT_SIZES.map((s) => s.name), ['default', 'large', 'larger']);
+  assert.deepEqual(WIDTHS, [1440, 390]);
+  assert.equal(plan.filter((r) => r.side === 'app').length, 6);
+  assert.equal(new Set(plan.map((r) => `${r.side}-${r.size}-${r.width}`)).size, 12);
+});
+
+test('only a taste FAIL, a detector warning or error, and a raw colour block', () => {
+  const found = blockingFindings({
+    taste: [{ level: 'FAIL', id: 'heavy-shadow', width: 1440 }, { level: 'WARN', id: 'edge-text', width: 390 }],
+    detect: [{ antipattern: 'nested-cards', severity: 'warning' }, { antipattern: 'em-dash-overuse', severity: 'advisory', advisory: true }],
+    raw: [{ where: 'style', value: '#ff00aa' }],
+  });
+  assert.deepEqual(found.map((f) => f.id).sort(), ['heavy-shadow', 'nested-cards', 'raw-colour']);
+});
+
+test('no findings, no block', () => {
+  assert.deepEqual(blockingFindings({ taste: [], detect: [], raw: [] }), []);
+});
+
+test('raw colours: literal colours in inline style or arbitrary classes, never a token', () => {
+  const hits = rawColours([
+    { style: 'background:#ff00aa', cls: '' },
+    { style: 'color: rgb(1, 2, 3)', cls: '' },
+    { style: '', cls: 'p-2 bg-[#12ab34] text-sm' },
+    { style: 'color: var(--foreground)', cls: 'text-muted-foreground bg-[var(--card)]' },
+    { style: 'width: 20px', cls: 'w-[320px]' },
+    { style: '', cls: 'bg-[hsl(var(--input))] from-[hsl(var(--foreground)/0.16)]' },
+    { style: 'mask-image: linear-gradient(to right, #000, transparent)', cls: '' },
+  ]);
+  assert.equal(hits.length, 3);
+});
+
+test('critique score: the newest snapshot that names the route; none is not an error', () => {
+  const snaps = [
+    { mtime: 1, text: '{"target":"/other","total_score":30,"max_score":40}' },
+    { mtime: 2, text: '{"target":"/procurement","total_score":24,"max_score":32}' },
+    { mtime: 3, text: '{"target":"/procurement","total_score":28,"max_score":40}' },
+  ];
+  assert.equal(critiqueScore(snaps, '/procurement'), '28/40');
+  assert.equal(critiqueScore(snaps, '/nowhere'), null);
+  assert.equal(critiqueScore([], '/procurement'), null);
+});
+
+test('the same finding on two widths is one line with a count', () => {
+  const found = blockingFindings({ taste: [{ level: 'FAIL', id: 'heavy-shadow', message: 'x', width: 1440 }, { level: 'FAIL', id: 'heavy-shadow', message: 'x', width: 390 }] });
+  assert.equal(found.length, 1);
+  assert.equal(found[0].count, 2);
+});
+
+test('an allowed id does not block', () => {
+  assert.equal(blockingFindings({ detect: [{ antipattern: 'nested-cards', severity: 'warning' }], allow: ['nested-cards'] }).length, 0);
+});

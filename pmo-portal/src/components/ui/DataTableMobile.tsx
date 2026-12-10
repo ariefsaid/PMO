@@ -122,7 +122,7 @@ function DataTableMobileCardInner<Row>({
   const footContent = footCol ? footCol.cell(row) : null;
   return (
     // data-record-row marks this as ONE record of the list for the rendered UX gate
-    // (scripts/ux-proof-metrics.mjs): record words are data, never chrome. Keep it when
+    // (the retired word budget): record words are data, never chrome. Keep it when
     // restructuring the card — inference alone lets the first card into the word budget.
     <li
       key={rowId}
