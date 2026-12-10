@@ -885,9 +885,6 @@
   "budgetMap": {
     "overheadsHint": "Biaya langsung proyek, bukan biaya overhead perusahaan."
   },
-  "invoiceLine": {
-    "amount": "Jumlah"
-  },
   "billingKind": {
     "label": "Jenis penagihan",
     "contract": "Penagihan kontrak",

@@ -1,7 +1,7 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Combobox, EntityFormModal, FormGrid, FormLine, FormLineFigure, FormLines, FormSection, Icon, NumberField, SelectField, TextField, useIsDesktop, type ComboboxOption, type SubmitError } from '@/src/components/ui';
+import { Button, Combobox, EntityFormModal, FormGrid, FormLine, FormLines, FormSection, Icon, NumberField, SelectField, TextField, useIsDesktop, type ComboboxOption, type SubmitError } from '@/src/components/ui';
 import { useEntityForm } from '@/src/components/ui/useEntityForm';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useClientCompanyOptions, useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
@@ -286,21 +286,15 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
 
       <FormSection legend={t('financeCopy.lineItemsSection', 'Line items')}>
         <FormLines
-          columns="minmax(0,1fr) 5rem 7rem 7rem 2.25rem"
+          columns="minmax(0,1fr) 5rem 7rem 2.25rem"
           heads={[
             { label: t('financeCopy.description', 'Description') },
             { label: t('financeCopy.qty', 'Qty'), numeric: true },
             { label: t('financeCopy.rate', 'Rate'), numeric: true },
-            { label: t('finance:invoiceLine.amount', 'Amount'), numeric: true },
             { label: '' },
           ]}
         >
           {lineItems.map((item, index) => {
-            const lineQty = parseQuantity(item.qty);
-            const lineRate = parseRate(item.rate);
-            const lineAmount = lineQty !== null && lineRate !== null && draftReviewCurrency
-              ? formatCurrency(lineQty * lineRate, draftReviewCurrency, { precision: 'minor' })
-              : '—';
             return (
               <FormLine key={index}>
                 <div className="min-w-0 space-y-2">
@@ -381,7 +375,6 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
                   prefix={moneyPrefix}
                   helper={projectCurrencyUnavailable ? t('uxs15.currencyUnavailable', 'Project currency unavailable.') : undefined}
                 />
-                <FormLineFigure label={t('finance:invoiceLine.amount', 'Amount')}>{lineAmount}</FormLineFigure>
                 {lineItems.length > 1 ? (
                   <Button
                     type="button"

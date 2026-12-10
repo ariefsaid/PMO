@@ -885,9 +885,6 @@
   "budgetMap": {
     "overheadsHint": "Direct project cost, not company overhead."
   },
-  "invoiceLine": {
-    "amount": "Amount"
-  },
   "billingKind": {
     "label": "Billing kind",
     "contract": "Contract billing",
