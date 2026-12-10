@@ -94,7 +94,10 @@ vi.mock('@/src/hooks/useDocuments', () => ({
   useDocuments: () => listState,
   useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => {
     pageSearches.push(options.search);
-    return useMemo(() => mockDocumentRegisterPage(listState, options), [listState.data, listState.isPending, listState.isError, JSON.stringify(options)]);
+    const optionsKey = JSON.stringify(options);
+    // The mock keeps one page object per option VALUE, as the real query cache does; a new options object with the same values reuses it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return useMemo(() => mockDocumentRegisterPage(listState, options), [listState.data, listState.isPending, listState.isError, optionsKey]);
   },
   useDocumentMutations: () => ({ ...mutations, refresh: vi.fn() }),
   useChildDocument: (parentId: string | null) => ({
