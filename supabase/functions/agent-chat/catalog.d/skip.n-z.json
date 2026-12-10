@@ -57,6 +57,10 @@
       "reason": "settings"
     },
     {
+      "table": "org_tool_kit_items",
+      "reason": "settings"
+    },
+    {
       "table": "payment_files",
       "reason": "files"
     },
@@ -310,6 +314,10 @@
     },
     {
       "table": "work_order_crews",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_equipment",
       "reason": "internal"
     },
     {

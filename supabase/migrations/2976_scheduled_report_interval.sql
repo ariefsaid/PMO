@@ -1,4 +1,6 @@
 -- #3096: interval schedules use the existing recipient and report pipeline.
+-- drops: scheduled_report_tick() | "r record; v_local timestamp; v_date date; v_key text; v_from date; v_rows integer; v_total integer := 0;" | the declare line gains v_slot for hourly runs
+-- drops: scheduled_report_tick() | "v_key  := r.kind || ':' || v_date::text;" | an hourly run keys on its hour, and the daily key keeps one space before :=
 alter table public.scheduled_reports drop constraint scheduled_reports_frequency_check;
 alter table public.scheduled_reports add constraint scheduled_reports_frequency_check check (frequency in ('daily', 'weekly', 'hourly'));
 alter table public.scheduled_reports add column interval_hours integer, add column interval_end_time time;

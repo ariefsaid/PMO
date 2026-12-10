@@ -97,8 +97,10 @@ export async function listDocumentRegisterPage(projectId: string, options: Docum
   const { data, error } = await supabase.rpc('project_document_register_page', { p_project_id: projectId, p_options: { ...options } });
   if (error) throwWrite(error);
   if (!data) throw new AppError('Document register returned no result');
-  // JSON results describe the register page in the interface above.
-  return data as unknown as DocumentRegisterPage;
+  // The function returns jsonb: check the shape the screen relies on before trusting the interface above.
+  const page = data as unknown as DocumentRegisterPage;
+  if (!Array.isArray(page.rows) || typeof page.total !== 'number') throw new AppError('Document register returned an unexpected result');
+  return page;
 }
 
 /**

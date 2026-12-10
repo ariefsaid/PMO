@@ -99,6 +99,8 @@ const PRE_GATE_DEBT = [
  * @type {Array<{file: string, reason: string, until: string}>}
  */
 const SHAPE_NOT_IN_TYPES = [
+  { file: 'src/lib/db/documents.ts', until: 'project_document_register_page: \\{[\\s\\S]*?Returns: Json',
+    reason: '`project_document_register_page` is declared `returns jsonb`; the module checks the page shape before using it.' },
   { file: 'src/lib/db/equipmentAvailability.ts', until: 'change_equipment_rental_rate: \\{[\\s\\S]*?p_new_rate: number',
     reason: 'A rental rate goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
   { file: 'src/lib/viewspec/executor.ts', until: '\\n      projects: \\{\\n        Row',
