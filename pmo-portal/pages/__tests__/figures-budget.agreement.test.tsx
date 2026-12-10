@@ -257,7 +257,7 @@ describe('S01 budget figure agreement on real screens', () => {
   it('shows spending and the position after open orders on two budget card lines', async () => {
     const view = renderFigureAgreementRoute(projectOverviewRoute);
     const card = await waitFor(() => {
-      const node = view.container.querySelector('section[aria-labelledby="pd-cost"]');
+      const node = view.container.querySelector('[role="region"][aria-labelledby="pd-cost"]');
       expect(node).toHaveTextContent('Committed');
       return node!;
     });
@@ -274,8 +274,8 @@ describe('S01 budget figure agreement on real screens', () => {
       usedRatio: null, usedPercent: null, consumptionVariance: null, riskEligible: false, atRisk: null,
     });
     const view = renderFigureAgreementRoute(projectOverviewRoute);
-    await waitFor(() => expect(view.container.querySelector('section[aria-labelledby="pd-cost"]')).toHaveTextContent('Open orders are unknown'));
-    expect(view.container.querySelector('section[aria-labelledby="pd-cost"]')).not.toHaveTextContent(/Left after (?:open )?orders \$[\d,]+/u);
+    await waitFor(() => expect(view.container.querySelector('[role="region"][aria-labelledby="pd-cost"]')).toHaveTextContent('Open orders are unknown'));
+    expect(view.container.querySelector('[role="region"][aria-labelledby="pd-cost"]')).not.toHaveTextContent(/Left after (?:open )?orders \$[\d,]+/u);
   });
 
   it('uses the canonical PMO commitment on both cards even if order rows differ', async () => {
@@ -286,7 +286,7 @@ describe('S01 budget figure agreement on real screens', () => {
     });
     setFigureAgreementProcurementOverride([{ id: 'order-1', status: 'Ordered', budget_category: 'Labor', currency: 'USD', open_commitment: 900, approved_total_value: 900, total_value: 900 }]);
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    const card = () => overview.container.querySelector('section[aria-labelledby="pd-cost"]');
+    const card = () => overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]');
     await waitFor(() => expect(card()).toHaveTextContent('Committed $400'));
     expect(card()).toHaveTextContent('Left after open orders $100');
     overview.unmount();
@@ -310,7 +310,7 @@ describe('S01 budget figure agreement on real screens', () => {
     });
     setFigureAgreementProcurementOverride([{ id: 'order-1', status: 'Ordered', budget_category: 'Labor', currency: 'USD', open_commitment: amount, approved_total_value: amount, total_value: amount }]);
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    const card = () => overview.container.querySelector('section[aria-labelledby="pd-cost"]');
+    const card = () => overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]');
     await waitFor(() => expect(card()).toHaveTextContent(committed));
     if (left === null) expect(card()).toHaveTextContent('Left after open orders is unknown');
     else expect(card()).toHaveTextContent(`Left after open orders ${left}`);
@@ -333,7 +333,7 @@ describe('S01 budget figure agreement on real screens', () => {
       usedRatio: null, usedPercent: null, consumptionVariance: null, riskEligible: false, atRisk: null,
     });
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    const card = () => overview.container.querySelector('section[aria-labelledby="pd-cost"]');
+    const card = () => overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]');
     await waitFor(() => expect(card()).toHaveTextContent(reason));
     if (saidOnceInstead) expect(card()).not.toHaveTextContent(saidOnceInstead);
     expect(card()).not.toHaveTextContent(/Within budget|over budget/i);
@@ -356,7 +356,7 @@ describe('S01 budget figure agreement on real screens', () => {
       usedRatio: null, usedPercent: null, consumptionVariance: null, riskEligible: false, atRisk: null,
     });
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    const card = () => overview.container.querySelector('section[aria-labelledby="pd-cost"]');
+    const card = () => overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]');
     await waitFor(() => expect(card()).toHaveTextContent('Budget is unavailable for comparison'));
     expect(card()).toHaveTextContent("Spending isn't linked yet.");
     expect(card()).not.toHaveTextContent('Spending is unavailable');
