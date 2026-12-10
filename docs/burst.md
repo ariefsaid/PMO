@@ -18,8 +18,8 @@ the fan-out in steps 1, 2 and 5.
    "Worker brief" below (`.claude/hooks/burst-gate.sh` refuses one that does not).
 3. **Integrate.** Merge every branch into one integration branch named `batch/<date>-<topic>`
    (`git merge --no-ff`). Renumber colliding migrations with `scripts/renumber-migration.sh`.
-4. **Fast checks, then one push.** `scripts/prove.sh` runs guards, typecheck, both lints and the
-   unit tests the diff reaches, and lists every red at the end. Fix them all, push the batch branch
+4. **Fast checks, then one push.** `scripts/prove.sh` runs guards, typecheck and both lints, and
+   lists every red at the end. Fix them all, push the batch branch
    and open the PR to `dev`. CI is the full proof. For a screen change, start `scripts/prove.sh
    --box` at the same time: CI runs no browser test on a PR to `dev`.
 5. **Collect the whole list.** Let CI and the box finish. Every CI step runs after an earlier red,

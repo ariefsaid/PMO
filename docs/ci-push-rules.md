@@ -6,7 +6,7 @@ fourth CI round on one branch is refused without the owner's quoted OK.
 
 | Step | Command | What it does |
 |---|---|---|
-| Fast checks | `scripts/prove.sh` | Runs guards, typecheck, both lints and the unit tests the diff reaches. Every step runs after a red, and the end lists every red. |
+| Fast checks | `scripts/prove.sh` | Runs guards, typecheck and both lints. Every step runs after a red, and the end lists every red. Unit tests: the worker runs its own, CI runs them all. |
 | Browser journeys | `scripts/prove.sh --box` | Runs the journeys the diff reaches on the test box, at the same time as CI. CI runs no browser test on a pull request to `dev`. It pushes its own `box/` branch, which starts no CI. |
 
 1. **Every round shows every red.** Each CI step runs after an earlier red. Let the round and the box run
