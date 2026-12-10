@@ -67,9 +67,9 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
   refuses a new key in `common.json`.
 - Regenerate `package-lock.json` with `scripts/relock.sh`; `npm install` on a Mac drops Linux-only
   entries and breaks CI.
-- Run database and browser tests on the test box: push the branch as `box/<name>` (no PR, no CI),
-  then `scripts/test-box.sh`. The local Supabase stack is shared by every worktree: wrap any local
-  database command in `scripts/with-db-lock.sh`.
+- Database and browser tests run on the test box, not the shared local stack: push the branch as
+  `box/<name>` (no PR, no CI), then `scripts/test-box.sh`. A batch worker runs only its own unit
+  test (`docs/burst.md`). Wrap any local database command in `scripts/with-db-lock.sh`.
 - Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only. Secrets
   come through `op-get.sh`; token files and `.env` files stay unread.
 - Before pushing any branch, run `scripts/prove.sh`; the pre-push hook refuses a commit it has not
