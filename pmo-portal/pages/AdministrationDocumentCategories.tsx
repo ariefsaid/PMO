@@ -204,6 +204,7 @@ const NewCategory: React.FC<{ busy: boolean; open: boolean; onClose: () => void;
         placeholder={t('administration:documentCategories.namePlaceholder', 'e.g. Commercial approval')}
         wrapperClassName="max-w-md"
         fullWidth
+        titleField
       />
       <RoleBoxes
         idPrefix="cat-new"

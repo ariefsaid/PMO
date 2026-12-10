@@ -8,6 +8,8 @@
  *            --allow id,id                   finding ids to let through (a known, ticketed defect); they are named on the page
  *            --ref-clip preview|<css selector> clip the reference render to one element ("preview" = the block's preview
  *                                             frame on reui.io, opened on its own address at the frame's width, so no site menu); default: the whole page
+ *            --click <selector>               click this element on the app page after it loads, before the picture, so a
+ *                                             dialog or drawer is open in it; repeat the flag for several clicks in order
  *            --out docs/private/proof/<name> where the page and the pictures go (default: from the route)
  *
  * On every app render it runs three checks:
@@ -43,6 +45,17 @@ const HEIGHT = { 1440: 900, 390: 844 };
 export function refClipSelector(value) {
   if (!value) return null;
   return value === 'preview' ? 'iframe[src*="/preview/"]' : value;
+}
+
+/** Pure: pull every `--click <selector>` out of the arguments. Returns the selectors, in order, and the arguments left. */
+export function takeClicks(args) {
+  const steps = [];
+  const rest = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--click' && args[i + 1] !== undefined) steps.push(args[++i]);
+    else rest.push(args[i]);
+  }
+  return { steps, rest };
 }
 
 /** Pure: the 12 renders. */
@@ -138,7 +151,7 @@ function readCritiques() {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const { steps: clicks, rest: args } = takeClicks(process.argv.slice(2));
   const take = (name, def) => { const i = args.indexOf(name); if (i === -1) return def; return args.splice(i, 2)[1] ?? def; };
   const ref = take('--ref');
   const role = take('--as', 'exec@acme.test');
@@ -147,7 +160,7 @@ async function main() {
   const allow = take('--allow', '').split(',').filter(Boolean);
   const route = args[0];
   if (!route?.startsWith('/') || !ref || !/^https?:/.test(ref)) {
-    console.error('usage: node scripts/proof.mjs /route --ref https://reference.example/page [--as seed-user-email] [--base http://localhost:5173] [--ref-clip preview] [--out dir]');
+    console.error('usage: node scripts/proof.mjs /route --ref https://reference.example/page [--as seed-user-email] [--base http://localhost:5173] [--ref-clip preview] [--click selector] [--out dir]');
     process.exit(2);
   }
   const out = resolve(take('--out', join(ROOT, 'docs/private/proof', route.replace(/^\//, '').replace(/[^\w-]+/g, '-') || 'home')));
@@ -195,6 +208,10 @@ async function main() {
         const page = await ctx.newPage();
         await page.goto(base + route, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
         await page.waitForTimeout(2000);
+        for (const selector of clicks) {
+          await page.locator(selector).first().click({ timeout: 15000 });
+          await page.waitForTimeout(3000);
+        }
         await page.evaluate("document.documentElement.classList.remove('dark')");
         const file = `app-${s.name}-${width}.png`;
         await page.screenshot({ path: join(out, file), fullPage: true });

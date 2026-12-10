@@ -101,6 +101,8 @@
     "clear": "Clear"
   },
   "receivables": {
+    "panelAmounts": "Amounts",
+    "panelDetails": "Details",
     "title": "Receivables",
     "owed": "Owed to you",
     "overdue": "Overdue",
@@ -882,6 +884,9 @@
   },
   "budgetMap": {
     "overheadsHint": "Direct project cost, not company overhead."
+  },
+  "invoiceLine": {
+    "amount": "Amount"
   },
   "billingKind": {
     "label": "Billing kind",

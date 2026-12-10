@@ -38,8 +38,8 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 |---|---|---|---|---|
 | `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
-| `EntityFormModal` | Page template | The form dialog: title, fields, error summary, save and cancel in a fixed place | A user creates or edits one record | `pages/AdministrationDocumentCategories.tsx` |
-| `Drawer` | Page template | A side panel that opens over a list and closes back to the same place | A user reads or edits a record without leaving the list | `pages/TimesheetReview.tsx` |
+| `EntityFormModal` | Page template | The form dialog: a side sheet on desktop and full screen on a phone, a large title, fields in a two-column grid, the footer fixed at the bottom, the error summary and the discard check | A user creates or edits one record | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
+| `Drawer` | Page template | A side panel that opens over a list and closes back to the same place: a header with the name, status chip and actions, a scrolling body, a footer band | A user reads or edits a record without leaving the list | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
 | `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows in one frame card, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
 
 ### Blocks
@@ -59,3 +59,5 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line. `size="md"` gives the people-list size (larger avatar, medium-weight name) | A table cell shows who owns a row | `pages/Procurement.tsx` |
 | `SettingsSection` | Block | One group of settings: a title and description on the frame, a notice line, and rows divided by a line in a white card | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
 | `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |
+| `FormLines` | Block | The priced lines of a form dialog: one grid row per line under column headings from tablet width, a stack on a phone (with `FormLine` and `FormLineFigure`) | A form holds lines with a quantity, a price and an amount | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
+| `DrawerSection` | Block | A titled group in a drawer body, divided from the next group by a line (with `DrawerTotals`, a right-aligned totals block) | The body of a `Drawer` holds more than one group, or money figures | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |

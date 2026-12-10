@@ -101,6 +101,8 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "panelAmounts": "Jumlah",
+    "panelDetails": "Rincian",
     "title": "Piutang",
     "owed": "Piutang kepada Anda",
     "overdue": "Terlambat",
@@ -882,6 +884,9 @@
   },
   "budgetMap": {
     "overheadsHint": "Biaya langsung proyek, bukan biaya overhead perusahaan."
+  },
+  "invoiceLine": {
+    "amount": "Jumlah"
   },
   "billingKind": {
     "label": "Jenis penagihan",

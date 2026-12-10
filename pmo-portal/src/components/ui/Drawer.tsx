@@ -166,7 +166,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             )}
           >
             {/* Header */}
-            <div data-drawer-header className="flex items-start gap-2 border-b border-border bg-secondary px-[var(--space-content-inset)] py-3">
+            <div data-drawer-header className="flex items-start gap-2 border-b border-border px-[var(--space-content-inset)] py-3">
               {useCustomHeader ? (
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <span id={titleId} className="sr-only">{title}</span>
@@ -194,7 +194,7 @@ export const Drawer: React.FC<DrawerProps> = ({
                 <div className="min-w-0 flex-1">
                   <h2
                     id={titleId}
-                    className="break-words text-control font-semibold text-popover-foreground"
+                    className="break-words text-section font-semibold text-popover-foreground"
                   >
                     {title}
                   </h2>
@@ -221,7 +221,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
             {/* Optional footer action row */}
             {footer && (
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-[var(--space-content-inset)] pt-2 pb-4">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-secondary/50 px-[var(--space-content-inset)] py-3">
                 {footer}
               </div>
             )}
@@ -233,3 +233,35 @@ export const Drawer: React.FC<DrawerProps> = ({
 };
 
 Drawer.displayName = 'Drawer';
+
+// ---------------------------------------------------------------------------
+// Body parts (reference: the order-details sheet). A drawer body is a run of quiet titled groups divided by
+// a line, not a stack of bordered cards, and money sits in a right-aligned totals block.
+// ---------------------------------------------------------------------------
+
+/** A titled group in a drawer body. Groups are divided by a line; the first has none above it. */
+export const DrawerSection: React.FC<{ title?: React.ReactNode; children: React.ReactNode; className?: string }> = ({ title, children, className }) => (
+  <section className={cn('border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0', className)}>
+    {title && <h2 className="mb-3 text-control font-semibold text-foreground">{title}</h2>}
+    {children}
+  </section>
+);
+
+export interface DrawerTotalRow {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  /** The closing row (a total): bold, with a line above it. */
+  strong?: boolean;
+}
+
+/** A totals block: labels on the left, equal-width figures on the right. */
+export const DrawerTotals: React.FC<{ rows: DrawerTotalRow[]; className?: string }> = ({ rows, className }) => (
+  <dl className={cn('grid gap-2 text-control', className)}>
+    {rows.map((row, i) => (
+      <div key={i} className={cn('flex min-w-0 items-baseline justify-between gap-4', row.strong && 'border-t border-border pt-2 font-semibold')}>
+        <dt className={cn('min-w-0', !row.strong && 'text-muted-foreground')}>{row.label}</dt>
+        <dd className="shrink-0 text-right tabular-nums">{row.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
