@@ -126,7 +126,7 @@ export async function listUsersPage(input: {
   if (count === null || count === undefined) {
     throw new AppError('The users directory total could not be resolved.', 'COUNT_UNRESOLVED');
   }
-  const people = (data ?? []) as unknown as Omit<UserDirectoryRow, 'manager'>[];
+  const people = (data ?? []) as Omit<UserDirectoryRow, 'manager'>[];
   // The manager may be on another page or outside the search: read the names by id, in the same org (RLS scopes it).
   const managerIds = [...new Set(people.map((p) => p.manager_id).filter((id): id is string => Boolean(id)))];
   const names = new Map<string, string>();

@@ -86,6 +86,9 @@ import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContex
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
+import { ProcurementOverview } from './procurement/ProcurementOverview';
+import { PanelCard } from '@/src/components/blocks/PanelCard';
+import { Card, CardContent } from '@/src/components/shadcn/card';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { LinkErpDocumentsDialog } from './procurement/LinkErpDocumentsDialog';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
@@ -671,7 +674,6 @@ const ProcurementDetails: React.FC = () => {
     !maySeePrices ? null : p.vendor?.name ? <CompanyNameLink key="supplier" companyId={p.vendor_id} name={p.vendor.name} /> : <span key="supplier-missing" className="inline-flex items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
       {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span>,
     p.requested_by?.full_name ? <span key="req" className="inline-flex items-center gap-1.5"><Avatar name={p.requested_by.full_name} decorative /><span>{t('procurementRecord:meta.raisedBy', 'Raised by')} {p.requested_by.full_name}</span></span> : null,
-    <time key="updated" dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time>,
   ].filter((part): part is React.ReactElement => part !== null);
 
   const detailRows = procurementDetailRows(p, t, linkedDocs.length);
@@ -827,7 +829,6 @@ const ProcurementDetails: React.FC = () => {
   ) : null;
   const budgetImpact = maySeePrices && p.total_value != null && requestStage && p.project_id ? <DecisionSupportPanel
     bare
-    aside={decisionAside}
     projectId={p.project_id}
     totalValue={Number(p.total_value)}
     projectName={p.project ? projectDisplayName(p.project) : null}
@@ -899,62 +900,74 @@ const ProcurementDetails: React.FC = () => {
     </RecordShell>
   </FigureScope>;
 
+  // The header is compact, as its models are: name, status, one meta line and the actions. Everything else that used to
+  // sit inside it now sits under it (the stage row, the notes that gate its actions, the decision) or in the side column.
+  const followUp = <FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} />;
   const procurementHeader = (
-    <>
-      {/* The record header carries the one current-stage action and document/menu actions. */}
-      <RecordHeader
-        panelInset
-        className="mb-3!"
-        icon={null}
-        name={p.title}
-        statusBelowMetaOnMobile
-        status={
-          <span data-testid="procurement-status-badge" data-status={p.status}>
-            <ProcurementStatusPill status={p.status} />
-          </span>
-        }
-        // Each later item carries its dot before it in a fixed 16px slot; the row is shifted left by one slot inside a
-        // clipping wrapper, so the dot that starts a wrapped line falls outside it and no line begins with "·".
-        meta={meta.length ? <span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">{meta.map((part, i) => <span key={part.key} className={i === 0 ? 'sm:whitespace-nowrap sm:pl-4' : 'sm:whitespace-nowrap'}>{i > 0 && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}</span></span> : undefined}
-        actions={!isNarrow ? <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} /> : undefined}
-        // B4: below 640px the phone action bar owns the one filled main action and the menu.
-        // When deciding an approval, Approve + Return sit directly under the approval note in the tinted decision band.
-        primaryAction={mainAction && !isNarrow && !decidesHere ? (
-          <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
-        ) : undefined}
-        menuItems={mainAction && isNarrow ? undefined : moreMenuItems}
-        menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
-        band={
-          <div className="flex flex-col gap-4">
-            {/* The decision waits on this viewer: a tinted band from edge to edge of the header panel, its content on
-                the panel's own inset (the negative margins only undo the band's top padding and the panel inset). */}
-            {decidesHere && (
-              <div data-testid="procurement-decision" className="-mx-[var(--panel-inset)] -mt-4 border-b border-warning/25 bg-waiting-surface px-[var(--panel-inset)] py-6">
-                {showsBudgetImpact ? budgetImpact : decisionAside}
-              </div>
-            )}
-            <ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} />
-            {/* Money carries the record's one "N figures hidden · Why" line, under the figures it reports on. The
-                request total is not repeated here while the budget impact above already shows the same amount. */}
-            <ProcurementMoneySummary procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} omitRequestedEqualTo={showsBudgetImpact ? Number(p.total_value) : undefined} budgetSignal={isEngineer || (requestStage && p.project_id) ? undefined : <ProcurementBudgetSignal
-              projectId={p.project_id}
-              totalValue={Number(p.total_value)}
-              status={p.status}
-              currency={p.currency}
-            />} />
-            {!decidesHere && budgetImpact && <div className="border-t border-border pt-4 empty:hidden">{budgetImpact}</div>}
-            {/* #1505 P8: what Odoo has not settled for this case, on every tab (renders nothing otherwise). */}
-            <OdooCaseStatus procurementId={p.id} className="border-t border-border pt-4" />
-          </div>
-        }
-      >
-        {/* The notes that speak about the header's actions sit inside the header, under its band. */}
-        {headerNotes.length > 0 ? headerNotes : null}
-        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
-        <div><FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} /></div>
-      </RecordHeader>
-    </>
+    <RecordHeader
+      panelInset
+      icon={null}
+      name={p.title}
+      statusBelowMetaOnMobile
+      status={
+        <span data-testid="procurement-status-badge" data-status={p.status}>
+          <ProcurementStatusPill status={p.status} />
+        </span>
+      }
+      // Each later item carries its dot before it in a fixed 16px slot; the row is shifted left by one slot inside a
+      // clipping wrapper, so the dot that starts a wrapped line falls outside it and no line begins with "·".
+      meta={meta.length ? <span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">{meta.map((part, i) => <span key={part.key} className={i === 0 ? 'sm:whitespace-nowrap sm:pl-4' : 'sm:whitespace-nowrap'}>{i > 0 && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}</span></span> : undefined}
+      actions={<>
+        {!isNarrow && followUp}
+        {!isNarrow ? <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} /> : null}
+      </>}
+      // B4: below 640px the phone action bar owns the one filled main action and the menu.
+      // When deciding an approval, Approve + Return sit directly under the approval note in the tinted decision band.
+      primaryAction={mainAction && !isNarrow && !decidesHere ? (
+        <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
+      ) : undefined}
+      menuItems={mainAction && isNarrow ? undefined : moreMenuItems}
+      menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
+    >
+      {/* A phone has no room beside the name: the follow-up action sits under the meta line, inside the header. */}
+      {isNarrow ? <div>{followUp}</div> : null}
+    </RecordHeader>
   );
+
+  // Under the header: the stage row, then the decision waiting on this viewer, the notes that speak about the header's
+  // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
+  const stageRow = <Card className="mb-4 py-3"><CardContent><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></CardContent></Card>;
+  const procurementBand = (
+    <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
+      {decidesHere && decisionAside && (
+        <div data-testid="procurement-decision" className="rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4">
+          {decisionAside}
+        </div>
+      )}
+      {(headerNotes.length > 0 || p.vendor_id) && (
+        <div data-testid="procurement-notes" className="flex flex-col gap-1 text-xs text-muted-foreground empty:hidden">
+          {headerNotes}
+          {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
+        </div>
+      )}
+      <OdooCaseStatus procurementId={p.id} />
+    </div>
+  );
+
+  // The side column: the budget impact and the money figures stacked, then the timeline. On a phone it falls under the body.
+  const moneySummary = <ProcurementMoneySummary procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} omitRequestedEqualTo={showsBudgetImpact ? Number(p.total_value) : undefined} budgetSignal={isEngineer || (requestStage && p.project_id) ? undefined : <ProcurementBudgetSignal
+    projectId={p.project_id}
+    totalValue={Number(p.total_value)}
+    status={p.status}
+    currency={p.currency}
+  />} />;
+  const evidenceColumn = budgetImpact || moneySummary ? (
+    <div className="flex flex-col gap-4">
+      {budgetImpact && <PanelCard data-testid="procurement-budget-impact">{budgetImpact}</PanelCard>}
+      <PanelCard data-testid="procurement-money-card">{moneySummary}</PanelCard>
+    </div>
+  ) : null;
+  const timelineColumn = <TimelineWithOrders variant="panel" focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => { if (tab === 'overview') setHistoryOpen((open) => !open); else { setHistoryOpen(true); setTab('overview'); } }} />;
 
   return (
     <FigureScope>
@@ -969,10 +982,12 @@ const ProcurementDetails: React.FC = () => {
       onChange={setTab}
       ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
       idBase="procurement-detail"
-      tabsInsetFirstTab
-      tabListClassName="mb-0!"
+      afterHeader={stageRow}
+      sideTop={evidenceColumn}
+      sidePanel={timelineColumn}
       beforeTabs={(
         <>
+          {procurementBand}
           {handoffTarget && <RunOnMount run={runHandoff} />}
       {/* The header edit form opens as a panel under the header, before the tabs. */}
       <div className="mb-3 flex flex-col gap-3 empty:hidden [&>*]:mb-0!">
@@ -1019,10 +1034,8 @@ const ProcurementDetails: React.FC = () => {
         id={tabPanelId('procurement-detail', tab)}
         aria-labelledby={tabId('procurement-detail', tab)}
         data-testid={`procurement-tabpanel-${tab}`}
-        className="pt-4 md:pt-6"
       >
-        {tab === 'overview' && <RecordStack>
-          <TimelineWithOrders focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
+        {tab === 'overview' && <ProcurementOverview p={p} detailRows={detailRows}>
           {primaryPo && (
             <RecordSection data-testid="procurement-po-print" title={t('procurement:purchaseOrderPrint.section', 'Purchase order')}>
               {poPrintEnabled
@@ -1031,7 +1044,7 @@ const ProcurementDetails: React.FC = () => {
             </RecordSection>
           )}
           {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
-        </RecordStack>}
+        </ProcurementOverview>}
 
         {tab === 'items' && <RecordStack><ItemsTabWithStock readOnly={readOnlyDecision} p={p} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />
           {/* One table for when and for what each line is needed (category, needed-by, work order), under the money table. */}
@@ -1087,7 +1100,7 @@ const ProcurementDetails: React.FC = () => {
               vendorId={p.vendor_id}
               itemsNet={itemsNetTotal(p.items)}
               gates={gates}
-            /> : <TimelineWithOrders focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => { setHistoryOpen(true); setTab('overview'); }} />}
+            /> : null}
             {vendorPickerOpen && canSetVendor && (
               <div role="dialog" aria-label={t('bupot.setVendor', 'Set supplier')} className="panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]">
                 <Combobox

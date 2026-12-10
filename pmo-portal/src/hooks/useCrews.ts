@@ -95,6 +95,7 @@ export function useCrewMutations() {
       ...after,
     }),
     roster: useMutation({ mutationFn: (input: RosterInput) => crewRepository.roster(input), ...after }),
+    rosterReplacing: useMutation({ mutationFn: (v: { input: RosterInput; endOpen: boolean }) => crewRepository.rosterReplacing(v.input, v.endOpen), ...after }),
     endRoster: useMutation({
       mutationFn: (v: { id: string; version: number; valid_from: string; valid_to: string }) =>
         crewRepository.correctRoster(v.id, v.version, { valid_from: v.valid_from, valid_to: v.valid_to }),

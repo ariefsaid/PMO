@@ -30,7 +30,7 @@ run. Push once, when the batch is proven (`docs/burst.md`). A batch that has bee
 work: new commits wait for the next batch. The pre-push hook refuses a second open
 branch. The only changes that ship alone are sign-in, permissions, RLS, tenancy and money.
 
-Before a push, run `scripts/prove.sh` (`docs/ci-push-rules.md`): it runs CI's steps for your diff.
+Before a push, run `scripts/prove.sh` (`docs/ci-push-rules.md`): the fast checks. CI is the full proof.
 A change to sign-in, permissions, RLS, tenancy or money also gets a security review of the diff, and
 ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>" git push ...`).
 
@@ -73,8 +73,8 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
 - Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only. Secrets
   come through `op-get.sh`; token files and `.env` files stay unread.
 - Before pushing any branch, run `scripts/prove.sh`; the pre-push hook refuses a commit it has not
-  stamped, and a pull request needs `scripts/prove.sh --box` when the script says so. A fourth CI
-  round on one branch needs the owner's words. Git hooks are never skipped.
+  stamped. A screen change also runs `scripts/prove.sh --box` while CI runs. A fourth CI round on
+  one branch needs the owner's words. Git hooks are never skipped.
 - Skills are edited in `.claude/skill-overrides/`; `scripts/vendor-skills.sh` installs them. They
   are tools to reach for, never a required sequence: a small change needs none of them.
 - Commits and PRs carry no attribution lines. Docs-only changes push straight to `dev`.

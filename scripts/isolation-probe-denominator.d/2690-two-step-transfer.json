@@ -10,7 +10,7 @@
     "stock_transfer_actor_ok(stock_transfers,text)", "stock_assert_not_self_receive(stock_transfers)", "stock_proof_missing(uuid)", "stock_close_transit(stock_transfers)",
     "stock_post_leg(stock_transfers,text,uuid,uuid,jsonb,uuid,text,uuid)", "stock_insert_handover(stock_transfers,jsonb)", "stock_lock_transfer(uuid,boolean)",
     "send_stock_transfer(jsonb,jsonb,uuid,uuid)", "receive_stock_transfer(uuid,jsonb,jsonb)", "recall_stock_transfer(uuid,text)",
-    "resolve_stock_transfer_shortfall(uuid,text,text)", "record_stock_handover(uuid,jsonb)", "get_stock_movement_proof_status(text,date,date)"
+    "record_stock_handover(uuid,jsonb)", "get_stock_movement_proof_status(text,date,date)"
   ],
   "buckets": ["stock-handover"]
 }

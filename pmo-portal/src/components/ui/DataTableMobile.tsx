@@ -55,6 +55,8 @@ interface DataTableMobileCardProps<Row> {
   mobileCardDetails?: (row: Row) => React.ReactNode;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
+  /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
+  cardMenuCorner?: boolean;
   fingerprint: string;
   /** Serialised output of the row callbacks (labels, menu content) — see useLiveRowProps. */
   contentKey: string;
@@ -76,6 +78,7 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
     && a.contentKey === b.contentKey
     && a.cardValuesEnd === b.cardValuesEnd
     && a.cardFootColumn === b.cardFootColumn
+    && a.cardMenuCorner === b.cardMenuCorner
     // PRESENCE, not identity (same rule as the desktop row memo, #2102 review I1): the card's
     // checkbox, ⋯ menu and activation button appear/disappear with these props, so a permission
     // flip beside a stable `columns` array must repaint the card instead of leaving it stale.
@@ -106,6 +109,7 @@ function DataTableMobileCardInner<Row>({
   mobileCardDetails,
   cardValuesEnd,
   cardFootColumn,
+  cardMenuCorner,
 }: DataTableMobileCardProps<Row>) {
   // A `rowLabel` that answers '' marks a row that does not open: no pointer, no activation button.
   const onActivate = accessibleRowLabel(row) === '' ? undefined : tableOnActivate;
@@ -164,7 +168,7 @@ function DataTableMobileCardInner<Row>({
           </span>}
       <div className="flex min-w-0 flex-col gap-2">
       {/* Title row: first column + rowMenu ⋯ pinned top-right */}
-      <div className="flex items-start justify-between gap-3">
+      <div className={cn('flex items-start justify-between gap-3', cardMenuCorner && hasMenu && menuItems.length > 0 && 'pe-8')}>
         {/* Card title — activation button if rowLabel+onActivate supplied. Text that
             outgrows the card wraps so its full meaning stays visible at phone widths. */}
         <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -183,7 +187,7 @@ function DataTableMobileCardInner<Row>({
         </div>
         {/* rowMenu ⋯ — top-right of the card, .touch-target for ≥44px on coarse pointer */}
         {hasMenu && menuItems.length > 0 && (
-          <div className="shrink-0">
+          <div className={cn('shrink-0', cardMenuCorner && 'absolute end-1 top-1')}>
             <RowMenu items={menuItems} onOpenChange={onRowMenuOpenChange} />
           </div>
         )}
@@ -273,6 +277,8 @@ export interface DataTableMobileProps<Row> {
   mobileCardDetails?: (row: Row) => React.ReactNode;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
+  /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
+  cardMenuCorner?: boolean;
 }
 
 export function DataTableMobile<Row>({
@@ -303,6 +309,7 @@ export function DataTableMobile<Row>({
   mobileCardDetails,
   cardValuesEnd,
   cardFootColumn,
+  cardMenuCorner,
 }: DataTableMobileProps<Row>) {
   const { t, i18n } = useTranslation('projects');
   // Locale stamp for the list's own t()-built labels (select-all, activation aria-labels);
@@ -370,6 +377,7 @@ export function DataTableMobile<Row>({
               mobileCardDetails={mobileCardDetails}
               cardValuesEnd={cardValuesEnd}
               cardFootColumn={cardFootColumn}
+              cardMenuCorner={cardMenuCorner}
               fingerprint={cardFingerprint}
             />
           );

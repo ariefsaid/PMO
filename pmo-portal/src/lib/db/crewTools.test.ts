@@ -94,14 +94,14 @@ describe('#2581 crew tools reads and settings', () => {
   it('FR-CTR-011 the open reports carry the line name, crew and task assignee (null when no task), oldest due first', async () => {
     h.result.queue = [{
       data: [
-        { id: 'r2', line_id: 'l1', kind: 'lost', qty: 1, note: null, status: 'open', resolution: null, task_id: 't1', reported_by: 'u1', reported_on: '2026-03-02', due_on: '2026-03-09', line: { name: 'Hammer', crew_id: 'c9' }, task: { assignee_id: 'u2' } },
+        { id: 'r2', line_id: 'l1', kind: 'lost', qty: 1, note: null, status: 'open', resolution: null, task_id: 't1', reported_by: 'u1', reported_on: '2026-03-02', due_on: '2026-03-09', line: { name: 'Hammer', crew_id: 'c9' }, task: { assignee_id: 'u2', name: 'Replace: Hammer x1', status: 'In Progress' } },
         { id: 'r1', line_id: 'l2', kind: 'damaged', qty: 2, note: 'n', status: 'open', resolution: null, task_id: null, reported_by: null, reported_on: '2026-03-01', due_on: '2026-03-08', line: { name: 'Wrench', crew_id: 'c9' }, task: null },
       ],
       error: null,
     }];
     await expect(tools.listOpenToolReports('c9')).resolves.toEqual([
-      { id: 'r1', line_id: 'l2', line_name: 'Wrench', crew_id: 'c9', kind: 'damaged', qty: 2, note: 'n', status: 'open', resolution: null, task_id: null, assignee_id: null, reported_by: null, reported_on: '2026-03-01', due_on: '2026-03-08' },
-      { id: 'r2', line_id: 'l1', line_name: 'Hammer', crew_id: 'c9', kind: 'lost', qty: 1, note: null, status: 'open', resolution: null, task_id: 't1', assignee_id: 'u2', reported_by: 'u1', reported_on: '2026-03-02', due_on: '2026-03-09' },
+      { id: 'r1', line_id: 'l2', line_name: 'Wrench', crew_id: 'c9', kind: 'damaged', qty: 2, note: 'n', status: 'open', resolution: null, task_id: null, assignee_id: null, task_name: null, task_status: null, reported_by: null, reported_on: '2026-03-01', due_on: '2026-03-08' },
+      { id: 'r2', line_id: 'l1', line_name: 'Hammer', crew_id: 'c9', kind: 'lost', qty: 1, note: null, status: 'open', resolution: null, task_id: 't1', assignee_id: 'u2', task_name: 'Replace: Hammer x1', task_status: 'In Progress', reported_by: 'u1', reported_on: '2026-03-02', due_on: '2026-03-09' },
     ]);
     expect(h.calls.eq).toContainEqual(['status', 'open']);
     expect(h.calls.eq).toContainEqual(['line.crew_id', 'c9']);
@@ -141,5 +141,18 @@ describe('#2581 crew tools reads and settings', () => {
     expect(h.calls.eq).toContainEqual(['id', 'l1']);
     h.result.queue = [{ data: null, error: { message: 'rule', code: '23514' } }];
     await expect(tools.updateToolLine('l1', {})).rejects.toMatchObject({ code: '23514' });
+  });
+});
+
+describe('#3101 standard kit', () => {
+  it('applies the kit through one RPC and returns the count added', async () => {
+    h.result.value = { data: 3, error: null };
+    await expect(tools.applyToolKit('c1')).resolves.toBe(3);
+    expect(h.calls.rpc).toEqual([['apply_tool_kit', { p_crew: 'c1' }]]);
+  });
+  it('adds a kit item without org_id', async () => {
+    await tools.addKitItem({ name: 'Level', code: null, qty: 2 });
+    expect(h.calls.from).toEqual(['org_tool_kit_items']);
+    expect(h.calls.insert[0]).toEqual({ name: 'Level', code: null, qty: 2 });
   });
 });

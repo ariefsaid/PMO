@@ -226,7 +226,7 @@ export type { ProjectRepository } from './contracts/projects';
 export type { CompanyCollectionsRepository, CompanyRepository, ContactRepository } from './contracts/companies';
 export type { TaskRepository } from './contracts/tasks';
 export type { MeetingRepository } from './contracts/meetings';
-export type { AgentAttachmentRepository, DocumentRepository, M365DocumentSettingsRepository, M365RecordFoldersRepository } from './contracts/documents';
+export type { AgentAttachmentRepository, DocumentRegisterPage, DocumentRegisterPageOptions, DocumentRepository, M365DocumentSettingsRepository, M365RecordFoldersRepository } from './contracts/documents';
 export type { ProcurementFileRepository, ProcurementListOptions, ProcurementListRow, ProcurementRepository } from './contracts/procurement';
 export type { ProjectMoneyRepository } from './contracts/projectMoney';
 export type { ProjectOverviewRepository } from './contracts/projectOverview';

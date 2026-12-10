@@ -104,7 +104,7 @@ beforeEach(() => {
 describe('Admin Users in Bahasa (#693 F-1)', () => {
   it('#693: the directory heading, toolbar, columns, status and role pills are Bahasa', () => {
     renderPage();
-    expect(screen.getByText('Semua pengguna')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Semua' })).toBeInTheDocument();
     expect(screen.getByLabelText('Cari pengguna')).toHaveAttribute('placeholder', 'Cari berdasarkan nama atau email…');
     expect(screen.getByRole('button', { name: 'Undang pengguna' })).toBeInTheDocument();
     for (const h of ['Pengguna', 'Tingkat akses', 'Status', 'Manajer']) {

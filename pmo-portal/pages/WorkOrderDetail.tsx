@@ -67,6 +67,7 @@ const QuantityChangesSection = React.lazy(() => import('./work-order-detail/Quan
 const ConsumablePlanSection = React.lazy(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
 const InspectionsSection = React.lazy(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
 const ClientMaterialSection = React.lazy(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
+const WorkOrderEquipmentSection = React.lazy(() => import('./work-order-detail/WorkOrderEquipmentSection').then((module) => ({ default: module.WorkOrderEquipmentSection })));
 const IncidentsList = React.lazy(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
 const WorkOrderStockBalance = React.lazy(() => import('./stock/WorkOrderStockBalance').then((module) => ({ default: module.WorkOrderStockBalance })));
 const WorkOrderCostVariations = React.lazy(() => import('./project-detail/WorkOrderCostVariations').then((module) => ({ default: module.WorkOrderCostVariations })));
@@ -103,7 +104,8 @@ const WorkOrderDetail: React.FC = () => {
   const issuesOn = useFeature('incidents');
   const qc = useQueryClient();
   // #3079: the page starts only the first tab's reads; each other tab's reads start when it is shown (or hovered/focused).
-  const hasMaterial = stockOn || may('view', 'clientRequisition');
+  // #3097: the machines on the order live here too, so this tab shows whenever the equipment reference is readable.
+  const hasMaterial = stockOn || may('view', 'clientRequisition') || may('view', 'equipmentAsset');
   const areas = useMemo(
     () => AREAS.filter((key) => (key !== 'material' || hasMaterial) && (key !== 'issues' || issuesOn)),
     [hasMaterial, issuesOn],
@@ -438,7 +440,8 @@ const WorkOrderDetail: React.FC = () => {
               </RecordSection>
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
+            <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
           </>}
           {area === 'checks' && <>
             <InspectionsSection workOrderId={row.id} />

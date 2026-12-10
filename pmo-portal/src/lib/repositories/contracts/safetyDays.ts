@@ -2,7 +2,7 @@ import type {
   RosterWorker, SafetyChecklistAnswer, SafetyDay, SafetyDayDetail, SafetyDetailKind, SafetyDetailRow, SafetyFitnessCheck,
   SafetyListItem, SafetyListKind, SafetyWorkOrderDay,
 } from '@/src/lib/db/safetyDays';
-import type { SafetySummary } from '@/src/lib/safetyDay';
+import type { SafetySummary, SafetyTargets } from '@/src/lib/safetyDay';
 
 /** #2596 daily safety records seam (ADR-0017). org_id never leaves the server; the database refuses what the UI hides. */
 export interface SafetyDayRepository {
@@ -32,5 +32,7 @@ export interface SafetyDayRepository {
   deletePhoto(id: string): Promise<void>;
   photoUrl(path: string): Promise<string>;
   getSummary(projectId: string | null, month: string | null): Promise<SafetySummary>;
+  getTargets(): Promise<SafetyTargets>;
+  setTargets(targets: SafetyTargets): Promise<void>;
   getSummaryDetail(kind: SafetyDetailKind, projectId: string | null, month: string | null): Promise<SafetyDetailRow[]>;
 }

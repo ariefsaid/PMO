@@ -41,6 +41,22 @@
             "type": "command",
             "command": "f=\"$(git rev-parse --show-toplevel)/.claude/hooks/prod-db-path-gate.sh\"; [ -f \"$f\" ] && bash \"$f\" || exit 0",
             "statusMessage": "Checking production DB path\u2026"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/burst-gate.sh\"",
+            "statusMessage": "Checking the batch limits\u2026"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/burst-pointer.sh\"",
+            "timeout": 5
           }
         ]
       }

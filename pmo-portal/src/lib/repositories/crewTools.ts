@@ -6,7 +6,7 @@ import * as tools from '@/src/lib/db/crewTools';
 import { wrap } from './repositoryErrors';
 
 export type {
-  ToolLineRow, ToolLineInput, ToolReportRow, ToolPhotoRow, ToolSettings, ReportToolInput,
+  ToolLineRow, ToolLineInput, KitItem, KitItemInput, ToolReportRow, ToolPhotoRow, ToolSettings, ReportToolInput,
 } from '@/src/lib/db/crewTools';
 
 export const crewToolRepository = {
@@ -22,6 +22,10 @@ export const crewToolRepository = {
   correct: (reportId: string, kind: 'damaged' | 'lost', qty: number, reason: string) =>
     wrap(() => tools.correctToolReport(reportId, kind, qty, reason)),
   close: (reportId: string, resolution: 'replaced' | 'repaired' | 'written_off') => wrap(() => tools.closeToolReport(reportId, resolution)),
+  kit: () => wrap(() => tools.listKitItems()),
+  addKitItem: (input: tools.KitItemInput) => wrap(() => tools.addKitItem(input)),
+  archiveKitItem: (id: string) => wrap(() => tools.archiveKitItem(id)),
+  applyKit: (crewId: string) => wrap(() => tools.applyToolKit(crewId)),
   settings: () => wrap(() => tools.getToolSettings()),
   setSettings: (coordinatorId: string | null, dueDays: number) => wrap(() => tools.setToolSettings(coordinatorId, dueDays)),
 };

@@ -9,7 +9,7 @@ import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import { useScheduledReportsAccess } from '@/src/hooks/useScheduledReportsAccess';
 import { scheduledReportsRepository } from '@/src/lib/repositories/scheduledReports';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { type ReportKind, type ScheduledReport, type ScheduledReportInput } from '@/src/lib/db/scheduledReports';
+import { validScheduleTiming, type ReportKind, type ScheduledReport, type ScheduledReportInput } from '@/src/lib/db/scheduledReports';
 import { ScheduledReportFields } from './ScheduledReportFields';
 
 const KEY = ['scheduledReports'] as const;
@@ -75,7 +75,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
     : draft;
 
   const valid = shown !== null && shown.name.trim() !== '' && shown.recipientUserIds.length + shown.recipientRoles.length > 0
-    && (shown.frequency === 'daily' || shown.weekday !== null) && /^\d{2}:\d{2}$/.test(shown.sendTime);
+    && validScheduleTiming(shown);
 
   return (
     <section className={standalone ? '' : 'mt-6 border-t border-border pt-4'} aria-labelledby="scheduled-reports-title">
@@ -116,7 +116,10 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                   <p className="text-control text-muted-foreground">
                     {kindLabel[r.kind]}
                     {' · '}
-                    {r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: r.sendTime }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: r.sendTime })}
+                    {r.frequency === 'hourly' ? (r.intervalHours === 1
+                      ? t('scheduled.hourlyOnce', 'Every hour, {{from}}–{{until}}', { from: r.sendTime, until: r.endTime })
+                      : t('scheduled.hourlyAt', 'Every {{hours}} hours, {{from}}–{{until}}', { hours: r.intervalHours, from: r.sendTime, until: r.endTime }))
+                      : r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: r.sendTime }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: r.sendTime })}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
