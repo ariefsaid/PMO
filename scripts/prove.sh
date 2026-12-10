@@ -131,6 +131,18 @@ if [ "${1:-}" = "--box" ]; then
   exit 0
 fi
 
+# PROVE_LOCAL=box: the Mac is shared with other sessions, so the local steps run on the test box instead
+# (owner, 10 Dec: "dont use the mac"). The box runs this same script there with PROVE_ON_BOX set; its exit
+# code stands for every local step, and the stamp is still written here, for this commit. The box has only
+# the pushed branch, so the base goes by commit.
+if [ "${PROVE_LOCAL:-}" = box ] && [ -z "${PROVE_ON_BOX:-}" ]; then
+  lbranch="box/local-$(git rev-parse --short HEAD)"
+  git push -q --force origin "HEAD:refs/heads/$lbranch" || { echo "prove: could not push $lbranch for the test box." >&2; exit 1; }
+  run "test box: the local steps ($(echo $steps))" "$root/scripts/test-box.sh" "$lbranch" run env PROVE_ON_BOX=1 PROVE_UNIT=box PROVE_BASE="$(git merge-base "$base" HEAD)" scripts/prove.sh
+  git push -q origin ":refs/heads/$lbranch" 2>/dev/null || true
+  steps=""
+fi
+
 cd "$root/pmo-portal" || exit 1
 for step in $steps; do
   case "$step" in
