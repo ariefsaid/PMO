@@ -4,8 +4,8 @@ Every change reaches `dev` this way, one worker or eight. Builds can be many; te
 request are one, because the database, the browser suite, the type check and CI are shared and
 slow: run per change they queue behind each other and cost a CI run each.
 
-A single session with a few changes follows steps 3, 4, 7 and 8: commit each change locally, put
-them on one batch branch, prove it, push once. A burst (the owner asks for more throughput) adds
+A single session with a few changes follows steps 3, 4, 5 and 8: commit each change locally, put
+them on one batch branch, run the fast checks, push once. A burst (the owner asks for more throughput) adds
 the fan-out in steps 1, 2 and 5.
 
 ## Shape
@@ -18,18 +18,17 @@ the fan-out in steps 1, 2 and 5.
    "Worker brief" below (`.claude/hooks/burst-gate.sh` refuses one that does not).
 3. **Integrate.** Merge every branch into one integration branch named `batch/<date>-<topic>`
    (`git merge --no-ff`). Renumber colliding migrations with `scripts/renumber-migration.sh`.
-4. **Test once, there.** `scripts/prove.sh` on the Mac and `scripts/prove.sh --box` at the same
-   time. The box runs the unit tests the diff reaches, the whole database run on a clean database
-   and the affected browser journeys (`docs/runbooks/test-runs.md`). Leave `PROVE_UNIT` unset: the
-   Mac is shared with other sessions. Let every run finish and collect the whole list of reds.
-5. **Fan out the failures once.** Fix the whole list from step 4 together: one worker per failure,
-   each given the failing output and using the `diagnosing-bugs` skill. Merge the fixes, then run
-   step 4 a second time. A red never restarts a run that is still going.
-6. **Still red after the second run:** revert that task's merge out of the batch. It returns in a
-   later batch; the rest ships.
-7. **One full CI run, then one PR.** `scripts/ci-e2e.sh <branch> --full` runs the whole suite on the
-   integration branch (`docs/ci-push-rules.md`). Green: open the PR to `dev`. CI confirms what
-   step 4 already proved.
+4. **Fast checks, then one push.** `scripts/prove.sh` runs guards, typecheck, both lints and the
+   unit tests the diff reaches, and lists every red at the end. Fix them all, push the batch branch
+   and open the PR to `dev`. CI is the full proof. For a screen change, start `scripts/prove.sh
+   --box` at the same time: CI runs no browser test on a PR to `dev`.
+5. **Collect the whole list.** Let CI and the box finish. Every CI step runs after an earlier red,
+   so one round shows every red. A red never restarts a run that is still going.
+6. **Fix the whole list once.** One worker per failure, each given the failing output and using
+   the `diagnosing-bugs` skill. Merge the fixes and push once: that is round 2.
+7. **Still red after round 2:** revert that task's merge out of the batch, and push round 3. The
+   task returns in a later batch. A fourth round needs the owner's words. The batch merges when
+   CI and the box are both green.
 8. **Clean up.** After the PR merges, remove every worker's worktree and branch
    (verify-first steps in `docs/environments.md`, "cleanup") and close the task issue.
 
