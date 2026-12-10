@@ -204,8 +204,6 @@ export interface ListPageProps {
   banner?: React.ReactNode;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
-  /** Kept for callers: the whole list now sits in one framed card, so the body is always on a panel. */
-  bodyPanel?: boolean;
   className?: string;
 }
 
@@ -406,17 +404,20 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
     if (viewsConfig.semantics === 'menu') {
       return (
-        <NativeSelect
-          aria-label={viewsConfig.ariaLabel}
-          size="sm"
-          value={viewsConfig.value}
-          onChange={(e) => viewsConfig.onChange(e.target.value)}
-          className="shrink-0 font-medium max-sm:max-w-24"
-        >
-          {viewsConfig.options.map((o) => (
-            <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
-          ))}
-        </NativeSelect>
+        <>
+          <NativeSelect
+            aria-label={viewsConfig.ariaLabel}
+            size="sm"
+            value={viewsConfig.value}
+            onChange={(e) => viewsConfig.onChange(e.target.value)}
+            className="shrink-0 font-medium max-sm:max-w-24"
+          >
+            {viewsConfig.options.map((o) => (
+              <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
+            ))}
+          </NativeSelect>
+          {viewsConfig.savedViewsSlot}
+        </>
       );
     }
     return (

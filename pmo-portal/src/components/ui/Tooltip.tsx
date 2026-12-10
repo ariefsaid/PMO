@@ -51,7 +51,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ content, title, children, bloc
           >
             {title && <span className="mb-1 block font-semibold">{title}</span>}
             <span className="block opacity-80">{content}</span>
-            <BaseTooltip.Arrow className="size-2.5 rotate-45 rounded-[2px] bg-foreground data-[side=bottom]:-top-1" />
+            <BaseTooltip.Arrow className="size-2.5 rotate-45 rounded-xs bg-foreground data-[side=bottom]:-top-1" />
           </BaseTooltip.Popup>
         </BaseTooltip.Positioner>
       </BaseTooltip.Portal>

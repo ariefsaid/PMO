@@ -1,12 +1,18 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/shadcn/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/src/components/shadcn/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { formatCurrency, formatDay, formatNumber } from '@/src/lib/format';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import type { DetailRow } from './ProcurementOverviewTab';
+
+// A line's amount from the same shared money code as the total, so a row and the total cannot differ.
+const lineAmount = (item: { quantity: unknown; rate: unknown }, currency: string): string => {
+  const amount = itemsNetTotal([{ quantity: item.quantity, rate: item.rate }]);
+  return amount == null ? '—' : formatCurrency(amount, currency);
+};
 
 const day = (value: string | null | undefined): string | null => {
   if (!value) return null;
@@ -39,7 +45,7 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
   return (
     <div className="flex flex-col gap-4">
       <Card data-testid="procurement-overview-details" role="region" aria-labelledby="po-overview-details">
-        <CardHeader><CardTitle id="po-overview-details" className="text-group font-semibold">{t('overview.details', 'Order details')}</CardTitle></CardHeader>
+        <CardHeader><h2 id="po-overview-details" data-slot="card-title" className="text-base leading-snug text-group font-semibold">{t('overview.details', 'Order details')}</h2></CardHeader>
         <CardContent>
         <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 sm:gap-y-3">
           {rows.map((row) => (
@@ -54,7 +60,7 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
       </Card>
       <Card data-testid="procurement-overview-lines" role="region" aria-labelledby="po-overview-lines" className="gap-0 pb-0">
         <CardHeader className="pb-3">
-          <CardTitle id="po-overview-lines" className="text-group font-semibold">{t('overview.lines', 'Line items')}</CardTitle>
+          <h2 id="po-overview-lines" data-slot="card-title" className="text-base leading-snug text-group font-semibold">{t('overview.lines', 'Line items')}</h2>
           <CardDescription>{t('overview.linesCount', { count: p.items.length, defaultValue: '{{count}} lines' })}</CardDescription>
         </CardHeader>
         {p.items.length === 0 ? <p className="px-4 pb-4 text-sm text-muted-foreground">{t('overview.noLines', 'No line items yet.')}</p> : (
@@ -76,7 +82,7 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatNumber(Number(item.quantity))}</TableCell>
                   {maySeePrices && <TableCell className="text-right tabular-nums">{item.rate == null ? '—' : formatCurrency(Number(item.rate), p.currency)}</TableCell>}
-                  {maySeePrices && <TableCell className="text-right tabular-nums">{item.rate == null ? '—' : formatCurrency(Number(item.quantity) * Number(item.rate), p.currency)}</TableCell>}
+                  {maySeePrices && <TableCell className="text-right tabular-nums">{lineAmount(item, p.currency)}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>
