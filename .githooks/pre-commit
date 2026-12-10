@@ -46,6 +46,12 @@ if echo "$STAGED" | grep -qE '^(pmo-portal/(pages|src/components)/|docs/ui-catal
   node scripts/check-screen-imports.mjs || note "a screen imports a part where a block or page template covers the job"
 fi
 
+# ── 4. Design tokens: no new raw colour, text size, radius or spacing value (instant) ──────────────
+if echo "$STAGED" | grep -qE '^(pmo-portal/(pages|src|index\.css|App\.tsx)|scripts/(check-colour-tokens|colour-tokens-baseline))'; then
+  node scripts/check-colour-tokens.mjs --self-test >/dev/null && node scripts/check-colour-tokens.mjs >/dev/null \
+    || note "a new raw colour, text size, radius or spacing value (run: node scripts/check-colour-tokens.mjs)"
+fi
+
 if [ "$fail" -ne 0 ]; then
   cat >&2 <<'MSG'
 

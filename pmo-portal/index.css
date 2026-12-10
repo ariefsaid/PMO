@@ -145,6 +145,106 @@
      Carries --background ink at 4.79:1 and clears 3:1 as a mark on cards. */
   --chart-neutral-mid: 217.5 13.1148% 44%;
 
+  /* Raw colour scale: the Tailwind stock palette as HSL channels. Only the roles below read it.
+     A block or a screen names a role, never a step. */
+  --scale-zinc-50: 0 0% 98%;
+  --scale-zinc-100: 240 4.8% 95.9%;
+  --scale-zinc-200: 240 5.9% 90%;
+  --scale-zinc-400: 240 5% 64.9%;
+  --scale-zinc-500: 240 3.8% 46.1%;
+  --scale-zinc-600: 240 5.2% 33.9%;
+  --scale-zinc-700: 240 5.3% 26.1%;
+  --scale-zinc-900: 240 5.9% 10%;
+  --scale-indigo-50: 225.9 100% 96.7%;
+  --scale-indigo-100: 226.5 100% 93.9%;
+  --scale-indigo-200: 228 96.5% 88.8%;
+  --scale-indigo-500: 238.7 83.5% 66.7%;
+  --scale-indigo-600: 243.4 75.4% 58.6%;
+  --scale-indigo-700: 244.5 57.9% 50.6%;
+  --scale-emerald-50: 151.8 81% 95.9%;
+  --scale-emerald-100: 149.3 80.4% 90%;
+  --scale-emerald-200: 152.4 76% 80.4%;
+  --scale-emerald-500: 160.1 84.1% 39.4%;
+  --scale-emerald-600: 161.4 93.5% 30.4%;
+  --scale-emerald-700: 162.9 93.5% 24.3%;
+  --scale-amber-50: 48 100% 96.1%;
+  --scale-amber-100: 48 96.5% 88.8%;
+  --scale-amber-200: 48 96.6% 76.7%;
+  --scale-amber-500: 37.7 92.1% 50.2%;
+  --scale-amber-600: 32.1 94.6% 43.7%;
+  --scale-amber-700: 26 90.5% 37.1%;
+  --scale-red-50: 0 85.7% 97.3%;
+  --scale-red-100: 0 93.3% 94.1%;
+  --scale-red-200: 0 96.3% 89.4%;
+  --scale-red-500: 0 84.2% 60.2%;
+  --scale-red-600: 0 72.2% 50.6%;
+  --scale-red-700: 0 73.7% 41.8%;
+  --scale-violet-50: 250 100% 97.6%;
+  --scale-violet-100: 251.4 91.3% 95.5%;
+  --scale-violet-200: 250.5 95.2% 91.8%;
+  --scale-violet-500: 258.3 89.5% 66.3%;
+  --scale-violet-600: 262.1 83.3% 57.8%;
+  --scale-violet-700: 263.4 70% 50.4%;
+  --scale-sky-50: 204 100% 97.1%;
+  --scale-sky-100: 204 93.8% 93.7%;
+  --scale-sky-200: 200.6 94.4% 86.1%;
+  --scale-sky-500: 198.6 88.7% 48.4%;
+  --scale-sky-600: 200.4 98% 39.4%;
+  --scale-sky-700: 201.3 96.3% 32.2%;
+
+  /* Highlight roles: the only five places colour may appear. A tone is neutral, positive, warning,
+     danger, info or accent. figure = a figure tile, badge = a status badge, dot = a filter chip dot,
+     variance = a variance cell, bar = a progress bar. A -ink role is the text on its surface. */
+  --hl-figure-neutral: var(--scale-zinc-50);
+  --hl-figure-neutral-ink: var(--scale-zinc-700);
+  --hl-figure-positive: var(--scale-emerald-50);
+  --hl-figure-positive-ink: var(--scale-emerald-700);
+  --hl-figure-warning: var(--scale-amber-50);
+  --hl-figure-warning-ink: var(--scale-amber-700);
+  --hl-figure-danger: var(--scale-red-50);
+  --hl-figure-danger-ink: var(--scale-red-700);
+  --hl-figure-info: var(--scale-sky-50);
+  --hl-figure-info-ink: var(--scale-sky-700);
+  --hl-figure-accent: var(--scale-violet-50);
+  --hl-figure-accent-ink: var(--scale-violet-700);
+  --hl-badge-neutral: var(--scale-zinc-50);
+  --hl-badge-neutral-ink: var(--scale-zinc-700);
+  --hl-badge-positive: var(--scale-emerald-50);
+  --hl-badge-positive-ink: var(--scale-emerald-700);
+  --hl-badge-warning: var(--scale-amber-50);
+  --hl-badge-warning-ink: var(--scale-amber-700);
+  --hl-badge-danger: var(--scale-red-50);
+  --hl-badge-danger-ink: var(--scale-red-700);
+  --hl-badge-info: var(--scale-sky-50);
+  --hl-badge-info-ink: var(--scale-sky-700);
+  --hl-badge-accent: var(--scale-violet-50);
+  --hl-badge-accent-ink: var(--scale-violet-700);
+  --hl-dot-neutral: var(--scale-zinc-500);
+  --hl-dot-positive: var(--scale-emerald-500);
+  --hl-dot-warning: var(--scale-amber-500);
+  --hl-dot-danger: var(--scale-red-500);
+  --hl-dot-info: var(--scale-sky-500);
+  --hl-dot-accent: var(--scale-violet-500);
+  --hl-variance-neutral: var(--scale-zinc-50);
+  --hl-variance-neutral-ink: var(--scale-zinc-700);
+  --hl-variance-positive: var(--scale-emerald-50);
+  --hl-variance-positive-ink: var(--scale-emerald-700);
+  --hl-variance-warning: var(--scale-amber-50);
+  --hl-variance-warning-ink: var(--scale-amber-700);
+  --hl-variance-danger: var(--scale-red-50);
+  --hl-variance-danger-ink: var(--scale-red-700);
+  --hl-variance-info: var(--scale-sky-50);
+  --hl-variance-info-ink: var(--scale-sky-700);
+  --hl-variance-accent: var(--scale-violet-50);
+  --hl-variance-accent-ink: var(--scale-violet-700);
+  --hl-bar-neutral: var(--scale-zinc-500);
+  --hl-bar-positive: var(--scale-emerald-500);
+  --hl-bar-warning: var(--scale-amber-500);
+  --hl-bar-danger: var(--scale-red-500);
+  --hl-bar-info: var(--scale-sky-500);
+  --hl-bar-accent: var(--scale-violet-500);
+  --hl-bar-track: var(--scale-zinc-100);
+
   /* Dedicated shadow ink and elevation levels. Panels and sheets stay flat. */
   --surface-shadow: 240 10% 3.9% / 8%;
   --shadow-xs: 0 1px 2px 0 hsl(var(--surface-shadow));
@@ -165,16 +265,20 @@
   --line-page: 1.34;
   --type-metric: 1.875rem;
   --line-metric: 1.2;
+  --type-label: 0.6875rem;
+  --line-label: 1.27;
+  --type-button: 0.8125rem;
+  --line-button: 1.23;
 
   /* Shape and control density */
   --radius: 8px;
   --control-radius: 6px;
   --control-radius-sm: 4px;
   --overlay-radius: 6px;
-  --control-height: 38px;
-  --control-height-sm: 30px;
-  --table-head-height: 52px;
-  --table-row-min-height: 52px;
+  --control-height: 32px;
+  --control-height-sm: 28px;
+  --table-head-height: 32px;
+  --table-row-min-height: 41px;
   --space-page-gutter: 24px;
   --space-section-inset: 24px;
   --space-content-inset: 16px;
@@ -186,7 +290,7 @@
   --drawer-body-inset: var(--space-content-inset);
   --space-section: 32px;
   --space-group: 16px;
-  --rail-w: 224px;
+  --rail-w: 256px;
   --header-h: 56px;
   /* Phone bottom navigation (#2061). Zero above the phone breakpoint, so the shell's bottom
      padding, the mobile action bars' offset and the toast offset are all no-ops on desktop. */
@@ -215,6 +319,56 @@
 }
 
 .dark {
+  /* Highlight roles on a dark surface: a tint of the mark step, light ink. */
+  --hl-figure-neutral: var(--scale-zinc-500) / 14%;
+  --hl-figure-neutral-ink: var(--scale-zinc-200);
+  --hl-figure-positive: var(--scale-emerald-500) / 14%;
+  --hl-figure-positive-ink: var(--scale-emerald-200);
+  --hl-figure-warning: var(--scale-amber-500) / 14%;
+  --hl-figure-warning-ink: var(--scale-amber-200);
+  --hl-figure-danger: var(--scale-red-500) / 14%;
+  --hl-figure-danger-ink: var(--scale-red-200);
+  --hl-figure-info: var(--scale-sky-500) / 14%;
+  --hl-figure-info-ink: var(--scale-sky-200);
+  --hl-figure-accent: var(--scale-violet-500) / 14%;
+  --hl-figure-accent-ink: var(--scale-violet-200);
+  --hl-badge-neutral: var(--scale-zinc-500) / 14%;
+  --hl-badge-neutral-ink: var(--scale-zinc-200);
+  --hl-badge-positive: var(--scale-emerald-500) / 14%;
+  --hl-badge-positive-ink: var(--scale-emerald-200);
+  --hl-badge-warning: var(--scale-amber-500) / 14%;
+  --hl-badge-warning-ink: var(--scale-amber-200);
+  --hl-badge-danger: var(--scale-red-500) / 14%;
+  --hl-badge-danger-ink: var(--scale-red-200);
+  --hl-badge-info: var(--scale-sky-500) / 14%;
+  --hl-badge-info-ink: var(--scale-sky-200);
+  --hl-badge-accent: var(--scale-violet-500) / 14%;
+  --hl-badge-accent-ink: var(--scale-violet-200);
+  --hl-dot-neutral: var(--scale-zinc-500);
+  --hl-dot-positive: var(--scale-emerald-500);
+  --hl-dot-warning: var(--scale-amber-500);
+  --hl-dot-danger: var(--scale-red-500);
+  --hl-dot-info: var(--scale-sky-500);
+  --hl-dot-accent: var(--scale-violet-500);
+  --hl-variance-neutral: var(--scale-zinc-500) / 14%;
+  --hl-variance-neutral-ink: var(--scale-zinc-200);
+  --hl-variance-positive: var(--scale-emerald-500) / 14%;
+  --hl-variance-positive-ink: var(--scale-emerald-200);
+  --hl-variance-warning: var(--scale-amber-500) / 14%;
+  --hl-variance-warning-ink: var(--scale-amber-200);
+  --hl-variance-danger: var(--scale-red-500) / 14%;
+  --hl-variance-danger-ink: var(--scale-red-200);
+  --hl-variance-info: var(--scale-sky-500) / 14%;
+  --hl-variance-info-ink: var(--scale-sky-200);
+  --hl-variance-accent: var(--scale-violet-500) / 14%;
+  --hl-variance-accent-ink: var(--scale-violet-200);
+  --hl-bar-neutral: var(--scale-zinc-500);
+  --hl-bar-positive: var(--scale-emerald-500);
+  --hl-bar-warning: var(--scale-amber-500);
+  --hl-bar-danger: var(--scale-red-500);
+  --hl-bar-info: var(--scale-sky-500);
+  --hl-bar-accent: var(--scale-violet-500);
+  --hl-bar-track: var(--scale-zinc-700);
   color-scheme: dark;
 
   /* Surfaces and text */
@@ -321,6 +475,10 @@
   --line-page: 1.34;
   --type-metric: 1.875rem;
   --line-metric: 1.2;
+  --type-label: 0.6875rem;
+  --line-label: 1.27;
+  --type-button: 0.8125rem;
+  --line-button: 1.23;
   --radius: 8px;
   --panel-radius: 8px;
   --panel-inset: 24px;
@@ -328,9 +486,9 @@
   --control-radius: 6px;
   --control-radius-sm: 4px;
   --overlay-radius: 6px;
-  --control-height: 38px;
-  --control-height-sm: 30px;
-  --rail-w: 224px;
+  --control-height: 32px;
+  --control-height-sm: 28px;
+  --rail-w: 256px;
   --header-h: 56px;
   --ds-ease: 120ms cubic-bezier(0.16, 1, 0.3, 1);
   --avatar-2: 255 60% 57%;
@@ -430,6 +588,55 @@
   --color-chart-8: hsl(var(--chart-8));
   --color-chart-neutral-mid: hsl(var(--chart-neutral-mid));
   --color-avatar-2: hsl(var(--avatar-2));
+  --color-hl-figure-neutral: hsl(var(--hl-figure-neutral));
+  --color-hl-figure-neutral-ink: hsl(var(--hl-figure-neutral-ink));
+  --color-hl-figure-positive: hsl(var(--hl-figure-positive));
+  --color-hl-figure-positive-ink: hsl(var(--hl-figure-positive-ink));
+  --color-hl-figure-warning: hsl(var(--hl-figure-warning));
+  --color-hl-figure-warning-ink: hsl(var(--hl-figure-warning-ink));
+  --color-hl-figure-danger: hsl(var(--hl-figure-danger));
+  --color-hl-figure-danger-ink: hsl(var(--hl-figure-danger-ink));
+  --color-hl-figure-info: hsl(var(--hl-figure-info));
+  --color-hl-figure-info-ink: hsl(var(--hl-figure-info-ink));
+  --color-hl-figure-accent: hsl(var(--hl-figure-accent));
+  --color-hl-figure-accent-ink: hsl(var(--hl-figure-accent-ink));
+  --color-hl-badge-neutral: hsl(var(--hl-badge-neutral));
+  --color-hl-badge-neutral-ink: hsl(var(--hl-badge-neutral-ink));
+  --color-hl-badge-positive: hsl(var(--hl-badge-positive));
+  --color-hl-badge-positive-ink: hsl(var(--hl-badge-positive-ink));
+  --color-hl-badge-warning: hsl(var(--hl-badge-warning));
+  --color-hl-badge-warning-ink: hsl(var(--hl-badge-warning-ink));
+  --color-hl-badge-danger: hsl(var(--hl-badge-danger));
+  --color-hl-badge-danger-ink: hsl(var(--hl-badge-danger-ink));
+  --color-hl-badge-info: hsl(var(--hl-badge-info));
+  --color-hl-badge-info-ink: hsl(var(--hl-badge-info-ink));
+  --color-hl-badge-accent: hsl(var(--hl-badge-accent));
+  --color-hl-badge-accent-ink: hsl(var(--hl-badge-accent-ink));
+  --color-hl-dot-neutral: hsl(var(--hl-dot-neutral));
+  --color-hl-dot-positive: hsl(var(--hl-dot-positive));
+  --color-hl-dot-warning: hsl(var(--hl-dot-warning));
+  --color-hl-dot-danger: hsl(var(--hl-dot-danger));
+  --color-hl-dot-info: hsl(var(--hl-dot-info));
+  --color-hl-dot-accent: hsl(var(--hl-dot-accent));
+  --color-hl-variance-neutral: hsl(var(--hl-variance-neutral));
+  --color-hl-variance-neutral-ink: hsl(var(--hl-variance-neutral-ink));
+  --color-hl-variance-positive: hsl(var(--hl-variance-positive));
+  --color-hl-variance-positive-ink: hsl(var(--hl-variance-positive-ink));
+  --color-hl-variance-warning: hsl(var(--hl-variance-warning));
+  --color-hl-variance-warning-ink: hsl(var(--hl-variance-warning-ink));
+  --color-hl-variance-danger: hsl(var(--hl-variance-danger));
+  --color-hl-variance-danger-ink: hsl(var(--hl-variance-danger-ink));
+  --color-hl-variance-info: hsl(var(--hl-variance-info));
+  --color-hl-variance-info-ink: hsl(var(--hl-variance-info-ink));
+  --color-hl-variance-accent: hsl(var(--hl-variance-accent));
+  --color-hl-variance-accent-ink: hsl(var(--hl-variance-accent-ink));
+  --color-hl-bar-neutral: hsl(var(--hl-bar-neutral));
+  --color-hl-bar-positive: hsl(var(--hl-bar-positive));
+  --color-hl-bar-warning: hsl(var(--hl-bar-warning));
+  --color-hl-bar-danger: hsl(var(--hl-bar-danger));
+  --color-hl-bar-info: hsl(var(--hl-bar-info));
+  --color-hl-bar-accent: hsl(var(--hl-bar-accent));
+  --color-hl-bar-track: hsl(var(--hl-bar-track));
   --radius-lg: var(--radius);
   --radius-md: var(--control-radius);
   --radius-sm: var(--control-radius-sm);
@@ -448,6 +655,10 @@
   --text-page--line-height: var(--line-page);
   --text-metric: var(--type-metric);
   --text-metric--line-height: var(--line-metric);
+  --text-label: var(--type-label);
+  --text-label--line-height: var(--line-label);
+  --text-button: var(--type-button);
+  --text-button--line-height: var(--line-button);
 }
 
 /* One framed section answers one question on the canvas. The quiet hairline works with
@@ -581,7 +792,7 @@
    identical: both fire at width ≤ 1100px, no off-by-one gap at exactly 1100px.
 
    IMPORTANT: this block is UNLAYERED, matching the unlayered :root token block
-   at the top of the file. The canonical `:root { --rail-w: 224px }` is unlayered;
+   at the top of the file. The canonical `:root { --rail-w: 256px }` is unlayered;
    an override placed inside `@layer base` would lose the cascade to it (unlayered
    beats layered) and never collapse the rail — the defect that slipped jsdom. */
 @media (max-width: 1100px) {
