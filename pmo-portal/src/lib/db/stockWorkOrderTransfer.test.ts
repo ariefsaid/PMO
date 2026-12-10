@@ -93,6 +93,21 @@ describe('stockWorkOrderTransfer DAL (AC-WOT-016)', () => {
     expect(h.rpc.mock.calls[2][1]).toEqual({ p_transfer_id: 't1' });
   });
 
+  it('#3458 after a discard no uploaded paper is left in storage', async () => {
+    const objects = new Set<string>();
+    h.storageUpload.mockImplementationOnce(async (path: string) => { objects.add(path); return { error: null }; });
+    h.storageRemove.mockImplementationOnce(async (paths: string[]) => { paths.forEach((x) => objects.delete(x)); return { error: null }; });
+    h.queue.push({ data: { transfer_id: 't1', issue_document_id: 'd1' }, error: null });
+    h.queue.push({ data: null, error: { message: 'STK_PAPER_REQUIRED: attach the signed handover document before posting this issue', code: 'P0001' } });
+    h.queue.push({ data: null, error: null }); // discard
+    await expect(postWorkOrderTransferWithProof({
+      warehouseId: 'w', fromWorkOrderId: 'a', toWorkOrderId: 'b', note: '', disciplineId: null,
+      lines: [{ itemId: 'i1', quantity: '2', boqItemId: 'e1' }],
+    }, 'req-1', 'org-1', new File(['paper'], 'signed.jpg', { type: 'image/jpeg' }))).rejects.toThrow();
+    expect(h.rpc.mock.calls[2][0]).toBe('discard_stock_wo_transfer_draft');
+    expect([...objects]).toEqual([]);
+  });
+
   it('AC-WOT-001 a transfer reads with both of its halves; an unknown id reads null', async () => {
     h.queue.push({ data: { id: 't', number: 'WOT-1', project_id: 'p', warehouse_id: 'w', from_work_order_id: 'a', to_work_order_id: 'b', note: null, occurred_on: '2026-11-21', created_by: 'u', created_at: 'x' }, error: null });
     h.queue.push({ data: [{ id: 'd1', number: 'ISS-1', kind: 'issue', status: 'Posted', work_order_id: 'b' }, { id: 'd2', number: 'RTN-1', kind: 'return', status: 'Posted', work_order_id: 'a' }], error: null });

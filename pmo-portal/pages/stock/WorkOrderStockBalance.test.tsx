@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 
 const h = vi.hoisted(() => ({
-  data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
+  client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
   sources: [] as unknown[], keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
 }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.wo }), useModuleOn: () => false }));
@@ -23,6 +23,7 @@ vi.mock('@/src/hooks/useStock', async (importOriginal) => {
 });
 
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: QueryClientTestProvider });
+vi.mock('@/src/hooks/useClientRequisitions', () => ({ useWorkOrderClientMaterial: () => ({ data: h.client, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({
   useWorkOrderStockBalance: () => ({ data: h.data, isLoading: h.isLoading, isError: h.isError, refetch: vi.fn() }),
   useWorkOrderReturnSources: () => ({ data: h.sources, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -75,6 +76,22 @@ describe('WorkOrderStockBalance', () => {
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
     expect(screen.getByText('siteWork.balance.empty')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('shows the uncollected client reservation for an item in its balance', () => {
+    h.data = [row()];
+    h.client = { lines: [{ id: 'line', requisitionId: 'req', itemId: 'i', itemName: 'Valve', unit: 'pc', requestedQuantity: '20', requisitionStatus: 'open' }], events: [{ lineId: 'line', kind: 'reserved', quantity: '12' }], pickups: [{ lineId: 'line', quantity: '5' }] };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('7')).toBeTruthy();
+    h.client = { lines: [], events: [], pickups: [] };
+  });
+
+  it('shows an outstanding item even before any stock reaches a location', () => {
+    h.data = [];
+    h.client = { lines: [{ id: 'line', requisitionId: 'req', itemId: 'i', itemName: 'Valve', unit: 'pc', requestedQuantity: '20', requisitionStatus: 'open' }], events: [{ lineId: 'line', kind: 'reserved', quantity: '12' }], pickups: [] };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('12')).toBeTruthy();
+    h.client = { lines: [], events: [], pickups: [] };
   });
 
   it('AC-SSW-011 shows the org\'s own tag name from data', () => {

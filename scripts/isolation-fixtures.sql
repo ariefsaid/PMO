@@ -648,6 +648,15 @@ insert into public.task_template_items (id, org_id, template_id, position, name)
 insert into public.task_template_item_dependencies (item_id, depends_on_item_id, org_id)
   values ('a6120000-0000-4000-8000-000000000367', 'a6120000-0000-4000-8000-000000000366', 'a6120000-0000-4000-8000-00000000000a')
   on conflict do nothing;
+-- 2975, 2977 (batch 2026-12-10): the seed org has no crew-kit item and no machine on a work order. Give A one
+-- of each, so their by-id read and update probes run instead of skipping.
+insert into public.org_tool_kit_items (id, org_id, name, qty)
+  values ('a6120000-0000-4000-8000-000000000368', 'a6120000-0000-4000-8000-00000000000a', 'Isolation kit item', 1)
+  on conflict do nothing;
+insert into public.work_order_equipment (id, org_id, work_order_id, asset_id, assigned_by)
+  select 'a6120000-0000-4000-8000-000000000369', 'a6120000-0000-4000-8000-00000000000a', wo,
+         'a6120000-0000-4000-8000-0000000000f4', profile from _iso_a
+  on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 

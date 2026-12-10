@@ -34,8 +34,7 @@ const ARGUMENT_SETS: unknown[][] = [
 
 // These files still rebuild the error in their own way (a domain error class, a refusal-code mapper, an upload).
 // ponytail: listed per file, so a new drop inside a listed file is not caught; the list only shrinks (#2984).
-const PENDING = ['adminUsers', 'dailySiteReports', 'equipmentAvailability', 'procurementCrud', 'procurementRecords', 'progressBilling',
-  'quantityChanges', 'revenue', 'revenueNative', 'safetyDays', 'timeAndMaterials', 'timesheets'].map((name) => `../${name}.ts`);
+const PENDING = ['adminUsers'].map((name) => `../${name}.ts`);
 
 const modules = import.meta.glob<Record<string, unknown>>(['../*.ts', '!../*.test.ts']);
 

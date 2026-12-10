@@ -45,6 +45,10 @@ test('AC-SCH-013 Project Control Manager creates and toggles a scheduled report 
     await page.getByRole('button', { name: 'Add a scheduled report' }).click();
     const form = page.getByRole('form', { name: 'Scheduled report' });
     await form.getByLabel(/^Name/).fill('PCM morning progress');
+    await form.getByLabel('Repeats').selectOption('hourly');
+    await form.getByLabel('Every (hours)').selectOption('2');
+    await form.getByLabel(/^From/).fill('08:00');
+    await form.getByLabel(/^Until/).fill('17:00');
     await expect(form.getByRole('checkbox', { name: 'Journey project_manager' })).toBeVisible();
     await expect(form.getByRole('checkbox', { name: 'Journey foreman' })).toHaveCount(0);
 
@@ -52,6 +56,7 @@ test('AC-SCH-013 Project Control Manager creates and toggles a scheduled report 
     await form.getByRole('button', { name: 'Save report' }).click();
 
     await expect(page.getByText('PCM morning progress')).toBeVisible();
+    await expect(page.getByText(/Every 2 hours, 08:00–17:00/)).toBeVisible();
     await page.getByRole('switch', { name: 'PCM morning progress' }).click();
     await expect(page.getByText('Off')).toBeVisible();
 

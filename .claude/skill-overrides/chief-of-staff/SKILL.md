@@ -46,9 +46,9 @@ packs several touches into one.
    Ask everything at once. Work that does not depend on an answer continues while the owner reads.
    *Done when* the owner can answer the whole page without opening anything but the gallery.
 6. **Land the batch.** Merge the approved worker branches into one `batch/<date>-<topic>` branch.
-   Run `scripts/prove.sh --plan` first and tell the owner the minutes it prints. Run `scripts/prove.sh`, then `scripts/prove.sh --box` if it asks. Push once, open the pull
-   request, merge to `dev` when CI is green. A red proof goes back to the worker whose change caused
-   it. A second red CI run stops the batch and goes on the owner's page.
+   Run `scripts/prove.sh`, push once and open the pull request; start `scripts/prove.sh --box` with
+   CI for a screen change. Let the round finish, then fix every red in one push (`docs/burst.md`).
+   Merge to `dev` when CI and the box are green. A task still red in round 2 comes out of the batch.
    *Done when* the batch is on `dev` or its blocker is on the owner's page.
 7. **Record.** Close each ticket with its answer, add the line to its map's "Decisions so far", and
    write the state to a dated note under `docs/private/`. The next chief of staff starts from that
@@ -66,6 +66,6 @@ looks. Bring these as a recommendation on the owner's page and act on the answer
 
 - Twelve agents with three reviewers rebuilt shared parts in one night, and every screen kept its
   look. Layers of agents pass summaries; only step 4, looking at the thing, caught it.
-- One branch reached CI three times unproven. `scripts/prove.sh` is the gate now; a push without
-  its stamp is refused.
+- Batch 2 on 10 Dec spent six hours proving CI's suite off CI before a 26-minute CI run. CI is the
+  full proof now; `scripts/prove.sh` runs only the fast checks.
 - A one-question-per-message habit made the owner the bottleneck. The page in step 5 is the cure.

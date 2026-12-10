@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 // @vitest-environment jsdom
 /**
  * AC-M365DOC-069/071 — the project Documents register mounts the one Create-folder action, driven
@@ -20,6 +22,7 @@ const { docsState, ensure } = vi.hoisted(() => ({
   ensure: vi.fn(),
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(docsState, options),
   useDocuments: () => docsState,
   useDocumentMutations: () => ({
     create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() },

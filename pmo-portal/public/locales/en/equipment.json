@@ -26,6 +26,15 @@
     "backToList": "Back to assets",
     "code": "Code",
     "create": "Create asset",
+    "clientRef": "Client reference",
+    "clientPass": "Client pass",
+    "clientRefLine": "Client reference {{ref}}",
+    "pass": {
+      "not_required": "Not required",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
     "created": "Asset created",
     "delete": "Delete",
     "deleteBody": "{{name}} is removed for good. An asset with usage or costing cannot be deleted; archive it instead.",

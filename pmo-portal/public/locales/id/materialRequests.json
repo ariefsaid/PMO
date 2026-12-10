@@ -25,6 +25,8 @@
     "openTransfer": "Buka dokumen pengiriman",
     "overPlanReason": "Melebihi rencana: {{reason}}",
     "printDeliveryNote": "Cetak surat jalan",
+    "manifestNumber": "Nomor manifes",
+    "manifestSave": "Simpan nomor manifes",
     "reject": "Tolak",
     "rejected": "Permintaan ditolak",
     "retried": "Draf transfer dibuat",
@@ -57,6 +59,8 @@
     "back": "Kembali ke permintaan",
     "date": "Tanggal",
     "deliveredTo": "Tujuan pengiriman",
+    "manifestNumber": "Nomor manifes",
+    "workOrderBalance": "Sisa pada perintah kerja",
     "itemCode": "Kode barang",
     "itemName": "Deskripsi",
     "neededBy": "Dibutuhkan pada",
@@ -293,7 +297,13 @@
     "jobRoleOff": "Peran bawaan nonaktif, jadi ini tidak dapat diubah. Aktifkan di Administrasi untuk memilih yang lain.",
     "jobRoleHelp": "Orang tanpa peran bawaan ikut dihitung bila tingkat aksesnya adalah tingkat dasar peran ini.",
     "roleSetByJobRole": "Ditentukan oleh peran bawaan.",
-    "inactive": "Nonaktif"
+    "inactive": "Nonaktif",
+    "minLead": "Hari permintaan paling awal",
+    "minLeadSub": "Berapa hari ke depan permintaan harus dibutuhkan. 0 mengizinkan permintaan untuk hari ini.",
+    "minLeadError": "Hari paling awal tidak dapat dimuat",
+    "minLeadDays": "Hari ke depan",
+    "minLeadSaved": "Hari paling awal disimpan",
+    "saveMinLead": "Simpan hari paling awal"
   },
   "status": {
     "approved": "Disetujui",

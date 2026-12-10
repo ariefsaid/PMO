@@ -1,4 +1,5 @@
 # 1228: scheduled report writers; Admin of the caller's own organisation; 1225_scheduled_reports pgTAP
 save_scheduled_report
+save_scheduled_report_interval
 set_scheduled_report_enabled
 archive_scheduled_report

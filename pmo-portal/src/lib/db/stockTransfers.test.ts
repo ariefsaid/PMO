@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from, storage: { from: () => ({ upload: h.upload, createSignedUrl: h.signed }) } } }));
 
-import { getMovementProofStatus, getTransferSettings, getStockTransfer, handoverPhotoUrl, listHandoverConfirmations, listStockTransfers, receiveStockTransfer, recallStockTransfer, recordStockHandover, resolveStockShortfall, sendStockTransfer, setItemQualityCheck, setHandoverScope, setProofTiming, setTagProofRule, setTransferMode, uploadHandoverPhoto } from './stockTransfers';
+import { getMovementProofStatus, getTransferSettings, getStockTransfer, handoverPhotoUrl, listHandoverConfirmations, listStockTransfers, receiveStockTransfer, recallStockTransfer, recordStockHandover, resolveStockShortfall, sendStockTransfer, setItemQualityCheck, setHandoverScope, setProofTiming, setReceiptPhotosRequired, setTagProofRule, setTransferMode, uploadHandoverPhoto } from './stockTransfers';
 
 beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); h.upload.mockClear(); h.fromCalls.length = 0; });
 
@@ -47,9 +47,21 @@ describe('stockTransfers DAL', () => {
   });
   it('AC-TST-026 the settings read defaults to one_step and before_posting when nothing is set', async () => {
     h.queue.push({ data: null, error: null });
-    expect(await getTransferSettings()).toEqual({ mode: 'one_step', proofTiming: 'before_posting', handoverScope: 'transfers' });
-    h.queue.push({ data: { stock_transfer_mode: 'two_step', stock_proof_timing: 'may_follow', stock_handover_scope: 'transfers_and_issues' }, error: null });
-    expect(await getTransferSettings()).toEqual({ mode: 'two_step', proofTiming: 'may_follow', handoverScope: 'transfers_and_issues' });
+    expect(await getTransferSettings()).toEqual({ mode: 'one_step', proofTiming: 'before_posting', handoverScope: 'transfers', receiptPhotosRequired: true });
+    h.queue.push({ data: { stock_transfer_mode: 'two_step', stock_proof_timing: 'may_follow', stock_handover_scope: 'transfers_and_issues', stock_receipt_photos_required: false }, error: null });
+    expect(await getTransferSettings()).toEqual({ mode: 'two_step', proofTiming: 'may_follow', handoverScope: 'transfers_and_issues', receiptPhotosRequired: false });
+  });
+  it('AC-3103-05 the receipt photo rule is written through the Admin RPC', async () => {
+    h.queue.push({ data: false, error: null });
+    await setReceiptPhotosRequired(false);
+    expect(h.rpc).toHaveBeenCalledWith('set_stock_receipt_photos_required', { p_required: false });
+  });
+  it('AC-3103-05 a shortfall resolution sends its listed reason code, and a line maps it back', async () => {
+    await resolveStockShortfall('l', 'returned', 'two crates', 'damaged');
+    expect(h.rpc).toHaveBeenLastCalledWith('resolve_stock_transfer_shortfall', { p_line: 'l', p_resolution: 'returned', p_reason: 'two crates', p_reason_code: 'damaged' });
+    h.queue.push({ data: { id: 't', number: 'TST-1', from_warehouse_id: 'a', to_warehouse_id: 'b', transit_warehouse_id: 'c', status: 'Closed', sent_by: 'u', sent_at: 'x',
+      stock_transfer_lines: [{ id: 'l1', line_no: 1, item_id: 'i1', qty_sent: 5, qty_counted: 3, short_resolution: 'returned', short_reason_code: 'lost_in_transit' }] }, error: null });
+    expect((await getStockTransfer('t'))?.lines[0]).toMatchObject({ shortReasonCode: 'lost_in_transit' });
   });
   it('AC-HSC-008 the handover scope is written through the Admin RPC', async () => {
     h.queue.push({ data: 'transfers_and_issues', error: null });

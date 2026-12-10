@@ -35,7 +35,7 @@ export async function approvedTimesheetForPush(timesheetId: string): Promise<App
     approved_at: row.approved_at,
     // `entries` is a server-built jsonb array (the RPC's own jsonb_agg) — typed as Json by the
     // generator, narrowed here at the single seam that reads it.
-    entries: Array.isArray(row.entries) ? (row.entries as unknown as ApprovedTimesheetForPush['entries']) : [],
+    entries: Array.isArray(row.entries) ? (row.entries as ApprovedTimesheetForPush['entries']) : [],
   };
 }
 

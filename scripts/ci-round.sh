@@ -6,8 +6,8 @@
 # A push needs a proof stamp for that exact commit, written only by scripts/prove.sh after every step
 # passed. The older gate stamped a commit when the rules page was printed; the page was printed three
 # times on one branch and each push still went out unproven (owner, 2026-12-07).
-# Level `local`: CI's `checks` steps and the reachable tests ran here. Level `full`: also the test-box
-# steps the diff needs. A branch with a pull request needs `full`, because its push starts CI.
+# The stamp means the fast checks passed. CI is the full proof (owner, 10 Dec 2026); the round limit keeps
+# it to 2 or 3 rounds, with every red of a round fixed in one push (docs/burst.md).
 set -euo pipefail
 MAX_ROUNDS=3
 root="$(git rev-parse --show-toplevel)"
@@ -19,10 +19,7 @@ level_of() { [ -f "$stamps/$1" ] && cut -d' ' -f1 "$stamps/$1" || echo none; }
 # decide <gated> <proof level> <rounds> <owner_ok> <other_open_branch> <has_pr> → "ok" or the refusal reason
 decide() {
   [ "$1" = 1 ] || { echo ok; return; }
-  [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (it runs CI's steps here and stamps the commit when all pass)"; return; }
-  if [ "${6:-0}" = 1 ] && [ "$2" != full ]; then
-    echo "this branch has a pull request, so the push starts CI, and the commit is proven only locally: run scripts/prove.sh --box"; return
-  fi
+  [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (the fast checks; it stamps the commit when all pass)"; return; }
   # Batching (owner, 2026-12-06): one branch open to dev at a time. A branch that is not yet a pull
   # request may not be pushed while another one is open; its commits belong on that branch.
   if [ -n "${5:-}" ] && [ -z "$4" ]; then
@@ -46,7 +43,7 @@ case "${1:-}" in
     b() { [ "$(decide 1 full 0 "$1" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL batch $*"; exit 1; }; }
     b "" "" ok; b "" batch/1206-chores no; b "ship it alone" batch/1206-chores ok; [ "$(decide 0 none 0 "" batch/x)" = ok ] || { echo "FAIL batch ungated"; exit 1; }
     p() { [ "$(decide 1 "$1" 0 "" "" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL proof level $*"; exit 1; }; }
-    p local 0 ok; p local 1 no; p full 1 ok; p none 0 no
+    p fast 0 ok; p fast 1 ok; p none 1 no
     g() { [ "$(gated_for "$1")" = "$2" ] || { echo "FAIL gated_for $*"; exit 1; }; }
     g dev 0; g main 0; g production 0; g box/3417-race 0; g batch/1206-x 1; g fix/one-screen 1; g release/v1 1
     echo "ci-round self-test: ok" ;;
@@ -55,7 +52,7 @@ case "${1:-}" in
   pr-check)
     case "$(git rev-parse --abbrev-ref HEAD)" in box/*) echo "a box/ branch is for the test box only and takes no pull request: its commits join the batch branch (scripts/accept-work.sh)" >&2; exit 1 ;; esac
     level="$(level_of "$(git rev-parse HEAD)")"
-    [ "$level" = full ] || { echo "a pull request starts CI, and $(git rev-parse --short HEAD) is not fully proven (stamp: $level): run scripts/prove.sh, then scripts/prove.sh --box if it asks" >&2; exit 1; } ;;
+    [ "$level" != none ] || { echo "$(git rev-parse --short HEAD) has no stamp: run scripts/prove.sh" >&2; exit 1; } ;;
   check)
     branch="$2"; sha="$3"
     # Gated: every branch except the protected ones. A branch pushed before its pull request exists

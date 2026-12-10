@@ -3223,6 +3223,8 @@ export type Database = {
       }
       client_requisitions: {
         Row: {
+          pickup_on: string | null
+          pickup_task_id: string | null
           cancelled_at: string | null
           cancelled_by: string | null
           client_reference: string | null
@@ -3242,6 +3244,8 @@ export type Database = {
           work_order_id: string
         }
         Insert: {
+          pickup_on?: string | null
+          pickup_task_id?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
           client_reference?: string | null
@@ -3261,6 +3265,8 @@ export type Database = {
           work_order_id: string
         }
         Update: {
+          pickup_on?: string | null
+          pickup_task_id?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
           client_reference?: string | null
@@ -5936,6 +5942,8 @@ export type Database = {
       equipment_assets: {
         Row: {
           archived_at: string | null
+          client_pass_status: string
+          client_ref: string | null
           code: string
           created_at: string
           created_by: string | null
@@ -5950,6 +5958,8 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          client_pass_status?: string
+          client_ref?: string | null
           code: string
           created_at?: string
           created_by?: string | null
@@ -5964,6 +5974,8 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          client_pass_status?: string
+          client_ref?: string | null
           code?: string
           created_at?: string
           created_by?: string | null
@@ -12676,6 +12688,7 @@ export type Database = {
         Row: {
           approver_inbox: boolean
           cutoff_time: string | null
+          min_lead_days: number
           delivery_note_enabled: boolean
           delivery_note_signature_blocks: string[]
           org_id: string
@@ -12688,6 +12701,7 @@ export type Database = {
         Insert: {
           approver_inbox?: boolean
           cutoff_time?: string | null
+          min_lead_days?: number
           delivery_note_enabled?: boolean
           delivery_note_signature_blocks?: string[]
           org_id?: string
@@ -12700,6 +12714,7 @@ export type Database = {
         Update: {
           approver_inbox?: boolean
           cutoff_time?: string | null
+          min_lead_days?: number
           delivery_note_enabled?: boolean
           delivery_note_signature_blocks?: string[]
           org_id?: string
@@ -12882,6 +12897,7 @@ export type Database = {
           created_by: string
           decided_at: string | null
           id: string
+          manifest_number: string | null
           needed_by: string
           note: string | null
           number: string
@@ -12906,6 +12922,7 @@ export type Database = {
           created_by: string
           decided_at?: string | null
           id?: string
+          manifest_number?: string | null
           needed_by: string
           note?: string | null
           number: string
@@ -12930,6 +12947,7 @@ export type Database = {
           created_by?: string
           decided_at?: string | null
           id?: string
+          manifest_number?: string | null
           needed_by?: string
           note?: string | null
           number?: string
@@ -14981,6 +14999,44 @@ export type Database = {
           },
         ]
       }
+      org_tool_kit_items: {
+        Row: {
+          archived_at: string | null
+          code: string | null
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          qty: number
+        }
+        Insert: {
+          archived_at?: string | null
+          code?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string
+          qty: number
+        }
+        Update: {
+          archived_at?: string | null
+          code?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          qty?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_tool_kit_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           attendance_backdate_days: number
@@ -15044,10 +15100,12 @@ export type Database = {
             | Database["public"]["Enums"]["user_role"]
             | null
           safety_records_enabled: boolean
+          safety_targets: Json
           sector_options: string[]
           service_line_options: string[]
           stock_handover_scope: string
           stock_proof_timing: string
+          stock_receipt_photos_required: boolean
           stock_reservations: boolean
           stock_transfer_mode: string
           stock_wo_transfers: boolean
@@ -15117,10 +15175,12 @@ export type Database = {
             | Database["public"]["Enums"]["user_role"]
             | null
           safety_records_enabled?: boolean
+          safety_targets?: Json
           sector_options?: string[]
           service_line_options?: string[]
           stock_handover_scope?: string
           stock_proof_timing?: string
+          stock_receipt_photos_required?: boolean
           stock_reservations?: boolean
           stock_transfer_mode?: string
           stock_wo_transfers?: boolean
@@ -15190,10 +15250,12 @@ export type Database = {
             | Database["public"]["Enums"]["user_role"]
             | null
           safety_records_enabled?: boolean
+          safety_targets?: Json
           sector_options?: string[]
           service_line_options?: string[]
           stock_handover_scope?: string
           stock_proof_timing?: string
+          stock_receipt_photos_required?: boolean
           stock_reservations?: boolean
           stock_transfer_mode?: string
           stock_wo_transfers?: boolean
@@ -22161,6 +22223,8 @@ export type Database = {
           enabled: boolean
           frequency: string
           id: string
+          interval_end_time: string | null
+          interval_hours: number | null
           kind: string
           managed_by: string
           name: string
@@ -22178,6 +22242,8 @@ export type Database = {
           enabled?: boolean
           frequency: string
           id?: string
+          interval_end_time?: string | null
+          interval_hours?: number | null
           kind: string
           managed_by?: string
           name: string
@@ -22195,6 +22261,8 @@ export type Database = {
           enabled?: boolean
           frequency?: string
           id?: string
+          interval_end_time?: string | null
+          interval_hours?: number | null
           kind?: string
           managed_by?: string
           name?: string
@@ -23647,6 +23715,7 @@ export type Database = {
           quality_result: string | null
           reject_reason: string | null
           short_reason: string | null
+          short_reason_code: string | null
           short_resolution: string | null
           short_resolved_at: string | null
           short_resolved_by: string | null
@@ -23664,6 +23733,7 @@ export type Database = {
           quality_result?: string | null
           reject_reason?: string | null
           short_reason?: string | null
+          short_reason_code?: string | null
           short_resolution?: string | null
           short_resolved_at?: string | null
           short_resolved_by?: string | null
@@ -23681,6 +23751,7 @@ export type Database = {
           quality_result?: string | null
           reject_reason?: string | null
           short_reason?: string | null
+          short_reason_code?: string | null
           short_resolution?: string | null
           short_resolved_at?: string | null
           short_resolved_by?: string | null
@@ -27887,6 +27958,79 @@ export type Database = {
           },
         ]
       }
+      work_order_equipment: {
+        Row: {
+          archived_at: string | null
+          asset_id: string
+          assigned_at: string
+          assigned_by: string | null
+          id: string
+          org_id: string
+          work_order_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          asset_id: string
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          org_id?: string
+          work_order_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          asset_id?: string
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          org_id?: string
+          work_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_equipment_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "equipment_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_billing"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_uninvoiced_acceptance"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "work_order_equipment_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_order_groups: {
         Row: {
           archived_at: string | null
@@ -31472,6 +31616,7 @@ export type Database = {
         Args: { p_record: string; p_template: string }
         Returns: Json
       }
+      apply_tool_kit: { Args: { p_crew: string }; Returns: number }
       approvals_inbox: {
         Args: { p_view_role?: Database["public"]["Enums"]["user_role"] }
         Returns: Json
@@ -33504,6 +33649,10 @@ export type Database = {
         Args: { p_client_request_id?: string; p_requisition_id: string }
         Returns: undefined
       }
+      csr_schedule_pickup: {
+        Args: { p_requisition_id: string; p_pickup_on: string; p_task_id: string }
+        Returns: undefined
+      }
       csr_update_draft: {
         Args: { p_header: Json; p_lines: Json; p_requisition_id: string }
         Returns: undefined
@@ -34492,6 +34641,7 @@ export type Database = {
           utilisation_target_pct: number
         }[]
       }
+      get_safety_targets: { Args: never; Returns: Json }
       get_executive_dashboard: { Args: never; Returns: Json }
       get_expense_advance_aging: {
         Args: never
@@ -36393,6 +36543,10 @@ export type Database = {
         Args: { p_item: string; p_stock_item: string }
         Returns: undefined
       }
+      move_task_branch: {
+        Args: { p_patch: Json; p_task: string }
+        Returns: number
+      }
       mark_erp_full_sweep_done: {
         Args: { p_holder: string; p_org_id: string }
         Returns: boolean
@@ -36681,8 +36835,13 @@ export type Database = {
       mrq_set_approver_inbox: { Args: { p_on: boolean }; Returns: undefined }
       mrq_set_chain: { Args: { p_steps: Json }; Returns: undefined }
       mrq_set_cutoff: { Args: { p_cutoff: string }; Returns: undefined }
+      mrq_set_min_lead: { Args: { p_days: number }; Returns: undefined }
       mrq_set_delivery_note_settings: {
         Args: { p_enabled: boolean; p_signature_blocks: string[] }
+        Returns: undefined
+      }
+      mrq_set_manifest_number: {
+        Args: { p_manifest: string; p_request: string }
         Returns: undefined
       }
       mrq_set_stand_in: {
@@ -38159,6 +38318,10 @@ export type Database = {
           validated_lines: number
         }[]
       }
+      project_document_register_page: {
+        Args: { p_options: Json; p_project_id: string }
+        Returns: Json
+      }
       project_domain_externally_owned: {
         Args: { p_domain: string; p_project_id: string }
         Returns: boolean
@@ -39400,7 +39563,12 @@ export type Database = {
         Returns: undefined
       }
       resolve_stock_transfer_shortfall: {
-        Args: { p_line: string; p_reason?: string; p_resolution: string }
+        Args: {
+          p_line: string
+          p_reason?: string
+          p_reason_code?: string
+          p_resolution: string
+        }
         Returns: undefined
       }
       resolved_org_features: {
@@ -39467,6 +39635,16 @@ export type Database = {
       role_rank: {
         Args: { p_role: Database["public"]["Enums"]["user_role"] }
         Returns: number
+      }
+      roster_crew_replacing: {
+        Args: {
+          p_crew: string
+          p_end_open: boolean
+          p_from: string
+          p_to: string
+          p_work_order: string
+        }
+        Returns: string
       }
       rsv_assert_may: {
         Args: { p_org: string; p_uid: string; p_warehouse: string }
@@ -39655,6 +39833,20 @@ export type Database = {
         }
         Returns: string
       }
+      save_scheduled_report_interval: {
+        Args: {
+          p_enabled: boolean
+          p_id: string
+          p_interval_end_time: string
+          p_interval_hours: number
+          p_kind: string
+          p_name: string
+          p_roles: string[]
+          p_send_time: string
+          p_user_ids: string[]
+        }
+        Returns: string
+      }
       save_stock_draft: {
         Args: { p_document_id: string; p_header: Json; p_lines: Json }
         Returns: undefined
@@ -39704,6 +39896,10 @@ export type Database = {
           body: string
           subject: string
         }[]
+      }
+      scheduled_report_interval_slot: {
+        Args: { p_end: string; p_hours: number; p_local: string; p_start: string }
+        Returns: string
       }
       scheduled_report_may_read: {
         Args: { p_kind: string; p_org: string; p_recipient: string }
@@ -39976,6 +40172,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_safety_targets: { Args: { p_targets: Json }; Returns: undefined }
       set_equipment_working_hours: {
         Args: { p_hours: number }
         Returns: undefined
@@ -40349,6 +40546,10 @@ export type Database = {
         Returns: string
       }
       set_stock_proof_timing: { Args: { p_timing: string }; Returns: string }
+      set_stock_receipt_photos_required: {
+        Args: { p_required: boolean }
+        Returns: boolean
+      }
       set_stock_reorder_level: {
         Args: {
           p_item_id: string
@@ -41046,6 +41247,10 @@ export type Database = {
       }
       stock_proof_missing: { Args: { p_transfer: string }; Returns: string }
       stock_proof_timing_of: { Args: { p_org: string }; Returns: string }
+      stock_receipt_photos_required_of: {
+        Args: { p_org: string }
+        Returns: boolean
+      }
       stock_reorder_params: {
         Args: never
         Returns: {
@@ -42505,9 +42710,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       budget_category: [

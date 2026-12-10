@@ -1,0 +1,11 @@
+# Batch 2026-12-10 overnight: client-called definer writers. Each checks the caller's organisation, active membership and field-account refusal.
+# 2978 client pickup: the request's author or an Admin; 2978_client_pickup_schedule pgTAP
+csr_schedule_pickup
+# 2970 / 2974 material request settings and manifest number; their pgTAP files
+mrq_set_min_lead
+mrq_set_manifest_number
+# 2974 receipt photo setting: Admin; 2974 pgTAP
+set_stock_receipt_photos_required
+# 2980 safety targets: Admin writes; 2980_safety_targets pgTAP
+set_safety_targets
+get_safety_targets

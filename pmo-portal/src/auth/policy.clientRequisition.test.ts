@@ -56,4 +56,12 @@ describe('clientRequisition policy', () => {
     expect(can('recordPickup', 'clientRequisition', { realRole: 'Admin', record: { status: 'draft' } })).toBe(false);
     expect(can('recordPickup', 'clientRequisition', { realRole: 'Admin', record: { ...open, viewOnly: true } })).toBe(false);
   });
+  it('schedulePickup: the author or an Admin, on an open request, not in view-as', () => {
+    const open = { status: 'open', created_by: 'u1' };
+    expect(can('schedulePickup', 'clientRequisition', { realRole: 'Engineer', currentUserId: 'u1', record: open })).toBe(true);
+    expect(can('schedulePickup', 'clientRequisition', { realRole: 'Engineer', currentUserId: 'u2', record: open })).toBe(false);
+    expect(can('schedulePickup', 'clientRequisition', { realRole: 'Admin', currentUserId: 'u2', record: open })).toBe(true);
+    expect(can('schedulePickup', 'clientRequisition', { realRole: 'Admin', currentUserId: 'u2', record: { ...open, status: 'draft' } })).toBe(false);
+    expect(can('schedulePickup', 'clientRequisition', { realRole: 'Admin', currentUserId: 'u2', record: { ...open, viewOnly: true } })).toBe(false);
+  });
 });

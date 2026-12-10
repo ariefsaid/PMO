@@ -20,6 +20,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
     isPending: false, isError: false,
   }),
   useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
+  useMaterialRequestMinLead: () => ({ data: (h as { minLead?: number }).minLead ?? 0 }),
   usePriorRequests: () => ({ data: undefined, isPending: false, isError: false }),
   useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 0, priorQty: 0, planSource: h.src }], isPending: false, isError: false }),
 }));

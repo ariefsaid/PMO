@@ -8,7 +8,8 @@ import { MemoryRouter } from 'react-router';
 import enProject from '@/public/locales/en/project.json';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/ui';
-import type { ProjectDocumentRow } from '@/src/lib/db/documents';
+import type { DocumentRegisterPageOptions, ProjectDocumentRow } from '@/src/lib/db/documents';
+import { mockDocumentRegisterPage } from './mockDocumentRegisterPage';
 import { makeDoc, makeLinkedDoc } from './m365Fixtures';
 
 const h = vi.hoisted(() => ({
@@ -32,6 +33,8 @@ vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     document: {
       list: h.list,
+      listRegisterPage: async (_projectId: string, options: DocumentRegisterPageOptions) =>
+        mockDocumentRegisterPage({ data: await h.list() }, options).data,
       getChild: h.getChild,
       create: h.create,
       update: h.update,

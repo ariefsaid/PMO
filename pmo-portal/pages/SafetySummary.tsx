@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, DateField, ListState, PageHeader, SelectField, Icon } from '@/src/components/ui';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useSafetySummary, useSafetySummaryDetail } from '@/src/hooks/useSafetyDays';
+import { useSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { deriveSafetySummaryView, formatSafetyMinutes, toClientExport, type SafetyFigure, type SafetyFigureKey } from '@/src/lib/safetyDay';
 import { formatDay } from '@/src/lib/format';
@@ -42,6 +43,7 @@ const SafetySummary: React.FC = () => {
   const projects = useProjectPickerOptions();
   const monthDate = /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : null;
   const summary = useSafetySummary(project || null, monthDate);
+  const targets = useSafetyTargets();
   const detail = useSafetySummaryDetail(open ? DETAIL_KIND[open] ?? null : null, project || null, monthDate);
 
   if (enabled.isPending) return <ListState variant="loading" rows={4} />;
@@ -89,12 +91,16 @@ const SafetySummary: React.FC = () => {
                               onClick={() => setOpen(open === f.key ? null : f.key)}>{t('summary.showRows', 'Show the rows')}</button>
                           )}
                         </div>
+                        {targets.data?.[f.key] != null && <div className="text-control text-muted-foreground" data-testid={`safety-target-${f.key}`}>
+                          {t('summary.target', { defaultValue: 'Organisation target: {{value}}', value: f.unit === 'minutes' ? formatSafetyMinutes(targets.data[f.key]!) : String(targets.data[f.key]) })}
+                        </div>}
                       </div>
                     </Card>
                   </li>
                 );
               })}
             </ul>
+            {targets.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void targets.refetch()} />}
             {hidden.length > 0 && (
               <p className="text-control text-muted-foreground" data-testid="safety-hidden">
                 {hidden.map((f) => `${label(f)}: ${(f.reason === 'no locked or approved attendance in this month' ? t('summary.noAttendanceHours', 'no locked or approved attendance in this month') : f.reason === 'no locked or approved attendance to count from' ? t('summary.noAttendanceSafe', 'no locked or approved attendance to count from') : f.reason) ?? t('summary.hiddenDefault', 'cannot be computed for this period')}`).join(' · ')}
