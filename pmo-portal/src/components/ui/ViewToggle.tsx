@@ -80,7 +80,7 @@ export function ViewToggle<V extends string = string>({
                 data-value={opt.value}
                 aria-label={opt.ariaLabel}
                 data-testid={opt.testId}
-                className="px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]"
+                className="flex-none px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]"
               >
                 {opt.icon && <Icon name={opt.icon} />}
                 <span className={labelClassName}>{opt.label}</span>

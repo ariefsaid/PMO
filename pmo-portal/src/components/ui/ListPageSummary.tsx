@@ -21,6 +21,11 @@ export interface ListSummaryConfig {
   exceptions?: ListSummaryFigure[];
   /** Figure cards with a coloured dot and a count chip, in one row above the list. A card with `onClick` filters the list. */
   cards?: FigureCardProps[];
+  /** Tinted figure tiles (an icon, a figure on a highlight role, a bar). Like `cards`, they stand beside the list card, never inside it. */
+  tiles?: StatTile[];
+  /** Names the tiles' section for a screen reader. */
+  tilesLabel?: string;
+  tilesTestId?: string;
   /** Position / KPI figures rendered alongside or below exceptions. */
   figures?: StatTile[];
   /** Collapse behind a tap on phone viewports per screen rules (default `true`). */
@@ -39,7 +44,7 @@ export const ListPageSummary: React.FC<{
 
   if (summary == null || summary === false) return null;
 
-  if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary)) {
+  if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary || 'tiles' in summary)) {
     return (
       <div data-testid="list-page-summary" className="border-b px-3 py-2.5">
         {summary as React.ReactNode}

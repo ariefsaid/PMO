@@ -20,6 +20,24 @@ export const FIGURE_TONE: Record<Tone, string> = {
   accent: 'bg-hl-figure-accent text-hl-figure-accent-ink',
 };
 
+export const VARIANCE_TONE: Record<Tone, string> = {
+  neutral: 'bg-hl-variance-neutral text-hl-variance-neutral-ink',
+  positive: 'bg-hl-variance-positive text-hl-variance-positive-ink',
+  warning: 'bg-hl-variance-warning text-hl-variance-warning-ink',
+  danger: 'bg-hl-variance-danger text-hl-variance-danger-ink',
+  info: 'bg-hl-variance-info text-hl-variance-info-ink',
+  accent: 'bg-hl-variance-accent text-hl-variance-accent-ink',
+};
+
+export const BAR_TONE: Record<Tone, string> = {
+  neutral: 'bg-hl-bar-neutral',
+  positive: 'bg-hl-bar-positive',
+  warning: 'bg-hl-bar-warning',
+  danger: 'bg-hl-bar-danger',
+  info: 'bg-hl-bar-info',
+  accent: 'bg-hl-bar-accent',
+};
+
 export const DOT_TONE: Record<Tone, string> = {
   neutral: 'bg-hl-dot-neutral',
   positive: 'bg-hl-dot-positive',

@@ -7,6 +7,8 @@ import { FigureCard } from './FigureCard';
 import { GroupHeader } from './GroupHeader';
 import { TwoLineCell } from './TwoLineCell';
 import { OwnerCell } from './OwnerCell';
+import { VarianceCell } from './VarianceCell';
+import { ProgressCell } from './ProgressCell';
 import { axeViolations } from '../__tests__/axe';
 
 /** The blocks are tested by what they say and do. Their colours come from the highlight roles in index.css. */
@@ -46,6 +48,30 @@ describe('blocks', () => {
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
   });
 
+  it('VarianceCell takes the warning variance role only below zero and keeps equal-width digits', () => {
+    const { rerender } = render(<VarianceCell value={-1500}>-Rp 1.500</VarianceCell>);
+    const cell = screen.getByText('-Rp 1.500');
+    expect(cell).toHaveAttribute('data-negative', 'true');
+    expect(cell.className).toContain('bg-hl-variance-warning');
+    expect(cell.className).toContain('tabular-nums');
+    rerender(<VarianceCell value={0}>Rp 0</VarianceCell>);
+    expect(screen.getByText('Rp 0')).not.toHaveAttribute('data-negative');
+    expect(screen.getByText('Rp 0').className).not.toContain('bg-hl-variance');
+    rerender(<VarianceCell value={null}>—</VarianceCell>);
+    expect(screen.getByText('—').className).not.toContain('bg-hl-variance');
+  });
+
+  it('ProgressCell names its bar, clamps it to 0 to 100 and takes its fill from the bar roles', () => {
+    const { rerender } = render(<ProgressCell value={42.4} tone="warning" label="Materials percent used">42%</ProgressCell>);
+    const bar = screen.getByRole('progressbar', { name: 'Materials percent used' });
+    expect(bar).toHaveAttribute('aria-valuenow', '42');
+    expect(bar.firstElementChild?.className).toContain('bg-hl-bar-warning');
+    expect(screen.getByText('42%')).toBeInTheDocument();
+    rerender(<ProgressCell value={180} label="Over">180%</ProgressCell>);
+    expect(screen.getByRole('progressbar', { name: 'Over' })).toHaveAttribute('aria-valuenow', '100');
+    expect((screen.getByRole('progressbar', { name: 'Over' }).firstElementChild as HTMLElement).style.width).toBe('100%');
+  });
+
   it('OwnerCell shows a name over its grey line at the people-list size', () => {
     render(<OwnerCell name="Tomas Beck" detail="tomas@example.test" empty="Unassigned" size="md" />);
     expect(screen.getByText('Tomas Beck')).toBeInTheDocument();
@@ -60,6 +86,8 @@ describe('blocks', () => {
         <FigureCard label="Waiting" value="$1" count="2" tone="info" />
         <GroupHeader label="Done" count={1} />
         <OwnerCell name="Tomas Beck" empty="Unassigned" />
+        <VarianceCell value={-1}>-1</VarianceCell>
+        <ProgressCell value={50} label="Used">50%</ProgressCell>
       </div>,
     );
     const { blocking } = await axeViolations(container);
