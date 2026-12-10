@@ -11,10 +11,8 @@ import {
   overlayBackdropClassName,
   overlayBackdropStyle,
   overlayBodyClassName,
-  overlayDesktopContainerClassName,
   overlayDefaultDesktopWidthClassName,
   overlayFooterClassName,
-  overlayHeaderClassName,
 } from './OverlaySurface';
 
 // ---------------------------------------------------------------------------
@@ -261,7 +259,9 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
         }}
       >
         <Dialog.Portal>
-          <div className="fixed inset-0 z-[800] flex items-center justify-center p-4">
+          {/* Desktop: a side sheet on the right edge, full height (reference: the library's
+              "Create Project" sheet). Phone: the same panel, centred. */}
+          <div className="fixed inset-0 z-[800] flex items-center justify-center p-4 sm:items-stretch sm:justify-end sm:p-2">
             <Dialog.Backdrop
               data-testid="entity-modal-scrim"
               className={overlayBackdropClassName}
@@ -277,15 +277,15 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
               inert={confirmDiscard || undefined}
               aria-hidden={confirmDiscard || undefined}
               className={cn(
-                overlayDesktopContainerClassName,
-                'flex max-h-[85dvh] flex-col',
+                'drawer-sheet relative z-[810] w-[calc(100%-32px)] rounded-overlay border border-border bg-popover motion-reduce:transition-none',
+                'flex max-h-[85dvh] flex-col sm:max-h-none sm:w-full',
                 width === 'lg' ? 'max-w-[640px]' : overlayDefaultDesktopWidthClassName,
               )}
             >
               {/* Header */}
-              <div className={overlayHeaderClassName}>
+              <div className="flex items-center gap-2 px-[var(--space-content-inset)] pt-4 pb-1">
                 <div className="min-w-0 flex-1">
-                  <Dialog.Title className="text-control font-semibold text-popover-foreground">
+                  <Dialog.Title className="text-section font-semibold text-popover-foreground">
                     {title}
                   </Dialog.Title>
                 </div>
