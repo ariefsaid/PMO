@@ -57,6 +57,14 @@ const renderPlan = () => render(<MemoryRouter><BillingPlan /></MemoryRouter>);
 const settings: PlanSettings = { monthlyTarget: 10000, targetCurrency: 'IDR', reminderOn: false, monthTargets: [] };
 
 describe('BillingPlan', () => {
+  it('T8 renders inside the list page template, with the settings action in its header', () => {
+    setRows([line({ key: 'a', value: 7000 })]);
+    renderPlan();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent('Billing plan');
+    expect(within(header).getByTestId('billing-plan-settings-button')).toBeTruthy();
+  });
+
   beforeEach(() => { state.may = true; state.managementViews = true; state.unacceptedEnabled = []; state.mutate.mockReset(); state.settings = { data: settings }; setRows([]); setUnacceptedRows([]); });
   afterEach(() => cleanup());
 
