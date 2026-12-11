@@ -1,4 +1,8 @@
 {
+  "integrationsPersonal": {
+    "navLabel": "On this page",
+    "section": "Microsoft 365"
+  },
   "orgSwitch": {
     "loadError": "Couldn't load this setting",
     "adminOnly": "Only an Admin can change this."

@@ -101,4 +101,11 @@ describe('AC-TERM-004 Administration › Terminology', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Role names' }));
     expect(await screen.findByTestId('role-name-card-storekeeper')).toBeInTheDocument();
   });
+  it('T2 #3478: renders the terms inside a SettingsSection, one SettingRow per term', async () => {
+    const { container } = wrap();
+    await screen.findByTestId('term-card-workOrder');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(TERM_KEYS.length);
+    expect(screen.getByRole('heading', { level: 2, name: 'Terms' })).toBeInTheDocument();
+  });
 });

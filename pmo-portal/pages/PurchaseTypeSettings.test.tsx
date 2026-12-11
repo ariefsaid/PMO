@@ -62,6 +62,17 @@ describe('purchase type settings (#2697)', () => {
     expect(await screen.findByText('Purchases use this type. Retire it and add a new one instead.')).toBeInTheDocument();
   });
 
+  it('T2 #3478 renders inside the settings page template: types and the add row are setting rows in a section', async () => {
+    const { container } = renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Purchase types' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    const section = container.querySelector('[data-settings-section]');
+    expect(section).not.toBeNull();
+    expect(section).toContainElement(screen.getByTestId('purchase-type-new'));
+    expect(container.querySelectorAll('[data-slot="setting-row"]')).toHaveLength(3);
+    expect(await screen.findByRole('button', { name: 'Types' })).toBeInTheDocument();
+  });
+
   it('AC-PTR-013 the type list is not offered while purchase types are off', () => {
     h.enabled = false;
     renderPage();

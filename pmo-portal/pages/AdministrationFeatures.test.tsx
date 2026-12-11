@@ -372,4 +372,19 @@ describe('AC-PLN-012 — Operator console', () => {
     );
     expect(screen.queryByRole('switch')).toBeNull();
   });
+
+  it('T2 #3478: the console shows organisation and plan as setting rows inside a SettingsSection', async () => {
+    const { container } = renderConsole();
+    await screen.findByTestId('feature-row-incidents');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('console-header')).toBeInTheDocument();
+  });
+
+  it('T2 #3478: the read-only list renders inside a SettingsSection', () => {
+    const { container } = render(
+      <QueryClientProvider client={makeQc()}><AdministrationFeatures isOperator={false} orgId="org-1" /></QueryClientProvider>,
+    );
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+  });
 });

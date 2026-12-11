@@ -69,6 +69,15 @@ describe('monthly plan settings (#2700)', () => {
     expect(await screen.findByText('Turn on purchase types and keep an active rental type first.')).toBeInTheDocument();
   });
 
+  it('T2 #3478 renders inside the settings page template: the switch and the categories are sections of setting rows', async () => {
+    const { container } = renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Monthly plan settings' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-settings-section]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(6);
+    expect(await screen.findByRole('button', { name: 'Plan categories' })).toBeInTheDocument();
+  });
+
   it('AC-EQP-001 the category list is hidden while the plan is off', () => {
     h.enabled = false;
     renderPage();

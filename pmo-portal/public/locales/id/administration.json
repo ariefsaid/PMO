@@ -1,4 +1,8 @@
 {
+  "integrationsPersonal": {
+    "navLabel": "Di halaman ini",
+    "section": "Microsoft 365"
+  },
   "orgSwitch": {
     "loadError": "Pengaturan ini tidak dapat dimuat",
     "adminOnly": "Hanya Admin yang dapat mengubah ini."

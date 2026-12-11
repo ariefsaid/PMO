@@ -91,9 +91,6 @@
  "pmo-portal/pages/IncomingPayments.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/pages/Integrations.tsx": {
-  "hand-built-import": 1
- },
  "pmo-portal/pages/Journals.tsx": {
   "hand-built-import": 2
  },
@@ -167,7 +164,7 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/PurchaseTypeSettings.tsx": {
-  "hand-built-import": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/SafetySummary.tsx": {
   "hand-built-import": 1,
