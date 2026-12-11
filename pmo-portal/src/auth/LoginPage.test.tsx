@@ -264,18 +264,19 @@ describe('LoginPage', () => {
     );
   });
 
-  it('page wrapper carries no legacy dark: or gray- classes (AC-AUTH-RESKIN-006)', () => {
+  it('page wrapper carries no legacy hard-coded dark: or gray- classes (AC-AUTH-RESKIN-006)', () => {
     const { container } = renderLogin();
     // Walk all elements checking for banned classes
     const allClasses = Array.from(container.querySelectorAll('*'))
       .flatMap((el) => Array.from(el.classList));
     const banned = allClasses.filter(
       (c) =>
-        c.startsWith('dark:') ||
+        // The library input keeps token-based dark: variants (the app has a dark theme); a hard-coded palette is the legacy mistake.
+        /^dark:.*(bg|text|border)-(gray|slate|zinc|neutral|stone|white|black|primary-\d)/.test(c) ||
         /^(bg|text|border)-gray-/.test(c) ||
         /^(bg|text|border)-primary-\d/.test(c)
     );
-    expect(banned).toHaveLength(0);
+    expect(banned).toEqual([]);
   });
 
   it('email and password inputs have visible labels (AC-AUTH-RESKIN-007)', () => {

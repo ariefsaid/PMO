@@ -353,7 +353,7 @@ describe('company home — executive (one question: is the company OK, what wait
       { status: 'Ongoing Project', count: 5, total_value: 9, weighted_value: 9, win_probability: 1 },
     ], projects: [] };
     renderPage();
-    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('.panel-card') as HTMLElement;
+    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('[data-card-surface]') as HTMLElement;
     expect(within(sales).getByRole('button', { name: /Leads · 8/ })).toBeInTheDocument();
     expect(within(sales).getByRole('button', { name: /Negotiation · 2/ })).toBeInTheDocument();
     expect(within(sales).queryByText(/Ongoing/)).not.toBeInTheDocument();
@@ -440,7 +440,7 @@ describe('company home — executive (one question: is the company OK, what wait
     financePositionState.isError = true;
     renderPage();
 
-    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('.panel-card') as HTMLElement;
+    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('[data-card-surface]') as HTMLElement;
     await userEvent.click(within(card).getByRole('button', { name: 'Retry' }));
 
     expect(financePositionState.retry).toHaveBeenCalledOnce();
@@ -527,7 +527,7 @@ describe('company home — finance (one question: what must I collect, pay and i
       ],
     };
     renderPage();
-    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('.panel-card') as HTMLElement;
+    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('[data-card-surface]') as HTMLElement;
     const names = within(card).getAllByRole('row').slice(1).map((row) => row.textContent);
     expect(names[0]).toContain('Client A');
     expect(names[0]).toContain('$1,000');
@@ -543,7 +543,7 @@ describe('company home — finance (one question: what must I collect, pay and i
       overdue: [{ invoice: { id: 'i1', customer_name: 'Client A', pmo_number: 'INV-1', currency: 'USD', amount: 2_500, tax_amount: 0, tax_treatment: 'inclusive' }, daysOverdue: 118, outstanding: null }],
     };
     renderPage();
-    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('.panel-card') as HTMLElement;
+    const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('[data-card-surface]') as HTMLElement;
     expect(within(card).getByRole('columnheader', { name: 'Invoice' })).toBeInTheDocument();
     expect(within(card).getByRole('columnheader', { name: 'Total' })).toBeInTheDocument();
     expect(within(card).queryByRole('columnheader', { name: 'Outstanding' })).not.toBeInTheDocument();
@@ -868,14 +868,14 @@ describe('company home — Overview layout (the default: one page, charts carry 
     expect(stages[0]).toHaveAttribute('href', '/sales?status=Leads');
     expect(stages[1]).toHaveAccessibleName(/^Negotiation · 2: /);
     expect(stages.map((link) => link.textContent).join(' ')).not.toContain('Ongoing');
-    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('.panel-card') as HTMLElement;
+    const sales = screen.getByRole('heading', { name: 'Sales' }).closest('[data-card-surface]') as HTMLElement;
     expect(within(sales).getByRole('button', { name: /Won · 2/ })).toHaveTextContent('$14.4M');
   });
 
   it('names every purchasing stage with its count, each opening that stage, and draws invoiced by month only from three months of history', async () => {
     (figureState.result?.dashboard as Record<string, unknown>).procurements_by_status = [{ status: 'Requested', count: 3 }, { status: 'Vendor Invoiced', count: 1 }];
     renderPage();
-    const purchasing = screen.getByRole('heading', { name: 'Purchasing by stage' }).closest('.panel-card') as HTMLElement;
+    const purchasing = screen.getByRole('heading', { name: 'Purchasing by stage' }).closest('[data-card-surface]') as HTMLElement;
     expect(within(purchasing).getByRole('link', { name: 'Request: 3' })).toHaveAttribute('href', '/procurement?stage=request');
     expect(within(purchasing).getByRole('link', { name: 'Pay: 1' })).toHaveAttribute('href', '/procurement?stage=pay');
     expect(within(purchasing).getByRole('link', { name: 'Receive: 0' })).toHaveAttribute('href', '/procurement?stage=receive');

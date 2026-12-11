@@ -1,10 +1,16 @@
 import React from 'react';
 import { Menu } from '@/src/components/shadcn/menu';
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/src/components/shadcn/dropdown-menu';
 import { useTranslation } from 'react-i18next';
-import { cn } from './cn';
 import { Icon } from './icons';
 import { buttonClasses } from './buttonClasses';
-import { menuItemClass, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from './menuStyles';
+import { menuPopupOrigin } from './menuStyles';
 import { useOverlayPortalContainer } from './useOverlayPortalContainer';
 
 export interface RowMenuItem {
@@ -27,8 +33,8 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
   return (
     // Keeps row-level click handlers (DataTable onActivate) from seeing trigger or item clicks.
     <div ref={rootRef} className="contents" onClick={(e) => e.stopPropagation()}>
-      <Menu.Root onOpenChange={onOpenChange}>
-        <Menu.Trigger
+      <DropdownMenu onOpenChange={onOpenChange}>
+        <DropdownMenuTrigger
           aria-label={ariaLabel ?? (label ? undefined : t('table.rowActions', 'Row actions'))}
           // Always visible (AC-W2-IXD-006): reachable on touch + keyboard without a hover. Touch targets ≥44px
           // come from the `.touch-target` utility (coarse-pointer min hit area).
@@ -46,31 +52,31 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
               ⋯
             </span>
           )}
-        </Menu.Trigger>
-        <Menu.Portal container={portalContainer}>
+        </DropdownMenuTrigger>
+        <DropdownMenuPortal container={portalContainer}>
           {/* The toast stack is pinned to z-index 1000 (Toaster style) and may overlap the bottom row; keep row actions above it. */}
           <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={16} style={{ zIndex: 1010 }}>
-            <Menu.Popup className={menuPopupClass} style={menuPopupOrigin}>
+            <Menu.Popup className="popup-anim z-50 min-w-32 origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none" style={menuPopupOrigin}>
               {items.map((item, i) => {
                 // Spatially separate the first danger item from the non-danger items above it.
                 const needsSep = item.danger && i > 0 && !items[i - 1].danger;
                 return (
                   <React.Fragment key={`${i}-${item.label}`}>
-                    {needsSep && <Menu.Separator className={menuSeparatorClass} />}
-                    <Menu.Item
+                    {needsSep && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
                       disabled={item.disabled}
                       onClick={item.onClick}
-                      className={cn(menuItemClass, item.danger && 'text-destructive')}
+                      variant={item.danger ? 'destructive' : 'default'}
                     >
                       {item.label}
-                    </Menu.Item>
+                    </DropdownMenuItem>
                   </React.Fragment>
                 );
               })}
             </Menu.Popup>
           </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
+        </DropdownMenuPortal>
+      </DropdownMenu>
     </div>
   );
 };

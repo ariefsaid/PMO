@@ -280,9 +280,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       expect(within(row).getByText(label)).toBeInTheDocument();
       // One StatusPill per row: the status label sits inside the pill's paired
       // status surface (owner ban 2026-10-29: pills are text-only, no dot).
-      const pill = within(row).getByText(label).closest('span[class*="bg-status-"]');
+      const pill = within(row).getByText(label).closest('[data-slot="badge"]');
       expect(pill).not.toBeNull();
-      expect(row.querySelectorAll('span[class*="bg-status-"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
     }
     const partlyPaid = rowFor('PARTIAL');
     // One age text, once: the late badge carries it, nothing else in the row repeats it.
@@ -990,10 +990,12 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
       allocations: [{ id: 'a1', sales_invoice_id: 'si-n1', amount: 1110000, cash_amount: 1110000, withheld_amount: 0, currency: 'IDR' }] } as IncomingPaymentRow];
     renderPage('/finance/receivables?open=si-n1', true);
     const drawer = screen.getByRole('dialog');
-    const facts = within(drawer).getByText('Amount').closest('dl') as HTMLElement;
-    expect(within(facts).queryByText('Outstanding · tax included')).not.toBeInTheDocument();
-    expect(within(facts).queryByText('Due date')).not.toBeInTheDocument();
-    expect(within(facts).getByText('Amount paid').parentElement).toHaveTextContent(/1,110,000/);
+    // The drawer splits its facts into an Amounts block and a Details block.
+    const totals = within(drawer).getByText('Amount').closest('dl') as HTMLElement;
+    const facts = within(drawer).getByText('Payment date').closest('dl') as HTMLElement;
+    expect(within(drawer).queryByText('Outstanding · tax included')).not.toBeInTheDocument();
+    expect(within(drawer).queryByText('Due date')).not.toBeInTheDocument();
+    expect(within(totals).getByText('Amount paid').closest('div')).toHaveTextContent(/1,110,000/);
     expect(within(facts).getByText('Payment date').parentElement).toHaveTextContent('20 Oct 2026');
     // #2442 one date format per surface: this drawer's facts and timeline both carry the year.
     expect(within(facts).getByText('Invoice date').parentElement).toHaveTextContent('1 Oct 2026');
@@ -1013,7 +1015,9 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     h.invoices.data = [nativeInvoice({ ...facts, status: 'Paid', pmo_number: 'PAID-1', invoice_date: '2026-10-01', received_date: '2026-10-12', erp_payment_terms_days: 30 })];
     renderPage('/finance/receivables?open=si-n1', true);
     const drawer = screen.getByRole('dialog');
-    const field = within(drawer).getByText('Payment date').closest('dl') as HTMLElement;
+    // The payment facts sit in the drawer's Amounts and Details groups; assert on the whole drawer.
+    expect(within(drawer).getByText('Payment date')).toBeInTheDocument();
+    const field = drawer;
     expect(within(field).getByText('Payment date not available')).toBeInTheDocument();
     expect(within(field).getByText('Not available in this view')).toBeInTheDocument();
     expect(within(field).queryByText('Amount not available')).not.toBeInTheDocument();
@@ -1057,8 +1061,8 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     h.invoices.data = [nativeInvoice({ status: 'Unpaid', received_date: '2026-10-12', erp_outstanding_amount: 610_000, erp_payment_terms_days: 30, retention_held: 50_000 })];
     renderPage('/finance/receivables?open=si-n1', true);
     const drawer = screen.getByRole('dialog');
-    expect((within(drawer).getByText('Retention held').parentElement as HTMLElement)).toHaveTextContent(/IDR\s?50,000/);
-    expect((within(drawer).getByText('Due now').parentElement as HTMLElement)).toHaveTextContent(/IDR\s?560,000/);
+    expect((within(drawer).getByText('Retention held').closest('div') as HTMLElement)).toHaveTextContent(/IDR\s?50,000/);
+    expect((within(drawer).getByText('Due now').closest('div') as HTMLElement)).toHaveTextContent(/IDR\s?560,000/);
   });
 
   it('#3138: the retention held links to the claim where its release is scheduled', () => {

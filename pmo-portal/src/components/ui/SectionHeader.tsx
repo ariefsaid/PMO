@@ -16,8 +16,8 @@ export interface SectionHeaderProps {
  * one-off header markup.
  */
 export const SectionHeader: React.FC<SectionHeaderProps> = ({ title, action, className }) => (
-  <div className={cn('mb-[var(--space-group)] flex flex-wrap items-center justify-between gap-[var(--space-group)]', className)}>
-    <h2 className="text-group font-semibold">{title}</h2>
+  <div className={cn('mb-3 flex flex-wrap items-center justify-between gap-2', className)}>
+    <h2 className="text-sm font-semibold">{title}</h2>
     {action}
   </div>
 );

@@ -1,7 +1,7 @@
 -- UNDO (do this when done): `supabase db reset`. This disconnects the seed ERPNext binding and replaces the budget category account map, which breaks the ERPNext e2e specs until reset.
 -- Never run by seed.sql, CI or any script.
 -- LOCAL ONLY. Turns the seed organisation into an Odoo-bound one with a read copy of a small ledger (invented names and amounts),
--- so the project budget, the statements and the Odoo setup screen can be rendered with data (#1507 S7, scripts/ux-proof.sh).
+-- so the project budget, the statements and the Odoo setup screen can be rendered with data (#1507 S7, scripts/proof.mjs).
 -- Run inside scripts/with-db-lock.sh after `supabase db reset`:  psql ... -f scripts/seed-odoo-ledger-demo.sql
 -- The ledger starts on the document basis (the Admin has not switched). scripts/seed-odoo-ledger-demo-switch.sql switches it.
 -- Never run against a cloud database; seed.sql is not touched.

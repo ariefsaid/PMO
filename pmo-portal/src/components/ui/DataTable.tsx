@@ -154,6 +154,8 @@ interface DataTablePropsBase<Row> {
    *  dl row (#3403). For a cell whose tap must never be the card's centre (e.g. the work-order link),
    *  so the card's main tap area stays the record's own. */
   cardFootColumn?: string;
+  /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
+  cardMenuCorner?: boolean;
   /** Cards: right-align numeric values (and totals) so every figure ends on the card's one right edge. Default keeps them at the label column's x. */
   cardValuesEnd?: boolean;
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
@@ -164,7 +166,8 @@ interface DataTablePropsBase<Row> {
   /** Sets the sort exactly (the grid engine's header menu picks a direction). Falls back to `onSort`. */
   onSortChange?: (next: SortState | undefined) => void;
   /**
-   * Desktop body engine. `table` (default) is the hand-built table; `grid` is the vendored library
+   * Desktop body engine. Unset: the library grid whenever it carries every feature this table uses
+   * (see `gridCarries`), else the hand-built table. `table` forces the hand-built table; `grid` is the vendored library
    * data grid (header menus, resize, pinned identity column, sticky header, density). Phone cards,
    * list states and the pager are the same for both.
    */
@@ -295,7 +298,7 @@ export function DataTable<Row>({
   sort,
   onSort,
   onSortChange,
-  engine = 'table',
+  engine,
   sortable = true,
   defaultSort,
   hiddenColumns: controlledHiddenColumns,
@@ -321,6 +324,7 @@ export function DataTable<Row>({
   mobileCardDetails,
   cardValuesEnd,
   cardFootColumn,
+  cardMenuCorner,
   tableId,
   groupBy,
   groupHeader,
@@ -396,6 +400,13 @@ export function DataTable<Row>({
   const wideViewport = useIsDesktop();
   const narrowTable = useNarrowerThan(rootRef, cardBelow);
   const isDesktop = wideViewport && !narrowTable;
+  // The grid carries sorting, groups, links, row menus, resize, pinning and list states. A table that
+  // also uses a feature below stays on the hand-built renderer (a per-table check, not a per-screen edit).
+  const gridCarries = state !== 'error' && !selection && !totals && !groupHeader && !groupHeaderSpan && selectedKey === undefined
+    && !onOverflowChange && !accessibleName && !cardBelow && !rowTarget
+    && !(onActivate && rowLabel && rows.some((row) => rowLabel(row) === ''))
+    && !columns.some((column) => column.stickyLeft || column.rowHeader || column.caveat || column.kind === 'select');
+  const useGrid = engine === 'grid' || (engine === undefined && gridCarries);
   // Overflow-lifecycle contract: whenever the branch decision is NOT desktop, report
   // `onOverflowChange?.(false)` so the consumer's scroll mask (the assistant records table's
   // `data-table-widget-scroll-mask`) never stays painted over the mobile cards — at the
@@ -544,7 +555,7 @@ export function DataTable<Row>({
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}
-      {isDesktop && engine === 'grid' ? (
+      {isDesktop && useGrid ? (
         <DataTableGrid
           // The grid reads its open groups when it mounts; a new set of groups mounts it afresh.
           key={groupBy ? `groups:${[...new Set(displayRows.map(groupBy))].join('|')}` : 'flat'}
@@ -567,6 +578,7 @@ export function DataTable<Row>({
           onColumnSizingChange={onColumnSizingChange}
           persistColumnSizing={persistColumnSizing}
           emptyMessage={listStateNode}
+          dense
         />
       ) : isDesktop ? (
         <DataTableDesktop
@@ -633,6 +645,7 @@ export function DataTable<Row>({
           mobileCardDetails={mobileCardDetails}
           cardValuesEnd={cardValuesEnd}
           cardFootColumn={cardFootColumn}
+          cardMenuCorner={cardMenuCorner}
         />
       )}
       {caveats.length > 0 && <p id={caveatId} className="border-t border-border/70 px-[var(--table-cell-inset)] py-2 text-control text-muted-foreground">

@@ -90,7 +90,7 @@ describe('#2544 BudgetReviewCard navigation and export', () => {
 
   it('#2544 the row menu offers Open project (the project page) and Open budget (its budget)', async () => {
     withRouter(<BudgetReviewCard rows={[budget('p1')]} pending={false} error={false} retry={() => {}} />);
-    const card = screen.getByRole('heading', { name: 'Budget review' }).closest('.panel-card') as HTMLElement;
+    const card = screen.getByRole('heading', { name: 'Budget review' }).closest('[data-card-surface="framed"]') as HTMLElement;
     await userEvent.click(within(card).getByRole('button', { name: /more|actions|menu/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Open project' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/projects/p1');

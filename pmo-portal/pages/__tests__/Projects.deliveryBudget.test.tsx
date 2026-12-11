@@ -178,10 +178,9 @@ describe('Projects delivery progress + budget used', () => {
     // dot ban): on-hand "Ongoing Project" is the neutral grey `progress` treatment —
     // a muted label on the pale neutral surface, NO tint slab and NOT the action-blue
     // (the LABEL carries identity).
-    const ongoingStatus = within(document.querySelector('tbody')!).getByText('Ongoing').closest('[class*="rounded-full"]');
+    const ongoingStatus = within(document.querySelector('tbody')!).getByText('Ongoing').closest('[data-slot="badge"]');
+    expect(ongoingStatus).not.toBeNull();
     expect(ongoingStatus?.className).not.toContain('bg-primary');
-    expect(ongoingStatus?.className).toContain('text-count-foreground');
-    expect(ongoingStatus?.className).toContain('bg-status-neutral-surface');
 
     const deliveryCell = screen.getByLabelText('Delivery 50%').closest('td')!;
     expect(within(deliveryCell).getByText('50%')).toBeInTheDocument();

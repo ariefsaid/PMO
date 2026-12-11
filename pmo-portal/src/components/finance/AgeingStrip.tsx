@@ -36,8 +36,8 @@ const BUCKET_COLORS: Record<BucketKey, string> = {
   noDueDate: chartTheme.series.neutral,
   d0_30: chartTheme.series.neutral,
   d1_30: chartTheme.series.primary,
-  d31_60: 'hsl(var(--primary) / 0.72)',
-  d61_90: 'hsl(var(--primary) / 0.48)',
+  d31_60: 'hsl(var(--primary-text) / 0.72)',
+  d61_90: 'hsl(var(--primary-text) / 0.48)',
   over90: chartTheme.series.destructive,
 };
 

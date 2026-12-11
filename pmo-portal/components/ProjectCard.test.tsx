@@ -149,7 +149,7 @@ describe('ProjectCard', () => {
 
   it('UX-020: near-complete card delivery is not colored as a financial risk', () => {
     render(<ProjectCard project={base} onOpen={vi.fn()} deliverySummary={{ deliveryPct: 95, committedSpend: 0, budget: 0 }} />);
-    expect(screen.getByLabelText('Delivery 95%').querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-primary');
+    expect(screen.getByLabelText('Delivery 95%').querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-primary-text');
   });
 
   it('I5: when deliverySummary is provided, shows canonical Budget used alongside separate Actual', () => {

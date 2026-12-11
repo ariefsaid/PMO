@@ -16,10 +16,9 @@ describe('Button', () => {
     );
     const btn = screen.getByRole('button');
     expect(btn).toBeDisabled();
-    expect(btn.className).toContain('disabled:cursor-not-allowed');
-    expect(btn.className).toContain('disabled:bg-secondary');
-    expect(btn.className).toContain('disabled:text-secondary-foreground');
-    expect(btn.className).toContain('disabled:border-border');
+    // The library button dims a disabled control and ignores pointer events.
+    expect(btn.className).toContain('disabled:pointer-events-none');
+    expect(btn.className).toContain('disabled:opacity-50');
     await userEvent.click(btn);
     expect(onClick).not.toHaveBeenCalled();
   });

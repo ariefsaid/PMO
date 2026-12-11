@@ -339,14 +339,15 @@ describe('Contacts index — server paging (#1989)', () => {
     expect(screen.getByText('1–2 of 2')).toBeInTheDocument();
   });
 
-  it('#2446: the count rides the title and the toolbar is the shared one row (filter, search, actions)', async () => {
+  it('#2446: the count sits once in the list footer and the toolbar is the shared one row (filter, search, actions)', async () => {
     h.total = 16;
     renderPage();
     await selectCompanyFilter('Cascade Port Authority');
-    const header = screen.getByTestId('list-page-header');
-    expect(await within(header).findByText(/^Showing \d+ of 16$/)).toBeInTheDocument();
+    const footer = await screen.findByTestId('list-page-showing');
+    expect(footer).toHaveTextContent(/^Showing \d+ of 16$/);
+    expect(screen.getAllByText(/^Showing \d+ of 16$/)).toHaveLength(1);
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByText(/^Showing \d+ of 16$/)).toBeInTheDocument();
+    expect(within(toolbar).queryByText(/^Showing \d+ of 16$/)).not.toBeInTheDocument();
     expect(within(toolbar).getByRole('searchbox', { name: 'Search contacts' })).toBeInTheDocument();
     expect(within(toolbar).getByRole('combobox', { name: /Filter by company/ })).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();

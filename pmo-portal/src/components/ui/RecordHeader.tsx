@@ -2,6 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordMenu, type RecordMenuItem } from './RecordMenu';
 import { cn } from './cn';
+import { Card } from '@/src/components/shadcn/card';
+import { Separator } from '@/src/components/shadcn/separator';
 
 export type { RecordMenuItem };
 
@@ -56,7 +58,7 @@ export interface RecordHeaderProps {
    * actions on their own row so the name is never truncated by them.
    */
   variant?: 'page' | 'drawer';
-  /** Page variant: keep the action zone on the title row at every width (a phone's lone ⋯ never gets its own row). */
+  /** Page variant: the action zone stays on the title row at every width (the default). Pass false to let it wrap to its own row. A drawer always wraps. */
   actionsOnTitleRow?: boolean;
   /** Page variant: collapse `secondaryOnMobile` stats behind a Details toggle on phone (<640px) so page content starts above the fold. */
   compactStatsOnMobile?: boolean;
@@ -98,9 +100,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   actions,
   actionsAfterPrimary = false,
   variant = 'page',
-  actionsOnTitleRow = false,
+  actionsOnTitleRow: actionsOnTitleRowProp,
   compactStatsOnMobile = false,
-  panelInset = false,
   band,
   children,
   className,
@@ -110,6 +111,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const label = menuLabel ?? t('uxs14.moreActions', 'More actions');
   const hasMenu = Boolean(menuItems && menuItems.length > 0);
   const isDrawer = variant === 'drawer';
+  // The record template puts the actions top right at every width, as its model does. A drawer keeps them on their own row.
+  const actionsOnTitleRow = actionsOnTitleRowProp ?? !isDrawer;
   const Heading = headingLevel === 2 ? 'h2' : 'h1';
   const [nameOpen, setNameOpen] = React.useState(false);
   const [mobileStatsOpen, setMobileStatsOpen] = React.useState(false);
@@ -120,22 +123,23 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       {hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}
     </span>
   ) : undefined;
+  const Frame = (isDrawer ? 'div' : Card) as React.ElementType;
   return (
-    <div
+    <Frame
       data-testid={dataTestId}
       className={cn(
         // The drawer host already supplies a border-bottom seam + popover surface (no double border / nested radius).
-        !isDrawer && 'mb-[var(--space-section)] rounded-lg border border-border bg-card', !isDrawer && (panelInset ? 'p-[var(--panel-inset)] max-sm:py-3' : 'p-[var(--space-content-inset)]'),
+        !isDrawer && 'mb-3 gap-0 px-4 py-3 text-[length:inherit]',
         isDrawer && '[&_h1]:text-control [&_h1]:font-semibold [&_h1]:leading-5',
         className,
       )}
     >
       {/* Narrow widths: the record name gets width priority; the action zone can wrap below. */}
-      <div className="flex flex-wrap items-start gap-[var(--space-group)]">
+      <div className="flex flex-wrap items-start gap-3">
         {icon && (
           <span
-            className="grid size-11 shrink-0 place-items-center rounded-[10px] text-section font-bold text-primary-foreground [&_svg]:size-5"
-            style={{ background: iconColor ?? 'hsl(var(--primary))' }}
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-primary-foreground [&_svg]:size-4"
+            style={{ background: iconColor ?? 'hsl(var(--primary-text))' }}
           >
             {icon}
           </span>
@@ -165,31 +169,34 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             )}>{status}</span>}
           </div>
           {meta && !metaFullWidth && <div id={metaId} className={cn(
-            'mt-1 text-control font-normal text-muted-foreground',
+            'mt-0.5 text-sm font-normal text-muted-foreground',
             statusBelowMetaOnMobile && 'col-span-2 row-start-2 sm:row-start-auto',
           )}>{meta}</div>}
         </div>
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'))}>{zone}</div>}
       </div>
-      {meta && metaFullWidth && <div id={metaId} className="mt-1 text-control font-normal text-muted-foreground">{meta}</div>}
+      {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
       {stats && stats.length > 0 && (
-        <div
-          className="mt-4 grid gap-x-4 gap-y-4 border-t border-border pt-4"
-          // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
-          data-layout-ignore
-          // Wraps to as many columns as fit (two on a phone) instead of squeezing five facts into 390px.
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))' }}
-        >
-          {stats.map((s, i) => (
-            // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
-            // share one baseline even when one wraps), every value starts at the top of the second.
-            <div key={i} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-1', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
-              <div className="self-end text-control font-medium text-foreground">{s.label}</div>
-              {/* A name reads whole and wraps. */}
-              <div className="min-w-0 max-w-full self-start text-group font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
-            </div>
-          ))}
-        </div>
+        <>
+          <Separator className="mt-3" />
+          <div
+            className="mt-3 grid gap-x-4 gap-y-2"
+            // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
+            data-layout-ignore
+            // Wraps to as many columns as fit (two on a phone) instead of squeezing five facts into 390px.
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))' }}
+          >
+            {stats.map((s, i) => (
+              // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
+              // share one baseline even when one wraps), every value starts at the top of the second.
+              <div key={i} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
+                <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
+                {/* A name reads whole and wraps. */}
+                <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
       {hasSecondaryStats && (
         <div className="mt-2 sm:hidden">
@@ -204,9 +211,9 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
           </button>
         </div>
       )}
-      {band != null && band !== false && <div data-testid="record-header-band" className="mt-4 border-t border-border pt-4">{band}</div>}
-      {children != null && children !== false && <div data-testid="record-header-notes" className="mt-3 flex flex-col gap-1 text-control text-muted-foreground">{children}</div>}
-    </div>
+      {band != null && band !== false && <div data-testid="record-header-band" className="mt-3 border-t border-border pt-3">{band}</div>}
+      {children != null && children !== false && <div data-testid="record-header-notes" className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">{children}</div>}
+    </Frame>
   );
 };
 

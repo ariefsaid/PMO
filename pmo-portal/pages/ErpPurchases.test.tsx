@@ -79,7 +79,7 @@ describe('Procurement "Not in a procurement" tab', () => {
   it('FR-PFE-041 lists the org\'s accounting-system documents not in a procurement, with their project, and offers linking', () => {
     orphansMock.mockReturnValue({ data: [row, { ...row, id: 'r2', name: 'PUR-ORD-10', projectIds: [] }], isPending: false, isError: false });
     renderOrphans();
-    expect(screen.getByRole('tab', { name: /Not in a procurement/ })).toHaveAttribute('aria-selected', 'true');
+    expect((screen.getByRole('option', { name: /Not in a procurement/ }) as HTMLOptionElement).selected).toBe(true);
     expect(screen.getAllByText('Tower Retrofit').length).toBeGreaterThan(0);
     expect(screen.getAllByText('No project').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /^Link PUR-ORD-/ })).toHaveLength(2);
@@ -90,7 +90,7 @@ describe('Procurement "Not in a procurement" tab', () => {
     renderOrphans();
     expect(orphansMock).toHaveBeenCalledWith(undefined, { enabled: true });
     expect(screen.getAllByRole('button', { name: /^Link PUR-ORD-/ })).toHaveLength(2);
-    expect(screen.getByRole('tab', { name: /Not in a procurement/ })).toHaveTextContent('2');
+    expect(screen.getByRole('option', { name: /Not in a procurement 2/ })).toBeInTheDocument();
   });
 
   it('when nothing is waiting, says so instead of an empty table', () => {
@@ -110,7 +110,7 @@ describe('Procurement "Not in a procurement" tab', () => {
     roleState.role = 'Project Manager';
     orphansMock.mockReturnValue({ data: undefined, isPending: false, isError: false });
     renderOrphans();
-    expect(screen.queryByRole('tab', { name: /Not in a procurement/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /Not in a procurement/ })).toBeNull();
     expect(orphansMock).toHaveBeenLastCalledWith(undefined, { enabled: false });
   });
 });

@@ -65,6 +65,19 @@ export interface DataTableGridProps<Row> {
 
 const ROW_MENU_COLUMN = '__row-menu';
 
+const INTERACTIVE = 'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]';
+
+/** A click on a control inside a cell (a select, a link, a button) never opens the row. */
+function guarded(content: React.ReactNode): React.ReactNode {
+  if (content == null || typeof content === 'string' || typeof content === 'number') return content;
+  return <span className="contents" onClick={(event) => { if ((event.target as HTMLElement).closest?.(INTERACTIVE)) event.stopPropagation(); }}>{content}</span>;
+}
+
+/** A plain text or number cell gets its full text as a tooltip, so a truncated value stays readable. */
+function withTitle(node: React.ReactNode): React.ReactNode {
+  return typeof node === 'string' || typeof node === 'number' ? <span title={String(node)}>{node}</span> : node;
+}
+
 /** The grid's own labels (header menu, group toggle, states) in the viewer's language. */
 function useGridI18n(): DataGridI18nOverrides {
   const { t, i18n } = useTranslation();
@@ -178,9 +191,10 @@ export function DataTableGrid<Row>({
     return () => observer.disconnect();
   }, []);
   const fittedSize = useMemo(() => {
-    const base = columns.map((col) => columnDefaultSize(col) ?? 150);
+    const base = columns.map((col) => columnDefaultSize(col) ?? 190);
     const min = columns.map((col, index) => Math.min(base[index], columnMinSize(col) ?? 120));
-    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0);
+    // 40 more for the selection checkbox column and the borders, so a full table never needs a sideways scroll.
+    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
     const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));
@@ -196,6 +210,21 @@ export function DataTableGrid<Row>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the cache is keyed on what changes a cell's output
     [columns, t, Boolean(onActivate)],
   );
+
+  // flexRender draws a function cell or header as a component, so a new function on each rebuild is a new
+  // component type: React would remount every cell (a checkbox loses its focus and its node) whenever the
+  // screen passes new columns. Each column keeps one function that calls the newest renderer instead.
+  const renderers = useRef(new Map<string, { latest: (ctx: never) => React.ReactNode; stable: (ctx: never) => React.ReactNode }>());
+  const stableRenderer = <F,>(slot: string, render: F): F => {
+    let entry = renderers.current.get(slot);
+    if (!entry) {
+      const created = { latest: render as unknown as (ctx: never) => React.ReactNode, stable: (ctx: never) => created.latest(ctx) };
+      entry = created;
+      renderers.current.set(slot, entry);
+    }
+    entry.latest = render as unknown as (ctx: never) => React.ReactNode;
+    return entry.stable as unknown as F;
+  };
 
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
@@ -216,9 +245,9 @@ export function DataTableGrid<Row>({
           headerTitle: title,
           headerAriaLabel: spoken || title,
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
-          headerClassName: cn(alignClass, columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
-          // DESIGN.md: no blanket body-cell nowrap; the library truncates resizable cells.
-          cellClassName: cn(alignClass, 'break-words whitespace-normal! overflow-visible! text-clip!'),
+          headerClassName: cn(alignClass, 'text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
+          // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
+          cellClassName: cn(alignClass, 'text-sm break-words whitespace-normal! overflow-visible! text-clip!'),
           fillWidth: colIndex === 0,
         },
         header: ({ column }) => (hint
@@ -256,15 +285,15 @@ export function DataTableGrid<Row>({
           if (hit && hit.key === key) return hit.node;
           const content = col.kind === 'primary'
             ? <PrimaryCell title={col.cell(record)} titleText={col.primaryTitle?.(record)} secondary={col.secondaryCell?.(record)} />
-            : col.cell(record);
+            : withTitle(col.cell(record));
           // Only a named row gets the open control (the hand-built table's `canActivate`): an unnamed one
           // would wrap the cell's own link in a button with no name.
           const open = colIndex === 0 && onActivate && label && col.ownActivation !== true;
-          const node = colIndex !== 0 ? content : (
+          const node = colIndex !== 0 ? guarded(content) : (
             <LeadSlot lead={col.lead?.(record)}>
               {open
                 ? <RowOpenControl href={href} label={label} onActivate={() => latest.current.onActivate?.(record)}>{content}</RowOpenControl>
-                : content}
+                : guarded(content)}
             </LeadSlot>
           );
           painted.set(col.key, { key, node });
@@ -283,8 +312,8 @@ export function DataTableGrid<Row>({
         size: 40,
         minSize: 40,
         maxSize: 40,
-        meta: { headerTitle: t('ui:table.grid.rowActions', 'Row actions'), cellClassName: 'px-2' },
-        header: () => <span className="sr-only">{t('ui:table.grid.rowActions', 'Row actions')}</span>,
+        meta: { headerTitle: t('table.actions', { ns: 'projects', defaultValue: 'Actions' }), cellClassName: 'px-2' },
+        header: () => <span className="sr-only">{t('table.actions', { ns: 'projects', defaultValue: 'Actions' })}</span>,
         cell: ({ row }) => {
           if (row.original.kind !== 'row') return null;
           const items = rowMenu(row.original.row) ?? [];
@@ -293,6 +322,10 @@ export function DataTableGrid<Row>({
             : null;
         },
       });
+    }
+    for (const def of defs) {
+      if (typeof def.header === 'function') def.header = stableRenderer(`${def.id}:header`, def.header);
+      if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
   }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
@@ -305,6 +338,8 @@ export function DataTableGrid<Row>({
     getSubRows: (datum) => (datum.kind === 'group' ? datum.subRows : undefined),
     manualSorting: true,
     manualPagination: true,
+    // Groups start open and only a person closes one: new rows must not reset them to closed.
+    autoResetExpanded: false,
     columnResizeMode: 'onChange',
     state: { sorting, columnSizing, columnPinning, expanded },
     onSortingChange,

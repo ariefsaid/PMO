@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './cn';
+import { Card as ShadcnCard } from '@/src/components/shadcn/card';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Interactive cards get a hover state-lift; static cards stay flat. */
@@ -31,22 +32,28 @@ export const Card: React.FC<CardProps> = ({
   className,
   children,
   ...rest
-}) => (
+}) => variant === 'bare' ? (
   <div
-    data-card-surface={variant}
+    data-card-surface="bare"
+    className={cn('space-y-[var(--space-group)] [&>:is(h2,h3,h4,h5,h6)+*]:mt-0', clip && 'overflow-hidden', className)}
+    {...rest}
+  >
+    {children}
+  </div>
+) : (
+  <ShadcnCard
+    data-card-surface="framed"
+    // The library frame, with its own padding and gap switched off: CardHead and CardPad set the insets.
     className={cn(
-      variant === 'framed' && 'panel-card',
-      variant === 'bare' && 'space-y-[var(--space-group)] [&>:is(h2,h3,h4,h5,h6)+*]:mt-0',
-      clip && 'overflow-hidden',
-      seam && 'panel-card-seam',
-      interactive &&
-        'transition-colors hover:bg-surface-hover',
+      'gap-0 py-0 text-[length:inherit]',
+      seam && 'rounded-b-none',
+      interactive && 'transition-colors hover:bg-surface-hover',
       className
     )}
     {...rest}
   >
     {children}
-  </div>
+  </ShadcnCard>
 );
 
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
@@ -76,17 +83,17 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
       // The heading sits 16px above its content: this row's own bottom padding is the whole gap, so the
       // next sibling (usually CardPad) drops its top inset instead of stacking 16 + inset (a 40px band).
       // flex-wrap: on a phone the actions take their own row instead of squeezing the title onto two lines.
-      className={cn('flex items-start flex-wrap gap-2 px-[var(--panel-inset)] py-4 [&+*]:pt-0', className)}
+      className={cn('flex items-start flex-wrap gap-2 px-4 py-3 [&+*]:pt-0', className)}
     >
       <div className="min-w-0 flex-1 basis-40">
         <Heading
           ref={ref}
-          className="flex min-w-0 items-center gap-2 text-group font-semibold text-foreground"
+          className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground"
           {...rest}
         >
           {children}
         </Heading>
-        {subline != null && <p className="mt-1 text-control font-normal text-muted-foreground">{subline}</p>}
+        {subline != null && <p className="mt-0.5 text-xs font-normal text-muted-foreground">{subline}</p>}
       </div>
       {actions != null && actions !== false && (
         <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>
@@ -104,7 +111,7 @@ export const CardPad: React.FC<CardPadProps> = ({
   children,
   ...rest
 }) => (
-  <div className={cn(flush ? 'p-0' : 'p-[var(--panel-inset)]', className)} {...rest}>
+  <div className={cn(flush ? 'p-0' : 'p-4', className)} {...rest}>
     {children}
   </div>
 );

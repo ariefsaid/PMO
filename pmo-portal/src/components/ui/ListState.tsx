@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn } from './cn';
+import { cn } from '@/src/components/shadcn/cn';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Icon, type IconName } from './icons';
 import { Button } from './Button';
 import type { ButtonVariant } from './buttonClasses';
@@ -74,8 +75,7 @@ export type ListStateProps = ListStateBaseProps & (
 );
 
 /**
- * The loading silhouette. Every block is the shared `.skel` shimmer utility — the
- * SAME primitive KPI tiles and charts use — so a page never grows a second skeleton
+ * The loading silhouette. Every block is the library `Skeleton` — so a page never grows a second skeleton
  * vocabulary. The whole silhouette is aria-hidden: it is a promise of shape, not data.
  */
 const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: number }> = ({
@@ -86,7 +86,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
   const lines = (
     <>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="skel skel-line" style={{ width: `${90 - (i % 3) * 12}%` }} />
+        <Skeleton key={i} className="my-1.5 h-3" style={{ width: `${90 - (i % 3) * 12}%` }} />
       ))}
     </>
   );
@@ -96,13 +96,13 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
       <div data-skeleton-shape="table" aria-hidden="true" className="space-y-2.5">
         <div className="flex items-center gap-3 border-b border-border pb-2.5">
           {Array.from({ length: columns }).map((_, i) => (
-            <div key={i} className="skel h-2.5 flex-1" style={{ opacity: 0.75 }} />
+            <Skeleton key={i} className="h-2.5 flex-1" style={{ opacity: 0.75 }} />
           ))}
         </div>
         {Array.from({ length: rows }).map((_, r) => (
           <div key={r} className="flex items-center gap-3">
             {Array.from({ length: columns }).map((_, c) => (
-              <div key={c} className={c === 0 ? 'skel h-4 flex-[1.6]' : 'skel h-4 flex-1'} />
+              <Skeleton key={c} className={c === 0 ? 'h-4 flex-[1.6]' : 'h-4 flex-1'} />
             ))}
           </div>
         ))}
@@ -115,9 +115,9 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
       <div data-skeleton-shape="cards" aria-hidden="true" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
           <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
-            <div className="skel h-3 w-1/2" />
-            <div className="skel h-6 w-2/3" />
-            <div className="skel h-3 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-3 w-3/4" />
           </div>
         ))}
       </div>
@@ -128,15 +128,15 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
     return (
       <div data-skeleton-shape="detail" aria-hidden="true" className="space-y-4">
         <div className="space-y-2 border-b border-border pb-3.5">
-          <div className="skel h-5 w-1/3" />
-          <div className="skel h-3 w-1/2" />
+          <Skeleton className="h-5 w-1/3" />
+          <Skeleton className="h-3 w-1/2" />
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
             <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
-              <div className="skel h-3 w-1/2" />
-              <div className="skel h-5 w-2/3" />
-              <div className="skel h-3 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-3 w-3/4" />
             </div>
           ))}
         </div>
@@ -150,10 +150,10 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
       <div data-skeleton-shape="rows" aria-hidden="true" className="divide-y divide-border">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="grid gap-y-1 py-4">
-            <div className="skel h-5 w-3/5" />
-            <div className="skel h-5 w-2/5" />
-            <div className="skel mt-1 h-5 w-4/5" />
-            <div className="skel mt-1 h-2 w-full" />
+            <Skeleton className="h-5 w-3/5" />
+            <Skeleton className="h-5 w-2/5" />
+            <Skeleton className="mt-1 h-5 w-4/5" />
+            <Skeleton className="mt-1 h-2 w-full" />
           </div>
         ))}
       </div>
@@ -166,8 +166,8 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
       <div data-skeleton-shape="items" aria-hidden="true" className="divide-y divide-border">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-x-3 py-2.5">
-            <div className="grid gap-1"><div className="skel h-5" style={{ width: `${72 - (i % 3) * 10}%` }} /><div className="skel h-4 w-2/5" /></div>
-            <div className="skel h-5" />
+            <div className="grid gap-1"><Skeleton className="h-5" style={{ width: `${72 - (i % 3) * 10}%` }} /><Skeleton className="h-4 w-2/5" /></div>
+            <Skeleton className="h-5" />
           </div>
         ))}
       </div>
@@ -178,11 +178,11 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
   if (shape === 'figure') {
     return (
       <div data-skeleton-shape="figure" aria-hidden="true" className="grid gap-2">
-        <div className="skel h-8 w-1/2" />
-        <div className="skel h-2.5 w-full" />
-        <div className="skel h-5 w-2/5" />
-        <div className="skel h-5 w-1/3" />
-        <div className="skel h-5 w-3/4" />
+        <Skeleton className="h-8 w-1/2" />
+        <Skeleton className="h-2.5 w-full" />
+        <Skeleton className="h-5 w-2/5" />
+        <Skeleton className="h-5 w-1/3" />
+        <Skeleton className="h-5 w-3/4" />
       </div>
     );
   }
@@ -193,8 +193,8 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
       <div data-skeleton-shape="bars" aria-hidden="true">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="flex min-h-11 items-center gap-3">
-            <div className="skel h-4 w-28 shrink-0" />
-            <div className="skel h-[18px]" style={{ width: `${70 - ((i * 23) % 45)}%` }} />
+            <Skeleton className="h-4 w-28 shrink-0" />
+            <Skeleton className="h-[18px]" style={{ width: `${70 - ((i * 23) % 45)}%` }} />
           </div>
         ))}
       </div>
@@ -206,17 +206,17 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
       <div data-skeleton-shape="chart" aria-hidden="true" className="space-y-3">
         <div className="flex h-28 items-end gap-2 sm:h-36">
           {Array.from({ length: Math.max(rows, 6) }).map((_, i) => (
-            <div
+            <Skeleton
               key={i}
-              className="skel flex-1"
+              className="flex-1"
               style={{ height: `${35 + ((i * 37) % 55)}%` }}
             />
           ))}
         </div>
         <div className="flex gap-3">
-          <div className="skel h-2.5 w-16" />
-          <div className="skel h-2.5 w-12" />
-          <div className="skel h-2.5 w-14" />
+          <Skeleton className="h-2.5 w-16" />
+          <Skeleton className="h-2.5 w-12" />
+          <Skeleton className="h-2.5 w-14" />
         </div>
       </div>
     );

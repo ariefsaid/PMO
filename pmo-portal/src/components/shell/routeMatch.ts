@@ -587,6 +587,8 @@ export interface RecordLists {
   /** #2524: material requests resolve from the detail query cache; the label is the request number. */
   materialRequests?: { id: string; number: string }[];
   /** #3281: task pages resolve from the detail query cache (`useTask`). */
+  /** A daily site report resolves from the detail query cache; the label is its work order label. */
+  siteReports?: { id: string; label: string }[];
   tasks?: { id: string; name: string; project_id?: string | null; work_order_id?: string | null; meeting_id?: string | null }[];
 }
 
@@ -730,6 +732,9 @@ export function recordLabelForPath(
 
   const materialRequestId = idFrom('/material-requests');
   if (materialRequestId) return lists.materialRequests?.find((r) => r.id === materialRequestId)?.number;
+
+  const siteReportId = idFrom('/site-reports');
+  if (siteReportId) return lists.siteReports?.find((r) => r.id === siteReportId)?.label;
 
   const taskId = idFrom('/tasks');
   if (taskId) return lists.tasks?.find((item) => item.id === taskId)?.name;

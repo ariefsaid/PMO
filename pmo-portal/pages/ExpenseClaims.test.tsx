@@ -178,7 +178,7 @@ describe('ExpenseClaims page', () => {
   it('ruling 2: keeps the empty state inside the expense list card surface', () => {
     h.list.data = { rows: [], truncated: false };
     renderPage();
-    expect(screen.getByText('No expenses here yet').closest('.panel-card')).toBeInTheDocument();
+    expect(screen.getByText('No expenses here yet').closest('[data-slot="card"]')).toBeInTheDocument();
   });
 
   it('W7: Clear filters is keyboard reachable and restores rows from a filtered empty state', async () => {

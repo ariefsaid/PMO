@@ -46,7 +46,7 @@ describe('ListState', () => {
     render(<ListState variant="loading" />);
     const region = screen.getByTestId('liststate-loading');
     expect(region).toHaveAttribute('aria-busy', 'true');
-    expect(region.querySelectorAll('.skel').length).toBeGreaterThan(0);
+    expect(region.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
   });
 
   it('loading renders while the locale provider is not initialized yet', () => {

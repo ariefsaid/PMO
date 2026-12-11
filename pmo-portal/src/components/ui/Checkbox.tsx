@@ -2,6 +2,7 @@ import React from 'react';
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { cn } from './cn';
 import { Icon } from './icons';
+import { Checkbox as LibraryCheckbox } from '@/src/components/shadcn/checkbox';
 
 export interface CheckboxProps {
   /** true | false | 'mixed' (indeterminate, e.g. a partial select-all). */
@@ -45,7 +46,34 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   disabled = false,
   className,
   children,
-}) => (
+}) => {
+  // The icon-only box always uses the library box, mixed included: swapping components when the state
+  // turned mixed would remount the button (losing focus and a click aimed at the old element).
+  // Only the visible-copy variant keeps the Base UI path below.
+  if (!children) {
+    return (
+      <LibraryCheckbox
+        checked={checked === true}
+        indeterminate={checked === 'mixed'}
+        onCheckedChange={(next) => onChange(next)}
+        nativeButton
+        render={<button type="button" />}
+        disabled={disabled}
+        aria-disabled={disabled || undefined}
+        aria-label={labelledBy ? undefined : label}
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        className={cn(
+          'touch-target touch-target-overlay cursor-pointer data-[disabled]:cursor-not-allowed',
+          // Mixed draws a dash in place of the check.
+          'data-[indeterminate]:border-primary data-[indeterminate]:bg-primary data-[indeterminate]:text-primary-foreground data-[indeterminate]:[&_svg]:hidden',
+          "data-[indeterminate]:before:h-[2px] data-[indeterminate]:before:w-2 data-[indeterminate]:before:rounded-full data-[indeterminate]:before:bg-primary-foreground data-[indeterminate]:before:content-['']",
+          className,
+        )}
+      />
+    );
+  }
+  return (
   <BaseCheckbox.Root
     checked={checked === true}
     indeterminate={checked === 'mixed'}
@@ -94,3 +122,4 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     )}
   </BaseCheckbox.Root>
 );
+};

@@ -1,5 +1,7 @@
 import React from 'react';
-import { buttonClasses } from './buttonClasses';
+import { Loader2Icon } from 'lucide-react';
+import { Button as LibraryButton } from '@/src/components/shadcn/button';
+import { buttonExtraClasses, libraryButtonProps } from './buttonClasses';
 import type { ButtonVariant, ButtonSize } from './buttonClasses';
 
 // Variant/size types + the shared `buttonClasses` composer live in ./buttonClasses so
@@ -16,16 +18,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   iconOnly?: boolean;
 }
 
-const Spinner: React.FC = () => (
-  // swap-in on a wrapper: the unlayered .icon-swap-in animation would override animate-spin on the svg.
-  <span className="icon-swap-in inline-flex">
-    <svg data-testid="button-spinner" className="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" opacity="0.25" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  </span>
-);
-
+/** A thin adapter over the library Button: the app's variant and size names, plus `loading` and `iconOnly`. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -49,17 +42,20 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     return (
-      <button
+      <LibraryButton
         ref={ref}
         type={type}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
-        className={buttonClasses(variant, resolvedSize, className)}
+        // The library applies the variant look itself. Passing only the extras avoids the default
+        // variant's text colour leaking into outline and ghost buttons.
+        {...libraryButtonProps(variant, resolvedSize)}
+        className={buttonExtraClasses(variant, className)}
         {...rest}
       >
-        {loading && <Spinner />}
+        {loading && <Loader2Icon data-testid="button-spinner" className="size-4 animate-spin" aria-hidden="true" />}
         {children}
-      </button>
+      </LibraryButton>
     );
   }
 );

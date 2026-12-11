@@ -1,7 +1,9 @@
 import React from 'react';
 import { cn } from './cn';
+import { Card } from '@/src/components/shadcn/card';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
+import { BAR_TONE, FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 
 export interface StatTile {
   label: React.ReactNode;
@@ -21,6 +23,12 @@ export interface StatTile {
   tone?: 'pos' | 'neg';
   /** The tile's ONE caption (at most 6 words, one truncated line). */
   sub?: React.ReactNode;
+  /** Draws the tile on a highlight role (a tinted tile). One tinted tile makes the whole strip a row of separate tinted tiles. */
+  highlight?: Tone;
+  /** A small icon in a chip before the label (tinted tiles only). */
+  icon?: React.ReactNode;
+  /** A bar under the figure: `share` is 0 to 100, null draws an empty track; `line` says what the bar measures. */
+  bar?: { share: number | null; line?: React.ReactNode };
 }
 
 export interface StatTilesProps {
@@ -113,6 +121,11 @@ const GROUP_FIGURE_UNITS = WIDE_FIGURE_UNITS * 1.875;
  * strip is a quiet row of KPIs on the canvas — fewer boxes, more air. Layout + clip
  * behavior is identical to `framed`.
  */
+const FramedGrid = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...rest }, ref) => (
+  <Card ref={ref} className={cn('gap-0 py-0', className)} {...rest} />
+));
+FramedGrid.displayName = 'FramedGrid';
+
 export const StatTiles: React.FC<StatTilesProps> = ({
   tiles: allTiles,
   columns = 4,
@@ -136,6 +149,35 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   const smColsClass = wide3 ? WIDE_FIGURES_3_COLS : CONTAINER_COLS_CLASS[columns] ?? '';
   const spanReset = wide3 ? WIDE_FIGURES_3_SPAN_RESET : CONTAINER_SPAN_RESET[columns] ?? '';
   const isOdd = tiles.length % 2 !== 0;
+  if (tiles.some((tile) => tile.highlight)) {
+    // Tinted tiles: separate tiles on the canvas, each on its highlight role, with an optional bar. Two across on a phone.
+    return (
+      <div className={cn('@container min-w-0', frameClassName)}>
+        <div data-testid="stat-tiles" className={cn('grid grid-cols-2 gap-3', columns >= 4 ? '@3xl:grid-cols-4' : columns === 3 ? '@xl:grid-cols-3' : '', className)}>
+          {tiles.map((t, i) => (
+            <div key={i} data-testid="stat-tile" data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
+              <div className="flex min-w-0 items-center gap-2">
+                {t.icon && <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-card/70 [&_svg]:size-4">{t.icon}</span>}
+                <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
+              </div>
+              <div className={cn(FIGURE_LINE_CLASS, 'text-page font-semibold', t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
+                <FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} />
+              </div>
+              {t.sub && <div className="break-words text-label text-muted-foreground">{t.sub}</div>}
+              {t.bar && (
+                <div className="mt-auto flex flex-col gap-1">
+                  <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-hl-bar-track">
+                    <div className={cn('h-full rounded-full', BAR_TONE[t.highlight ?? 'neutral'])} style={{ width: `${t.bar.share ?? 0}%` }} />
+                  </div>
+                  {t.bar.line && <div className="min-h-4 text-label text-muted-foreground">{t.bar.line}</div>}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   // Phone 2-col flow: a wide tile takes its row; a tile left alone in the row before it, or at the end,
   // takes its row too, so no row is half empty.
   const rowSpan: boolean[] = [];
@@ -148,11 +190,13 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   // alignRows: each tile's label, figure and caption share row tracks with its neighbours (subgrid), so labels and
   // figures in a row sit on one line whatever wraps; figures step down below @md so two fit abreast.
   const isBare = variant === 'bare';
+  // The framed strip is a library Card holding the grid; the bare strip sits on the canvas.
+  const Grid = (isBare ? 'div' : FramedGrid) as React.ElementType;
   return (
     // The frame is the container the grid's column queries measure: a container query never resolves against the
     // element that declares it, so `@container` on the grid itself left every strip at two columns (#2805).
     <div className={cn('@container min-w-0', frameClassName)}>
-    <div
+    <Grid
       data-testid="stat-tiles"
       className={cn(
         // mobile: 2-col grid — all tiles visible at a glance (I6, no carousel).
@@ -164,7 +208,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         // framed = the hairline-gap card strip; bare = borderless on the canvas
         isBare
           ? alignRows ? 'gap-x-[var(--space-group)]' : 'gap-[var(--space-group)]'
-          : 'rounded-lg border border-border bg-border gap-px',
+          : 'gap-0 bg-card',
         className,
       )}
     >
@@ -180,18 +224,18 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             className={cn(
               isBare
                 ? 'py-1'
-                : 'bg-card px-[var(--space-content-inset)] py-3 first:rounded-l-lg last:rounded-r-lg',
+                : 'bg-card px-3 py-2 shadow-[0_0_0_0.5px_hsl(var(--border))]',
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),
               alignRows && 'row-span-3 grid grid-rows-subgrid content-start pb-[var(--space-group)]',
             )}
           >
-            <div className={cn('mb-1 text-control font-medium text-foreground', alignRows && 'self-end')}>{t.label}</div>
+            <div className={cn('mb-0.5 text-label font-medium text-muted-foreground', alignRows && 'self-end')}>{t.label}</div>
             <div
               className={cn(
                 FIGURE_LINE_CLASS,
-                alignRows ? 'text-group @md:text-metric font-semibold' : 'text-metric font-semibold',
+                alignRows ? 'text-sm @md:text-lg font-semibold' : 'text-lg font-semibold',
                 !t.tone && 'text-foreground',
                 // AC-RAM-004 (#688): raw text-success failed color-contrast in dark theme —
                 // the same class of gap the 'neg' tone below was already fixed for. text-success-text
@@ -204,11 +248,11 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             >
               <FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} />
             </div>
-            {t.sub && <div className="mt-0.5 break-words text-control text-muted-foreground">{t.sub}</div>}
+            {t.sub && <div className="mt-0.5 break-words text-label text-muted-foreground">{t.sub}</div>}
           </div>
         );
       })}
-    </div>
+    </Grid>
     </div>
   );
 };

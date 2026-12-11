@@ -325,6 +325,19 @@ describe('MicrosoftDocumentPicker locations', () => {
     expect(within(screen.getByRole('navigation', { name: 'Microsoft location' })).getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('m365 F10 breadcrumb: a folder button can shrink, so one unbroken name wraps inside the dialog', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChildren).mockImplementation(async (_d, folderId) => page(folderId === 'folder-1' ? [mk('inner', 'file', 'Inner.docx')] : ROOT));
+    renderPicker();
+    await openLibrary(user);
+    await user.click(screen.getByRole('button', { name: 'Browse Folder' }));
+    const nav = await screen.findByRole('navigation', { name: 'Microsoft location' });
+    for (const button of within(nav).getAllByRole('button')) {
+      // The library button is shrink-0; a flex item that cannot shrink runs past the dialog.
+      expect(button.className).not.toMatch(/(^|\s)shrink-0(\s|$)/);
+    }
+  });
+
   it('AC-M365DOC-054 folder: the selected row is marked by a visible label and aria-pressed, not by colour alone', async () => {
     const user = userEvent.setup();
     renderPicker();

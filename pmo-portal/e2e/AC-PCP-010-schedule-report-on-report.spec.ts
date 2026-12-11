@@ -10,6 +10,8 @@ import { login } from './helpers';
 test('AC-PCP-010: an Admin finds "Send this report every …" on the site reports screen and is asked who and when', async ({ page }) => {
   await login(page, 'admin@acme.test');
   await page.goto('/site-reports');
+  // The report's own actions sit under "Export & import".
+  await page.getByRole('button', { name: 'Export & import' }).click();
   await page.getByRole('button', { name: /Send this report every/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Email this report on a schedule');

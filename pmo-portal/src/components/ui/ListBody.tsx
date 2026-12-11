@@ -25,10 +25,10 @@ export function ListBody({
 } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-2', className)} {...rest}>
-      {notes && <div className="flex flex-col gap-2 text-control text-muted-foreground empty:hidden">{notes}</div>}
+      {notes && <div className="flex flex-col gap-2 px-3 pt-2 text-control text-muted-foreground empty:hidden">{notes}</div>}
       {children}
-      {footnote && <div className="text-control text-muted-foreground">{footnote}</div>}
-      {after && <div className="mt-4 flex flex-col gap-6 [--panel-inset:var(--table-cell-inset)]">{after}</div>}
+      {footnote && <div className="px-3 pb-2 text-control text-muted-foreground">{footnote}</div>}
+      {after && <div className="mt-4 flex flex-col gap-6 px-3 pb-3 [--panel-inset:var(--table-cell-inset)]">{after}</div>}
     </div>
   );
 }

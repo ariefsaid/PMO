@@ -531,11 +531,11 @@ function DataTableTableBodyInner<Row>({
       ) : (
         groupedRows.map((entry, entryIndex) => {
           if (entry.type === 'heading') return (
-            <tr key={`group-${entry.label}-${entryIndex}`} className="h-[var(--table-row-min-height)] bg-secondary">
+            <tr key={`group-${entry.label}-${entryIndex}`} className="h-[var(--table-row-min-height)] bg-muted/50">
               {selection && <td className="px-2" />}
               <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
               {!groupHeaderSpan && columns.slice(1).map((column) => <td key={column.key} className={cn('px-[var(--table-cell-inset)]', columnAlignmentClass(column), numericColumnClass(column))} />)}
-              {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-secondary')} />}
+              {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-muted/50')} />}
             </tr>
           );
           if (entry.group && collapsedGroups.has(entry.group)) return null;

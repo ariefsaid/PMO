@@ -752,7 +752,7 @@
       },
       "filters": {
         "button": "Filters",
-        "anyStatus": "Any status",
+        "allStatus": "All",
         "clear": "Clear"
       },
       "viewSettings": "View settings",

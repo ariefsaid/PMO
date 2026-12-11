@@ -320,7 +320,7 @@ const ReportPhotos: React.FC<{ reportId: string }> = ({ reportId }) => {
   if (links.length === 0) return <span className="text-control text-muted-foreground">{t('crewTools:noPhotos', 'No photo')}</span>;
   return (
     <span className="flex flex-wrap gap-2">
-      {links.map((l) => <a key={l.id} href={l.url} target="_blank" rel="noreferrer" className="text-control text-primary underline">{l.title}</a>)}
+      {links.map((l) => <a key={l.id} href={l.url} target="_blank" rel="noreferrer" className="text-control text-primary-text underline">{l.title}</a>)}
     </span>
   );
 };

@@ -62,7 +62,7 @@ const Inner: React.FC<Props> = ({ projectId }) => {
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.workOrderId} className="border-t border-border" data-testid={`daily-target-row-${r.workOrderId}`}>
-                    <th scope="row" className="py-1 pr-4 text-left font-normal"><Link className="text-primary underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link></th>
+                    <th scope="row" className="py-1 pr-4 text-left font-normal"><Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link></th>
                     <td className="py-1 pr-4 text-right tabular-nums">{r.hasTarget ? money(r.mtdTarget, r.currency) : t('daily.noTarget', 'No target entered')}</td>
                     <td className="py-1 pr-4 text-right tabular-nums">{money(r.mtdActual, r.currency)}</td>
                     <td className="py-1 pr-4 text-right tabular-nums">{r.hasTarget ? gapText(r.mtdGap, r.currency) : '—'}</td>

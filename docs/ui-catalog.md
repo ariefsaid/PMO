@@ -1,0 +1,66 @@
+# UI catalog
+
+Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
+from the pieces on this page. Do not rebuild a piece by hand.
+
+## The five tiers
+
+| Tier | What it holds | Where it lives |
+|---|---|---|
+| Tokens | A raw colour ramp, then named roles for colour, text size, spacing, radius and height | The theme files in `pmo-portal/` |
+| Parts | Free shadcn and ReUI components, unchanged | `pmo-portal/src/components/shadcn/`, `pmo-portal/src/components/reui/` |
+| Blocks | Parts put together for one job | `pmo-portal/src/components/blocks/` |
+| Page templates | A whole page frame with its phone layout | `pmo-portal/src/components/templates/` |
+| Screens | Columns, fields, data, actions and permissions only | `pmo-portal/pages/`, and the feature folders of `pmo-portal/src/components/` |
+
+## Where a new piece goes
+
+- A block is one `.tsx` file in `blocks/`. A page template is one `.tsx` file in `templates/`.
+- A piece with helper files gets a folder. The folder holds an `index.tsx` that exports the piece.
+- The file name, or the folder name, is the piece name. Use one name everywhere.
+- A new piece needs a row in the tables below in the same commit. `npm run check:catalog` fails
+  without it. The first cell of the row is the name in backticks.
+- A block imports parts. A page template imports parts and blocks. A screen imports blocks and
+  page templates. A screen does not import a part where a block or template covers the job.
+  `npm run check:screen-imports` fails a new breach. Add a line to `COVERS` in
+  `scripts/check-screen-imports.mjs` when a new piece takes over a part.
+- Existing breaches are listed once in `scripts/screen-imports-baseline.json`. The list only
+  shrinks. Run `node scripts/check-screen-imports.mjs --update` after you fix one.
+
+## Existing shared pieces
+
+These five pieces predate the `blocks/` and `templates/` folders. They still sit in
+`pmo-portal/src/components/ui/`. They move into the folders when the rebuild reaches them.
+
+### Page templates
+
+| Name | Tier | What it does | Use when | Example screen |
+|---|---|---|---|---|
+| `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |
+| `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
+| `EntityFormModal` | Page template | The form dialog: a side sheet on desktop and full screen on a phone, a large title, fields in a two-column grid, the footer fixed at the bottom, the error summary and the discard check | A user creates or edits one record | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
+| `Drawer` | Page template | A side panel that opens over a list and closes back to the same place: a header with the name, status chip and actions, a scrolling body, a footer band | A user reads or edits a record without leaving the list | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
+| `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows in one frame card, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
+| `DashboardPage` | Page template | The dashboard frame: a header slot (title, period, refresh), one strip of figure tiles (a hidden tile takes no cell), one chart block beside one summary panel from 1100 px, then full-width rows (`DashboardPair` puts two cards on a row). One column on a phone, with the summary panel optionally above the figures | A screen shows company figures, one chart and short lists together | `pages/ExecutiveDashboard.tsx` (through `CompanyDashboard`) |
+
+### Blocks
+
+| Name | Tier | What it does | Use when | Example screen |
+|---|---|---|---|---|
+| `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
+| `ActivityPanel` | Block | The side panel of a record page: a titled card with a count, one muted line, a scrolling list of events and an optional footer | A record page shows its activity or notes beside the tabs, in the `sidePanel` slot of `RecordShell` | `pages/ProcurementDetails.tsx` |
+| `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline` and `ActivityTimelineItem`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |
+| `PanelCard` | Block | A plain padded card for the side panel of a record page, hidden when its content is empty | A record page shows a summary such as budget impact or money beside the tabs | `pages/ProcurementDetails.tsx` |
+| `KPITile` | Block | One figure with a label, a delta and an optional colour highlight | A dashboard or summary shows one number | `pages/ManagementPack.tsx` |
+| `StatTiles` | Block | A row of figure tiles with equal widths. A tile that sets `highlight` is drawn tinted from the figure roles, with an optional icon and bar | A page shows three to five figures together | `pages/procurement/ProcurementOverviewTab.tsx` |
+| `StatusBadge` | Block | A status as one coloured chip, with an optional icon, from the badge highlight roles | A row or a record shows a status | `pages/Procurement.tsx` |
+| `FigureCard` | Block | One figure with a coloured dot, a count chip and a caption. It is a button when it filters the list | A list page shows what needs you, what waits and what is next | `pages/Procurement.tsx` |
+| `GroupHeader` | Block | The line that opens a group of rows: a coloured dot, the name, a hint and the row count | A list groups its rows (for example by next step) | `pages/Procurement.tsx` |
+| `TwoLineCell` | Block | The first cell of a row: a name over one grey line, each line cut to one row | A table cell holds a name and a small fact | `pages/Procurement.tsx` |
+| `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line. `size="md"` gives the people-list size (larger avatar, medium-weight name) | A table cell shows who owns a row | `pages/Procurement.tsx` |
+| `VarianceCell` | Block | An amount that is a difference, in equal-width digits. Below zero it takes the warning variance role | A table cell shows what is left, over or under | `pages/project-budget/BudgetBoard.tsx` |
+| `ProgressCell` | Block | A small bar with its number, filled from the bar highlight roles | A table cell shows how much of a limit is used | `pages/project-budget/BudgetBoard.tsx` |
+| `SettingsSection` | Block | One group of settings: a title and description on the frame, a notice line, and rows divided by a line in a white card | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
+| `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |
+| `FormLines` | Block | The priced lines of a form dialog: one grid row per line under column headings from tablet width, a stack on a phone (with `FormLine` and `FormLineFigure`) | A form holds lines with a quantity, a price and an amount | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
+| `DrawerSection` | Block | A titled group in a drawer body, divided from the next group by a line (with `DrawerTotals`, a right-aligned totals block) | The body of a `Drawer` holds more than one group, or money figures | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |

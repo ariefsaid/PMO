@@ -103,7 +103,7 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
     const items = Array.from(getCardBranch()!.querySelectorAll(':scope > li'));
     const marked = items.filter((li) => li.hasAttribute('data-record-row'));
-    // One marker per record — the gate (scripts/ux-proof-metrics.mjs) reads it as record data.
+    // One marker per record — the marker reads it as record data.
     expect(marked).toHaveLength(rows.length);
     expect(marked.map((li) => li.textContent)).toEqual([
       expect.stringContaining('Alpha Corp'),

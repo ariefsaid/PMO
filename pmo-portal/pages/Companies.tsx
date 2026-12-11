@@ -292,7 +292,6 @@ const Companies: React.FC = () => {
 
   return (
     <ListPage
-      className="max-w-3xl"
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
       count={directory.data ? total : undefined}
       total={directory.data && !unfiltered ? directoryTotal : undefined}

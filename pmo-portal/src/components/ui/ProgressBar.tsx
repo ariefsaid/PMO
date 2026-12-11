@@ -1,5 +1,6 @@
 import React from 'react';
-import { cn } from './cn';
+import { cn } from '@/src/components/shadcn/cn';
+import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { AT_RISK_THRESHOLD } from '@/src/lib/dashboardConstants';
 import { formatPercent } from '@/src/lib/format';
 import type { ProgressTone } from './ProgressBar.types';
@@ -36,7 +37,7 @@ const TONE_CLASS: Record<ProgressTone, string> = {
   success: 'bg-success',
   warning: 'bg-warning',
   destructive: 'bg-destructive',
-  primary: 'bg-primary',
+  primary: 'bg-primary-text',
   neutral: 'bg-mark-neutral/55',
 };
 
@@ -63,7 +64,6 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 }) => {
   const over = value > 100;
   const clampedValue = Math.max(0, Math.min(100, value));
-  const width = clampedValue;
   const resolvedTone: ProgressTone = over ? 'destructive' : (tone ?? thresholdTone(value));
 
   const wrapperCls = widthless
@@ -74,24 +74,25 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 
   return (
     <span className={cn(wrapperCls, className)}>
-      <span
-        role="progressbar"
+      {/* The library <Progress> adds its own second track after its children, so the primitive parts are used directly. */}
+      <ProgressPrimitive.Root
+        data-slot="progress"
+        value={clampedValue}
         aria-label={ariaLabel}
-        aria-valuenow={clampedValue}
-        aria-valuemin={0}
-        aria-valuemax={100}
         aria-valuetext={formatPercent(value / 100, 0)}
-        className={cn('h-[7px] flex-1 overflow-hidden rounded-full bg-secondary', !widthless && (compact ? 'min-w-[48px]' : 'min-w-[70px]'))}
+        className={cn('flex flex-1 flex-nowrap gap-0', !widthless && (compact ? 'min-w-[48px]' : 'min-w-[70px]'))}
       >
-        <span
-          data-testid="progress-fill"
-          className={cn('block h-full rounded-full', TONE_CLASS[resolvedTone])}
-          style={{ width: `${width}%` }}
-        />
-      </span>
+        <ProgressPrimitive.Track data-slot="progress-track" className="relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted">
+          <ProgressPrimitive.Indicator
+            data-slot="progress-indicator"
+            data-testid="progress-fill"
+            className={cn('h-full transition-all', TONE_CLASS[resolvedTone])}
+          />
+        </ProgressPrimitive.Track>
+      </ProgressPrimitive.Root>
       {/* #2089: a fractional share renders as a locale percent, never a raw float (33.333…%); the box grows for 1,400% rather than spill. */}
       {showValue && (
-        <span className="min-w-10 shrink-0 whitespace-nowrap text-right text-control font-bold tabular tabular-nums">{formatPercent(value / 100, 0)}</span>
+        <span className="min-w-10 shrink-0 whitespace-nowrap text-right text-sm font-medium tabular-nums">{formatPercent(value / 100, 0)}</span>
       )}
     </span>
   );

@@ -154,7 +154,7 @@ export function ProjectFilterBuilder({ model, t, canViewMoney }: {
         <div className="mt-1 flex items-center gap-2">
           <p role="alert" className="text-sm text-destructive">{t('projects.mobile.error', "Couldn't load options")}</p>
           <button type="button" onClick={() => failed.forEach((r) => void r.refetch())}
-            className="text-sm font-semibold text-primary underline-offset-2 hover:underline">
+            className="text-sm font-semibold text-primary-text underline-offset-2 hover:underline">
             {t('projects.mobile.retry', 'Retry')}
           </button>
         </div>

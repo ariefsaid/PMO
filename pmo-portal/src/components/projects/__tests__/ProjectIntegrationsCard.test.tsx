@@ -448,7 +448,7 @@ describe('ProjectIntegrationsCard', () => {
       await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument());
 
       const alertDialog = screen.getByRole('alertdialog');
-      const confirmButton = alertDialog.querySelector('button[class*="destructive"]') as HTMLButtonElement;
+      const confirmButton = within(alertDialog).getByRole('button', { name: /^Unlink from ClickUp$/i });
       await user.click(confirmButton);
 
       await waitFor(() => {

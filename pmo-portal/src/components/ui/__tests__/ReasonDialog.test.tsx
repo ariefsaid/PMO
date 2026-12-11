@@ -45,9 +45,9 @@ describe('ReasonDialog: one Return / Reject dialog', () => {
     const buttons = within(row).getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Reject']);
     expect(within(dialog).getByRole('textbox', { name: /Reason for rejecting/ })).toBeRequired();
-    // Cancel is the outline (quiet) button; the confirm is a filled one.
-    expect(buttons[0].className).toContain('bg-card');
-    expect(buttons[1].className).toContain('bg-destructive-solid');
+    // Cancel is the library outline (quiet) button; the confirm is the library destructive one.
+    expect(buttons[0].className).toContain('bg-background');
+    expect(buttons[1].className).toContain('text-destructive-text');
   });
 
   it('Cancel and Escape close without sending', async () => {

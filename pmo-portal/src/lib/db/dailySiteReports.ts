@@ -132,6 +132,19 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
   return { rows: list, hasMore: data.length > DSR_PAGE_SIZE };
 }
 
+/** One head count per status (the list tabs show them); the crew scope follows the list's own filter. */
+export async function countReportsByStatus(filter: Pick<DsrListFilter, 'crewId'> = {}): Promise<Record<DsrStatus, number>> {
+  const statuses: DsrStatus[] = ['draft', 'submitted', 'returned', 'validated'];
+  const counts = await Promise.all(statuses.map(async (status) => {
+    let q = supabase.from('daily_site_reports').select('id', { count: 'exact', head: true }).is('archived_at', null).eq('status', status);
+    if (filter.crewId) q = q.eq('crew_id', filter.crewId);
+    const { count, error } = await q;
+    if (error) fail(error);
+    return count ?? 0;
+  }));
+  return { draft: counts[0], submitted: counts[1], returned: counts[2], validated: counts[3] };
+}
+
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')

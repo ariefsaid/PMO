@@ -3,6 +3,7 @@ import { HelpPopover } from './HelpPopover';
 import { FigureHelpList } from './FigureScope';
 import { useFigureScope } from './useFigureScope';
 import { cn } from './cn';
+import { Badge } from '@/src/components/reui/badge';
 
 export interface PageHeaderProps {
   /** The page title. */
@@ -26,6 +27,10 @@ export interface PageHeaderProps {
    * because ~80 callers still pass one; `scripts/check-date-formatting.mjs` lists them and blocks new ones.
    */
   subtitle?: React.ReactNode;
+  /** Extra content right after the title and its count chip (a portal target, for a page whose list owns the count). */
+  titleAddon?: React.ReactNode;
+  /** The title band of a framed list card: padded to the frame, no margin below. */
+  framed?: boolean;
   className?: string;
   'data-testid'?: string;
 }
@@ -41,27 +46,30 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   action,
   help,
   helpSubject,
+  framed = false,
+  titleAddon,
   className,
   'data-testid': dataTestId = 'page-header',
 }) => {
   const hasFigureHelp = (useFigureScope()?.help.length ?? 0) > 0;
   const hasHelp = (help != null && help !== false) || hasFigureHelp;
   return (
-  <div data-testid={dataTestId} className={cn('mb-4 flex flex-wrap items-center justify-between gap-3', className)}>
-    <div className="flex min-w-0 items-center gap-2.5">
+  <div
+    data-testid={dataTestId}
+    className={cn('flex flex-wrap items-center justify-between gap-3', framed ? 'px-3 py-2.5' : 'mb-4', className)}
+  >
+    <div className="flex min-w-0 items-center gap-2">
       {headingLevel === 2 ? (
-        <h2 className="text-section font-semibold">{title}</h2>
+        <h2 className="text-sm font-semibold leading-5">{title}</h2>
       ) : (
-        <h1 className="text-page font-bold tracking-[-0.02em]">{title}</h1>
+        <h1 className="text-sm font-semibold leading-5">{title}</h1>
       )}
       {count != null && count !== false && (
-        <span
-          data-testid="list-page-count"
-          className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-secondary px-2 text-control font-semibold tabular text-muted-foreground"
-        >
+        <Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">
           {count}
-        </span>
+        </Badge>
       )}
+      {titleAddon}
       {hasHelp && (
         <HelpPopover subject={helpSubject ?? (typeof title === 'string' ? title : '')}>
           {help}

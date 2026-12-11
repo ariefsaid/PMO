@@ -136,9 +136,9 @@ describe('ProcurementTab floor', () => {
     ];
     renderTab();
 
-    expect(screen.getByRole('tab', { name: /Needs you/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /^All/ })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Not in a procurement/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Needs you/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^All/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Not in a procurement/ })).not.toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Procurement view' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search procurements' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument();

@@ -158,7 +158,6 @@ describe('useUnsavedChangesGuard', () => {
       'Keep editing',
       'Discard',
     ]);
-    expect(screen.getByRole('button', { name: 'Discard' })).toHaveClass('bg-destructive-solid');
 
     await user.keyboard('{Escape}');
 

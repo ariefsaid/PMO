@@ -55,4 +55,19 @@ describe('StatTiles', () => {
     render(<StatTiles tiles={tilesWithSub} />);
     expect(screen.getByText('Review Project')).toBeInTheDocument();
   });
+
+  it('a tile with a highlight is drawn on its figure role, with its bar and caption', () => {
+    render(<StatTiles columns={2} tiles={[
+      { label: 'Spent', value: 'Rp 1,2M', highlight: 'info', sub: 'Of the budget', bar: { share: 40, line: '40% of budget' } },
+      { label: 'Left', value: '-Rp 3', tone: 'neg', highlight: 'danger', bar: { share: null } },
+    ]} />);
+    const [spent, left] = screen.getAllByTestId('stat-tile');
+    expect(spent).toHaveAttribute('data-tone', 'info');
+    expect(spent.className).toContain('bg-hl-figure-info');
+    expect(left.className).toContain('bg-hl-figure-danger');
+    expect(screen.getByText('40% of budget')).toBeInTheDocument();
+    expect(screen.getByText('Of the budget')).toBeInTheDocument();
+    expect(screen.getByText('-Rp 3').className).toContain('text-destructive-text');
+    expect(screen.getByText('-Rp 3').className).toContain('tabular');
+  });
 });

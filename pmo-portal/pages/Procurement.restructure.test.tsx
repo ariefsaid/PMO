@@ -190,7 +190,7 @@ describe('Procurement list restructure', () => {
       row({ id: 'approval-new', title: 'Newer approval', status: 'Requested', created_at: daysAgo(3) }),
     ];
     renderPage();
-    expect(screen.getByRole('tab', { name: /^All/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Procurement lists' })).toHaveValue('all');
     // #2497: the count sits once, at the end of the filter bar (as on Projects), not beside the title.
     expect(screen.getByText('Showing 2 of 2')).toBeInTheDocument();
   });
@@ -211,8 +211,7 @@ describe('Procurement list restructure', () => {
 
     renderPage('/procurement?tab=needs-you');
 
-    const needsYou = screen.getByRole('tab', { name: /Needs you/i });
-    expect(needsYou).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Procurement lists' })).toHaveValue('needs-you');
     const invoiceTitle = screen.getByRole('button', { name: 'Open Older unpaid invoice' });
     const approvalTitle = screen.getByRole('button', { name: 'Open Newer approval' });
     const invoiceRow = invoiceTitle.closest('tr, li');
@@ -286,7 +285,7 @@ describe('Procurement list restructure', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('tab', { name: /Not in a procurement/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Not in a procurement/i })).not.toBeInTheDocument();
   });
 
   it('Engineers see only their rows and no supplier invoice or payment amounts', () => {
@@ -309,7 +308,7 @@ describe('Procurement list restructure', () => {
 
     expect(screen.getByText('My supplier invoice')).toBeInTheDocument();
     expect(screen.queryByText('Another engineer invoice')).not.toBeInTheDocument();
-    const page = screen.getByRole('tabpanel');
+    const page = document.body;
     expect(page).not.toHaveTextContent('$500');
     expect(page).not.toHaveTextContent('$300');
     expect(page).not.toHaveTextContent('$200');
@@ -320,7 +319,7 @@ describe('Procurement list restructure', () => {
     roleState.role = 'Finance';
     renderPage();
 
-    expect(screen.getByRole('tab', { name: /Not in a procurement/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Not in a procurement/i })).toBeInTheDocument();
   });
 
   it('the grouped Status filter narrows the current tab to ordered procurements', async () => {
@@ -383,16 +382,17 @@ describe('Procurement list restructure', () => {
     erpState.data = [{ id: 'orphan-1', currency: 'USD', grandTotal: 700 }];
     renderPage();
 
-    expect(screen.getByRole('tab', { name: /Needs you/i })).toHaveTextContent('2');
-    expect(screen.getByRole('tab', { name: /Needs you/i })).toHaveTextContent('$2.43M');
-    expect(screen.getByRole('tab', { name: /Not in a procurement/i })).toHaveTextContent('1');
-    expect(screen.getByRole('tab', { name: /Not in a procurement/i })).toHaveTextContent('$700');
+    expect(screen.getByRole('option', { name: /Needs you/i })).toHaveTextContent('2');
+    expect(screen.getByRole('option', { name: /Needs you/i })).toHaveTextContent('$2.43M');
+    expect(screen.getByRole('option', { name: /Not in a procurement/i })).toHaveTextContent('1');
+    expect(screen.getByRole('option', { name: /Not in a procurement/i })).toHaveTextContent('$700');
     expect(screen.queryByTestId('summary-cell-needs-you')).toBeNull();
     expect(screen.queryByTestId('summary-cell-orphans')).toBeNull();
     expect(screen.getByTestId('summary-total-unpaid')).toHaveTextContent('$2.43M');
     expect(screen.getByTestId('summary-total-unpaid')).toHaveAttribute('aria-label', expect.stringContaining('$2,433,500'));
-    expect(screen.getByText(/^2 procurements/)).toBeInTheDocument();
-    expect(screen.getByText(/^1 procurement/)).toBeInTheDocument();
+    const summary = within(screen.getByRole('region', { name: 'Procurement summary' }));
+    expect(summary.getByText(/^2 procurements/)).toBeInTheDocument();
+    expect(summary.getByText(/^1 procurement/)).toBeInTheDocument();
   });
 
   it('L12c: the unpaid tile shows the recorded balance and says how many have none, instead of "amount not recorded" alone', () => {

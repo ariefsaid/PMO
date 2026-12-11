@@ -9,7 +9,7 @@ export function ProjectIssuesLink({ projectId }: { projectId: string }) {
   if (!enabled) return null;
   return (
     <div className="mb-4">
-      <Link className="text-control text-primary underline-offset-2 hover:underline" to={`/incidents?project=${encodeURIComponent(projectId)}`}>
+      <Link className="text-control text-primary-text underline-offset-2 hover:underline" to={`/incidents?project=${encodeURIComponent(projectId)}`}>
         {t('projectDetail.projectIncidents', 'Project incidents')}
       </Link>
     </div>

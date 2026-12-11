@@ -133,8 +133,8 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
     <div className="flex h-full flex-col">
       {dense && (
         <ul aria-hidden className="mb-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-control text-muted-foreground">
-          <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-primary" />{actualLabel}</li>
-          <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] border border-primary bg-primary/10" />{budgetLabel}</li>
+          <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-primary-text" />{actualLabel}</li>
+          <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] border border-primary-text bg-primary-text/10" />{budgetLabel}</li>
           <li className="inline-flex items-center gap-1.5"><span className="h-3.5 w-0.5 bg-foreground" />{planLabel}</li>
         </ul>
       )}

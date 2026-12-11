@@ -11,10 +11,7 @@ import {
   overlayBackdropClassName,
   overlayBackdropStyle,
   overlayBodyClassName,
-  overlayDesktopContainerClassName,
-  overlayDefaultDesktopWidthClassName,
   overlayFooterClassName,
-  overlayHeaderClassName,
 } from './OverlaySurface';
 
 // ---------------------------------------------------------------------------
@@ -261,7 +258,9 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
         }}
       >
         <Dialog.Portal>
-          <div className="fixed inset-0 z-[800] flex items-center justify-center p-4">
+          {/* Desktop: an inset side sheet on the right edge, full height (reference: the library's
+              "Create Project" sheet). Phone: the same panel, full screen. */}
+          <div className="fixed inset-0 z-[800] flex items-stretch justify-end sm:p-2">
             <Dialog.Backdrop
               data-testid="entity-modal-scrim"
               className={overlayBackdropClassName}
@@ -277,15 +276,15 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
               inert={confirmDiscard || undefined}
               aria-hidden={confirmDiscard || undefined}
               className={cn(
-                overlayDesktopContainerClassName,
-                'flex max-h-[85dvh] flex-col',
-                width === 'lg' ? 'max-w-[640px]' : overlayDefaultDesktopWidthClassName,
+                'drawer-sheet relative z-[810] w-full bg-popover motion-reduce:transition-none',
+                'flex h-full flex-col sm:rounded-overlay sm:border sm:border-border',
+                width === 'lg' ? 'sm:max-w-[640px]' : 'sm:max-w-[var(--drawer-width)]',
               )}
             >
               {/* Header */}
-              <div className={overlayHeaderClassName}>
-                <div className="min-w-0 flex-1">
-                  <Dialog.Title className="text-control font-semibold text-popover-foreground">
+              <div className="flex items-start gap-2 px-[var(--space-content-inset)] pt-4 pb-2">
+                <div className="min-w-0 flex-1 pt-1">
+                  <Dialog.Title className="break-words text-page font-semibold text-popover-foreground">
                     {title}
                   </Dialog.Title>
                 </div>
@@ -384,6 +383,9 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
                     extraActions={extraActions}
                     loading={loading}
                     submitDescribedBy={disabledReasonId}
+                    // Narrow sheet: the primary sits on top, full width, Cancel under it (the reference's
+                    // footer). The DOM order stays Cancel, then submit, so Tab order is unchanged.
+                    className={width === 'lg' || extraActions ? undefined : 'w-full flex-col-reverse items-stretch'}
                   />
                 </div>
               </form>

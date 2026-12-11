@@ -71,7 +71,7 @@ describe('ListPage shell', () => {
     expect(screen.getByTestId('list-body')).toBeInTheDocument();
   });
 
-  it('renders count chip as "Showing {count} of {total}" when count < total', () => {
+  it('states "Showing {count} of {total}" once, in the footer, when count < total', () => {
     render(
       <ListPage
         title="Companies"
@@ -79,10 +79,12 @@ describe('ListPage shell', () => {
         total={20}
       />,
     );
-    expect(screen.getByTestId('list-page-count')).toHaveTextContent('Showing 5 of 20');
+    // The count sits once, in the list footer; the title does not repeat it.
+    expect(screen.getAllByText('Showing 5 of 20')).toHaveLength(1);
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
 
-  it('#1791: shows "Showing x of y" even when count equals total, and a bare count when total is undefined', () => {
+  it('#1791: footer shows "Showing x of y" even when count equals total, and the title chip a bare count when total is undefined', () => {
     const { rerender } = render(
       <ListPage
         title="Companies"
@@ -90,7 +92,8 @@ describe('ListPage shell', () => {
         total={20}
       />,
     );
-    expect(screen.getByTestId('list-page-count')).toHaveTextContent('Showing 20 of 20');
+    expect(screen.getAllByText('Showing 20 of 20')).toHaveLength(1);
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
 
     rerender(
       <ListPage

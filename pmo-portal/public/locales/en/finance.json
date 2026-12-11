@@ -101,6 +101,8 @@
     "clear": "Clear"
   },
   "receivables": {
+    "panelAmounts": "Amounts",
+    "panelDetails": "Details",
     "title": "Receivables",
     "owed": "Owed to you",
     "overdue": "Overdue",

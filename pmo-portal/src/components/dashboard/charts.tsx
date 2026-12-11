@@ -253,11 +253,11 @@ export interface Part { key: string; label: string; value: number }
 
 /** One-hue steps in order, darkest first: parts of a whole read as ordered, no rainbow. */
 const STEPS = [
-  { fill: 'hsl(var(--primary))' },
-  { fill: 'hsl(var(--primary) / 0.62)' },
-  { fill: 'hsl(var(--primary) / 0.4)' },
-  { fill: 'hsl(var(--primary) / 0.25)' },
-  { fill: 'hsl(var(--primary) / 0.14)' },
+  { fill: 'hsl(var(--primary-text))' },
+  { fill: 'hsl(var(--primary-text) / 0.62)' },
+  { fill: 'hsl(var(--primary-text) / 0.4)' },
+  { fill: 'hsl(var(--primary-text) / 0.25)' },
+  { fill: 'hsl(var(--primary-text) / 0.14)' },
 ];
 
 /**

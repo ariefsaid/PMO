@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
@@ -23,10 +23,15 @@ const worker = (over: Record<string, unknown> = {}) => ({
   workerId: 'w1', name: 'Budi', undecided: false, mine: false, own: false,
   day: { status: 'present', hours: 8, overtimeHours: null, source: 'roster_tick' }, second: null, ...over,
 });
-const view = (data: Partial<ReportDayHours>) => {
+const view = (data: Partial<ReportDayHours>, expanded = false) => {
   h.data = { detail: true, mayEnter: false, mayDecide: false, workers: [], ...data };
-  return render(<ToastProvider><SiteReportPeopleHours reportId="r1" workOrderId="wo1" workDate="2026-11-03" /></ToastProvider>);
+  const result = render(<ToastProvider><SiteReportPeopleHours reportId="r1" workOrderId="wo1" workDate="2026-11-03" /></ToastProvider>);
+  // The table is folded under its total unless a day needs a decision; open it for the row checks.
+  if (!expanded) { const show = screen.queryByRole('button', { name: 'Show' }); if (show) fireEvent.click(show); }
+  return result;
 };
+/** A worker's table row (the name cell carries the test id; the row is its table row). */
+const rowOf = (id: string) => screen.getByTestId(`dsr-people-row-${id}`).closest('tr') as HTMLElement;
 beforeEach(() => { h.pending = false; h.enter.mockReset(); h.decide.mockReset(); });
 
 describe('SiteReportPeopleHours', () => {
@@ -36,10 +41,18 @@ describe('SiteReportPeopleHours', () => {
   });
   it('lists each worker with the standing hours and where they came from', () => {
     view({ workers: [worker(), worker({ workerId: 'w2', name: 'Sari', day: null })] });
-    expect(screen.getByTestId('dsr-people-row-w1')).toHaveTextContent('Budi');
-    expect(screen.getByTestId('dsr-people-row-w1')).toHaveTextContent('Stands: 8 h');
-    expect(screen.getByTestId('dsr-people-row-w1')).toHaveTextContent('Site report');
-    expect(screen.getByTestId('dsr-people-row-w2')).toHaveTextContent('No hours recorded');
+    expect(rowOf('w1')).toHaveTextContent('Budi');
+    expect(rowOf('w1')).toHaveTextContent('8 h');
+    expect(rowOf('w1')).toHaveTextContent('Site report');
+    expect(rowOf('w2')).toHaveTextContent('No hours recorded');
+  });
+  it('folds the table under its total, and Show opens it', async () => {
+    const user = userEvent.setup();
+    view({ workers: [worker(), worker({ workerId: 'w2', name: 'Sari', day: { status: 'present', hours: 4, overtimeHours: null, source: 'roster_tick' } })] }, true);
+    expect(screen.getByTestId('dsr-people-total')).toHaveTextContent('Total 12 h, 2 people');
+    expect(screen.queryByRole('table')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByRole('columnheader', { name: 'Source' })).toBeInTheDocument();
   });
   it('says who adds the rows when nobody is rostered', () => {
     view({ workers: [] });
@@ -47,26 +60,26 @@ describe('SiteReportPeopleHours', () => {
   });
   it('flags a disagreement and shows the second record beside the standing figure', () => {
     view({ mayDecide: true, workers: [worker({ undecided: true, second: { status: 'present', hours: 5, overtimeHours: null, note: 'survey', standing: null, decidedAt: null, decisionReason: null } })] });
-    const row = screen.getByTestId('dsr-people-row-w1');
+    const row = rowOf('w1');
     expect(within(row).getByRole('status')).toHaveTextContent('The two records differ');
-    expect(row).toHaveTextContent('Second record: 5 h');
+    expect(row).toHaveTextContent('5 h');
     expect(within(row).getByRole('button', { name: 'Decide' })).toBeEnabled();
   });
   it('disables Decide and says why for a role that does not decide', () => {
     view({ mayDecide: false, workers: [worker({ undecided: true, second: { status: 'present', hours: 5, overtimeHours: null, note: null, standing: null, decidedAt: null, decisionReason: null } })] });
-    const row = screen.getByTestId('dsr-people-row-w1');
+    const row = rowOf('w1');
     expect(within(row).getByRole('button', { name: 'Decide' })).toBeDisabled();
     expect(row).toHaveTextContent('Your role does not decide which hours stand.');
   });
   it('disables Decide for the person who recorded one of the figures, and says so', () => {
     view({ mayDecide: true, workers: [worker({ undecided: true, mine: true, second: { status: 'present', hours: 5, overtimeHours: null, note: null, standing: null, decidedAt: null, decisionReason: null } })] });
-    const row = screen.getByTestId('dsr-people-row-w1');
+    const row = rowOf('w1');
     expect(within(row).getByRole('button', { name: 'Decide' })).toBeDisabled();
     expect(row).toHaveTextContent('You recorded one of these figures. Someone else decides.');
   });
   it('1932 on the viewer\'s own working day: no second record to add, and Decide says someone else decides', () => {
     view({ mayEnter: true, mayDecide: true, workers: [worker({ undecided: true, own: true, second: { status: 'present', hours: 5, overtimeHours: null, note: null, standing: null, decidedAt: null, decisionReason: null } })] });
-    const row = screen.getByTestId('dsr-people-row-w1');
+    const row = rowOf('w1');
     expect(within(row).getByRole('button', { name: 'Decide' })).toBeDisabled();
     expect(row).toHaveTextContent('This is your own working day. Someone else decides.');
     expect(within(row).queryByRole('button', { name: 'Add second record' })).toBeNull();
@@ -96,7 +109,8 @@ describe('SiteReportPeopleHours', () => {
   it('a surveyor adds a second record with hours', async () => {
     const user = userEvent.setup();
     view({ mayEnter: true, workers: [worker()] });
-    await user.click(screen.getByRole('button', { name: 'Add second record' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Budi' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Add second record' }));
     await user.click(screen.getByRole('button', { name: 'Save second record' }));
     expect(h.enter).not.toHaveBeenCalled();
     expect(screen.getByText('Enter hours from 0 to 24.')).toBeInTheDocument();
@@ -104,15 +118,24 @@ describe('SiteReportPeopleHours', () => {
     await user.click(screen.getByRole('button', { name: 'Save second record' }));
     expect(h.enter).toHaveBeenCalledWith({ workOrderId: 'wo1', workDate: '2026-11-03', rows: [{ worker_id: 'w1', status: 'present', hours: 5, overtime_hours: null, note: null }] }, expect.anything());
   });
+  it('a table that opened for a decision stays open once the decision is saved, so the manager sees the result', () => {
+    const second = { status: 'present', hours: 5, overtimeHours: null, note: null, standing: null, decidedAt: null, decisionReason: null };
+    const { rerender } = view({ mayDecide: true, workers: [worker({ undecided: true, second })] }, true);
+    expect(screen.getByTestId('dsr-people-row-w1')).toBeInTheDocument();
+    h.data = { detail: true, mayEnter: false, mayDecide: true, workers: [worker({ second: { ...second, standing: 'second', decidedAt: '2026-11-04', decisionReason: 'signed' } })] };
+    rerender(<ToastProvider><SiteReportPeopleHours reportId="r1" workOrderId="wo1" workDate="2026-11-03" /></ToastProvider>);
+    expect(rowOf('w1')).toHaveTextContent('Second record stands (signed)');
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+  });
   it('offers no second record on a decided day, and shows who stood', () => {
     view({ mayEnter: true, workers: [worker({ second: { status: 'present', hours: 5, overtimeHours: null, note: null, standing: 'second', decidedAt: '2026-11-04', decisionReason: 'signed' } })] });
-    const row = screen.getByTestId('dsr-people-row-w1');
+    const row = rowOf('w1');
     expect(within(row).queryByRole('button', { name: 'Add second record' })).toBeNull();
     expect(row).toHaveTextContent('Second record stands (signed)');
   });
   it('F8-2 a decided day says who decided it and when', () => {
     view({ mayEnter: true, workers: [worker({ second: { status: 'present', hours: 5, overtimeHours: null, note: null, standing: 'second', decidedAt: '2026-11-04T08:30:00Z', decidedByName: 'Mira Manager', decisionReason: 'signed' } })] });
-    const row = screen.getByTestId('dsr-people-row-w1');
+    const row = rowOf('w1');
     expect(row).toHaveTextContent('Second record stands (signed) · Mira Manager · 4 Nov');
   });
 });

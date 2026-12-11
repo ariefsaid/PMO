@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, NumberField, RecordSection, SelectField, TextArea, useToast } from '@/src/components/ui';
+import { EllipsisIcon } from 'lucide-react';
+import { Button, ConfirmDialog, DataTable, ListState, NumberField, RecordSection, SelectField, TextArea, useToast, type Column } from '@/src/components/ui';
+import { Button as LibButton } from '@/src/components/shadcn/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { standingTotal, type ReportDayWorker } from '@/src/lib/db/attendanceSecondRecords';
@@ -12,7 +15,9 @@ import { useReportDayHours, useSecondRecordMutations } from '@/src/hooks/useAtte
  * costed; a second record (a surveyor's or timekeeper's) sits beside it until a person the organisation names decides. UI only:
  * the database decides who may enter and who may decide (ADR-0016), and refuses a person who recorded one of the figures.
  * Only people who record or decide time get rows; everyone else keeps the total above.
+ * One compact table (name, hours, source) folded under its total; a row menu holds "Add second record".
  */
+const NO_HIDDEN_COLUMNS: ReadonlySet<string> = new Set();
 
 type Dialog = { kind: 'enter'; worker: ReportDayWorker } | { kind: 'decide'; worker: ReportDayWorker } | null;
 
@@ -30,6 +35,8 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
   const [stand, setStand] = useState<Standing | ''>('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const [openedForDecision, setOpenedForDecision] = useState(false);
 
   if (q.isPending || (q.data && !q.data.detail)) return null;
   const close = () => { setDialog(null); setError(null); };
@@ -73,54 +80,95 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
       : null;
 
   const data = q.data;
+  const workers = data?.workers ?? [];
+  const anyUndecided = workers.some((w) => w.undecided);
+  // A day that needs a decision opens by itself; otherwise the table stays folded under its total.
+  // Once open, it stays open after the decision is saved, so the manager sees which hours now stand.
+  if (anyUndecided && !openedForDecision) setOpenedForDecision(true);
+  const expanded = userOpen ?? (anyUndecided || openedForDecision);
+  const totalHours = workers.reduce((sum, w) => (w.day && w.day.status === 'present' ? sum + standingTotal(w.day) : sum), 0);
+
+  const columns: Column<ReportDayWorker>[] = data ? [
+    { key: 'name', header: t('people.nameColumn', 'Name'), cell: (w) => <span data-testid={`dsr-people-row-${w.workerId}`}>{w.name}</span>, exportValue: (w) => w.name },
+    {
+      key: 'hours', header: t('people.hoursColumn', 'Hours'), kind: 'number',
+      cell: (w) => w.day ? <span className="tabular-nums">{figureText(w.day)}</span> : <span className="text-muted-foreground">{t('people.noHours', 'No hours recorded')}</span>,
+      exportValue: (w) => (w.day ? figureText(w.day) : ''),
+    },
+    { key: 'source', header: t('people.sourceColumn', 'Source'), cell: (w) => (w.day ? sourceText(w.day.source) : '—'), exportValue: (w) => (w.day ? sourceText(w.day.source) : '') },
+    {
+      key: 'second', header: t('people.secondColumn', 'Second record'),
+      cell: (w) => {
+        const why = w.undecided ? decideWhy(w, data.mayDecide) : null;
+        if (!w.second && !w.undecided) return null;
+        return (
+          <div className="space-y-1">
+            {w.second ? (
+              <div className="text-muted-foreground">
+                <span className="tabular-nums">{figureText(w.second)}</span>
+                {w.second.note ? ` · ${w.second.note}` : ''}
+                {w.second.standing ? ` · ${w.second.standing === 'second' ? t('people.decided.second', 'Second record stands') : t('people.decided.day', 'Site report figure stands')}${w.second.decisionReason ? ` (${w.second.decisionReason})` : ''}${w.second.decidedByName ? ` · ${w.second.decidedByName}` : ''}${w.second.decidedAt ? ` · ${formatDay(w.second.decidedAt)}` : ''}` : ''}
+              </div>
+            ) : null}
+            {w.undecided ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-foreground" role="status">{t('people.needsDecision', 'The two records differ. Decide which hours stand.')}</span>
+                <Button variant="primary" size="sm" disabled={why !== null} aria-describedby={why ? `why-${w.workerId}` : undefined} onClick={() => open({ kind: 'decide', worker: w })}>
+                  {t('people.decide', 'Decide')}
+                </Button>
+                {why ? <span id={`why-${w.workerId}`} className="text-muted-foreground">{why}</span> : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'actions', header: <span className="sr-only">{t('people.rowActions', 'Actions')}</span>, label: t('people.rowActions', 'Actions'), kind: 'actions', hideable: false,
+      cell: (w) => (data.mayEnter && !w.own && !(w.second?.decidedAt)) ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<LibButton variant="ghost" size="icon-sm" aria-label={t('people.rowMenu', { defaultValue: 'Actions for {{name}}', name: w.name })} />}>
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto min-w-40">
+            <DropdownMenuItem onClick={() => open({ kind: 'enter', worker: w })}>{t('people.addSecond', 'Add second record')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null,
+    },
+  ] : [];
+
   return (
-    <RecordSection title={t('people.byPerson', 'Hours by person')} data-testid="dsr-people-hours">
+    <RecordSection
+      title={t('people.byPerson', 'Hours by person')}
+      data-testid="dsr-people-hours"
+      subline={data && workers.length > 0 ? <span className="tabular-nums" data-testid="dsr-people-total">{t('people.total', { defaultValue: 'Total {{hours}} h, {{count}} people', hours: formatNumberMax2(totalHours), count: workers.length })}</span> : undefined}
+      actions={data && workers.length > 0 ? (
+        <Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => setUserOpen(!expanded)}>
+          {expanded ? t('people.hide', 'Hide') : t('people.show', 'Show')}
+        </Button>
+      ) : undefined}
+    >
       {q.isError ? <ListState variant="error" onRetry={() => void q.refetch()} /> : null}
       {data ? (
-        <>
-          <p className="mb-3 text-control text-muted-foreground">{t('people.intro', 'The standing figure is the one paid and costed. A second record is kept beside it as evidence.')}</p>
-          {data.workers.length === 0 ? (
-            <p className="text-muted-foreground">{t('people.empty', 'No one is rostered on this work order for this day. Roster a crew on the Crews page.')}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {data.workers.map((w) => {
-                const why = w.undecided ? decideWhy(w, data.mayDecide) : null;
-                const canAdd = data.mayEnter && !w.own && !(w.second?.decidedAt);
-                return (
-                  <li key={w.workerId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between" data-testid={`dsr-people-row-${w.workerId}`}>
-                    <div className="min-w-0">
-                      <div className="font-medium text-foreground">{w.name}</div>
-                      <div className="text-foreground">
-                        {w.day
-                          ? <>{t('people.standing', 'Stands')}: <span className="tabular-nums">{figureText(w.day)}</span> <span className="text-muted-foreground">({sourceText(w.day.source)})</span></>
-                          : <span className="text-muted-foreground">{t('people.noHours', 'No hours recorded')}</span>}
-                      </div>
-                      {w.second ? (
-                        <div className="text-muted-foreground">
-                          {t('people.second', 'Second record')}: <span className="tabular-nums">{figureText(w.second)}</span>
-                          {w.second.note ? ` · ${w.second.note}` : ''}
-                          {w.second.standing ? ` · ${w.second.standing === 'second' ? t('people.decided.second', 'Second record stands') : t('people.decided.day', 'Site report figure stands')}${w.second.decisionReason ? ` (${w.second.decisionReason})` : ''}${w.second.decidedByName ? ` · ${w.second.decidedByName}` : ''}${w.second.decidedAt ? ` · ${formatDay(w.second.decidedAt)}` : ''}` : ''}
-                        </div>
-                      ) : null}
-                      {w.undecided ? <div className="mt-1 font-medium text-foreground" role="status">{t('people.needsDecision', 'The two records differ. Decide which hours stand.')}</div> : null}
-                    </div>
-                    <div className="flex flex-wrap items-start gap-2">
-                      {canAdd ? <Button variant="outline" onClick={() => open({ kind: 'enter', worker: w })}>{t('people.addSecond', 'Add second record')}</Button> : null}
-                      {w.undecided ? (
-                        <div className="flex flex-col gap-1">
-                          <Button variant="primary" disabled={why !== null} aria-describedby={why ? `why-${w.workerId}` : undefined} onClick={() => open({ kind: 'decide', worker: w })}>
-                            {t('people.decide', 'Decide')}
-                          </Button>
-                          {why ? <span id={`why-${w.workerId}`} className="max-w-56 text-control text-muted-foreground">{why}</span> : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </>
+        workers.length === 0 ? (
+          <p className="text-muted-foreground">{t('people.empty', 'No one is rostered on this work order for this day. Roster a crew on the Crews page.')}</p>
+        ) : expanded ? (
+          <>
+            <p className="mb-3 text-control text-muted-foreground">{t('people.intro', 'The standing figure is the one paid and costed. A second record is kept beside it as evidence.')}</p>
+            <DataTable
+              tableId="site-report-people-hours"
+              embedded
+              compactRows
+              sortable={false}
+              hiddenColumns={NO_HIDDEN_COLUMNS}
+              accessibleName={t('people.byPerson', 'Hours by person')}
+              rows={workers}
+              rowKey={(w) => w.workerId}
+              columns={columns}
+            />
+          </>
+        ) : null
       ) : null}
 
       {dialog?.kind === 'enter' ? (
