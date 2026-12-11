@@ -18,6 +18,10 @@ from the pieces on this page. Do not rebuild a piece by hand.
 - A block is one `.tsx` file in `blocks/`. A page template is one `.tsx` file in `templates/`.
 - A piece with helper files gets a folder. The folder holds an `index.tsx` that exports the piece.
 - The file name, or the folder name, is the piece name. Use one name everywhere.
+- A hook or a plain function that more than one piece uses is one file, named for what it does. It
+  needs no row below, and it does not import `src/components/ui/`. A hook goes in
+  `pmo-portal/src/hooks/` (for example `useIsDesktop.ts`). A plain function or a shared class
+  string goes in `pmo-portal/src/lib/ui/` (for example `pageWindow.ts` and `menuStyles.ts`).
 - A new piece needs a row in the tables below in the same commit. `npm run check:catalog` fails
   without it. The first cell of the row is the name in backticks.
 - A block imports parts. A page template imports parts and blocks. A screen imports blocks and

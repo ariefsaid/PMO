@@ -1,5 +1,5 @@
-export { cn } from './cn';
-export { useIsNarrow } from './useIsNarrow';
+export { cn } from '@/src/lib/ui/cn';
+export { useIsNarrow } from '@/src/hooks/useIsNarrow';
 export { Icon, type IconProps } from '@/src/components/blocks/Icon';
 export { ICON_PATHS, type IconName } from '@/src/components/blocks/Icon/iconPaths';
 export { chartTheme } from './chartTheme';
@@ -14,6 +14,7 @@ export { TaxBasisLabel, type TaxBasisLabelProps } from './TaxBasisLabel';
 export { RecordReference, type RecordReferenceProps } from '@/src/components/blocks/RecordReference';
 export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from '../blocks/Card';
 export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
+<<<<<<< HEAD
 export { LateText, type LateTextProps } from '@/src/components/blocks/LateText';
 export { isMostUrgentLateRow } from './lateTextRows';
 export { FilterBar, type FilterBarProps, type FilterBarFilter } from '@/src/components/blocks/FilterBar';
@@ -69,6 +70,10 @@ export { parsePageParam, useClampPage } from './usePageParam';
 export { useIsDesktop } from './useIsDesktop';
 // Shared primitive library — single import surface for the 6 program surfaces.
 
+=======
+export { LateText, type LateTextProps } from './LateText';
+export { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
+>>>>>>> 7edeac43e
 export {
   DataTable,
   MenuButton,
@@ -97,7 +102,14 @@ export {
   type ReadQueryLike,
   type ReadStatePhase,
   type ResolveReadStateOptions,
+<<<<<<< HEAD
 } from './readStateModel';
+=======
+} from '@/src/lib/ui/readStateModel';
+export { WhenNearViewport, type WhenNearViewportProps } from './WhenNearViewport';
+export { Tooltip, TOOLTIP_OPEN_DELAY_MS, type TooltipProps } from './Tooltip';
+export { ToastProvider, useToast, type ToastKind } from './Toast';
+>>>>>>> 7edeac43e
 export {
   ConfirmDialog,
   type ConfirmDialogProps,
@@ -122,7 +134,16 @@ export {
   type ListShowingConfig,
   type ListSummaryConfig,
   type ListSummaryFigure,
+<<<<<<< HEAD
 } from '../templates/ListPage';
+=======
+} from './ListPage';
+export { ListBody, CardGrid } from './ListBody';
+export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from './MobileToolbarDisclosure';
+export { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+export { Tabs, type TabItem, type TabsProps } from './Tabs';
+export { StatTiles, type StatTile, type StatTilesProps } from './StatTiles';
+>>>>>>> 7edeac43e
 export {
   TimesheetGrid,
   type TimesheetDay,
@@ -144,4 +165,20 @@ export {
   type EntityFormModalProps,
   type DiscardCopy,
   type ErrorSummaryItem,
+<<<<<<< HEAD
 } from '../templates/EntityFormModal';
+=======
+  type SubmitError,
+} from './EntityFormModal';
+export {
+  useEntityForm,
+  type UseEntityForm,
+  type UseEntityFormOptions,
+  type ValidateFn,
+  type FieldProps,
+} from './useEntityForm';
+export { FilterBar, type FilterBarProps, type FilterBarFilter } from './FilterBar';
+export { useUrlFilters } from '@/src/hooks/useUrlFilters';
+export { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+export { useIsDesktop } from '@/src/hooks/useIsDesktop';
+>>>>>>> 7edeac43e

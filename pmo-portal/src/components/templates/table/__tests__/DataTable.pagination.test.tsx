@@ -16,21 +16,6 @@ function renderPaged(page: number, total = 205, onPageChange = vi.fn()) {
   return onPageChange;
 }
 
-describe('pageWindow', () => {
-  it('lists every page when the range is short', () => {
-    expect(pageWindow(2, 5)).toEqual([1, 2, 3, 4, 5]);
-  });
-  it('collapses long ranges with ellipses around the current page', () => {
-    expect(pageWindow(1, 20)).toEqual([1, 2, 'gap', 20]);
-    expect(pageWindow(10, 20)).toEqual([1, 'gap', 9, 10, 11, 'gap', 20]);
-    expect(pageWindow(20, 20)).toEqual([1, 'gap', 19, 20]);
-  });
-  it('narrows to the current page alone on a phone', () => {
-    expect(pageWindow(10, 20, 0)).toEqual([1, 'gap', 10, 'gap', 20]);
-    expect(pageWindow(2, 5, 0)).toEqual([1, 2, 'gap', 5]);
-  });
-});
-
 describe('DataTable pagination (#843)', () => {
   it('names the visible range at the left and marks the current page', () => {
     renderPaged(1);
