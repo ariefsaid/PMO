@@ -86,7 +86,8 @@
     "title": "Safety day",
     "version": "Version {{n}}",
     "workOrder": "Work order",
-    "invalidWallTime": "This time does not exist in the organisation timezone"
+    "invalidWallTime": "This time does not exist in the organisation timezone",
+    "sections": "Safety day sections"
   },
   "officer": {
     "add": "Add entry",

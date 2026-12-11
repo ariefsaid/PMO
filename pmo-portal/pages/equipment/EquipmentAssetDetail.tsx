@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, ConfirmDialog, DataTable, Icon, ListState, RecordHeader, RecordSection, RecordStack, StatusPill, Switch, useToast, type Column,
+  Button, ConfirmDialog, DataTable, Icon, ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, Switch, useToast, type Column,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
@@ -274,9 +274,12 @@ const EquipmentAssetDetail: React.FC = () => {
     sub={t('equipment:assets.notFoundSub', 'It may have been archived.')} action={{ label: t('equipment:assets.backToList', 'Back to assets'), onClick: () => navigate('/equipment/assets') }} /></>;
   const rented = asset.ownership === 'rented';
   return (
-    <div>
-      {back}
-      <RecordHeader primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile icon={<Icon name="equipment" />} name={asset.name}
+    <RecordShell
+      trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
+      back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
+      items={[]} value="" onChange={() => undefined}
+      ariaLabel={t('equipment:assets.sections', 'Asset sections')} idBase="equipment-asset"
+      header={<RecordHeader primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile icon={<Icon name="equipment" />} name={asset.name}
         status={<StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill>}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="record-id">{asset.code}</span>
@@ -287,7 +290,7 @@ const EquipmentAssetDetail: React.FC = () => {
         stats={[
           { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: latestUsageMonth ? formatMonthYear(fromIso(latestUsageMonth)) : '—' },
           ...(asset.in_service_on ? [{ label: t('equipment:assets.inServiceSince', 'In service since'), value: formatDay(asset.in_service_on) }] : []),
-        ]} />
+        ]} />}>
       <RecordStack>
         <ExpiryDocumentsCard kind="equipment" subjectId={asset.id} />
         {may('manage', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: asset.ownership } }) && <EquipmentRentalTerms key={asset.id} asset={asset} />}
@@ -296,7 +299,7 @@ const EquipmentAssetDetail: React.FC = () => {
         {may('view', 'equipmentCosting') && <CostingCard asset={asset} assetRow={asset} projectName={projectName} money={money} />}
         {may('view', 'equipmentCosting') && <AllocationsCard assetId={asset.id} today={today} projectName={projectName} money={money} />}
       </RecordStack>
-    </div>
+    </RecordShell>
   );
 };
 export default EquipmentAssetDetail;
