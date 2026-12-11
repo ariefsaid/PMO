@@ -17,7 +17,7 @@ fourth CI round on one branch is refused without the owner's quoted OK.
    the batch in round 3.
 4. **Merge to `dev` when CI is green** (owner, 11 Dec 2026). Merge without asking. A browser journey that is
    red on the test box does not hold the merge: its fix goes into the next batch. Merging to `main` needs the
-   owner's word.
+   owner's word. A new journey is run once in a browser before `dev`.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** the change that keeps failing comes out of the batch. Do not
