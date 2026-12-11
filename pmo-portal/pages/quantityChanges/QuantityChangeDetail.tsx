@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, DateField, EntityFormModal, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, StatusPill, TextArea,
+  Button, DateField, EntityFormModal, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea,
   TextField, useToast, type IconName, type MobileDecisionAction,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
@@ -55,14 +55,16 @@ const QuantityChangeDetail: React.FC = () => {
   const query = useQuantityChangeRequest(requestId);
   const { t } = useTranslation('quantityChanges');
   const navigate = useNavigate();
-  const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Quantity change requests')} onBack={() => navigate('/quantity-changes')} /></div>;
+  const backLabel = t('title', 'Quantity change requests');
+  const goBack = () => navigate('/quantity-changes');
+  const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this request")} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} /></>);
-  return (<>{back}<RequestRecord detail={query.data} /></>);
+  return <RequestRecord detail={query.data} backLabel={backLabel} onBack={goBack} />;
 };
 
-const RequestRecord: React.FC<{ detail: QcrDetail }> = ({ detail }) => {
+const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: () => void }> = ({ detail, backLabel, onBack }) => {
   const { t } = useTranslation(['quantityChanges', 'status', 'waitingList']);
   const { toast } = useToast();
   const narrow = useIsNarrow();
@@ -166,7 +168,15 @@ const RequestRecord: React.FC<{ detail: QcrDetail }> = ({ detail }) => {
 
   return (
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
-      <RecordHeader
+      <RecordShell
+        trail={[{ label: backLabel, href: '/quantity-changes' }, { label: workOrder?.label ?? t('detail.title', 'Quantity change request') }]}
+        back={{ label: backLabel, onBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
+        items={[{ value: 'overview', label: t('detail.overview', 'Overview') }]}
+        value="overview"
+        onChange={() => {}}
+        ariaLabel={t('detail.sections', 'Request sections')}
+        idBase="quantity-change"
+        header={<RecordHeader
         panelInset actionsOnTitleRow clampNameOnMobile
         name={workOrder?.label ?? t('detail.title', 'Quantity change request')}
         status={<span data-testid="qcr-status" data-status={status}><StatusPill record="quantityChange" state={status} /></span>}
@@ -186,8 +196,8 @@ const RequestRecord: React.FC<{ detail: QcrDetail }> = ({ detail }) => {
         )}
       >
         {request.note && <p className="text-foreground">{request.note}</p>}
-      </RecordHeader>
-
+      </RecordHeader>}
+      >
       <RecordStack>
         {status === 'returned' && (
           <div role="status" className="rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3" data-testid="qcr-returned">
@@ -291,6 +301,7 @@ const RequestRecord: React.FC<{ detail: QcrDetail }> = ({ detail }) => {
           </ol>
         </RecordSection>
       </RecordStack>
+      </RecordShell>
 
       {narrow && decisionActions.length > 0 && <MobileDecisionBar actions={decisionActions} label={t('actions.label', 'Request actions')} />}
 

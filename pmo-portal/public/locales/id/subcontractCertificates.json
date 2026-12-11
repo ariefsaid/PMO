@@ -50,7 +50,9 @@
   "created": "Sertifikat disiapkan",
   "detail": {
     "error": "Tidak dapat memuat sertifikat ini",
-    "notFound": "Sertifikat tidak ditemukan"
+    "notFound": "Sertifikat tidak ditemukan",
+    "overview": "Ringkasan",
+    "sections": "Bagian sertifikat"
   },
   "effectiveFrom": "Mulai bulan",
   "effectiveTo": "Sampai",

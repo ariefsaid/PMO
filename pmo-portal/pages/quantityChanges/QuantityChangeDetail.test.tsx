@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -97,6 +97,15 @@ beforeEach(() => { h.versionsError = false;
 });
 
 describe('quantity change request record', () => {
+  it('renders inside the record template', () => {
+    h.detail = make('draft');
+    renderPage();
+    const shell = screen.getByTestId('record-shell');
+    expect(shell).toContainElement(screen.getByTestId('qcr-status'));
+    expect(shell).toContainElement(screen.getByTestId('qcr-lines'));
+    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+  });
+
   it('AC-QCR-023 shows the exact value change (1,100 - 1,000 at 50,000 = 5,000,000.00)', () => {
     h.detail = make('draft');
     renderPage();

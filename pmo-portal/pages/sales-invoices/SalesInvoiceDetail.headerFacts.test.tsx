@@ -559,3 +559,30 @@ describe('#2442 paid sales invoice wording', () => {
   });
 });
 
+
+it('renders the invoice inside the record template', () => {
+  render(
+    <FinanceI18nTestProvider>
+      <MemoryRouter>
+        <SalesInvoiceDetail
+          viewTarget={target}
+          projectName="Northwind Build"
+          isPending={false}
+          isError={false}
+          data={[target]}
+          organizationToday="2026-10-16"
+          onBack={vi.fn()}
+          refetch={vi.fn()}
+          recordPrimaryAction={null}
+          invoiceDisplayLabel={() => 'SI-2026-0001'}
+          may={(() => false) as never}
+          pdfDownload={{ download: vi.fn(), inFlightIds: new Set<string>() } as never}
+          dialogs={null}
+        />
+      </MemoryRouter>
+    </FinanceI18nTestProvider>,
+  );
+  const shell = screen.getByTestId('record-shell');
+  expect(shell).toContainElement(screen.getByTestId('record-header'));
+  expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+});

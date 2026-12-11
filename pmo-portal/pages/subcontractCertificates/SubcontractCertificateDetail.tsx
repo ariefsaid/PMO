@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, buttonClasses, ConfirmDialog, DataTable, DateField, EntityFormModal, ErrBanner, FormGrid, Icon, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack,
+  Button, buttonClasses, ConfirmDialog, DataTable, DateField, EntityFormModal, ErrBanner, FormGrid, Icon, ListState, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack,
   SelectField, StatusPill, TextField, useToast, type Column, type RecordMenuItem, type SubmitError,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
@@ -39,14 +39,16 @@ const SubcontractCertificateDetail: React.FC = () => {
   const query = useCertificateView(certificateId);
   const { t } = useTranslation('subcontractCertificates');
   const navigate = useNavigate();
-  const back = <div className="hidden max-[920px]:block"><BackBar label={t('subcontractCertificates:title', 'Progress certificates')} onBack={() => navigate('/subcontract-certificates')} /></div>;
+  const backLabel = t('subcontractCertificates:title', 'Progress certificates');
+  const goBack = () => navigate('/subcontract-certificates');
+  const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', "Couldn't load this certificate")} onRetry={() => void query.refetch()} /></>);
   if (!query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
-  return (<>{back}<CertificateRecord view={query.data} /></>);
+  return <CertificateRecord view={query.data} backLabel={backLabel} onBack={goBack} />;
 };
 
-const CertificateRecord: React.FC<{ view: CertificateView }> = ({ view }) => {
+const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; onBack: () => void }> = ({ view, backLabel, onBack }) => {
   const { t } = useTranslation(['subcontractCertificates', 'status', 'waitingList']);
   const { toast } = useToast();
   const userId = useAuth().currentUser?.id ?? null;
@@ -163,7 +165,15 @@ const CertificateRecord: React.FC<{ view: CertificateView }> = ({ view }) => {
 
   return (
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
-      <RecordHeader
+      <RecordShell
+        trail={[{ label: backLabel, href: '/subcontract-certificates' }, { label: `${vendor} · ${formatMonthYearShort(c.period_start)}` }]}
+        back={{ label: backLabel, onBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
+        items={[{ value: 'overview', label: t('subcontractCertificates:detail.overview', 'Overview') }]}
+        value="overview"
+        onChange={() => {}}
+        ariaLabel={t('subcontractCertificates:detail.sections', 'Certificate sections')}
+        idBase="subcontract-certificate"
+        header={<RecordHeader
         panelInset
         name={`${vendor} · ${formatMonthYearShort(c.period_start)}`}
         status={<span data-testid="spc-status" data-status={c.status}><StatusPill variant={STATUS_VARIANT[c.status]}>{t(`subcontractCertificates:status.${c.status}`, STATUS_DEFAULT[c.status])}</StatusPill></span>}
@@ -182,7 +192,8 @@ const CertificateRecord: React.FC<{ view: CertificateView }> = ({ view }) => {
           {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="spc-waiting-for">{waitingLine}</p>}
           {sameApprover && <p role="status">{t('subcontractCertificates:errors.needsDifferentApprover', 'A certificate needs a different approver than the person who prepared and submitted it.')}</p>}
         </> : null}
-      </RecordHeader>
+      </RecordHeader>}
+      >
       {c.status === 'returned' && c.returned_reason && <ErrBanner title={t('subcontractCertificates:returned', 'Returned for changes')} sub={c.returned_reason} />}
       {c.bill_refusal && <ErrBanner title={t('subcontractCertificates:billRefused', 'The bill was refused')} sub={c.bill_refusal} />}
       <RecordStack>
@@ -216,6 +227,7 @@ const CertificateRecord: React.FC<{ view: CertificateView }> = ({ view }) => {
           )}
         </RecordSection>
       </RecordStack>
+      </RecordShell>
 
       <ReasonDialog open={dialog === 'return'} kind="return" subject={t('subcontractCertificates:subject', 'certificate')} error={dialogError} loading={m.returnToPreparer.isPending}
         onCancel={() => setDialog(null)} onConfirm={(reason) => void run(() => m.returnToPreparer.mutateAsync({ id: c.id, reason }), t('subcontractCertificates:toast.returned', 'Returned')).then((ok) => { if (ok) setDialog(null); })} />
