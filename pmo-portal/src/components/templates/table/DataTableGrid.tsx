@@ -1,0 +1,399 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useTable,
+  type ColumnDef,
+  type ColumnPinningState,
+  type ColumnSizingState,
+  type ExpandedState,
+  type SortingState,
+  type Updater,
+} from '@tanstack/react-table';
+import { useTranslation } from 'react-i18next';
+import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
+import type { DataGridI18nOverrides } from '@/src/components/reui/data-grid/data-grid-i18n';
+import { ChevronRightIcon } from 'lucide-react';
+import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
+import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
+import { cn } from '@/src/components/ui/cn';
+import { RowMenu, type RowMenuItem } from './RowMenu';
+import { RowOpenControl } from '@/src/components/ui/RowOpenControl';
+import { LeadSlot, PrimaryCell } from './DataTableShared';
+import { columnAlignmentClass, numericColumnClass } from './dataTableColumns';
+import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/components/ui/useTableColumnSizing';
+import { extractNodeText } from './dataTableSort';
+import type { Column, SortState } from './DataTable';
+
+/**
+ * The library grid body of `DataTable` (`engine="grid"`, desktop branch only).
+ *
+ * Behaviour comes from the vendored data grid on TanStack Table v9: header menus (sort, pin),
+ * column resize, a pinned identity column, a sticky header inside a bounded scroll area, and
+ * group rows as expandable tree rows. Look comes from DESIGN.md tokens (see the `pmo:` notes in
+ * the vendored files). `DataTable` keeps everything else: visible columns, blank-column drop,
+ * sorting rules, saved widths, list states, the mobile cards and the pager below.
+ */
+type GridDatum<Row> =
+  | { kind: 'row'; id: string; row: Row }
+  | { kind: 'group'; id: string; label: string; count: number; subRows: GridDatum<Row>[] };
+
+export interface DataTableGridProps<Row> {
+  columns: Column<Row>[];
+  rows: Row[];
+  rowIds: string[];
+  groupBy?: (row: Row) => string;
+  groupOrder?: readonly string[];
+  groupLabel?: (key: string) => React.ReactNode;
+  onActivate?: (row: Row) => void;
+  accessibleRowLabel: (row: Row) => string | undefined;
+  rowHref?: (row: Row) => string | undefined;
+  rowTarget?: (row: Row) => string | undefined;
+  rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
+  sort?: SortState;
+  onSortChange: (next: SortState | undefined) => void;
+  sortableColumn: (column: Column<Row>) => boolean;
+  columnSizing: ColumnSizingState;
+  onColumnSizingChange: (updater: Updater<ColumnSizingState>) => void;
+  persistColumnSizing: () => void;
+  dense?: boolean;
+  isLoading?: boolean;
+  /** Shown in place of rows when there are none (the list's empty or error state). */
+  emptyMessage?: React.ReactNode;
+  /** Bounds the grid's own scroll area so its header stays in view; defaults to the viewport less the shell. */
+  maxHeight?: string;
+}
+
+const ROW_MENU_COLUMN = '__row-menu';
+
+const INTERACTIVE = 'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]';
+
+/** A click on a control inside a cell (a select, a link, a button) never opens the row. */
+function guarded(content: React.ReactNode): React.ReactNode {
+  if (content == null || typeof content === 'string' || typeof content === 'number') return content;
+  return <span className="contents" onClick={(event) => { if ((event.target as HTMLElement).closest?.(INTERACTIVE)) event.stopPropagation(); }}>{content}</span>;
+}
+
+/** A plain text or number cell gets its full text as a tooltip, so a truncated value stays readable. */
+function withTitle(node: React.ReactNode): React.ReactNode {
+  return typeof node === 'string' || typeof node === 'number' ? <span title={String(node)}>{node}</span> : node;
+}
+
+/** The grid's own labels (header menu, group toggle, states) in the viewer's language. */
+function useGridI18n(): DataGridI18nOverrides {
+  const { t, i18n } = useTranslation();
+  return useMemo(() => ({
+    labels: {
+      sortAscending: t('ui:table.grid.sortAscending', 'Sort ascending'),
+      sortDescending: t('ui:table.grid.sortDescending', 'Sort descending'),
+      pinColumnStart: t('ui:table.grid.pinColumnStart', 'Pin to left'),
+      pinColumnEnd: t('ui:table.grid.pinColumnEnd', 'Pin to right'),
+      moveColumnStart: t('ui:table.grid.moveColumnStart', 'Move to left'),
+      moveColumnEnd: t('ui:table.grid.moveColumnEnd', 'Move to right'),
+      columnsMenu: t('ui:table.grid.columnsMenu', 'Columns'),
+      unpinColumn: (column: string) => t('ui:table.grid.unpinColumn', 'Unpin {{column}} column', { column }),
+      toggleColumns: t('ui:table.grid.toggleColumns', 'Show or hide columns'),
+      resizeColumn: (column: string) => t('ui:table.grid.resizeColumn', 'Resize {{column}} column', { column }),
+      selectRow: t('ui:table.grid.selectRow', 'Select row'),
+      selectAll: t('ui:table.grid.selectAll', 'Select all'),
+      expandRow: t('ui:table.grid.expandRow', 'Expand group'),
+      collapseRow: t('ui:table.grid.collapseRow', 'Collapse group'),
+      loading: t('ui:table.grid.loading', 'Loading…'),
+      empty: t('ui:table.grid.empty', 'Nothing here yet'),
+      allRowsLoaded: t('ui:table.grid.allRowsLoaded', 'All records loaded'),
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- labels follow the active language
+  }), [t, i18n.language]);
+}
+
+export function DataTableGrid<Row>({
+  columns,
+  rows,
+  rowIds,
+  groupBy,
+  groupOrder,
+  groupLabel,
+  onActivate,
+  accessibleRowLabel,
+  rowHref,
+  rowTarget,
+  rowMenu,
+  onRowMenuOpenChange,
+  sort,
+  onSortChange,
+  sortableColumn,
+  columnSizing,
+  onColumnSizingChange,
+  persistColumnSizing,
+  dense = false,
+  isLoading = false,
+  emptyMessage,
+  maxHeight = 'calc(100dvh - 14rem)',
+}: DataTableGridProps<Row>) {
+  const { t } = useTranslation();
+  const gridI18n = useGridI18n();
+  const primaryKey = columns[0]?.key;
+  // The identity column starts pinned; a person may unpin it from its header menu.
+  const [pinnedLeft, setPinnedLeft] = useState<string[]>(() => (primaryKey ? [primaryKey] : []));
+  const columnPinning = useMemo<ColumnPinningState>(
+    () => ({ start: pinnedLeft, end: rowMenu ? [ROW_MENU_COLUMN] : [] }),
+    [pinnedLeft, rowMenu],
+  );
+  // Groups start open; the set holds the ones a person closed.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+
+  const data = useMemo<GridDatum<Row>[]>(() => {
+    const leaves = rows.map((row, index) => ({ kind: 'row' as const, id: rowIds[index] ?? String(index), row }));
+    if (!groupBy) return leaves;
+    const groups = new Map<string, GridDatum<Row>[]>((groupOrder ?? []).map((key) => [key, []]));
+    leaves.forEach((leaf) => {
+      const key = groupBy(leaf.row);
+      const members = groups.get(key);
+      if (members) members.push(leaf);
+      else groups.set(key, [leaf]);
+    });
+    return [...groups].filter(([, members]) => members.length > 0)
+      .map(([label, members]) => ({ kind: 'group' as const, id: `group:${label}`, label, count: members.length, subRows: members }));
+  }, [rows, rowIds, groupBy, groupOrder]);
+
+  const expanded = useMemo<ExpandedState>(
+    () => Object.fromEntries(data.filter((datum) => datum.kind === 'group' && !collapsed.has(datum.id)).map((datum) => [datum.id, true])),
+    [data, collapsed],
+  );
+  const onExpandedChange = (updater: Updater<ExpandedState>) => {
+    const next = typeof updater === 'function' ? updater(expanded) : updater;
+    const open = next === true ? null : next;
+    setCollapsed(new Set(data.filter((datum) => datum.kind === 'group' && open !== null && !open[datum.id]).map((datum) => datum.id)));
+  };
+
+  const sorting = useMemo<SortingState>(() => {
+    if (!sort) return [];
+    const column = columns.find((col) => (col.sortKey ?? col.key) === sort.key);
+    return [{ id: column?.key ?? sort.key, desc: sort.dir === 'desc' }];
+  }, [sort, columns]);
+  const onSortingChange = (updater: Updater<SortingState>) => {
+    const next = typeof updater === 'function' ? updater(sorting) : updater;
+    const first = next[0];
+    if (!first) return onSortChange(undefined);
+    const column = columns.find((col) => col.key === first.id);
+    onSortChange({ key: column?.sortKey ?? first.id, dir: first.desc ? 'desc' : 'asc' });
+  };
+
+  // The hand-built table let the browser shrink columns toward their minimums so a list fits its
+  // scroller; fixed library widths do not. Until a person resizes, default widths shrink evenly
+  // toward each column's minimum to fit the scroller's measured width.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState<number>();
+  useEffect(() => {
+    const element = scrollerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setAvailable(element.clientWidth || undefined));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const fittedSize = useMemo(() => {
+    const base = columns.map((col) => columnDefaultSize(col) ?? 190);
+    const min = columns.map((col, index) => Math.min(base[index], columnMinSize(col) ?? 120));
+    // 40 more for the selection checkbox column and the borders, so a full table never needs a sideways scroll.
+    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
+    const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
+    const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
+    return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));
+  }, [columns, rowMenu, available]);
+
+  // Cached cells call the newest handler, not the one from the pass that painted them.
+  const latest = useRef({ onActivate });
+  useEffect(() => { latest.current = { onActivate }; });
+  // Painted cells per row object; a new column set, language or activation drops them all.
+  // ponytail: whole-cache reset on any column change; per-column invalidation if that ever shows up in a profile.
+  const cellCache = useMemo(
+    () => new WeakMap<object, Map<string, { key: string; node: React.ReactNode }>>(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the cache is keyed on what changes a cell's output
+    [columns, t, Boolean(onActivate)],
+  );
+
+  // flexRender draws a function cell or header as a component, so a new function on each rebuild is a new
+  // component type: React would remount every cell (a checkbox loses its focus and its node) whenever the
+  // screen passes new columns. Each column keeps one function that calls the newest renderer instead.
+  const renderers = useRef(new Map<string, { latest: (ctx: never) => React.ReactNode; stable: (ctx: never) => React.ReactNode }>());
+  const stableRenderer = <F,>(slot: string, render: F): F => {
+    let entry = renderers.current.get(slot);
+    if (!entry) {
+      const created = { latest: render as unknown as (ctx: never) => React.ReactNode, stable: (ctx: never) => created.latest(ctx) };
+      entry = created;
+      renderers.current.set(slot, entry);
+    }
+    entry.latest = render as unknown as (ctx: never) => React.ReactNode;
+    return entry.stable as unknown as F;
+  };
+
+  const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
+    const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
+      const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
+      const title = col.label ?? spoken;
+      const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
+      const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
+      return {
+        id: col.key,
+        accessorFn: (datum) => datum,
+        enableSorting: sortableColumn(col),
+        enablePinning: colIndex === 0,
+        enableResizing: true,
+        size: fittedSize.get(col.key),
+        minSize: columnMinSize(col) ?? 120,
+        ...(columnMaxSize(col) !== undefined ? { maxSize: columnMaxSize(col) } : {}),
+        meta: {
+          headerTitle: title,
+          headerAriaLabel: spoken || title,
+          headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
+          headerClassName: cn(alignClass, 'text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
+          // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
+          cellClassName: cn(alignClass, 'text-sm break-words whitespace-normal! overflow-visible! text-clip!'),
+          fillWidth: colIndex === 0,
+        },
+        header: ({ column }) => (hint
+          // A header's own hover hint (its definition) stays on the library header.
+          ? <div title={hint} className="flex h-full">{<DataGridColumnHeader column={column} title={title} />}</div>
+          : <DataGridColumnHeader column={column} title={title} />),
+        cell: ({ row }) => {
+          const datum = row.original;
+          if (datum.kind === 'group') {
+            if (colIndex !== 0) return null;
+            const open = row.getIsExpanded();
+            // The group's name is the toggle's name (the hand-built table's contract); the hint says what a click does.
+            return (
+              <button
+                type="button"
+                aria-expanded={open}
+                title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
+                onClick={(event) => { event.stopPropagation(); row.toggleExpanded(); }}
+                className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground"
+              >
+                <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+                {groupLabel ? groupLabel(datum.label) : <>{datum.label}<span className="font-normal text-muted-foreground">{datum.count}</span></>}
+              </button>
+            );
+          }
+          const record = datum.row;
+          const label = colIndex === 0 ? accessibleRowLabel(record) : undefined;
+          const href = colIndex === 0 ? rowHref?.(record) : undefined;
+          // A cell is painted once per row object (#2102, the hand-built table's row memo): the same
+          // element is handed back on a parent pass, so React skips it. Name and link are part of the key.
+          const key = `${col.key}\u0000${label ?? ''}\u0000${href ?? ''}`;
+          let painted = cellCache.get(record as object);
+          if (!painted) cellCache.set(record as object, (painted = new Map()));
+          const hit = painted.get(col.key);
+          if (hit && hit.key === key) return hit.node;
+          const content = col.kind === 'primary'
+            ? <PrimaryCell title={col.cell(record)} titleText={col.primaryTitle?.(record)} secondary={col.secondaryCell?.(record)} />
+            : withTitle(col.cell(record));
+          // Only a named row gets the open control (the hand-built table's `canActivate`): an unnamed one
+          // would wrap the cell's own link in a button with no name.
+          const open = colIndex === 0 && onActivate && label && col.ownActivation !== true;
+          const node = colIndex !== 0 ? guarded(content) : (
+            <LeadSlot lead={col.lead?.(record)}>
+              {open
+                ? <RowOpenControl href={href} label={label} onActivate={() => latest.current.onActivate?.(record)}>{content}</RowOpenControl>
+                : guarded(content)}
+            </LeadSlot>
+          );
+          painted.set(col.key, { key, node });
+          return node;
+        },
+      };
+    });
+    if (rowMenu) {
+      defs.push({
+        id: ROW_MENU_COLUMN,
+        accessorFn: (datum) => datum,
+        enableSorting: false,
+        enableResizing: false,
+        enableHiding: false,
+        // 40px: the hand-built table's row-menu column, so both engines fit the same track.
+        size: 40,
+        minSize: 40,
+        maxSize: 40,
+        meta: { headerTitle: t('table.actions', { ns: 'projects', defaultValue: 'Actions' }), cellClassName: 'px-2' },
+        header: () => <span className="sr-only">{t('table.actions', { ns: 'projects', defaultValue: 'Actions' })}</span>,
+        cell: ({ row }) => {
+          if (row.original.kind !== 'row') return null;
+          const items = rowMenu(row.original.row) ?? [];
+          return items.length > 0
+            ? <span onClick={(event) => event.stopPropagation()}><RowMenu items={items} onOpenChange={onRowMenuOpenChange} /></span>
+            : null;
+        },
+      });
+    }
+    for (const def of defs) {
+      if (typeof def.header === 'function') def.header = stableRenderer(`${def.id}:header`, def.header);
+      if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
+    }
+    return defs;
+  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
+
+  const table = useTable<DataGridFeatures, GridDatum<Row>>({
+    features: dataGridFeatures,
+    data,
+    columns: gridColumns,
+    getRowId: (datum) => datum.id,
+    getSubRows: (datum) => (datum.kind === 'group' ? datum.subRows : undefined),
+    manualSorting: true,
+    manualPagination: true,
+    // Groups start open and only a person closes one: new rows must not reset them to closed.
+    autoResetExpanded: false,
+    columnResizeMode: 'onChange',
+    state: { sorting, columnSizing, columnPinning, expanded },
+    onSortingChange,
+    // State follows every move; storage is written once per gesture (#2102): at the drag's end
+    // (the effect below) or at once for a discrete change such as a double-click reset.
+    onColumnSizingChange: (updater) => {
+      onColumnSizingChange(updater);
+      if (!table.store.state.columnResizing.isResizingColumn) persistColumnSizing();
+    },
+    onColumnPinningChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(columnPinning) : updater;
+      setPinnedLeft(next.start ?? []);
+    },
+    onExpandedChange,
+  });
+
+  const resizingColumn = table.state.columnResizing.isResizingColumn;
+  const wasResizing = useRef(resizingColumn);
+  useEffect(() => {
+    if (wasResizing.current && !resizingColumn) persistColumnSizing();
+    wasResizing.current = resizingColumn;
+  }, [resizingColumn, persistColumnSizing]);
+
+  return (
+    <DataGrid
+      table={table}
+      i18n={gridI18n}
+      recordCount={rows.length}
+      isLoading={isLoading}
+      loadingMode="skeleton"
+      emptyMessage={emptyMessage}
+      onRowClick={onActivate ? (datum: GridDatum<Row>) => {
+        if (datum.kind === 'row' && accessibleRowLabel(datum.row) !== '') onActivate(datum.row);
+      } : undefined}
+      getRowDomId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTarget?.(datum.row) : undefined)}
+      tableLayout={{
+        dense,
+        headerSticky: true,
+        headerBackground: true,
+        rowBorder: true,
+        columnsResizable: true,
+        columnsPinnable: true,
+        width: 'fixed',
+      }}
+    >
+      {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
+          custom scroll area needs the Web Animations API and adds nothing the browser lacks here). */}
+      <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
+        'w-full overflow-auto',
+        // Rules use the border token (the hand-built table's row rule is the same 70% border).
+        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
+      )}>
+        <DataGridTable />
+      </div>
+    </DataGrid>
+  );
+}
