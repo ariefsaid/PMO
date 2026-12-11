@@ -34,6 +34,12 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
     expect(screen.getAllByTestId('material-completion-total').length).toBeGreaterThan(0);
     expect(screen.getByRole('rowheader', { name: 'Totals' })).toBeInTheDocument();
   });
+  it('renders inside the list page template', () => {
+    renderPage();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent('Material completion');
+    expect(within(header.parentElement as HTMLElement).getAllByTestId('material-completion-total').length).toBeGreaterThan(0);
+  });
   it('AC-WMC-001 the row reads issued 10, used 6, left 3 in that order', () => {
     renderPage();
     const cells = within(screen.getByText('PIPE').closest('tr')!).getAllByRole('cell').map((c) => c.textContent);

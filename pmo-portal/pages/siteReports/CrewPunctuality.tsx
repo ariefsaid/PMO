@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DateField, ListState, PageHeader, RecordSection, StatusPill, type StatusVariant } from '@/src/components/ui';
+import { Button, DateField, ListPage, ListState, RecordSection, StatusPill, type StatusVariant } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { useCrewPunctuality, useLostTimeByCause } from '@/src/hooks/useSiteCheckpoints';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -40,7 +40,8 @@ const CrewPunctuality: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>
-      <PageHeader title={t('crews.title', 'Crews on time')} help={t('crews.help', 'Counts the days each crew recorded the work-start checkpoint within its target time. The share is a count of days, never an average of minutes.')} />
+      <ListPage title={t('crews.title', 'Crews on time')} help={t('crews.help', 'Counts the days each crew recorded the work-start checkpoint within its target time. The share is a count of days, never an average of minutes.')}>
+      <div className="space-y-6 p-3">
       <div className="flex flex-wrap items-end gap-3">
         <DateField label={t('crews.from', 'From')} value={from} onChange={setFrom} max={to || undefined} />
         <DateField label={t('crews.to', 'To')} value={to} onChange={setTo} min={from || undefined} />
@@ -111,6 +112,8 @@ const CrewPunctuality: React.FC = () => {
           )}
         <Button variant="ghost" className="mt-2" onClick={() => navigate('/site-reports')}>{t('crews.toReports', 'Back to site reports')}</Button>
       </RecordSection>
+      </div>
+      </ListPage>
     </div>
   );
 };

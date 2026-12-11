@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -44,6 +44,12 @@ describe('CrewPunctuality', () => {
   it('no crews in range shows the empty state', () => {
     view();
     expect(screen.getByText('No crew days in this range')).toBeInTheDocument();
+  });
+
+  it('renders inside the list page template', () => {
+    view();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Crews on time');
+    expect(within(screen.getByTestId('list-page-header').parentElement as HTMLElement).getByTestId('crew-punctuality')).toBeInTheDocument();
   });
 
   it('lists each crew with its on-time share as a count of days, never an average of minutes', () => {

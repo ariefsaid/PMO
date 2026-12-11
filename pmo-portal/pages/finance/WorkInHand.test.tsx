@@ -80,6 +80,17 @@ describe('Work in hand screen', () => {
     expect(screen.getByTestId('wih-as-of')).toHaveTextContent(/10 Dec/);
   });
 
+  it('renders inside the list page template, with the figures as its summary tiles', () => {
+    setData([rated('c', 'Contract', '900000.00')]);
+    renderPage();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent('Work in hand');
+    const page = header.parentElement as HTMLElement;
+    expect(within(page).getByTestId('wih-as-of')).toBeInTheDocument();
+    expect(within(within(page).getByTestId('list-page-figure-tiles')).getByText('Left to bill')).toBeInTheDocument();
+    expect(within(page).getByTestId('wih-row-c')).toBeInTheDocument();
+  });
+
   it('AC-WIH-008 switching the order re-sorts the table', async () => {
     setData([
       rated('fast', 'Fast', '1000000.00'),                                                                                     // left 900k at 100k a month = 9.0

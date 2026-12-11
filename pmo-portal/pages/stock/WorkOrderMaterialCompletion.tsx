@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui';
+import { ListPage, ListState } from '@/src/components/ui';
 import { MaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
@@ -54,7 +54,12 @@ const WorkOrderMaterialCompletion: React.FC = () => {
     <div className="min-h-screen bg-surface-canvas print:bg-transparent" data-testid="material-completion-page">
       <PrintActionBar title={`${title} ${row.wo_number ?? ''}`.trim()} onBack={back} printLabel={t('materialCompletion.print')} backLabel={t('materialCompletion.back')} />
       <main className="p-4 sm:p-6 print:p-0">
-        <div className="mx-auto mb-4 max-w-4xl print:hidden"><MaterialProgressBanner progress={data.progress} /></div>
+        <ListPage
+          title={title}
+          className="print:[&>[data-testid=list-page-header]]:hidden print:[&>div]:border-0 print:[&>div]:shadow-none print:[&>div]:ring-0"
+          banner={<div className="print:hidden"><MaterialProgressBanner progress={data.progress} /></div>}
+        >
+        <div className="p-3 print:p-0">
         <PrintDocument>
           <PrintHeader orgName={orgName} documentTitle={title} documentNumber={row.wo_number ?? ''} metaItems={[
             { label: t('materialCompletion.workOrder'), value: row.title ?? '' },
@@ -81,6 +86,8 @@ const WorkOrderMaterialCompletion: React.FC = () => {
               </>} />}
           <PrintSignatureBlocks blocks={[t('materialCompletion.preparedBy'), t('materialCompletion.checkedBy')]} nameLabel={t('transfers.print.name')} dateLabel={t('transfers.print.signatureDate')} />
         </PrintDocument>
+        </div>
+        </ListPage>
       </main>
     </div>
   );
