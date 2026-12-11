@@ -180,7 +180,7 @@ export const ClosingTimeReport: React.FC = () => {
 
   if (isSettingsPending) {
     return (
-      <div className="p-4 sm:p-6" data-testid="closing-report-loading">
+      <div data-testid="closing-report-loading">
         <ListPage title={t('closingReport.title', 'Issue closing-time report')}>
           <ListState variant="loading" shape="table" rows={6} />
         </ListPage>
@@ -199,7 +199,7 @@ export const ClosingTimeReport: React.FC = () => {
 
   if (!settings?.enabled) {
     return (
-      <div className="p-4 sm:p-6" data-testid="closing-report-disabled">
+      <div data-testid="closing-report-disabled">
         <ListPage title={t('closingReport.title', 'Issue closing-time report')} primaryAction={backToRegister}>
           <CardPad className="text-center py-10 space-y-3">
             <Icon name="reports" className="mx-auto h-10 w-10 text-muted-foreground" />
@@ -234,7 +234,7 @@ export const ClosingTimeReport: React.FC = () => {
   ];
 
   return (
-    <div className="p-4 sm:p-6 space-y-6" data-testid="closing-time-report">
+    <div className="space-y-6" data-testid="closing-time-report">
       <ListPage
         title={t('closingReport.title', 'Issue closing-time report')}
         primaryAction={backToRegister}
