@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@/src/components/ui/cn";
+import { cn } from "@/src/lib/ui/cn";
 import { Icon } from "@/src/components/blocks/Icon";
 import { FieldShell, compactControlShell, formControlInvalid } from "@/src/components/ui/FormFields";
 import { formControlShell } from "@/src/components/shadcn/input";

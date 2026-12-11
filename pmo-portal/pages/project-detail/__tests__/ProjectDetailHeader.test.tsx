@@ -46,7 +46,7 @@ const { roleBox, desktopBox, projectMutations } = vi.hoisted(() => ({
 }));
 const orgTodayBox = vi.hoisted(() => ({ value: '2026-11-11' }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => orgTodayBox.value }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
 // B-0.2: useProjectBudget is now called from ProjectDetailHeader to get the DERIVED
 // budget (Σ Active-version line-items). Default: 4_200_000 (real budget, not the
 // stale stored budget 4_700_000 on the onHand fixture).

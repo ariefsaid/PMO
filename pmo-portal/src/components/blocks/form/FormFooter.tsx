@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { FormActions, type FormActionsProps } from '@/src/components/ui/FormFields';
 
 export interface FormFooterCustomProps {

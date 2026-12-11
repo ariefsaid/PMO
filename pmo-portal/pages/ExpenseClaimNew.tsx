@@ -11,7 +11,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { FileInput } from '@/src/components/blocks/FileInput';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useExpenseClaimMutations, useExpenseClaims } from '@/src/hooks/useExpenseClaims';

@@ -12,7 +12,7 @@ import type { ManagementPackFacts } from '@/src/lib/db/managementPack';
 
 const h = vi.hoisted(() => ({ pack: undefined as unknown }));
 
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useManagementPack', () => ({
   useManagementPack: () => ({ data: h.pack, isPending: false, isError: false, error: null, refetch: vi.fn() }),

@@ -14,12 +14,12 @@ import type { DataGridI18nOverrides } from '@/src/components/reui/data-grid/data
 import { ChevronRightIcon } from 'lucide-react';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, numericColumnClass } from './dataTableColumns';
-import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/components/ui/useTableColumnSizing';
+import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
 import type { Column, SortState } from './DataTable';
 

@@ -92,7 +92,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useProjectFinances', () => ({
   useProjectFinances: () => ({ data: undefined, isPending: false, isError: false }),
 }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));
 vi.mock('@/components/ProjectStatusControl', () => ({ default: () => null }));
 vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => null }));

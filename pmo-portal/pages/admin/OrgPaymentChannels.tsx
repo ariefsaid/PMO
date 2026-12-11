@@ -7,7 +7,7 @@ import { FieldError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { usePaymentChannelList, usePaymentChannelMutations, usePaymentChannelsOn } from '@/src/hooks/usePaymentChannels';
 import type { PaymentChannel } from '@/src/lib/repositories/paymentChannels';
 

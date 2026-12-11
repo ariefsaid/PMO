@@ -12,7 +12,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { useEntityForm } from '@/src/components/blocks/form';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';

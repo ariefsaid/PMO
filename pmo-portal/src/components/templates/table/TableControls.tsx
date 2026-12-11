@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { SearchIcon } from 'lucide-react';
 import { Input } from '@/src/components/shadcn/input';
 import { trackSearchUsed } from '@/src/lib/analytics';

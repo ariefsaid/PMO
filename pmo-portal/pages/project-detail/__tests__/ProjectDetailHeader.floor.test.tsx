@@ -27,7 +27,7 @@ const { roleBox, desktopBox, transitionMutations } = vi.hoisted(() => ({
 }));
 const orgTodayBox = vi.hoisted(() => ({ value: '2026-11-11' }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => orgTodayBox.value }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
 const { budgetBox } = vi.hoisted(() => ({ budgetBox: { data: 4_200_000 as number | undefined, isPending: false, isError: false } }));
 const { financeBox } = vi.hoisted(() => ({
   financeBox: {

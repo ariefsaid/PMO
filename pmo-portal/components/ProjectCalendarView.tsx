@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { cn } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import {
   buildMonthMatrix,
   monthLabel,

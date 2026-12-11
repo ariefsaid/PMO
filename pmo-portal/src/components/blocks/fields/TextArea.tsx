@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@/src/components/ui/cn";
+import { cn } from "@/src/lib/ui/cn";
 import { FieldShell, formControlInvalid } from "@/src/components/ui/FormFields";
 
 // ---- TextArea -------------------------------------------------------------

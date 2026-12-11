@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordMenu, type RecordMenuItem } from './RecordMenu';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { Card } from '@/src/components/shadcn/card';
 import { Separator } from '@/src/components/shadcn/separator';
 

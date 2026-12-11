@@ -2,7 +2,7 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
-import { tabId, tabPanelId } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -32,7 +32,7 @@ import { StockTransferSettings } from './StockTransferSettings';
 import { StockTagsPanel } from './StockTagsPanel';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { useRefusalText } from '@/src/lib/refusals';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { categoryVariant } from '@/src/lib/status/statusVariants';
 import type {

@@ -1,4 +1,4 @@
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { useUrlSearchInput } from './useListWorkingSet';
 
 /** Local input text; queries consume values.q only after the typing pause. */

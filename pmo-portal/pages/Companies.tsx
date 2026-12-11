@@ -2,7 +2,7 @@ import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabels';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useUrlFilters } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';

@@ -19,7 +19,7 @@ import enSales from '@/public/locales/en/sales.json';
 import idSales from '@/public/locales/id/sales.json';
 
 const viewport = vi.hoisted(() => ({ isDesktop: true }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
 
 // Oracle stages from spec §3.8 — Won/Lost are NOT in the funnel band.
 const seedStages = [

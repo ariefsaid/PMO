@@ -131,7 +131,11 @@ vi.mock('react-router', async (orig) => {
 });
 vi.mock('@/src/components/ui', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
-  return { ...actual, useToast: () => ({ toast }), useIsNarrow: () => mockIsNarrow };
+  return { ...actual, useToast: () => ({ toast }) };
+});
+vi.mock('@/src/hooks/useIsNarrow', async (importOriginal) => {
+  const actual = await (importOriginal() as Promise<Record<string, unknown>>);
+  return { ...actual, useIsNarrow: () => mockIsNarrow };
 });
 vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...await original<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast }) }));
 let mockIsNarrow = false;
@@ -151,7 +155,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 
 // useIsDesktop mock — controlled per test
 let mockIsDesktop = false; // default: mobile
-vi.mock('@/src/components/ui/useIsDesktop', () => ({
+vi.mock('@/src/hooks/useIsDesktop', () => ({
   useIsDesktop: () => mockIsDesktop,
 }));
 

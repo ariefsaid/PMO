@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 
 // ---------------------------------------------------------------------------
 // FormLines: the priced-lines group of a form dialog (reference: the invoice builder's line table).

@@ -34,7 +34,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: { crm: true, procurement: true, timesheets: true }, isPending: false }) }));
 vi.mock('@/src/hooks/useUserViews', () => ({ useUserViews: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/components/shell/NotificationBell', () => ({ NotificationBell: () => null }));
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => true }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => true }));
 
 const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
 

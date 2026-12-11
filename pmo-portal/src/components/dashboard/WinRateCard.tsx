@@ -9,7 +9,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';
 import { Icon } from '@/src/components/blocks/Icon';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import {
   calculateBidRates,
   type BidCurrencyTotals,

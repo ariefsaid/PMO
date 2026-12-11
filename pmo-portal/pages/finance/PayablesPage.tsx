@@ -3,7 +3,8 @@ import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChi
 import { useNavigate } from 'react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { useUrlFilters, isMostUrgentLateRow } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';

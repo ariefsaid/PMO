@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime } from '@/src/lib/format';
 import { useNavigate, Link } from 'react-router';
-import { useUrlFilters } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';

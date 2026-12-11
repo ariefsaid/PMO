@@ -15,7 +15,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';

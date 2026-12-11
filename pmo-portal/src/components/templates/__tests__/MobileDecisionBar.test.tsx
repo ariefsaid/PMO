@@ -13,7 +13,7 @@ import React from 'react';
 import { MobileDecisionBar } from '../MobileDecisionBar';
 
 const state = vi.hoisted(() => ({ narrow: true }));
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => state.narrow }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => state.narrow }));
 
 beforeEach(() => {
   state.narrow = true;

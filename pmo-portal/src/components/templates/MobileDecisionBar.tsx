@@ -1,5 +1,5 @@
 import React from 'react';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { MobileActionBar } from './MobileActionBar';
 import { Button } from '@/src/components/blocks/ActionButton';
 import type { ButtonVariant } from '@/src/components/blocks/ActionButton';

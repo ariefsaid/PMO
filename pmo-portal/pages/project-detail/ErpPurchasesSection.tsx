@@ -5,7 +5,7 @@ import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Badge } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency } from '@/src/lib/format';
 import { orgDayNow } from '@/src/hooks/useOrgToday';

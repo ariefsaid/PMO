@@ -2,7 +2,7 @@ import React from 'react';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { FigureHelpList } from '@/src/components/ui/FigureScope';
 import { useFigureScope } from '@/src/components/ui/useFigureScope';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { Badge } from '@/src/components/reui/badge';
 
 export interface PageHeaderProps {

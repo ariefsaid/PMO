@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/blocks/Card';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { ListState } from '@/src/components/blocks/ListState';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { ProgressBar } from '@/src/components/ui/ProgressBar';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useActualsSnapshot, useApAgingSnapshot, useArAgingSnapshot } from '@/src/hooks/useErpSnapshots';

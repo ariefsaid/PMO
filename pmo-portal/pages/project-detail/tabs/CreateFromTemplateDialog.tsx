@@ -5,7 +5,7 @@ import { type SubmitError } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { useApplyTaskTemplate, useTaskTemplate, useTaskTemplates, useTemplateRecords } from '@/src/hooks/useTaskTemplates';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useOrgToday } from '@/src/hooks/useOrgToday';

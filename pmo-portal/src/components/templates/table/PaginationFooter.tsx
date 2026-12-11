@@ -2,8 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
-import { pageWindow } from '@/src/components/ui/pageWindow';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { pageWindow } from '@/src/lib/ui/pageWindow';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 
 export interface PaginationState {
   /** 1-based current page. */

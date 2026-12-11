@@ -20,7 +20,7 @@ import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import type { BelowReorderRow } from '@/src/lib/db/stockReorder';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';

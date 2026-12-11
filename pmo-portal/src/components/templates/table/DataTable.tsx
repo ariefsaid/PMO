@@ -3,9 +3,9 @@ import { PaginationFooter, type PaginationState } from './PaginationFooter';
 import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { RowMenu, MenuButton, type RowMenuItem } from './RowMenu';
 import { Toolbar, SearchMini, type FilteredEmptyOptions, type SearchMiniProps } from './TableControls';
@@ -14,7 +14,7 @@ import {
   columnMinSize,
   columnMaxSize,
   columnDefaultSize,
-} from '@/src/components/ui/useTableColumnSizing';
+} from '@/src/hooks/useTableColumnSizing';
 import { DataTableGrid } from './DataTableGrid';
 import { DataTableDesktop } from './DataTableDesktop';
 import { DataTableMobile } from './DataTableMobile';

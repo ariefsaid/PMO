@@ -13,7 +13,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import { useAIComposer } from '@/src/hooks/useAIComposer';
 import type { CompositionSpec } from '@/src/lib/viewspec/types';
 

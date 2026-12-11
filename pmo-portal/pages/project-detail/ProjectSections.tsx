@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { tabId, tabPanelId } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import type { TabItem } from '@/src/components/blocks/Tabs';

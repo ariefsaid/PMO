@@ -13,7 +13,7 @@ import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { recentEntries } from '@/src/lib/timesheet-derive';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { ChartCard, StackedBar } from './charts';

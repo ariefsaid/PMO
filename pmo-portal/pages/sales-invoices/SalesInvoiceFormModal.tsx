@@ -1,7 +1,8 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { NumberField, useIsDesktop } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormLine, FormLines } from '@/src/components/templates/FormLines';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';

@@ -7,7 +7,7 @@ import { useDocumentWorkflow } from './useDocumentWorkflow';
 import { useDocumentFiles } from './useDocumentFiles';
 import { useDocumentMicrosoft } from './useDocumentMicrosoft';
 import { DocumentDrawer } from './DocumentDrawer';
-import { parsePageParam, useClampPage } from '@/src/components/ui';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';

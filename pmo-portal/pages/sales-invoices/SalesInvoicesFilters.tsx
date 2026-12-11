@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
 import { FilterBar } from '@/src/components/blocks/FilterBar';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { Button } from '@/src/components/blocks/ActionButton';

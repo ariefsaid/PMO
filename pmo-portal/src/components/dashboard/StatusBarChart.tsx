@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import { chartTheme, tintStatusFill } from '@/src/components/ui/chartTheme';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, tooltipCursorFill, axisTickStyle } from './chartChrome';
 

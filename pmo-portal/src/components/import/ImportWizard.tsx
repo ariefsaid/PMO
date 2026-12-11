@@ -8,9 +8,9 @@ import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPi
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { SelectField, TextArea } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import type { ImportDescriptor, ImportField } from '@/src/lib/import';
 import { MAX_IMPORT_ROWS, rowToCells } from '@/src/lib/import';
 import { exportFilename } from '@/src/lib/export';

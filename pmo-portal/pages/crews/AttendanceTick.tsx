@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resolveReadState, useUrlFilters } from '@/src/components/ui';
+import { resolveReadState } from '@/src/lib/ui/readStateModel';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ReadState } from '@/src/components/blocks/ReadState';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';

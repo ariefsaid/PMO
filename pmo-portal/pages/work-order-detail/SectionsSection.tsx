@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resolveReadState } from '@/src/components/ui';
+import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { SelectField } from '@/src/components/blocks/fields';

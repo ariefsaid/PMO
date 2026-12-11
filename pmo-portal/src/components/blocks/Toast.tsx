@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useTranslation } from 'react-i18next';
 import { Toaster, toast as sonnerToast, type ToastClassnames } from 'sonner';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 

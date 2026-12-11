@@ -12,8 +12,8 @@ import {
   DialogTitle,
 } from '@/src/components/shadcn/dialog';
 import { FieldError } from '@/src/components/blocks/form';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import {
   overlayBackdropClassName,
   overlayBackdropStyle,

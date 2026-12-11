@@ -2,7 +2,7 @@ import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useUrlFilters } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';

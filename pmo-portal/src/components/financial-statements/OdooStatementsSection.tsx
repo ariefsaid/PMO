@@ -16,7 +16,7 @@ import { useOdooLedgerCurrency, useOdooStatement, useOdooStatementCatalogue } fr
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatDayYear } from '@/src/lib/format';
 import type { OdooLedgerCheck, OdooStatementKind, OdooStatementPair, OdooStatementProvenance, OdooStatementRead } from '@/src/lib/db/odooLedger';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 
 const STATEMENTS: readonly OdooStatementKind[] = ['trial_balance', 'profit_and_loss', 'balance_sheet'];
 

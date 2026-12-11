@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { tabId, tabPanelId, useUrlFilters } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import type { IndexedStockItem } from '@/src/lib/stockSimilarity';
 
 export type SimilarCheckState = 'loading' | 'failed' | 'ready';

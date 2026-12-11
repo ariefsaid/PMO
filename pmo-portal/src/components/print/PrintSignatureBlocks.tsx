@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 

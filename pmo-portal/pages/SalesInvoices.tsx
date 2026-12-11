@@ -11,7 +11,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
-import { useUrlFilters, TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -42,7 +43,7 @@ import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { useInvoicePdfDownload } from '@/src/hooks/useInvoicePdfDownload';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { BulkBar } from '@/src/components/finance/receivables/BulkBar';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { isTaxTreatment } from '@/src/lib/taxTreatment';
 import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';

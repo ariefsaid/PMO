@@ -20,7 +20,7 @@ import React from 'react';
 // ── hoisted mocks ─────────────────────────────────────────────────────────────
 const { mockIsNarrow } = vi.hoisted(() => ({ mockIsNarrow: vi.fn(() => false as boolean) }));
 
-vi.mock('@/src/components/ui/useIsNarrow', () => ({
+vi.mock('@/src/hooks/useIsNarrow', () => ({
   useIsNarrow: mockIsNarrow,
 }));
 

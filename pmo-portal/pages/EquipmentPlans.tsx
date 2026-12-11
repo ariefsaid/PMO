@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { NumberField, cn, useIsNarrow } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';

@@ -40,7 +40,7 @@ vi.mock('@/src/lib/repositories', () => ({
     projectMoney: { budgetPositions: h.getProjectBudgetPositions },
   },
 }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));
 vi.mock('@/src/hooks/useBudget', () => ({
   useProjectBudget: (...args: unknown[]) => {

@@ -7,7 +7,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';

@@ -25,7 +25,7 @@ describe('useClampPage', () => {
     const setPage = vi.fn();
     const { rerender } = renderHook(
       ({ total }: { total: number | undefined }) => useClampPage(2, total, 50, setPage),
-      { initialProps: { total: undefined } },
+      { initialProps: { total: undefined as number | undefined } },
     );
     rerender({ total: 101 });
     expect(setPage).not.toHaveBeenCalled();

@@ -28,7 +28,7 @@ vi.mock('@/src/hooks/useAttendanceRate', () => ({
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string, entity: string) => entity === 'attendanceRate' && action === 'view' ? h.canView : false,
 }));
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
 
 import AttendanceRate from './AttendanceRate';
 

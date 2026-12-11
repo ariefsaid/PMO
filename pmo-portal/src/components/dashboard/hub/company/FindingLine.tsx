@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';
 import type { OverdueInvoiceNeeds } from '@/src/components/dashboard/restructure/useNeedsYou';
 

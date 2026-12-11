@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { parsePageParam, useClampPage, useUrlFilters } from '@/src/components/ui';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';

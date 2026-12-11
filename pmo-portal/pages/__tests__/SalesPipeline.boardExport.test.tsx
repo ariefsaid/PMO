@@ -16,7 +16,7 @@ import type { PipelineProject } from '@/src/lib/db/dashboard';
 
 const exportXlsx = vi.fn();
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/components/export/useExport', () => ({
   useExport: () => ({ exportXlsx, busy: false }),
 }));

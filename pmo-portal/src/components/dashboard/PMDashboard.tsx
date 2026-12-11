@@ -21,7 +21,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useNeedsYou } from './restructure/useNeedsYou';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';

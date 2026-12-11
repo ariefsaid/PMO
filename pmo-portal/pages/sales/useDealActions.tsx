@@ -6,7 +6,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAuth } from '@/src/auth/useAuth';
 import { useMayViewProjectMoney } from "@/src/hooks/useProjectMoneyScope";
 import { usePermission } from '@/src/auth/usePermission';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useFeature } from '@/src/auth/useFeature';
 import { useSalesPipeline } from '@/src/hooks/useDashboard';

@@ -2,7 +2,7 @@ import { IncidentTaskLink } from '@/components/IncidentTaskLink';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { tabId, tabPanelId } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';

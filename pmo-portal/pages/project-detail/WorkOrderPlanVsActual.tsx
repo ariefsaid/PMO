@@ -23,7 +23,7 @@ import {
 import type { Margin } from '@/src/lib/projectFinances';
 import WorkOrderPlanModal from './WorkOrderPlanModal';
 import SharedCostSplitModal from './SharedCostSplitModal';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { PvaTable, type PvaCell, type PvaRow } from './PvaTable';
 import { LabourByClass } from '../work-order-detail/LabourByClass';
 import { IdleCostBlock } from '../work-order-detail/IdleCostBlock';

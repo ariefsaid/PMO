@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/blocks/Card';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatTileMoney } from '@/src/lib/format';
 import { moneyTileValue } from '@/src/components/dashboard/dashMoney';

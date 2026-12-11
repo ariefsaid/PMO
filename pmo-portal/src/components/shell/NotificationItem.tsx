@@ -5,7 +5,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { notificationBody, notificationTitle } from '@/src/lib/i18n/notificationCopy';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import type { NotificationListItem as NotificationRow } from '@/src/lib/db/notifications';
 import { formatRelativeTime } from '@/src/lib/format';
 import { readMetadata } from './notificationEntity';

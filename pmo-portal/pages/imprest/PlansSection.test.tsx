@@ -47,7 +47,7 @@ vi.mock('@/src/hooks/useImprest', () => ({
   useCreatePlan: () => h.m.createPlan, useSavePlanLine: () => h.m.savePlanLine,
   useDeletePlanLine: () => h.m.deletePlanLine, useTransitionPlan: () => h.m.transitionPlan,
 }));
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 

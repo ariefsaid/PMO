@@ -7,9 +7,9 @@ import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { cn } from '@/src/components/ui/cn';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { cn } from '@/src/lib/ui/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import {
   overlayBackdropClassName,
   overlayBackdropStyle,

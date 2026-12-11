@@ -4,7 +4,7 @@ import { HistorySection } from '@/src/components/history/HistorySection';
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { tabId, tabPanelId } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';

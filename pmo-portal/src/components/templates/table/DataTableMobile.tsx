@@ -1,9 +1,9 @@
 import React, { memo } from 'react';
-import { rowContentKey, useLiveRowProps } from '@/src/components/ui/useLiveRowProps';
+import { rowContentKey, useLiveRowProps } from '@/src/hooks/useLiveRowProps';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { useTranslation } from 'react-i18next';
 import type { TableRow } from './DataTableShared';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import type {

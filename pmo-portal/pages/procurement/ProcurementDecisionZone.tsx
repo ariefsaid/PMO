@@ -34,7 +34,7 @@ import { FieldError, FormGrid } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { purchaseAttribution } from './purchaseAttribution';
 import { BillHoldNotice } from './BillHoldNotice';
 import { RecordCaptureForm, RecordCaptureTrigger, type StagedRecord } from './RecordCaptureForm';

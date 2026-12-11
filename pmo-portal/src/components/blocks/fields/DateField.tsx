@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn
 import { formatIsoDay } from '@/src/lib/format';
 import { getDateFnsLocale, getDateLocale } from '@/src/lib/locale/activeLocale';
 import { ISO_DAY, parseDayInput, toIsoDay } from '@/src/lib/parseDayInput';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { FieldShell, compactControlShell, formControlInvalid } from '@/src/components/ui/FormFields';
 import { formControlShell } from '@/src/components/shadcn/input';
 import { Icon } from '@/src/components/blocks/Icon';

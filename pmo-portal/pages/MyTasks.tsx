@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { isMostUrgentLateRow, parsePageParam, useClampPage } from '@/src/components/ui';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { SelectField } from '@/src/components/blocks/fields';

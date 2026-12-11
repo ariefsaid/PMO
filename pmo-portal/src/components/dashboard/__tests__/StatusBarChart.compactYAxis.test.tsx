@@ -22,7 +22,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 
-vi.mock('@/src/components/ui/useIsNarrow', () => ({
+vi.mock('@/src/hooks/useIsNarrow', () => ({
   useIsNarrow: () => false,
 }));
 

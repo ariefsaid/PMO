@@ -4,7 +4,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Tabs as LibraryTabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { Badge } from '@/src/components/reui/badge';
 import { Icon } from '@/src/components/blocks/Icon';
-import { tabId, tabPanelId } from '@/src/components/ui/tabIds';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { scrollBehavior } from '@/src/lib/motion';
 
 export interface TabItem<V extends string = string> {

@@ -28,7 +28,7 @@ import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { SalesInvoiceEvidenceWithPayments } from './SalesInvoiceEvidence';
 import { useIncomingPayments } from '@/src/hooks/useRevenue';
 import { salesInvoicePaymentFacts } from './salesInvoicePaymentFacts';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 
 function WorkOrderReference({ id }: { id: string }) {
   const { t } = useTranslation('finance');

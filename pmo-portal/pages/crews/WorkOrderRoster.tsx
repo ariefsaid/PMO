@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { useUrlFilters } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ReadState } from '@/src/components/blocks/ReadState';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';

@@ -6,7 +6,7 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import type { AttentionItem } from '@/src/hooks/useProjectPosition';
 
 /** "Needs attention": what is wrong (with its status word), how big, and the verb that fixes it. */

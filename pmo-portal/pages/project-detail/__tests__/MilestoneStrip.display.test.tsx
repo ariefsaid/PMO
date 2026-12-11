@@ -32,7 +32,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 let mockIsDesktop = true;
-vi.mock('@/src/components/ui/useIsDesktop', () => ({
+vi.mock('@/src/hooks/useIsDesktop', () => ({
   useIsDesktop: () => mockIsDesktop,
 }));
 

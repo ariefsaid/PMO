@@ -1,11 +1,11 @@
 import { getNumberLocale } from "@/src/lib/locale/activeLocale";
 import React, { memo, useMemo, useRef } from 'react';
-import { rowContentKey, useLiveRowProps } from '@/src/components/ui/useLiveRowProps';
+import { rowContentKey, useLiveRowProps } from '@/src/hooks/useLiveRowProps';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import type { Table } from '@tanstack/react-table';
 import type { DataTableFeatures, GridRow, TableRow } from './DataTableShared';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';
@@ -13,7 +13,7 @@ import {
   columnMinSize,
   columnMaxSize,
   columnDefaultSize,
-} from '@/src/components/ui/useTableColumnSizing';
+} from '@/src/hooks/useTableColumnSizing';
 import type {
   Column,
   DataTableSelection,

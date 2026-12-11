@@ -10,8 +10,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { menuPopupOrigin } from '@/src/components/ui/menuStyles';
-import { useOverlayPortalContainer } from '@/src/components/ui/useOverlayPortalContainer';
+import { menuPopupOrigin } from '@/src/lib/ui/menuStyles';
+import { useOverlayPortalContainer } from '@/src/hooks/useOverlayPortalContainer';
 
 export interface RowMenuItem {
   label: string;

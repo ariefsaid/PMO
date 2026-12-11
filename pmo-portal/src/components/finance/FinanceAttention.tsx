@@ -2,7 +2,7 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { isMostUrgentLateRow } from '@/src/components/ui';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';

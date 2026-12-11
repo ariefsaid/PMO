@@ -21,7 +21,7 @@ const h = vi.hoisted(() => ({
 }));
 
 const queryListeners = new Set<() => void>();
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => h.revenue }));
 vi.mock('@/src/hooks/useManagementPack', () => ({
   useManagementPack: () => {

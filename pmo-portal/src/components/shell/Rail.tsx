@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsOperator } from '@/src/auth/useIsOperator';
 import { UserRole } from '@/types';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useLeaveEnabled } from '@/src/hooks/useLeave';
 import { useClearanceMenuOn } from '@/src/hooks/useClearance';

@@ -26,7 +26,7 @@ const milestoneState = {
 };
 const removeSpy = vi.fn().mockResolvedValue(undefined);
 const viewport = vi.hoisted(() => ({ desktop: true }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
 const milestoneMutations = {
   create: { mutateAsync: vi.fn(), isPending: false },
   update: { mutateAsync: vi.fn(), isPending: false },

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/blocks/Card';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap';

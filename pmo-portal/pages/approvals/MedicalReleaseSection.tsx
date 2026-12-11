@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resolveReadState } from '@/src/components/ui';
+import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { ReadState } from '@/src/components/blocks/ReadState';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';

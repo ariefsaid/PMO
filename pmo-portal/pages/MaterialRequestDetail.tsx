@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
-import { cn } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordMenu } from '@/src/components/templates/RecordMenu';

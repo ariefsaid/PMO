@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 
 /** One labelled header fact: muted label, foreground value, kept together as one unit. A value too long for the line wraps inside the pair, so it always shows whole (a phone cannot hover a `title`). */
 export const HeaderFact: React.FC<{ label: React.ReactNode; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'>> = ({ label, children, className, ...rest }) => (

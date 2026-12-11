@@ -3,7 +3,7 @@
  * shown while Odoo cannot be reached, and the two decisions for a held payment. Renders nothing for an org PMO owns or when nothing
  * is outstanding, so those screens stay exactly as they were. Settled records show their state in the ledger's status column.
  */
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';

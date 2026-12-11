@@ -1,6 +1,6 @@
 import React from 'react';
 import { ListState, type SkeletonSpec } from '@/src/components/ui/ListState';
-import { resolveReadState, type ReadQueryLike } from '@/src/components/ui/readStateModel';
+import { resolveReadState, type ReadQueryLike } from '@/src/lib/ui/readStateModel';
 
 export interface ReadStateLoadingOptions extends Partial<SkeletonSpec> {
   label?: string;

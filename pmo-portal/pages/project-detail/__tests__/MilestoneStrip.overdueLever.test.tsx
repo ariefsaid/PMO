@@ -37,7 +37,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 // Desktop so MilestonePhaseCard renders (not the mobile view)
-vi.mock('@/src/components/ui/useIsDesktop', () => ({
+vi.mock('@/src/hooks/useIsDesktop', () => ({
   useIsDesktop: () => true,
 }));
 

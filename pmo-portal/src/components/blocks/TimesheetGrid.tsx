@@ -4,7 +4,7 @@ import { Button } from '@/src/components/shadcn/button';
 import { Icon } from '@/src/components/blocks/Icon';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { computeTotals, type EditRow } from '@/src/lib/timesheet-edit';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ProjectNameLink } from './ProjectNameLink';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';

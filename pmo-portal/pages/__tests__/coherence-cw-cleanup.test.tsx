@@ -166,7 +166,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 
 // useIsDesktop — controlled per describe block
 let mockIsDesktop = true; // default: desktop for Fix 2 tests
-vi.mock('@/src/components/ui/useIsDesktop', () => ({
+vi.mock('@/src/hooks/useIsDesktop', () => ({
   useIsDesktop: () => mockIsDesktop,
 }));
 

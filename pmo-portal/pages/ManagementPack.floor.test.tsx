@@ -21,7 +21,7 @@ const h = vi.hoisted(() => ({
   salesInvoices: [] as unknown[],
 }));
 
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => h.revenue }));
 vi.mock('@/src/hooks/useManagementPack', () => ({
   useManagementPack: (range: ManagementPackRange) => {

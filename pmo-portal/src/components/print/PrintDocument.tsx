@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
 
 export interface PrintDocumentProps {
   children: React.ReactNode;

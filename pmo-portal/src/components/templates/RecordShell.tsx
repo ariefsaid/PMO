@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { BackBar } from '@/src/components/shell/BackBar';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import { Drawer } from './Drawer';
 import { Icon } from '@/src/components/blocks/Icon';
 import { SelectField } from '@/src/components/blocks/fields';
