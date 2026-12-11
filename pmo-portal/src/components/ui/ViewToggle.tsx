@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from './cn';
 import { Icon, type IconName } from './icons';
-import { Badge } from './StatusPill';
+import { Badge } from '@/src/components/blocks/StatusPill';
 import { Badge as CountBadge } from '@/src/components/reui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { RecordHeader } from '../RecordHeader';
-import { StatusPill } from '../StatusPill';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
   it('renders the canonical anatomy: icon tile + name + status + top-right actions', () => {
