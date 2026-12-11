@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import React from 'react';
 import { Tooltip, TOOLTIP_OPEN_DELAY_MS } from '../Tooltip';
-import { ToastProvider, useToast } from '@/src/components/ui/Toast';
+import { ToastProvider, useToast } from '@/src/components/blocks/Toast';
 
 // Hover opens after the provider's hover-intent delay (Base UI falls back to 600ms without a
 // provider), so every hover journey waits for the tooltip instead of assuming the first frame.

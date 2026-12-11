@@ -15,7 +15,7 @@ vi.mock('@/src/hooks/useJobRoleOptions', () => ({
 }));
 
 import TaskTemplates from './TaskTemplates';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const renderPage = () => render(<ToastProvider><TaskTemplates /></ToastProvider>);
 

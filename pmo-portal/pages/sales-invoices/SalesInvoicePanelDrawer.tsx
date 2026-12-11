@@ -2,19 +2,11 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
-import {
-  Button,
-  Drawer,
-  DrawerSection,
-  DrawerTotals,
-  Icon,
-  MenuButton,
-  StatusPill,
-  TaxBasisLabel,
-  type DrawerTotalRow,
-  type RowMenuItem,
-  type StatusVariant,
-} from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { Drawer, DrawerSection, DrawerTotals, type DrawerTotalRow } from '@/src/components/templates/Drawer';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';
 import { clientInvoiceDueNowCents, deriveArDueDate, retentionHeldCents } from '@/src/lib/repositories/revenueDisplay';
 import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
@@ -25,6 +17,7 @@ import { SalesInvoiceEvidenceWithPayments } from './SalesInvoiceEvidence';
 import { useIncomingPayments } from '@/src/hooks/useRevenue';
 import { salesInvoicePaymentFacts } from './salesInvoicePaymentFacts';
 
+import { MenuButton, type RowMenuItem } from '@/src/components/templates/table';
 /** The receivables embedded slide-over: one invoice's figures, timeline, evidence and row actions. */
 const SalesInvoicePanelDrawer: React.FC<{
   panelInvoice: SalesInvoiceRow | null;

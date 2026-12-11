@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,

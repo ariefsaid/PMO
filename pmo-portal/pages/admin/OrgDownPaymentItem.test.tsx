@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 const h = vi.hoisted(() => ({ canManage: true, bindingStatus: 'active', bindingError: false, connected: false, get: vi.fn(), set: vi.fn(), loadItems: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { orgSettings: { getDownPaymentItem: h.get, setDownPaymentItem: h.set } } }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({

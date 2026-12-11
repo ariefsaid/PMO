@@ -1,7 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, RecordSection, Tooltip } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/components/ui/cn';
 import type { AttentionItem } from '@/src/hooks/useProjectPosition';

@@ -1,4 +1,4 @@
-import { SelectField } from '../ui/FormFields';
+import { SelectField } from '@/src/components/blocks/fields';
 
 export type StatementPeriodKind = 'month' | 'quarter' | 'fiscal_year';
 

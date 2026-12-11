@@ -8,7 +8,7 @@ import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 import { AppError } from '@/src/lib/appError';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';

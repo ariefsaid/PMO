@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { CrewPunctuality as CrewPunctualityRow, LostTimeResult, PunctualityResult } from '@/src/lib/db/siteCheckpoints';
 
 /** #2594 `/site-reports/crews` (FR-STC-040/041/060): the date-range gate, the missed-target crews with

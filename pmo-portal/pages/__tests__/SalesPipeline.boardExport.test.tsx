@@ -4,7 +4,7 @@ import { screen, fireEvent } from '@testing-library/react';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider, type Column } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 
@@ -52,6 +52,7 @@ vi.mock('@/src/hooks/useDashboard', () => ({
 
 import SalesPipeline from '../SalesPipeline';
 
+import { type Column } from '@/src/components/templates/table';
 const renderAt = (url: string) =>
   render(
     <ImpersonationProvider realRole="Project Manager">

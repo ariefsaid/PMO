@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import { Icon } from '@/src/components/ui/icons';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { APPROVED_STATUSES } from '@/src/lib/m365/reference';
 

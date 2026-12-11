@@ -3,7 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ApprovedSendFailure } from '@/src/lib/journals/approvedSendFailure';
 

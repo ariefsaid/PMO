@@ -13,7 +13,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 import userEvent from '@testing-library/user-event';
 import { tableCell } from '@/src/test/tableCell';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   req: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },

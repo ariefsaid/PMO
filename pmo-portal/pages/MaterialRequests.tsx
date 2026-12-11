@@ -1,7 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, DataTable, Icon, ListPage, parsePageParam, useClampPage, useColumnVisibility, useUrlFilters, type Column } from '@/src/components/ui';
+import { parsePageParam, useClampPage, useUrlFilters } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { CanWrite } from '@/src/auth/usePermission';
@@ -17,6 +21,7 @@ import { useLabels } from './materialRequests/useMaterialRequestText';
 import { MATERIAL_REQUESTS_LIST_ID, waitingMaterialRequestSearchMatches } from './my-work/materialRequestsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 const STATUSES: MaterialRequestStatus[] = ['draft', 'pending', 'approved', 'fulfilled', 'rejected', 'cancelled'];
 type View = 'waiting' | 'all';
 type GroupBy = 'none' | 'status' | 'workOrder' | 'project';

@@ -1,4 +1,4 @@
-import type { Column } from '@/src/components/ui';
+import type { Column } from '@/src/components/templates/table';
 
 /**
  * FR-L10N-052 (AC-L10N-052): an export carrying a monetary column also carries that ROW's own ISO

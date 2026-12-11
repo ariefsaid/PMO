@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, EntityFormModal, FormGrid, SelectField, TextField, useToast, type Column, type SubmitError } from '@/src/components/ui';
-import { Checkbox } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { usePreviewCosting, useSaveCosting } from '@/src/hooks/useEquipment';
 import type { CostingDraft, CostingPreviewRow, EquipmentAssetRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -9,8 +13,9 @@ import { formatMonthYear, formatNumberMax2 } from '@/src/lib/format';
 import { basisLabel, unitLabel } from './equipmentLabels';
 import { fromIso, monthStart } from './equipmentWeek';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type Basis = CostingDraft['basis'];
 const BASES: Basis[] = ['none', 'hire_rate', 'actual_cost'];
 const num = (s: string): number | null => { const n = Number(s.trim().replace(',', '.')); return s.trim() !== '' && Number.isFinite(n) ? n : null; };

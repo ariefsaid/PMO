@@ -6,7 +6,7 @@ import { ProjectsExportButton } from './ProjectsExportButton';
 
 const { exportXlsx } = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
 vi.mock('@/src/components/export', () => ({ useExport: () => ({ exportXlsx, busy: false }) }));
-vi.mock('@/src/components/ui', async (original) => ({ ...(await original<typeof import('@/src/components/ui')>()), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...(await original<typeof import('@/src/components/blocks/Toast')>()), useToast: () => ({ toast: vi.fn() }) }));
 
 describe('ProjectsExportButton', () => {
   it('waits for all filtered project figures before building the export', async () => {

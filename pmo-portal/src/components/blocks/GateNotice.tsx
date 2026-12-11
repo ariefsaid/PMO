@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 
 export interface GateNoticeProps extends React.HTMLAttributes<HTMLDivElement> {
   variant: 'blocked' | 'ready';

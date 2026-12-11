@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useProjectPickerOptions } from './useProjects';
 import { projectDisplayName, projectOptionSub } from '@/src/lib/projectDisplayName';
-import type { ComboboxOption } from '@/src/components/ui';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 
 /** A project a work order can be created on; `currency` sets the money prefix once it is chosen. */
 export interface WorkOrderProjectChoice extends ComboboxOption {

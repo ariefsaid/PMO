@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { StepTemplate } from '@/src/lib/db/billingSteps';
 
 /** #2680 billing step templates (FR-CBS-001/051): the list with step counts and owner roles, archiving

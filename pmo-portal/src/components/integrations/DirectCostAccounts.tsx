@@ -7,7 +7,10 @@ import { repositories } from '@/src/lib/repositories';
 import type { ConnectProposal, ConnectTier } from '@/src/lib/repositories/types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { Button, EntityFormModal, FormGrid, SelectField, TextField, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useAccountLinkNotes } from './useAccountLinkNotes';
 
 /**

@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, EntityFormModal, FormGrid, TextField, useEntityForm, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';

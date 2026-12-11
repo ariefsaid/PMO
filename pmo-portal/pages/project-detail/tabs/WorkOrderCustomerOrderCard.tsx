@@ -2,7 +2,10 @@ import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, MenuButton, ProgressBar, StatusPill, Tooltip, cn, type Column, type RowMenuItem, type StatusVariant } from '@/src/components/ui';
+import { ProgressBar, cn } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay, formatNumberExact, formatNumberWhole } from '@/src/lib/format';
@@ -25,6 +28,7 @@ import { WorkOrderAheadBadge } from './WorkOrderAheadBadge';
 import { WorkOrderUsageWarningBanner } from '../../materialRequests/WorkOrderUsageWarningBanner';
 import { MoneyFigure, type InvoiceWithWorkOrder, type OrderLineView } from './workOrdersTabFigures';
 
+import { DataTable, MenuButton, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /** The billing/invoice figure reads the card's incompleteness states surface. */
 export interface FigureReadState {
   isPending: boolean;

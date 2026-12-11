@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Button } from '@/src/components/shadcn/button';
 import { cn } from '@/src/components/shadcn/cn';
-import { Icon, type IconName } from '@/src/components/ui/icons';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 
 /**
  * A compact inline disclosure for a mobile list toolbar (FR-PRJUX-003), on Base UI Collapsible

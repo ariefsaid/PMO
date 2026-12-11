@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextArea } from '@/src/components/ui';
+import { TextArea } from '@/src/components/blocks/fields';
 import { ConfirmDialog } from './ConfirmDialog';
 
 export type ReasonKind = 'return' | 'reject';

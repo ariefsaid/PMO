@@ -1,5 +1,5 @@
 import React from 'react';
-import { Drawer } from '@/src/components/ui/Drawer';
+import { Drawer } from '@/src/components/templates/Drawer';
 import { TaskProofPanel } from '@/src/components/tasks/TaskProofPanel';
 import type { TaskStatus } from '@/src/lib/db/tasks';
 import { CommentsSection } from './CommentsSection';

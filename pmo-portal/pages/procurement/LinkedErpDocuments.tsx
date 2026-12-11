@@ -1,6 +1,9 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, RecordSection, StatusPill, type Column } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay } from '@/src/lib/format';
@@ -9,6 +12,7 @@ import { useLinkedErpDocuments, useUnlinkErpDocument } from '@/src/hooks/useErpP
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { erpDoctypeLabel } from './erpLinkReasons';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * FR-PFE-032 — the ERPNext documents linked to this purchase: number, type, date, amount, ERP status, marked "From
  * ERPNext". Read-only except Unlink (FR-PFE-031, Admin/Finance; the RPC is the authority). Renders nothing until a

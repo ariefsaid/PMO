@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Combobox, EntityFormModal } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { Combobox } from '@/src/components/blocks/fields';
 import { useProcurements } from '@/src/hooks/useProcurements';
 
 import { canRecordBillAtStatus } from '@/src/lib/procurement/mainAction';

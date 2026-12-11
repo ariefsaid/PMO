@@ -1,7 +1,10 @@
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusPill, ProgressBar, Button, Icon, TaxBasisLabel } from '@/src/components/ui';
+import { ProgressBar, TaxBasisLabel } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';

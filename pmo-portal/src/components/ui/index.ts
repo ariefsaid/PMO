@@ -1,10 +1,8 @@
-// Shared primitive library — single import surface for the 6 program surfaces.
 export { cn } from './cn';
 export { useIsNarrow } from './useIsNarrow';
 export { Icon, type IconProps } from '@/src/components/blocks/Icon';
 export { ICON_PATHS, type IconName } from '@/src/components/blocks/Icon/iconPaths';
 export { chartTheme } from './chartTheme';
-
 export { Kanban, KanbanColumn, KanbanCard, type KanbanColumnProps, type KanbanCardProps, type DropState } from '@/src/components/blocks/Kanban';
 export { KanbanStageIndicator, type KanbanStageItem, type KanbanStageIndicatorProps } from '@/src/components/blocks/KanbanStageIndicator';
 export { Avatar, type AvatarProps, type AvatarSize } from '@/src/components/blocks/Avatar';
@@ -18,59 +16,18 @@ export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from '
 export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
 export { LateText, type LateTextProps } from '@/src/components/blocks/LateText';
 export { isMostUrgentLateRow } from './lateTextRows';
-export {
 export { FilterBar, type FilterBarProps, type FilterBarFilter } from '@/src/components/blocks/FilterBar';
-  DataTable,
-  MenuButton,
-  Toolbar,
-  SearchMini,
-  type Column,
-  type ColumnKind,
-  type ColAlign,
-  type SortState,
-  type RowMenuItem,
-  type DataTableSelection,
-  type DataTableProps,
-} from '@/src/components/templates/table/DataTable';
 export { sortTableRows, cycleSort } from '@/src/components/templates/table/dataTableSort';
-export {
-  useColumnVisibility,
-  type ColumnChooserItem,
-  type ListColumnsConfig,
 export { ViewToggle, type ViewOption, type ViewToggleProps } from '@/src/components/blocks/ViewToggle';
-} from '@/src/components/templates/table/useColumnVisibility';
 export { ColumnChooser, type ColumnChooserProps } from '@/src/components/templates/table/ColumnChooser';
 export { ProgressBar, type ProgressBarProps, type ProgressTone } from './ProgressBar';
-export {
-  ReadState,
-  type ReadStateProps,
-  type ReadStateLoadingOptions,
-} from '@/src/components/blocks/ReadState';
-export {
-  resolveReadState,
-  type ReadQueryLike,
-  type ReadStatePhase,
-  type ResolveReadStateOptions,
-} from './readStateModel';
 export { WhenNearViewport, type WhenNearViewportProps } from '@/src/components/blocks/WhenNearViewport';
 export { Tooltip, TOOLTIP_OPEN_DELAY_MS, type TooltipProps } from '@/src/components/blocks/Tooltip';
 export { ToastProvider, useToast, type ToastKind } from '../blocks/Toast';
-export {
-  ConfirmDialog,
-  type ConfirmDialogProps,
-  type ConfirmTone,
 export { DecisionContextSummary, type DecisionContextSummaryProps } from '@/src/components/blocks/DecisionContextSummary';
-} from '@/src/components/blocks/dialogs';
 export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from '@/src/components/blocks/dialogs';
 export { Drawer, DrawerSection, DrawerTotals, type DrawerProps, type DrawerTotalRow } from '../templates/Drawer';
 export { FormLines, FormLine, FormLineFigure, type FormLinesProps, type FormLinesHead } from '../templates/FormLines';
-
-export {
-  LifecycleStepper,
-  type LifecycleStep,
-  type StepState,
-  type LifecycleStepperProps,
-} from '@/src/components/blocks/LifecycleStepper';
 export { Funnel, type FunnelStage, type FunnelProps } from '@/src/components/blocks/Funnel';
 export { GateNotice, type GateNoticeProps } from '@/src/components/blocks/GateNotice';
 export { AccessDenied, type AccessDeniedProps } from '@/src/components/blocks/AccessDenied';
@@ -84,6 +41,75 @@ export { HelpPopover, type HelpPopoverProps } from '@/src/components/blocks/Help
 export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
 export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from '../templates/RecordMenu';
 export { SectionHeader, type SectionHeaderProps } from '../blocks/SectionHeader';
+export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from '@/src/components/blocks/MobileToolbarDisclosure';
+export { ListBody, CardGrid } from '../templates/ListBody';
+export { tabId, tabPanelId } from './tabIds';
+export { Tabs, type TabItem, type TabsProps } from '@/src/components/blocks/Tabs';
+export { StatTiles, type StatTile, type StatTilesProps } from './StatTiles';
+export { ErrBanner, type ErrBannerProps } from '@/src/components/blocks/ErrBanner';
+export { ReturnedBanner, type ReturnedBannerProps } from '@/src/components/blocks/ReturnedBanner';
+export { ApprovalRow, type ApprovalRowProps } from '@/src/components/blocks/ApprovalRow';
+export { ProjectNameLink, type ProjectNameLinkProps } from '@/src/components/blocks/ProjectNameLink';
+export { CompanyNameLink, type CompanyNameLinkProps } from '@/src/components/blocks/CompanyNameLink';
+export { ContactNameLink, type ContactNameLinkProps } from '@/src/components/blocks/ContactNameLink';
+export { RecordActionZone, type RecordActionZoneProps } from '../templates/RecordActionZone';
+export { MobileActionBar } from '../templates/MobileActionBar';
+export { MobileDecisionBar, type MobileDecisionAction, type MobileDecisionBarProps } from '../templates/MobileDecisionBar';
+export { MobileActionStrip, type MobileActionStripProps } from '../templates/MobileActionStrip';
+export { FieldError, FormErrorStrip, FormGrid, FormSection, FormFooter, useEntityForm } from '@/src/components/blocks/form';
+export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps, FormFooterProps, SubmitError, UseEntityForm, UseEntityFormOptions, ValidateFn, FieldProps } from '@/src/components/blocks/form';
+export { TextField, type TextFieldProps } from '@/src/components/blocks/fields/TextField';
+export { TextArea, type TextAreaProps } from '@/src/components/blocks/fields/TextArea';
+export { SelectField, type SelectFieldProps, type SelectOption } from '@/src/components/blocks/fields/SelectField';
+export { DateField, type DateFieldProps } from '@/src/components/blocks/fields/DateField';
+export { Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
+export { useMoneyInputMask } from './useMoneyInputMask';
+export { useUrlFilters } from './useUrlFilters';
+export { parsePageParam, useClampPage } from './usePageParam';
+export { useIsDesktop } from './useIsDesktop';
+// Shared primitive library — single import surface for the 6 program surfaces.
+
+export {
+  DataTable,
+  MenuButton,
+  Toolbar,
+  SearchMini,
+  type Column,
+  type ColumnKind,
+  type ColAlign,
+  type SortState,
+  type RowMenuItem,
+  type DataTableSelection,
+  type DataTableProps,
+} from '@/src/components/templates/table/DataTable';
+export {
+  useColumnVisibility,
+  type ColumnChooserItem,
+  type ListColumnsConfig,
+} from '@/src/components/templates/table/useColumnVisibility';
+export {
+  ReadState,
+  type ReadStateProps,
+  type ReadStateLoadingOptions,
+} from '@/src/components/blocks/ReadState';
+export {
+  resolveReadState,
+  type ReadQueryLike,
+  type ReadStatePhase,
+  type ResolveReadStateOptions,
+} from './readStateModel';
+export {
+  ConfirmDialog,
+  type ConfirmDialogProps,
+  type ConfirmTone,
+} from '@/src/components/blocks/dialogs';
+
+export {
+  LifecycleStepper,
+  type LifecycleStep,
+  type StepState,
+  type LifecycleStepperProps,
+} from '@/src/components/blocks/LifecycleStepper';
 export {
   ListPage,
   type ListPageProps,
@@ -96,28 +122,13 @@ export {
   type ListShowingConfig,
   type ListSummaryConfig,
   type ListSummaryFigure,
-export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from '@/src/components/blocks/MobileToolbarDisclosure';
 } from '../templates/ListPage';
-export { ListBody, CardGrid } from '../templates/ListBody';
-export { tabId, tabPanelId } from './tabIds';
-export { Tabs, type TabItem, type TabsProps } from '@/src/components/blocks/Tabs';
-export { StatTiles, type StatTile, type StatTilesProps } from './StatTiles';
 export {
   TimesheetGrid,
   type TimesheetDay,
   type TimesheetGridRow,
   type TimesheetGridProps,
 } from '@/src/components/blocks/TimesheetGrid';
-export { ErrBanner, type ErrBannerProps } from '@/src/components/blocks/ErrBanner';
-export { ReturnedBanner, type ReturnedBannerProps } from '@/src/components/blocks/ReturnedBanner';
-export { ApprovalRow, type ApprovalRowProps } from '@/src/components/blocks/ApprovalRow';
-export { ProjectNameLink, type ProjectNameLinkProps } from '@/src/components/blocks/ProjectNameLink';
-export { CompanyNameLink, type CompanyNameLinkProps } from '@/src/components/blocks/CompanyNameLink';
-export { ContactNameLink, type ContactNameLinkProps } from '@/src/components/blocks/ContactNameLink';
-export { RecordActionZone, type RecordActionZoneProps } from '../templates/RecordActionZone';
-export { MobileActionBar } from '../templates/MobileActionBar';
-export { MobileDecisionBar, type MobileDecisionAction, type MobileDecisionBarProps } from '../templates/MobileDecisionBar';
-export { MobileActionStrip, type MobileActionStripProps } from '../templates/MobileActionStrip';
 
 // --- CRUD form primitives (Phase 1, crud-components §2) ---
 export {
@@ -128,21 +139,9 @@ export {
   type NumberFieldProps,
   type FormActionsProps,
 } from './FormFields';
-export { FieldError, FormErrorStrip, FormGrid, FormSection, FormFooter, useEntityForm } from '@/src/components/blocks/form';
-export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps, FormFooterProps, SubmitError, UseEntityForm, UseEntityFormOptions, ValidateFn, FieldProps } from '@/src/components/blocks/form';
-export { TextField, type TextFieldProps } from '@/src/components/blocks/fields/TextField';
-export { TextArea, type TextAreaProps } from '@/src/components/blocks/fields/TextArea';
-export { SelectField, type SelectFieldProps, type SelectOption } from '@/src/components/blocks/fields/SelectField';
-export { DateField, type DateFieldProps } from '@/src/components/blocks/fields/DateField';
-export { Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
-export { useMoneyInputMask } from './useMoneyInputMask';
 export {
   EntityFormModal,
   type EntityFormModalProps,
   type DiscardCopy,
   type ErrorSummaryItem,
 } from '../templates/EntityFormModal';
-export {
-export { useUrlFilters } from './useUrlFilters';
-export { parsePageParam, useClampPage } from './usePageParam';
-export { useIsDesktop } from './useIsDesktop';

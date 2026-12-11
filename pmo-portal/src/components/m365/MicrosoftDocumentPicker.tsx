@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EntityFormModal, Icon, TextField, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useMicrosoftDocuments } from '@/src/hooks/useMicrosoftDocuments';
 import {

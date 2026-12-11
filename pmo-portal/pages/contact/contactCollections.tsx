@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { formatDay } from '@/src/lib/format';
-import type { Column } from '@/src/components/ui/DataTable';
+import type { Column } from '@/src/components/templates/table/DataTable';
 import type { ContactMeetingRef } from '@/src/lib/db/meetings';
 import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 

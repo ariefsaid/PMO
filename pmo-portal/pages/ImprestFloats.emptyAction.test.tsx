@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * The empty state repeats the page's create action, so exactly ONE filled "Set up site cash" may
@@ -31,8 +31,8 @@ vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
 let realRole: Role = 'Finance';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: realRole }) }));
 
-vi.mock('@/src/components/ui/Button', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui/Button')>();
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
   const React = await import('react');
   // The same recording wrapper the repo's other variant tests use (TimeAndMaterials.test.tsx:13-18): the real
   // Button renders, a data attribute records the variant, and no test reads a class name.

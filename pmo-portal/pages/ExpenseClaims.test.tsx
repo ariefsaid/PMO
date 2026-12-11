@@ -3,7 +3,7 @@ import { createEvent, fireEvent, render, screen, within } from '@testing-library
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 // The DOM matchers collapse NBSP to a space; Intl emits NBSP between code and digits.
@@ -56,9 +56,9 @@ vi.mock('@/src/hooks/useImprest', () => ({ useImprestFloatChoices: () => ({ data
 
 /** AC2 at PAGE level (#2102): the real `DataTable` with every cell wrapped in a render tally. */
 const dataTableCells = vi.hoisted(() => ({ cells: [] as string[] }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
-  const { countingDataTable } = await import('@/src/components/ui/__tests__/helpers/countingDataTable');
+vi.mock('@/src/components/templates/table/DataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/DataTable')>();
+  const { countingDataTable } = await import('@/src/components/templates/table/__tests__/helpers/countingDataTable');
   return { ...actual, DataTable: countingDataTable(actual.DataTable, dataTableCells.cells) };
 });
 

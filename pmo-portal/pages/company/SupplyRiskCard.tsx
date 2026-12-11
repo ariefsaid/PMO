@@ -7,7 +7,12 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, CardHead, CardPad, FieldError, SelectField, StatusPill, TextArea, useToast } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useSetSupplyRiskStatus, useSupplierExposure, useSupplyRiskSetterName, useSupplyRiskSuggestion } from '@/src/hooks/useSupplyRisk';

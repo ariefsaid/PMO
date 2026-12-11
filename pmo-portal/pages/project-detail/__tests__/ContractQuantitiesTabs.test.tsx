@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatNumberMax2 } from '@/src/lib/format';
 import type { ContractLineFacts } from '@/src/lib/progressBilling';
 

@@ -23,7 +23,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '../../../auth/impersonation';
 import type { Role } from '../../../auth/AuthContext';
-import { ToastProvider } from '../../../components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── DealBand ──────────────────────────────────────────────────────────────
 

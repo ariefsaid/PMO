@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon, PageHeader, SelectField } from '@/src/components/ui';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { parsePageParam, useClampPage } from '@/src/components/ui/usePageParam';
 import { useMaterialRollup, useOrderNumbers, useSectionStages } from '@/src/hooks/useOwnerMaterial';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';

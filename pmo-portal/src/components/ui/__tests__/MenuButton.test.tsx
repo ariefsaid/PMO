@@ -2,8 +2,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MenuButton } from '../index';
 
+import { MenuButton } from '@/src/components/templates/table';
 describe('MenuButton', () => {
   it('opens a menu from a labelled trigger and runs the chosen item; a disabled item does nothing', async () => {
     const link = vi.fn();

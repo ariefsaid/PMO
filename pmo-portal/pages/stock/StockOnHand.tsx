@@ -4,7 +4,11 @@ import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { buttonClasses, Button, DataTable, Icon, ListPage, RecordMenu, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
@@ -28,6 +32,7 @@ import { mayReserve, useFreeReserved, useReservationsEnabled } from '@/src/hooks
 import { withUnreservedFigures } from '@/src/lib/reservedFigures';
 import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 const NEW_KINDS = ['receive', 'transfer', 'issue', 'return', 'count', 'adjustment'] as const;
 
 /**

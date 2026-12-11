@@ -7,7 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import SalesPipeline from './SalesPipeline';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { addBuilderFilter, builderChips, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { findPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 import { formatCurrency, formatTileMoney } from '@/src/lib/format';

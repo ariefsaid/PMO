@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { FieldError } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from '@/src/components/admin/SettingSwitch';
 import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';

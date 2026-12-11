@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { RecordSection } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useBillingPlanCandidates } from '@/src/hooks/useBillingPlan';
 import { formatCurrency, formatNumberExact } from '@/src/lib/format';

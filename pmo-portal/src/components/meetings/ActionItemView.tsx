@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import { workflowVariant } from '@/src/lib/status/statusVariants';

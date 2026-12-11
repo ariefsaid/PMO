@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { AccessDenied, Button, Card, ListPage, SearchMini, SelectField, ViewToggle } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProcurements } from '@/src/hooks/useProcurements';
@@ -37,6 +42,7 @@ import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
 import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
 import { matchesApprovalSearch } from './approvals/approvalSearch';
 
+import { SearchMini } from '@/src/components/templates/table';
 /** `lg` breakpoint — the two-pane triage activates here. */
 const TRIAGE_QUERY = '(min-width: 1024px)';
 

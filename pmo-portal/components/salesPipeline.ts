@@ -1,7 +1,7 @@
 import { orgStageName } from '@/src/lib/status/orgStageNames';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
-import type { StatusVariant } from '@/src/components/ui';
-import type { LifecycleStep } from '@/src/components/ui';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
+import type { LifecycleStep } from '@/src/components/blocks/LifecycleStepper';
 import type { ListName } from '@/src/lib/listWorkingSet';
 import {
   PIPELINE_STATUSES,

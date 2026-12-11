@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, act } from '@testing-library/react'
 import { toast as sonnerToast } from 'sonner';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * AC-SCWO-011 (#2732) — the one-page claim form carries the work order and discipline pickers (once a project is chosen),

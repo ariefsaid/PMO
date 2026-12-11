@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider, useEffectiveRole } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 
@@ -16,8 +16,8 @@ vi.mock('@/src/lib/repositories', async (orig) => {
   return { ...actual, repositories: { revenue: { downloadInvoicePdf: h.downloadInvoicePdf } } };
 });
 vi.mock('@/src/lib/download', () => ({ triggerBlobDownload: h.triggerBlobDownload }));
-vi.mock('@/src/components/ui', async (orig) => {
-  const actual = await orig<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
+  const actual = await orig<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: h.toast }) };
 });
 

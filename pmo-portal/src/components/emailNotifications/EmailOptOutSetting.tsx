@@ -1,7 +1,7 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Switch } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
 import { emailNotificationsRepository } from '@/src/lib/repositories/emailNotifications';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 

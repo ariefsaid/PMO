@@ -1,7 +1,7 @@
 import React from 'react';
 import i18next from 'i18next';
-import { Button } from '@/src/components/ui/Button';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { captureHandledError, safeTrack } from '@/src/lib/analytics';
 
 /**

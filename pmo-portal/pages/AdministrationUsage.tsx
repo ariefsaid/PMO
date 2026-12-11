@@ -1,12 +1,12 @@
 import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, type Column } from '@/src/components/ui';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ListPage } from '@/src/components/ui/ListPage';
+import { ListPage } from '@/src/components/templates/ListPage';
 import type { UsageSummaryRow, OperatorUsageSummaryRow } from '@/src/lib/db/usage';
 import { PLATFORM_CURRENCY, formatCurrencyFine, formatNumber, formatUtcMonthYearFull } from '@/src/lib/format';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * Administration › Usage section (ops-admin-surface S5, FR-USE-002/003/004/006). Sourced ONLY
  * from `org_usage_summary()` / `operator_usage_summary()` — the privacy line (NFR-PRIV-001): no

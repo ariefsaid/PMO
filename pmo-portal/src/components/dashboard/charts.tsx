@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Card, CardHead } from '@/src/components/ui/Card';
+import { Card, CardHead } from '@/src/components/blocks/Card';
 import { chartTheme } from '@/src/components/ui/chartTheme';
 import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';

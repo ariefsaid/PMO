@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ person: { data: { id: 'p1', name: 'Budi Santoso', code: 'PRS-1' }, isPending: false, isError: false, refetch: vi.fn() } }));
 vi.mock('@/src/hooks/useDocumentExpiry', () => ({ usePerson: () => h.person }));

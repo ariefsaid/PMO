@@ -26,15 +26,11 @@ import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  DataTable,
-  ReasonDialog,
-  RecordSection,
-  StatusPill,
-  TaxBasisLabel,
-} from '@/src/components/ui';
-import type { Column, RowMenuItem } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { EfakturModal, type EfakturSaveValues } from '@/src/components/EfakturModal';
 import { EfakturCell } from '@/src/components/EfakturCell';
 import { LedgerCaptureRow } from './LedgerCaptureRow';
@@ -69,6 +65,8 @@ import type { VendorInvoiceContext } from '@/src/components/procurement/vendorIn
 import { recordStatusLabel } from '@/src/lib/procurement/recordStatusLabel';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
 
+import { DataTable } from '@/src/components/templates/table';
+import type { Column, RowMenuItem } from '@/src/components/templates/table';
 // ---------------------------------------------------------------------------
 // Date formatting — a ledger row's date is a BUSINESS DATE: its calendar day never moves with the
 // viewer's timezone (#684, FR-PLC-006).

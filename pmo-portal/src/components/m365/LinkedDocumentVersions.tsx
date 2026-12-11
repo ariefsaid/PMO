@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button } from '@/src/components/ui/Button';
-import { EntityFormModal } from '@/src/components/ui/EntityFormModal';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListState } from '@/src/components/blocks/ListState';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { getItem, listVersions, type GraphReadRequest, type GraphVersion } from '@/src/lib/m365/graphClient';
 import { buildVersionHistoryUrl, toReferenceInput, type MicrosoftReference } from '@/src/lib/m365/reference';
 import { formatDay } from '@/src/lib/format';

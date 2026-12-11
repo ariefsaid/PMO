@@ -1,7 +1,15 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, LateText, ListPage, StatusPill, SelectField, Icon, buttonClasses, useToast, isMostUrgentLateRow, parsePageParam, useClampPage, useColumnVisibility, type Column } from '@/src/components/ui';
+import { isMostUrgentLateRow, parsePageParam, useClampPage } from '@/src/components/ui';
+import { LateText } from '@/src/components/blocks/LateText';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { useMyTasks, useMyTaskMutations } from '@/src/hooks/useMyTasks';
@@ -21,6 +29,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import { MY_TASKS_LIST_ID, myTaskSearchMatches, MY_TASK_STATUSES, MY_TASK_PRIORITIES } from './my-work/myTasksList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** AC-IFW-TASKS-01 / PGA03-008: Today's calendar date string (YYYY-MM-DD) in user's timezone. */
 function todayIso(timezone = getActiveOrgTimezone()): string {
   return formatCalendarDayInTimeZone(new Date(), timezone);

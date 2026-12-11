@@ -11,11 +11,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, render, waitFor, screen } from '@testing-library/react';
 import React from 'react';
-import type { Column } from '@/src/components/ui';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { useExport } from '../useExport';
 import { toast as sonnerToast } from 'sonner';
 
+import type { Column } from '@/src/components/templates/table';
 vi.mock('@/src/lib/export/toWorkbookBuffer', () => ({
   toWorkbookBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(8)),
 }));

@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, CardHead, Checkbox, CardPad, ConfirmDialog, DataTable, DateField, EntityFormModal, FormGrid, Icon, ReadState, SelectField, StatusPill, useToast, useUrlFilters, type Column, type SubmitError } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ReadState } from '@/src/components/blocks/ReadState';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -15,6 +26,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { WorkOrderPicker } from './CrewPickers';
 import { useCrewErrorText } from './crewErrors';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Roster a crew on the work order for a date range (FR-CRW-006). */

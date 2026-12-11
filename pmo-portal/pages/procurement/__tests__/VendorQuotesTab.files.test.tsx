@@ -22,8 +22,8 @@ vi.mock('@/src/hooks/useUploadDestination', async (orig) => ({
   useUploadDestination: () => ({ kind: 'private' }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useVendorOptions: () => ({ data: [] }) }));
-vi.mock('@/src/components/ui', async (orig) => {
-  const actual = await orig<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
+  const actual = await orig<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });
 

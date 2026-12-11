@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField } from '@/src/components/ui';
-import { TaxRateFields } from '@/src/components/ui/TaxRateFields';
+import { SelectField } from '@/src/components/blocks/fields';
+import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { OdooTaxPicker } from '@/src/components/procurement/OdooDirectoryPickers';
 import { VI_FIELD_TEST_IDS } from './vendorInvoiceTestIds';
 import { TAX_TREATMENT_OPTIONS, VI_TAX_REQUIRED_HINT } from './vendorInvoiceTax';

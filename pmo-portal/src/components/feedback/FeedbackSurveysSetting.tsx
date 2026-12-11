@@ -2,7 +2,9 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { StatusPill, Switch, useToast } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { usePermission } from '@/src/auth/usePermission';

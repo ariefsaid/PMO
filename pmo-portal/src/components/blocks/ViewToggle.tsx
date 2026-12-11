@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
-import { Icon, type IconName } from '@/src/components/ui/icons';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { Badge as CountBadge } from '@/src/components/reui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 

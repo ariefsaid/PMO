@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // Same harness as ProjectFormModal.projectNumber.test.tsx + contractTax.test.tsx: the real form;
 // the number proposal read and the org tax default are stubbed at their seams.

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within, act } from '@testing-librar
 import { toast as sonnerToast } from 'sonner';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
 const h = vi.hoisted(() => ({ transition: vi.fn(), create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(), claims: [] as unknown[], claimsArgs: [] as unknown[][], readiness: 'ready' as string, choices: [] as unknown[], choicesArgs: [] as unknown[][], limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(), adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));

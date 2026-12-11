@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ListState, DataTable, ListPage, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
@@ -25,6 +26,7 @@ import { usePeople } from '@/src/hooks/usePeople';
 import { formatCalendarDayInTimeZone } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
+import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /**
  * The Administration › Users directory (CROSS-65 / XG01-002): the body block — toolbar + search,
  * the load/empty/error states, the columns, the per-row action menu and the same-screen manager

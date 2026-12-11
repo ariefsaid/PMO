@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
-import { ListPage } from '@/src/components/ui/ListPage';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { StatTiles, type StatTile } from '@/src/components/ui/StatTiles';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';

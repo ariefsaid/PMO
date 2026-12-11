@@ -9,7 +9,7 @@ import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { CertificateView } from '@/src/lib/db/subcontractCertificates';
 
 /** AC-SPC-019 — the certificate screen in each state, in English and Bahasa Indonesia: every figure, exclusion reason and refusal renders. */

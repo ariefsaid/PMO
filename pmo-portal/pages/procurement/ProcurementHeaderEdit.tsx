@@ -1,17 +1,9 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Card,
-  CardHead,
-  CardPad,
-  TextField,
-  Combobox,
-  FormGrid,
-  FormActions,
-  SelectField,
-  useEntityForm,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { FormActions } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FormGrid, useEntityForm } from '@/src/components/blocks/form';
+import { TextField, Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProjectOptions, useVendorOptions } from '@/src/hooks/useFkOptions';
 import type { ProcurementHeaderPatch } from '@/src/lib/db/procurementCrud';
 import type { BudgetCategory } from '@/src/lib/budget/categoryAccountMap';

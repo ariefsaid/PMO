@@ -1,7 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, EntityFormModal, FormGrid, useToast, Icon } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { isLightRoleKey } from '@/src/auth/lightAccount';
 import { useScheduledReportsAccess } from '@/src/hooks/useScheduledReportsAccess';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

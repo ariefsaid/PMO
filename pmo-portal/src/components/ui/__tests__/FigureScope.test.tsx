@@ -6,7 +6,7 @@ import { KPIRow, KPITile } from '../KPITile';
 import { StatTiles } from '../StatTiles';
 import { FigureScope, FigureHiddenLine } from '../FigureScope';
 import { useFigureReport } from '../useFigureScope';
-import { PageHeader } from '../PageHeader';
+import { PageHeader } from '@/src/components/templates/PageHeader';
 
 const wrap = (ui: React.ReactElement) => render(<MemoryRouter><FigureScope>{ui}</FigureScope></MemoryRouter>);
 

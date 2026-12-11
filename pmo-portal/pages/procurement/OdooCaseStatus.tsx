@@ -6,7 +6,9 @@
 import { cn } from '@/src/components/ui/cn';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, TextField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { OdooOutcome } from '@/src/components/procurement/OdooOutcome';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';

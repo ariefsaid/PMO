@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Card, CardHead, CardPad, DateField, FieldError } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FieldError } from '@/src/components/blocks/form';
+import { DateField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { LinePlanTable } from './LinePlanTable';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

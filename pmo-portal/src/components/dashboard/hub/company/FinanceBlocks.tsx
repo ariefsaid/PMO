@@ -1,8 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead } from '@/src/components/ui/Card';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/components/ui/cn';
 import { ProgressBar } from '@/src/components/ui/ProgressBar';

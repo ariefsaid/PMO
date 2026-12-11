@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // empty_state_seen (FIX 1, 2026-07-13 wiring plan follow-up). Mirrors
 // Contacts.test.tsx's mock harness; adds the analytics facade mock.

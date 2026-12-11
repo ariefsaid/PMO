@@ -11,8 +11,9 @@ import React, {
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/ui/cn';
-import { Icon } from '@/src/components/ui/icons';
-import { FieldError, formControlInvalid } from '@/src/components/ui/FormFields';
+import { Icon } from '@/src/components/blocks/Icon';
+import { formControlInvalid } from '@/src/components/ui/FormFields';
+import { FieldError } from '@/src/components/blocks/form';
 import { formControlShell } from '@/src/components/shadcn/input';
 
 // ---------------------------------------------------------------------------

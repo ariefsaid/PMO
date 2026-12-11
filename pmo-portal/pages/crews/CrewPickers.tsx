@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, type ComboboxOption } from '@/src/components/ui';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useCrewWorkOrders } from '@/src/hooks/useCrews';
 
 /** The organisation's open work orders (#2528): the roster and tick screens start from one. */

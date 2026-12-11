@@ -1,11 +1,13 @@
 import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
-import { FigureHiddenLine, Icon, RecordSection, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/ui';
+import { FigureHiddenLine, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Icon } from '@/src/components/blocks/Icon';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import type { LedgerRow } from '@/src/lib/db/procurementLedger';

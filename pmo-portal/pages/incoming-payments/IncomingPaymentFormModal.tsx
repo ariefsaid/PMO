@@ -1,6 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, TextField, NumberField, SelectField, Combobox, FormGrid, FormSection, Button, ConfirmDialog, type SubmitError, type ComboboxOption } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { TextField, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useClientCompanyOptions } from '@/src/hooks/useFkOptions';
@@ -12,12 +17,12 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { useCommandIntent } from '@/src/hooks/useCommandIntent';
 import type { CommandIntent } from '@/src/lib/repositories/types';
 import { OdooJournalSelect } from '@/src/components/procurement/OdooDirectoryPickers';
 import { nativeReceiptInvoiceCandidates } from './applicableInvoices';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 /** Form values for the payment modal. */
 interface FormValues {

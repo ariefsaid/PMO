@@ -3,7 +3,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { buttonClasses, ToastProvider } from '@/src/components/ui';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * Ruling 1 (expenses fix round): the empty state keeps its New claim, but as the quiet OUTLINE
@@ -13,7 +14,7 @@ import { buttonClasses, ToastProvider } from '@/src/components/ui';
  */
 const recorded = vi.hoisted(() => ({ buttons: [] as Array<{ variant: string; label: string }> }));
 
-vi.mock('@/src/components/ui/Button', async () => {
+vi.mock('@/src/components/blocks/ActionButton', async () => {
   const ReactModule = await import('react');
   const labelOf = (node: React.ReactNode): string => {
     if (node == null || node === false) return '';

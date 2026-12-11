@@ -1,6 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, RecordSection, TextField, UnsavedChangesDialog, useToast } from '@/src/components/ui';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useSetCashAccount } from '@/src/hooks/useImprest';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

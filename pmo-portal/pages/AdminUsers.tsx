@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ConfirmDialog,
-  type SubmitError,
-  GateNotice,
-  useToast,
-  Button,
-  Icon,
-} from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import type { SubmitError } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useIsOperator } from '@/src/auth/useIsOperator';
 import { useUsersPage, useActiveAdminCounts, useUserFocusPage, useManagerChoices, useUserMutations } from '@/src/hooks/useUsers';

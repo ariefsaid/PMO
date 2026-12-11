@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListPage, cycleSort, sortTableRows, useColumnVisibility, type SortState, ViewToggle, DataTable, StatusPill, ConfirmDialog, Button, Icon, Drawer, MenuButton, useToast, type RowMenuItem } from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExportButton } from '@/src/components/export';
@@ -35,6 +42,15 @@ import { ReceiptRecord } from './incoming-payments/ReceiptRecord';
 import { BulkBar } from '@/src/components/finance/receivables/BulkBar';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import {
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type SortState,
+  DataTable,
+  MenuButton,
+  type RowMenuItem,
+} from '@/src/components/templates/table';
 interface IncomingPaymentsProps {
   embedded?: boolean;
   /** The page's other create action; on a phone it sits in the toolbar ⋯ menu. */

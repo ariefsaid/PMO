@@ -1,10 +1,12 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Card, CardHead, CardPad, Button, Icon, ConfirmDialog, FieldError, Combobox, DataTable,
-  useMoneyInputMask,
-  type Column,
-} from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FieldError } from '@/src/components/blocks/form';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import {
@@ -13,11 +15,12 @@ import {
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
 import type { ProcurementItemRow } from '@/src/lib/db/procurementCrud';
-import type { ComboboxOption } from '@/src/components/ui/Combobox';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { Input } from '@/src/components/shadcn/input';
 import { matchStockItems, type StockItemOption } from '@/src/lib/stockItemMatch';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 export interface ItemDraft { name: string; description?: string; quantity: string; rate: string; stockItemId?: string | null }
 const EMPTY_DRAFT: ItemDraft = { name: '', quantity: '', rate: '' };
 function num(v: string): number { return parseMoneyInputAtScale(v, 2) ?? 0; }

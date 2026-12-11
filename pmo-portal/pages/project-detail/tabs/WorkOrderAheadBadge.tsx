@@ -3,7 +3,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 import { useWorkOrderMaterialAlertCount, useWorkOrderMaterialAlertCounts } from '@/src/hooks/useWorkOrderMaterialAlerts';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';

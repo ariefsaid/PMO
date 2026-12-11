@@ -2,7 +2,19 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
-import { ListPage, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid, Checkbox, Drawer, Tabs, Button, Icon, useEntityForm, useToast, tabId, tabPanelId, type Column, type RowMenuItem, type SubmitError } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Tabs } from '@/src/components/blocks/Tabs';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -27,6 +39,7 @@ import type {
   StockUnitRow, StockWarehouseRow, StockUnitInput, StockWarehouseInput,
 } from '@/src/lib/db/stockMaster';
 
+import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };

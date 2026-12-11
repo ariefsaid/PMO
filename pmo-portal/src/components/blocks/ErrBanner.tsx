@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/shadcn/button';
 
 export interface ErrBannerProps {

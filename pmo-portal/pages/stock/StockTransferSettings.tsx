@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, SelectField } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useStockItems } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';

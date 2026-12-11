@@ -1,9 +1,16 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, SelectField, TextField, useToast, type Column, type SubmitError } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FieldError, FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ListPage } from '@/src/components/ui/ListPage';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
@@ -15,6 +22,7 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DEFAULT_NOTIFY_ROLES, NOTIFY_ROLES, parseWarningDays, type AdminDocumentTypeRow, type NotifyRole, type SubjectKind } from '@/src/lib/db/documentExpiry';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface TypeFormValues { name: string; applies_to: SubjectKind; is_medical: boolean; notify_roles: NotifyRole[]; notify_person: boolean }
 
 const TypeForm: React.FC<{ type?: AdminDocumentTypeRow; onClose: () => void }> = ({ type, onClose }) => {

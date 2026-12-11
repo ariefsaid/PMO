@@ -2,7 +2,7 @@ import { WorkOrderListsProvider } from '@/src/components/WorkOrderListsProvider'
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { currencySymbol } from '@/src/lib/format';
 import { useWorkOrderMutations } from '@/src/hooks/useWorkOrders';
 import WorkOrderFormModal from '../project-detail/WorkOrderFormModal';

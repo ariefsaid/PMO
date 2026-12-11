@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { MobileActionBar } from '../MobileActionBar';
-import { ToastProvider, useToast } from '@/src/components/ui/Toast';
+import { ToastProvider, useToast } from '@/src/components/blocks/Toast';
 
 class TestResizeObserver {
   static instances: TestResizeObserver[] = [];

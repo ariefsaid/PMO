@@ -4,7 +4,7 @@ import { formatDecisionDateTime } from '@/src/lib/format';
 import { statusLabel, statusTone, type StatusRecord } from '@/src/lib/status/statusMap';
 import { Button } from '@/src/components/shadcn/button';
 import { cn } from '@/src/components/shadcn/cn';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 
 type ReturnRecord = Extract<StatusRecord, 'timesheet' | 'expense' | 'equipmentUsage' | 'imprest'>;
 

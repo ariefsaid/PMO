@@ -25,7 +25,7 @@
 import { itemsNetTotal } from '@/src/lib/itemsNet';
 import { billPaymentView } from '@/src/lib/adapterSeam/odoo/purchase/status';
 import type { ProcurementDetail } from './procurementLifecycle';
-import type { StatusVariant } from '@/src/components/ui/StatusPill';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import { workflowVariant } from '@/src/lib/status/statusVariants';
 
 // ---------------------------------------------------------------------------

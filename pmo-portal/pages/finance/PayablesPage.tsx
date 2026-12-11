@@ -3,7 +3,10 @@ import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChi
 import { useNavigate } from 'react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, StatusPill, useUrlFilters, isMostUrgentLateRow, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
+import { useUrlFilters, isMostUrgentLateRow } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
@@ -25,6 +28,14 @@ import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/f
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type Column,
+  type SortState,
+} from '@/src/components/templates/table';
 /** The age bars sit in a panel on the same inset as the figure strip and the table beside it: one left edge below the page gutter. */
 const AGEING_PANEL = 'panel-card mb-5 min-w-0 p-[var(--space-content-inset)]';
 

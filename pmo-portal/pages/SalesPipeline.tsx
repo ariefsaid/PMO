@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, cycleSort, useColumnVisibility, useFigureReport, type HiddenFigure, type SortState } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope, useFigureReport, type HiddenFigure } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
@@ -15,6 +17,7 @@ import { useSalesModel } from './sales/useSalesModel';
 import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { pipelineFigures, type FigureLines } from './sales/salesLogic';
 
+import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
 /** One headline figure: the first line is the figure (short, exact on hover); other currencies sit under it. */
 export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }> = ({ figures, testId }) => (
   <span data-testid={testId} className="inline-flex flex-col">

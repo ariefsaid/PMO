@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListPage, Tabs, tabId, tabPanelId, useUrlFilters } from '@/src/components/ui';
+import { tabId, tabPanelId, useUrlFilters } from '@/src/components/ui';
+import { Tabs } from '@/src/components/blocks/Tabs';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';

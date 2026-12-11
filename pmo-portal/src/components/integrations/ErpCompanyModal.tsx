@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormSection, FieldError, Combobox } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormSection, FieldError } from '@/src/components/blocks/form';
+import { Combobox } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 
 /**

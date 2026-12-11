@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { EquipmentAssetRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { EquipmentCostingForm } from './EquipmentCostingForm';
 

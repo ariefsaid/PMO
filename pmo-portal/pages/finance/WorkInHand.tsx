@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, ListPage, ViewToggle } from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { StatTile } from '@/src/components/ui/StatTiles';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { useFigureReport, type HiddenFigure } from '@/src/components/ui/useFigureScope';
-import { AccessDenied } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkInHand } from '@/src/hooks/useWorkInHand';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';

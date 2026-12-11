@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ create: { mutateAsync: vi.fn(), isPending: false }, save: { mutateAsync: vi.fn(), isPending: false } }));
 vi.mock('@/src/hooks/useImprest', () => ({ useCreatePlan: () => h.create, useSavePlanLine: () => h.save }));

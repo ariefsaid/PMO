@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, TextField } from '@/src/components/ui';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { parseThreshold } from '@/src/lib/workOrderIssueThreshold';
 import { workOrderMaterialProgressRepository } from '@/src/lib/repositories/workOrderMaterialProgress';

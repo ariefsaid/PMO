@@ -2,9 +2,10 @@ import { useDsrStockFlags, useDsrStockSettings } from '@/src/hooks/useDsrStockIs
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
 import { ScheduleThisReport } from '@/src/components/emailNotifications/ScheduleThisReport';
 import { ListFilterChips } from '../lists/ListFilterChips';
@@ -21,6 +22,7 @@ import {
 } from './list/siteReportListConfig';
 import type { DsrListFilter, DsrStatus } from '@/src/lib/db/dailySiteReports';
 
+import { DataTable } from '@/src/components/templates/table';
 /**
  * `/site-reports` (#1522) on the assembled list block (#3278, #3284 phase B): the block draws the header, the
  * view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n of

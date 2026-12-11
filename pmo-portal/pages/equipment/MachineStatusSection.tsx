@@ -1,10 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { FileCell } from '@/src/components/FileCell';
-import { UnsavedChangesDialog, Button, DataTable, RecordSection, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -19,6 +24,7 @@ import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import type { EquipmentAssetRow } from '@/src/lib/db/equipment';
 import { statusEffect, statusLabel, STATUSES } from './equipmentStatusLabels';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * The status write's refusals (1032 `equipment_set_status_core`) carry no refusal code, so they are read by their sentence.
  * ponytail: matched on the database's wording; move to coded refusals (`src/lib/refusals.ts`) when that function is next restated.

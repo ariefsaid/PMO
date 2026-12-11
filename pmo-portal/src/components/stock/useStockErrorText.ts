@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { isSetupRefusal } from '@/src/lib/adapterSeam/odoo/stock/refusal';

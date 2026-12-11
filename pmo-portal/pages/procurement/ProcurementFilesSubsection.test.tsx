@@ -39,8 +39,8 @@ vi.mock('@/src/hooks/useProcurementFiles', () => ({
 }));
 
 // useToast is provided by a global ToastProvider in the app; stub it for the unit test.
-vi.mock('@/src/components/ui', async (orig) => {
-  const actual = await orig<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
+  const actual = await orig<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: hookState.toast }) };
 });
 

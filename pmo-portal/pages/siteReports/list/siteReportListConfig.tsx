@@ -1,12 +1,12 @@
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import type { TFunction } from 'i18next';
-import type { Column } from '@/src/components/ui';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Badge } from '@/src/components/reui/badge';
 import { formatDay } from '@/src/lib/format';
 import type { ListFilterDef } from '../../lists/ListFilterChips';
 import type { DsrQueueRow, DsrReportListRow, DsrStatus } from '@/src/lib/db/dailySiteReports';
 
+import type { Column } from '@/src/components/templates/table';
 /**
  * `/site-reports`' half of the list block (#3277 rule 2, #3284 phase B). The block (`ListPage`) owns the
  * header, toolbar, body and pager; this module carries what only the page knows: its columns (table and

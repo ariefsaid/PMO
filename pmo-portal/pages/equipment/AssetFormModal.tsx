@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  EntityFormModal, FormGrid, NumberField, SelectField, TextField, useEntityForm, useToast, type SubmitError,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useCreateAsset, useCreateRentedAsset, useUpdateAsset } from '@/src/hooks/useEquipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

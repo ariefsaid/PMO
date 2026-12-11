@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
 import type { BudgetPushStatusRow } from '@/src/lib/repositories/budgetProjection';
 import type { BudgetVersionWithItems } from '@/src/lib/db/budgets';

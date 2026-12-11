@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { EntityFormModal, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { useToast } from '@/src/components/blocks/Toast';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';

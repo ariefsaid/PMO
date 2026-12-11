@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ReadState } from '@/src/components/ui';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
 import { HomeSection } from '@/src/components/dashboard/HomeSection';

@@ -1,5 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Button, FormFooter, Icon, MobileActionStrip } from '@/src/components/ui';
+import { MobileActionStrip } from '@/src/components/templates/MobileActionStrip';
+import { FormFooter } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 
 type Props = {
   mode: 'desktop' | 'mobile';

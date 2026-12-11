@@ -11,9 +11,12 @@ import { accountOption } from '@/src/lib/accounting/accountOption';
 import { taxSetupChoices, type TaxSetupPurpose } from '@/src/lib/accounting/taxSetupChoices';
 import type { BudgetPostingAccount } from '@/src/lib/budget/categoryAccountMap';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { Button, Combobox, FieldError, useToast } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import type { ComboboxOption } from '@/src/components/ui';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 import type { OrgVendorTaxAccounts as Accounts } from '@/src/lib/db/orgs';
 import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 

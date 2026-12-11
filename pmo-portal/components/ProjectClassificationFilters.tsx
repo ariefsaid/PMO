@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, MobileToolbarDisclosure, SelectField, TextField } from '@/src/components/ui';
+import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { activeClassificationCount, AWARD_TYPES, BIDDING_ENTITIES, CLASSIFICATION_FILTER_KEYS, classificationValueLabel, classificationValueOptions } from '@/src/lib/projectClassification';
 import type { AwardType, BiddingEntity, ProjectClassification, ProjectClassificationFilters as FilterValues } from '@/src/lib/projectClassification';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';

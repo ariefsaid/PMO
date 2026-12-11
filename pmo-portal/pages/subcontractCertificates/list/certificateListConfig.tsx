@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router';
-import { StatusPill, type Column } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
 import type { CertificateRow, CertificateStatus } from '@/src/lib/db/subcontractCertificates';
 import { STATUSES, STATUS_DEFAULT, STATUS_VARIANT } from '../certificateUi';
 
+import { type Column } from '@/src/components/templates/table';
 /**
  * `/subcontract-certificates`' half of the list block (#3277 rule 2, #3284 phase B). The certificates tab is
  * the page's one collection; the rate card is a line list (#3277 rule 1) — it holds rates, not records — and

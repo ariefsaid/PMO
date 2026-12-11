@@ -3,7 +3,7 @@ import React from 'react';
 import i18next from 'i18next';
 import { render, screen, within, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import enWaitingList from '../../public/locales/en/waitingList.json';
 import idWaitingList from '../../public/locales/id/waitingList.json';
 import enImprest from '../../public/locales/en/imprest.json';
@@ -19,6 +19,14 @@ i18next.addResourceBundle('id', 'common', { admin: { roles: idCommon.admin.roles
 
 vi.mock('@/src/components/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/components/ui')>();
+  const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
+    const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
+    return React.createElement(actual.Button, buttonProps);
+  };
+  return { ...actual, Button: ButtonWithVariant };
+});
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
   const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
     const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
     return React.createElement(actual.Button, buttonProps);

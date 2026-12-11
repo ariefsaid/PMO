@@ -9,9 +9,11 @@
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, type Column } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useExport } from './useExport';
 
+import { type Column } from '@/src/components/templates/table';
 export interface ExportButtonProps<Row> {
   /** The currently-visible (filtered + sorted) rows. */
   rows: Row[];

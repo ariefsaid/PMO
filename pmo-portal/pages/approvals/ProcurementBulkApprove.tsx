@@ -1,6 +1,9 @@
 /* Bulk approval controls for procurement rows in the unified approvals inbox. */
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, ConfirmDialog, Icon } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
 import { formatCurrency } from '@/src/lib/format';

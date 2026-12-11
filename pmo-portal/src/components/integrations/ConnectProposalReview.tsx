@@ -10,7 +10,14 @@ import type {
   ConnectStagedRecord,
   ConnectTier,
 } from '@/src/lib/repositories/types';
-import { Button, Card, Checkbox, Combobox, type ComboboxOption, ConfirmDialog, Icon, RecordReference, StatusPill } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { RecordReference } from '@/src/components/blocks/RecordReference';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

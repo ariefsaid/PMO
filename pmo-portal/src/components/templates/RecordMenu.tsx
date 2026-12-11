@@ -1,8 +1,8 @@
 import React from 'react';
 import { Menu } from '@/src/components/shadcn/menu';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { cn } from '@/src/components/ui/cn';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from '@/src/components/ui/menuStyles';
 import { useOverlayPortalContainer } from '@/src/components/ui/useOverlayPortalContainer';
 

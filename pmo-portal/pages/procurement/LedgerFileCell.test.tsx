@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { UploadFailure } from '@/src/lib/m365/uploadClient';
 
 const h = vi.hoisted(() => ({ mutate: vi.fn() }));

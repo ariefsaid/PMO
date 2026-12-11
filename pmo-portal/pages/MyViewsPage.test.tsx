@@ -57,8 +57,8 @@ vi.mock('@/src/auth/useAuth', () => ({
   }),
 }));
 
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: mockToast }) };
 });
 

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, NumberField, SelectField, TextField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useRentalInvoiceChoices, useRefreshRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import RentalCheckHistory from './RentalCheckHistory';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { repositories } from '@/src/lib/repositories';
 import type { HourlyRentalResult } from '@/src/lib/db/equipmentAvailability';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

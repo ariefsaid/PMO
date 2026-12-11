@@ -8,7 +8,12 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime } from '@/src/lib/format';
 import { useNavigate, Link } from 'react-router';
-import { ListPage, DataTable, ConfirmDialog, Button, Icon, useToast, useColumnVisibility, useUrlFilters, type Column, type RowMenuItem } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { useUserViews, useUserViewMutations } from '@/src/hooks/useUserViews';
@@ -22,6 +27,7 @@ import type { CompositionSpec } from '@/src/lib/viewspec/types';
 import { MY_VIEWS_LIST_ID, myViewOwnerLabel, myViewSearchMatches } from './my-work/myViewsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 const MyViewsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();

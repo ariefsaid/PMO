@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { Drawer, ToastProvider } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 describe('toast placement follows the drawer header band', () => {
   it('re-measures when the header grows inside its own subtree, so a toast never covers it', async () => {

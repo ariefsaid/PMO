@@ -8,7 +8,7 @@ vi.mock('@/src/hooks/useSafetyTargets', () => ({
   useSafetyTargets: () => ({ data: { workedMinutes: 1200, safeMinutes: 600, lostTimeIncidents: 0 }, isError: false, isPending: false }),
   useSetSafetyTargets: () => ({ mutateAsync: h.save, isPending: false }),
 }));
-vi.mock('@/src/components/ui', async (importOriginal) => ({ ...await importOriginal<typeof import('@/src/components/ui')>(), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({ ...await importOriginal<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast: vi.fn() }) }));
 import { SafetyTargets } from './SafetyLists';
 
 describe('safety targets', () => {

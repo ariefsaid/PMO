@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormGrid, FormSection, NumberField, SelectField, TextArea, TextField, type SubmitError } from '@/src/components/ui';
-import { Button } from '@/src/components/ui/Button';
-import { DateField } from '@/src/components/ui/DateField';
-import { Checkbox } from '@/src/components/ui/Checkbox';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { DateField } from '@/src/components/blocks/fields';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { useRefusalText } from '@/src/lib/refusals';
 import { formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import { milli } from '@/src/lib/progressBilling';

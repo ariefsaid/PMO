@@ -1,13 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, StatusPill, type Column } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { ReceivingLine } from '@/src/lib/db/orderReceiving';
 import { RECEIVING_VARIANT } from './receivingStatus';
 import { useOrderReceiving, useOrderReceivingEnabled } from '@/src/hooks/useOrderReceiving';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The order's stock receipt position; the server returns quantity facts only for purchasing users. */
 export function OrderReceivingProgress({ orderId }: { orderId: string | undefined }) {
   const { t } = useTranslation('stock');

@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router';
 import React, { useEffect } from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProjectDetail from '../pages/project-detail/ProjectDetail';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button } from '@/src/components/ui/Button';
-import { Icon } from '@/src/components/ui/icons';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { FEATURE_LABELS, type EntitleableKey } from '@/src/lib/features';
 
 /**

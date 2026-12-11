@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { procurementDocumentsKey } from '@/src/hooks/recordFolderState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useDocumentLinkPermissions } from '@/src/components/m365/DocumentLinkPermissions';

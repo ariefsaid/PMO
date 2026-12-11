@@ -1,10 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, EntityFormModal, FormGrid, RecordSection, SelectField, StatusPill, TextField, useToast, type Column, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { DateField } from '@/src/components/ui/DateField';
-import { FileInput } from '@/src/components/ui/FormFields';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { DateField } from '@/src/components/blocks/fields';
+import { FileInput } from '@/src/components/blocks/FileInput';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useDocumentTypes, useExpiryDocumentMutations, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
@@ -15,6 +22,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { EXPIRY_ATTACHMENT_ACCEPT, type ExpiryDocumentRow, type SubjectKind } from '@/src/lib/db/documentExpiry';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type ExpiryDocumentTableRow = Tables<'expiry_documents'>;
 /**
  * Form state, not a row: a controlled input holds '' for "empty", never null, and it is converted at submit. Derived from

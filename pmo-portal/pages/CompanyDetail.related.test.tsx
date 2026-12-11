@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ErpAgingSnapshotRow } from '@/src/lib/db/erpSnapshots';
 import type { CompanyCollectionsHookResult } from '@/src/hooks/useCompanyCollections';
 

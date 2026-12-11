@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useAuth } from '@/src/auth/useAuth';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadiness';

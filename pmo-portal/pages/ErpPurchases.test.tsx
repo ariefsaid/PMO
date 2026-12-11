@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // The ERP orphan workspace moved into Procurement ("Not in a procurement" tab, Finance/Admin).
 // `/erp-purchases` is a legacy link that must land there; the workspace goals (list with project

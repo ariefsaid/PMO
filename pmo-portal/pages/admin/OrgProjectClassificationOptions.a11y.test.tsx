@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({
   PROJECT_CLASSIFICATION_OPTIONS_KEY: 'project-classification-options',

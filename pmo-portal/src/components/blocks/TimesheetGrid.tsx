@@ -1,14 +1,14 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Button } from '@/src/components/shadcn/button';
-import { Icon } from '@/src/components/ui/icons';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { Icon } from '@/src/components/blocks/Icon';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { computeTotals, type EditRow } from '@/src/lib/timesheet-edit';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { ProjectNameLink } from './ProjectNameLink';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
-import { TextArea, TextField } from '@/src/components/ui/FormFields';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
 
 export interface TimesheetDay {
   /** Short weekday label, e.g. "Mon". */

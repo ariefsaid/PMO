@@ -1,10 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, FormGrid, Icon, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { FormGrid } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { HandoverCapture } from '@/src/components/stock/HandoverCapture';
 import { HandoverPhotos } from '@/src/components/stock/HandoverPhotos';
 import { buildConfirmation, emptyHandover, isHandoverComplete, type HandoverValue } from '@/src/components/stock/handoverValue';
@@ -26,6 +36,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { SHORT_REASONS } from '@/src/lib/stockShortReasons';
 import { stockTransfersRepository as repo, type HandoverStage, type ProofRule, type QualityResult, type ShortReasonCode, type ShortResolution, type StockTransfer, type StockTransferLine } from '@/src/lib/repositories/stockTransfers';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface Count { counted: string; accepted: string; reason: string; quality: QualityResult | '' }
 const ruleOf = (tag: { proof_required?: string; paper_required: boolean }): ProofRule => (tag.proof_required as ProofRule | undefined) ?? (tag.paper_required ? 'paper' : 'none');
 const flagged = (item: object | undefined): boolean => (item as { needs_quality_check?: boolean } | undefined)?.needs_quality_check === true;

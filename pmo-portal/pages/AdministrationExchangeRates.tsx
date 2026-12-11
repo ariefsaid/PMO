@@ -1,9 +1,13 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, useToast, type Column, type SubmitError, Icon } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ListPage } from '@/src/components/ui/ListPage';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFxRates, useFxRateMutations } from '@/src/hooks/useFxRates';
@@ -18,6 +22,7 @@ import type { FxCommitCounts, FxRateInput, FxRateRow } from '@/src/lib/repositor
 import FxRateForm from '@/src/components/fx/FxRateForm';
 import FxRateUpload from '@/src/components/fx/FxRateUpload';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface FormTarget {
   row?: FxRateRow;
   draft?: FxRateInput;

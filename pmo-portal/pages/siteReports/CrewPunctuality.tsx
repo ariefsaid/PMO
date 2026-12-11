@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DateField, ListPage, RecordSection, StatusPill, type StatusVariant } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { DateField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useCrewPunctuality, useLostTimeByCause } from '@/src/hooks/useSiteCheckpoints';

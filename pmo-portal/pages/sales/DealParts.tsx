@@ -1,7 +1,11 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Icon, RecordActionZone, TaxBasisLabel } from '@/src/components/ui';
-import { DateField } from '@/src/components/ui/DateField';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { DateField } from '@/src/components/blocks/fields';
 import { LostReasonFields } from '@/components/project-status/LostReasonFields';
 import { lostReasonLabel, lostReasonValid } from '@/src/lib/lostReasons';
 import { formatCurrency, formatDecisionDateNumeric } from '@/src/lib/format';

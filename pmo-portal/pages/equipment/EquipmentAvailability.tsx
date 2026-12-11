@@ -1,7 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, Drawer, ListPage, RecordSection, RecordStack, SelectField, TextField, ViewToggle, useToast, type Column } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -18,6 +25,7 @@ import { MachineStatusSection } from './MachineStatusSection';
 import { STATUSES, statusEffect, statusLabel } from './equipmentStatusLabels';
 import { formatIsoDay } from '@/src/lib/format';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const EquipmentAvailabilityScreen: React.FC = () => {
   const { t } = useTranslation();
   const { toast } = useToast();

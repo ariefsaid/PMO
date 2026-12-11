@@ -53,8 +53,8 @@ vi.mock('@/src/hooks/useProcurementCrud', () => ({
   useCreateProcurementWithItems: () => ({ mutateAsync: mocks.createAtomic, isPending: false }),
   useCreateProcurementItem: () => ({ mutateAsync: mocks.createItem, isPending: false }),
 }));
-vi.mock('@/src/components/ui', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/components/ui')>(),
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/components/blocks/Toast')>(),
   useToast: () => ({ toast: mocks.toast }),
 }));
 

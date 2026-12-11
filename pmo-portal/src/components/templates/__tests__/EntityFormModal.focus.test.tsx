@@ -27,8 +27,8 @@ vi.mock('@/src/lib/analytics', async importOriginal => ({
 } satisfies Analytics));
 
 import { EntityFormModal } from '../EntityFormModal';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
-import { TextField, SelectField } from '@/src/components/ui/FormFields';
+import { useEntityForm } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
 
 interface Values {
   full_name: string;

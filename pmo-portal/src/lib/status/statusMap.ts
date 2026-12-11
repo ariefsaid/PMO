@@ -1,4 +1,4 @@
-import type { StatusVariant } from '@/src/components/ui/StatusPill';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import { orgStageName } from './orgStageNames';
 
 /**

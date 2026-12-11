@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Drawer } from '@/src/components/ui/Drawer';
-import { SearchMini } from '@/src/components/ui/TableControls';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { SearchMini } from '@/src/components/templates/table/TableControls';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { ViewToggle } from './ViewToggle';
-import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 
 export interface FilterBarFilter {
   key: string;

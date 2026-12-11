@@ -1,6 +1,10 @@
 import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApprovalRow, Button, Icon, ProjectNameLink, TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { ApprovalRow } from '@/src/components/blocks/ApprovalRow';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { formatCurrency, formatCurrencyCents, formatDay, formatNumberExact } from '@/src/lib/format';

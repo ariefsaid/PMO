@@ -13,7 +13,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { friendlyActivity } from '@/src/lib/agent/activityLabel';
 import type { TrailStep } from '@/src/hooks/useAssistantPanel';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ActivityTrail } from './ActivityTrail';
 import { LoadingState } from './LoadingState';
 

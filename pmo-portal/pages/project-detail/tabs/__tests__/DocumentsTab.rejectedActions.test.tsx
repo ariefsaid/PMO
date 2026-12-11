@@ -23,7 +23,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── Repository-seam-backed hooks (mirrors DocumentsTab.test.tsx) ─────────────
 const { listState, mutations, fileUploadState, revisionState } = vi.hoisted(() => ({

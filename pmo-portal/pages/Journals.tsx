@@ -1,6 +1,10 @@
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, DataTable, GateNotice, Icon, ListPage, StatusPill, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
@@ -17,9 +21,17 @@ import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { JournalDrawer } from './journals/JournalDrawer';
 import { JournalFormModal } from './journals/JournalFormModal';
 import { journalKindLabel } from './journals/journalWords';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type Column,
+  type SortState,
+} from '@/src/components/templates/table';
 const rowKey = (r: JournalListRow) => (r.id ? `pmo:${r.id}` : `ledger:${r.ledger_name ?? ''}:${r.date}`);
 
 /**

@@ -1,9 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { OpenChecksWarning } from '@/pages/work-order-detail/OpenChecksWarning';
-import {
-  ConfirmDialog,
-} from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { usePermission } from '@/src/auth/usePermission';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import type { WorkOrderInput, WorkOrderPatch, SetWorkOrderValueInput, WorkOrderRow } from '@/src/lib/db/workOrders';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tooltip } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { usePermission } from '@/src/auth/usePermission';
 import { ErpPurchasesSection } from '../ErpPurchasesSection';
 import { ErpJournalLinesSection } from '../ErpJournalLinesSection';

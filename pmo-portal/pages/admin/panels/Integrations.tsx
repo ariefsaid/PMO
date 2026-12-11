@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ViewToggle } from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
 import { IntegrationsView } from '@/src/components/integrations/IntegrationsView';
 import { FeedbackSurveysSetting } from '@/src/components/feedback/FeedbackSurveysSetting';

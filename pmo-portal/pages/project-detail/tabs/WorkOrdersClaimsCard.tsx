@@ -1,7 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, CardHead, CardPad, DataTable, StatusPill, Tooltip, type Column, type StatusVariant } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay, formatNumberExact, formatTableMoney, formatUtcMonthYear } from '@/src/lib/format';
 import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
@@ -9,6 +12,7 @@ import { claimNet } from '@/src/lib/progressBilling';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { invoiceBalanceFigures, MoneyFigure, type InvoiceWithWorkOrder } from './workOrdersTabFigures';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The claims & down payment card on the work orders tab (#913/#1640 family). */
 const WorkOrdersClaimsCard: React.FC<{
   visible: boolean;

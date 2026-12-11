@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import type { LeaveRequestRow } from '@/src/lib/repositories/leave';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import ApprovalsPage from './Approvals';
 
 // fix-waiting item 1: the inbox lists the kinds that come from the database's waiting read, counts them with the rest, and opens the page for

@@ -24,7 +24,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
   ] }),
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-30' }));
-vi.mock('@/src/components/ui/Toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ toast: h.toast }) }));
+vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ toast: h.toast }) }));
 
 import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 

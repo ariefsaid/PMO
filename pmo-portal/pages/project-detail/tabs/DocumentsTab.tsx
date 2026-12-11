@@ -7,7 +7,11 @@ import { useDocumentWorkflow } from './useDocumentWorkflow';
 import { useDocumentFiles } from './useDocumentFiles';
 import { useDocumentMicrosoft } from './useDocumentMicrosoft';
 import { DocumentDrawer } from './DocumentDrawer';
-import { ListPage, DataTable, GateNotice, Button, useToast, parsePageParam, useClampPage, type DataTableSelection, type SortState } from '@/src/components/ui';
+import { parsePageParam, useClampPage } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -37,6 +41,7 @@ import DocumentsBulkBar from './DocumentsBulkBar';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
+import { DataTable, type DataTableSelection, type SortState } from '@/src/components/templates/table';
 /** Rows per register page (the shared list pager's page size). */
 const DOCUMENT_PAGE_SIZE = 50;
 

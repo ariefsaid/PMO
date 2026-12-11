@@ -2,7 +2,7 @@ import { useProjectClassificationOptions } from '@/src/hooks/useProjectClassific
 import { withDefaultProjectManager } from '@/src/lib/projectManagerDefault.mjs';
 import type { ProjectClassification } from '@/src/lib/projectClassification';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
-import { TaxRateFields } from '@/src/components/ui/TaxRateFields';
+import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import { initials } from '@/src/lib/initials';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,20 +11,11 @@ import { projectPeopleRights } from '@/src/auth/policy';
 import { useTranslation } from 'react-i18next';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import type { TFunction } from 'i18next';
-import {
-  EntityFormModal,
-  TextArea,
-  TextField,
-  NumberField,
-  SelectField,
-  Combobox,
-  FormSection,
-  FormGrid,
-  FormFooter,
-  PageHeader,
-  useEntityForm,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { FormSection, FormGrid, FormFooter, useEntityForm } from '@/src/components/blocks/form';
+import { TextArea, TextField, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useClientCompanies, useProjectManagers } from '@/src/hooks/useProjects';
 import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 import { useProjectNumberProposal } from '@/src/hooks/useProjectNumberProposal';
@@ -49,7 +40,7 @@ import {
   type ProjectHeaderInput,
   type ProjectStatus,
 } from '@/src/lib/db/projects';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 // ---------------------------------------------------------------------------
 // ProjectFormModal — the New-deal create form AND the edit-header form

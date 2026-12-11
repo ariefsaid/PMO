@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListPage, Icon } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { Checkbox } from '@/src/components/ui/Checkbox';
-import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { BillingPlanSettingsModal } from '@/src/components/finance/BillingPlanSettingsModal';
 import { useBillingPlanCandidates, useBillingPlanSettings, useBillingUnacceptedProgress } from '@/src/hooks/useBillingPlan';
 import { usePermission } from '@/src/auth/usePermission';

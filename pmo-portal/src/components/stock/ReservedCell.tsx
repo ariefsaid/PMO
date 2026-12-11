@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';

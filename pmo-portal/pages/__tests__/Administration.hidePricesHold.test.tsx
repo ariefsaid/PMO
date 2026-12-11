@@ -5,7 +5,7 @@ import { render, screen, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const access = vi.hoisted(() => ({ canManageAccounting: true, clearanceEnabled: false }));
 vi.mock('@/src/auth/usePermission', () => ({

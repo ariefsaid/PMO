@@ -3,10 +3,14 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, SelectField, StatusPill, TextField, useToast } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';

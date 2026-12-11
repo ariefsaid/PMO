@@ -1,17 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  EntityFormModal,
-  TextField,
-  SelectField,
-  FormSection,
-  FormGrid,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormSection, FormGrid } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import { DocumentDriftBadge } from '@/src/components/m365/DocumentDriftBadge';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 /**
  * Auto-bump the revision mark: A→B, 3→4. Increment a full numeric suffix, preserving its width, or the last letter; otherwise return empty string for manual entry.

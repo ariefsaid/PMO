@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SubcontractPoPositionRow, SubcontractAcceptanceWithLines } from '@/src/lib/db/subcontracts';
 import enProcurement from '@/public/locales/en/procurement.json';
 import SubcontractAcceptanceModal from './SubcontractAcceptanceModal';

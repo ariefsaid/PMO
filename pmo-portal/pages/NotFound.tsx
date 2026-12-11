@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessDenied } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 
 /**
  * AC-W3-F7: 404 / unknown-route surface. The shared `AccessDenied` card in its `notFound`

@@ -2,9 +2,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { LedgerProvenance } from '@/src/components/odoo-ledger/LedgerProvenance';
 import { LedgerModeNotice } from '@/src/components/odoo-ledger/LedgerModeNotice';
 import { formatLedgerAmount, netDebit } from '@/src/components/odoo-ledger/ledgerFormat';

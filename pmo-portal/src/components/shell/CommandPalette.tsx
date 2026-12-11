@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { cn } from '@/src/components/ui/cn';
 import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
-import { Icon, type IconName } from '@/src/components/ui/icons';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { filterAndCap } from '@/src/hooks/useRecordSearch';
 import { useReferenceRecordSearch } from '@/src/hooks/useReferenceRecordSearch';
 import type { ReferenceHit } from '@/src/lib/db/recordReferenceSearch';

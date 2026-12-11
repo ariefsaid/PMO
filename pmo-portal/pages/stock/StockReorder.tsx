@@ -1,7 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { Button, ConfirmDialog, DataTable, ListPage, SelectField, TextField, UnsavedChangesDialog, useColumnVisibility, useToast, type Column } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
@@ -19,6 +23,7 @@ import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
 import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
 import type { BelowReorderRow } from '@/src/lib/db/stockReorder';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 // A level is 0 or more, a quantity above 0; 3 decimals at most (the storage scale). The server re-checks both.
 const LEVEL_RE = /^\d+(\.\d{1,3})?$/;
 const isPositive = (v: string) => LEVEL_RE.test(v) && Number(v) > 0;

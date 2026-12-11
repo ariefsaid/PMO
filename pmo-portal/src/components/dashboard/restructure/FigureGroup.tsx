@@ -2,8 +2,8 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
-import { Tooltip } from '@/src/components/ui/Tooltip';
-import { Icon } from '@/src/components/ui/icons';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Icon } from '@/src/components/blocks/Icon';
 
 export interface DashboardFigure {
   id: string;

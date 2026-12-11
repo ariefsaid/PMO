@@ -16,7 +16,8 @@
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, StatTiles, type StatTile } from '@/src/components/ui';
+import { StatTiles, type StatTile } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import type { ProgressionEvent } from '@/src/lib/db/procurementHistory';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';

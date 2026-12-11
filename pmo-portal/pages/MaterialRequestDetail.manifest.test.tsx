@@ -12,7 +12,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 });
 
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   th: { pct1: 80, pct2: 100 } as { pct1: number | null; pct2: number | null },

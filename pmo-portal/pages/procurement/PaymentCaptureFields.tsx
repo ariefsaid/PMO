@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { FieldError, SelectField } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
 import type { ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import { formatMoneyInputValue } from '@/src/lib/format';
 import { vendorInvoiceIdentityAccessibleLabel, type VendorInvoiceContext } from '@/src/components/procurement/vendorInvoiceIdentityLabels';

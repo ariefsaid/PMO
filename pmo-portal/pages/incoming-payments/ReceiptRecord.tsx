@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, Icon, RecordHeader, RecordShell, StatusPill, type Column } from '@/src/components/ui';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
 import { knownUnappliedCash, type ReceiptAllocation } from '@/src/lib/revenue/receiptAllocation';
@@ -9,6 +13,7 @@ import { receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 import { OdooReceiptStatus } from './OdooReceiptStatus';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface Props {
   receipt: IncomingPaymentRow;
   /** Allocations to show (`null` = the source has not reported them). */

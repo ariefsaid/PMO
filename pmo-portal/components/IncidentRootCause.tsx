@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, TextArea } from '@/src/components/ui';
+import { TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 
 /** The root cause of an issue (#2677): shown apart from the description; a manager or the person in charge edits it in place. */
 export const IncidentRootCause: React.FC<{

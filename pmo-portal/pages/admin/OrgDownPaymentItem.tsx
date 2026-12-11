@@ -8,9 +8,12 @@ import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';
 import { repositories } from '@/src/lib/repositories';
 import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { Button, Combobox, FieldError, useToast } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import type { ComboboxOption } from '@/src/components/ui';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 
 const ITEM_QUERY_KEY = 'org-down-payment-item';

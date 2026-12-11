@@ -1,18 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  EntityFormModal,
-  type SubmitError,
-  TextField,
-  TextArea,
-  NumberField,
-  SelectField,
-  FormSection,
-  FormGrid,
-  Combobox,
-  useEntityForm,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField, Combobox } from '@/src/components/blocks/fields';
 import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { currencySymbol, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -20,7 +12,7 @@ import { validateWorkOrderAmount } from './workOrderAmountValidation';
 import { parseStandaloneTaxFacts } from '@/src/lib/taxTreatment';
 import { TaxBasisLabel } from '@/src/components/ui';
 import type { WorkOrderRow, WorkOrderInput, WorkOrderPatch } from '@/src/lib/db/workOrders';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import type { WorkOrderProjectChoice } from '@/src/hooks/useWorkOrderProjectChoices';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 import type { WorkOrderListEntry } from '@/src/lib/db/workOrderLists';

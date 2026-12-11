@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DateField, EntityFormModal, FormGrid, useToast, type SubmitError } from '@/src/components/ui';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { useRecordRenewal } from '@/src/hooks/useDocumentExpiry';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 

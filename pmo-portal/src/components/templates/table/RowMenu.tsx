@@ -8,8 +8,8 @@ import {
   DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui/icons';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { Icon } from '@/src/components/blocks/Icon';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { menuPopupOrigin } from '@/src/components/ui/menuStyles';
 import { useOverlayPortalContainer } from '@/src/components/ui/useOverlayPortalContainer';
 

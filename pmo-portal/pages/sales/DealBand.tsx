@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordMenu, StatusPill, type RecordMenuItem } from '@/src/components/ui';
-import { LifecycleStepper } from '@/src/components/ui';
+import { RecordMenu, type RecordMenuItem } from '@/src/components/templates/RecordMenu';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { listReturnNavigation } from '@/src/lib/listReturnContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';

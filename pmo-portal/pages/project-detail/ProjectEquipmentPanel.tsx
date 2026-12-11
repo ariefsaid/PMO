@@ -1,7 +1,7 @@
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, type Column } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEquipmentAllocations, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
@@ -10,6 +10,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { basisLabel, unitLabel } from '../equipment/equipmentLabels';
 import { monthStart } from '../equipment/equipmentWeek';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface AssetLine { assetId: string; code: string; name: string; unit: string; work: number; standby: number; waiting: number; amount: number | null; unknownWork: number; unknownStandby: number; unknownWaiting: number; unknownAmount: number; usageRows: number; basis: string[] }
 const isZero = (v: string) => /^-?0+(\.0+)?$/.test(v.trim());
 

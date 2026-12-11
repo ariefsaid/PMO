@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { buildManagementPack } from '@/src/lib/reports/managementPack';
 import type { ManagementPackFacts, ManagementPackRange } from '@/src/lib/db/managementPack';
 import { resetActiveLocale } from '@/src/lib/locale/activeLocale';

@@ -1,5 +1,5 @@
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +24,15 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { yearsInSpan } from '@/src/lib/budget/budgetDistribution';
 import { staleDistributionBasis } from '@/src/lib/budget/distributionStaleness';
-import { Button, UnsavedChangesDialog, useToast, Card, CardHead, CardPad, Icon, DataTable, type Column, type RowMenuItem, TaxBasisLabel, StatusPill, Tooltip, ProgressBar, Drawer, MenuButton } from '@/src/components/ui';
+import { TaxBasisLabel, ProgressBar } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { BudgetDistributionPlan, BudgetVersionWithItems } from '@/src/lib/db/budgets';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -55,6 +63,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
+import { DataTable, type Column, type RowMenuItem, MenuButton } from '@/src/components/templates/table';
 // ---------------------------------------------------------------------------
 // Main page component (NFR-BV-UI-001)
 // ---------------------------------------------------------------------------

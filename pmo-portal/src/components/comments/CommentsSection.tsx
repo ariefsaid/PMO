@@ -1,4 +1,4 @@
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
@@ -7,11 +7,10 @@ import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import type { CommentEntityType } from '@/src/lib/db/comments';
 import { formatClockTime, formatDay } from '@/src/lib/format';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
-import { Button } from '@/src/components/ui/Button';
-import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
-import { UnsavedChangesDialog } from '@/src/components/ui/UnsavedChangesDialog';
-import { SectionHeader } from '@/src/components/ui/SectionHeader';
-import { TextArea } from '@/src/components/ui/FormFields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { SectionHeader } from '@/src/components/blocks/SectionHeader';
+import { TextArea } from '@/src/components/blocks/fields';
 
 const MAX_LEN = 4000;
 /** Mirrors the `comments_mentions_cap` CHECK. */

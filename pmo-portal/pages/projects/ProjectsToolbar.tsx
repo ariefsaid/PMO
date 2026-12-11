@@ -1,14 +1,7 @@
 import { ProjectFilterBuilder } from './ProjectFilterBuilder';
 import type { TFunction } from 'i18next';
-import type {
-  Column,
-  IconName,
-  ListExportImportConfig,
-  ListLayoutConfig,
-  ListShowingConfig,
-  ListSearchConfig,
-  ListViewsConfig,
-} from '@/src/components/ui';
+import type { ListExportImportConfig, ListLayoutConfig, ListShowingConfig, ListSearchConfig, ListViewsConfig } from '@/src/components/templates/ListPage';
+import type { IconName } from '@/src/components/blocks/Icon';
 import { ProjectsExportButton } from './ProjectsExportButton';
 import { ImportButton } from '@/src/components/import';
 import { trackFilterApplied } from '@/src/lib/analytics';
@@ -16,6 +9,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { useProjectListModel, StatusFilter } from './useProjectListModel';
 import type { ProjectView } from '@/src/hooks/useProjectView';
 
+import type { Column } from '@/src/components/templates/table';
 const FILTERS: StatusFilter[] = ['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk'];
 
 interface ProjectsToolbarInputs {

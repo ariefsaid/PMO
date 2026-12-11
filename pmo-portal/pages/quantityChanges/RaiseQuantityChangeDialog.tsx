@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, SelectField, TextArea, TextField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';

@@ -1,7 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, ConfirmDialog } from '@/src/components/ui';
-import type { ComboboxOption } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 import type { ProposedEmployeeLink } from '@/src/lib/db/timesheetPush';
 import { employeeChoiceLabels } from './employeeChoiceLabels';
 

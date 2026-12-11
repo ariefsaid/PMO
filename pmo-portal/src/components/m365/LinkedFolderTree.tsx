@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, type IconName } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/components/ui/cn';
 import { listChildren, type GraphItem } from '@/src/lib/m365/graphClient';
 import { validMicrosoftBrowserUrl } from '@/src/lib/m365/reference';

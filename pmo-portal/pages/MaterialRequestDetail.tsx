@@ -3,7 +3,17 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
-import { Button, ConfirmDialog, DataTable, MobileActionBar, ReasonDialog, RecordHeader, RecordMenu, RecordSection, RecordShell, RecordStack, SelectField, cn, useToast, type Column, Icon } from '@/src/components/ui';
+import { cn } from '@/src/components/ui';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -21,6 +31,7 @@ import { ManifestNumber } from './materialRequests/ManifestNumber';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The current round's open step and whether it is the round's last (the one whose approver may pick the source warehouse). */
 function openStepOf(steps: Array<{ round: number; position: number; status: string }>, round: number): { position: number; isLast: boolean } | undefined {
   const live = steps.filter((s) => s.round === round && s.status !== 'superseded');

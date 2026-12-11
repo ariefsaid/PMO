@@ -1,6 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, RecordSection, StatusPill, TextArea, TextField, UnsavedChangesDialog, useToast, type Column } from '@/src/components/ui';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { CanWrite, usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -12,6 +17,7 @@ import type { ImprestFloatChangeListRow } from '@/src/lib/db/imprest';
 import { formatCurrency, formatDay, parseMoneyInputAtScale } from '@/src/lib/format';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The float's amount and its change proposals (FR-IMP-002): a new float starts at zero until a second person approves the
  *  proposed amount. The proposer and the custodian never decide; the RPC refuses anyone the senior route excludes. */
 export const FloatAmountSection: React.FC<{ floatId: string; custodianId: string; currency: string }> = ({ floatId, custodianId, currency }) => {

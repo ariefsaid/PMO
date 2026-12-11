@@ -1,9 +1,14 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import { EarnedAgainstContract, EarnedInvoicedTrend } from '@/src/components/reports/ReportCharts';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, DataTable, Icon, ListPage, MenuButton, ProgressBar, StatusPill, TextField, DateField, Toolbar, type Column } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { TextField, DateField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
@@ -42,6 +47,7 @@ import { useFigureReport, type HiddenFigure } from '@/src/components/ui/useFigur
 import { KPIRow, KPITile } from '@/src/components/ui/KPITile';
 import { PROGRESS_RECORDABLE_PROJECT_STATUSES } from '@/src/lib/dashboardConstants';
 
+import { DataTable, MenuButton, Toolbar, type Column } from '@/src/components/templates/table';
 type Measure = 'recognisedToDate' | 'invoicedToDate' | 'unbilled' | 'leftToBill';
 type TotalsMeasure = 'planned' | 'recognised' | 'invoiced' | 'unbilled' | 'leftToBill';
 type TotalsRow = PackTotalsMonth & { currency: string };

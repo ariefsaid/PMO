@@ -1,14 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ConfirmDialog,
-  DataTable,
-  EntityFormModal,
-  type Column,
-  type SubmitError,
-} from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import type { FxRateInput } from '@/src/lib/repositories/types';
 import { repositories } from '@/src/lib/repositories';
 import { useFxRateMutations } from '@/src/hooks/useFxRates';
@@ -18,6 +14,7 @@ import { parseFxFile, type FxParsed } from '@/src/lib/import/fxRateParser';
 import { ImportParseError } from '@/src/lib/import/types';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface UploadError {
   kind: 'parse' | 'existing';
   code: string;

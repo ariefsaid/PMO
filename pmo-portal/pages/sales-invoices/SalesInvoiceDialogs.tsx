@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, EntityFormModal, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { useToast } from '@/src/components/blocks/Toast';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { useSalesInvoiceActions } from './useSalesInvoiceActions';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 export function SalesInvoiceDialogs({ actions, submitFallback }: { actions: ReturnType<typeof useSalesInvoiceActions>; submitFallback: (invoice: SalesInvoiceRow) => string }) {
   const { t } = useTranslation();

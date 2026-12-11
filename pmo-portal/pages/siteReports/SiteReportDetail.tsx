@@ -3,7 +3,16 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Button, DataTable, Icon, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill, TextArea, TextField, useToast, type Column, type IconName, type MobileDecisionAction } from '@/src/components/ui';
+import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
@@ -37,6 +46,7 @@ import { SiteReportStock } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type Dialog = 'return' | 'correct' | null;
 
 interface ProgressRow { key: string; code: string; name: string; quantity: string; unit: string; amount: string | null | undefined }

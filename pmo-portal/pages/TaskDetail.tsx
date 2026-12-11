@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, RecordShell, useToast, type RecordTrailPart } from '@/src/components/ui';
+import { RecordShell, type RecordTrailPart } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useEffectiveRole } from '@/src/auth/impersonation';

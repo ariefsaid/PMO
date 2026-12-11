@@ -39,8 +39,8 @@ vi.mock('@/src/hooks/usePurchaseLinePlanning', () => ({
   useLineCategories: () => ({ data: [{ id: 'c1', name: 'Alpha', archived_at: null, org_id: 'o', position: 1, created_at: '' }] }),
 }));
 vi.mock('@/src/lib/db/procurementLinePlanning', () => ({ setProcurementLinePlanning: mocks.setLine }));
-vi.mock('@/src/components/ui', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/components/ui')>(),
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/components/blocks/Toast')>(),
   useToast: () => ({ toast: mocks.toast }),
 }));
 

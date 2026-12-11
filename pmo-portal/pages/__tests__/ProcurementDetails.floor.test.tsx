@@ -186,7 +186,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 // Toast: the IA-3 detail page emits a success toast on transition. Tabs are
 // gone — back-nav is a plain react-router navigate (AC-NAV-007).
 const toast = vi.fn();
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useToast: () => ({ toast }) };
 });

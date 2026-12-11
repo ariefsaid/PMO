@@ -1,20 +1,13 @@
 import React, { useState } from 'react';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { useTranslation } from 'react-i18next';
-import {
-  Combobox,
-  EntityFormModal,
-  FormGrid,
-  FormSection,
-  TextField,
-  useEntityForm,
-  type ComboboxOption,
-  type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { offerablePeople } from '@/src/lib/assignablePeople';
 import { classifyMutationError, isMeetingReadDenied } from '@/src/lib/classifyMutationError';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 interface ActionItemModalProps {
   /** The minute line's text — the PREFILL, fully editable (never silently published). */

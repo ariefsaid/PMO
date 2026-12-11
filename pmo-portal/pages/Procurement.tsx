@@ -3,7 +3,11 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ListPage, Button, Icon, Card, FigureScope, FigureHiddenLine, type Column, useUrlFilters } from '@/src/components/ui';
+import { FigureScope, FigureHiddenLine, useUrlFilters } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/components/ui/useUrlFilters';
@@ -44,10 +48,11 @@ import type { StageKey } from '@/src/lib/procurement/stage';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { groupKeyForStatus, groupProcurements, matchesSearch, matchesStage, orphanTotals, shownAmount, totalsByCurrency, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 import { ProcurementGroupedView } from './procurement/list/ProcurementGroupedView';
-import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { GroupHeader } from '@/src/components/blocks/GroupHeader';
 import type { Tone } from '@/src/components/blocks/tone';
 
+import { type Column } from '@/src/components/templates/table';
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
 type ProcurementRouteView = ProcurementView | 'grouped';
 

@@ -5,7 +5,9 @@
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { FieldError, SelectField, useMoneyInputMask } from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
 import { formatMoneyInputValue } from '@/src/lib/format';
 import type { ErpVendorTax, NativeVendorTax, TaxSuggestion, WithholdingDraft } from '@/src/hooks/useVendorBillTax';
 import { VI_VENDOR_TAX_TEST_IDS } from './vendorInvoiceTestIds';

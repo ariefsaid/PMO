@@ -3,7 +3,16 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, ConfirmDialog, SectionHeader, SelectField, StatusPill, Switch, TextField, ViewToggle, useToast, Icon } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { SectionHeader } from '@/src/components/blocks/SectionHeader';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';

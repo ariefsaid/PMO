@@ -118,7 +118,7 @@ import { PMDashboard } from '@/src/components/dashboard/PMDashboard';
 import { EngineerDashboard } from '@/src/components/dashboard/EngineerDashboard';
 import Projects from '../Projects';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const renderPMDashboard = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

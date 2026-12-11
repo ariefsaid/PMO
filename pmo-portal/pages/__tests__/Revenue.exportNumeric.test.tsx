@@ -12,7 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ExcelJS from 'exceljs';
-import { ToastProvider, type Column } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { buildExportRows, toWorkbookBuffer } from '@/src/lib/export';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -22,7 +22,7 @@ import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocal
 // `columns` (with their real `exportValue`s) are captured off the DataTable the page renders, then
 // pushed through the same buildExportRows → toWorkbookBuffer path `useExport` runs.
 const table = vi.hoisted(() => ({ props: null as null | { rows: unknown[]; columns: unknown[] } }));
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/templates/table/DataTable', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
   return {
     ...actual,
@@ -70,6 +70,7 @@ vi.mock('@/src/lib/analytics', async importOriginal => ({
 import IncomingPayments from '../IncomingPayments';
 import SalesInvoices from '../SalesInvoices';
 
+import { type Column } from '@/src/components/templates/table';
 const payment = {
   id: 'ip-1', org_id: 'org-1', customer_id: 'cust-1', customer_name: 'Acme Co', sales_invoice_id: null, ip_number: 'ACC-PAY-0001',
   reference_number: null, date: '2026-07-01', amount: 1234567.89, currency: 'IDR', status: 'Paid',

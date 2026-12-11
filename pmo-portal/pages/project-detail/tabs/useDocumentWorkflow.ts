@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToast, type RowMenuItem } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useDocumentMutations } from '@/src/hooks/useDocuments';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { DocStatus, ProjectDocumentRow } from '@/src/lib/db/documents';
 import { isMicrosoftFolder } from './documentUtils';
 
+import { type RowMenuItem } from '@/src/components/templates/table';
 /** A pending status transition launched from a row. */
 interface PendingTransition {
   doc: ProjectDocumentRow;

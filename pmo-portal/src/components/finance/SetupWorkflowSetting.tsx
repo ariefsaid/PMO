@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
-import { Card, CardHead, CardPad, Switch } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 
 /** One Admin control for the per-organisation opt-in shared by the two new setup surfaces. */
 export const SetupWorkflowSetting: React.FC = () => {

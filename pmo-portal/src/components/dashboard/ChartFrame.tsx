@@ -8,7 +8,7 @@ interface ChartFramePropsBase {
   loadingRows?: number;
   emptyTitle?: string;
   emptySub?: string;
-  emptyIcon?: import('@/src/components/ui/icons').IconName;
+  emptyIcon?: import('@/src/components/blocks/Icon').IconName;
   errorTitle?: string;
   errorSub?: string;
   children: React.ReactNode;

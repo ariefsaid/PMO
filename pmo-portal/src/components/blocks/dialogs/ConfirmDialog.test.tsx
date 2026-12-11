@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
-import { EntityFormModal } from '@/src/components/ui/EntityFormModal';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 
 // ---------------------------------------------------------------------------
 // matchMedia helpers — let tests control the breakpoint seam.

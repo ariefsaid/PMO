@@ -1,7 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, ConfirmDialog, Combobox, TextField, type ComboboxOption } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';

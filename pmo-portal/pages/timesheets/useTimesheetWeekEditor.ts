@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useToast, type TimesheetGridRow } from '@/src/components/ui';
+import type { TimesheetGridRow } from '@/src/components/blocks/TimesheetGrid';
+import { useToast } from '@/src/components/blocks/Toast';
 import type { TimesheetWithEntries, TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
 import type { ProjectPickerOption } from '@/src/lib/db/projects';
 import type { useTimesheetEntryMutations } from '@/src/hooks/useTimesheetEntries';

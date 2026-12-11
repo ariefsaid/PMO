@@ -23,13 +23,13 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardPad } from '@/src/components/ui/Card';
+import { Card, CardPad } from '@/src/components/blocks/Card';
 import { StatTiles, type StatTile } from '@/src/components/ui/StatTiles';
-import { ErrBanner } from '@/src/components/ui/ErrBanner';
-import { Icon } from '@/src/components/ui/icons';
+import { ErrBanner } from '@/src/components/blocks/ErrBanner';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';
-import { ProjectNameLink } from '@/src/components/ui/ProjectNameLink';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useProjectBudget } from '@/src/hooks/useBudget';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { PIPELINE_STATUSES } from '@/src/lib/db/projectTransitions';

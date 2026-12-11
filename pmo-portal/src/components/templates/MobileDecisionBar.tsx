@@ -1,8 +1,8 @@
 import React from 'react';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { MobileActionBar } from './MobileActionBar';
-import { Button } from '@/src/components/ui/Button';
-import type { ButtonVariant } from '@/src/components/ui/buttonClasses';
+import { Button } from '@/src/components/blocks/ActionButton';
+import type { ButtonVariant } from '@/src/components/blocks/ActionButton';
 
 /**
  * One decision verb, exactly as the record already offers it in flow. The caller supplies the

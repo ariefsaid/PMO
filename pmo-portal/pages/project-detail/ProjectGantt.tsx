@@ -12,7 +12,9 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, StatusPill, useIsNarrow, type RowMenuItem } from '@/src/components/ui';
+import { useIsNarrow } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { Gantt } from '@/src/components/reui/gantt/gantt';
@@ -21,7 +23,7 @@ import { GanttView } from '@/src/components/reui/gantt/gantt-view';
 import type { GanttProposedUpdate, GanttScale } from '@/src/components/reui/gantt/gantt-types';
 import type { GanttColumn, GanttColumnContext } from '@/src/components/reui/gantt/gantt';
 import type { GanttI18nOverrides } from '@/src/components/reui/gantt/gantt-i18n';
-import { RowMenu } from '@/src/components/ui/RowMenu';
+import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { ContextMenuItem } from '@/src/components/shadcn/context-menu';
 import { TooltipProvider } from '@/src/components/shadcn/tooltip';
 import { buildReuiGanttModel, taskPatchFromRange, type GanttTaskData } from '@/src/lib/gantt/reuiModel';
@@ -30,6 +32,7 @@ import { formatDay, formatDayRangeShort } from '@/src/lib/format';
 import type { TaskPatch, TaskWithRefs } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 
+import { type RowMenuItem } from '@/src/components/templates/table';
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface ProjectGanttProps {

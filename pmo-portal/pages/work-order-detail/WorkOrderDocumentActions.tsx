@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, useToast } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { LinkedFolderTree } from '@/src/components/m365/LinkedFolderTree';
 import { RecordFolderAction } from '@/src/components/m365/RecordFolderAction';
 import { useAuth } from '@/src/auth/useAuth';

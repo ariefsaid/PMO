@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DecisionContextSummary, Icon, MobileDecisionBar, ReasonDialog, TextArea, TextField, useToast, type MobileDecisionAction } from '@/src/components/ui';
+import { DecisionContextSummary } from '@/src/components/blocks/DecisionContextSummary';
+import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { useExpenseClaimMutations } from '@/src/hooks/useExpenseClaims';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';
 import { useRevenueMutations } from '@/src/hooks/useRevenue';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

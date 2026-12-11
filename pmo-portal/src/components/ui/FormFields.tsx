@@ -3,8 +3,8 @@ import { formControlShell } from '@/src/components/shadcn/input';
 import React, { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
-import { Icon } from './icons';
-import { Button } from './Button';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useMoneyInputMask } from './useMoneyInputMask';
 
 // ---------------------------------------------------------------------------

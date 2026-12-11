@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { paints, tableProbe, typeKeystrokes } from '@/test/dataTableProbe';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 

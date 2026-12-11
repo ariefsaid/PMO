@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useColumnVisibility, type Column, type ListPageProps } from '@/src/components/ui';
+import type { ListPageProps } from '@/src/components/templates/ListPage';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef } from './ListFilterChips';
 
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 /**
  * State for a list inside a record tab: the search text, `+ Add filter` values and Group choice, the
  * narrowed rows, and the block's own props for them. The caller renders `ListPage embedded` and

@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── Mocks (minimal — we only need the header to render with a contract_date) ──
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));

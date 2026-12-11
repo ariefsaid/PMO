@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { DataTable, StatusPill, Button, Icon, CardPad, ListPage, DateField, SelectField, type Column } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { CardPad } from '@/src/components/blocks/Card';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import {
@@ -14,6 +19,7 @@ import EffectiveHoursPanel from './EffectiveHoursPanel';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
 import type { StatTile } from '@/src/components/ui/StatTiles';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type DatePreset = '30d' | '90d' | 'ytd' | 'all' | 'custom';
 
 function toIsoDate(d: Date): string {

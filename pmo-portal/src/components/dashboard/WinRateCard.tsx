@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWinRate, type WinRateRange } from '@/src/hooks/useDashboard';
-import { ViewToggle, type ViewOption } from '@/src/components/ui/ViewToggle';
+import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { toIso, parseLocalDate } from '@/src/lib/calendar/monthMatrix';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { Tooltip } from '@/src/components/ui/Tooltip';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/components/ui/cn';
 import {
   calculateBidRates,

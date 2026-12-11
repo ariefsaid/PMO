@@ -6,10 +6,12 @@
  * optimistic-move choreography around that single write.
  */
 import React, { useMemo } from 'react';
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Kanban, KanbanColumn, Tooltip, Icon, type RowMenuItem } from '@/src/components/ui';
+import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Icon } from '@/src/components/blocks/Icon';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/src/components/shadcn/dropdown-menu';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { BoardDnd, DraggableCard, DroppableColumn } from '@/src/components/kanban/BoardDnd';
@@ -20,6 +22,7 @@ import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
 import { BOARD_STATUSES, daysLate, isOverdue } from './taskViewModel';
 
+import { type RowMenuItem } from '@/src/components/templates/table';
 // ── Card menu (Base UI Menu: focus, arrow keys, Escape, positioning come from the library) ──
 
 const TaskCardMenu: React.FC<{ items: RowMenuItem[] }> = ({ items }) => {

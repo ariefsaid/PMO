@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, RecordSection, useToast } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';
 import { useApproverInboxSetting, useSetApproverInbox } from '@/src/hooks/useApproverInbox';

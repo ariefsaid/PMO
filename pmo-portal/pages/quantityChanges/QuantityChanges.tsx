@@ -1,9 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, EntityFormModal, ListPage, RecordSection, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '../lists/ListFilterChips';
 import { useAuth } from '@/src/auth/useAuth';
@@ -25,6 +32,7 @@ import {
 } from './list/quantityChangeListConfig';
 import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
+import { DataTable } from '@/src/components/templates/table';
 /**
  * `/quantity-changes` (#2578) on the assembled list block (#3278, #3284 phase B): the block draws the header,
  * the view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n

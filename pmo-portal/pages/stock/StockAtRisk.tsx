@@ -2,7 +2,8 @@ import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ListPage, useColumnVisibility, useUrlFilters, type Column } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
@@ -13,6 +14,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { StockAtRiskRow } from '@/src/lib/db/stockReports';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** True only for a figure that actually carries value; decimal strings, no negatives in this report. */
 const isNonZero = (v: string | undefined) => v !== undefined && /[1-9]/.test(v);
 

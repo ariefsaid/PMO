@@ -6,7 +6,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFeature } from '@/src/auth/useFeature';
 import { useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { can } from '@/src/auth/policy';
-import { useOptionalToast } from '@/src/components/ui/Toast';
+import { useOptionalToast } from '@/src/components/blocks/Toast';
 import { repositories } from '@/src/lib/repositories';
 import type { RecordFolderOutcome, RecordFolderTarget } from '@/src/lib/m365/recordFolders';
 import {

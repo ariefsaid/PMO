@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { IssueClosingTimeReportRow, IssueClosingReportSettings } from '@/src/lib/db/issueClosingReport';
 
 const { reportState, settingsState, queryArgs } = vi.hoisted(() => ({

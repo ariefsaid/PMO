@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { detail, addTask, saveRootCause, auth } = vi.hoisted(() => ({
   detail: { data: undefined as Record<string, unknown> | null | undefined, isPending: false, isError: false, error: null, refetch: vi.fn() },

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { AccessDenied } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 
 /**
  * #1459 — the finance area's access-denied surface, written once. The gate itself is

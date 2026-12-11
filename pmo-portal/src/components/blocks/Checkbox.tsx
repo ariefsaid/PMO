@@ -1,7 +1,7 @@
 import React from 'react';
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { Checkbox as LibraryCheckbox } from '@/src/components/shadcn/checkbox';
 
 export interface CheckboxProps {

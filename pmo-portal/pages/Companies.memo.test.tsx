@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => {
   const rows = Array.from({ length: 200 }, (_, index) => ({
@@ -31,9 +31,9 @@ vi.mock('@/src/hooks/useCompanies', () => ({
   useCompanyMutations: () => ({ create: h.mutation, update: h.mutation, setProjectNumberSegment: h.mutation, archive: h.mutation, remove: h.mutation }),
 }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: vi.fn(), busy: false }) }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
-  const { countingDataTable } = await import('@/src/components/ui/__tests__/helpers/countingDataTable');
+vi.mock('@/src/components/templates/table/DataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/DataTable')>();
+  const { countingDataTable } = await import('@/src/components/templates/table/__tests__/helpers/countingDataTable');
   return { ...actual, DataTable: countingDataTable(actual.DataTable, h.cells) };
 });
 

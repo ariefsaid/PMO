@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, SelectField, TextField } from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import type { HandoverProofType } from '@/src/lib/repositories/stockTransfers';
 import type { HandoverValue } from './handoverValue';
 

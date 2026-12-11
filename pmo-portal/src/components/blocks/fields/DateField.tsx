@@ -8,7 +8,7 @@ import { ISO_DAY, parseDayInput, toIsoDay } from '@/src/lib/parseDayInput';
 import { cn } from '@/src/components/ui/cn';
 import { FieldShell, compactControlShell, formControlInvalid } from '@/src/components/ui/FormFields';
 import { formControlShell } from '@/src/components/shadcn/input';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 
 // The one date field. Value contract: an ISO `yyyy-mm-dd` string in and out ('' = no date).
 // Desktop: a typed field ("16 Nov 2026") with a calendar popover. Phone (coarse pointer): the operating

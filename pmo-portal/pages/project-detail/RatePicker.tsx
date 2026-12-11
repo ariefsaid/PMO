@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, DateField, SelectField } from '@/src/components/ui';
+import { Combobox, DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { repositories } from '@/src/lib/repositories';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { CatalogueItem, CatalogueRate, CatalogueVariant } from '@/src/lib/db/rateCatalogue';

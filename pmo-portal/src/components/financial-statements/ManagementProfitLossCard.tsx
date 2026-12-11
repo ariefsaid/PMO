@@ -1,5 +1,5 @@
-import { Button } from '@/src/components/ui/Button';
-import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 
 export interface ManagementProfitLossCardProps {
   labels: { title: string; line: string; openReports: string; setUp: string; marginHint: string; marginSetting: string };

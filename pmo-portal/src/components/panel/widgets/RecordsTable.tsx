@@ -1,8 +1,8 @@
 import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { DataTable, type Column, type SortState } from '@/src/components/ui/DataTable';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { DataTable, type Column, type SortState } from '@/src/components/templates/table/DataTable';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { RecordsTableWidget as RecordsTablePayload } from '@/src/lib/agent/widgets/schema';
 
 type NumberedRow = Record<string, unknown> & { __assistantRowNumber: number };

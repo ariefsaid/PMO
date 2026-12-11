@@ -6,7 +6,8 @@
  */
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useTaskProofs, useTaskProofMutations } from '@/src/hooks/useTaskProofs';
 import { proofRefusal, PROOF_ALLOWED_MIME, PROOF_MAX_COUNT } from '@/src/lib/db/taskProofs';
 import { repositories } from '@/src/lib/repositories';

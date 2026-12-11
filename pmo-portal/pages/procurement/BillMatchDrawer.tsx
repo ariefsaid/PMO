@@ -1,7 +1,11 @@
 import { useUsers } from '@/src/hooks/useUsers';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Drawer, StatusPill, TextArea, type StatusVariant } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';

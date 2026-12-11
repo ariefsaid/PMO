@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -18,7 +18,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { orgSettings: {
 } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => h.canManage && action === 'manage' && entity === 'orgProjectNumbering' }));
-vi.mock('@/src/components/ui', async (original) => {
+vi.mock('@/src/components/blocks/Toast', async (original) => {
   const actual = await original() as Record<string, unknown>;
   return { ...actual, useToast: () => ({ toast: h.toast }) };
 });

@@ -1,11 +1,11 @@
 import type { TFunction } from 'i18next';
-import type { Column } from '@/src/components/ui';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import type { QcrListRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
 import type { ListFilterDef } from '../../lists/ListFilterChips';
 
+import type { Column } from '@/src/components/templates/table';
 /**
  * `/quantity-changes`' half of the list block (#3277 rule 2, #3284 phase B). The requests table is the page's
  * one collection; the Over-contract table is a line list (#3277 rule 1) and keeps the table only. This module

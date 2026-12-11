@@ -39,7 +39,7 @@ vi.mock('@/src/hooks/useErpItemOptions', () => ({ useErpItemOptions: () => ({ co
 
 import { AuthProvider } from '@/src/auth/AuthProvider';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import TimeAndMaterials from '@/pages/project-detail/TimeAndMaterials';
 import { RequireAuth } from '@/src/auth/RequireAuth';
 import { EntityFormModal } from '@/src/components/ui/EntityFormModal';

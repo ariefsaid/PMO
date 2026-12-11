@@ -1,7 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, SectionHeader, StatusPill } from '@/src/components/ui';
+import { Card } from '@/src/components/blocks/Card';
+import { SectionHeader } from '@/src/components/blocks/SectionHeader';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useIsOperator } from '@/src/auth/useIsOperator';

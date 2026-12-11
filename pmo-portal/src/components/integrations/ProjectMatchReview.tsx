@@ -8,7 +8,9 @@ import type {
   ErpProjectOption,
   IntegrationBinding,
 } from '@/src/lib/repositories/types';
-import { Button, Combobox, type ComboboxOption, ConfirmDialog, TextField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Combobox, type ComboboxOption, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import {
   proposeProjectMatches,

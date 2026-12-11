@@ -1,5 +1,5 @@
 import React, { useEffect, useReducer } from 'react';
-import { Checkbox } from '@/src/components/ui/Checkbox';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { analyticsOptIn, analyticsOptOut, getAnalyticsConfig, getConsentState } from '@/src/lib/analytics';
 
 const LABEL_ID = 'analytics-opt-out-label';

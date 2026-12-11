@@ -1,6 +1,6 @@
 /** Where a ledger figure comes from and how far to trust it (FR-ODA-030/031/040/050): freshness, reconciliation to Odoo, and what is not in any category or project. */
 import { useTranslation } from 'react-i18next';
-import { StatusPill, type StatusVariant } from '@/src/components/ui';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { formatDate, formatRelativeTime } from '@/src/lib/format';
 import type { OdooAmountGroup, OdooLedgerCheck, OdooLedgerState, OdooUnmappedGroup } from '@/src/lib/db/odooLedger';
 import { formatLedgerAmount, netDebit } from './ledgerFormat';

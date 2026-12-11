@@ -1,4 +1,4 @@
-import type { StatusVariant } from '@/src/components/ui/StatusPill';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 
 /**
  * CW-2 — the single status / colour registry (one source of truth for every

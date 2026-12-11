@@ -9,8 +9,8 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 // Record every mounted DataTable's saved-width identity beside its column-key shape. The real
 // table still renders, so this observes production wiring rather than a stand-in.
 const seen = vi.hoisted(() => [] as { tableId: string | undefined; shape: string }[]);
-vi.mock('@/src/components/ui/DataTable', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui/DataTable')>();
+vi.mock('@/src/components/templates/table/DataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/DataTable')>();
   return {
     ...actual,
     DataTable: (props: React.ComponentProps<typeof actual.DataTable>) => {

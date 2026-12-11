@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KanbanCard, CompanyNameLink } from '@/src/components/ui';
+import { KanbanCard } from '@/src/components/blocks/Kanban';
+import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { cn } from '@/src/components/ui/cn';
 import { projectIconColor } from './projects';
 

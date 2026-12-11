@@ -5,7 +5,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 import { useProjectWorkOrderPanels } from '@/src/hooks/useProjectWorkOrderPanels';
-import { WhenNearViewport } from '@/src/components/ui';
+import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { ListState } from '@/src/components/blocks/ListState';
 
 import WorkOrderPlanVsActual from '../project-detail/WorkOrderPlanVsActual';

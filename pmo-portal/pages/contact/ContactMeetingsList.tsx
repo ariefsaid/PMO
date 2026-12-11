@@ -2,12 +2,13 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { DataTable, ListPage } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import type { ContactMeetingRef } from '@/src/lib/db/meetings';
 import { CONTACT_MEETINGS_ID, contactMeetingsCollection } from './contactCollections';
 
+import { DataTable } from '@/src/components/templates/table';
 export const ContactMeetingsList: React.FC<{ query: Pick<UseQueryResult<ContactMeetingRef[]>, 'data' | 'isPending' | 'isError' | 'refetch'> }> = ({ query }) => {
   const { t } = useTranslation();
   const title = t('crm:contactRecord.meetings.title', 'Meetings');

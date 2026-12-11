@@ -4,12 +4,15 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, buttonClasses, GateNotice, Icon, DataTable, ListPage, ProgressBar, StatusPill, Tooltip, cycleSort, sortTableRows,
-  useColumnVisibility, useUrlFilters,
-  type Column, type RowMenuItem, type SortState,
-} from '@/src/components/ui';
-import type { PaginationState } from '@/src/components/ui/PaginationFooter';
+import { ProgressBar, useUrlFilters } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import type { PaginationState } from '@/src/components/templates/table/PaginationFooter';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -29,7 +32,7 @@ import { WorkOrderProjectPanels } from './WorkOrderProjectPanels';
 import { WorkOrderImport } from '../project-detail/WorkOrderImport';
 import { NewWorkOrderModal } from './NewWorkOrderModal';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
-import { dropBlankColumns } from '@/src/components/ui/dataTableColumns';
+import { dropBlankColumns } from '@/src/components/templates/table/dataTableColumns';
 import {
   WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines,
   EMPTY_WORK_ORDER_LIST_VIEW, workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
@@ -38,6 +41,15 @@ import {
 } from './workOrdersListView';
 import { ListFilterChips } from '../lists/ListFilterChips';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type Column,
+  type RowMenuItem,
+  type SortState,
+} from '@/src/components/templates/table';
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy'] as const;
 
 export interface WorkOrdersBoardProps {

@@ -1,16 +1,11 @@
 import React, { useCallback } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Card,
-  CardHead,
-  CardPad,
-  Combobox,
-  Icon,
-  type ComboboxOption,
-  useToast,
-} from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';

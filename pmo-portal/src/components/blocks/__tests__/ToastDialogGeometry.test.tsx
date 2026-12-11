@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { ConfirmDialog, Drawer, ToastProvider, useToast } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { ToastProvider, useToast } from '@/src/components/blocks/Toast';
 
 const ToastTrigger = () => {
   const { toast } = useToast();

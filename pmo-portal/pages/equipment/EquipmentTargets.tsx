@@ -1,7 +1,9 @@
 import React, { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { Button, TextField, useToast } from '@/src/components/ui';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { EquipmentTargetsContext, useEquipmentTargets, useSetEquipmentTargets } from '@/src/hooks/useEquipmentTargets';
 import { DEFAULT_EQUIPMENT_TARGETS } from '@/src/lib/db/equipmentAvailability';

@@ -1,14 +1,7 @@
 import React, { useState } from 'react';
-import {
-  EntityFormModal,
-  TextField,
-  TextArea,
-  SelectField,
-  FormSection,
-  FormGrid,
-  useEntityForm,
-  type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormSection, FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { CrmActivityKind, CrmActivityRow } from '@/src/lib/db/crmActivities';

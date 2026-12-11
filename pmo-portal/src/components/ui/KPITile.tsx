@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { cn } from './cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
-import { Icon, type IconName } from './icons';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Tooltip } from './Tooltip';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';

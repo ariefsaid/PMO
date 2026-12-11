@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { buttonClasses, Icon, ListPage } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Icon } from '@/src/components/blocks/Icon';
 import StockLedger from '@/pages/stock/StockLedger';
 import ConsumptionReport from './ConsumptionReport';
 import { usePermission } from '@/src/auth/usePermission';

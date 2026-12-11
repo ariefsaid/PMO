@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 const h = vi.hoisted(() => ({ save: vi.fn(), may: true, failed: false }));
 vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({ PROJECT_CLASSIFICATION_OPTIONS_KEY: 'project-classification-options', useProjectClassificationOptions: () => ({ data: h.failed ? undefined : { serviceLines: ['Engineering'], sectors: ['Energy'] }, isError: h.failed, refetch: vi.fn() }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { orgSettings: { setProjectClassificationOptions: h.save } } }));

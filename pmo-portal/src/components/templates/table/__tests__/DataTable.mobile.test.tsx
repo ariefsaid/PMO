@@ -26,7 +26,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable, type Column } from '../DataTable';
-import { Button } from '@/src/components/ui/Button';
+import { Button } from '@/src/components/blocks/ActionButton';
 
 interface Row {
   id: string;

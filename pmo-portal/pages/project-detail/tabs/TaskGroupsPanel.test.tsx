@@ -20,7 +20,7 @@ vi.mock('@/src/hooks/useTaskGroups', () => ({
     remove: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
-vi.mock('@/src/components/ui', async (orig) => ({ ...(await orig<typeof import('@/src/components/ui')>()), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<typeof import('@/src/components/blocks/Toast')>()), useToast: () => ({ toast: vi.fn() }) }));
 
 import TaskGroupsPanel from './TaskGroupsPanel';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';

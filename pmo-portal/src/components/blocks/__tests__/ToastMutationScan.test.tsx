@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { Drawer, ToastProvider } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 afterEach(() => vi.restoreAllMocks());
 

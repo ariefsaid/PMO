@@ -1,9 +1,17 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, EntityFormModal, FormGrid, Icon, ListPage, SelectField, Tabs, TextField, tabId, tabPanelId, useToast, useUrlFilters, type Column, type SubmitError } from '@/src/components/ui';
+import { tabId, tabPanelId, useUrlFilters } from '@/src/components/ui';
+import { Tabs } from '@/src/components/blocks/Tabs';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
@@ -22,6 +30,7 @@ import {
   certificateColumns, certificateGroupOf, certificateGroupOptions, certificateViewOptions,
 } from './list/certificateListConfig';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type View = 'certificates' | 'rates';
 
 /** New certificate: a subcontract purchase order and a calendar month. The server derives everything else. */

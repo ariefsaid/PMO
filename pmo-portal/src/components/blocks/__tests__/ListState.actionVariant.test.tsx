@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 
 const recordedVariants = vi.hoisted(() => [] as string[]);
 

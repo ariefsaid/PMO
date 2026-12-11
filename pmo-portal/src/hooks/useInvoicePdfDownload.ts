@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { repositories } from '@/src/lib/repositories';
 import { triggerBlobDownload } from '@/src/lib/download';
 import { safePdfFilename } from '@/src/lib/invoicePdfFilename';

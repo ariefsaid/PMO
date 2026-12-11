@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, Icon, ListPage, useColumnVisibility, useToast, type Column } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
@@ -15,6 +19,7 @@ import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutation
 import { unitLabel } from './equipmentLabels';
 import { VendorResponseSummaryCard } from './VendorResponseSummary';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 type Pending = { kind: 'archive' | 'delete'; asset: EquipmentAssetRow } | null;
 
 /** Equipment → Assets: the thin asset reference (FR-EQU-020/022). Archive over delete (ADR-0018); Admin may delete an unused one. */

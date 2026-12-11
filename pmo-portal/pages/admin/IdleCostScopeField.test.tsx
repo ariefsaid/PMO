@@ -2,7 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** AC-IWR-012: the "Idle cost covers" choice lives in Administration › Modules › Billing extras (#2746 moved it there). */
 const h = vi.hoisted(() => ({ role: 'Admin' as string, on: true, scope: 'labour_average' as string, setScope: vi.fn() }));

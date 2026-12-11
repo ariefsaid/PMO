@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, useToast } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { Checkbox } from '@/src/components/ui/Checkbox';
-import { SelectField, TextField } from '@/src/components/ui/FormFields';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { usePermission } from '@/src/auth/usePermission';
 import { useRefusalText } from '@/src/lib/refusals';

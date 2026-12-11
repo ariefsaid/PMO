@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { I18nextProvider } from 'react-i18next';
 import { EntityFormModal } from '../EntityFormModal';
-import { TextField } from '@/src/components/ui/FormFields';
+import { TextField } from '@/src/components/blocks/fields';
 import { parseMissingKeyHandler } from '@/src/lib/i18n';
 
 // ---------------------------------------------------------------------------

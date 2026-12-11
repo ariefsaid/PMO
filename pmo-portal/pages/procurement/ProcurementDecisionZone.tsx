@@ -1,5 +1,5 @@
-import { DateField } from '@/src/components/ui/DateField';
-import { TaxRateFields } from '@/src/components/ui/TaxRateFields';
+import { DateField } from '@/src/components/blocks/fields';
+import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 /**
  * ProcurementDecisionZone — the DecisionCard region of the procurement detail
@@ -26,19 +26,14 @@ import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { groupRefIsPmoAuthored } from './groupRef';
-import {
-  Card,
-  CardPad,
-  Button,
-  FieldError,
-  FormGrid,
-  SelectField,
-  Icon,
-  MobileDecisionBar,
-  RecordActionZone,
-  useMoneyInputMask,
-  type MobileDecisionAction,
-} from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/ui';
+import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
+import { Card, CardPad } from '@/src/components/blocks/Card';
+import { FieldError, FormGrid } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { purchaseAttribution } from './purchaseAttribution';
 import { BillHoldNotice } from './BillHoldNotice';

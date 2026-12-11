@@ -11,7 +11,7 @@ import {
   DialogPortal,
   DialogTitle,
 } from '@/src/components/shadcn/dialog';
-import { FieldError } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
 import {

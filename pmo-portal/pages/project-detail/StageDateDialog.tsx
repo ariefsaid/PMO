@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, SelectField, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatDayYear } from '@/src/lib/format';
 import { STAGE_KEY_DATE_LABEL } from '@/components/salesPipeline';
 import type { ProjectStatus } from '@/src/lib/db/projectTransitions';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 interface StageDateDialogProps {
   title: string;

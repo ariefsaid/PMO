@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { listState, mutations, fileUploadState, revisionState, repositoryState } = vi.hoisted(() => ({
   listState: { data: [], isPending: false, isError: false, refetch: vi.fn() },

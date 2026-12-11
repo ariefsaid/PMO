@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -61,8 +61,8 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
   data: h.route === 'external' ? [{ id: 'o-1', orgId: 'org-1', externalTier: 'erpnext', domain: 'revenue' }] : [],
   isError: false,
 }) }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...real, useToast: () => ({ toast: h.toast }) };
 });
 

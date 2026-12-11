@@ -3,28 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button } from '@/src/components/shadcn/button';
-import {
-  CalendarDays, ChartNoAxesCombined, Check, Clock3, DollarSign, FileSpreadsheet, FileText, FolderKanban,
-  Inbox, LayoutGrid, Loader2Icon, LockKeyhole, ShoppingCart, Table2, TriangleAlert, type LucideIcon,
-} from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 
-/** The empty-state icons a screen may ask for, by the app's icon names. */
-const ICONS = {
-  cal: CalendarDays,
-  cart: ShoppingCart,
-  check: Check,
-  clock: Clock3,
-  doc: FileText,
-  dollar: DollarSign,
-  folder: FolderKanban,
-  grid: LayoutGrid,
-  inbox: Inbox,
-  lock: LockKeyhole,
-  pipe: ChartNoAxesCombined,
-  reports: FileSpreadsheet,
-  table: Table2,
-} satisfies Record<string, LucideIcon>;
-export type ListStateIcon = keyof typeof ICONS;
+/** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
+export type ListStateIcon = IconName;
 
 /** The action button looks: the app's names for the library variants. */
 export type ListStateActionVariant = 'primary' | 'outline' | 'ghost' | 'destructive' | 'success';
@@ -310,10 +293,9 @@ function withoutTryAgain(body: React.ReactNode, sentence: string, clause: string
   return body;
 }
 
-const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => {
-  const Glyph = ICONS[name] ?? Inbox;
-  return <Glyph data-icon={name} width="1em" height="1em" aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />;
-};
+const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
+  <Icon name={name} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
+);
 
 export const ListState: React.FC<ListStateProps> = ({
   variant,
@@ -406,7 +388,7 @@ export const ListState: React.FC<ListStateProps> = ({
     // a tinted frame and a destructive headline.
     return (
       <div role="alert" aria-live="assertive" className={cn('flex items-start gap-x-2 text-control', quiet ? 'py-2' : 'rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3', className)}>
-        <span className="flex h-lh shrink-0 items-center"><TriangleAlert data-icon="alert" width="1em" height="1em" aria-hidden className="size-5 text-destructive" /></span>
+        <span className="flex h-lh shrink-0 items-center"><Icon name="alert" aria-hidden className="size-5 text-destructive" /></span>
         <div className="min-w-0 flex-1 text-foreground">
           {/* O18: a page whose only content is this error keeps its level-one heading. */}
           {title && (titleAsPageHeading

@@ -1,10 +1,15 @@
-import { ReturnedBanner } from '@/src/components/ui/ReturnedBanner';
+import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
-import { AccessDenied, RecordHeader, RecordShell, RecordStack, type PageStat, StatusPill, useToast } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';

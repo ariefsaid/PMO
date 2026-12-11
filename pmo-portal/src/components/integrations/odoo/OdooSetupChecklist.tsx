@@ -1,6 +1,9 @@
 /** The Odoo setup steps (FR-ODC-110, plan S5-T6). A tier-keyed list: ERPNext's activity-type and budget-category steps never appear here. */
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Icon, SelectField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { sendsFinished } from '@/src/lib/adapterSeam/odoo/sendsFinished';
 import React, { useState } from 'react';
 import { useMasterRecords, useOdooConnection, useOdooConfigProposal, useOdooConnectStatus, useOdooEmploy, useOdooJournalProposal, useOdooSetup, type JournalCandidate } from '@/src/hooks/useOdoo';

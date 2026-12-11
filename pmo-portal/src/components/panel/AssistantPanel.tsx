@@ -16,7 +16,7 @@
  */
 import React, { useEffect, useRef, useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useFocusTrap } from '@/src/hooks/useFocusTrap';
 import { useAssistantPanel, type TranscriptEntry, type TrailStep } from '@/src/hooks/useAssistantPanel';
 import { useAgentAttachments } from '@/src/hooks/useAgentAttachments';

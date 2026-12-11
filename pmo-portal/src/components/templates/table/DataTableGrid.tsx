@@ -16,7 +16,7 @@ import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { cn } from '@/src/components/ui/cn';
 import { RowMenu, type RowMenuItem } from './RowMenu';
-import { RowOpenControl } from '@/src/components/ui/RowOpenControl';
+import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/components/ui/useTableColumnSizing';

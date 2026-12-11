@@ -6,7 +6,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SelectField } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { repositories } from '@/src/lib/repositories';
 import { useOdooConnection, useOdooProjectLinks, useOdooSetup } from '@/src/hooks/useOdoo';

@@ -4,7 +4,7 @@ import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/ui/cn';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { RowMenu, MenuButton, type RowMenuItem } from './RowMenu';
@@ -23,7 +23,7 @@ import { cycleSort, isColumnSortable, sortTableRows } from './dataTableSort';
 import { isColumnHideable, useColumnVisibility } from './useColumnVisibility';
 import { ColumnChooser } from './ColumnChooser';
 import type { GroupedRowEntry } from './DataTableShared';
-import type { ButtonVariant } from '@/src/components/ui/buttonClasses';
+import type { ButtonVariant } from '@/src/components/blocks/ActionButton';
 
 export { RowMenu, MenuButton, type RowMenuItem };
 export { Toolbar, SearchMini, type SearchMiniProps };

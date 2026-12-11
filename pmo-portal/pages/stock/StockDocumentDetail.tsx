@@ -4,7 +4,14 @@ import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, PageHeader, RecordHeader, RecordShell, StatusPill, useToast, type Column, Icon } from '@/src/components/ui';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockFailureNotice } from '@/src/components/stock/useStockErrorText';
@@ -23,6 +30,7 @@ import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 import { StockDocumentAttachments } from './StockDocumentAttachments';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 function StockWorkOrder({ order }: { order: { id: string; wo_number: string | null; title: string } }) {
   const { t } = useTranslation('stock');
   return <span>{t('detail.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${order.id}`}>{order.wo_number ?? order.title}</Link></span>;

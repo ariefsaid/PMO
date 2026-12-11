@@ -11,7 +11,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
-import { ListPage, DataTable, cycleSort, sortTableRows, useColumnVisibility, type SortState, Button, Icon, useToast, useUrlFilters, TaxBasisLabel, MenuButton, StatusPill } from '@/src/components/ui';
+import { useUrlFilters, TaxBasisLabel } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
@@ -51,6 +56,14 @@ import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChi
 import { FLUSH_TOOLBAR, GRID_BLEED } from '@/pages/finance/receivables/ReceivablesLayout';
 import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type SortState,
+  MenuButton,
+} from '@/src/components/templates/table';
 type InvoiceGroupMode = 'none' | 'client' | 'project' | 'step';
 
 interface SalesInvoicesProps {

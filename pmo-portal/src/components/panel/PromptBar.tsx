@@ -15,8 +15,9 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/ui/cn';
-import { Icon } from '@/src/components/ui/icons';
-import { FileInput, TextArea } from '@/src/components/ui/FormFields';
+import { Icon } from '@/src/components/blocks/Icon';
+import { FileInput } from '@/src/components/blocks/FileInput';
+import { TextArea } from '@/src/components/blocks/fields';
 import type { ClassifiedUploadError } from '@/src/lib/uploadTransport';
 import {
   AGENT_ATTACHMENT_ACCEPT,

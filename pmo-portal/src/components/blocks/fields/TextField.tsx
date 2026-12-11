@@ -1,6 +1,6 @@
 import React from "react";
 import { cn } from "@/src/components/ui/cn";
-import { Icon } from "@/src/components/ui/icons";
+import { Icon } from "@/src/components/blocks/Icon";
 import { FieldShell, formControlInvalid } from "@/src/components/ui/FormFields";
 import { formControlShell } from "@/src/components/shadcn/input";
 import { getDateLocale } from "@/src/lib/locale/activeLocale";

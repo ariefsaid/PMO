@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, ConfirmDialog, DataTable, EntityFormModal, FormGrid, Icon, NumberField, SelectField, StatusPill, TextArea, TextField, useToast, type Column } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FormGrid } from '@/src/components/blocks/form';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -11,11 +20,12 @@ import { useOpenToolReports, useToolKit, useToolLines, useToolMayManage, useTool
 import type { KitItem, ToolLineRow, ToolReportRow } from '@/src/lib/repositories/crewTools';
 import { crewToolRepository } from '@/src/lib/repositories/crewTools';
 import { canReport, summariseLine, type ToolReport, type ToolReportKind, type ToolResolution } from '@/src/lib/crewToolQuantity';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatDay } from '@/src/lib/format';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { useCrewToolErrorText } from './crewErrors';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const TASK_PILL: Record<string, 'open' | 'progress' | 'overdue'> = { 'To Do': 'open', 'In Progress': 'progress', Blocked: 'overdue', Done: 'open' };
 
 const asReport = (r: ToolReportRow): ToolReport => ({ id: r.id, kind: r.kind, qty: r.qty, status: r.status, due_on: r.due_on });

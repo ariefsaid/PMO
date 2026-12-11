@@ -8,7 +8,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SafetyDayDetail, SafetyTalk } from '@/src/lib/db/safetyDays';
 
 /** #2596 — the five parts' own write behaviour: what a field enterer can record, what the form refuses,

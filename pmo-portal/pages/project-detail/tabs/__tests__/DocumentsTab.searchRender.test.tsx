@@ -132,7 +132,7 @@ vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'admin-1', org_id: 'org-1' } }),
 }));
 
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerProvider } from '@/src/components/documents';
 import { paints, tableProbe } from '@/test/dataTableProbe';
 import DocumentsTab from '../DocumentsTab';

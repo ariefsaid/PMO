@@ -1,7 +1,7 @@
 import React from 'react';
 import { vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from './bahasa';
 import { renderWithQueryClient } from './renderWithQueryClient';
 

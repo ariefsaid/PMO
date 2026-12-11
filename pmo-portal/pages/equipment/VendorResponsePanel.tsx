@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, EntityFormModal, RecordSection, TextField, useToast, type Column } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -12,6 +17,7 @@ import { vendorResponseSummary } from '@/src/lib/vendorResponse';
 import { VendorResponseSummaryTable } from './VendorResponseSummary';
 import { DateTime24Field } from './DateTime24Field';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The last 12 months, by breakdown start date (the read is bounded to 400 days). */
 const yearBefore = (today: string): string => {
   const d = new Date(`${today}T00:00:00Z`);

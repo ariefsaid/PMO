@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextField } from '@/src/components/ui/FormFields';
+import { TextField } from '@/src/components/blocks/fields';
 import { parseMoneyInputAtScale } from '@/src/lib/format';
 import { parseTaxBaseFraction } from '@/src/lib/taxTreatment';
 import type { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';

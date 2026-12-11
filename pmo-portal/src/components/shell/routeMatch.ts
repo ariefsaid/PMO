@@ -1,6 +1,6 @@
 import { shippedTerm } from '@/src/lib/i18n/orgTerms';
 import { matchPath } from 'react-router';
-import type { IconName } from '@/src/components/ui/icons';
+import type { IconName } from '@/src/components/blocks/Icon';
 import type { Action, Entity } from '@/src/auth/policy';
 import type { BreadcrumbPart } from './Breadcrumb';
 import { projectStatusGroup, type ProjectStatusGroup } from '@/src/lib/db/projectTransitions';

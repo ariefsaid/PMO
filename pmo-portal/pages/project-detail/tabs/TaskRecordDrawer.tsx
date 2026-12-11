@@ -1,17 +1,15 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  buttonClasses,
-  Drawer,
-  MenuButton,
-  StatusPill,
-} from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
 
+import { MenuButton } from '@/src/components/templates/table';
 interface TaskRecordDrawerProps {
   task: TaskWithRefs | null;
   allTasks: TaskWithRefs[];

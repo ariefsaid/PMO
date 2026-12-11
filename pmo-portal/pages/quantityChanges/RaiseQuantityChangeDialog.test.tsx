@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** #2578 raise dialog: only over-contract, allocated, unit-rate lines are offered; R is checked before the server is asked (AC-QCR-004/005/006). */
 const h = vi.hoisted(() => ({

@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/components/shadcn/cn';
 
 export interface HelpPopoverProps {

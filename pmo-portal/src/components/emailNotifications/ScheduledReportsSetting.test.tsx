@@ -11,7 +11,7 @@ import i18next from 'i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import en from '../../../public/locales/en/emailNotifications.json';
 import id from '../../../public/locales/id/emailNotifications.json';
 

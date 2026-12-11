@@ -3,7 +3,11 @@ import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/us
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { Button, buttonClasses, SelectField, TaxBasisLabel, useToast, type Column } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { usePermission } from '@/src/auth/usePermission';
@@ -60,6 +64,7 @@ import { WorkOrderImport } from '../WorkOrderImport';
 import { WorkOrderListsProvider } from '@/src/components/WorkOrderListsProvider';
 import { bucketWorkOrders, type WorkOrderGroupBy } from '@/src/lib/workOrderGrouping';
 
+import { type Column } from '@/src/components/templates/table';
 /**
  * The work-order surface for one project (#566) — the client's inbound POs and the drawdown they
  * make against the project's committed ceiling (OD-WO-2 / OD-CR-13).

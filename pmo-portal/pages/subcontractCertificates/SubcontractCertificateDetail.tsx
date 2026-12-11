@@ -1,7 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, buttonClasses, ConfirmDialog, DataTable, DateField, EntityFormModal, ErrBanner, FormGrid, Icon, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill, TextField, useToast, type Column, type RecordMenuItem, type SubmitError } from '@/src/components/ui';
+import { ErrBanner } from '@/src/components/blocks/ErrBanner';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
@@ -17,6 +30,7 @@ import type { CertificateView, ExcludedSource, MeasuredDay } from '@/src/lib/db/
 import { BACKCHARGE_REASON_DEFAULT, REASON_CODES, STATUS_DEFAULT, STATUS_VARIANT } from './certificateUi';
 import { useCertificateErrorText } from './useCertificateErrorText';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type Dialog = 'return' | 'cancel' | 'bill' | 'backcharge' | { setAside: MeasuredDay } | null;
 
 const REASON_DEFAULTS: Record<string, string> = {

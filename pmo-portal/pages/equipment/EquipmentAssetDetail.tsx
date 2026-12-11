@@ -1,7 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, Icon, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, Switch, useToast, type Column } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
@@ -26,6 +34,7 @@ import { basisLabel, driverLabel, unitLabel } from './equipmentLabels';
 import { clientPassLabel, clientPassVariant } from './clientPass';
 import { fromIso, monthStart } from './equipmentWeek';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type T = ReturnType<typeof useTranslation>['t'];
 const rangeFor = (today: string) => ({ from: monthStart(today, -11), to: today });
 

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Checkbox, DataTable, type Column } from '@/src/components/ui';
+import { DataTable, type Column } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 
 type Row = { id: string; name: string };
 const rows: Row[] = [{ id: 'a', name: 'Bill A' }, { id: 'b', name: 'Bill B' }];

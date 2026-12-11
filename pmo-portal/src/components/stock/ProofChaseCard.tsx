@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useMyStockLocations } from '@/src/hooks/useStock';
 import { useProofStatus, useTransferSettings } from '@/src/hooks/useStockTransfers';

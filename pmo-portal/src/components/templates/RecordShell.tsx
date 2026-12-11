@@ -2,12 +2,12 @@ import React from 'react';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { BackBar } from '@/src/components/shell/BackBar';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { cn } from '@/src/components/ui/cn';
 import { Drawer } from './Drawer';
-import { Icon } from '@/src/components/ui/icons';
-import { SelectField } from '@/src/components/ui/FormFields';
-import { Tabs, type TabItem } from '@/src/components/ui/Tabs';
+import { Icon } from '@/src/components/blocks/Icon';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
 
 export interface RecordTrailPart {
   label: string;

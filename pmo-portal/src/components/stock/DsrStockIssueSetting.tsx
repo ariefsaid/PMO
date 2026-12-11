@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, SelectField } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField } from '@/src/components/blocks/fields';
 import { useConsumableFlags, useDsrStockMutations, useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 import { useStockErrorText } from './useStockErrorText';
 

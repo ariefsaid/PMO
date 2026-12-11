@@ -2,9 +2,16 @@ import { AdministrationActions, AdministrationTitleAddon } from '@/src/component
 import { Badge } from '@/src/components/reui/badge';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, NumberField, SelectField, TextField, useToast, type Column, type SubmitError } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FieldError, FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ListPage } from '@/src/components/ui/ListPage';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/components/ui/cn';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
@@ -18,6 +25,7 @@ import {
 } from '@/src/lib/db/taskTemplates';
 import { autoEventLabel, recordFieldLabel, recordTypeLabel } from '@/src/lib/taskTemplateLabels';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * Administration › Task templates (#3194, FR-TTPL-052): the organisation's reusable groups of tasks, each about one record
  * type, with subtasks (one level), the order between tasks, who does each and when. Admin only via

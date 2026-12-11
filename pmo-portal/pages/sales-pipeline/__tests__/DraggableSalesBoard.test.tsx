@@ -4,7 +4,7 @@ import { render, screen, within, act, waitFor, cleanup } from '@testing-library/
 import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { AppError } from '@/src/lib/appError';

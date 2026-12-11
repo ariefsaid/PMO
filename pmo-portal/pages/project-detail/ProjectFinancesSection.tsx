@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, TaxBasisLabel, type Column } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -20,6 +21,7 @@ import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { ProjectEquipmentPanel } from './ProjectEquipmentPanel';
 import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 export function ProjectFinancesSection({ project }: { project: ProjectWithRefs }) {
   const { t } = useTranslation('project');
   const may = usePermission();

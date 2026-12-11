@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 
 const milestoneState = {

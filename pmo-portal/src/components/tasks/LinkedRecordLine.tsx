@@ -6,7 +6,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel, type StatusRecord } from '@/src/lib/status/statusMap';
 import { recordPath } from './recordPaths';
 import { closedReasonOf, recordLinkOf, type RecordLinkType, type TaskLinkedRecord, type TaskRow } from '@/src/lib/db/tasks';

@@ -9,7 +9,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { setActiveLocale, resetActiveLocale } from '@/src/lib/locale/activeLocale';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── Mock useProcurementDetail (ExpandedPanel fetches on mount, not relevant here) ──
 vi.mock('@/src/hooks/useProcurementDetail', () => ({

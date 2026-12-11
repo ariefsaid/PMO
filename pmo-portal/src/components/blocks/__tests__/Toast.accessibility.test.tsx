@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { toast as sonnerToast } from 'sonner';
 import { ToastProvider, useToast, type ToastKind } from '../Toast';
-import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 
 let fire: (title: string, sub?: string, kind?: ToastKind) => void;
 const Harness: React.FC = () => {

@@ -14,7 +14,7 @@ import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { listMock, catalogueMock, createMock, updateMock, deleteMock, setPushMock } = vi.hoisted(() => ({
   listMock: vi.fn(),

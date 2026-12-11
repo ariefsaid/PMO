@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { buildManagementPack, type PackRow } from '@/src/lib/reports/managementPack';
 import type { ManagementPackFacts } from '@/src/lib/db/managementPack';
 
@@ -27,8 +27,8 @@ const h = vi.hoisted(() => ({
   capturedColumns: [] as Array<{ key: string; exportValue?: (row: PackRow) => unknown }>,
 }));
 
-vi.mock('@/src/components/ui', async (orig) => {
-  const actual = await orig<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/templates/table/DataTable', async (orig) => {
+  const actual = await orig<typeof import('@/src/components/templates/table/DataTable')>();
   return {
     ...actual,
     DataTable: (props: React.ComponentProps<typeof actual.DataTable>) => {

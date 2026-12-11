@@ -1,8 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, Combobox, ConfirmDialog, DataTable, DateField, FieldError, MobileActionBar, ReadState, ReasonDialog, resolveReadState, SelectField, StatusPill, TextField, useToast, useUrlFilters, type Column } from '@/src/components/ui';
+import { resolveReadState, useUrlFilters } from '@/src/components/ui';
+import { ReadState } from '@/src/components/blocks/ReadState';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FieldError } from '@/src/components/blocks/form';
+import { Combobox, DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useReleaseHolds } from '@/src/hooks/useMedicalRelease';
@@ -19,6 +28,7 @@ import { WorkOrderPicker } from './CrewPickers';
 import { useCrewErrorText } from './crewErrors';
 import { HeadCountSection } from './HeadCountSection';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES: TickStatus[] = ['unmarked', 'present', 'absent', 'leave', 'off_rotation'];
 const NO_HOLDS: ReadonlyMap<string, ReleaseState> = new Map();

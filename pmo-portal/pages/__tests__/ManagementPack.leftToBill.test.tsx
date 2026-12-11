@@ -4,7 +4,7 @@ import i18next from 'i18next';
 import idFinanceHub from '../../public/locales/id/financeHub.json';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 // The real derivation: the page, the home selectors and this test all read the same pack.
 import { buildManagementPack, selectLeftToBillTotals, type ManagementPack as Pack } from '@/src/lib/reports/managementPack';
 import { selectLeftToBillByProject } from '@/src/components/dashboard/restructure/useCompanyFigures';

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { addBuilderFilter } from './projectFilterBuilder.helpers';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * B-11 (AC-W2-IXD-009): When an Engineer opens the Projects page the status

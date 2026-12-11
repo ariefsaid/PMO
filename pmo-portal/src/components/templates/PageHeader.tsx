@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpPopover } from '@/src/components/ui/HelpPopover';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { FigureHelpList } from '@/src/components/ui/FigureScope';
 import { useFigureScope } from '@/src/components/ui/useFigureScope';
 import { cn } from '@/src/components/ui/cn';

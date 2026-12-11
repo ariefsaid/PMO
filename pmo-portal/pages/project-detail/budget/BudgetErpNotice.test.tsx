@@ -10,7 +10,7 @@ import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { RAW_ADAPTER_TOKEN } from '@/src/lib/testing/rawAdapterToken';
 import type { BudgetPushStatusRow } from '@/src/lib/repositories/budgetProjection';

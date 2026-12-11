@@ -12,7 +12,9 @@ import { useOrgLocaleDefaults, useResolvedLocale } from '@/src/hooks/useResolved
 import { resolveLocale } from '@/src/lib/locale/resolveLocale';
 import { isValidTimeZone, listTimeZoneIds } from '@/src/lib/locale/timezones';
 import { formatMoneyInputValue } from '@/src/lib/format';
-import { Button, Combobox, SelectField, UnsavedChangesDialog, type ComboboxOption } from '@/src/components/ui';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { EmailOptOutSetting } from '@/src/components/emailNotifications/EmailOptOutSetting';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';

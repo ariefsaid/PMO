@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { Drawer } from '../Drawer';
-import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 
 // ---------------------------------------------------------------------------
 // Drawer — the right-side quick-view sheet (Wave-5 Cluster 6).

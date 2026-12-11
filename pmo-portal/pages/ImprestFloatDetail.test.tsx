@@ -5,7 +5,7 @@ import { fireEvent, render, screen, within, waitFor, cleanup } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import enWaitingList from '../public/locales/en/waitingList.json';
 import idWaitingList from '../public/locales/id/waitingList.json';
 import enImprest from '../public/locales/en/imprest.json';

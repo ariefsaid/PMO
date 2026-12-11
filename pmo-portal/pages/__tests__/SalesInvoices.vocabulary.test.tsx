@@ -53,8 +53,8 @@ vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'finance-1', org_id: 'org-1' }, role: state.role }) }));
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: vi.fn(() => 'pmo') }));
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: [], isError: false }) }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });
 
