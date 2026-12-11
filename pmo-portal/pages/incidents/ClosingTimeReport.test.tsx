@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -135,6 +135,15 @@ describe('ClosingTimeReport (AC-CTR-001 - AC-CTR-009)', () => {
     expect(screen.getByText('Electrical')).toBeInTheDocument();
     expect(screen.getByText(/2\.0 days/i)).toBeInTheDocument(); // 48.5h formatted as 2.0 days
     expect(screen.getByText(/12 hrs/i)).toBeInTheDocument(); // 12.0h formatted as 12 hrs
+  });
+
+  it('renders inside the list page template, with the figures as its summary tiles', () => {
+    renderComponent();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent('Issue closing-time report');
+    const page = header.parentElement as HTMLElement;
+    expect(within(page).getByTestId('closing-report-kpis')).toBeInTheDocument();
+    expect(within(page).getByText('Civil Works')).toBeInTheDocument();
   });
 
   it('allows switching date range presets (AC-CTR-005)', async () => {

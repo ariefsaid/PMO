@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, DateField, ListState, PageHeader, SelectField, Icon } from '@/src/components/ui';
+import { Button, Card, DateField, ListPage, ListState, SelectField, Icon } from '@/src/components/ui';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useSafetySummary, useSafetySummaryDetail } from '@/src/hooks/useSafetyDays';
 import { useSafetyTargets } from '@/src/hooks/useSafetyTargets';
@@ -56,12 +56,14 @@ const SafetySummary: React.FC = () => {
   const hidden = figures.filter((f) => f.hidden);
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={t('summary.title', 'Safety summary')}
-        action={client
-          ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
-          : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>} />
-      <p className="-mt-3 text-control text-muted-foreground">{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</p>
+    <ListPage
+      title={t('summary.title', 'Safety summary')}
+      primaryAction={client
+        ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
+        : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}
+      banner={<p className="text-control text-muted-foreground">{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</p>}
+    >
+    <div className="space-y-6 p-3">
       <div className="flex flex-wrap items-end gap-3 print:hidden">
         <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
         {!client && (
@@ -140,6 +142,7 @@ const SafetySummary: React.FC = () => {
           </>
         )}
     </div>
+    </ListPage>
   );
 };
 export default SafetySummary;
