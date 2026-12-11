@@ -8,7 +8,7 @@
  */
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Icon, ICON_NAMES } from '../icons';
+import { Icon, ICON_NAMES } from '..';
 
 describe('Icon', () => {
 
