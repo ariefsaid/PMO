@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- temporary re-export shim for the part moves (#3478) */
 export { FieldError, FormErrorStrip, FormGrid, FormSection } from './Frame';
 export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps } from './Frame';
 export { FormFooter } from './FormFooter';

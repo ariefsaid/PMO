@@ -21,6 +21,7 @@ import { useMoneyInputMask } from './useMoneyInputMask';
 export { FieldError, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
 export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps } from '@/src/components/blocks/form';
 
+// eslint-disable-next-line react-refresh/only-export-components -- temporary re-export for the part moves (#3478)
 export { FieldShell, formControlInvalid, compactControlShell, type FieldShellProps } from '@/src/components/blocks/form/FieldShell';
 import { FieldShell, formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 
