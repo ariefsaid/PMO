@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordHeader, RecordSection, RecordStack, StatusPill } from '@/src/components/ui';
+import { ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { useWoTransfer } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -35,15 +35,22 @@ const StockWorkOrderTransferDetail: React.FC = () => {
   const ret = x.halves.find((h) => h.kind === 'return');
   const iss = x.halves.find((h) => h.kind === 'issue');
   return (
-    <div>
-      {back}
-      <RecordHeader
+    <RecordShell
+      trail={[{ label: t('workOrderTransfer.title'), href: '/stock/work-order-transfer' }, { label: x.number }]}
+      back={{ label: t('workOrderTransfer.title'), onBack: () => navigate('/stock/work-order-transfer') }}
+      header={<RecordHeader
         panelInset
         clampNameOnMobile
         name={`${t('workOrderTransfer.detailTitle')} ${x.number}`}
         status={<StatusPill variant="neutral">{t('workOrderTransfer.recorded', 'Recorded')}</StatusPill>}
         meta={<span>{formatDay(x.occurredOn)}</span>}
-      />
+      />}
+      items={[{ value: 'move', label: t('workOrderTransfer.moves', 'The move') }]}
+      value="move"
+      onChange={() => {}}
+      ariaLabel={t('workOrderTransfer.title')}
+      idBase="wo-transfer"
+    >
       <RecordStack>
         <RecordSection title={t('workOrderTransfer.moves', 'The move')}>
           <dl className="max-w-3xl space-y-3">
@@ -59,7 +66,7 @@ const StockWorkOrderTransferDetail: React.FC = () => {
           </ul>
         </RecordSection>
       </RecordStack>
-    </div>
+    </RecordShell>
   );
 };
 export default StockWorkOrderTransferDetail;

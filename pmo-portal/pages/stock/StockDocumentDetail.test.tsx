@@ -95,6 +95,14 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     expect(screen.queryByRole('columnheader', { name: /^Value$/ })).toBeNull();
   });
 
+  it('T3 the document renders inside the record shell', async () => {
+    documents.get.mockResolvedValue(detail({ kind: 'receive', number: 'RCV-1' }));
+    renderPage();
+    const shell = await screen.findByTestId('record-shell');
+    expect(shell).toHaveTextContent('RCV-1');
+    expect(shell.querySelector('nav[aria-label]')).not.toBeNull();
+  });
+
   it('AC-WORP-004 opens the readable work order named by the stock document', async () => {
     documents.get.mockResolvedValue(detail({ work_order_id: 'wo1', work_order: { id: 'wo1', wo_number: 'WO-1', title: 'Install' } }));
     renderPage();
