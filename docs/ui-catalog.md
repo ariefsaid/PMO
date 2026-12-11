@@ -36,6 +36,7 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 
 | Name | Tier | What it does | Use when | Example screen |
 |---|---|---|---|---|
+| `form` | Block | The form grid, sections, errors, footer and controlled-form helper | A screen assembles a record form | `pages/Companies.tsx` |
 | `ActionButton` | Block | A library button with the app's variants, loading state and icon-only control | An action needs a button or matching link classes | `pages/Companies.tsx` |
 | `Icon` | Block | A named icon with the app's existing size and accessibility defaults | A control or label needs an icon | `pages/Companies.tsx` |
 | `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |

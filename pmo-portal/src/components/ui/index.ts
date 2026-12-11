@@ -121,39 +121,27 @@ export { MobileActionStrip, type MobileActionStripProps } from './MobileActionSt
 // --- CRUD form primitives (Phase 1, crud-components §2) ---
 export {
   FieldShell,
-  FieldError,
   NumberField,
-  FormGrid,
-  FormSection,
   FormActions,
   type FieldShellProps,
-  type FieldErrorProps,
   type NumberFieldProps,
-  type FormGridProps,
-  type FormSectionProps,
   type FormActionsProps,
 } from './FormFields';
+export { FieldError, FormErrorStrip, FormGrid, FormSection, FormFooter, useEntityForm } from '@/src/components/blocks/form';
+export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps, FormFooterProps, SubmitError, UseEntityForm, UseEntityFormOptions, ValidateFn, FieldProps } from '@/src/components/blocks/form';
 export { TextField, type TextFieldProps } from '@/src/components/blocks/fields/TextField';
 export { TextArea, type TextAreaProps } from '@/src/components/blocks/fields/TextArea';
 export { SelectField, type SelectFieldProps, type SelectOption } from '@/src/components/blocks/fields/SelectField';
 export { DateField, type DateFieldProps } from '@/src/components/blocks/fields/DateField';
 export { Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
-export { FormFooter, type FormFooterProps } from './FormFooter';
 export { useMoneyInputMask } from './useMoneyInputMask';
 export {
   EntityFormModal,
   type EntityFormModalProps,
   type DiscardCopy,
   type ErrorSummaryItem,
-  type SubmitError,
 } from './EntityFormModal';
 export {
-  useEntityForm,
-  type UseEntityForm,
-  type UseEntityFormOptions,
-  type ValidateFn,
-  type FieldProps,
-} from './useEntityForm';
 export { FilterBar, type FilterBarProps, type FilterBarFilter } from './FilterBar';
 export { useUrlFilters } from './useUrlFilters';
 export { parsePageParam, useClampPage } from './usePageParam';

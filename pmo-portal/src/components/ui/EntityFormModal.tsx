@@ -56,13 +56,8 @@ export interface DiscardCopy {
   cancelLabel: string;
 }
 
-/** A rejected mutation, already classified for humans (see `classifyMutationError`). */
-export interface SubmitError {
-  headline: string;
-  detail?: string;
-  /** Optional way to fix it, rendered under the detail (e.g. a link to where the missing setting is recorded). */
-  action?: React.ReactNode;
-}
+import type { SubmitError } from '@/src/components/blocks/form';
+export type { SubmitError } from '@/src/components/blocks/form';
 
 export interface EntityFormModalProps {
   open: boolean;
