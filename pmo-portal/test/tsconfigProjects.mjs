@@ -143,8 +143,25 @@ export function writeProjects() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes('--check')) {
+    // check:guards runs this, so a moved or added file fails the fast checks, not a CI round (#3478).
+    const d = deriveProjects();
+    const same = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b);
+    const app = readRaw(APP_CONFIG);
+    const stale = [
+      !same(app.files, d.appFiles) && 'tsconfig.app.json files',
+      !same(app.exclude, d.appExclude) && 'tsconfig.app.json exclude',
+      !same(readRaw(SERVER_CONFIG).files, d.serverFiles) && 'tsconfig.server.json files',
+    ].filter(Boolean);
+    if (stale.length) {
+      console.error(`tsconfig projects stale (${stale.join(', ')}): run \`node test/tsconfigProjects.mjs --write\` in pmo-portal`);
+      process.exit(1);
+    }
+    console.log('tsconfig projects: current');
+    process.exit(0);
+  }
   if (!process.argv.includes('--write')) {
-    console.error('usage: node test/tsconfigProjects.mjs --write');
+    console.error('usage: node test/tsconfigProjects.mjs --write | --check');
     process.exit(2);
   }
   const d = writeProjects();
