@@ -1179,7 +1179,8 @@
       "headingFolders": "Folder proyek",
       "form": {
         "partialSave": "Detail dokumen tersimpan. Kategori belum dapat diubah. Coba lagi untuk menyelesaikan pemindahan."
-      }
+      },
+      "savedWithoutFile": "Dokumen tersimpan tanpa berkasnya. Klik Tambah dokumen lagi untuk mengulang unggahan."
     },
     "procurement": {
       "erpCard": {

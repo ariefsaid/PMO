@@ -771,7 +771,7 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     expect(await findToastAnnouncement('alert', /can no longer take one/)).toBeTruthy();
   });
 
-  it('#3152: the add form never drops its file silently when the destination is unknown — it says why', async () => {
+  it('#3152/#3487: with the destination unknown, the add form refuses the file out loud and creates nothing', async () => {
     mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
     fileUploadState.upload.mutateAsync.mockClear();
     destinationState.value = { kind: 'unknown' }; // the settings read failed before the create
@@ -782,10 +782,10 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     const file = new File(['%PDF'], 'found.pdf', { type: 'application/pdf' });
     await userEvent.upload(within(dialog).getByLabelText('File'), file);
     await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
-    await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalled());
-    // the row is created, but the file it carried is refused out loud, never dropped quietly
-    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
+    // #3487: the file is refused out loud BEFORE any row exists, so no empty Draft is left behind
     expect(await findToastAnnouncement('alert', /Could not tell where to store files yet/)).toBeTruthy();
+    expect(mutations.create.mutateAsync).not.toHaveBeenCalled();
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
     // Q2: the dialog stays open with the refusal, and no "Document added" success is announced
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
@@ -804,6 +804,25 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     // the row exists, so this must not read as a failed save — but it must not read as a success either
     expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#3487: after a failed attach, a retry uploads to the same entry and creates no second row', async () => {
+    mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
+    fileUploadState.upload.mutateAsync.mockReset()
+      .mockRejectedValueOnce(new AppError('storage unreachable', 'NETWORK'))
+      .mockResolvedValueOnce(undefined);
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    await userEvent.upload(within(dialog).getByLabelText('File'), new File(['%PDF'], 'found.pdf', { type: 'application/pdf' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    expect(await findToastAnnouncement('alert', /saved without its file/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(fileUploadState.upload.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ docId: 'new-1' }));
+    expect(mutations.create.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(await findToastAnnouncement('status', /Document added/)).toBeTruthy();
   });
 });
 

@@ -1179,7 +1179,8 @@
       "headingFolders": "Project folders",
       "form": {
         "partialSave": "Document details saved. The category could not be changed. Retry to finish the move."
-      }
+      },
+      "savedWithoutFile": "The document was saved without its file. Click Add document again to retry the upload."
     },
     "procurement": {
       "erpCard": {
