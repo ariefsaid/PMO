@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, ListPage, ListState } from '@/src/components/ui';
+import { Card, CardHead, CardPad, ListPage } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useOpeningBalances } from '@/src/hooks/useOpeningBalances';

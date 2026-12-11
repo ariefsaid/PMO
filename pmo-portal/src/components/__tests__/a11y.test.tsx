@@ -3,21 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import {
-  ToastProvider,
-  ListPage,
-  ListState,
-  ConfirmDialog,
-  StatTiles,
-  Funnel,
-  LifecycleStepper,
-  StatusPill,
-  Badge,
-  DataTable,
-  Kanban,
-  KanbanColumn,
-  type Column,
-} from '@/src/components/ui';
+import { ToastProvider, ListPage, ConfirmDialog, StatTiles, Funnel, LifecycleStepper, StatusPill, Badge, DataTable, Kanban, KanbanColumn, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { EntityFormModal } from '@/src/components/ui/EntityFormModal';
 import { TextField, SelectField, FormGrid } from '@/src/components/ui/FormFields';
 import { axeViolations } from './axe';

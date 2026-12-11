@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, RecordSection, resolveReadState, StatusPill, SelectField, useToast, type StatusVariant } from '@/src/components/ui';
+import { Button, ConfirmDialog, RecordSection, resolveReadState, StatusPill, SelectField, useToast, type StatusVariant } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { RowMenu } from '@/src/components/ui/RowMenu';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';

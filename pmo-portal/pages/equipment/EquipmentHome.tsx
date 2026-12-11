@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListPage, ListState, buttonClasses } from '@/src/components/ui';
+import { Button, Icon, ListPage, buttonClasses } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFeature } from '@/src/auth/useFeature';

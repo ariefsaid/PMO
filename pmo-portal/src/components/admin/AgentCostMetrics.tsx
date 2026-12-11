@@ -4,7 +4,8 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
 import { monthToUtcEpoch } from './agentCostMetrics.utils';
-import { FigureHiddenLine, FigureScope, ListState, StatTiles, type StatTile } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope, StatTiles, type StatTile } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ChartFrame, type ChartState } from '@/src/components/dashboard/ChartFrame';
 import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, axisTickStyle } from '@/src/components/dashboard/chartChrome';

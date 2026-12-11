@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, EntityFormModal, ListPage, ListState, RecordSection, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { Button, Checkbox, DataTable, EntityFormModal, ListPage, RecordSection, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '../lists/ListFilterChips';

@@ -22,7 +22,7 @@ import { useNeedsYou } from './restructure/useNeedsYou';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
 import { cn } from '@/src/components/ui/cn';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';
 import { PageHeader } from '@/src/components/ui/PageHeader';

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, ConfirmDialog, ListState, SelectField, TextField, useToast } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, ConfirmDialog, SelectField, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';

@@ -1,7 +1,8 @@
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListState, type Column } from '@/src/components/ui';
+import { Button, DataTable, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEquipmentAllocations, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
 import { formatCurrency, formatExactMoney, formatNumberMax2 } from '@/src/lib/format';

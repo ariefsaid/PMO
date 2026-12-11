@@ -1,10 +1,8 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, DataTable, Icon, ListPage, ListState, StatusPill, buttonClasses, cycleSort, sortTableRows, useColumnVisibility,
-  type Column, type RowMenuItem, type SortState,
-} from '@/src/components/ui';
+import { Button, DataTable, Icon, ListPage, StatusPill, buttonClasses, cycleSort, sortTableRows, useColumnVisibility, type Column, type RowMenuItem, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';

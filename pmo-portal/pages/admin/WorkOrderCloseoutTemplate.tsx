@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, useToast } from '@/src/components/ui';
+import { Button, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/ui/Checkbox';
 import { SelectField, TextField } from '@/src/components/ui/FormFields';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';

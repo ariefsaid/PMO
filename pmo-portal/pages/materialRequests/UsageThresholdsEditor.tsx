@@ -1,7 +1,8 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, TextField, useToast } from '@/src/components/ui';
+import { Button, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';

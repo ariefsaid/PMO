@@ -5,21 +5,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ListState,
-  DataTable,
-  type Column,
-  ConfirmDialog,
-  EntityFormModal,
-  type SubmitError,
-  FormGrid,
-  FormSection,
-  StatusPill,
-  Button,
-  Combobox,
-  useToast,
-  useEntityForm,
-} from '@/src/components/ui';
+import { DataTable, type Column, ConfirmDialog, EntityFormModal, type SubmitError, FormGrid, FormSection, StatusPill, Button, Combobox, useToast, useEntityForm } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { usePermission } from '@/src/auth/usePermission';

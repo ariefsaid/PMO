@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { Button, ConfirmDialog, ListState, ReasonDialog, SelectField, StatusPill, TextField, useToast } from '@/src/components/ui';
+import { Button, ConfirmDialog, ReasonDialog, SelectField, StatusPill, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePoVariations, useSubcontractMutations } from '@/src/hooks/useSubcontract';

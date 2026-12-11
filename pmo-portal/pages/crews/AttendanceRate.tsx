@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, DateField, ListState, StatusPill } from '@/src/components/ui';
+import { Card, CardHead, CardPad, DateField, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAttendanceRate, useAttendanceTarget } from '@/src/hooks/useAttendanceRate';

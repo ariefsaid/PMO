@@ -9,7 +9,7 @@ import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
 import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { StatusPill } from '@/src/components/ui/StatusPill';
 import { LateText } from '@/src/components/ui/LateText';
 import { MonthColumns } from '@/src/components/dashboard/charts';

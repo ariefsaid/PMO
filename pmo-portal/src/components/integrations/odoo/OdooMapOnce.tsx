@@ -5,7 +5,8 @@
  */
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ListState, SelectField, StatusPill } from '@/src/components/ui';
+import { Button, Card, SelectField, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { DEFAULT_TYPES } from '@/src/lib/adapterSeam/odoo/configProposal';
 import { useOdooConfigProposal, useOdooConnection, useOdooSetup } from '@/src/hooks/useOdoo';
 import { odooErrorMessage } from './odooErrors';

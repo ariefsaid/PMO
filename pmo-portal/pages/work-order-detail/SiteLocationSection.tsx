@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordSection, SelectField } from '@/src/components/ui';
+import { RecordSection, SelectField } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDsrStockMutations, useDsrStockSettings, useSiteLocations } from '@/src/hooks/useDsrStockIssue';
 

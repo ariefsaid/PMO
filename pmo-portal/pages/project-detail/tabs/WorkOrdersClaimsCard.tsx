@@ -1,18 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import {
-  Button,
-  Card,
-  CardHead,
-  CardPad,
-  DataTable,
-  ListState,
-  StatusPill,
-  Tooltip,
-  type Column,
-  type StatusVariant,
-} from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, DataTable, StatusPill, Tooltip, type Column, type StatusVariant } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay, formatNumberExact, formatTableMoney, formatUtcMonthYear } from '@/src/lib/format';
 import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
 import { claimNet } from '@/src/lib/progressBilling';

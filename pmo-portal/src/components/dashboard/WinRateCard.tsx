@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWinRate, type WinRateRange } from '@/src/hooks/useDashboard';
 import { ViewToggle, type ViewOption } from '@/src/components/ui/ViewToggle';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { toIso, parseLocalDate } from '@/src/lib/calendar/monthMatrix';
 import { useOrgToday } from '@/src/hooks/useOrgToday';

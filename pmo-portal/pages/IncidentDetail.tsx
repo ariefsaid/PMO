@@ -2,23 +2,8 @@ import { IncidentTaskLink } from '@/components/IncidentTaskLink';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  Card,
-  CardHead,
-  CardPad,
-  Button,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  RecordActionZone,
-  Icon,
-  ProjectNameLink,
-  useToast,
-} from '@/src/components/ui';
+import { RecordHeader, RecordShell, tabId, tabPanelId, Card, CardHead, CardPad, Button, StatusPill, ConfirmDialog, RecordActionZone, Icon, ProjectNameLink, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { can } from '@/src/auth/policy';

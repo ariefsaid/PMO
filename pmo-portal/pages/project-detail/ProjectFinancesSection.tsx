@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListState, TaxBasisLabel, type Column } from '@/src/components/ui';
+import { Button, DataTable, TaxBasisLabel, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectsMoneyCollection } from '@/src/hooks/useProjectsMoneyCollection';

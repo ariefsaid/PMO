@@ -1,10 +1,8 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Checkbox, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, ListState, SelectField, TextField, useToast,
-  type Column, type SubmitError,
-} from '@/src/components/ui';
+import { Button, Checkbox, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, SelectField, TextField, useToast, type Column, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage } from '@/src/components/ui/ListPage';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';

@@ -5,7 +5,7 @@ import { useContractOrderReads } from '@/src/components/contract/ContractOrderRe
 import { useInstalledUsageWarnings } from '@/src/hooks/useMaterialRequests';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatQuantity } from '@/src/lib/stockFormat';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 
 /**
  * Items on a work order whose INSTALLED material has reached the usage warning share of plan (usage-warning spec FR-UW-006).

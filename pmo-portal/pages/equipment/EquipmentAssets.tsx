@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, useColumnVisibility, useToast, type Column,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, Icon, ListPage, useColumnVisibility, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { AssetFormModal } from './AssetFormModal';

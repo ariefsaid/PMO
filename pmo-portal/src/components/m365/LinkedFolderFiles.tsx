@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListState } from '@/src/components/ui';
+import { Button, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useOptionalDocumentViewer } from '@/src/components/documents/viewerContext';
 import { folderChildTarget } from '@/src/components/documents/targets/reference';
 import type { ReferenceOwner } from '@/src/lib/m365/reference';

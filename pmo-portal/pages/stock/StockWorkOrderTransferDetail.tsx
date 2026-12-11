@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill } from '@/src/components/ui';
+import { RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useWoTransfer } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';

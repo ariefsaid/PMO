@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, ListState, ListPage, ViewToggle } from '@/src/components/ui';
+import { Card, CardHead, CardPad, ListPage, ViewToggle } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { StatTile } from '@/src/components/ui/StatTiles';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { useFigureReport, type HiddenFigure } from '@/src/components/ui/useFigureScope';

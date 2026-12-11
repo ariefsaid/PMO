@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormSection, ListState, FieldError, Combobox } from '@/src/components/ui';
+import { EntityFormModal, FormSection, FieldError, Combobox } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 
 /**
  * The ERPNext Company picker dialog of the organization integrations surface (extracted from

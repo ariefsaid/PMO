@@ -2,7 +2,8 @@ import { useDsrStockFlags, useDsrStockSettings } from '@/src/hooks/useDsrStockIs
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState } from '@/src/components/ui';
+import { Button, DataTable, ListPage } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
 import { ScheduleThisReport } from '@/src/components/emailNotifications/ScheduleThisReport';

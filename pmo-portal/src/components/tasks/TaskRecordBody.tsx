@@ -1,13 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ListState,
-  RecordSection,
-  RecordStack,
-  StatusPill,
-} from '@/src/components/ui';
+import { Button, RecordSection, RecordStack, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay } from '@/src/lib/format';
 import { recordLinkOf, type TaskWithRefs } from '@/src/lib/db/tasks';
 import { orderedTasks } from '@/src/lib/tasks/taskTree';

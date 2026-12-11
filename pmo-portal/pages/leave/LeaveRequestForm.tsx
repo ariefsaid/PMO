@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateField, EntityFormModal, FormGrid, ListState, SelectField, TextArea, useToast, type SubmitError } from '@/src/components/ui';
+import { DateField, EntityFormModal, FormGrid, SelectField, TextArea, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useLeaveMutations, useLeaveTypes } from '@/src/hooks/useLeave';

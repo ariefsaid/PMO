@@ -2,22 +2,8 @@ import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabels';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ListPage,
-  useColumnVisibility,
-  useUrlFilters,
-  ListState,
-  DataTable,
-  StatusPill,
-  ConfirmDialog,
-  GateNotice,
-  AccessDenied,
-  useToast,
-  Button,
-  Icon,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { ListPage, useColumnVisibility, useUrlFilters, DataTable, StatusPill, ConfirmDialog, GateNotice, AccessDenied, useToast, Button, Icon, type Column, type RowMenuItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';

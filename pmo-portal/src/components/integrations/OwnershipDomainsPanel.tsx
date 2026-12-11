@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, Icon, ListState } from '@/src/components/ui';
+import { Card, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { tierLabel, domainLabel } from './integrationLabels';
 import type { ExternalTier } from '@/src/lib/repositories/types';
 

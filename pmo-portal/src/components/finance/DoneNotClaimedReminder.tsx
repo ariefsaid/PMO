@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, FieldError, ListState, NumberField, Switch } from '@/src/components/ui';
+import { Button, FieldError, NumberField, Switch } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useBillingPlanSettings, useSaveDoneNotClaimedReminder } from '@/src/hooks/useBillingPlan';
 

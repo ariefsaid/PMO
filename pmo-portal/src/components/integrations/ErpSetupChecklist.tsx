@@ -4,15 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { externalDomainOwnershipKey } from '@/src/hooks/approvalsQueryKeys';
 import { repositories } from '@/src/lib/repositories';
-import {
-  Button,
-  EntityFormModal,
-  FormGrid,
-  ListState,
-  SelectField,
-  TextField,
-  type SubmitError,
-} from '@/src/components/ui';
+import { Button, EntityFormModal, FormGrid, SelectField, TextField, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEntityForm } from '@/src/components/ui/useEntityForm';
 import { domainLabel } from './integrationLabels';
 import { EXPENSES_EMPLOYABLE } from '@/src/lib/adapterSeam/erpnext/expenseEnablement';

@@ -4,9 +4,8 @@ import { ReturnedBanner } from '@/src/components/ui/ReturnedBanner';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessDenied, Button, ConfirmDialog, DataTable, ListState, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea, TextField, useToast, type Column,
-} from '@/src/components/ui';
+import { AccessDenied, Button, ConfirmDialog, DataTable, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea, TextField, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';

@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal, type SubmitError } from '@/src/components/ui/EntityFormModal';
 import { Button } from '@/src/components/ui/Button';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/ui/Checkbox';
 import { SelectField, TextArea, TextField } from '@/src/components/ui/FormFields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

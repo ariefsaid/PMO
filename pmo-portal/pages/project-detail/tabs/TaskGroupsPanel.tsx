@@ -6,7 +6,8 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, ProgressBar, SelectField, TextField, useToast } from '@/src/components/ui';
+import { Button, ConfirmDialog, ProgressBar, SelectField, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTaskGroups, useTaskGroupMutations } from '@/src/hooks/useTaskGroups';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

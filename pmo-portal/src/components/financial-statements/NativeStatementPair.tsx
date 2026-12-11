@@ -1,6 +1,6 @@
 import { Button } from '@/src/components/ui/Button';
 import { memo, useCallback, useId, useMemo, useState, type ReactNode } from 'react';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ViewToggle } from '@/src/components/ui/ViewToggle';
 import { Icon } from '@/src/components/ui/icons';
 import { cn } from '@/src/components/ui/cn';

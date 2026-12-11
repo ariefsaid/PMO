@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, ListState } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useVendorWithholdingRegister, useVendorWithholdingSlipMutations } from '@/src/hooks/useVendorWithholdingSlips';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import { VendorWithholdingSlipModal } from './VendorWithholdingSlipModal';

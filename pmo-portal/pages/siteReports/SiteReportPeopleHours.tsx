@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EllipsisIcon } from 'lucide-react';
-import { Button, ConfirmDialog, DataTable, ListState, NumberField, RecordSection, SelectField, TextArea, useToast, type Column } from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, NumberField, RecordSection, SelectField, TextArea, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Button as LibButton } from '@/src/components/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';

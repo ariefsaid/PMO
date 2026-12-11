@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, RecordMenu, RecordSection, SelectField, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { Button, ConfirmDialog, RecordMenu, RecordSection, SelectField, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { CanWrite, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';

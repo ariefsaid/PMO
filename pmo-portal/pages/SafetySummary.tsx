@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, DateField, ListPage, ListState, SelectField, Icon } from '@/src/components/ui';
+import { Button, Card, DateField, ListPage, SelectField, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useSafetySummary, useSafetySummaryDetail } from '@/src/hooks/useSafetyDays';
 import { useSafetyTargets } from '@/src/hooks/useSafetyTargets';

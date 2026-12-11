@@ -1,16 +1,8 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  useToast,
-  Button,
-  Icon,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { ListPage, DataTable, ConfirmDialog, useToast, Button, Icon, type RowMenuItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, EntityFormModal, FormGrid, ListState, RecordSection, SelectField, StatusPill, TextArea, TextField, useEntityForm, useToast, type SubmitError } from '@/src/components/ui';
+import { Button, ConfirmDialog, EntityFormModal, FormGrid, RecordSection, SelectField, StatusPill, TextArea, TextField, useEntityForm, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';

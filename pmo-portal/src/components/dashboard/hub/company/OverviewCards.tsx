@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
 import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { lostReasonLabel } from '@/src/lib/lostReasons';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';

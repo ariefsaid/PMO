@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, DataTable, ListPage, ListState, StatusPill, useColumnVisibility, type Column,
-} from '@/src/components/ui';
+import { Button, DataTable, ListPage, StatusPill, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useEffectiveRole } from '@/src/auth/impersonation';

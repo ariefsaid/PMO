@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, PageHeader, useToast } from '@/src/components/ui';
+import { Button, PageHeader, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { WorkCalendar } from '@/src/components/calendar/WorkCalendar';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, EntityFormModal, FormSection, SelectField, ListState, useToast, type SubmitError } from '@/src/components/ui';
+import { Checkbox, EntityFormModal, FormSection, SelectField, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 

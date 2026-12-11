@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, MobileActionBar, RecordShell, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
+import { Button, MobileActionBar, RecordShell, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useEffectiveRole } from '@/src/auth/impersonation';

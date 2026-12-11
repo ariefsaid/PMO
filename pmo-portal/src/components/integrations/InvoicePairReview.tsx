@@ -5,7 +5,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { repositories } from '@/src/lib/repositories';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { AcceptedInvoicePair, InvoicePairProposal, UnpairedReason } from '@/src/lib/db/revenue';
-import { Button, ConfirmDialog, ListState } from '@/src/components/ui';
+import { Button, ConfirmDialog } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { externalDomainOwnershipKey } from '@/src/hooks/approvalsQueryKeys';
 import { AppError } from '@/src/lib/appError';
 

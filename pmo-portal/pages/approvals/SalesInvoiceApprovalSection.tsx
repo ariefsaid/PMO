@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ConfirmDialog, ListState, useToast } from '@/src/components/ui';
+import { Card, ConfirmDialog, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useRevenueMutations } from '@/src/hooks/useRevenue';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
 import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';

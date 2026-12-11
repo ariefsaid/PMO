@@ -8,19 +8,8 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime } from '@/src/lib/format';
 import { useNavigate, Link } from 'react-router';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  Button,
-  Icon,
-  useToast,
-  useColumnVisibility,
-  useUrlFilters,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { ListPage, DataTable, ConfirmDialog, Button, Icon, useToast, useColumnVisibility, useUrlFilters, type Column, type RowMenuItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { useUserViews, useUserViewMutations } from '@/src/hooks/useUserViews';
 import { useAuth } from '@/src/auth/useAuth';

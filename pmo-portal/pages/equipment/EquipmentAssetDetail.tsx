@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, Icon, ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, Switch, useToast, type Column,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, Icon, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, Switch, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';

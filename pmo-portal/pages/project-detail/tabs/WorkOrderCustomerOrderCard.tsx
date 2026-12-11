@@ -2,19 +2,8 @@ import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  DataTable,
-  ListState,
-  MenuButton,
-  ProgressBar,
-  StatusPill,
-  Tooltip,
-  cn,
-  type Column,
-  type RowMenuItem,
-  type StatusVariant,
-} from '@/src/components/ui';
+import { Button, DataTable, MenuButton, ProgressBar, StatusPill, Tooltip, cn, type Column, type RowMenuItem, type StatusVariant } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay, formatNumberExact, formatNumberWhole } from '@/src/lib/format';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';

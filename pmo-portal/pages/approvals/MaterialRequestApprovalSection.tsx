@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, ListState } from '@/src/components/ui';
+import { Card } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useMaterialRequestHeaders, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
 import type { MaterialRequestHeaderRow, WaitingStep } from '@/src/lib/repositories/materialRequests';
 import { formatDay } from '@/src/lib/format';

@@ -2,7 +2,8 @@ import { AdministrationActions } from '@/src/components/admin/AdministrationActi
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, EntityFormModal, Checkbox, ConfirmDialog, ListState, SelectField, TextField, useToast, Icon } from '@/src/components/ui';
+import { Badge, Button, EntityFormModal, Checkbox, ConfirmDialog, SelectField, TextField, useToast, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { RowMenu } from '@/src/components/ui/RowMenu';
 import { can } from '@/src/auth/policy';

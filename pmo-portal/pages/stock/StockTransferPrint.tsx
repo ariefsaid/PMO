@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState } from '@/src/components/ui';
+import { Button } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useStockTransfer } from '@/src/hooks/useStockTransfers';

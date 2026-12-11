@@ -1,21 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  Card,
-  CardHead,
-  CardPad,
-  Button,
-  Icon,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  TextField,
-  TextArea,
-  SelectField,
-  FormGrid,
-  useToast,
-} from '@/src/components/ui';
+import { Card, CardHead, CardPad, Button, Icon, StatusPill, ConfirmDialog, TextField, TextArea, SelectField, FormGrid, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { ContactNameLink } from '@/src/components/ui';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

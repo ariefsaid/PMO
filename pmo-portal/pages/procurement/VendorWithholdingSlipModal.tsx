@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, EntityFormModal, FieldError, ListState, SelectField, TextField, type Column } from '@/src/components/ui';
+import { Button, Checkbox, DataTable, EntityFormModal, FieldError, SelectField, TextField, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import type { BillRow } from '@/src/lib/db/vendorWithholdingSlips';
 import type { PphType } from '@/src/lib/vendorWithholding';

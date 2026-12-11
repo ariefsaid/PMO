@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { Button, ConfirmDialog, DataTable, ListPage, ListState, SelectField, TextField, UnsavedChangesDialog, useColumnVisibility, useToast, type Column } from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, ListPage, SelectField, TextField, UnsavedChangesDialog, useColumnVisibility, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { StockTabs } from '@/src/components/stock/StockTabs';

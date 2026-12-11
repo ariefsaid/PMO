@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, Icon, ListPage, ListState } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, Icon, ListPage } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';

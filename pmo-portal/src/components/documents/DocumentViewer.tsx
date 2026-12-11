@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/ui/Button';
 import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/components/ui/cn';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';

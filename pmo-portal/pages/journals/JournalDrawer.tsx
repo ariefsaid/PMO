@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge, Button, ConfirmDialog, DataTable, Drawer, ListState, ReasonDialog, StatusPill, TextArea, useToast,
-  type Column,
-} from '@/src/components/ui';
+import { Badge, Button, ConfirmDialog, DataTable, Drawer, ReasonDialog, StatusPill, TextArea, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useApproveJournal, useJournal, useMayApproveJournal, usePostJournal, useRequestJournalReversal, useReturnJournal, useSubmitJournal } from '@/src/hooks/useJournals';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';

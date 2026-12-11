@@ -5,14 +5,8 @@ import { referenceTarget } from '@/src/components/documents/targets/reference';
 import { projectOwner, projectReference, validMicrosoftBrowserUrl } from '@/src/lib/m365/reference';
 import { repositories } from '@/src/lib/repositories';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  ListPage,
-  ListState,
-  StatusPill,
-  useColumnVisibility,
-  type Column,
-} from '@/src/components/ui';
+import { DataTable, ListPage, StatusPill, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
 import { AuthContext } from '@/src/auth/AuthContext';

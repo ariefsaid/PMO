@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListState, TextArea, useToast } from '@/src/components/ui';
+import { ConfirmDialog, TextArea, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import {
   useReopenableApprovedTimesheets,

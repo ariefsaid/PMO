@@ -1,14 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  FieldError,
-  Icon,
-  ListState,
-  SelectField,
-  TextField,
-  useToast,
-} from '@/src/components/ui';
+import { Button, FieldError, Icon, SelectField, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import {

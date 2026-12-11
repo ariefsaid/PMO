@@ -3,10 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Button, DataTable, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill,
-  TextArea, TextField, useToast, type Column, type IconName, type MobileDecisionAction,
-} from '@/src/components/ui';
+import { Button, DataTable, Icon, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill, TextArea, TextField, useToast, type Column, type IconName, type MobileDecisionAction } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';

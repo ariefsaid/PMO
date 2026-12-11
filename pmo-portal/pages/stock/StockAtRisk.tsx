@@ -2,9 +2,8 @@ import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable, ListPage, ListState, useColumnVisibility, useUrlFilters, type Column,
-} from '@/src/components/ui';
+import { DataTable, ListPage, useColumnVisibility, useUrlFilters, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockAtRisk } from '@/src/hooks/useStock';

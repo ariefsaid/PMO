@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ListState, type Column, type SortState } from '@/src/components/ui';
+import { DataTable, type Column, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import SalesKanbanBoard from '../../components/SalesKanbanBoard';
 import DraggableSalesBoard from './DraggableSalesBoard';

@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardPad, Combobox, ListState, type ComboboxOption } from '@/src/components/ui';
+import { Card, CardPad, Combobox, type ComboboxOption } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useWorkOrderEffectiveHours } from '@/src/hooks/useIssueClosingReport';

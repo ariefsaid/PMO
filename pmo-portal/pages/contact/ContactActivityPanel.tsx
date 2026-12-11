@@ -2,18 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  Button,
-  Icon,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  TextField,
-  TextArea,
-  SelectField,
-  FormGrid,
-  useToast,
-} from '@/src/components/ui';
+import { Button, Icon, StatusPill, ConfirmDialog, TextField, TextArea, SelectField, FormGrid, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useContactActivities, useContactMeetings, useContactMutations } from '@/src/hooks/useContacts';
 import type { ContactMeetingRef } from '@/src/lib/db/meetings';

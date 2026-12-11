@@ -1,14 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Card,
-  Icon,
-  StatusPill,
-  Button,
-  ConfirmDialog,
-  ListState,
-  RecordReference,
-} from '@/src/components/ui';
+import { Card, Icon, StatusPill, Button, ConfirmDialog, RecordReference } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIntegrations } from '@/src/hooks/useIntegrations';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button, Card, ConfirmDialog, FieldError, FormGrid, ListState, TextField } from '@/src/components/ui';
+import { Button, Card, ConfirmDialog, FieldError, FormGrid, TextField } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEntityForm } from '@/src/components/ui/useEntityForm';
 import { usePermission } from '@/src/auth/usePermission';
 import { useM365OrgApp } from '@/src/hooks/useM365OrgApp';

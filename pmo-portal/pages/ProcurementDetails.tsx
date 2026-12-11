@@ -12,29 +12,8 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  RecordSection,
-  RecordStack,
-  Button,
-  Combobox,
-  FigureScope,
-  ListState,
-  ConfirmDialog,
-  ReasonDialog,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  useToast,
-  useIsNarrow,
-  ProjectNameLink,
-  CompanyNameLink,
-  Icon,
-  RecordMenu,
-  type IconName,
-  MobileActionBar,
-  type RecordMenuItem,
-} from '@/src/components/ui';
+import { RecordHeader, RecordSection, RecordStack, Button, Combobox, FigureScope, ConfirmDialog, ReasonDialog, RecordShell, tabId, tabPanelId, useToast, useIsNarrow, ProjectNameLink, CompanyNameLink, Icon, RecordMenu, type IconName, MobileActionBar, type RecordMenuItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useProcurementDetail, useProcurementMutations } from '@/src/hooks/useProcurementDetail';
 import { useProcurementCrudMutations } from '@/src/hooks/useProcurementCrud';

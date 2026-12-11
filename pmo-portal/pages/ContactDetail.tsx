@@ -4,20 +4,8 @@ import { HistorySection } from '@/src/components/history/HistorySection';
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  Card,
-  CardHead,
-  CardPad,
-  Button,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  AccessDenied,
-  useToast, Icon } from '@/src/components/ui';
+import { RecordHeader, RecordShell, tabId, tabPanelId, Card, CardHead, CardPad, Button, StatusPill, ConfirmDialog, AccessDenied, useToast, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';

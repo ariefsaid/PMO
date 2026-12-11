@@ -1,14 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  ListPage,
-  ListState,
-  StatusPill,
-  useColumnVisibility,
-  type Column,
-} from '@/src/components/ui';
+import { DataTable, ListPage, StatusPill, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
 import { AuthContext } from '@/src/auth/AuthContext';

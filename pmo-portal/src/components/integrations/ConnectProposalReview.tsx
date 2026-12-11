@@ -10,18 +10,8 @@ import type {
   ConnectStagedRecord,
   ConnectTier,
 } from '@/src/lib/repositories/types';
-import {
-  Button,
-  Card,
-  Checkbox,
-  Combobox,
-  type ComboboxOption,
-  ConfirmDialog,
-  Icon,
-  ListState,
-  RecordReference,
-  StatusPill,
-} from '@/src/components/ui';
+import { Button, Card, Checkbox, Combobox, type ComboboxOption, ConfirmDialog, Icon, RecordReference, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { isAccountUnusableText } from '@/src/lib/integrations/erpSendRefusal';

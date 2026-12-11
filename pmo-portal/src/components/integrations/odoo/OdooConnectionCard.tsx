@@ -2,7 +2,8 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, ConfirmDialog, EntityFormModal, FormGrid, FormSection, Icon, ListState, SelectField, StatusPill, TextField, type StatusVariant } from '@/src/components/ui';
+import { Button, Card, ConfirmDialog, EntityFormModal, FormGrid, FormSection, Icon, SelectField, StatusPill, TextField, type StatusVariant } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEntityForm } from '@/src/components/ui/useEntityForm';
 import { displayedConnection } from '@/src/lib/adapterSeam/odoo/connectionState';
 import { formatDay, formatRelativeTime } from '@/src/lib/format';

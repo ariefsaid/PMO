@@ -5,19 +5,8 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  Button,
-  Icon,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  AccessDenied,
-  useToast,
-} from '@/src/components/ui';
+import { RecordHeader, RecordShell, tabId, tabPanelId, Button, Icon, StatusPill, ConfirmDialog, AccessDenied, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { VendorTaxDefaultsCard } from './company/VendorTaxDefaultsCard';
 import { SupplyRiskCard } from './company/SupplyRiskCard';

@@ -35,7 +35,7 @@ import type { CompiledPanel, CompositionSpec } from '@/src/lib/viewspec/types';
 import { ChartFrame } from '@/src/components/dashboard/ChartFrame';
 import { DashGrid, DashPageHead } from '@/src/components/dashboard/layout';
 import { ErrBanner } from '@/src/components/ui/ErrBanner';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { HydratedPrimitive } from '@/src/components/dashboard/HydratedPrimitive';
 
 // ── Main component ────────────────────────────────────────────────────────────

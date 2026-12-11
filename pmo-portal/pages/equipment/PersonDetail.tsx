@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, buttonClasses } from '@/src/components/ui';
+import { RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, buttonClasses } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePersonChecklist } from '@/src/hooks/useClearance';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';

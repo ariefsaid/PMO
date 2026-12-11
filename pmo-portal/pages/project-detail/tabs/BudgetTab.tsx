@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useProject } from '@/src/hooks/useProjects';
 import ProjectBudget from '../../ProjectBudget';
 

@@ -3,20 +3,8 @@ import { Link } from 'react-router';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  ConfirmDialog,
-  EntityFormModal,
-  FormGrid,
-  FormSection,
-  GateNotice,
-  ListState,
-  StatusPill,
-  TextField,
-  useEntityForm,
-  useToast,
-  type SubmitError,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, EntityFormModal, FormGrid, FormSection, GateNotice, StatusPill, TextField, useEntityForm, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { repositories } from '@/src/lib/repositories';

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, GateNotice, ListPage, ListState, TextField, useToast } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, GateNotice, ListPage, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useLeaveSettingsMutations, useLeaveTypes } from '@/src/hooks/useLeave';

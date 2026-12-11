@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, CardHead, CardPad, Drawer, Icon, ListState } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, Drawer, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { RowOpenControl } from '@/src/components/ui/RowOpenControl';
 import { usePermission } from '@/src/auth/usePermission';

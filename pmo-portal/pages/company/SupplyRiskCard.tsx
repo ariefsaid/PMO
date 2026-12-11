@@ -7,7 +7,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, CardHead, CardPad, FieldError, ListState, SelectField, StatusPill, TextArea, useToast } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, FieldError, SelectField, StatusPill, TextArea, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useSetSupplyRiskStatus, useSupplierExposure, useSupplyRiskSetterName, useSupplyRiskSuggestion } from '@/src/hooks/useSupplyRisk';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

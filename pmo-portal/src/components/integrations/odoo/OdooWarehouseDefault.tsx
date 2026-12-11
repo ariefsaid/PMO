@@ -1,7 +1,8 @@
 /** AC-ODC-060, FR-ODC-080: the org's default receiving warehouse, chosen from active warehouses only. Archiving or deleting it in Odoo marks it "needs attention" rather than silently keeping it. */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, SelectField, StatusPill } from '@/src/components/ui';
+import { Button, SelectField, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useMasterRecords, useOdooConnection, useOdooSetup } from '@/src/hooks/useOdoo';
 import { odooErrorMessage } from './odooErrors';
 import { useOdooCan } from './useOdooCan';

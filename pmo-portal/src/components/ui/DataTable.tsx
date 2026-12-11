@@ -4,7 +4,7 @@ import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
-import { ListState } from './ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from './useIsDesktop';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { RowMenu, MenuButton, type RowMenuItem } from './RowMenu';

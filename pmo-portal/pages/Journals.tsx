@@ -1,9 +1,7 @@
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge, Button, DataTable, GateNotice, Icon, ListPage, ListState, StatusPill,
-  cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState,
-} from '@/src/components/ui';
+import { Badge, Button, DataTable, GateNotice, Icon, ListPage, StatusPill, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
