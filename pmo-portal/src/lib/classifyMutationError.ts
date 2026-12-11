@@ -309,8 +309,9 @@ function refusalDetail(err: unknown): string | undefined {
  * 23505. Both read the same to the user, who is told to open the task that exists.
  */
 const OPEN_TASK_FOR_RECORD = /an open task already exists for this record|tasks_(procurement|expense_claim|material_request)_open_uniq/;
-/** The link-shape CHECKs: two links at once, or a link on a task that requires proof (FR-RLT-019). */
+/** The task row CHECKs: two links at once, a link on a task that requires proof (FR-RLT-019), reversed dates (#3484). */
 const LINK_CHECKS: Record<string, string> = {
+  tasks_end_on_or_after_start: 'A due date must be on or after the start date.',
   tasks_one_record_link: 'A task can follow one record at a time.',
   tasks_record_link_no_proof: 'A task that requires proof of completion cannot follow a record.',
 };

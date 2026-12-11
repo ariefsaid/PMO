@@ -1196,7 +1196,10 @@
         "taskGroup": "Task group",
         "noTaskGroup": "No group",
         "searchTaskGroups": "Search groups…",
-        "taskGroupNoun": "group"
+        "taskGroupNoun": "group",
+        "errors": {
+          "dueBeforeStart": "Due date must be on or after the start date."
+        }
       },
       "addTask": "Add task",
       "bulk": {

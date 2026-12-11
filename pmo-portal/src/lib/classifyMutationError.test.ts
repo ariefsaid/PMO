@@ -322,6 +322,10 @@ describe('#2587 record-linked task refusals surface their own sentence (AC-RLT-0
     expect(two.detail).toBe('A task can follow one record at a time.');
     expect(proof.detail).toContain('requires proof');
   });
+  it('#3484 a due date before the start date gives a plain sentence, not constraint text', () => {
+    const out = classifyMutationError(Object.assign(new Error('new row for relation "tasks" violates check constraint "tasks_end_on_or_after_start"'), { code: '23514' }), undefined, quiet);
+    expect(out.detail).toBe('A due date must be on or after the start date.');
+  });
 });
 
 describe('a database refusal reads as its own sentence, never its code (#2745)', () => {

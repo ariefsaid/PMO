@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import TaskFormModal from './TaskFormModal';
@@ -85,5 +85,40 @@ describe('TaskFormModal assignee picker leaves out people who have left', () => 
     expect(await screen.findByRole('option', { name: /Sari Active/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Budi Gone/ })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Dewi Gone Assignee/ })).toHaveTextContent('Inactive');
+  });
+});
+
+describe('TaskFormModal refuses a due date before the start date (#3484)', () => {
+  const MSG = 'Due date must be on or after the start date.';
+  const reversed = () => {
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-01-25' } });
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-01-22' } });
+  };
+
+  it('on create: shows the message under Due date, keeps the inputs and does not save', async () => {
+    const user = userEvent.setup();
+    const create = vi.fn(async () => undefined);
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={[]} onClose={vi.fn()}
+      onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.type(screen.getByLabelText(/Task name/), 'Pour the slab');
+    reversed();
+    await user.click(screen.getByRole('button', { name: /create task/i }));
+    expect((await screen.findAllByText(MSG)).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Due date')).toHaveAccessibleDescription(expect.stringContaining(MSG));
+    expect(screen.getByLabelText(/Task name/)).toHaveValue('Pour the slab');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('on edit: shows the message and does not save', async () => {
+    const user = userEvent.setup();
+    const update = vi.fn(async () => undefined);
+    const task = { id: 't1', name: 'Pour the slab', status: 'To Do', assignee_id: null, start_date: null, end_date: null,
+      description: null, priority: null, milestone_id: null, parent_task_id: null, archived_at: null, dependencies: [] };
+    render(<TaskFormModal task={task as never} projectId="project-1" allTasks={[task as never]} onClose={vi.fn()}
+      onCreate={vi.fn()} onUpdate={update} onError={vi.fn()} />);
+    reversed();
+    await user.click(screen.getByRole('button', { name: /save task/i }));
+    expect((await screen.findAllByText(MSG)).length).toBeGreaterThan(0);
+    expect(update).not.toHaveBeenCalled();
   });
 });

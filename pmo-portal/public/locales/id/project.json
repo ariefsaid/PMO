@@ -1196,7 +1196,10 @@
         "taskGroup": "Grup tugas",
         "noTaskGroup": "Tanpa grup",
         "searchTaskGroups": "Cari grup…",
-        "taskGroupNoun": "grup"
+        "taskGroupNoun": "grup",
+        "errors": {
+          "dueBeforeStart": "Tanggal jatuh tempo harus sama dengan atau setelah tanggal mulai."
+        }
       },
       "addTask": "Tambah tugas",
       "bulk": {
