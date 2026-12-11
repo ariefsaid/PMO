@@ -1088,6 +1088,7 @@
       }
     },
     "documents": {
+      "title": "Documents",
       "category": {
         "microsoftFolders": "Microsoft folders",
         "uncategorized": "Uncategorized"

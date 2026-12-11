@@ -238,6 +238,12 @@ beforeEach(() => {
 });
 
 describe('DocumentsTab — register rows (AC-DOC-001)', () => {
+  it('T8 renders inside the list page template, with the drawer still available', () => {
+    renderTab();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Documents');
+    expect(screen.getByTestId('documents-register-assembly')).toBeInTheDocument();
+  });
+
   it('reports the loaded document register count from its existing query', () => {
     const onCountChange = vi.fn();
     renderTab('Admin', 'admin-1', '/', false, onCountChange);

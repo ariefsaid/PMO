@@ -126,6 +126,14 @@ beforeEach(async () => {
 const tile = (label: string) => screen.getByText(label).parentElement!.parentElement as HTMLElement;
 
 describe('Receivables page', () => {
+  it('T8 renders inside the list page template with one header and the actions in it', () => {
+    renderPage();
+    const headers = screen.getAllByTestId('list-page-header');
+    expect(headers).toHaveLength(1);
+    expect(headers[0]).toHaveTextContent('Receivables');
+    expect(within(headers[0]).getByTestId('receivables-header-new-invoice')).toBeInTheDocument();
+  });
+
   it('B6: keeps invoice figures visible while the payment read is pending', () => {
     h.financePending = true;
     h.cashPending = true;

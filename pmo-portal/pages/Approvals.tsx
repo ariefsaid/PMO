@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { AccessDenied, Button, Card, ListState, PageHeader, SearchMini, SelectField, ViewToggle } from '@/src/components/ui';
+import { AccessDenied, Button, Card, ListPage, ListState, SearchMini, SelectField, ViewToggle } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '@/src/hooks/useTimesheetApproval';
@@ -363,8 +363,8 @@ const ApprovalsPageBody: React.FC = () => {
 
   return (
     <ApprovalSearchProvider value={search}>
-    <div>
-      <PageHeader title={t('approvals.title', 'Approvals')} />
+    <ListPage title={t('approvals.title', 'Approvals')}>
+    <div className="min-w-0 p-3">
 
       {hasTabs && !allCaughtUp && (
         <div className="mb-4 min-w-0">
@@ -588,6 +588,7 @@ const ApprovalsPageBody: React.FC = () => {
       {hasTimesheetRole && <EmployeeLinkConfirmSection />}
       {canApproveTimesheets && <ReopenableApprovedSection hasPending={allPopulation.length > 0 || procPending || tsPending || (canApproveExpenses && expenseQuery.isPending) || invoices.isPending} />}
     </div>
+    </ListPage>
     </ApprovalSearchProvider>
   );
 };

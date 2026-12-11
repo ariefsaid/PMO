@@ -277,6 +277,11 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('Approvals page states', () => {
+  it('T8 renders inside the list page template', () => {
+    renderPage('timesheets');
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Approvals');
+  });
+
   it('C1: the preview failure retries the correction read it names', async () => {
     correctionState.isError = true;
     renderPage('timesheets');
