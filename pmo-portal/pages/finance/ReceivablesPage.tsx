@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListState, PageHeader, ViewToggle } from '@/src/components/ui';
+import { Button, Icon, ListPage, ListState, ViewToggle } from '@/src/components/ui';
 import { KPITile } from '@/src/components/ui/KPITile';
-import { ReceivablesCard, ReceivablesTiles } from '@/pages/finance/receivables/ReceivablesLayout';
+import { ReceivablesTiles } from '@/pages/finance/receivables/ReceivablesLayout';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { figureCols, moneyTileProps } from '@/src/components/finance/moneyTile';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
@@ -173,20 +173,18 @@ export default function ReceivablesPage() {
 
   return (
     <FigureScope>
-    <ReceivablesCard framed={view === 'invoices'}>
-      <PageHeader
-        title={t('finance:receivables.title', 'Receivables')}
-        help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
-        helpSubject={t('finance:receivables.title', 'Receivables')}
-        className="order-1"
-        action={<div className="flex flex-wrap items-center gap-2">
-          <BillingBoardLink />
-          <BillingPlanLink />
-          {canCreateInvoice && <div data-testid="receivables-header-new-invoice"><Button type="button" variant={view === 'invoices' ? 'primary' : 'outline'} onClick={openNewInvoice}><Icon name="plus" />{t('finance:area.newInvoice', 'New invoice')}</Button></div>}
-          {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
-        </div>}
-      />
-
+    <ListPage
+      title={t('finance:receivables.title', 'Receivables')}
+      help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
+      helpSubject={t('finance:receivables.title', 'Receivables')}
+      primaryAction={<div className="flex flex-wrap items-center gap-2">
+        <BillingBoardLink />
+        <BillingPlanLink />
+        {canCreateInvoice && <div data-testid="receivables-header-new-invoice"><Button type="button" variant={view === 'invoices' ? 'primary' : 'outline'} onClick={openNewInvoice}><Icon name="plus" />{t('finance:area.newInvoice', 'New invoice')}</Button></div>}
+        {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
+      </div>}
+    >
+      <div className="flex min-w-0 flex-col p-3">
       <div className="order-2 mb-3"><FigureHiddenLine /></div>
 
       <div className={view === 'payments' ? 'order-6 min-w-0' : 'order-4 max-sm:order-5 min-w-0'}>
@@ -261,7 +259,8 @@ export default function ReceivablesPage() {
             : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}
         </div>
       </section>
-    </ReceivablesCard>
+      </div>
+    </ListPage>
     </FigureScope>
   );
 }
