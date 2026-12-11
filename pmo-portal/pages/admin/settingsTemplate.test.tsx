@@ -59,7 +59,7 @@ import ProjectsPanel from './panels/Projects';
 import IntegrationsPanel from './panels/Integrations';
 import OrgModules from './OrgModules';
 
-const props = { label: (id: string) => id, isOperator: false, orgId: 'o' } as never;
+const props = { label: (id: string) => id, isOperator: false, orgId: 'o' } as unknown as React.ComponentProps<typeof PeoplePanel>;
 const inTemplate = (c: HTMLElement) => { expect(c.querySelector('[data-settings-section]')).not.toBeNull(); expect(c.querySelector('[data-slot="setting-row"]')).not.toBeNull(); };
 
 describe('administration sections render inside the settings template', () => {
