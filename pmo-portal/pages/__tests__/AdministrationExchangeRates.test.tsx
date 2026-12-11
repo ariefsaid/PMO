@@ -103,6 +103,15 @@ afterEach(() => {
 });
 
 describe('AC-FX-008 Administration exchange-rate list', () => {
+  it('renders the rates and their pager inside the list page template card', async () => {
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Exchange rates' });
+    const card = table.closest('[data-slot="card"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(within(card).getByTestId('fx-rates-range')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument();
+  });
+
   it('names the exchange rates table', async () => {
     renderPage();
     expect(await screen.findByRole('table', { name: 'Exchange rates' })).toBeInTheDocument();

@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ConfirmDialog, DataTable, useToast, type Column } from '@/src/components/ui';
+import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
+import { ListPage } from '@/src/components/ui/ListPage';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
@@ -112,11 +114,9 @@ const CostAttribution: React.FC = () => {
 
   return (
     <section id="cost-attribution" tabIndex={-1} className="scroll-mt-4" aria-label={t('costAttribution:title', 'Cost attribution')}>
-      <div className="mb-[var(--space-group)] flex flex-wrap items-center justify-end gap-2">
-        <h2 className="sr-only">{t('costAttribution:title', 'Cost attribution')}</h2>
-        {canManage && data.length > 0 && <Button onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button>}
-      </div>
-      <div>
+      <h2 className="sr-only">{t('costAttribution:title', 'Cost attribution')}</h2>
+      {canManage && data.length > 0 && <AdministrationActions><Button onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button></AdministrationActions>}
+      <ListPage title={t('costAttribution:title', 'Cost attribution')} headingLevel={2} hideHeader>
         <DataTable
           tableId="cost-attribution-rules"
           cardBelow={794}
@@ -134,7 +134,7 @@ const CostAttribution: React.FC = () => {
           errorSub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => void rules.refetch()}
         />
-      </div>
+      </ListPage>
 
       {form && (
         <CostAttributionRuleForm

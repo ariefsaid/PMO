@@ -4,6 +4,7 @@ import {
   Button, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, ListState, NumberField, SelectField, TextField,
   ViewToggle, useToast, type Column, type SubmitError,
 } from '@/src/components/ui';
+import { ListPage } from '@/src/components/ui/ListPage';
 import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/components/ui/cn';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
@@ -277,24 +278,31 @@ const TaskTemplates: React.FC = () => {
   ];
 
   return (
-    <section id="task-templates" tabIndex={-1} className="scroll-mt-4" aria-labelledby="task-templates-heading">
-      <div className="mb-[var(--space-group)] flex flex-wrap items-center justify-between gap-3">
-        <h2 id="task-templates-heading" className="text-group font-semibold tracking-[-0.01em]">
-          {t('administration:taskTemplatesNav', 'Task templates')}
-          {q.data && <span className="ml-2 text-control font-normal tabular-nums text-muted-foreground">{rows.length}</span>}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <ViewToggle<Filter> semantics="toggle" ariaLabel={t('templates.filterLabel', 'Show templates')} value={filter} onChange={setFilter}
-            options={[{ value: 'active', label: t('templates.activeState', 'Active') }, { value: 'archived', label: t('templates.archivedState', 'Archived') }, { value: 'all', label: t('templates.allState', 'All') }]} />
-          <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button>
-        </div>
-      </div>
-      {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
-      {!q.isPending && q.isError && <ListState variant="error" title={t('templates.loadError', "Couldn't load the task templates")} onRetry={() => void q.refetch()} />}
-      {!q.isPending && !q.isError && (rows.length === 0
-        ? <ListState variant="empty" title={t('templates.empty', 'No task templates yet.')}
-            action={filter === 'active' ? { label: t('templates.new', 'New template'), onClick: () => setEditing('new') } : undefined} />
-        : <DataTable<TaskTemplateSummary> rows={rows} columns={columns} rowKey={(r) => r.id} tableId="task-templates" cardBelow={640} />)}
+    <section id="task-templates" tabIndex={-1} className="scroll-mt-4" aria-label={t('administration:taskTemplatesNav', 'Task templates')}>
+      <ListPage
+        title={t('administration:taskTemplatesNav', 'Task templates')}
+        headingLevel={2}
+        count={q.data ? rows.length : undefined}
+        primaryAction={<Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button>}
+        viewsConfig={{
+          semantics: 'toggle',
+          ariaLabel: t('templates.filterLabel', 'Show templates'),
+          value: filter,
+          onChange: (v) => setFilter(v as Filter),
+          options: [
+            { value: 'active', label: t('templates.activeState', 'Active') },
+            { value: 'archived', label: t('templates.archivedState', 'Archived') },
+            { value: 'all', label: t('templates.allState', 'All') },
+          ],
+        }}
+      >
+        {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
+        {!q.isPending && q.isError && <ListState variant="error" title={t('templates.loadError', "Couldn't load the task templates")} onRetry={() => void q.refetch()} />}
+        {!q.isPending && !q.isError && (rows.length === 0
+          ? <ListState variant="empty" title={t('templates.empty', 'No task templates yet.')}
+              action={filter === 'active' ? { label: t('templates.new', 'New template'), onClick: () => setEditing('new') } : undefined} />
+          : <DataTable<TaskTemplateSummary> rows={rows} columns={columns} rowKey={(r) => r.id} tableId="task-templates" cardBelow={640} />)}
+      </ListPage>
       {editing && <TemplateEditor id={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
   );
