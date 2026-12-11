@@ -93,7 +93,7 @@ const NODE_LOGIC_INCLUDE = [
   'src/components/meetings/minutesTailwind.css.test.ts',
   'src/components/timesheets/employeeChoiceLabels.test.ts',
   'src/components/ui/__tests__/DataTable.tableIds.test.ts',
-  'src/components/ui/__tests__/checkboxBorderContrast.test.ts',
+  'src/components/blocks/__tests__/checkboxBorderContrast.test.ts',
   'src/components/ui/__tests__/destructiveTintContrast.test.ts',
   'components/*.test.ts',
   'components/__tests__/*.test.ts',
