@@ -5,10 +5,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn
 import { formatIsoDay } from '@/src/lib/format';
 import { getDateFnsLocale, getDateLocale } from '@/src/lib/locale/activeLocale';
 import { ISO_DAY, parseDayInput, toIsoDay } from '@/src/lib/parseDayInput';
-import { cn } from './cn';
-import { FieldShell, compactControlShell, formControlInvalid } from './FormFields';
+import { cn } from '@/src/components/ui/cn';
+import { FieldShell, compactControlShell, formControlInvalid } from '@/src/components/ui/FormFields';
 import { formControlShell } from '@/src/components/shadcn/input';
-import { Icon } from './icons';
+import { Icon } from '@/src/components/ui/icons';
 
 // The one date field. Value contract: an ISO `yyyy-mm-dd` string in and out ('' = no date).
 // Desktop: a typed field ("16 Nov 2026") with a calendar popover. Phone (coarse pointer): the operating

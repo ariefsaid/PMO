@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { Combobox } from '../Combobox';
+import { Combobox } from './Combobox';
 
 describe('Combobox trigger text', () => {
   it('keeps a long selected value on one ellipsized line and exposes its full value', () => {

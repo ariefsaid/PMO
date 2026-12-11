@@ -10,9 +10,9 @@ import React, {
 } from 'react';
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useTranslation } from 'react-i18next';
-import { cn } from './cn';
-import { Icon } from './icons';
-import { FieldError, formControlInvalid } from './FormFields';
+import { cn } from '@/src/components/ui/cn';
+import { Icon } from '@/src/components/ui/icons';
+import { FieldError, formControlInvalid } from '@/src/components/ui/FormFields';
 import { formControlShell } from '@/src/components/shadcn/input';
 
 // ---------------------------------------------------------------------------

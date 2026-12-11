@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import { Combobox, type ComboboxOption } from '../Combobox';
+import { Combobox, type ComboboxOption } from './Combobox';
 
 const OPTIONS: ComboboxOption[] = [
   { value: 'c1', label: 'Cascade Port Authority', sub: 'Client' },

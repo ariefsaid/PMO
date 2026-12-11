@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { Combobox, type ComboboxOption } from '../Combobox';
+import { Combobox, type ComboboxOption } from './Combobox';
 
 // ---------------------------------------------------------------------------
 // Combobox — the async FK picker (crud-components §4). Loads options, filters
