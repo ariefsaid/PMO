@@ -621,6 +621,7 @@
       "expensePostingOff": "Posting biaya mati"
     },
     "modules": {
+      "title": "Modul",
       "intro": "Setiap modul menyalakan atau mematikan sekelompok fitur untuk semua orang di organisasi Anda. Mematikan modul menyembunyikan layar dan pengaturannya. Tidak ada yang dihapus, dan menyalakannya kembali mengembalikan semuanya.",
       "peopleCrews": {
         "label": "Orang dan kru",
