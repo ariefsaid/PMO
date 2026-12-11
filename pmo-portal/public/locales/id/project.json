@@ -1529,7 +1529,8 @@
     "workOrderForm": {
       "area": "Wilayah",
       "errors": {
-        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada"
+        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada",
+        "endBeforeStart": "Tanggal selesai harus sama dengan atau setelah tanggal mulai."
       },
       "group": "Grup",
       "noArea": "Tanpa wilayah",

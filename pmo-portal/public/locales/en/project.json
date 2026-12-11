@@ -1529,7 +1529,8 @@
     "workOrderForm": {
       "area": "Area",
       "errors": {
-        "projectRequired": "Choose the project this work order belongs to"
+        "projectRequired": "Choose the project this work order belongs to",
+        "endBeforeStart": "End date must be on or after the start date."
       },
       "group": "Group",
       "noArea": "No area",

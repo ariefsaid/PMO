@@ -309,14 +309,16 @@ function refusalDetail(err: unknown): string | undefined {
  * 23505. Both read the same to the user, who is told to open the task that exists.
  */
 const OPEN_TASK_FOR_RECORD = /an open task already exists for this record|tasks_(procurement|expense_claim|material_request)_open_uniq/;
-/** The task row CHECKs: two links at once, a link on a task that requires proof (FR-RLT-019), reversed dates (#3484). */
-const LINK_CHECKS: Record<string, string> = {
-  tasks_end_on_or_after_start: 'A due date must be on or after the start date.',
-  tasks_one_record_link: 'A task can follow one record at a time.',
-  tasks_record_link_no_proof: 'A task that requires proof of completion cannot follow a record.',
+const TASK_RULE = 'A task rule applies';
+/** Named row CHECKs: two links at once, a link on a task that requires proof (FR-RLT-019), reversed task and work order dates (#3484, #3485). */
+const ROW_CHECKS: Record<string, { headline: string; detail: string }> = {
+  tasks_end_on_or_after_start: { headline: TASK_RULE, detail: 'A due date must be on or after the start date.' },
+  work_orders_end_on_or_after_start: { headline: 'A work order rule applies', detail: 'An end date must be on or after the start date.' },
+  tasks_one_record_link: { headline: TASK_RULE, detail: 'A task can follow one record at a time.' },
+  tasks_record_link_no_proof: { headline: TASK_RULE, detail: 'A task that requires proof of completion cannot follow a record.' },
 };
-const linkCheckDetail = (code: string | undefined, message: string): string | undefined =>
-  code === '23514' ? Object.entries(LINK_CHECKS).find(([name]) => message.includes(name))?.[1] : undefined;
+const rowCheckOf = (code: string | undefined, message: string) =>
+  code === '23514' ? Object.entries(ROW_CHECKS).find(([name]) => message.includes(name))?.[1] : undefined;
 
 export interface ClassifiedMutationError {
   /** The primary, human headline. */
@@ -363,11 +365,11 @@ export function classifyMutationError(
     : undefined;
   const taskRule = isTaskRule(code, rawDetail);
   const openTaskForRecord = code === '23505' && OPEN_TASK_FOR_RECORD.test(rawDetail);
-  const linkCheck = linkCheckDetail(code, rawDetail);
+  const rowCheck = rowCheckOf(code, rawDetail);
   const refusal = refusalDetail(err);
   const detail = detailOverride
     ?? (openTaskForRecord ? 'This record already has an open task. Open it instead of creating another.' : undefined)
-    ?? linkCheck
+    ?? rowCheck?.detail
     ?? refusal
     ?? (taskRule ? rawDetail : undefined) ?? safeCheckDetail ?? generated ?? rawDetail;
 
@@ -397,7 +399,8 @@ export function classifyMutationError(
     return { headline: overrides[code], detail, rawDetail, classification };
   }
 
-  if (taskRule || linkCheck) return { headline: 'A task rule applies', detail, rawDetail, classification };
+  if (rowCheck) return { headline: rowCheck.headline, detail, rawDetail, classification };
+  if (taskRule) return { headline: TASK_RULE, detail, rawDetail, classification };
 
   // #3194: the task-template functions name the line or the existing group after a stable prefix; show that part.
   const templateRule = /^TTPL_(TEMPLATE|APPLIED|RECORD):\s*(.+)$/s.exec(rawDetail);
