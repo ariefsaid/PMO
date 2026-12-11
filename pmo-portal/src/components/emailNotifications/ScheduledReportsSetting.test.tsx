@@ -245,4 +245,11 @@ describe('TC-PC-19 Project Control Manager scheduled reports', () => {
     expect(screen.queryByText('Scheduled reports')).toBeNull();
     expect(sched.list).not.toHaveBeenCalled();
   });
+
+  it('T2 #3478: standalone, renders inside a SettingsSection with the title as its h2', async () => {
+    const { container } = renderStandalone('Admin', null);
+    await screen.findByText('Morning progress');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Scheduled reports' })).toBeInTheDocument();
+  });
 });

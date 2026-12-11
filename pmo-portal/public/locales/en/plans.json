@@ -39,6 +39,7 @@
   },
   "console": {
     "organisationHeading": "Organisation and plan",
+    "readOnlyHeading": "Features",
     "organisation": "Organisation",
     "organisationHelper": "Effective state shows saved settings. Changes apply when you select Save.",
     "plan": "Plan",

@@ -118,4 +118,11 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     for (const box of within(card).getAllByRole('checkbox')) expect(box).toBeDisabled();
     expect(screen.queryByTestId('document-category-new')).not.toBeInTheDocument();
   });
+
+  it('T2 #3478: renders the category list inside a SettingsSection', async () => {
+    const { container } = wrap();
+    await screen.findByTestId('document-category-c-inv');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Document categories' })).toBeInTheDocument();
+  });
 });

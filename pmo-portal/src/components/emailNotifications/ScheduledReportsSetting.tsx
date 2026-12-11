@@ -10,6 +10,8 @@ import { useScheduledReportsAccess } from '@/src/hooks/useScheduledReportsAccess
 import { scheduledReportsRepository } from '@/src/lib/repositories/scheduledReports';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { validScheduleTiming, type ReportKind, type ScheduledReport, type ScheduledReportInput } from '@/src/lib/db/scheduledReports';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { ScheduledReportFields } from './ScheduledReportFields';
 
 const KEY = ['scheduledReports'] as const;
@@ -77,6 +79,79 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
   const valid = shown !== null && shown.name.trim() !== '' && shown.recipientUserIds.length + shown.recipientRoles.length > 0
     && validScheduleTiming(shown);
 
+  const scheduleLine = (r: ScheduledReport) => r.frequency === 'hourly' ? (r.intervalHours === 1
+                      ? t('scheduled.hourlyOnce', 'Every hour, {{from}}–{{until}}', { from: r.sendTime, until: r.endTime })
+                      : t('scheduled.hourlyAt', 'Every {{hours}} hours, {{from}}–{{until}}', { hours: r.intervalHours, from: r.sendTime, until: r.endTime }))
+                      : r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: r.sendTime }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: r.sendTime });
+
+  if (standalone) {
+    return (
+      <>
+        <SettingsSection
+          title={t('scheduled.title', 'Scheduled reports')}
+          description={t('scheduled.intro', 'Email a report to people or roles on a schedule. Times are in the organisation timezone. Each person sees only the figures their role allows.')}
+          notice={query.isError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-control">
+              <span>{t('scheduled.loadError', 'Scheduled reports could not be loaded.')}</span>
+              <Button variant="outline" onClick={() => void query.refetch()}>{t('retry', 'Try again')}</Button>
+            </div>
+          ) : reports.length === 0 && draft === null && !query.isPending ? (
+            <p className="text-control text-muted-foreground">{t('scheduled.empty', 'No scheduled reports yet.')}</p>
+          ) : null}
+        >
+          {!query.isError && reports.length > 0 && <ul className="divide-y divide-border">{reports.map((r) => {
+            const titleId = `scheduled-report-${r.id}`;
+            const editable = canEditRow(r);
+            return (
+              <li key={r.id}><SettingRow label={<span id={titleId}>{r.name}</span>} help={<>{kindLabel[r.kind]}{' · '}{scheduleLine(r)}</>}>
+                <div className="flex items-center gap-2">
+                  <StatusPill variant={r.enabled ? 'won' : 'neutral'}>{r.enabled ? t('on', 'On') : t('off', 'Off')}</StatusPill>
+                  {editable ? (
+                    <>
+                      <Switch checked={r.enabled} labelledBy={titleId} disabled={toggle.isPending} onChange={(next) => toggle.mutate({ id: r.id, enabled: next })} />
+                      <Button variant="outline" onClick={() => { setError(null); setDraft({ ...r }); }}>{t('scheduled.edit', 'Edit')}</Button>
+                      <Button variant="outline" onClick={() => setArchiving(r)}>{t('scheduled.archive', 'Archive')}</Button>
+                    </>
+                  ) : null}
+                </div>
+              </SettingRow></li>
+            );
+          })}</ul>}
+          {draft === null ? (
+            <SettingRow label={t('scheduled.add', 'Add a scheduled report')}>
+              <Button variant="outline" onClick={() => { setError(null); setDraft(BLANK); }}>{t('scheduled.add', 'Add a scheduled report')}</Button>
+            </SettingRow>
+          ) : (
+            <div className="px-4 py-4">
+              <form
+                className="grid max-w-xl gap-3"
+                onSubmit={(e) => { e.preventDefault(); if (valid && shown) save.mutate(shown); }}
+                aria-label={t('scheduled.formLabel', 'Scheduled report')}
+              >
+                <ScheduledReportFields draft={shown ?? draft} setDraft={setDraft} people={recipientOptions} />
+                {error ? <p role="alert" className="text-control text-destructive-text">{error}</p> : null}
+                <div className="flex gap-2">
+                  <Button type="submit" variant="primary" disabled={!valid} loading={save.isPending}>{t('scheduled.save', 'Save report')}</Button>
+                  <Button type="button" variant="outline" onClick={() => { setDraft(null); setError(null); }}>{t('scheduled.cancel', 'Cancel')}</Button>
+                </div>
+              </form>
+            </div>
+          )}
+        </SettingsSection>
+      <ConfirmDialog
+        open={archiving !== null}
+        title={t('scheduled.archiveTitle', 'Archive this scheduled report')}
+        description={t('scheduled.archiveBody', 'It stops sending. Emails already sent are not affected.')}
+        confirmLabel={t('scheduled.archive', 'Archive')}
+        tone="destructive"
+        loading={archive.isPending}
+        onConfirm={() => { if (archiving) archive.mutate(archiving.id); }}
+        onCancel={() => setArchiving(null)}
+      />
+      </>
+    );
+  }
+
   return (
     <section className={standalone ? '' : 'mt-6 border-t border-border pt-4'} aria-labelledby="scheduled-reports-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -116,10 +191,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                   <p className="text-control text-muted-foreground">
                     {kindLabel[r.kind]}
                     {' · '}
-                    {r.frequency === 'hourly' ? (r.intervalHours === 1
-                      ? t('scheduled.hourlyOnce', 'Every hour, {{from}}–{{until}}', { from: r.sendTime, until: r.endTime })
-                      : t('scheduled.hourlyAt', 'Every {{hours}} hours, {{from}}–{{until}}', { hours: r.intervalHours, from: r.sendTime, until: r.endTime }))
-                      : r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: r.sendTime }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: r.sendTime })}
+                    {scheduleLine(r)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

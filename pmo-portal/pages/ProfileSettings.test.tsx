@@ -502,4 +502,13 @@ describe('ProfileSettings localized labels (AC-ACCT-006)', () => {
       expect(screen.getByRole('heading', { name: 'Profil & preferensi' })).toBeInTheDocument()
     );
   });
+
+  it('T2 #3478: renders inside the settings page template, the fields as setting rows in sections', async () => {
+    const { container } = renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: /profile & preferences/i })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-settings-section]').length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(5);
+    expect(await screen.findByRole('button', { name: 'Language and format' })).toBeInTheDocument();
+  });
 });
