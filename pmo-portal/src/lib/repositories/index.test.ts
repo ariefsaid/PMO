@@ -719,8 +719,8 @@ describe('delegation — methods pass args through and return the DAL result', (
     vi.mocked(adminUsersDal.inviteUser).mockResolvedValue('sent');
     vi.mocked(adminUsersDal.setUserStatus).mockResolvedValue(undefined);
 
-    await repositories.profile.inviteUser({ email: 'new@example.com', role: 'Engineer' as never });
-    expect(adminUsersDal.inviteUser).toHaveBeenCalledWith({ email: 'new@example.com', role: 'Engineer' });
+    await repositories.profile.inviteUser({ fullName: 'Nia Baru', email: 'new@example.com', role: 'Engineer' as never });
+    expect(adminUsersDal.inviteUser).toHaveBeenCalledWith({ fullName: 'Nia Baru', email: 'new@example.com', role: 'Engineer' });
 
     await repositories.profile.setUserStatus({ id: 'u4', status: 'disabled', orgId: 'org-1' });
     expect(adminUsersDal.setUserStatus).toHaveBeenCalledWith({ id: 'u4', status: 'disabled', orgId: 'org-1' });

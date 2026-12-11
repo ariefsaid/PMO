@@ -29,6 +29,9 @@ import { logStructuredError } from '../_shared/errorLog.ts';
 import { checkRequestRate } from '../_shared/requestRateGuard.ts';
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 
+/** #3486: the longest name the invite accepts. */
+const FULL_NAME_MAX = 200;
+
 function json(body: unknown, status: number, corsHeaders: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -116,12 +119,16 @@ serveWithErrorReporting('admin-invite-user', async (req: Request): Promise<Respo
     return json({ error: 'UNAUTHORIZED' }, 401, corsHeaders);
   }
 
-  let body: { email?: string; role?: string; p_org_id?: string | null };
+  let body: { email?: string; role?: string; p_org_id?: string | null; full_name?: unknown };
   try {
-    body = (await req.json()) as { email?: string; role?: string; p_org_id?: string | null };
+    body = (await req.json()) as { email?: string; role?: string; p_org_id?: string | null; full_name?: unknown };
   } catch {
     return json({ error: 'BAD_BODY' }, 400, corsHeaders);
   }
+  // #3486: the person's name is saved on the new profile, so every user picker can find them by it.
+  const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+  // deno-lint-ignore no-control-regex -- refusing control characters is the point of this check.
+  if (!fullName || fullName.length > FULL_NAME_MAX || /[\u0000-\u001f\u007f]/.test(fullName)) return json({ error: 'BAD_NAME' }, 400, corsHeaders);
 
   // ── 3. Authorize (the caller-JWT client's .rpc/.from run under the caller's RLS — the
   // service-role client below is built ONLY after this succeeds). ──
@@ -233,7 +240,7 @@ serveWithErrorReporting('admin-invite-user', async (req: Request): Promise<Respo
     role: authorized.role,
     status: 'active',
     email,
-    full_name: '',
+    full_name: fullName,
   });
   if (profileError?.code === '23505') {
     // #2252: a concurrent invite for the same address wrote this account's profile first. Nothing

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -45,7 +46,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
   // #3404: a person who has left is not offered, but a check already owned by one keeps that owner, marked inactive.
   const inactiveLabel = t('checks.ownerInactive', 'Inactive');
   const options: ComboboxOption[] = offerablePeople(people.data ?? [], ownerId).map((p) => ({
-    value: p.id, label: p.full_name, sub: hasLeft(p) ? `${roleLabel(p)} · ${inactiveLabel}` : roleLabel(p),
+    value: p.id, label: personLabel(p), searchTerms: personSearchTerms(p), sub: hasLeft(p) ? `${roleLabel(p)} · ${inactiveLabel}` : roleLabel(p),
   }));
   const ownerName = (assigneeId: string | null, assigneeName: string | null | undefined) => {
     const person = assigneeId ? (people.data ?? []).find((p) => p.id === assigneeId) : undefined;

@@ -4,6 +4,7 @@
  * (`mrq_set_step_pin`: active member who holds the step's role), the controls here are only the UX.
  */
 import { useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -86,7 +87,7 @@ export function ProjectApprovalPins({ projectId, managerId }: { projectId: strin
                 <>
                   <SelectField label={stepName} value={value} fullWidth onChange={(v) => setPending((p) => ({ ...p, [s.position]: v }))}
                     options={[{ value: '', label: t('projectDetail.approvalPins.anyone', 'Anyone with the role') },
-                      ...(users.data ?? []).filter((u) => fillsStep(u, s.role, jobRole) || u.id === saved).map((u) => ({ value: u.id, label: u.full_name }))]} />
+                      ...(users.data ?? []).filter((u) => fillsStep(u, s.role, jobRole) || u.id === saved).map((u) => personOption(u))]} />
                   {stuckNote}
                   {value !== saved && <Button size="sm" variant="outline" loading={m.setStepPin.isPending} onClick={() => void save(s.position, value)}>{t('projectDetail.approvalPins.save', 'Save')}</Button>}
                 </>

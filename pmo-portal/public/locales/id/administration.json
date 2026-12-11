@@ -736,7 +736,8 @@
         "profileCreateFailed": "Email undangan terkirim, penyiapan akun belum selesai",
         "profileCreateFailedDetail": "{{email}} sudah menerima email undangan, tetapi data anggotanya belum dibuat, jadi mereka belum muncul di daftar anggota. Undang kembali alamat yang sama: tautan undangan yang tertunda dikirim ulang dan data anggota dicoba sekali lagi. Jika gagal dengan cara yang sama, beri tahu Operator Anda.",
         "unconfirmed": "Tidak dapat memastikan undangan",
-        "unconfirmedDetail": "Kami tidak dapat memastikan apakah email undangan sudah terkirim — tidak ada jawaban yang diterima dari server. Isian Anda masih ada di sini: periksa alamatnya, lalu undang kembali orang yang sama. Jika undangan pertama sudah masuk, Anda akan diberi tahu bahwa mereka sudah diundang, bukan menerima email kedua. Jika terus gagal, beri tahu Operator Anda."
+        "unconfirmedDetail": "Kami tidak dapat memastikan apakah email undangan sudah terkirim — tidak ada jawaban yang diterima dari server. Isian Anda masih ada di sini: periksa alamatnya, lalu undang kembali orang yang sama. Jika undangan pertama sudah masuk, Anda akan diberi tahu bahwa mereka sudah diundang, bukan menerima email kedua. Jika terus gagal, beri tahu Operator Anda.",
+        "badName": "Masukkan nama lengkap orang tersebut, paling banyak 200 karakter."
       },
       "statusError": {
         "seatLimit": "Paket Anda tidak memiliki sisa kursi",
@@ -768,7 +769,12 @@
         "clear": "Hapus"
       },
       "viewSettings": "Pengaturan tampilan",
-      "columnsLabel": "Kolom"
+      "columnsLabel": "Kolom",
+      "inviteForm": {
+        "fullName": "Nama lengkap",
+        "fullNameRequired": "Nama lengkap wajib diisi.",
+        "fullNameTooLong": "Gunakan paling banyak {{max}} karakter."
+      }
     },
     "spendApprovers": {
       "tiers": {

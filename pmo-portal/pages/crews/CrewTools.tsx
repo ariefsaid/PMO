@@ -1,5 +1,6 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -224,7 +225,7 @@ const SettingsCard: React.FC = () => {
   const coordValue = coordinator ?? (settled ? settings.data?.coordinator_id ?? '' : UNRESOLVED);
   const daysValue = days ?? (settled ? String(settings.data?.task_due_days ?? 3) : '');
   const all = users.data ?? [];
-  const activeOptions = all.filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name?.trim() || u.email || t('crewTools:nameUnavailable', 'Name unavailable') }));
+  const activeOptions = all.filter((u) => u.status === 'active').map((u) => { const o = personOption(u); return { ...o, label: o.label || t('crewTools:nameUnavailable', 'Name unavailable') }; });
   const options = (() => {
     if (coordValue === UNRESOLVED) {
       return [{ value: UNRESOLVED, label: settings.isError ? t('crewTools:settingsUnavailable', 'Unavailable') : t('crewTools:settingsLoading', 'Loading…') }];

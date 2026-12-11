@@ -1,4 +1,5 @@
 import { useProjectClassificationOptions } from '@/src/hooks/useProjectClassificationOptions';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { withDefaultProjectManager } from '@/src/lib/projectManagerDefault.mjs';
 import type { ProjectClassification } from '@/src/lib/projectClassification';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
@@ -316,8 +317,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const inactiveLabel = t('projects:projectForm.inactive', 'Inactive');
   const managerOption = (m: (typeof managers)[number]): ComboboxOption => ({
     value: m.id,
-    label: m.full_name,
-    initials: initialsOf(m.full_name),
+    label: personLabel(m),
+    searchTerms: personSearchTerms(m),
+    initials: initialsOf(personLabel(m)),
     ...(hasLeft(m) ? { sub: inactiveLabel } : {}),
   });
   const currentManagerId = form.values.pmId;

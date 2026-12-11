@@ -1,5 +1,6 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React, { useEffect, useMemo, useState } from 'react';
+import { personOption as accountOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -670,9 +671,9 @@ const AssignPersonModal: React.FC<AssignPersonModalProps> = ({ rates, profiles, 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lineOptions = rates.map((line) => ({ value: line.line_key, label: `${line.label} · ${line.unit === 'day' ? t('unit.day', 'day') : t('unit.hour', 'hour')}` }));
-  const personOptions = profiles.map((profile) => ({ value: profile.id, label: profile.full_name }));
+  const personOptions = profiles.map((profile) => accountOption(profile));
   const selectedPerson = profiles.find((profile) => profile.id === personId);
-  const personOption = selectedPerson ? { value: selectedPerson.id, label: selectedPerson.full_name } : null;
+  const personOption = selectedPerson ? accountOption(selectedPerson) : null;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();

@@ -8,6 +8,7 @@ import { RemovableListItem } from '@/src/components/blocks/FramedList';
  * dependency mutations contract on the update path.
  */
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -213,7 +214,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     .filter((p) => p.status !== 'disabled' || p.id === assigneeField.value)
     .map((p) => ({
       value: p.id,
-      label: p.full_name,
+      label: personLabel(p),
+      searchTerms: personSearchTerms(p),
       sub: p.status === 'disabled' ? `${roleLabel(p)} · ${t('projectDetail.tasks.form.inactive', 'Inactive')}` : roleLabel(p),
     }));
   const selectedAssignee = assigneeOptions.find((o) => o.value === assigneeField.value) ?? null;

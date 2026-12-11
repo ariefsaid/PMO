@@ -1,5 +1,6 @@
 import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -204,7 +205,7 @@ const RateFormModal: React.FC<{ classes: LabourClass[]; refusals: Record<string,
           { value: 'class', label: t('labourCost.subjectClass', 'A labour class (people with no login)') }]} />
       {subjectKind === 'class' ? null : subjectKind === 'person'
         ? <SelectField label={t('labourCost.person', 'Person')} value={personId} onChange={setPersonId} fullWidth
-            options={[{ value: '', label: t('labourCost.choosePerson', 'Choose a person') }, ...(users.data ?? []).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))]} />
+            options={[{ value: '', label: t('labourCost.choosePerson', 'Choose a person') }, ...(users.data ?? []).map((u) => personOption(u))]} />
         : <SelectField label={t('labourCost.role', 'Role')} value={roleKey} onChange={setRoleKey} fullWidth required
             options={[{ value: '', label: t('labourCost.chooseRole', 'Choose a role') }, ...roles.map((r) => ({ value: r, label: r }))]} />}
       <SelectField label={t('labourCost.class', 'Class')} value={classId} onChange={setClassId} fullWidth required options={classes.map((c) => ({ value: c.id, label: c.name }))} />

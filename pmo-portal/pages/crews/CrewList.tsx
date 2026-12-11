@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { parsePageParam } from '@/src/hooks/usePageParam';
@@ -51,7 +52,7 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { currentUser } = useAuth();
   const selfId = may('manage', 'crew') ? null : currentUser?.id;
   const userOptions = useMemo(() => [{ value: '', label: t('crews:noController', 'No field controller') },
-    ...offerablePeople(users.data ?? []).filter((u) => u.id !== selfId).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, selfId, t]);
+    ...offerablePeople(users.data ?? []).filter((u) => u.id !== selfId).map((u) => personOption(u))], [users.data, selfId, t]);
   const loadVendors = useCallback(async () => vendors.data ?? [], [vendors.data]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

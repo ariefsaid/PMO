@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { repositories } from '@/src/lib/repositories';
 import type { IncidentRow, IncidentDetailRow, IncidentStatus, IncidentInput, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
@@ -198,7 +199,7 @@ export function useAssigneeOptions() {
     queryKey: ['org-profiles', orgId],
     queryFn: () => repositories.profile.listOrgProfiles(),
     select: (rows) => rows.filter((p) => p.status === 'active')
-      .map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? p.id, sub: roleLabel(p) })),
+      .map((p) => ({ value: p.id, label: personLabel(p) || p.id, searchTerms: personSearchTerms(p), sub: roleLabel(p) })),
     enabled: Boolean(orgId),
     staleTime: 5 * 60_000,
   });

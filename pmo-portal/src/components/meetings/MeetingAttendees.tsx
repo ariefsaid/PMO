@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -36,7 +37,7 @@ const MeetingAttendees: React.FC<MeetingAttendeesProps> = ({ meetingId, canEdit,
     const profiles = await loadProfiles();
     return profiles
       .filter((profile) => !taken.has(profile.id))
-      .map((profile) => ({ value: profile.id, label: profile.full_name }));
+      .map((profile) => personOption(profile));
   }, [loadProfiles, attendeeKey]);
 
   const addMember = async (option: ComboboxOption) => {

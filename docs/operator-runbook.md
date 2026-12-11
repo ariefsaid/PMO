@@ -25,7 +25,7 @@ For each power, **Does** says what it changes or reads, **Invoke** says the supp
 ### Organization-targeted invitation
 
 - **Does:** Invites a user with a requested role into a specified organization.
-- **Invoke:** Call the `admin-invite-user` API with `email`, `role`, and `p_org_id`. The current **Administration → Users → Invite user** UI has no alternate-organization selector and invites only the caller's organization.
+- **Invoke:** Call the `admin-invite-user` API with `email`, `full_name`, `role`, and `p_org_id`. The name is required (up to 200 characters). The current **Administration → Users → Invite user** UI has no alternate-organization selector and invites only the caller's organization.
 - **Who may:** A platform Operator may target an organization through the API. An Org-Admin is restricted to their own organization; the UI does not provide cross-organization targeting.
 - **Audited today:** **Not currently audited** on the successful invitation path.
 

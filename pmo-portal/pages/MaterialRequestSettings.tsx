@@ -1,4 +1,5 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
+import { personOption } from '@/src/lib/personLabel';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -282,7 +283,7 @@ const StandInEditor: React.FC = () => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const people = (users ?? []).filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name }));
+  const people = (users ?? []).filter((u) => u.status === 'active').map((u) => personOption(u));
   // #3404: a stand-in or delegator whom HR marked as left keeps their row, their name marked inactive.
   const statusById = useMemo(() => new Map((users ?? []).map((u) => [u.id, u.status])), [users]);
   const displayName = (id: string) => {
