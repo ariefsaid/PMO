@@ -73,7 +73,7 @@ describe('StockTransferDetail handover photos (F10)', () => {
     h.transfer = transfer({ status: 'Received' });
     renderPage();
     const shell = await screen.findByTestId('record-shell');
-    expect(shell).toHaveTextContent(h.transfer.number);
+    expect(shell).toHaveTextContent('TST-1');
   });
   it('F10 a confirmation with no photo shows none', async () => {
     h.confirmations = [{ id: 'c1', transferId: 't1', stage: 'receive', proofType: 'paper', signerKind: 'user', signerName: 'Dest Keeper', recordedBy: 'me', confirmedAt: '2026-11-20T09:00:00Z', goodsPhotoPath: null, signerPhotoPath: null, paperPhotoPath: null }];
