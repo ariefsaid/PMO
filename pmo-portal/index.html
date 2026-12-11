@@ -45,7 +45,7 @@
     </script>
     <!-- Start-up watchdog (#3258): if a start-up script fails to load, the entry module never runs and
          the page stays blank. Reload once (same session key as src/lib/chunkReload.ts) when a script
-         or preload fails. No timer: a slow field phone can take long to mount, and a reload restarts it. -->
+         or preload from this site fails. No timer: a slow field phone can take long to mount, and a reload restarts it. -->
     <script id="startup-watchdog">
       (function () {
         var KEY = 'pmo_chunk_reloaded';
@@ -62,7 +62,14 @@
           'error',
           function (event) {
             var t = event.target;
-            if (t && t.tagName && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'modulepreload'))) recover();
+            if (!t || !t.tagName || !(t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'modulepreload'))) return;
+            // Only the app's own files: a blocked third-party script (analytics) must not reload the app.
+            try {
+              if (new URL(t.src || t.href, location.href).origin !== location.origin) return;
+            } catch (e) {
+              return;
+            }
+            recover();
           },
           true
         );
