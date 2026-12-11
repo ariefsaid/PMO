@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { Combobox, type ComboboxOption } from '../Combobox';
+import { Combobox, type ComboboxOption } from './Combobox';
 
 // The code or tag beside a name (a project code, a role) is its own element of the option row: the
 // option keeps both texts, the full name and the full sub stay reachable on hover, the sub is searchable

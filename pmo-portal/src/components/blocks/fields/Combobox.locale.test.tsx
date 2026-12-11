@@ -14,7 +14,7 @@ import i18next from 'i18next';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Combobox, type ComboboxOption } from '../Combobox';
+import { Combobox, type ComboboxOption } from './Combobox';
 
 const enCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/common.json'), 'utf8'));
 const idCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/common.json'), 'utf8'));

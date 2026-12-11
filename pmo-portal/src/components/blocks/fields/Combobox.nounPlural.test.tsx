@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { Combobox, type ComboboxOption } from '../Combobox';
+import { Combobox, type ComboboxOption } from './Combobox';
 
 /**
  * ux/1110 restore (D1): the popup search input's label is built from the noun's PROPER plural.

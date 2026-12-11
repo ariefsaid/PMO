@@ -73,3 +73,9 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `ListState` | Block | The loading, empty, partial and error states of a list or panel: a loading silhouette (lines, table, cards, detail, chart, rows, items, figure, bars), an empty state with an icon, text and one action, and an error with a Retry button | A screen waits for data, has none to show, or failed to read it. Use it in place of a spinner or a hand-written message | `pages/Companies.tsx` |
 | `FormLines` | Block | The priced lines of a form dialog: one grid row per line under column headings from tablet width, a stack on a phone (with `FormLine` and `FormLineFigure`) | A form holds lines with a quantity, a price and an amount | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
 | `DrawerSection` | Block | A titled group in a drawer body, divided from the next group by a line (with `DrawerTotals`, a right-aligned totals block) | The body of a `Drawer` holds more than one group, or money figures | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
+
+| `TextField` | Block | A labelled single-line field with validation and optional secret entry | A form collects short text | `pages/Companies.tsx` |
+| `TextArea` | Block | A labelled multi-line field with validation | A form collects longer text | `pages/Companies.tsx` |
+| `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
+| `Combobox` | Block | A searchable picker with asynchronously loaded options | A form selects a record | `pages/Companies.tsx` |
+| `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |
