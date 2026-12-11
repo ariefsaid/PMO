@@ -101,6 +101,11 @@ describe('material request detail', () => {
     expect(screen.queryByTestId('mrq-detail-plan-source')).not.toBeInTheDocument();
   });
 
+  it('T3 the request renders inside the record shell', () => {
+    renderPage();
+    expect(screen.getByTestId('record-shell')).toContainElement(screen.getByTestId('mrq-chain'));
+  });
+
   it('shows the chain with who acted and the line against plan', () => {
     renderPage();
     expect(screen.getByTestId('mrq-chain')).toHaveTextContent('Finn Away');

@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, FormGrid, Icon, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
+import { Button, Checkbox, DataTable, FormGrid, Icon, ListState, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';
 import { HandoverCapture } from '@/src/components/stock/HandoverCapture';
 import { HandoverPhotos } from '@/src/components/stock/HandoverPhotos';
@@ -194,10 +193,11 @@ const StockTransferDetail: React.FC = () => {
   );
 
   return (
-    <div className="pb-24 md:pb-0">
-      {/* The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9). */}
-      <BackBar phoneOnly label={t('transfers.title')} onBack={() => navigate('/stock/transfers')} />
-      <section aria-label={t('transfers.summary')}>
+    <RecordShell
+      className="pb-24 md:pb-0"
+      trail={[{ label: t('transfers.title'), href: '/stock/transfers' }, { label: transfer.number }]}
+      back={{ label: t('transfers.title'), onBack: () => navigate('/stock/transfers') }}
+      header={<section aria-label={t('transfers.summary')}>
         <RecordHeader
           panelInset
           clampNameOnMobile
@@ -207,7 +207,13 @@ const StockTransferDetail: React.FC = () => {
           actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
           menuItems={recallItems}
         />
-      </section>
+      </section>}
+      items={[{ value: 'transfer', label: t('transfers.summary') }]}
+      value="transfer"
+      onChange={() => {}}
+      ariaLabel={t('transfers.title')}
+      idBase="stock-transfer"
+    >
       <RecordStack>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         {transfer.status === 'Sent' && !viewOnly && !canCount && <p className="panel-card p-[var(--panel-inset)] text-control" role="status">{t('transfers.senderWaits')}</p>}
@@ -302,7 +308,7 @@ const StockTransferDetail: React.FC = () => {
         onConfirm={(why) => void run(() => repo.recall(transfer.id, why), t('transfers.recalledToast')).then((ok) => { if (ok) setRecalling(false); })}
         onCancel={() => { if (!busy) setRecalling(false); }}
       />
-    </div>
+    </RecordShell>
   );
 };
 export default StockTransferDetail;

@@ -69,6 +69,12 @@ describe('StockTransferDetail handover photos (F10)', () => {
     expect(screen.getByAltText('Photo of the person receiving')).toBeInTheDocument();
     expect(screen.queryByAltText('Photo of the signed paper')).toBeNull();
   });
+  it('T3 the transfer renders inside the record shell', async () => {
+    h.transfer = transfer({ status: 'Received' });
+    renderPage();
+    const shell = await screen.findByTestId('record-shell');
+    expect(shell).toHaveTextContent('TST-1');
+  });
   it('F10 a confirmation with no photo shows none', async () => {
     h.confirmations = [{ id: 'c1', transferId: 't1', stage: 'receive', proofType: 'paper', signerKind: 'user', signerName: 'Dest Keeper', recordedBy: 'me', confirmedAt: '2026-11-20T09:00:00Z', goodsPhotoPath: null, signerPhotoPath: null, paperPhotoPath: null }];
     renderPage();
@@ -178,7 +184,7 @@ describe('StockTransferDetail print (#1122 item 7)', () => {
     view.unmount();
     h.dn = false;
     renderPage();
-    await screen.findByText(/TST-1/);
+    await screen.findByRole('heading', { name: /TST-1/ });
     expect(screen.queryByRole('link', { name: 'Print delivery note' })).not.toBeInTheDocument();
   });
 });
