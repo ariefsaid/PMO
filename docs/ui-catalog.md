@@ -13,6 +13,26 @@ from the pieces on this page. Do not rebuild a piece by hand.
 | Page templates | A whole page frame with its phone layout | `pmo-portal/src/components/templates/` |
 | Screens | Columns, fields, data, actions and permissions only | `pmo-portal/pages/`, and the feature folders of `pmo-portal/src/components/` |
 
+## Tiers and screen levels
+
+The tiers say how a screen is built, from the bottom up. The screen levels say what a person sees,
+from the outside in: application shell, module, page, section, component, control. The two lists
+are not the same. The middle rungs match one to one.
+
+| Screen level | Built from | How they meet |
+|---|---|---|
+| 1. Application shell | No tier | The shell is its own code in `src/components/shell/`, built from parts and blocks. |
+| 2. Module | No tier | A module is a group in the navigation (`src/components/shell/navRegistry.ts`), not screen code. |
+| 3. Page | A page template, filled by a screen | The template sets the page layout. The screen fills it with the content for one job. |
+| 4. Section | A block, or a slot in the page template | A section card, a settings group or a record section. |
+| 5. Component | A block (the data table is a page template) | A table, a chart, a form or a toolbar. |
+| 6. Control | A part | A button, a search field or a filter. |
+| No level | Tokens | Colour, text size and spacing sit under every level. A person does not see them as a thing. |
+
+A page template holds sections. It must give each kind of section its own spacing. A table runs edge
+to edge in its card. Any other section gets padded space. Fix spacing in the template, not in each
+screen.
+
 ## Where a new piece goes
 
 - A block is one `.tsx` file in `blocks/`. A page template is one `.tsx` file in `templates/`.
