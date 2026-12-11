@@ -1,7 +1,8 @@
-// @e2e-isolation: self-isolated — a fresh invite address (Date.now()) and one project named with the prefix "E2E INV-011 "; afterEach service-role-deletes that project and the invited account. Skips unless SUPABASE_FUNCTIONS_URL is set (the invite is a real edge function call).
+// @e2e-isolation: self-isolated — a fresh invite address (Date.now()) and one project named with the prefix "E2E INV-011 "; afterEach service-role-deletes that project and retires the invited account (retireProfile; the end-of-run sweep deletes it). Skips unless SUPABASE_FUNCTIONS_URL is set (the invite is a real edge function call).
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { signIn, pickComboboxOption, requireServiceRoleKey } from './helpers';
+import { retireProfile } from './support/jobRole';
 
 /**
  * #3486 (client QA PMO-004) — an Admin invites a project manager by name, then names that person as the
@@ -30,7 +31,8 @@ test.afterEach(async () => {
   const db = adminClient();
   await db.from('projects').delete().eq('org_id', SEED_ORG).like('name', `${NAME_PREFIX}%`);
   const { data } = await db.from('profiles').select('id').eq('email', email);
-  for (const row of data ?? []) await db.auth.admin.deleteUser(row.id);
+  // A new Project Manager in the shared seed org can receive other journeys' notices: retire, never delete here.
+  for (const row of data ?? []) retireProfile(row.id);
 });
 
 const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
