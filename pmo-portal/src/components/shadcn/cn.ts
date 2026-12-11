@@ -12,7 +12,7 @@ const twMerge = extendTailwindMerge({
 });
 
 /**
- * className joiner for the vendored shadcn/ReUI primitives. Unlike the app's own `ui/cn` (clsx only),
+ * className joiner for the vendored shadcn/ReUI primitives. Unlike the app's own `cn` (`src/lib/ui/cn`, clsx only),
  * this merges conflicting Tailwind utilities, which those primitives rely on for `className` overrides.
  */
 export function cn(...inputs: ClassValue[]): string {

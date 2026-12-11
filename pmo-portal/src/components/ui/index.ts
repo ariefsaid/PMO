@@ -1,6 +1,6 @@
 // Shared primitive library — single import surface for the 6 program surfaces.
-export { cn } from './cn';
-export { useIsNarrow } from './useIsNarrow';
+export { cn } from '@/src/lib/ui/cn';
+export { useIsNarrow } from '@/src/hooks/useIsNarrow';
 export { Icon, type IconProps } from './icons';
 export { ICON_PATHS, type IconName } from './iconPaths';
 export { chartTheme } from './chartTheme';
@@ -16,7 +16,7 @@ export { StatusPill, Badge, type StatusVariant, type StatusPillProps, type Badge
 export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from './Card';
 export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
 export { LateText, type LateTextProps } from './LateText';
-export { isMostUrgentLateRow } from './lateTextRows';
+export { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 export {
   DataTable,
   MenuButton,
@@ -50,7 +50,7 @@ export {
   type ReadQueryLike,
   type ReadStatePhase,
   type ResolveReadStateOptions,
-} from './readStateModel';
+} from '@/src/lib/ui/readStateModel';
 export { WhenNearViewport, type WhenNearViewportProps } from './WhenNearViewport';
 export { Tooltip, TOOLTIP_OPEN_DELAY_MS, type TooltipProps } from './Tooltip';
 export { ToastProvider, useToast, type ToastKind } from './Toast';
@@ -100,7 +100,7 @@ export {
 } from './ListPage';
 export { ListBody, CardGrid } from './ListBody';
 export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from './MobileToolbarDisclosure';
-export { tabId, tabPanelId } from './tabIds';
+export { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { StatTiles, type StatTile, type StatTilesProps } from './StatTiles';
 export {
@@ -161,6 +161,6 @@ export {
   type FieldProps,
 } from './useEntityForm';
 export { FilterBar, type FilterBarProps, type FilterBarFilter } from './FilterBar';
-export { useUrlFilters } from './useUrlFilters';
-export { parsePageParam, useClampPage } from './usePageParam';
-export { useIsDesktop } from './useIsDesktop';
+export { useUrlFilters } from '@/src/hooks/useUrlFilters';
+export { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+export { useIsDesktop } from '@/src/hooks/useIsDesktop';

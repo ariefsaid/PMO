@@ -73,7 +73,7 @@
     "src/components/projects/StackedBar.tsx",
     "src/components/shadcn/badge.tsx",
     "src/components/shadcn/select.tsx",
-    "src/components/ui/useExitPresence.ts",
+    "src/hooks/useExitPresence.ts",
     "src/hooks/usePMOverdueTasks.ts",
     "src/hooks/useSavedListViews.ts",
     "src/lib/adapterSeam/applyEngine.ts",

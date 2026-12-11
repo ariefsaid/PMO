@@ -35,7 +35,7 @@
     "src/components/projects/StackedBar.tsx",
     "src/components/shadcn/badge.tsx",
     "src/components/shadcn/select.tsx",
-    "src/components/ui/useExitPresence.ts",
+    "src/hooks/useExitPresence.ts",
     "src/deno-global.d.ts",
     "src/hooks/usePMOverdueTasks.ts",
     "src/hooks/useSavedListViews.ts",
