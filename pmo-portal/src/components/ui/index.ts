@@ -58,8 +58,8 @@ export {
   ConfirmDialog,
   type ConfirmDialogProps,
   type ConfirmTone,
-} from './ConfirmDialog';
-export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from './UnsavedChangesDialog';
+} from '@/src/components/blocks/dialogs';
+export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from '@/src/components/blocks/dialogs';
 export { DecisionContextSummary, type DecisionContextSummaryProps } from './DecisionContextSummary';
 export { Drawer, DrawerSection, DrawerTotals, type DrawerProps, type DrawerTotalRow } from './Drawer';
 export { FormLines, FormLine, FormLineFigure, type FormLinesProps, type FormLinesHead } from './FormLines';
@@ -79,7 +79,7 @@ export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { RecordHeader, type RecordHeaderProps, type PageStat } from './RecordHeader';
 export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from './RecordShell';
 export { RecordSection, RecordStack, type RecordSectionProps } from './RecordSection';
-export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from './ReasonDialog';
+export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from '@/src/components/blocks/dialogs';
 export { FigureScope, FigureHiddenLine, FigureHelpList } from './FigureScope';
 export { HelpPopover, type HelpPopoverProps } from './HelpPopover';
 export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
