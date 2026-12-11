@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import React from 'react';
 import { Tooltip, TOOLTIP_OPEN_DELAY_MS } from '../Tooltip';
-import { ToastProvider, useToast } from '../Toast';
+import { ToastProvider, useToast } from '@/src/components/ui/Toast';
 
 // Hover opens after the provider's hover-intent delay (Base UI falls back to 600ms without a
 // provider), so every hover journey waits for the tooltip instead of assuming the first frame.
@@ -110,7 +110,7 @@ describe('#2123 tooltip motion — hover intent, instant neighbours, grow from t
 
   it('the trigger sets no per-trigger delay, so the provider owns hover intent', () => {
     // A trigger delay overrides the provider (delay ?? providerDelay ?? 600) and would defeat it.
-    const source = readFileSync('src/components/ui/Tooltip.tsx', 'utf8');
+    const source = readFileSync('src/components/blocks/Tooltip.tsx', 'utf8');
     expect(source).not.toMatch(/\bdelay=\{0\}/);
     expect(source).not.toMatch(/\bcloseDelay=\{0\}/);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { LateText } from '../LateText';
-import { isMostUrgentLateRow } from '../lateTextRows';
+import { isMostUrgentLateRow } from '@/src/components/ui/lateTextRows';
 
 describe('LateText', () => {
   it('keeps lateness in foreground text until the caller marks the urgent row', () => {

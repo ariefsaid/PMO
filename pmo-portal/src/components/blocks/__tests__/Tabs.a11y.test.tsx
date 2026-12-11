@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { Tabs, type TabItem } from '../Tabs';
-import { tabId, tabPanelId } from '../tabIds';
+import { tabId, tabPanelId } from '@/src/components/ui/tabIds';
 
 describe('Tabs a11y wiring (G4)', () => {
   const items = [

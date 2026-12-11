@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ReadState } from '../ReadState';
-import { resolveReadState, type ReadQueryLike } from '../readStateModel';
+import { resolveReadState, type ReadQueryLike } from '@/src/components/ui/readStateModel';
 
 function makeQuery<T>(overrides: Partial<ReadQueryLike<T>> = {}): ReadQueryLike<T> {
   return {

@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { axe } from 'jest-axe';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { FilterBar } from '../FilterBar';
-import { useUrlFilters } from '../useUrlFilters';
+import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
 import { pickOption } from '@/test/pickOption';
 
 const filters = [
