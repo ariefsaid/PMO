@@ -1,12 +1,12 @@
 // Shared primitive library — single import surface for the 6 program surfaces.
 export { cn } from './cn';
 export { useIsNarrow } from './useIsNarrow';
-export { Icon, type IconProps } from './icons';
-export { ICON_PATHS, type IconName } from './iconPaths';
+export { Icon, type IconProps } from '@/src/components/blocks/Icon';
+export { ICON_PATHS, type IconName } from '@/src/components/blocks/Icon/iconPaths';
 export { chartTheme } from './chartTheme';
 
-export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
-export { buttonClasses } from './buttonClasses';
+export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from '@/src/components/blocks/ActionButton';
+export { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 export { Avatar, type AvatarProps, type AvatarSize } from './Avatar';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Switch, type SwitchProps } from './Switch';
