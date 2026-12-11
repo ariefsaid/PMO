@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Icon, ListState } from '@/src/components/ui';
+import { Button, ConfirmDialog, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { budgetReference } from '@/src/lib/m365/reference';
 import { useBudgetDocumentLinks } from '@/src/hooks/useBudgetDocumentLinks';

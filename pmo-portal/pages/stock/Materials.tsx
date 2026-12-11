@@ -1,9 +1,7 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, StatusPill, cycleSort, useColumnVisibility,
-  useToast, type Column, type RowMenuItem, type SortState,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, Icon, ListPage, StatusPill, cycleSort, useColumnVisibility, useToast, type Column, type RowMenuItem, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { usePermission } from '@/src/auth/usePermission';

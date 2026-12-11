@@ -11,22 +11,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  cycleSort,
-  sortTableRows,
-  useColumnVisibility,
-  type SortState,
-  Button,
-  Icon,
-  useToast,
-  useUrlFilters,
-  TaxBasisLabel,
-  MenuButton,
-  StatusPill,
-} from '@/src/components/ui';
+import { ListPage, DataTable, cycleSort, sortTableRows, useColumnVisibility, type SortState, Button, Icon, useToast, useUrlFilters, TaxBasisLabel, MenuButton, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';

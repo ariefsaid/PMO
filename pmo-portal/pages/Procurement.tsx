@@ -3,16 +3,8 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ListPage,
-  ListState,
-  Button,
-  Icon,
-  Card,
-  FigureScope,
-  FigureHiddenLine,
-  type Column,
-  useUrlFilters,
-} from '@/src/components/ui';
+import { ListPage, Button, Icon, Card, FigureScope, FigureHiddenLine, type Column, useUrlFilters } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/components/ui/useUrlFilters';
 import { ExportButton } from '@/src/components/export';

@@ -2,9 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import {
-  Button, ConfirmDialog, FormActions, FormGrid, FormSection, ListState, MobileActionBar, PageHeader, SelectField, TextArea, TextField, UnsavedChangesDialog, useToast, Icon,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, FormActions, FormGrid, FormSection, MobileActionBar, PageHeader, SelectField, TextArea, TextField, UnsavedChangesDialog, useToast, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { ReceiptQualityFields } from '@/src/components/stock/ReceiptQualityFields';

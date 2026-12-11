@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, Drawer, ListState, StatusPill, useToast } from '@/src/components/ui';
+import { ConfirmDialog, Drawer, StatusPill, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { can as authCan } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';

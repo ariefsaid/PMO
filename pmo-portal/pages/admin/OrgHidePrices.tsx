@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, FieldError, ListState, useToast } from '@/src/components/ui';
+import { Button, FieldError, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { hidePricesRepository } from '@/src/lib/repositories/hidePrices';

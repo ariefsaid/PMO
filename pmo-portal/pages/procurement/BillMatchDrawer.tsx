@@ -1,7 +1,8 @@
 import { useUsers } from '@/src/hooks/useUsers';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Drawer, ListState, StatusPill, TextArea, type StatusVariant } from '@/src/components/ui';
+import { Button, ConfirmDialog, Drawer, StatusPill, TextArea, type StatusVariant } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useApproveBillMatchException, useBillMatches } from '@/src/hooks/useThreeWayMatch';

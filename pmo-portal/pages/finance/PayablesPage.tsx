@@ -3,7 +3,8 @@ import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChi
 import { useNavigate } from 'react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, StatusPill, useUrlFilters, isMostUrgentLateRow, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
+import { Button, DataTable, ListPage, StatusPill, useUrlFilters, isMostUrgentLateRow, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';

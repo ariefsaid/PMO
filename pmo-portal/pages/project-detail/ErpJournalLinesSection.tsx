@@ -1,7 +1,8 @@
 import React, { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListState, StatusPill, Tooltip, type Column } from '@/src/components/ui';
+import { Button, DataTable, StatusPill, Tooltip, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectJournalLines } from '@/src/hooks/useErpJournalLines';
 import { formatCurrency, formatDate } from '@/src/lib/format';

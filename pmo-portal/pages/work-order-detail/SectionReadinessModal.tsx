@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormGrid, ListState, SelectField, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal, FormGrid, SelectField, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useSectionReadinessEvents, useSetSectionReadiness } from '@/src/hooks/useWorkOrderSections';
 import { READINESS_VALUES, type Readiness, type SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';

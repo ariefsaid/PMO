@@ -1,5 +1,5 @@
 import React from 'react';
-import { ListState, type SkeletonSpec } from './ListState';
+import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
 import { resolveReadState, type ReadQueryLike } from './readStateModel';
 
 export interface ReadStateLoadingOptions extends Partial<SkeletonSpec> {

@@ -1,17 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Card,
-  CardHead,
-  CardPad,
-  ConfirmDialog,
-  Combobox,
-  ListState,
-  TextField,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, ConfirmDialog, Combobox, TextField, type ComboboxOption } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import type { MeetingAttendeeWithRefs } from '@/src/lib/repositories';

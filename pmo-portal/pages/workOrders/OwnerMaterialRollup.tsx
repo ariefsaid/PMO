@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon, ListState, PageHeader, SelectField } from '@/src/components/ui';
+import { Icon, PageHeader, SelectField } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
 import { parsePageParam, useClampPage } from '@/src/components/ui/usePageParam';

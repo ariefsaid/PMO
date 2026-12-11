@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, ListState, RecordSection, useToast } from '@/src/components/ui';
+import { Button, RecordSection, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';

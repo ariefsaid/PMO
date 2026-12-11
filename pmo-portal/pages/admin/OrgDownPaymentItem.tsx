@@ -8,7 +8,8 @@ import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';
 import { repositories } from '@/src/lib/repositories';
 import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { Button, Combobox, FieldError, ListState, useToast } from '@/src/components/ui';
+import { Button, Combobox, FieldError, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { ComboboxOption } from '@/src/components/ui';
 import { useTranslation } from 'react-i18next';
 

@@ -4,24 +4,8 @@ import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ListPage,
-  ListBody,
-  CardGrid,
-  ListState,
-  DataTable,
-  FigureScope,
-  FigureHiddenLine,
-  useFigureReport,
-  Button,
-  Icon,
-  useToast,
-  cycleSort,
-  sortTableRows,
-  useColumnVisibility,
-  type RowMenuItem,
-  type SortState,
-} from '@/src/components/ui';
+import { ListPage, ListBody, CardGrid, DataTable, FigureScope, FigureHiddenLine, useFigureReport, Button, Icon, useToast, cycleSort, sortTableRows, useColumnVisibility, type RowMenuItem, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';

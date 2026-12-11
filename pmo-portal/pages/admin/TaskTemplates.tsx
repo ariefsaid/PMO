@@ -2,10 +2,8 @@ import { AdministrationActions, AdministrationTitleAddon } from '@/src/component
 import { Badge } from '@/src/components/reui/badge';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, ListState, NumberField, SelectField, TextField,
-  useToast, type Column, type SubmitError,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, NumberField, SelectField, TextField, useToast, type Column, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage } from '@/src/components/ui/ListPage';
 import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/components/ui/cn';

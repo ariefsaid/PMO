@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, FormActions, FormGrid, ListState, MobileActionBar, PageHeader, SelectField, TextField, useToast } from '@/src/components/ui';
+import { Button, ConfirmDialog, FormActions, FormGrid, MobileActionBar, PageHeader, SelectField, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { FileInput, FormErrorStrip } from '@/src/components/ui/FormFields';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';

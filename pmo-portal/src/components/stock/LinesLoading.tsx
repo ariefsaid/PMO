@@ -1,5 +1,5 @@
 import React from 'react';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { LinesReserve } from './linesLoadingHeights';
 
 /**

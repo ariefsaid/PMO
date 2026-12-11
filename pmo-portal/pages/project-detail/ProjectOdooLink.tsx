@@ -5,7 +5,8 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, SelectField, StatusPill } from '@/src/components/ui';
+import { Button, SelectField, StatusPill } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOdooProjectLinks, useOdooSetup, useOdooConnection } from '@/src/hooks/useOdoo';

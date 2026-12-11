@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { FieldError, ListState, useToast } from '@/src/components/ui';
+import { FieldError, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from '@/src/components/admin/SettingSwitch';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

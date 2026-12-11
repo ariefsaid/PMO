@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, DataTable, FieldError, ListState, ReasonDialog, useToast, type Column } from '@/src/components/ui';
+import { Button, Card, CardHead, DataTable, FieldError, ReasonDialog, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useCheckInRequests, useDecideCheckIn } from '@/src/hooks/usePhoneCheckIn';
 import type { CheckInRequest } from '@/src/lib/repositories/phoneCheckIn';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

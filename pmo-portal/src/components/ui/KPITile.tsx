@@ -5,7 +5,7 @@ import { cn } from './cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Icon, type IconName } from './icons';
-import { ListState } from './ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Tooltip } from './Tooltip';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';

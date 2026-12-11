@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, ListState, cycleSort, useColumnVisibility, useFigureReport, type HiddenFigure, type SortState } from '@/src/components/ui';
+import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, cycleSort, useColumnVisibility, useFigureReport, type HiddenFigure, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
 import { FigureContent } from '@/src/components/ui/FigureContent';

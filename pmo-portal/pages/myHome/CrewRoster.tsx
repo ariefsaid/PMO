@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAttendanceDay, useCrewPlacementsOn, useWorkOrderRoster } from '@/src/hooks/useCrews';
 import { TickForm } from '@/pages/crews/AttendanceTick';
 import type { MyHomeWorkOrder } from '@/src/lib/repositories/myHome';

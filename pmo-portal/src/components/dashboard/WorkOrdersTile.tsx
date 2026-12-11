@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { StatusPill } from '@/src/components/ui/StatusPill';
 import { useOpenWorkOrdersForHome } from '@/src/hooks/useWorkOrders';
 import { useTerms } from '@/src/lib/i18n/terms';

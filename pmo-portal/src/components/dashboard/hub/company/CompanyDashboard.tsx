@@ -11,7 +11,7 @@ import { KPIRow, KPITile, KPITileError, type KPITone } from '@/src/components/ui
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { LateText } from '@/src/components/ui/LateText';
 import { isMostUrgentLateRow } from '@/src/components/ui/lateTextRows';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { DashboardPage, DashboardPair } from '@/src/components/templates/DashboardPage';
 import { ClaimsBoardLink } from '@/src/components/finance/ClaimsBoardLink';

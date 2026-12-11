@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, FieldError, ListState, TextField, useToast } from '@/src/components/ui';
+import { Button, FieldError, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useSetWorkInHandCapacity, useWorkInHandCapacity } from '@/src/hooks/useWorkInHand';

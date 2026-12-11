@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { DateField } from '@/src/components/ui/DateField';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, Drawer, ListPage, ListState, RecordSection, RecordStack, SelectField, TextField, ViewToggle, useToast, type Column } from '@/src/components/ui';
+import { Button, Checkbox, DataTable, Drawer, ListPage, RecordSection, RecordStack, SelectField, TextField, ViewToggle, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';

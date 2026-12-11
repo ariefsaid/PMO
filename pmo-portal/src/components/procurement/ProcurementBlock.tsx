@@ -6,25 +6,8 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  buttonClasses,
-  ConfirmDialog,
-  DataTable,
-  Drawer,
-  FilterBar,
-  Icon,
-  ListState,
-  MenuButton,
-  ReasonDialog,
-  Tooltip,
-  useToast,
-  type Column,
-  type DataTableProps,
-  type FilterBarFilter,
-  type RowMenuItem,
-  type SortState,
-} from '@/src/components/ui';
+import { Button, buttonClasses, ConfirmDialog, DataTable, Drawer, FilterBar, Icon, MenuButton, ReasonDialog, Tooltip, useToast, type Column, type DataTableProps, type FilterBarFilter, type RowMenuItem, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';

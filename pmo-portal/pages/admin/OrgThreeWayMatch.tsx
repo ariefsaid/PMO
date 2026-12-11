@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import { Button, FieldError, ListState, NumberField, Switch } from '@/src/components/ui';
+import { Button, FieldError, NumberField, Switch } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/components/ui/cn';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { parseMoneyInputAtScale } from '@/src/lib/format';

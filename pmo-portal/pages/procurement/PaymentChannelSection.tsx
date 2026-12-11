@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, FieldError, ListState, SelectField } from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, FieldError, SelectField } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import {
   usePaymentChannelList, usePaymentChannelMutations, usePaymentChannelsOn, useRequestPaymentChannel,

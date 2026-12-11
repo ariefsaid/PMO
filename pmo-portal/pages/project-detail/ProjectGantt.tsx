@@ -12,7 +12,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState, Button, StatusPill, useIsNarrow, type RowMenuItem } from '@/src/components/ui';
+import { Button, StatusPill, useIsNarrow, type RowMenuItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { Gantt } from '@/src/components/reui/gantt/gantt';
 import { GanttNav, GanttNavNext, GanttNavPrev, GanttNavToday, GanttScaleSwitcher, GanttTitle } from '@/src/components/reui/gantt/gantt-nav';

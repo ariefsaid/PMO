@@ -1,14 +1,8 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ConfirmDialog,
-  DataTable,
-  ListState,
-  useToast,
-  type Column,
-  type SubmitError, Icon } from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, useToast, type Column, type SubmitError, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage } from '@/src/components/ui/ListPage';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';

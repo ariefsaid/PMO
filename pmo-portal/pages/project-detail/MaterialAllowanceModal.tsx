@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, EntityFormModal, FormGrid, ListState, TextField, type SubmitError } from '@/src/components/ui';
+import { Button, ConfirmDialog, EntityFormModal, FormGrid, TextField, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useAllowanceMutations, useAllowances, useStockItems } from '@/src/hooks/useStock';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

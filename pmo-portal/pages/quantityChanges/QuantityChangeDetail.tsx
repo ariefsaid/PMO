@@ -1,10 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, DateField, EntityFormModal, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea,
-  TextField, useToast, type IconName, type MobileDecisionAction,
-} from '@/src/components/ui';
+import { Button, DateField, EntityFormModal, Icon, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea, TextField, useToast, type IconName, type MobileDecisionAction } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';

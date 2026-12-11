@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, EntityFormModal, FormGrid, ListState, TextArea, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { Button, ConfirmDialog, EntityFormModal, FormGrid, TextArea, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkOrderListEntries, WORK_ORDER_LISTS_KEY } from '@/src/hooks/useWorkOrderLists';
 import {

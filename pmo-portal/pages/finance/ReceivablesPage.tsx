@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListPage, ListState, ViewToggle } from '@/src/components/ui';
+import { Button, Icon, ListPage, ViewToggle } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { KPITile } from '@/src/components/ui/KPITile';
 import { ReceivablesTiles } from '@/pages/finance/receivables/ReceivablesLayout';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';

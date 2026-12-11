@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, StatusPill, cn, type Column } from '@/src/components/ui';
+import { Button, DataTable, ListPage, StatusPill, cn, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';

@@ -1,22 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  Checkbox,
-  Combobox,
-  ConfirmDialog,
-  EntityFormModal,
-  FormGrid,
-  FormSection,
-  ListState,
-  SelectField,
-  TextField,
-  useEntityForm,
-  useToast,
-  type ComboboxOption,
-  type SubmitError,
-} from '@/src/components/ui';
+import { Button, Checkbox, Combobox, ConfirmDialog, EntityFormModal, FormGrid, FormSection, SelectField, TextField, useEntityForm, useToast, type ComboboxOption, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { can } from '@/src/auth/policy';

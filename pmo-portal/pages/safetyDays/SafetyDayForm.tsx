@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, ReasonDialog, RecordHeader, RecordShell, RecordStack, StatusPill, useToast, Icon } from '@/src/components/ui';
+import { Button, ConfirmDialog, ReasonDialog, RecordHeader, RecordShell, RecordStack, StatusPill, useToast, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';

@@ -14,7 +14,7 @@ import { StatementPeriodPicker, type StatementPeriodKind } from '@/src/component
 import { Button } from '@/src/components/ui/Button';
 import { FormGrid, SelectField } from '@/src/components/ui/FormFields';
 import { ListPage } from '@/src/components/ui/ListPage';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { OdooStatementsSection } from '@/src/components/financial-statements/OdooStatementsSection';
 import { useFinancialStatement, useFinancialStatementCatalogue } from '@/src/hooks/useFinancialStatements';
 import { useOdooLedgerMode } from '@/src/hooks/useOdooLedger';

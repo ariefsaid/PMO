@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListPage, ListState } from '@/src/components/ui';
+import { ListPage } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { MaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';

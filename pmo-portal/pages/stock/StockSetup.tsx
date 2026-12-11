@@ -2,11 +2,8 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
-import {
-  ListPage, ListState, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid,
-  Checkbox, Drawer, Tabs, Button, Icon, useEntityForm, useToast, tabId, tabPanelId,
-  type Column, type RowMenuItem, type SubmitError,
-} from '@/src/components/ui';
+import { ListPage, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid, Checkbox, Drawer, Tabs, Button, Icon, useEntityForm, useToast, tabId, tabPanelId, type Column, type RowMenuItem, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { ImportButton } from '@/src/components/import';

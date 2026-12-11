@@ -1,16 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ConfirmDialog,
-  UnsavedChangesDialog,
-  ListState,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  useToast,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, UnsavedChangesDialog, RecordShell, tabId, tabPanelId, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import ActionItemModal from '@/src/components/meetings/ActionItemModal';
 import MeetingAttendees from '@/src/components/meetings/MeetingAttendees';

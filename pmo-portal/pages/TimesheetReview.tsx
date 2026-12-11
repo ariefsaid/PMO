@@ -2,22 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import {
-  AccessDenied,
-  Button,
-  Card,
-  DataTable,
-  Drawer,
-  Icon,
-  ListPage,
-  ListState,
-  StatusPill,
-  parsePageParam,
-  useClampPage,
-  useColumnVisibility,
-  useUrlFilters,
-  type Column,
-} from '@/src/components/ui';
+import { AccessDenied, Button, Card, DataTable, Drawer, Icon, ListPage, StatusPill, parsePageParam, useClampPage, useColumnVisibility, useUrlFilters, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { ExportButton } from '@/src/components/export';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';

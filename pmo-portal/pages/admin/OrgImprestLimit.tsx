@@ -7,7 +7,8 @@ import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { Button, FieldError, ListState, TextField } from '@/src/components/ui';
+import { Button, FieldError, TextField } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { formatCurrency, parseMoneyInputAtScale } from '@/src/lib/format';
 

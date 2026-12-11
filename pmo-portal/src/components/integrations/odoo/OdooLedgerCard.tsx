@@ -1,7 +1,8 @@
 /** FR-ODA-060/062: the Odoo ledger's health and the Admin's switch to it. Shown to Admin and Finance beside the Odoo setup; only an Admin can switch. */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ConfirmDialog, Button, ListState, StatusPill, TextArea } from '@/src/components/ui';
+import { Card, ConfirmDialog, Button, StatusPill, TextArea } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { LedgerProvenance } from '@/src/components/odoo-ledger/LedgerProvenance';
 import { useOdooLedgerHealth, useOdooLedgerMode, useSwitchOdooLedgerBasis } from '@/src/hooks/useOdooLedger';
 import { usePermission } from '@/src/auth/usePermission';

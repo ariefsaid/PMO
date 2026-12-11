@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, FieldError, ListState, RecordSection, StatusPill, TextField, type ComboboxOption } from '@/src/components/ui';
+import { Button, Combobox, FieldError, RecordSection, StatusPill, TextField, type ComboboxOption } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { DateField } from '@/src/components/ui/DateField';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAssignableProfiles, useTaskMutations } from '@/src/hooks/useTasks';

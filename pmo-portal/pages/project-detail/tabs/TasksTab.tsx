@@ -1,13 +1,6 @@
 import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
-import {
-  ListPage,
-  ListState,
-  ConfirmDialog,
-  useToast,
-  cycleSort,
-  useColumnVisibility,
-  type SortState,
-} from '@/src/components/ui';
+import { ListPage, ConfirmDialog, useToast, cycleSort, useColumnVisibility, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ProjectIntegrationsCard } from '@/src/components/projects/ProjectIntegrationsCard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';

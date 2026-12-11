@@ -2,20 +2,8 @@ import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ListPage,
-  Combobox,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  AccessDenied,
-  useToast,
-  Button,
-  Icon,
-  useColumnVisibility,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { ListPage, Combobox, DataTable, ConfirmDialog, AccessDenied, useToast, Button, Icon, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
 import { makeContactImportDescriptor } from '@/src/lib/import';

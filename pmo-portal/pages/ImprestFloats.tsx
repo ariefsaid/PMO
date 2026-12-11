@@ -1,10 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Card, Combobox, DataTable, Icon, EntityFormModal, FormGrid, ListPage, ListState, TextField, parsePageParam, useClampPage, useColumnVisibility, useEntityForm, useToast, useUrlFilters,
-  type Column, type SubmitError,
-} from '@/src/components/ui';
+import { Button, Card, Combobox, DataTable, Icon, EntityFormModal, FormGrid, ListPage, TextField, parsePageParam, useClampPage, useColumnVisibility, useEntityForm, useToast, useUrlFilters, type Column, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';

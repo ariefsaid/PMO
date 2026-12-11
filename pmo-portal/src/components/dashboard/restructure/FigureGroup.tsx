@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Tooltip } from '@/src/components/ui/Tooltip';
 import { Icon } from '@/src/components/ui/icons';
 

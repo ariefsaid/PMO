@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, ListPage, Icon } from '@/src/components/ui';
+import { Button, ListPage, Icon } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/ui/Checkbox';
 import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
 import { StatusPill } from '@/src/components/ui/StatusPill';

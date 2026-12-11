@@ -8,7 +8,7 @@ import { LedgerProvenance } from '@/src/components/odoo-ledger/LedgerProvenance'
 import { statementLedgerState } from '@/src/components/odoo-ledger/ledgerState';
 import { formatLedgerAmount } from '@/src/components/odoo-ledger/ledgerFormat';
 import { FormGrid, SelectField } from '@/src/components/ui/FormFields';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ViewToggle } from '@/src/components/ui/ViewToggle';
 import { DataTable, type Column } from '@/src/components/ui/DataTable';
 import { useOdooLedgerCurrency, useOdooStatement, useOdooStatementCatalogue } from '@/src/hooks/useOdooLedger';

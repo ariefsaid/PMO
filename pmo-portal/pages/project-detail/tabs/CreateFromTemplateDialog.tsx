@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, ListState, SelectField, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal, SelectField, useToast, type SubmitError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/components/ui/cn';
 import { useApplyTaskTemplate, useTaskTemplate, useTaskTemplates, useTemplateRecords } from '@/src/hooks/useTaskTemplates';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';

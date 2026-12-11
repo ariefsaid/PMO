@@ -15,16 +15,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ConfirmDialog,
-  Icon,
-  ListState,
-  ProjectNameLink,
-  ReasonDialog,
-  StatusPill,
-  useToast,
-} from '@/src/components/ui';
+import { Button, ConfirmDialog, Icon, ProjectNameLink, ReasonDialog, StatusPill, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import {
   useProcurementDetail,

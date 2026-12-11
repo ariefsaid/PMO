@@ -2,7 +2,7 @@ import React from 'react';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Block } from './ProjectBlocks';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 

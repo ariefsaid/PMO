@@ -7,18 +7,8 @@ import { useDocumentWorkflow } from './useDocumentWorkflow';
 import { useDocumentFiles } from './useDocumentFiles';
 import { useDocumentMicrosoft } from './useDocumentMicrosoft';
 import { DocumentDrawer } from './DocumentDrawer';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  GateNotice,
-  Button,
-  useToast,
-  parsePageParam,
-  useClampPage,
-  type DataTableSelection,
-  type SortState,
-} from '@/src/components/ui';
+import { ListPage, DataTable, GateNotice, Button, useToast, parsePageParam, useClampPage, type DataTableSelection, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useDocumentRegisterPage, useDocumentMutations } from '@/src/hooks/useDocuments';

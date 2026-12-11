@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, FieldError, ListState, TextField, useToast } from '@/src/components/ui';
+import { Button, Checkbox, FieldError, TextField, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useCheckpointList, useSetCheckpointList } from '@/src/hooks/useSiteCheckpoints';

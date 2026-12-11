@@ -3,11 +3,8 @@ import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  Button, Combobox, UnsavedChangesDialog, FormFooter, FormGrid,
-  DateField, ListState, PageHeader, SelectField, TextField, useToast,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { Button, Combobox, UnsavedChangesDialog, FormFooter, FormGrid, DateField, PageHeader, SelectField, TextField, useToast, type ComboboxOption } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';

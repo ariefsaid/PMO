@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordSection } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { PerformanceGate } from '@/src/components/performance/PerformanceGate';
 import { formatIsoDay, formatTableMoney } from '@/src/lib/format';
 import { parseExactCents } from '@/src/lib/exactDecimal';

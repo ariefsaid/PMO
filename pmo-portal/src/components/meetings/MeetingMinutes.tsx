@@ -1,15 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Card,
-  CardHead,
-  CardPad,
-  GateNotice,
-  FieldError,
-  ListState,
-  useToast,
-} from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, GateNotice, FieldError, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';

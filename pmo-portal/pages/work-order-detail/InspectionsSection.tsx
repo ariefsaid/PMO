@@ -2,7 +2,8 @@ import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Checkbox, ConfirmDialog, DateField, ListState, ReasonDialog, RecordSection, SelectField, TextField } from '@/src/components/ui';
+import { Button, Checkbox, ConfirmDialog, DateField, ReasonDialog, RecordSection, SelectField, TextField } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import {

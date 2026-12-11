@@ -24,25 +24,8 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { yearsInSpan } from '@/src/lib/budget/budgetDistribution';
 import { staleDistributionBasis } from '@/src/lib/budget/distributionStaleness';
-import {
-  Button,
-  UnsavedChangesDialog,
-  useToast,
-  Card,
-  CardHead,
-  CardPad,
-  Icon,
-  ListState,
-  DataTable,
-  type Column,
-  type RowMenuItem,
-  TaxBasisLabel,
-  StatusPill,
-  Tooltip,
-  ProgressBar,
-  Drawer,
-  MenuButton,
-} from '@/src/components/ui';
+import { Button, UnsavedChangesDialog, useToast, Card, CardHead, CardPad, Icon, DataTable, type Column, type RowMenuItem, TaxBasisLabel, StatusPill, Tooltip, ProgressBar, Drawer, MenuButton } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { BudgetDistributionPlan, BudgetVersionWithItems } from '@/src/lib/db/budgets';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';

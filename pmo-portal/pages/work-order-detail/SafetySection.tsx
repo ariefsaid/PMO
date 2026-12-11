@@ -1,7 +1,8 @@
 import React, { useContext, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DateField, ListState, RecordSection, StatusPill, useToast } from '@/src/components/ui';
+import { Button, DateField, RecordSection, StatusPill, useToast } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useAuth } from '@/src/auth/useAuth';

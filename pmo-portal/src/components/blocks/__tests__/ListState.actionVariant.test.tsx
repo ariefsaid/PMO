@@ -2,15 +2,16 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DataTable, type Column } from '../DataTable';
+import { DataTable, type Column } from '@/src/components/ui/DataTable';
 
 const recordedVariants = vi.hoisted(() => [] as string[]);
 
-vi.mock('../Button', async () => {
+vi.mock('@/src/components/shadcn/button', async (importOriginal) => {
   const ReactModule = await import('react');
   return {
+    ...(await importOriginal<typeof import('@/src/components/shadcn/button')>()),
     Button: ({
-      variant = 'primary',
+      variant = 'default',
       onClick,
       children,
     }: {

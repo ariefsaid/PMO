@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, DataTable, ListState, type Column } from '@/src/components/ui';
+import { Card, CardHead, CardPad, DataTable, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useExpenseAdvanceAging, useExpenseAdvanceAgingTotals } from '@/src/hooks/useExpenseClaims';
 import { formatCurrency } from '@/src/lib/format';
 import { AGING_BUCKETS } from '@/src/lib/expenses/expenseRules';

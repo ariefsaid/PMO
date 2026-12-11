@@ -77,7 +77,7 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/FinancialStatements.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/pages/ImprestFloatDetail.tsx": {
   "hand-built-import": 2
@@ -186,7 +186,7 @@
   "hand-built-import": 3
  },
  "pmo-portal/pages/UserViewRenderer.tsx": {
-  "hand-built-import": 3
+  "hand-built-import": 2
  },
  "pmo-portal/pages/ViewBuilderPage.tsx": {
   "hand-built-import": 1
@@ -376,9 +376,6 @@
  "pmo-portal/pages/approvals/ApprovalQueue.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/pages/approvals/EmployeeLinkConfirmSection.tsx": {
-  "hand-built-import": 1
- },
  "pmo-portal/pages/approvals/ExpenseClaimApprovalSection.tsx": {
   "hand-built-import": 1
  },
@@ -508,9 +505,6 @@
  },
  "pmo-portal/pages/equipment/EquipmentAssetDetail.tsx": {
   "hand-built-import": 2
- },
- "pmo-portal/pages/equipment/EquipmentAssetImport.tsx": {
-  "hand-built-import": 1
  },
  "pmo-portal/pages/equipment/EquipmentAssets.tsx": {
   "hand-built-import": 1
@@ -696,7 +690,6 @@
   "hand-built-import": 2
  },
  "pmo-portal/pages/materialRequests/WorkOrderUsageWarningBanner.tsx": {
-  "hand-built-import": 1,
   "raw-table": 1
  },
  "pmo-portal/pages/materialRequests/shared.tsx": {
@@ -709,9 +702,6 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/my-tasks/MyTasksDrawerHost.tsx": {
-  "hand-built-import": 1
- },
- "pmo-portal/pages/myHome/CrewRoster.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/people/Clearance.tsx": {
@@ -808,9 +798,6 @@
  "pmo-portal/pages/procurement/SubcontractAcceptanceModal.tsx": {
   "hand-built-import": 2
  },
- "pmo-portal/pages/procurement/SubcontractBillLines.tsx": {
-  "hand-built-import": 1
- },
  "pmo-portal/pages/procurement/SubcontractLinesEditor.tsx": {
   "hand-built-import": 1
  },
@@ -870,9 +857,6 @@
   "raw-table": 1
  },
  "pmo-portal/pages/project-detail/AttachJournalLineDialog.tsx": {
-  "hand-built-import": 1
- },
- "pmo-portal/pages/project-detail/BillingMilestonesBlock.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/BoqAreaRates.tsx": {
@@ -1048,16 +1032,13 @@
   "raw-table": 1
  },
  "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/pages/project-detail/tabs/BillingTab.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/BillingTermsModal.tsx": {
   "hand-built-import": 4
- },
- "pmo-portal/pages/project-detail/tabs/BudgetTab.tsx": {
-  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ClaimBillingStages.tsx": {
   "hand-built-import": 5
@@ -1070,9 +1051,6 @@
  },
  "pmo-portal/pages/project-detail/tabs/ClaimStepsPanel.tsx": {
   "hand-built-import": 4
- },
- "pmo-portal/pages/project-detail/tabs/ClaimWorkOrderSteps.tsx": {
-  "hand-built-import": 1
  },
  "pmo-portal/pages/project-detail/tabs/ConsumptionReport.tsx": {
   "hand-built-import": 2,
@@ -1482,7 +1460,6 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/IdleCostBlock.tsx": {
-  "hand-built-import": 1,
   "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/InspectionsSection.tsx": {
@@ -1493,9 +1470,6 @@
  },
  "pmo-portal/pages/work-order-detail/MissingSection.tsx": {
   "hand-built-import": 2
- },
- "pmo-portal/pages/work-order-detail/OpenChecksWarning.tsx": {
-  "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/OwnerMaterialPipeline.tsx": {
   "hand-built-import": 4,
@@ -1530,7 +1504,6 @@
   "hand-built-import": 1
  },
  "pmo-portal/pages/work-order-detail/SectionMaterialCheck.tsx": {
-  "hand-built-import": 1,
   "raw-table": 1
  },
  "pmo-portal/pages/work-order-detail/SectionMaterialModal.tsx": {
@@ -1604,13 +1577,13 @@
   "hand-built-import": 3
  },
  "pmo-portal/src/auth/RequireAuth.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/src/auth/ResetPasswordPage.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/src/auth/UpdatePasswordPage.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/src/auth/authFormPrimitives.tsx": {
   "hand-built-import": 2
@@ -1669,17 +1642,11 @@
  "pmo-portal/src/components/comments/CommentsSection.tsx": {
   "hand-built-import": 6
  },
- "pmo-portal/src/components/companies/CompanyCollections.tsx": {
-  "hand-built-import": 1
- },
  "pmo-portal/src/components/dashboard/AccountingSnapshotsSection.tsx": {
-  "hand-built-import": 3
- },
- "pmo-portal/src/components/dashboard/ChartFrame.tsx": {
-  "hand-built-import": 1
+  "hand-built-import": 2
  },
  "pmo-portal/src/components/dashboard/DashParts.tsx": {
-  "hand-built-import": 5
+  "hand-built-import": 4
  },
  "pmo-portal/src/components/dashboard/EngineerDashboard.tsx": {
   "hand-built-import": 6
@@ -1691,7 +1658,7 @@
   "hand-built-import": 1
  },
  "pmo-portal/src/components/dashboard/PMDashboard.tsx": {
-  "hand-built-import": 7
+  "hand-built-import": 6
  },
  "pmo-portal/src/components/dashboard/StageSegments.tsx": {
   "hand-built-import": 1,
@@ -1702,56 +1669,50 @@
   "raw-table": 1
  },
  "pmo-portal/src/components/dashboard/WinRateCard.tsx": {
-  "hand-built-import": 6
+  "hand-built-import": 5
  },
  "pmo-portal/src/components/dashboard/WorkOrdersTile.tsx": {
-  "hand-built-import": 3
+  "hand-built-import": 2
  },
  "pmo-portal/src/components/dashboard/chartChrome.ts": {
   "hand-built-import": 1
  },
  "pmo-portal/src/components/dashboard/charts.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/src/components/dashboard/hub/company/ApprovalItems.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/src/components/dashboard/hub/company/CompanyDashboard.tsx": {
-  "hand-built-import": 12
+  "hand-built-import": 11
  },
  "pmo-portal/src/components/dashboard/hub/company/FinanceBlocks.tsx": {
-  "hand-built-import": 6
+  "hand-built-import": 5
  },
  "pmo-portal/src/components/dashboard/hub/company/FinancesCard.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/src/components/dashboard/hub/company/FindingLine.tsx": {
   "hand-built-import": 3
- },
- "pmo-portal/src/components/dashboard/hub/company/InvoicedTrendCard.tsx": {
-  "hand-built-import": 1
  },
  "pmo-portal/src/components/dashboard/hub/company/InvoicedTrendTile.tsx": {
   "hand-built-import": 4
  },
  "pmo-portal/src/components/dashboard/hub/company/OverviewCards.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/src/components/dashboard/hub/company/PlanVsActualChart.tsx": {
   "hand-built-import": 1,
   "raw-table": 1
  },
  "pmo-portal/src/components/dashboard/hub/company/ProjectHealthCard.tsx": {
-  "hand-built-import": 4
+  "hand-built-import": 3
  },
  "pmo-portal/src/components/dashboard/hub/company/ProjectPortfolioTable.tsx": {
   "hand-built-import": 1
  },
- "pmo-portal/src/components/dashboard/hub/company/SalesFunnel.tsx": {
-  "hand-built-import": 1
- },
  "pmo-portal/src/components/dashboard/hub/engineer/EngineerAreaPanels.tsx": {
-  "hand-built-import": 6
+  "hand-built-import": 5
  },
  "pmo-portal/src/components/dashboard/layout.tsx": {
   "hand-built-import": 1
@@ -1760,16 +1721,16 @@
   "hand-built-import": 1
  },
  "pmo-portal/src/components/dashboard/restructure/FigureGroup.tsx": {
-  "hand-built-import": 3
+  "hand-built-import": 2
  },
  "pmo-portal/src/components/dashboard/restructure/NeedsYouList.tsx": {
-  "hand-built-import": 2
+  "hand-built-import": 1
  },
  "pmo-portal/src/components/dashboard/restructure/PeriodPicker.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/src/components/documents/DocumentViewer.tsx": {
-  "hand-built-import": 8
+  "hand-built-import": 7
  },
  "pmo-portal/src/components/documents/targets/ProjectDocumentLink.tsx": {
   "hand-built-import": 1
@@ -1842,20 +1803,20 @@
   "hand-built-import": 1
  },
  "pmo-portal/src/components/financial-statements/FinancialStatementsSection.tsx": {
-  "hand-built-import": 3
+  "hand-built-import": 2
  },
  "pmo-portal/src/components/financial-statements/ManagementProfitLossCard.tsx": {
   "hand-built-import": 2
  },
  "pmo-portal/src/components/financial-statements/NativeStatementPair.tsx": {
-  "hand-built-import": 5,
+  "hand-built-import": 4,
   "raw-table": 1
  },
  "pmo-portal/src/components/financial-statements/OdooStatementTable.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/src/components/financial-statements/OdooStatementsSection.tsx": {
-  "hand-built-import": 5
+  "hand-built-import": 4
  },
  "pmo-portal/src/components/financial-statements/ProjectStatementTotals.tsx": {
   "hand-built-import": 2
@@ -1982,7 +1943,7 @@
   "hand-built-import": 3
  },
  "pmo-portal/src/components/m365/LinkedDocumentVersions.tsx": {
-  "hand-built-import": 3
+  "hand-built-import": 2
  },
  "pmo-portal/src/components/m365/LinkedFolderFiles.tsx": {
   "hand-built-import": 1
@@ -2030,9 +1991,6 @@
   "hand-built-import": 1
  },
  "pmo-portal/src/components/my/MyTasks.tsx": {
-  "hand-built-import": 1
- },
- "pmo-portal/src/components/odoo-ledger/LedgerModeNotice.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/src/components/odoo-ledger/LedgerProvenance.tsx": {
@@ -2165,9 +2123,6 @@
   "hand-built-import": 2
  },
  "pmo-portal/src/components/stock/ItemPicker.tsx": {
-  "hand-built-import": 1
- },
- "pmo-portal/src/components/stock/LinesLoading.tsx": {
   "hand-built-import": 1
  },
  "pmo-portal/src/components/stock/ProofChaseCard.tsx": {

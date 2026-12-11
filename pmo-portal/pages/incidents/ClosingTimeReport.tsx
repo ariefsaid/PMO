@@ -1,18 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  StatusPill,
-  Button,
-  Icon,
-  CardPad,
-  ListPage,
-  DateField,
-  SelectField,
-  ListState,
-  type Column,
-} from '@/src/components/ui';
+import { DataTable, StatusPill, Button, Icon, CardPad, ListPage, DateField, SelectField, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import {
   useIssueClosingReport,

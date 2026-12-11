@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { DataTable, ListPage, ListState } from '@/src/components/ui';
+import { DataTable, ListPage } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import { MEETING_ACTION_ITEMS_ID, meetingActionItemsCollection } from './meetingCollections';

@@ -4,9 +4,8 @@ import { claimBillingTraceQuery, useStagesIncompleteReason } from '@/src/hooks/u
 import { queryClient as fallbackQueryClient } from '@/src/lib/queryClient';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import {
-  Button, Card, CardHead, CardPad, ConfirmDialog, DataTable, Drawer, ListState, StatusPill, Tooltip, buttonClasses, useToast, type Column,
-} from '@/src/components/ui';
+import { Button, Card, CardHead, CardPad, ConfirmDialog, DataTable, Drawer, StatusPill, Tooltip, buttonClasses, useToast, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
