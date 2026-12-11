@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Toaster, toast as sonnerToast, type ToastClassnames } from 'sonner';
-import { Icon, type IconName } from './icons';
-import { useIsNarrow } from './useIsNarrow';
+import { Icon, type IconName } from '@/src/components/ui/icons';
+import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
