@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ConfirmDialog } from '../ConfirmDialog';
-import { EntityFormModal } from '../EntityFormModal';
+import { ConfirmDialog } from './ConfirmDialog';
+import { EntityFormModal } from '@/src/components/ui/EntityFormModal';
 
 // ---------------------------------------------------------------------------
 // matchMedia helpers — let tests control the breakpoint seam.
