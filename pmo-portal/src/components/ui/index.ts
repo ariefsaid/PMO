@@ -13,7 +13,7 @@ export { Switch, type SwitchProps } from './Switch';
 export { TaxBasisLabel, type TaxBasisLabelProps } from './TaxBasisLabel';
 export { RecordReference, type RecordReferenceProps } from './RecordReference';
 export { StatusPill, Badge, type StatusVariant, type StatusPillProps, type BadgeProps } from './StatusPill';
-export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from './Card';
+export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from '../blocks/Card';
 export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
 export { LateText, type LateTextProps } from './LateText';
 export { isMostUrgentLateRow } from './lateTextRows';
@@ -78,13 +78,13 @@ export { AccessDenied, type AccessDeniedProps } from './AccessDenied';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { RecordHeader, type RecordHeaderProps, type PageStat } from './RecordHeader';
 export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from './RecordShell';
-export { RecordSection, RecordStack, type RecordSectionProps } from './RecordSection';
+export { RecordSection, RecordStack, type RecordSectionProps } from '../blocks/RecordSection';
 export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from './ReasonDialog';
 export { FigureScope, FigureHiddenLine, FigureHelpList } from './FigureScope';
 export { HelpPopover, type HelpPopoverProps } from './HelpPopover';
 export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
 export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from './RecordMenu';
-export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
+export { SectionHeader, type SectionHeaderProps } from '../blocks/SectionHeader';
 export {
   ListPage,
   type ListPageProps,
