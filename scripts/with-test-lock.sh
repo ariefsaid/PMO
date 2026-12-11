@@ -42,6 +42,10 @@ if (a !== Number(m[1])) { console.error("with-test-lock: tests need Node " + m[1
   exit 1
 fi
 
+# Re-entrant: an outer with-test-lock.sh already holds a slot for this run (prove.sh wraps `npm run
+# typecheck`, which locks itself). Taking a second slot could deadlock N such runs on N slots.
+if [ "${PMO_TEST_LOCK_HELD:-}" = 1 ]; then exec "$@"; fi
+
 LOCK="${PMO_TEST_LOCK:-$HOME/.pmo-test.lock}"
 TIMEOUT="${PMO_TEST_LOCK_TIMEOUT:-0}"
 
