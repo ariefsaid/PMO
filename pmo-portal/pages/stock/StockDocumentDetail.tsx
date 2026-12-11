@@ -241,7 +241,7 @@ const StockDocumentDetail: React.FC = () => {
           back={{ label: t('tabs.documents'), onBack: () => navigate('/stock/documents') }}
           header={<RecordHeader
             className="!mb-4"
-            name={t(`kinds.${d.kind}`)}
+            name={`${t(`kinds.${d.kind}`)} ${d.number}`}
             meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}
             primaryAction={canPost
