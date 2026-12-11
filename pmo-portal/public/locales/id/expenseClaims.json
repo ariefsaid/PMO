@@ -62,7 +62,9 @@
       "paid": "Dibayar {{date}}",
       "joiner": " atau ",
       "draft_one": "Belum dikirim · {{count}} rincian"
-    }
+    },
+    "overview": "Ringkasan",
+    "sections": "Bagian pengeluaran"
   },
   "lines": {
     "menuAria": "Aksi rincian: {{description}}"

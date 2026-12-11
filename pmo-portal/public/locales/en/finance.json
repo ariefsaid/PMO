@@ -1275,5 +1275,10 @@
   "workOrderReference": "Work order",
   "invoiceProject": {
     "attribution": "Project attribution"
+  },
+  "record": {
+    "overview": "Overview",
+    "invoiceSections": "Invoice sections",
+    "receiptSections": "Receipt sections"
   }
 }

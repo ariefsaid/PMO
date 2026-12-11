@@ -64,7 +64,9 @@
     "title": "Permintaan perubahan kuantitas",
     "withdrawn": "Ditarik",
     "withdrawnFrom": "Ditarik dari status {{status}}",
-    "workOrder": "$t(common:terms.clientWorkOrder)"
+    "workOrder": "$t(common:terms.clientWorkOrder)",
+    "overview": "Ringkasan",
+    "sections": "Bagian permintaan"
   },
   "dialog": {
     "decisionTitle": "Catat keputusan klien",

@@ -50,7 +50,9 @@
   "created": "Certificate prepared",
   "detail": {
     "error": "Couldn't load this certificate",
-    "notFound": "Certificate not found"
+    "notFound": "Certificate not found",
+    "overview": "Overview",
+    "sections": "Certificate sections"
   },
   "effectiveFrom": "From month",
   "effectiveTo": "Until",

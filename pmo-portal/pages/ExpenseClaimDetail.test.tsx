@@ -115,6 +115,15 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
+  it('renders inside the record template: trail, header and body', () => {
+    h.claim = base;
+    as('eng', 'Engineer');
+    renderAt();
+    const shell = screen.getByTestId('record-shell');
+    expect(shell).toContainElement(screen.getByTestId('expense-status'));
+    expect(shell).toContainElement(screen.getByTestId('expense-amount'));
+    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+  });
   it('reads the receipts card after the first render, not with it', () => {
     let fire: ((entries: Array<{ isIntersecting: boolean }>) => void)[] = [];
     class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire.push(cb); } observe() {} disconnect() {} }

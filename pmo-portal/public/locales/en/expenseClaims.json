@@ -62,7 +62,9 @@
       "approved": "Approved {{date}} · waiting for payment",
       "paid": "Paid {{date}}",
       "joiner": " or "
-    }
+    },
+    "overview": "Overview",
+    "sections": "Expense sections"
   },
   "lines": {
     "menuAria": "Line actions: {{description}}"
