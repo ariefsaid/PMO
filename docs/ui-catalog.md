@@ -47,6 +47,7 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 
 | Name | Tier | What it does | Use when | Example screen |
 |---|---|---|---|---|
+| `form` | Block | The form grid, sections, errors, footer and controlled-form helper | A screen assembles a record form | `pages/Companies.tsx` |
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
 | `ActivityPanel` | Block | The side panel of a record page: a titled card with a count, one muted line, a scrolling list of events and an optional footer | A record page shows its activity or notes beside the tabs, in the `sidePanel` slot of `RecordShell` | `pages/ProcurementDetails.tsx` |
 | `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline` and `ActivityTimelineItem`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |
