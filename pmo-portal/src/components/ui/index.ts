@@ -14,7 +14,7 @@ export { TaxBasisLabel, type TaxBasisLabelProps } from '@/src/components/blocks/
 export { RecordReference, type RecordReferenceProps } from './RecordReference';
 export { StatusPill, Badge, type StatusVariant, type StatusPillProps, type BadgeProps } from './StatusPill';
 export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from './Card';
-export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
+export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from '@/src/components/blocks/figures';
 export { LateText, type LateTextProps } from './LateText';
 export { isMostUrgentLateRow } from './lateTextRows';
 export {
