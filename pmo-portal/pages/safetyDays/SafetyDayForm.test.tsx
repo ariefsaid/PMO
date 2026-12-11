@@ -103,6 +103,13 @@ describe('SafetyDayForm', () => {
     expect(screen.getByText('Safety day not found')).toBeInTheDocument();
   });
 
+  it('renders inside the record template, with the trail back to the safety summary', () => {
+    view();
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).getByTestId('safety-day-status')).toBeInTheDocument();
+    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Safety summary' })).toHaveAttribute('href', '/safety');
+  });
+
   it('#3093 the work order link names the work order by its number, never the generic label', () => {
     view();
     const link = screen.getByRole('link', { name: 'WO-0007' });

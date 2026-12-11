@@ -106,7 +106,7 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     view.rerender();
     const alert = screen.getByText("Couldn't load equipment assets").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Loader 1')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Loader 1' })).toBeInTheDocument();
   });
 
   it('floor: the usage totals Retry shows the usage table after refetch', async () => {

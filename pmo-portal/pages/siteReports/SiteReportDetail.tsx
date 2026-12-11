@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Button, DataTable, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill,
+  Button, DataTable, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, SelectField, StatusPill,
   TextArea, TextField, useToast, type Column, type IconName, type MobileDecisionAction,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
@@ -82,7 +82,7 @@ const SiteReportDetail: React.FC = () => {
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this report")} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
-  return (<>{back}<SiteReportRecord detail={query.data} /></>);
+  return <SiteReportRecord detail={query.data} />;
 };
 
 const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
@@ -277,13 +277,19 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const equipmentHours = lookups.hours.data?.equipment ?? [];
   const lastReturn = [...detail.events].reverse().find((e) => e.action === 'returned');
 
+  const recordName = detail.workOrder?.label ?? t('detail.title', 'Site report');
   return (
-    <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
-      <RecordHeader
+    <RecordShell
+      className="max-sm:pb-[var(--mobile-action-bar-height,0px)]"
+      trail={[{ label: t('title', 'Site reports'), href: '/site-reports' }, { label: recordName }]}
+      back={{ label: t('title', 'Site reports'), onBack: () => navigate('/site-reports'), testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      items={[]} value="" onChange={() => undefined}
+      ariaLabel={t('detail.sections', 'Report sections')} idBase="site-report"
+      header={<RecordHeader
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
-        name={detail.workOrder?.label ?? t('detail.title', 'Site report')}
+        name={recordName}
         status={<span data-testid="dsr-status" data-status={report.status}><StatusPill record="siteReport" state={report.status} /></span>}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -316,7 +322,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         {narrow && mayValidate && !hasPaperForm && <p className="text-foreground">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
         {report.superseded_at && <p className="text-foreground">{t('detail.superseded', 'Replaced by a correction')}</p>}
         {report.correction_reason && <p className="text-foreground">{t('detail.correction', { defaultValue: 'Correction: {{reason}}', reason: report.correction_reason })}</p>}
-      </RecordHeader>
+      </RecordHeader>}>
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
@@ -540,7 +546,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           }
         })()}
       />
-    </div>
+    </RecordShell>
   );
 };
 

@@ -75,6 +75,13 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     h.end = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('renders inside the record template, with the trail back to the assets register', () => {
+    renderPage();
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).getByRole('heading', { name: 'Loader 1' })).toBeInTheDocument();
+    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/equipment/assets');
+  });
+
   it('offers rental terms on the selected asset to Finance', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Rental terms' })).toBeInTheDocument();

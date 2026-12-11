@@ -86,7 +86,8 @@
     "title": "Hari keselamatan",
     "version": "Versi {{n}}",
     "workOrder": "$t(common:terms.clientWorkOrder)",
-    "invalidWallTime": "Waktu ini tidak ada di zona waktu organisasi"
+    "invalidWallTime": "Waktu ini tidak ada di zona waktu organisasi",
+    "sections": "Bagian hari keselamatan"
   },
   "officer": {
     "add": "Tambah entri",

@@ -81,7 +81,8 @@
     "edit": "Edit",
     "loggedIn": "Logged in",
     "inServiceSince": "In service since",
-    "lastUsageMonth": "Last recorded month"
+    "lastUsageMonth": "Last recorded month",
+    "sections": "Asset sections"
   },
   "availability": {
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
@@ -528,7 +529,8 @@
     "notFound": "This person was not found",
     "notFoundSub": "They may have been archived, or you may not have access.",
     "active": "Active",
-    "actions": "Person actions"
+    "actions": "Person actions",
+    "sections": "Person sections"
   },
   "vendorResponse": {
     "title": "Vendor response to breakdowns",
