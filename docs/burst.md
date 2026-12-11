@@ -27,8 +27,8 @@ the fan-out in steps 1, 2 and 5.
 6. **Fix the whole list once.** One worker per failure, each given the failing output and using
    the `diagnosing-bugs` skill. Merge the fixes and push once: that is round 2.
 7. **Still red after round 2:** revert that task's merge out of the batch, and push round 3. The
-   task returns in a later batch. A fourth round needs the owner's words. The batch merges when
-   CI and the box are both green.
+   task returns in a later batch. A fourth round needs the owner's words. The batch merges to `dev`
+   as soon as CI is green. A red on the test box goes into the next batch.
 8. **Clean up.** After the PR merges, remove every worker's worktree and branch
    (verify-first steps in `docs/environments.md`, "cleanup") and close the task issue.
 
