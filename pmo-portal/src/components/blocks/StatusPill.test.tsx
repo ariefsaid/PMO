@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { StatusPill } from '../StatusPill';
+import { StatusPill } from './StatusPill';
 
 // A light library badge: its tone is the badge variant's classes (the *-text colours), not inline style.
 const pillFor = (label: string) => screen.getByText(label).parentElement!;
