@@ -290,7 +290,7 @@
   --drawer-body-inset: var(--space-content-inset);
   --space-section: 32px;
   --space-group: 16px;
-  --rail-w: 256px;
+  --rail-w: clamp(208px, 16vw, 240px);
   --header-h: 56px;
   /* Phone bottom navigation (#2061). Zero above the phone breakpoint, so the shell's bottom
      padding, the mobile action bars' offset and the toast offset are all no-ops on desktop. */
@@ -488,7 +488,7 @@
   --overlay-radius: 6px;
   --control-height: 32px;
   --control-height-sm: 28px;
-  --rail-w: 256px;
+  --rail-w: clamp(208px, 16vw, 240px);
   --header-h: 56px;
   --ds-ease: 120ms cubic-bezier(0.16, 1, 0.3, 1);
   --avatar-2: 255 60% 57%;
