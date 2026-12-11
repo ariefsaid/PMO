@@ -91,14 +91,14 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       {!settings.isError && (
         <>
           <SettingRow label={t('settings.enabled', 'The monthly plan is on')}>
-            <Checkbox checked={enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} disabled={!canManage || settings.isPending} label={t('settings.enabled', 'The monthly plan is on')}>{t('settings.enabled', 'The monthly plan is on')}</Checkbox>
+            <Checkbox checked={enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} disabled={!canManage || settings.isPending} label={t('settings.enabled', 'The monthly plan is on')} />
           </SettingRow>
           <SettingRow label={t('settings.stepLabel', 'Approval step')}>
             <div className="w-full max-w-xl"><SelectField label={t('settings.stepLabel', 'Approval step')} hideLabel helper={t(`settings.step.${step}`)} value={step} onChange={(v) => setDraft({ ...draft, step: v as ApprovalStep })} disabled={!canManage || settings.isPending}
               options={[{ value: 'spend_approvers', label: t('settings.stepShort.spend_approvers', 'Project approvers') }, { value: 'senior_role', label: t('settings.stepShort.senior_role', 'Senior approvers') }]} fullWidth /></div>
           </SettingRow>
           <SettingRow label={t('settings.selfApproval', 'The author may approve their own plan')}>
-            <Checkbox checked={self} onChange={(v) => setDraft({ ...draft, self: v })} disabled={!canManage || settings.isPending} label={t('settings.selfApproval', 'The author may approve their own plan')}>{t('settings.selfApproval', 'The author may approve their own plan')}</Checkbox>
+            <Checkbox checked={self} onChange={(v) => setDraft({ ...draft, self: v })} disabled={!canManage || settings.isPending} label={t('settings.selfApproval', 'The author may approve their own plan')} />
           </SettingRow>
           {canManage && !pageSave && (
             <SettingRow label={t('settings.save', 'Save')}>
