@@ -1,8 +1,8 @@
 import React from 'react';
-import { useIsNarrow } from './useIsNarrow';
+import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
 import { MobileActionBar } from './MobileActionBar';
-import { Button } from './Button';
-import type { ButtonVariant } from './buttonClasses';
+import { Button } from '@/src/components/ui/Button';
+import type { ButtonVariant } from '@/src/components/ui/buttonClasses';
 
 /**
  * One decision verb, exactly as the record already offers it in flow. The caller supplies the
@@ -52,7 +52,7 @@ export const MobileDecisionBar: React.FC<MobileDecisionBarProps> = ({ actions, c
       style={{ bottom: 'var(--phone-nav-height)' }}
     >
       {context && (
-        <p className="mx-auto mb-1.5 max-w-3xl truncate text-center text-[12px] text-muted-foreground">
+        <p className="mx-auto mb-1.5 max-w-3xl truncate text-center text-xs text-muted-foreground">
           {context}
         </p>
       )}

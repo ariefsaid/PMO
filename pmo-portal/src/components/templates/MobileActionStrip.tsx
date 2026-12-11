@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
-import { Button } from './Button';
-import { Icon } from './icons';
+import { Button } from '@/src/components/ui/Button';
+import { Icon } from '@/src/components/ui/icons';
 import { MobileActionBar } from './MobileActionBar';
 
 export interface MobileActionStripProps {

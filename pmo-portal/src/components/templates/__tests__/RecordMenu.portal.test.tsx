@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RecordMenu } from '../RecordMenu';
-import { RowMenu } from '../RowMenu';
+import { RowMenu } from '@/src/components/ui/RowMenu';
 
 describe('RecordMenu portal placement', () => {
   it('keeps a record action menu inside its enclosing dialog', async () => {

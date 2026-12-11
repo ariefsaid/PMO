@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from './cn';
+import { cn } from '@/src/components/ui/cn';
 
 /**
  * The body region of a list page: the lines that qualify the list (hidden figures, a shared basis,

@@ -1,10 +1,10 @@
 import React from 'react';
 import { Menu } from '@/src/components/shadcn/menu';
-import { buttonClasses } from './buttonClasses';
-import { cn } from './cn';
-import { Icon } from './icons';
-import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from './menuStyles';
-import { useOverlayPortalContainer } from './useOverlayPortalContainer';
+import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { cn } from '@/src/components/ui/cn';
+import { Icon } from '@/src/components/ui/icons';
+import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from '@/src/components/ui/menuStyles';
+import { useOverlayPortalContainer } from '@/src/components/ui/useOverlayPortalContainer';
 
 export interface RecordMenuItem {
   key: string;

@@ -52,7 +52,7 @@ function walk(dir: string, out: string[] = []): string[] {
 const consumers = walk(path.join(ROOT, 'pages'))
   .concat(walk(path.join(ROOT, 'src')))
   .map((f) => ({ rel: path.relative(ROOT, f), src: fs.readFileSync(f, 'utf8') }))
-  .filter(({ rel, src }) => rel !== 'src/components/ui/EntityFormModal.tsx' && /<EntityFormModal/.test(src));
+  .filter(({ rel, src }) => rel !== 'src/components/ui/EntityFormModal.tsx' && rel !== 'src/components/templates/EntityFormModal.tsx' && /<EntityFormModal/.test(src));
 
 describe('AC-ERR-001: every EntityFormModal consumer surfaces a rejected save', () => {
   it('found the consumers at all — a walk that silently matches nothing would pass every case below', () => {
