@@ -2,9 +2,50 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
-import { Icon, type IconName } from './icons';
-import { Button } from './Button';
-import type { ButtonVariant } from './buttonClasses';
+import { Button } from '@/src/components/shadcn/button';
+import {
+  CalendarDays, ChartNoAxesCombined, Check, Clock3, DollarSign, FileSpreadsheet, FileText, FolderKanban,
+  Inbox, LayoutGrid, Loader2Icon, LockKeyhole, ShoppingCart, Table2, TriangleAlert, type LucideIcon,
+} from 'lucide-react';
+
+/** The empty-state icons a screen may ask for, by the app's icon names. */
+const ICONS = {
+  cal: CalendarDays,
+  cart: ShoppingCart,
+  check: Check,
+  clock: Clock3,
+  doc: FileText,
+  dollar: DollarSign,
+  folder: FolderKanban,
+  grid: LayoutGrid,
+  inbox: Inbox,
+  lock: LockKeyhole,
+  pipe: ChartNoAxesCombined,
+  reports: FileSpreadsheet,
+  table: Table2,
+} satisfies Record<string, LucideIcon>;
+export type ListStateIcon = keyof typeof ICONS;
+
+/** The action button looks: the app's names for the library variants. */
+export type ListStateActionVariant = 'primary' | 'outline' | 'ghost' | 'destructive' | 'success';
+const LIBRARY_VARIANT = { primary: 'default', outline: 'outline', ghost: 'ghost', destructive: 'destructive', success: 'default' } as const;
+
+const ActionButton: React.FC<{ variant: ListStateActionVariant; loading?: boolean; onClick: () => void; className?: string; children: React.ReactNode }> = ({
+  variant, loading = false, onClick, className, children,
+}) => (
+  <Button
+    type="button"
+    variant={LIBRARY_VARIANT[variant]}
+    size="sm"
+    disabled={loading}
+    aria-busy={loading || undefined}
+    className={cn('touch-target', variant === 'success' && 'bg-success text-success-foreground hover:bg-success/90', className)}
+    onClick={onClick}
+  >
+    {loading && <Loader2Icon data-testid="button-spinner" className="size-4 animate-spin" aria-hidden="true" />}
+    {children}
+  </Button>
+);
 
 interface ActionSpec {
   label: string;
@@ -28,11 +69,11 @@ interface ListStateBaseProps {
   /** Empty/error supporting copy (≤44ch). String or ReactNode (e.g. a Link). */
   sub?: React.ReactNode;
   /** Empty-state icon (defaults to `inbox`). */
-  icon?: IconName;
+  icon?: ListStateIcon;
   /** Empty-state populating action (empty-states guideline). */
   action?: ActionSpec;
   /** Use an outline action when the page header already carries the create action. */
-  actionVariant?: ButtonVariant;
+  actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
   /** Number of skeleton rows for the loading variant. */
@@ -269,6 +310,11 @@ function withoutTryAgain(body: React.ReactNode, sentence: string, clause: string
   return body;
 }
 
+const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => {
+  const Glyph = ICONS[name] ?? Inbox;
+  return <Glyph data-icon={name} width="1em" height="1em" aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />;
+};
+
 export const ListState: React.FC<ListStateProps> = ({
   variant,
   partialLayout = 'row',
@@ -343,9 +389,9 @@ export const ListState: React.FC<ListStateProps> = ({
         {title && <span className="min-w-0 flex-1">{title}</span>}
         {sub && <span className="min-w-0">{sub}</span>}
         {action && (
-          <Button variant="outline" size="sm" loading={action.loading} onClick={action.onClick}>
+          <ActionButton variant="outline" loading={action.loading} onClick={action.onClick}>
             {action.label}
-          </Button>
+          </ActionButton>
         )}
       </div>
     );
@@ -360,7 +406,7 @@ export const ListState: React.FC<ListStateProps> = ({
     // a tinted frame and a destructive headline.
     return (
       <div role="alert" aria-live="assertive" className={cn('flex items-start gap-x-2 text-control', quiet ? 'py-2' : 'rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3', className)}>
-        <span className="flex h-lh shrink-0 items-center"><Icon name="alert" aria-hidden className="size-5 text-destructive" /></span>
+        <span className="flex h-lh shrink-0 items-center"><TriangleAlert data-icon="alert" width="1em" height="1em" aria-hidden className="size-5 text-destructive" /></span>
         <div className="min-w-0 flex-1 text-foreground">
           {/* O18: a page whose only content is this error keeps its level-one heading. */}
           {title && (titleAsPageHeading
@@ -382,9 +428,9 @@ export const ListState: React.FC<ListStateProps> = ({
         {title && <div className="text-control text-foreground">{title}</div>}
         {sub && <div className="max-w-[60ch] text-control text-muted-foreground">{sub}</div>}
         {action && (
-          <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
+          <ActionButton variant={actionVariant} onClick={action.onClick} className="mt-1">
             {action.label}
-          </Button>
+          </ActionButton>
         )}
       </div>
     );
@@ -397,13 +443,13 @@ export const ListState: React.FC<ListStateProps> = ({
         className
       )}
     >
-      <Icon name={icon} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
+      <EmptyIcon name={icon} />
       {title && (titleAsPageHeading ? <h1 className="text-group font-semibold">{title}</h1> : <div className="text-group font-semibold">{title}</div>)}
       {sub && <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>}
       {action && (
-        <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
+        <ActionButton variant={actionVariant} onClick={action.onClick} className="mt-1">
           {action.label}
-        </Button>
+        </ActionButton>
       )}
     </div>
   );
