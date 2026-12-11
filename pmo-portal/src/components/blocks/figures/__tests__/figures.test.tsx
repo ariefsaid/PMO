@@ -11,6 +11,9 @@ const VALUE_EXPORTS = [
   'FigureHiddenLine',
   'FigureScope',
   'FigureScopeContext',
+  'KPIRow',
+  'KPITile',
+  'KPITileError',
   'ProgressBar',
   'StatTiles',
   'TaxBasisLabel',
@@ -24,6 +27,7 @@ const VALUE_EXPORTS = [
 /** The old module paths, each now a one-line re-export. A path is absent once its shim is removed. */
 const OLD_PATHS = [
   '@/src/components/ui/FigureContent',
+  '@/src/components/ui/KPITile',
   '@/src/components/ui/FigureScope',
   '@/src/components/ui/useFigureScope',
   '@/src/components/ui/StatTiles',

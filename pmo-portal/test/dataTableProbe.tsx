@@ -70,7 +70,7 @@ function countingColumns(columns: object[]): unknown[] {
 }
 
 /** The `@/src/components/ui` module with its `DataTable` replaced by the probe. */
-export function probeUiModule(actual: typeof import('@/src/components/ui')) {
+export function probeUiModule(actual: typeof import('@/src/components/templates/table')) {
   const DataTableProbe = ((props: Record<string, unknown>) => {
     const { columns, rows } = props;
     tableProbe.renders.push({

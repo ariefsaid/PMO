@@ -2,33 +2,14 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
-import { Button } from '@/src/components/shadcn/button';
-import { Loader2Icon } from 'lucide-react';
+import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 
 /** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
 export type ListStateIcon = IconName;
 
-/** The action button looks: the app's names for the library variants. */
-export type ListStateActionVariant = 'primary' | 'outline' | 'ghost' | 'destructive' | 'success';
-const LIBRARY_VARIANT = { primary: 'default', outline: 'outline', ghost: 'ghost', destructive: 'destructive', success: 'default' } as const;
-
-const ActionButton: React.FC<{ variant: ListStateActionVariant; loading?: boolean; onClick: () => void; className?: string; children: React.ReactNode }> = ({
-  variant, loading = false, onClick, className, children,
-}) => (
-  <Button
-    type="button"
-    variant={LIBRARY_VARIANT[variant]}
-    size="sm"
-    disabled={loading}
-    aria-busy={loading || undefined}
-    className={cn('touch-target', variant === 'success' && 'bg-success text-success-foreground hover:bg-success/90', className)}
-    onClick={onClick}
-  >
-    {loading && <Loader2Icon data-testid="button-spinner" className="size-4 animate-spin" aria-hidden="true" />}
-    {children}
-  </Button>
-);
+/** The action button looks: the app button's variants. */
+export type ListStateActionVariant = ButtonVariant;
 
 interface ActionSpec {
   label: string;
@@ -371,9 +352,9 @@ export const ListState: React.FC<ListStateProps> = ({
         {title && <span className="min-w-0 flex-1">{title}</span>}
         {sub && <span className="min-w-0">{sub}</span>}
         {action && (
-          <ActionButton variant="outline" loading={action.loading} onClick={action.onClick}>
+          <Button variant="outline" size="sm" loading={action.loading} onClick={action.onClick}>
             {action.label}
-          </ActionButton>
+          </Button>
         )}
       </div>
     );
@@ -410,9 +391,9 @@ export const ListState: React.FC<ListStateProps> = ({
         {title && <div className="text-control text-foreground">{title}</div>}
         {sub && <div className="max-w-[60ch] text-control text-muted-foreground">{sub}</div>}
         {action && (
-          <ActionButton variant={actionVariant} onClick={action.onClick} className="mt-1">
+          <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
             {action.label}
-          </ActionButton>
+          </Button>
         )}
       </div>
     );
@@ -429,9 +410,9 @@ export const ListState: React.FC<ListStateProps> = ({
       {title && (titleAsPageHeading ? <h1 className="text-group font-semibold">{title}</h1> : <div className="text-group font-semibold">{title}</div>)}
       {sub && <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>}
       {action && (
-        <ActionButton variant={actionVariant} onClick={action.onClick} className="mt-1">
+        <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
           {action.label}
-        </ActionButton>
+        </Button>
       )}
     </div>
   );

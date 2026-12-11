@@ -34,8 +34,8 @@ import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 
 // Read what the tab hands the shared table. The shipped table renders unchanged behind the probe.
-vi.mock('@/src/components/ui', async (importOriginal) =>
-  (await import('@/test/dataTableProbe')).probeUiModule(await importOriginal<typeof import('@/src/components/ui')>()));
+vi.mock('@/src/components/templates/table', async (importOriginal) =>
+  (await import('@/test/dataTableProbe')).probeUiModule(await importOriginal<typeof import('@/src/components/templates/table')>()));
 
 // ── Repository-seam-backed hooks are mocked; the tab is the unit under test (mirrors DocumentsTab.test.tsx). ──
 const { listState, childDocs, mutations, fileUploadState, revisionState, repositoryState, profilesState } = vi.hoisted(() => ({

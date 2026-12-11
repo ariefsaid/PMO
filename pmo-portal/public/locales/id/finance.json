@@ -1278,7 +1278,7 @@
   },
   "record": {
     "overview": "Ringkasan",
-    "invoiceSections": "Bagian faktur",
+    "invoiceSections": "Bagian invoice",
     "receiptSections": "Bagian penerimaan"
   }
 }
