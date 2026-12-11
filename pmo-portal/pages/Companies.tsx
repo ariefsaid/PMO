@@ -290,6 +290,11 @@ const Companies: React.FC = () => {
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
       count={directory.data ? total : undefined}
       total={directory.data && !unfiltered ? directoryTotal : undefined}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
+      paginationTotal={total}
+      // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
+      paginationShown={Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
       primaryAction={
         canCreate && state !== 'loading' && state !== 'empty' && (
           <Button variant="primary" onClick={() => setFormTarget({ company: null })}>
@@ -450,38 +455,6 @@ const Companies: React.FC = () => {
             tableId="companies-table"
           />
 
-          {/* #1989: the pager under the server page — the Master-data/AdminUsers anatomy. */}
-          {total > 0 && <nav aria-label={t('companies.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-            <span>
-              {total === 0
-                ? ''
-                : t('companies.pager.range', '{{from}}–{{to}} of {{total}}', {
-                    from: (page - 1) * PAGE_SIZE + 1,
-                    to: Math.min(page * PAGE_SIZE, total),
-                    total,
-                  })}
-            </span>
-            <span className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1 || directory.isFetching}
-                onClick={() => setPage((p) => p - 1)}
-                aria-label={t('companies.pager.prev', 'Previous page')}
-              >
-                <Icon name="back" aria-hidden="true" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * PAGE_SIZE >= total || directory.isFetching}
-                onClick={() => setPage((p) => p + 1)}
-                aria-label={t('companies.pager.next', 'Next page')}
-              >
-                <Icon name="chev" aria-hidden="true" />
-              </Button>
-            </span>
-          </nav>}
         </>
       )}
 

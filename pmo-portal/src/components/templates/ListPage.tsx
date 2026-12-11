@@ -238,6 +238,9 @@ function ScrollSelectedIntoView({ value, className, children }: { value: string;
  * Legacy slot props (`filters`, `search`, `secondaryFilter`, `exportAction`, `importAction`, `view`,
  * `mobileToolbar`) remain supported until rollout tickets migrate their pages.
  */
+/** No card look: border, fill, shadow and ring go. */
+const BARE = 'border-0 bg-transparent shadow-none ring-0';
+
 export const ListPage: React.FC<ListPageProps> = ({
   title,
   headingLevel = 1,
@@ -681,6 +684,10 @@ export const ListPage: React.FC<ListPageProps> = ({
   const figureCards = summaryConfig?.cards?.length ? summaryConfig.cards : null;
   const figureTiles = summaryConfig?.tiles?.length ? summaryConfig.tiles : null;
   const summaryInCard = summaryConfig && (figureCards || figureTiles) ? { ...summaryConfig, cards: undefined, tiles: undefined } : summary;
+  const hasListChrome = Boolean(
+    description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
+    || bulkBar || showingFooterText || hasPager,
+  );
 
   return (
     <div className={cnMerge('min-w-0', className)}>
@@ -709,7 +716,10 @@ export const ListPage: React.FC<ListPageProps> = ({
         </section>
       )}
       {figureCards && <div className="mb-3"><ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone, bare: true }} embedded={embedded} /></div>}
-      <Card className="min-w-0 gap-0 overflow-visible bg-card py-0">
+      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
+          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
+          a card. Such a page puts each table in its own section card. */}
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 

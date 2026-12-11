@@ -32,6 +32,14 @@ describe('ListPage template', () => {
     expect(screen.getByText('the rows')).toBeInTheDocument();
   });
 
+  it('draws no card around a page with no list controls, so its sections are not pressed against a card edge', () => {
+    const { unmount } = renderPage();
+    expect(screen.getByText('the rows').closest('[data-slot="card"]')).toHaveClass('border-0', 'bg-transparent');
+    unmount();
+    renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+    expect(screen.getByText('the rows').closest('[data-slot="card"]')).not.toHaveClass('border-0');
+  });
+
   it('shows the primary action only when the screen passes one (the screen gates it by permission)', () => {
     const { unmount } = renderPage({ primaryAction: <button type="button">New order</button> });
     expect(screen.getByRole('button', { name: 'New order' })).toBeInTheDocument();

@@ -59,11 +59,11 @@ it('FR-ODC-111 a role without the financial directory is refused on a direct lin
   expect(h.records).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'account' }), true);
 });
 
-it('FR-ODC-111 the pager reads "1–50 of 2,500" and Next asks for page 2', () => {
+it('FR-ODC-111 the pager reads "Showing 1–50 of 2,500" and Next asks for page 2', () => {
   mount('Admin');
-  expect(screen.getByText('1–50 of 2,500')).toBeInTheDocument();
+  expect(screen.getByText('Showing 1–50 of 2,500')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-  expect(screen.getByText('51–100 of 2,500')).toBeInTheDocument();
+  expect(screen.getByText('Showing 51–100 of 2,500')).toBeInTheDocument();
   expect(h.records).toHaveBeenCalledWith(expect.objectContaining({ kind: 'product', page: 2, pageSize: 50 }), true);
   expect(screen.getByRole('button', { name: 'Previous page' })).toBeEnabled();
 });
@@ -168,10 +168,10 @@ it('FR-ODC-111 Previous page goes back to the first page of the directory', () =
     .filter(([input, enabled]) => (input as { kind?: string }).kind === 'product' && enabled === true)
     .map(([input]) => (input as { page?: number }).page);
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-  expect(screen.getByText('51–100 of 2,500')).toBeInTheDocument();
+  expect(screen.getByText('Showing 51–100 of 2,500')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
   expect(productPages().at(-1)).toBe(1);
-  expect(screen.getByText('1–50 of 2,500')).toBeInTheDocument();
+  expect(screen.getByText('Showing 1–50 of 2,500')).toBeInTheDocument();
 });
 
 it('FR-ODC-111 a role refused a financial directory is taken back home', async () => {

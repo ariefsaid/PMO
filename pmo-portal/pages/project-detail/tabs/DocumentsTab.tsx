@@ -536,7 +536,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   return (
     <>
     <ListPage embedded title={t('projectDetail.documents.title', 'Documents')}>
-    <div className="min-w-0 p-3">
+    <div className="min-w-0">
       {microsoftEntry && (
         <MicrosoftEntry code={projectCode} onClose={() => setMicrosoftEntry(null)} onSelect={onSelectReference} />
       )}
@@ -605,7 +605,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
       {/* One card assembly (DESIGN.md §3): the register toolbar seams to the rows below it, so the
           filters and the register read as one surface in every state, like the record's other tabs. */}
-      <div className={total <= 2 ? "min-w-0 max-w-[900px]" : "min-w-0"} data-testid="documents-register-assembly">
+      <div className="min-w-0" data-testid="documents-register-assembly">
         <DocumentsToolbar
           search={search}
           setSearch={setSearch}

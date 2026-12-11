@@ -321,6 +321,11 @@ const Contacts: React.FC = () => {
       }
       count={directory.data && !directory.isPlaceholderData ? total : undefined}
       total={directory.data && !directory.isPlaceholderData && !unfiltered ? directoryTotal : undefined}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      // #3419: the chips narrow the loaded page, so the range counts the rows left and the pages stay the server's.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage, pageCount: Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)) }}
+      paginationTotal={total}
+      paginationShown={pageRows.length}
       filterBuilder={
         state !== 'loading' && (
           <div className="flex flex-wrap items-center gap-2">
@@ -504,38 +509,6 @@ const Contacts: React.FC = () => {
             emptyAction={{ label: t('contacts.table.clearFilters', 'Clear filters'), onClick: clear }}
           tableId="contacts-table" />
 
-          {/* #1989: the pager under the server page — the Master-data/AdminUsers anatomy. */}
-          <nav aria-label={t('contacts.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-            <span>
-              {total === 0
-                ? ''
-                : t('contacts.pager.range', '{{from}}–{{to}} of {{total}}', {
-                    from: (page - 1) * PAGE_SIZE + 1,
-                    to: chipFiltered ? (page - 1) * PAGE_SIZE + total : Math.min(page * PAGE_SIZE, total),
-                    total,
-                  })}
-            </span>
-            <span className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1 || directory.isFetching}
-                onClick={() => setPage((p) => p - 1)}
-                aria-label={t('contacts.pager.prev', 'Previous page')}
-              >
-                <Icon name="back" aria-hidden="true" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * PAGE_SIZE >= serverTotal || directory.isFetching}
-                onClick={() => setPage((p) => p + 1)}
-                aria-label={t('contacts.pager.next', 'Next page')}
-              >
-                <Icon name="chev" aria-hidden="true" />
-              </Button>
-            </span>
-          </nav>
         </>
       )}
 
