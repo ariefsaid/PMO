@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -300,12 +301,11 @@ const StockDocumentDetail: React.FC = () => {
             {d.note && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.note')}</dt><dd>{d.note}</dd></div>}
           </dl>
           {!maySeePrices && <WithheldPrice />}
-          <section aria-labelledby="lines-h">
-            <h2 id="lines-h" className="mb-2 text-group font-semibold">{t('detail.lines')}</h2>
+          <RecordSection title={t('detail.lines')} headingId="lines-h" flush>
             <DataTable<StockDocumentLine> rows={d.lines} columns={lineCols} rowKey={(l) => l.id} tableId="stock-document-lines" accessibleName={t('detail.lines')} embedded />
             {readsLineCosts && costs.isError && (
               /* C1: a failed cost read leaves the money cells blank — say why, and let it be re-run. */
-              <div className="mt-3">
+              <div className="px-4 py-3">
                 <ListState
                   variant="error"
                   title={t('detail.costsFailed', "Couldn't load the line costs")}
@@ -315,19 +315,20 @@ const StockDocumentDetail: React.FC = () => {
                 />
               </div>
             )}
-          </section>
+          </RecordSection>
           <div><Button variant="outline" aria-expanded={filesOpen} onClick={() => setFilesOpen(!filesOpen)}>{t('siteWork.files.title')}</Button>
             {filesOpen && currentUser?.org_id && <StockDocumentAttachments orgId={currentUser.org_id} documentId={d.id} status={d.status} canWrite={realRole === effectiveRole && (d.status === 'Draft' || d.status === 'Posted') && (isAuthor || may('manage', 'warehouse', ctx) || (mine.keeps(d.warehouse_id) || mine.keeps(d.to_warehouse_id)))} />}
           </div>
-          <section aria-labelledby="entries-h">
-            <h2 id="entries-h" className="mb-2 text-group font-semibold">{t('detail.entries')}</h2>
+          <RecordSection title={t('detail.entries')} headingId="entries-h" flush>
+            <div className="px-4 empty:hidden">
             {entries.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void entries.refetch()} />}
             {entries.isPending && <ListState variant="loading" rows={2} />}
             {postedFromOdoo && <p className="text-sm text-muted-foreground">{t('detail.erp.entriesInOdoo')}</p>}
             {!postedFromOdoo && !awaitingEvidence && !entries.isPending && !entries.isError && entryRows.length === 0 && <p className="text-sm text-muted-foreground">{t('detail.noEntries')}</p>}
+            </div>
             {entryRows.length > 0 && <DataTable<StockLedgerRow> rows={entryRows} columns={entryCols} rowKey={(r) => String(r.seq)} tableId="stock-document-entries" accessibleName={t('detail.entries')} embedded />}
-            {d.status === 'Posted' && !postedFromOdoo && !awaitingEvidence && <p className="mt-2 text-sm"><Link className="underline" to={`/stock/ledger?document=${d.id}`}>{t('detail.openInLedger')}</Link></p>}
-          </section>
+            {d.status === 'Posted' && !postedFromOdoo && !awaitingEvidence && <p className="px-4 py-3 text-sm"><Link className="underline" to={`/stock/ledger?document=${d.id}`}>{t('detail.openInLedger')}</Link></p>}
+          </RecordSection>
         </div>
         </RecordShell>
       )}
