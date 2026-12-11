@@ -35,7 +35,7 @@ test('keeps the other lines of a multiline import intact', () => {
     writeFileSync(file, "import {\n  Button,\n  useToast,\n  Icon,\n} from '@/src/components/ui';\n");
     const run = spawnSync(process.execPath, [resolve('scripts/part-moves/m03-toast.mjs'), '--root', root], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
-    assert.match(readFileSync(file, 'utf8'), /import \{\n  Button,\n  Icon,\n\} from '@\/src\/components\/ui';/);
+    assert.match(readFileSync(file, 'utf8'), /import \{\n {2}Button,\n {2}Icon,\n\} from '@\/src\/components\/ui';/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

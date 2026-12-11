@@ -17,7 +17,7 @@ describe('resolveReadState (#2976)', () => {
     const q = read(undefined, true);
     const phase = resolveReadState(q);
     expect(phase).toEqual({ status: 'error', onRetry: expect.any(Function) });
-    phase.status === 'error' && phase.onRetry();
+    if (phase.status === 'error') phase.onRetry();
     expect(q.refetch).toHaveBeenCalledOnce();
   });
 

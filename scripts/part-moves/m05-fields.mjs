@@ -63,7 +63,7 @@ for (const file of files.sort()) {
         else if (ch === ')' && --depth === 0) { end = i + 1; break; }
       }
       if (end === start) throw new Error(`Could not copy the ui mock in ${rel}`);
-      const factory = source.slice(start, end).replace(/(['\"])@\/src\/components\/ui\1/g, (_, q) => `${q}${target}${q}`);
+      const factory = source.slice(start, end).replace(/(['"])@\/src\/components\/ui\1/g, (_, q) => `${q}${target}${q}`);
       source += `\n${factory};\n`;
     }
   }

@@ -27,7 +27,6 @@ const APP = join(REPO, 'pmo-portal');
 const UI_DIR = join(APP, 'src/components/ui');
 const NEW_DIR = join(APP, 'src/components/templates/table');
 const NEW_ALIAS = '@/src/components/templates/table';
-const UI_ALIAS = '@/src/components/ui';
 const DRY = process.argv.includes('--dry');
 
 const BARREL_NAMES = new Set([
@@ -182,6 +181,7 @@ function rewrite(file, text) {
     if (!rest.length) return '\u0000DROP\u0000';
     return formatImport(Boolean(typeKw), rest, spec, body.includes('\n'));
   });
+  // eslint-disable-next-line no-control-regex -- NUL marks a line to drop
   out = out.replace(/\u0000DROP\u0000\n?/g, '');
   for (const group of barrelOwned) {
     const existing = new RegExp(`import\\s+${group.isType ? 'type\\s+' : '(?!type\\s)'}\\{([^}]*)\\}\\s*from\\s*'${NEW_ALIAS}';`);
