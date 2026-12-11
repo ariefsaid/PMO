@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable, type Column } from '../DataTable';
-import { pageWindow } from '../pageWindow';
+import { pageWindow } from '@/src/components/ui/pageWindow';
 
 interface Row { id: string; name: string }
 const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: (r) => r.name }];

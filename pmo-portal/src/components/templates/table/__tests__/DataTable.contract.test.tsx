@@ -21,12 +21,12 @@ import { AuthContext } from '@/src/auth/AuthContext';
 import { i18nInitOptions } from '@/src/lib/i18n';
 import { DataTable, type Column, type SortState } from '../DataTable';
 import { cycleSort, sortTableRows } from '../dataTableSort';
-import commonEn from '../../../../public/locales/en/common.json';
-import commonId from '../../../../public/locales/id/common.json';
-import projectsEn from '../../../../public/locales/en/projects.json';
-import projectsId from '../../../../public/locales/id/projects.json';
-import uiEn from '../../../../public/locales/en/ui.json';
-import uiId from '../../../../public/locales/id/ui.json';
+import commonEn from '../../../../../public/locales/en/common.json';
+import commonId from '../../../../../public/locales/id/common.json';
+import projectsEn from '../../../../../public/locales/en/projects.json';
+import projectsId from '../../../../../public/locales/id/projects.json';
+import uiEn from '../../../../../public/locales/en/ui.json';
+import uiId from '../../../../../public/locales/id/ui.json';
 
 const ENGINES = ['table', 'grid'] as const;
 type Engine = (typeof ENGINES)[number];

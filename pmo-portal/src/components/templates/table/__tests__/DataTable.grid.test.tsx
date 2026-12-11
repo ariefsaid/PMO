@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import i18nextTest from 'i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { DataTable, type Column, type SortState } from '../DataTable';
-import uiId from '../../../../public/locales/id/ui.json';
+import uiId from '../../../../../public/locales/id/ui.json';
 
 interface Row { id: string; name: string; phase: string; amount: number }
 const rows: Row[] = [

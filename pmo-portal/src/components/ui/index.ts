@@ -28,14 +28,14 @@ export {
   type RowMenuItem,
   type DataTableSelection,
   type DataTableProps,
-} from './DataTable';
-export { sortTableRows, cycleSort } from './dataTableSort';
+} from '@/src/components/templates/table/DataTable';
+export { sortTableRows, cycleSort } from '@/src/components/templates/table/dataTableSort';
 export {
   useColumnVisibility,
   type ColumnChooserItem,
   type ListColumnsConfig,
-} from './useColumnVisibility';
-export { ColumnChooser, type ColumnChooserProps } from './ColumnChooser';
+} from '@/src/components/templates/table/useColumnVisibility';
+export { ColumnChooser, type ColumnChooserProps } from '@/src/components/templates/table/ColumnChooser';
 export { ViewToggle, type ViewOption, type ViewToggleProps } from './ViewToggle';
 export { ProgressBar, type ProgressBarProps, type ProgressTone } from './ProgressBar';
 export {

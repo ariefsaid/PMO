@@ -42,6 +42,7 @@ These five pieces predate the `blocks/` and `templates/` folders. They still sit
 | `Drawer` | Page template | A side panel that opens over a list and closes back to the same place: a header with the name, status chip and actions, a scrolling body, a footer band | A user reads or edits a record without leaving the list | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
 | `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows in one frame card, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
 | `DashboardPage` | Page template | The dashboard frame: a header slot (title, period, refresh), one strip of figure tiles (a hidden tile takes no cell), one chart block beside one summary panel from 1100 px, then full-width rows (`DashboardPair` puts two cards on a row). One column on a phone, with the summary panel optionally above the figures | A screen shows company figures, one chart and short lists together | `pages/ExecutiveDashboard.tsx` (through `CompanyDashboard`) |
+| `table` | Page template | The data table and its helpers (`DataTable`, `RowMenu`, `Toolbar`, `SearchMini`, `PaginationFooter`, `ColumnChooser`, `useColumnVisibility`): rows on the library grid at desktop width, cards at 390 px, sorting, column sizing, selection, row menus and paging | A screen shows records in rows | `pages/Companies.tsx` |
 
 ### Blocks
 
