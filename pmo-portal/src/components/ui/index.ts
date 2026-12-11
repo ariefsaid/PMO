@@ -135,7 +135,11 @@ export {
   type FormSectionProps,
   type FormActionsProps,
 } from './FormFields';
-export { TextField, type TextFieldProps, TextArea, type TextAreaProps, SelectField, type SelectFieldProps, type SelectOption, DateField, type DateFieldProps, Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields';
+export { TextField, type TextFieldProps } from '@/src/components/blocks/fields/TextField';
+export { TextArea, type TextAreaProps } from '@/src/components/blocks/fields/TextArea';
+export { SelectField, type SelectFieldProps, type SelectOption } from '@/src/components/blocks/fields/SelectField';
+export { DateField, type DateFieldProps } from '@/src/components/blocks/fields/DateField';
+export { Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
 export { FormFooter, type FormFooterProps } from './FormFooter';
 export { useMoneyInputMask } from './useMoneyInputMask';
 export {
