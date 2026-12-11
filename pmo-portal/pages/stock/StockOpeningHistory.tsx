@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { DateField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -173,9 +174,8 @@ const StockOpeningHistory: React.FC = () => {
         <ListState variant="empty" icon="folder" title={t('stock:opening.done.title')} sub={t('stock:opening.done.sub', { count: loaded })}
           action={{ label: t('stock:opening.done.openLedger'), onClick: () => navigate('/stock/ledger') }} />
       ) : (
-        <div className="flex flex-col gap-6 pb-24 md:pb-0">
-          <section aria-labelledby="osh-template" className="flex flex-col gap-3">
-            <h2 id="osh-template" className="m-0 text-group font-semibold text-foreground">{t('stock:opening.template.title')}</h2>
+        <div className="flex flex-col gap-3 pb-24 md:pb-0">
+          <RecordSection title={t('stock:opening.template.title')} headingId="osh-template" flush>
             <DataTable
               rows={descriptor.fields} columns={templateColumns} rowKey={(f) => f.key} tableId="stock-opening-template" accessibleName={t('stock:opening.template.title')}
               mobileCardTitle={(f) => <span className="block min-h-11 font-semibold text-foreground">{f.label}</span>}
@@ -186,11 +186,10 @@ const StockOpeningHistory: React.FC = () => {
                 </dl>
               )}
             />
-            <div><Button variant="outline" size="sm" onClick={downloadTemplate} data-testid="opening-download-template">{t('stock:opening.template.download')}</Button></div>
-          </section>
+            <div className="px-4 py-3"><Button variant="outline" size="sm" onClick={downloadTemplate} data-testid="opening-download-template">{t('stock:opening.template.download')}</Button></div>
+          </RecordSection>
 
-          <section aria-labelledby="osh-file" className="flex flex-col gap-3">
-            <h2 id="osh-file" className="m-0 text-group font-semibold text-foreground">{t('stock:opening.file.title')}</h2>
+          <RecordSection title={t('stock:opening.file.title')} headingId="osh-file" bodyClassName="flex flex-col gap-3">
             <div className="max-w-xs">
               <DateField label={t('stock:opening.asOf')} value={asOf} onChange={setAsOf} max={todayIso()} required />
             </div>
@@ -208,27 +207,25 @@ const StockOpeningHistory: React.FC = () => {
               {file && <span className="text-sm text-muted-foreground">{file.name} · {t('stock:opening.file.rows', { count: file.rows.length })}</span>}
             </div>
             {file?.problem && <p role="alert" className="text-sm font-medium text-destructive-text">{file.problem}</p>}
-          </section>
+          </RecordSection>
 
           {file && file.clientErrors.length > 0 && (
-            <section aria-labelledby="osh-errors" className="flex flex-col gap-3">
-              <h2 id="osh-errors" className="m-0 text-group font-semibold text-foreground">{t('stock:opening.preview.title')}</h2>
+            <RecordSection title={t('stock:opening.preview.title')} headingId="osh-errors" flush>
               <DataTable rows={file.clientErrors.slice(0, MAX_SHOWN_CLIENT_ERRORS)} columns={errorColumns} rowKey={(e) => `${e.row}-${e.column}`} tableId="stock-opening-file-errors" accessibleName={t('stock:opening.preview.title')}
                 mobileCardTitle={(e) => <span className="block min-h-11 font-semibold text-foreground">{t('stock:opening.preview.rowN', { n: e.row })} · {e.column}</span>}
                 mobileCardDetails={(e) => <p className="text-sm text-destructive-text">{e.message}</p>} />
-            </section>
+            </RecordSection>
           )}
 
           {ready && (
-            <section aria-labelledby="osh-preview" className="flex flex-col gap-3">
-              <h2 id="osh-preview" className="m-0 text-group font-semibold text-foreground">{t('stock:opening.preview.title')}</h2>
-              {previewing && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
+            <RecordSection title={t('stock:opening.preview.title')} headingId="osh-preview" flush>
+              {previewing && <ListState variant="loading" rows={4} />}
               {preview.isError && (
-                <p role="alert" className="text-sm font-medium text-destructive-text">{refusal(preview.error).headline}</p>
+                <p role="alert" className="px-4 pb-3 text-sm font-medium text-destructive-text">{refusal(preview.error).headline}</p>
               )}
               {preview.isSuccess && (
                 <>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="px-4 pb-2 text-sm text-muted-foreground">
                     {t('stock:opening.preview.summary', { accepted: rows.length - refused, refused })}
                   </p>
                   <DataTable<OpeningPreviewRow>
@@ -245,7 +242,7 @@ const StockOpeningHistory: React.FC = () => {
                   />
                   {closing.length > 0 && (
                     <>
-                      <h3 className="text-sm font-semibold text-foreground">{t('stock:opening.closing.title')}</h3>
+                      <h3 className="px-4 pt-4 pb-2 text-sm font-semibold text-foreground">{t('stock:opening.closing.title')}</h3>
                       <DataTable<Closing>
                         rows={closing} columns={closingColumns} rowKey={(c) => c.key} tableId="stock-opening-closing" accessibleName={t('stock:opening.closing.title')}
                         mobileCardTitle={(c) => <span className="block min-h-11 font-semibold text-foreground">{c.location} · {c.item}</span>}
@@ -261,7 +258,7 @@ const StockOpeningHistory: React.FC = () => {
                   )}
                 </>
               )}
-            </section>
+            </RecordSection>
           )}
 
           <div className="flex flex-wrap items-center gap-3">

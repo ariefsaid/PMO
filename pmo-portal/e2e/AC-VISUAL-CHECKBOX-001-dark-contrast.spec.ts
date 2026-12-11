@@ -20,12 +20,6 @@ import { test, expect } from '@playwright/test';
  * the toggle would always render `disabled` (dimmed) there, which is the WRONG state to measure.
  */
 
-function parseRgb(value: string): [number, number, number] {
-  const m = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(value);
-  if (!m) throw new Error(`could not parse rgb() from computed style: "${value}"`);
-  return [parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3])];
-}
-
 function relativeLuminance([r, g, b]: [number, number, number]): number {
   const srgb = [r, g, b].map((c) => {
     const v = c / 255;
@@ -56,23 +50,37 @@ test('AC-VISUAL-CHECKBOX-001: the dark-theme, interactive, unchecked checkbox bo
   await expect(box).not.toBeChecked(); // 'active' state renders unchecked — confirms we measured the right state
   await expect(box).not.toHaveAttribute('aria-disabled', 'true');
 
-  const { borderColor, bgColor } = await box.evaluate((el) => {
-    const cs = getComputedStyle(el as HTMLElement);
-    // Walk up for the first ancestor with a non-transparent background — the real painted
-    // backdrop this border sits against, not necessarily the element's own (transparent) parent.
-    let node: HTMLElement | null = el as HTMLElement;
-    let bg = 'rgba(0, 0, 0, 0)';
-    while (node) {
+  // The browser paints colours as oklab or with transparency (the library checkbox has a 30% fill in dark
+  // theme). A 1-pixel canvas turns each one into sRGB bytes; see-through layers are then laid over the first
+  // solid background behind them, so the ratio is taken between what is actually painted.
+  const { border, background, borderCss, backgroundCss } = await box.evaluate((el) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const rgba = (css: string): [number, number, number, number] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (top: [number, number, number, number], under: [number, number, number]): [number, number, number] =>
+      [0, 1, 2].map((i) => top[3] * top[i] + (1 - top[3]) * under[i]) as [number, number, number];
+    const layers: [number, number, number, number][] = [];
+    const css: string[] = [];
+    for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
       const c = getComputedStyle(node).backgroundColor;
-      if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') {
-        bg = c;
-        break;
-      }
-      node = node.parentElement;
+      const v = rgba(c);
+      if (v[3] === 0) continue;
+      layers.push(v);
+      css.push(c);
+      if (v[3] === 1) break;
     }
-    return { borderColor: cs.borderTopColor, bgColor: bg };
+    const base = layers.pop() ?? [255, 255, 255, 1];
+    let bg: [number, number, number] = [base[0], base[1], base[2]];
+    for (const layer of layers.reverse()) bg = over(layer, bg);
+    const borderCss = getComputedStyle(el as HTMLElement).borderTopColor;
+    return { border: over(rgba(borderCss), bg), background: bg, borderCss, backgroundCss: css.join(' over ') };
   });
 
-  const ratio = contrastRatio(parseRgb(borderColor), parseRgb(bgColor));
-  expect(ratio, `border ${borderColor} vs background ${bgColor} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(3.0);
+  const ratio = contrastRatio(border, background);
+  expect(ratio, `border ${borderCss} vs background ${backgroundCss} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(3.0);
 });

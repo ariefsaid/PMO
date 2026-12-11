@@ -43,6 +43,15 @@ describe('#3258 start-up watchdog in index.html', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores a script from another site that fails, such as a blocked analytics script', () => {
+    install();
+    const script = document.createElement('script');
+    script.src = 'https://analytics.example.invalid/static/web-vitals.js';
+    document.body.appendChild(script);
+    script.dispatchEvent(new Event('error'));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('never reloads a second time in the same tab session', () => {
     sessionStorage.setItem('pmo_chunk_reloaded', '1');
     install();

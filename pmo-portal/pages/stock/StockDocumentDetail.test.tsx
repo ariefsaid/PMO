@@ -366,7 +366,7 @@ describe('AC-STK-032 floor: every control on the document record still works', (
     reports.ledgerAll.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
     await screen.findByText('ISS-1');
-    const section = screen.getByRole('heading', { name: 'Stock entries' }).closest('section') as HTMLElement;
+    const section = screen.getByRole('region', { name: 'Stock entries' });
     expect(await within(section).findByRole('button', { name: 'Retry' })).toBeInTheDocument();
     await userEvent.click(within(section).getByRole('button', { name: 'Retry' }));
     expect(await within(section).findByText('SITE-A')).toBeInTheDocument();
