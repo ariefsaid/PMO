@@ -3,14 +3,14 @@ export { cn } from './cn';
 export { useIsNarrow } from './useIsNarrow';
 export { Icon, type IconProps } from './icons';
 export { ICON_PATHS, type IconName } from './iconPaths';
-export { chartTheme } from './chartTheme';
+export { chartTheme } from '@/src/components/blocks/figures';
 
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
 export { buttonClasses } from './buttonClasses';
 export { Avatar, type AvatarProps, type AvatarSize } from './Avatar';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Switch, type SwitchProps } from './Switch';
-export { TaxBasisLabel, type TaxBasisLabelProps } from './TaxBasisLabel';
+export { TaxBasisLabel, type TaxBasisLabelProps } from '@/src/components/blocks/figures';
 export { RecordReference, type RecordReferenceProps } from './RecordReference';
 export { StatusPill, Badge, type StatusVariant, type StatusPillProps, type BadgeProps } from './StatusPill';
 export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from './Card';
@@ -38,7 +38,7 @@ export {
 } from './useColumnVisibility';
 export { ColumnChooser, type ColumnChooserProps } from './ColumnChooser';
 export { ViewToggle, type ViewOption, type ViewToggleProps } from './ViewToggle';
-export { ProgressBar, type ProgressBarProps, type ProgressTone } from './ProgressBar';
+export { ProgressBar, type ProgressBarProps, type ProgressTone } from '@/src/components/blocks/figures';
 export { ListState, type ListStateProps } from './ListState';
 export {
   ReadState,
@@ -80,9 +80,9 @@ export { RecordHeader, type RecordHeaderProps, type PageStat } from './RecordHea
 export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from './RecordShell';
 export { RecordSection, RecordStack, type RecordSectionProps } from './RecordSection';
 export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from './ReasonDialog';
-export { FigureScope, FigureHiddenLine, FigureHelpList } from './FigureScope';
+export { FigureScope, FigureHiddenLine, FigureHelpList } from '@/src/components/blocks/figures';
 export { HelpPopover, type HelpPopoverProps } from './HelpPopover';
-export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
+export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from '@/src/components/blocks/figures';
 export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from './RecordMenu';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
 export {
@@ -102,7 +102,7 @@ export { ListBody, CardGrid } from './ListBody';
 export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from './MobileToolbarDisclosure';
 export { tabId, tabPanelId } from './tabIds';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
-export { StatTiles, type StatTile, type StatTilesProps } from './StatTiles';
+export { StatTiles, type StatTile, type StatTilesProps } from '@/src/components/blocks/figures';
 export {
   TimesheetGrid,
   type TimesheetDay,
