@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { axisTickStyle, tooltipContentStyle, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { useWorkOrderDailyTarget } from '@/src/hooks/useWorkOrderDailyTarget';
 import { useOrgToday } from '@/src/hooks/useOrgToday';

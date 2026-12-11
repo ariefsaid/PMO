@@ -1,12 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { formatCurrency } from '@/src/lib/format';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { cn } from '@/src/lib/ui/cn';
 import type { AgeingBuckets, PayablesAgeingBuckets } from '@/src/lib/finance/financePosition';
 import { SplitBar, type SplitBarPart } from './SplitBar';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 type AgeingKind = 'receivables' | 'payables';
 type AgeingValues = Record<string, AgeingBuckets | PayablesAgeingBuckets>;

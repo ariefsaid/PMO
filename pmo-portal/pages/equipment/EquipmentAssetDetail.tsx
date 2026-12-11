@@ -18,7 +18,7 @@ import {
   useEndCosting, useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsageTotals,
 } from '@/src/hooks/useEquipment';
 import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis } from 'recharts';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { useProjects } from '@/src/hooks/useProjects';
 import type { EquipmentAllocationRow, EquipmentCostingRow, EquipmentUsageTotalRow } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';

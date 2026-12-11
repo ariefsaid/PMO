@@ -12,7 +12,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FigureScope } from '@/src/components/ui';
+import { FigureScope } from '@/src/components/blocks/figures';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';

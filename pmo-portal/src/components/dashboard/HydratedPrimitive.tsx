@@ -14,14 +14,14 @@
 import React from 'react';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { useTranslation } from 'react-i18next';
-import { KPITile } from '@/src/components/ui/KPITile';
+import { KPITile } from '@/src/components/blocks/figures';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
-import { StatTiles } from '@/src/components/ui/StatTiles';
+import { StatTiles } from '@/src/components/blocks/figures';
 import { Funnel } from '@/src/components/blocks/Funnel';
-import { ProgressBar, type ProgressTone } from '@/src/components/ui/ProgressBar';
+import { ProgressBar, type ProgressTone } from '@/src/components/blocks/figures';
 import { Card } from '@/src/components/blocks/Card';
 import { StatusBarChart } from '@/src/components/dashboard/StatusBarChart';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { registry } from '@/src/lib/viewspec/registry';
 import type { CompiledPanel } from '@/src/lib/viewspec/types';
 import type { IconName } from '@/src/components/blocks/Icon';

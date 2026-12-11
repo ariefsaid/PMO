@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/src/lib/ui/cn';
-import { FormActions, type FormActionsProps } from '@/src/components/ui/FormFields';
+import { FormActions, type FormActionsProps } from './FormActions';
 
 export interface FormFooterCustomProps {
   /** Optional note rendered to the LEFT of the action cluster (e.g. what is needed before saving). */

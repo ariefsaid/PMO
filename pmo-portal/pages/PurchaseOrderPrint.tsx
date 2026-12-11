@@ -1,4 +1,4 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';

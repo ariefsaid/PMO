@@ -3,7 +3,7 @@ import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
-import { ProgressBar } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';

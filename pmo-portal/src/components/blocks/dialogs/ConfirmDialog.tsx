@@ -23,7 +23,7 @@ import {
   overlayFooterClassName,
   overlayHeaderClassName,
   overlayMobileContainerClassName,
-} from '@/src/components/ui/OverlaySurface';
+} from '@/src/components/blocks/OverlaySurface';
 
 export type ConfirmTone = 'default' | 'destructive';
 

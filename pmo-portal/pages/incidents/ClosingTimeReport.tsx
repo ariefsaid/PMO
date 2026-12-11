@@ -17,7 +17,7 @@ import { formatClosingDuration } from '@/src/lib/incidents/closingDuration';
 import type { IssueClosingTimeReportRow } from '@/src/lib/db/issueClosingReport';
 import EffectiveHoursPanel from './EffectiveHoursPanel';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
-import type { StatTile } from '@/src/components/ui/StatTiles';
+import type { StatTile } from '@/src/components/blocks/figures';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 type DatePreset = '30d' | '90d' | 'ytd' | 'all' | 'custom';

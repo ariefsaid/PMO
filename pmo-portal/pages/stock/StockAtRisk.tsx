@@ -1,4 +1,4 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { ViewToggle } from '../ViewToggle';
-import { KPITile } from '../KPITile';
+import { KPITile } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 
 /**

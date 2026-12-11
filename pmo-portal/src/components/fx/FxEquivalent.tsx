@@ -8,7 +8,7 @@ import { useFxRate } from '@/src/hooks/useFxRates';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { formatDay } from '@/src/lib/format';
 import { formatFxEquivalent, fxRateSourceNote } from '@/src/lib/fxEquivalent';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 export type FxEquivalentDate = string | 'latest' | null;
 

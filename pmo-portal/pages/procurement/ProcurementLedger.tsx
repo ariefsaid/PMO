@@ -26,7 +26,7 @@ import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';

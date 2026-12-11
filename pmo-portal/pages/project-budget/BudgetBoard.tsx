@@ -28,7 +28,7 @@ import {
 } from '@/src/components/shadcn/dropdown-menu';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { StatTiles, type StatTile } from '@/src/components/ui/StatTiles';
+import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';

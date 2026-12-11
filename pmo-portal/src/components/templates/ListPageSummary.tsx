@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
-import { StatTiles, type StatTile } from '@/src/components/ui/StatTiles';
+import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { FigureCard, type FigureCardProps } from '@/src/components/blocks/FigureCard';
 

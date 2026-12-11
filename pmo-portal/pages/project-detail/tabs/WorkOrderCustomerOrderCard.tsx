@@ -2,7 +2,7 @@ import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
 import { cn } from '@/src/lib/ui/cn';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Button } from '@/src/components/blocks/ActionButton';

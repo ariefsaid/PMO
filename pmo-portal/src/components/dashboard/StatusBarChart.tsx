@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
-import { chartTheme, tintStatusFill } from '@/src/components/ui/chartTheme';
+import { chartTheme, tintStatusFill } from '@/src/components/blocks/figures';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, tooltipCursorFill, axisTickStyle } from './chartChrome';

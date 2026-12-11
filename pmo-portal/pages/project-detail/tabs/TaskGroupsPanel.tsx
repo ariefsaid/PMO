@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';

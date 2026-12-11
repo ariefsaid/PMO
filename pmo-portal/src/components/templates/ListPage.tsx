@@ -12,7 +12,7 @@ import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle'
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
-import { StatTiles } from '@/src/components/ui/StatTiles';
+import { StatTiles } from '@/src/components/blocks/figures';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';

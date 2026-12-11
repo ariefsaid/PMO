@@ -5,7 +5,7 @@ import { Card, CardHead } from '@/src/components/blocks/Card';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
-import { ProgressBar } from '@/src/components/ui/ProgressBar';
+import { ProgressBar } from '@/src/components/blocks/figures';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useActualsSnapshot, useApAgingSnapshot, useArAgingSnapshot } from '@/src/hooks/useErpSnapshots';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
@@ -17,7 +17,7 @@ import { AccountingSnapshotsSection } from '@/src/components/dashboard/Accountin
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { formatTableMoney } from '@/src/lib/format';
 import { budgetSpendKnown } from './financeData';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { BudgetReviewRow } from '@/src/lib/db/dashboard';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';

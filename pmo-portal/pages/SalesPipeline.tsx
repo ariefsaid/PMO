@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { FigureHiddenLine, FigureScope, useFigureReport, type HiddenFigure } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope, useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
-import { FigureContent } from '@/src/components/ui/FigureContent';
+import { FigureContent } from '@/src/components/blocks/figures';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardTaxBasis';
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';

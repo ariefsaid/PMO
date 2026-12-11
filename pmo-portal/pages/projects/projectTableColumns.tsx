@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router';
 import { INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
-import { ProgressBar, TaxBasisLabel, type ProgressTone } from '@/src/components/ui';
+import { ProgressBar, TaxBasisLabel, type ProgressTone } from '@/src/components/blocks/figures';
 import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { withCurrencyColumn } from '@/src/components/export';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';

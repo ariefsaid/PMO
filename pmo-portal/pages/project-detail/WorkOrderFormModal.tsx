@@ -10,7 +10,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { currencySymbol, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import { validateWorkOrderAmount } from './workOrderAmountValidation';
 import { parseStandaloneTaxFacts } from '@/src/lib/taxTreatment';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import type { WorkOrderRow, WorkOrderInput, WorkOrderPatch } from '@/src/lib/db/workOrders';
 import { DateField } from '@/src/components/blocks/fields';
 import type { WorkOrderProjectChoice } from '@/src/hooks/useWorkOrderProjectChoices';

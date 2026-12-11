@@ -7,7 +7,7 @@ import { formatExactMoney, numberSymbols } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { yearsInSpan, type FiscalYearSpan } from '@/src/lib/budget/budgetDistribution';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 import {
   categoryTotals,
   DistributionValidationError,

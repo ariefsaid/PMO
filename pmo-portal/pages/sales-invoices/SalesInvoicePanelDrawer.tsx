@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Drawer, DrawerSection, DrawerTotals, type DrawerTotalRow } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';

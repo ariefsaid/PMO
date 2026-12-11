@@ -1,10 +1,7 @@
 import type { TextFieldProps } from "@/src/components/blocks/fields/TextField";
 import { formControlShell } from '@/src/components/shadcn/input';
-import React, { useId, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import React from 'react';
 import { cn } from './cn';
-import { Icon } from '@/src/components/blocks/Icon';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { useMoneyInputMask } from './useMoneyInputMask';
 
 // ---------------------------------------------------------------------------
@@ -23,97 +20,9 @@ import { useMoneyInputMask } from './useMoneyInputMask';
 
 export { FieldError, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
 export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps } from '@/src/components/blocks/form';
-import { FieldError } from '@/src/components/blocks/form';
 
-// ---- FieldShell (label + control + helper/error a11y wrapper) -------------
-
-export interface FieldShellProps {
-  /** Stable id; auto-generated if omitted. */
-  id?: string;
-  label: React.ReactNode;
-  required?: boolean;
-  helper?: React.ReactNode;
-  error?: React.ReactNode;
-  /** Span the full grid width inside a FormGrid. */
-  fullWidth?: boolean;
-  /**
-   * Visually hide the label (kept as the accessible name via sr-only) for an
-   * in-row / inline control where a visible caption would be noise — e.g. the
-   * Tasks status `SelectField` inside a table cell. a11y is preserved.
-   */
-  hideLabel?: boolean;
-  className?: string;
-  /** Render-prop receives the wired control props. */
-  children: (ctl: {
-    id: string;
-    'aria-required'?: true;
-    'aria-invalid'?: true;
-    'aria-describedby'?: string;
-  }) => React.ReactNode;
-}
-
-/**
- * The label + control + helper/error wrapper — the single source of field
- * a11y (`input-labels`, `required-indicators`, `error-placement`).
- */
-export const FieldShell: React.FC<FieldShellProps> = ({
-  id,
-  label,
-  required,
-  helper,
-  error,
-  fullWidth,
-  hideLabel,
-  className,
-  children,
-}) => {
-  const autoId = useId();
-  const fieldId = id ?? autoId;
-  const errId = `${fieldId}-err`;
-  const helpId = `${fieldId}-help`;
-  const describedby =
-    [error ? errId : null, helper ? helpId : null].filter(Boolean).join(' ') || undefined;
-
-  return (
-    <div className={cn('flex flex-col gap-2', fullWidth && 'w-full col-span-full', className)}>
-      <label
-        htmlFor={fieldId}
-        className={cn(
-          'text-control font-semibold text-foreground',
-          hideLabel && 'sr-only',
-        )}
-      >
-        {label}
-        {required && (
-          <span aria-hidden className="ml-0.5 text-destructive">
-            *
-          </span>
-        )}
-      </label>
-      {children({
-        id: fieldId,
-        'aria-required': required || undefined,
-        'aria-invalid': error ? true : undefined,
-        'aria-describedby': describedby,
-      })}
-      {helper && !error && (
-        <span id={helpId} className="text-control text-muted-foreground">
-          {helper}
-        </span>
-      )}
-      <FieldError id={errId}>{error}</FieldError>
-    </div>
-  );
-};
-
-/** The shared input visual shell (token-pure). */
-
-export const formControlInvalid = 'border-destructive hover:enabled:border-destructive';
-export const compactControlShell =
-  'h-[var(--control-height-sm)] rounded-md border border-border hover:enabled:border-input bg-card px-3 text-control text-foreground ' +
-  '[@media(pointer:coarse)]:h-11 ' +
-  'placeholder:text-muted-foreground disabled:bg-secondary disabled:text-muted-foreground ' +
-  'disabled:cursor-not-allowed';
+export { FieldShell, formControlInvalid, compactControlShell, type FieldShellProps } from '@/src/components/blocks/form/FieldShell';
+import { FieldShell, formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 
 export { FileInput, type FileInputProps } from '@/src/components/blocks/FileInput';
 
@@ -197,77 +106,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
 
 // ---- FormRow / FormGrid / FormSection -------------------------------------
 
-// ---- FormActions ----------------------------------------------------------
-
-export interface FormActionsProps {
-  submitLabel: string;
-  cancelLabel?: string;
-  /** Read-only dialogs: the submit is the one dismiss control, so no Cancel beside it. */
-  hideCancel?: boolean;
-  onCancel: () => void;
-  /** When omitted, the submit button is type=submit (form submit path). */
-  onSubmit?: () => void;
-  disabled?: boolean;
-  loading?: boolean;
-  /** When the submit is disabled, the id of an element (visible or sr-only) explaining why (G6). */
-  submitDescribedBy?: string;
-  /** Omit the primary submit (a dialog whose job is done and only offers Cancel/Done). */
-  hideSubmit?: boolean;
-  /** Rendered between Cancel and the submit: a second action of the same form ("Save draft"). */
-  extraActions?: React.ReactNode;
-  className?: string;
-}
-
-/**
- * Footer button cluster — trailing-right, Cancel (`outline`) then the single
- * primary submit last (LTR convention). The submit is `type="submit"` so a
- * wrapping <form> drives it (Enter-to-submit); pass `onSubmit` for a
- * non-form caller.
- */
-export const FormActions: React.FC<FormActionsProps> = ({
-  submitLabel,
-  cancelLabel: cancelLabelProp,
-  hideCancel,
-  onCancel,
-  onSubmit,
-  disabled,
-  loading,
-  submitDescribedBy,
-  hideSubmit,
-  extraActions,
-  className,
-}) => {
-  const { t } = useTranslation();
-  const cancelLabel = cancelLabelProp ?? t('entityForm.cancel', 'Cancel');
-  return (
-  <div
-    className={cn(
-      'flex items-center justify-end gap-2',
-      '[@media(pointer:coarse)]:[&_button]:px-4 [@media(pointer:coarse)]:[&_button]:py-2.5',
-      className,
-    )}
-  >
-    {!hideCancel && (
-      <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
-        {cancelLabel}
-      </Button>
-    )}
-    {extraActions}
-    {!hideSubmit && (
-      <Button
-        type={onSubmit ? 'button' : 'submit'}
-        variant="primary"
-        disabled={disabled}
-        loading={loading}
-        onClick={onSubmit}
-        aria-describedby={disabled ? submitDescribedBy : undefined}
-      >
-        {submitLabel}
-      </Button>
-    )}
-  </div>
-  );
-};
+export { FormActions, type FormActionsProps } from '@/src/components/blocks/form/FormActions';
 
 export { TextField, type TextFieldProps } from '@/src/components/blocks/fields/TextField';
 export { TextArea, type TextAreaProps } from '@/src/components/blocks/fields/TextArea';

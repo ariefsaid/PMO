@@ -28,7 +28,7 @@ import { formatCurrency, formatNumberExact } from '@/src/lib/format';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 const TERMINAL = new Set<string>(['Paid', 'Rejected', 'Cancelled']);
 

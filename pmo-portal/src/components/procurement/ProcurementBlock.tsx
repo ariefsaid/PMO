@@ -1,4 +1,4 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { Avatar } from '@/src/components/blocks/Avatar';

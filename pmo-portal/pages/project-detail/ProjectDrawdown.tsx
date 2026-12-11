@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';

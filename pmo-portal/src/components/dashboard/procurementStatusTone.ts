@@ -1,5 +1,5 @@
 import type { Tables } from '@/src/lib/supabase/database.types';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 
 type ProcurementStatus = Tables<'procurements'>['status'];
 

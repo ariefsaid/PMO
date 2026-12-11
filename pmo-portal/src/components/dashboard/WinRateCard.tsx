@@ -7,7 +7,7 @@ import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { toIso, parseLocalDate } from '@/src/lib/calendar/monthMatrix';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import { Icon } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 import {

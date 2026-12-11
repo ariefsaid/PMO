@@ -4,7 +4,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { Tooltip } from '@/src/components/blocks/Tooltip';

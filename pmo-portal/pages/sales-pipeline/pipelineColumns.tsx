@@ -1,7 +1,7 @@
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import type { TFunction } from 'i18next';
-import { ProgressBar, TaxBasisLabel } from '@/src/components/ui';
+import { ProgressBar, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';

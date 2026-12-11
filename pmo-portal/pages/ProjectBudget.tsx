@@ -24,7 +24,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { yearsInSpan } from '@/src/lib/budget/budgetDistribution';
 import { staleDistributionBasis } from '@/src/lib/budget/distributionStaleness';
-import { TaxBasisLabel, ProgressBar } from '@/src/components/ui';
+import { TaxBasisLabel, ProgressBar } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';

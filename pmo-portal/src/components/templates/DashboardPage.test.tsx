@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { DashboardPage, DashboardPair } from './DashboardPage';
-import { KPITile } from '@/src/components/ui/KPITile';
+import { KPITile } from '@/src/components/blocks/figures';
 import { axeViolations } from '../__tests__/axe';
 
 const tile = (label: string, value: string) => <KPITile key={label} icon="doc" tone="blue" label={label} value={value} caption="This month" />;

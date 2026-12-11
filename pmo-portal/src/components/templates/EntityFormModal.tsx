@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { FormActions } from '@/src/components/ui/FormFields';
+import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import {

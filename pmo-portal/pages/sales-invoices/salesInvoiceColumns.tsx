@@ -2,7 +2,7 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import { Link, type Location } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { EfakturCell } from '@/src/components/EfakturCell';
 import { withCurrencyColumn } from '@/src/components/export';

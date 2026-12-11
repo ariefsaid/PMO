@@ -15,7 +15,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 import { PageHeader } from '@/src/components/templates/PageHeader';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { ChartCard, StackedBar } from './charts';
 import { WorkOrdersTile } from './WorkOrdersTile';
 import {

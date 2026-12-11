@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
-import { chartTheme, tintStatusFill } from '@/src/components/ui/chartTheme';
+import { chartTheme, tintStatusFill } from '@/src/components/blocks/figures';
 import { procurementStatusTone } from './procurementStatusTone';
 import { StatusBarChart } from './StatusBarChart';
 

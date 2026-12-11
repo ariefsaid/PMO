@@ -2,7 +2,7 @@ import React, { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/src/components/shadcn/dropdown-menu';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Kanban, KanbanColumn, type DropState } from '@/src/components/blocks/Kanban';
 import { KanbanStageIndicator } from '@/src/components/blocks/KanbanStageIndicator';
 import { StatusPill, Badge } from '@/src/components/blocks/StatusPill';

@@ -1,7 +1,7 @@
 import React from 'react';
 import ProjectClassificationFilters from '../../components/ProjectClassificationFilters';
 import { ExportButton } from '@/src/components/export';
-import { FigureHiddenLine, FigureScope, StatTiles, TaxBasisLabel } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope, StatTiles, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';

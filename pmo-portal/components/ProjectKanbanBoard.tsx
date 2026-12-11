@@ -24,7 +24,7 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';
 import { KanbanStageIndicator, type KanbanStageItem } from '@/src/components/blocks/KanbanStageIndicator';
 import { StatusPill } from '@/src/components/blocks/StatusPill';

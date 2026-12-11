@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBarChart } from '@/src/components/dashboard/StatusBarChart';
 import { ChartFrame } from '@/src/components/dashboard/ChartFrame';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import type { WidgetPayload } from '@/src/lib/agent/widgets/schema';
 
 type ChartPayload = Extract<WidgetPayload, { kind: 'data_chart' }>;

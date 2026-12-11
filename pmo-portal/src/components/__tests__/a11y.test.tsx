@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { StatTiles } from '@/src/components/ui';
+import { StatTiles } from '@/src/components/blocks/figures';
 import { Funnel } from '@/src/components/blocks/Funnel';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';

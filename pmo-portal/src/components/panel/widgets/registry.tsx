@@ -9,7 +9,7 @@
  * (NFR-ATC-SEC-002).
  */
 import React from 'react';
-import { KPITile } from '@/src/components/ui/KPITile';
+import { KPITile } from '@/src/components/blocks/figures';
 import type { WidgetPayload } from '@/src/lib/agent/widgets/schema';
 import { WidgetFallback } from './WidgetFallback';
 import { ChartWidget } from './ChartWidget';

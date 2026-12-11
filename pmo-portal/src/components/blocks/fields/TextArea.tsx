@@ -1,6 +1,6 @@
 import React from "react";
 import { cn } from "@/src/lib/ui/cn";
-import { FieldShell, formControlInvalid } from "@/src/components/ui/FormFields";
+import { FieldShell, formControlInvalid } from "@/src/components/blocks/form/FieldShell";
 
 // ---- TextArea -------------------------------------------------------------
 

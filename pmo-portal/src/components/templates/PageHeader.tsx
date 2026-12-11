@@ -1,7 +1,7 @@
 import React from 'react';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
-import { FigureHelpList } from '@/src/components/ui/FigureScope';
-import { useFigureScope } from '@/src/components/ui/useFigureScope';
+import { FigureHelpList } from '@/src/components/blocks/figures';
+import { useFigureScope } from '@/src/components/blocks/figures';
 import { cn } from '@/src/lib/ui/cn';
 import { Badge } from '@/src/components/reui/badge';
 

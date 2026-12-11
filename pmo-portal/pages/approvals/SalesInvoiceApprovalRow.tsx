@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TaxBasisLabel } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { ApprovalRow } from '@/src/components/blocks/ApprovalRow';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -11,7 +11,7 @@ import { formatCurrency, formatCurrencyCents, formatDay, formatNumberExact } fro
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { invoiceGross, invoiceNet, nativeInvoiceSummary, nativeLineName } from '@/src/lib/revenue/nativeInvoice';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 const EYEBROW = 'text-control font-semibold text-muted-foreground';
 

@@ -4,7 +4,7 @@ import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/ui';
+import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListBody, CardGrid } from '@/src/components/templates/ListBody';
 import { Button } from '@/src/components/blocks/ActionButton';

@@ -3,7 +3,7 @@
  * Guard: screens are assembled from the library (src/components/shadcn, src/components/reui), and
  * what is written by hand only shrinks. Two per-file counts, held in scripts/ui-library-baseline.json:
  *   hand-built-import  an import of the hand-built set (src/components/ui) from outside it
- *   raw-table          a hand-written <table> (src/components/ui, print and the library folders exempt)
+ *   raw-table          a hand-written <table> (src/components/ui, the table template, print and the library folders exempt)
  * A count above its baseline fails. A count below it fails as stale until the baseline is lowered
  * (--update), so a gain is kept. A file not in the baseline must be at zero for hand-built-import and
  * raw-table, so new work starts on the library. Against origin/dev no count may rise and no file may
@@ -28,7 +28,8 @@ const REMEDY = {
 const SKIP = /node_modules|\.test\.|\/e2e\/|\/__tests__\//;
 const LIBRARY = /^pmo-portal\/src\/components\/(shadcn|reui)\//;
 const HAND_BUILT = /^pmo-portal\/src\/components\/ui\//;
-const TABLE_EXEMPT = /^pmo-portal\/src\/components\/(ui|print|shadcn|reui)\//;
+// templates/table is the table template itself: its non-grid engine draws the one <table> every list shares.
+const TABLE_EXEMPT = /^pmo-portal\/src\/components\/(ui|templates\/table|print|shadcn|reui)\//;
 const IMPORT = /from\s+['"][^'"]*components\/ui(\/[^'"]*)?['"]/g;
 // The rebuilt shared pieces still sitting in ui/ before their move (docs/ui-catalog.md): a screen
 // that imports one by its own file builds on the higher tier; the barrel and every other ui/ file still count.

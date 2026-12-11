@@ -1,9 +1,9 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, CardHead } from '@/src/components/blocks/Card';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import { tooltipContentStyle, tooltipCursorFill, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { peakLabelIndexes } from './chartLabels';
