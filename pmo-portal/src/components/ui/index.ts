@@ -51,7 +51,7 @@ export {
 } from './readStateModel';
 export { WhenNearViewport, type WhenNearViewportProps } from './WhenNearViewport';
 export { Tooltip, TOOLTIP_OPEN_DELAY_MS, type TooltipProps } from './Tooltip';
-export { ToastProvider, useToast, type ToastKind } from './Toast';
+export { ToastProvider, useToast, type ToastKind } from '../blocks/Toast';
 export {
   ConfirmDialog,
   type ConfirmDialogProps,

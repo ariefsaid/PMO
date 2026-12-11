@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { ToastProvider } from '../index';
+import { ToastProvider } from '@/src/components/ui';
 
 describe('toast placement under the navigation drawer', () => {
   it('sits below the pinned Approvals row while the navigation drawer is open', async () => {

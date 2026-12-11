@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { ToastProvider, useToast } from '../index';
+import { ToastProvider, useToast } from '@/src/components/ui';
 
 const Trigger = () => {
   const { toast } = useToast();
