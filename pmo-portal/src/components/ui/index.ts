@@ -61,8 +61,8 @@ export {
 } from './ConfirmDialog';
 export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from './UnsavedChangesDialog';
 export { DecisionContextSummary, type DecisionContextSummaryProps } from './DecisionContextSummary';
-export { Drawer, DrawerSection, DrawerTotals, type DrawerProps, type DrawerTotalRow } from './Drawer';
-export { FormLines, FormLine, FormLineFigure, type FormLinesProps, type FormLinesHead } from './FormLines';
+export { Drawer, DrawerSection, DrawerTotals, type DrawerProps, type DrawerTotalRow } from '../templates/Drawer';
+export { FormLines, FormLine, FormLineFigure, type FormLinesProps, type FormLinesHead } from '../templates/FormLines';
 
 export { Kanban, KanbanColumn, KanbanCard, type KanbanColumnProps, type KanbanCardProps, type DropState } from './Kanban';
 export { KanbanStageIndicator, type KanbanStageItem, type KanbanStageIndicatorProps } from './KanbanStageIndicator';
@@ -75,15 +75,15 @@ export {
 export { Funnel, type FunnelStage, type FunnelProps } from './Funnel';
 export { GateNotice, type GateNoticeProps } from './GateNotice';
 export { AccessDenied, type AccessDeniedProps } from './AccessDenied';
-export { PageHeader, type PageHeaderProps } from './PageHeader';
-export { RecordHeader, type RecordHeaderProps, type PageStat } from './RecordHeader';
-export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from './RecordShell';
+export { PageHeader, type PageHeaderProps } from '../templates/PageHeader';
+export { RecordHeader, type RecordHeaderProps, type PageStat } from '../templates/RecordHeader';
+export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from '../templates/RecordShell';
 export { RecordSection, RecordStack, type RecordSectionProps } from './RecordSection';
 export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from './ReasonDialog';
 export { FigureScope, FigureHiddenLine, FigureHelpList } from './FigureScope';
 export { HelpPopover, type HelpPopoverProps } from './HelpPopover';
 export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
-export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from './RecordMenu';
+export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from '../templates/RecordMenu';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
 export {
   ListPage,
@@ -97,8 +97,8 @@ export {
   type ListShowingConfig,
   type ListSummaryConfig,
   type ListSummaryFigure,
-} from './ListPage';
-export { ListBody, CardGrid } from './ListBody';
+} from '../templates/ListPage';
+export { ListBody, CardGrid } from '../templates/ListBody';
 export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from './MobileToolbarDisclosure';
 export { tabId, tabPanelId } from './tabIds';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
@@ -115,10 +115,10 @@ export { ApprovalRow, type ApprovalRowProps } from './ApprovalRow';
 export { ProjectNameLink, type ProjectNameLinkProps } from './ProjectNameLink';
 export { CompanyNameLink, type CompanyNameLinkProps } from './CompanyNameLink';
 export { ContactNameLink, type ContactNameLinkProps } from './ContactNameLink';
-export { RecordActionZone, type RecordActionZoneProps } from './RecordActionZone';
-export { MobileActionBar } from './MobileActionBar';
-export { MobileDecisionBar, type MobileDecisionAction, type MobileDecisionBarProps } from './MobileDecisionBar';
-export { MobileActionStrip, type MobileActionStripProps } from './MobileActionStrip';
+export { RecordActionZone, type RecordActionZoneProps } from '../templates/RecordActionZone';
+export { MobileActionBar } from '../templates/MobileActionBar';
+export { MobileDecisionBar, type MobileDecisionAction, type MobileDecisionBarProps } from '../templates/MobileDecisionBar';
+export { MobileActionStrip, type MobileActionStripProps } from '../templates/MobileActionStrip';
 
 // --- CRUD form primitives (Phase 1, crud-components §2) ---
 export {
@@ -152,7 +152,7 @@ export {
   type DiscardCopy,
   type ErrorSummaryItem,
   type SubmitError,
-} from './EntityFormModal';
+} from '../templates/EntityFormModal';
 export {
   useEntityForm,
   type UseEntityForm,
