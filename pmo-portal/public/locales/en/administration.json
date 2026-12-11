@@ -621,6 +621,7 @@
       "expensePostingOff": "Expense posting off"
     },
     "modules": {
+      "title": "Modules",
       "intro": "Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.",
       "peopleCrews": {
         "label": "People and crews",

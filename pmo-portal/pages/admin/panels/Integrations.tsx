@@ -6,6 +6,8 @@ import { IntegrationsView } from '@/src/components/integrations/IntegrationsView
 import { FeedbackSurveysSetting } from '@/src/components/feedback/FeedbackSurveysSetting';
 import { EmailNotificationsSetting } from '@/src/components/emailNotifications/EmailNotificationsSetting';
 import { SectionName } from '@/src/components/admin/SectionName';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingSlot } from '../SettingSlot';
 import type { PanelProps } from './types';
 
 /** Administration › Organization integrations, with the same page's organization settings view. Its own chunk (#3243). */
@@ -21,8 +23,8 @@ export default function IntegrationsPanel({ label }: PanelProps) {
           { value: 'integrations', label: t('admin.nav.integrations', 'Organization integrations') },
           { value: 'settings', label: t('administration:connections.settings', 'Organization settings') },
         ]} />
-        <div hidden={view !== 'integrations'}><IntegrationsView /></div>
-        <div hidden={view !== 'settings'}><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><FeedbackSurveysSetting /><EmailNotificationsSetting /></SettingsSaveContext.Provider></div>
+        <div hidden={view !== 'integrations'}><SettingsSection title={t('admin.nav.integrations', 'Organization integrations')}><SettingSlot><IntegrationsView /></SettingSlot></SettingsSection></div>
+        <div hidden={view !== 'settings'}><SettingsSection title={t('administration:connections.settings', 'Organization settings')}><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><EmailNotificationsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></div>
       </div>
     </div>
   );

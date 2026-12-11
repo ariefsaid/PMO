@@ -1,0 +1,71 @@
+import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+
+// Each Administration panel body sits on the settings template: SettingsSection (data-settings-section) and SettingRow (data-slot=setting-row).
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/components/admin/ModuleGate', () => ({ ModuleGate: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('@/src/components/admin/OrgSwitchSetting', () => ({ OrgSwitchSetting: () => <p>switch</p> }));
+vi.mock('@/src/components/integrations/IntegrationsView', () => ({ IntegrationsView: () => <p>integrations view</p> }));
+vi.mock('@/src/components/feedback/FeedbackSurveysSetting', () => ({ FeedbackSurveysSetting: () => <p>surveys</p> }));
+vi.mock('@/src/components/emailNotifications/EmailNotificationsSetting', () => ({ EmailNotificationsSetting: () => <p>email</p> }));
+vi.mock('@/src/components/stock/TransferModeSettings', () => ({ TransferModeSettings: () => <p>transfer</p> }));
+vi.mock('@/src/components/finance/DoneNotClaimedReminder', () => ({ DoneNotClaimedReminder: () => <p>reminder</p> }));
+vi.mock('./IdleCostScopeField', () => ({ default: () => <p>idle</p> }));
+vi.mock('../materialRequests/ApproverInboxSetting', () => ({ ApproverInboxSetting: () => <p>inbox</p> }));
+vi.mock('./AccountingStatus', () => ({ default: () => <p>AccountingStatus</p> }));
+vi.mock('./BudgetAccountMap', () => ({ default: () => <p>BudgetAccountMap</p> }));
+vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
+vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
+vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
+vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingReportSettings</p> }));
+vi.mock('./NonWorkingDatesCard', () => ({ default: () => <p>NonWorkingDatesCard</p> }));
+vi.mock('./OrderJobRolesSection', () => ({ default: () => <p>OrderJobRolesSection</p> }));
+vi.mock('./OrgAttendanceTarget', () => ({ default: () => <p>OrgAttendanceTarget</p> }));
+vi.mock('./OrgAttendanceTimeRoles', () => ({ default: () => <p>OrgAttendanceTimeRoles</p> }));
+vi.mock('./OrgBuiltInRoles', () => ({ default: () => <p>OrgBuiltInRoles</p> }));
+vi.mock('./OrgClaimOverCap', () => ({ default: () => <p>OrgClaimOverCap</p> }));
+vi.mock('./OrgDownPaymentItem', () => ({ default: () => <p>OrgDownPaymentItem</p> }));
+vi.mock('./OrgFiscalYearStart', () => ({ default: () => <p>OrgFiscalYearStart</p> }));
+vi.mock('./OrgHidePrices', () => ({ default: () => <p>OrgHidePrices</p> }));
+vi.mock('./OrgIssueTypes', () => ({ default: () => <p>OrgIssueTypes</p> }));
+vi.mock('./OrgOrderNeededBy', () => ({ default: () => <p>OrgOrderNeededBy</p> }));
+vi.mock('./OrgPaymentChannels', () => ({ default: () => <p>OrgPaymentChannels</p> }));
+vi.mock('./OrgPerformanceIndices', () => ({ default: () => <p>OrgPerformanceIndices</p> }));
+vi.mock('./OrgProcurementGates', () => ({ default: () => <p>OrgProcurementGates</p> }));
+vi.mock('./OrgProjectClassificationOptions', () => ({ default: () => <p>OrgProjectClassificationOptions</p> }));
+vi.mock('./OrgProjectNumberPattern', () => ({ default: () => <p>OrgProjectNumberPattern</p> }));
+vi.mock('./OrgPurchaseLines', () => ({ default: () => <p>OrgPurchaseLines</p> }));
+vi.mock('./OrgStageNames', () => ({ default: () => <p>OrgStageNames</p> }));
+vi.mock('./OrgTaxDefault', () => ({ default: () => <p>OrgTaxDefault</p> }));
+vi.mock('./OrgThreeWayMatch', () => ({ default: () => <p>OrgThreeWayMatch</p> }));
+vi.mock('./OrgVendorTaxAccounts', () => ({ default: () => <p>OrgVendorTaxAccounts</p> }));
+vi.mock('./OrgWithholdingAccount', () => ({ default: () => <p>OrgWithholdingAccount</p> }));
+vi.mock('./OrgWorkInHandCapacity', () => ({ default: () => <p>OrgWorkInHandCapacity</p> }));
+vi.mock('./PurchaseOrderSettingsSection', () => ({ default: () => <p>PurchaseOrderSettingsSection</p> }));
+vi.mock('./RevenuePlanSettings', () => ({ default: () => <p>RevenuePlanSettings</p> }));
+vi.mock('./SafetyLists', () => ({ default: () => <p>SafetyLists</p> }));
+vi.mock('./SiteCheckpointTemplate', () => ({ default: () => <p>SiteCheckpointTemplate</p> }));
+vi.mock('./SiteReportLists', () => ({ default: () => <p>SiteReportLists</p> }));
+vi.mock('./SpendApprovers', () => ({ default: () => <p>SpendApprovers</p> }));
+vi.mock('./StockIssueCostSettings', () => ({ default: () => <p>StockIssueCostSettings</p> }));
+vi.mock('./WorkOrderCloseoutTemplate', () => ({ default: () => <p>WorkOrderCloseoutTemplate</p> }));
+vi.mock('./WorkOrderLists', () => ({ default: () => <p>WorkOrderLists</p> }));
+
+import PeoplePanel from './panels/People';
+import AccountingPanel from './panels/Accounting';
+import ProjectsPanel from './panels/Projects';
+import IntegrationsPanel from './panels/Integrations';
+import OrgModules from './OrgModules';
+
+const props = { label: (id: string) => id, isOperator: false, orgId: 'o' } as never;
+const inTemplate = (c: HTMLElement) => { expect(c.querySelector('[data-settings-section]')).not.toBeNull(); expect(c.querySelector('[data-slot="setting-row"]')).not.toBeNull(); };
+
+describe('administration sections render inside the settings template', () => {
+  it('People', () => { const { container } = render(<MemoryRouter><PeoplePanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByTestId('administration-panel-people')).toBeInTheDocument(); });
+  it('Accounting', () => { const { container } = render(<MemoryRouter><AccountingPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#accounting-tax')).not.toBeNull(); });
+  it('Projects', () => { const { container } = render(<MemoryRouter><ProjectsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#projects-site')).not.toBeNull(); });
+  it('Integrations', () => { const { container } = render(<MemoryRouter><IntegrationsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByText('integrations view')).toBeInTheDocument(); });
+  it('Modules', () => { const { container } = render(<OrgModules />); inTemplate(container); expect(screen.getByRole('region', { name: 'Stock' })).toBeInTheDocument(); });
+});
