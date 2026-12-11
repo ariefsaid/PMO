@@ -46,12 +46,11 @@ describe('Document types screen (#2614)', () => {
     h.archive.mockReset().mockResolvedValue(undefined); h.setDays.mockReset();
   });
 
-  it('renders the list inside the list page template and the warning days inside a settings section', () => {
+  it('renders the list inside the list page template under the one Administration title, and the warning days inside a settings section', () => {
     renderIt();
-    const header = screen.getByTestId('list-page-header');
-    expect(within(header).getByRole('heading', { name: 'Document types' })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'Add document type' })).toBeInTheDocument();
-    expect(header.parentElement).toContainElement(screen.getByText('Safety passport'));
+    expect(screen.queryByTestId('list-page-header')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add document type' })).toBeInTheDocument();
+    expect(screen.getByText('Safety passport').closest('[data-slot="card"]')).not.toBeNull();
     const settings = document.querySelector('[data-settings-section]') as HTMLElement;
     expect(within(settings).getByRole('heading', { name: 'Expiry warning days' })).toBeInTheDocument();
     expect(within(settings).getByRole('textbox', { name: 'Warn this many days before expiry' })).toBeInTheDocument();
@@ -182,7 +181,7 @@ describe('Document types screen (#2614)', () => {
 
   it('reads as Bahasa Indonesia', () => {
     renderIt(true);
-    expect(screen.getByRole('heading', { name: 'Jenis dokumen' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Jenis dokumen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tambah jenis dokumen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Simpan hari peringatan' })).toBeInTheDocument();
     expect(screen.queryByText('Add document type')).toBeNull();

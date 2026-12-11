@@ -46,14 +46,13 @@ describe('Administration › Task templates (#3194)', () => {
     expect(screen.queryByRole('button', { name: 'New template' })).toBeNull();
   });
 
-  it('renders the list inside the list page template, with the show filter in its toolbar', () => {
+  it('renders the list inside the list page template under the one Administration title, with the show filter in its toolbar', () => {
     h.list = [{ id: 't1', name: 'Site start', recordType: 'project', autoEvent: null, taskCount: 2, archivedAt: null }];
     renderPage();
-    const header = screen.getByTestId('list-page-header');
-    expect(within(header).getByRole('heading', { name: 'Task templates' })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'New template' })).toBeInTheDocument();
-    expect(header.parentElement).toContainElement(screen.getByText('Site start'));
-    expect(header.parentElement).toContainElement(screen.getByRole('button', { name: 'Archived' }));
+    expect(screen.queryByTestId('list-page-header')).toBeNull();
+    expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
+    const card = screen.getByText('Site start').closest('[data-slot="card"]') as HTMLElement;
+    expect(card).toContainElement(screen.getByRole('button', { name: 'Archived' }));
   });
 
   it('AC-TTPL-020 a subtask can only go under a main task, never under a subtask', async () => {

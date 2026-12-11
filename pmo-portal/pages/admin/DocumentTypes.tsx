@@ -1,3 +1,4 @@
+import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -201,8 +202,9 @@ const DocumentTypes: React.FC = () => {
 
   const addButton = canManage ? <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('documentTypes.add', 'Add document type')}</Button> : undefined;
   return (
-    <section id="document-types" tabIndex={-1} className="mt-8 scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
-      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} primaryAction={addButton}>
+    <section id="document-types" tabIndex={-1} className="scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
+      {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
+      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader>
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
         {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', "Couldn't load document types")}
           sub={t('documentTypes.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('documentTypes.retry', 'Retry')} />}

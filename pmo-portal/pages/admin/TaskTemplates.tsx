@@ -1,3 +1,5 @@
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
+import { Badge } from '@/src/components/reui/badge';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -279,11 +281,12 @@ const TaskTemplates: React.FC = () => {
 
   return (
     <section id="task-templates" tabIndex={-1} className="scroll-mt-4" aria-label={t('administration:taskTemplatesNav', 'Task templates')}>
+      {q.data && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{rows.length}</Badge></AdministrationTitleAddon>}
+      <AdministrationActions><Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button></AdministrationActions>
       <ListPage
         title={t('administration:taskTemplatesNav', 'Task templates')}
         headingLevel={2}
-        count={q.data ? rows.length : undefined}
-        primaryAction={<Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button>}
+        hideHeader
         viewsConfig={{
           semantics: 'toggle',
           ariaLabel: t('templates.filterLabel', 'Show templates'),
