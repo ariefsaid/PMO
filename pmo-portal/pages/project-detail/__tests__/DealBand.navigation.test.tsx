@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { createListReturnContext, LIST_RETURN_CONTEXT_KEY, LIST_SCROLL_RESTORE_STATE_KEY } from '@/src/lib/listReturnContext';
@@ -13,7 +13,7 @@ vi.mock('@/src/hooks/useProjectStageEntries', () => ({
   useStageEntryMutations: () => ({ redate: { mutateAsync: vi.fn() }, addSkipped: { mutateAsync: vi.fn() } }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/auth/useFeature', () => ({
   // AC-3023: the sales-pipeline entitlement feeding the move list; these tests cover the
   // feature-on shapes, so the default ON is the contract under test here.

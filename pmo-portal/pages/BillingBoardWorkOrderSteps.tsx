@@ -2,7 +2,7 @@ import React, { useContext, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useBoardWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { orgDayNow } from '@/src/hooks/useOrgToday';

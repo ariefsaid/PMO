@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** fix/walk-people item 5: "request leave or report sick" never starts on someone; with a choice to make, the person is picked. */
 const h = vi.hoisted(() => ({ people: [] as Array<{ id: string; name: string; is_self: boolean }>, submit: vi.fn(), pending: false, peopleError: false, typesError: false, retry: vi.fn() }));

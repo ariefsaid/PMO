@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, RecordSection, type Column } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatDuration, useBreakdowns, useVendorNames, useVendorResponseReady } from '@/src/hooks/useVendorResponse';
 import { vendorResponseSummary, type VendorResponseSummary } from '@/src/lib/vendorResponse';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** Per-vendor table: breakdowns, responded, awaiting, median, average, slowest. Figures right-aligned on one edge; a phone gets cards. */
 export const VendorResponseSummaryTable: React.FC<{ rows: VendorResponseSummary[] }> = ({ rows }) => {
   const { t } = useTranslation();

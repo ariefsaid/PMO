@@ -5,21 +5,14 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ListState,
-  DataTable,
-  type Column,
-  ConfirmDialog,
-  EntityFormModal,
-  type SubmitError,
-  FormGrid,
-  FormSection,
-  StatusPill,
-  Button,
-  Combobox,
-  useToast,
-  useEntityForm,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { type SubmitError, FormGrid, FormSection, useEntityForm } from '@/src/components/blocks/form';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { usePermission } from '@/src/auth/usePermission';
@@ -37,6 +30,7 @@ import {
 } from '@/src/lib/repositories/budgetProjection';
 import { isDirectCostPostingAccount, proposeBudgetAccountMap, type BudgetPostingAccount } from '@/src/lib/budget/categoryAccountMap';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * Administration › Budget account map (P3c FR-BUD-110..113; #768 FR-BAM-010..013) — the Admin CRUD surface for
  * `budget_category_account_map`. Every PMO `budget_category` is ALWAYS shown, mapped or not: an unmapped

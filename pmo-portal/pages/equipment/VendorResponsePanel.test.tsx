@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, ready: true,

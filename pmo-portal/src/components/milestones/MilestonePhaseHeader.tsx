@@ -3,7 +3,7 @@ import { getYear } from 'date-fns/getYear';
 import { parseISO } from 'date-fns/parseISO';
 import { useTranslation } from 'react-i18next';
 import { formatDayMonth, formatNumberExact, pct } from '@/src/lib/format';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 export type MilestonePhaseHeaderProps = {
   variant: 'stepper' | 'compact';

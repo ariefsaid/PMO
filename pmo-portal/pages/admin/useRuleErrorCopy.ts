@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import type { SubmitError } from '@/src/components/ui';
+import type { SubmitError } from '@/src/components/blocks/form';
 
 export function useRuleErrorCopy() {
   const { t } = useTranslation();

@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, PageHeader, Icon } from '@/src/components/ui';
-import { Checkbox } from '@/src/components/ui/Checkbox';
-import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { BillingPlanSettingsModal } from '@/src/components/finance/BillingPlanSettingsModal';
 import { useBillingPlanCandidates, useBillingPlanSettings, useBillingUnacceptedProgress } from '@/src/hooks/useBillingPlan';
 import { usePermission } from '@/src/auth/usePermission';
@@ -125,18 +128,19 @@ const BillingPlan: React.FC = () => {
   const fmt = (n: number, cur: string | null) => formatCurrency(n, cur ?? orgCurrency);
 
   return (
-    <div className="min-w-0">
-      <PageHeader
-        title={t('billingPlan.title', 'Billing plan')}
-        count={query.isSuccess ? rows.length : undefined}
-        action={may('edit', 'billingStage') && settings
-          ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
-          : undefined}
-      />
-      <p data-testid="billing-plan-statement" className="mb-4 text-control text-muted-foreground">
-        {t('billingPlan.statement', 'Candidates only. Nothing here raises a claim or an invoice.')} {t('billingPlan.ticksNote', 'Your picks are not saved; they reset when you leave this page.')}
-      </p>
-
+    <ListPage
+      title={t('billingPlan.title', 'Billing plan')}
+      count={query.isSuccess ? rows.length : undefined}
+      primaryAction={may('edit', 'billingStage') && settings
+        ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
+        : undefined}
+      banner={(
+        <p data-testid="billing-plan-statement" className="text-control text-muted-foreground">
+          {t('billingPlan.statement', 'Candidates only. Nothing here raises a claim or an invoice.')} {t('billingPlan.ticksNote', 'Your picks are not saved; they reset when you leave this page.')}
+        </p>
+      )}
+    >
+      <div className="min-w-0 p-3">
       <section aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4 rounded-md border border-border bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -250,7 +254,8 @@ const BillingPlan: React.FC = () => {
       {editing && settings && month && (
         <BillingPlanSettingsModal settings={settings} month={month} defaultCurrency={orgCurrency} onClose={() => setEditing(false)} />
       )}
-    </div>
+      </div>
+    </ListPage>
   );
 };
 

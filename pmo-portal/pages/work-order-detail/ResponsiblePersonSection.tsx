@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordSection, SelectField } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectField } from '@/src/components/blocks/fields';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useResponsibleCandidates, useSetResponsiblePerson, useWorkOrderResponsiblePerson } from '@/src/hooks/useWorkOrderResponsible';
 import { useRefusalLine } from '@/src/lib/refusals';

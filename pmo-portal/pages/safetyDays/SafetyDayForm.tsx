@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, ListState, ReasonDialog, RecordHeader, RecordStack, StatusPill, useToast, Icon } from '@/src/components/ui';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -34,7 +42,7 @@ const SafetyDayForm: React.FC = () => {
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('form.error', "Couldn't load this safety day")} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('form.notFound', 'Safety day not found')} /></>);
-  return (<>{back}<SafetyDayRecord detail={query.data} /></>);
+  return <SafetyDayRecord detail={query.data} />;
 };
 
 const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
@@ -106,8 +114,12 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
   };
 
   return (
-    <div>
-      <RecordHeader
+    <RecordShell
+      trail={[{ label: t('summary.title', 'Safety summary'), href: '/safety' }, { label: t('form.title', 'Safety day') }]}
+      back={{ label: t('summary.title', 'Safety summary'), onBack: () => navigate(-1), className: 'hidden max-[920px]:block', phoneOnly: false }}
+      items={[]} value="" onChange={() => undefined}
+      ariaLabel={t('form.sections', 'Safety day sections')} idBase="safety-day"
+      header={<RecordHeader
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
@@ -133,7 +145,7 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
         {day.status === 'draft' && status.missing.length > 0 && (
           <p className="text-muted-foreground" data-testid="safety-missing">{t('form.stillNeeded', { defaultValue: 'Still needed: {{parts}}', parts: status.missing.map((p) => t(`parts.${p}`, SAFETY_PART_LABEL[p as keyof typeof SAFETY_PART_LABEL] ?? p)).join(', ') })}</p>
         )}
-      </RecordHeader>
+      </RecordHeader>}>
       <RecordStack>
         {roster.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void roster.refetch()} />}
         {roster.isPending && <ListState variant="loading" />}
@@ -160,7 +172,7 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
       <ReasonDialog open={correcting} kind="return" title={t('correct.title', 'Correct this safety day')} label={t('correct.label', 'Reason for the correction')}
         confirmLabel={t('correct.confirm', 'Start correction')} loading={m.correctDay.isPending} error={dialogError}
         onConfirm={(r) => void correct(r)} onCancel={() => setCorrecting(false)} />
-    </div>
+    </RecordShell>
   );
 };
 export default SafetyDayForm;

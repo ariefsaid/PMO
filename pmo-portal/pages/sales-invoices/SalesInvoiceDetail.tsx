@@ -2,7 +2,14 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, LifecycleStepper, ListState, ProjectNameLink, RecordHeader, RecordStack, StatusPill, type IconName } from '@/src/components/ui';
+import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { invoiceTimelineSteps } from './invoiceTimeline';
 import { usePermission } from '@/src/auth/usePermission';
@@ -21,7 +28,7 @@ import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { SalesInvoiceEvidenceWithPayments } from './SalesInvoiceEvidence';
 import { useIncomingPayments } from '@/src/hooks/useRevenue';
 import { salesInvoicePaymentFacts } from './salesInvoicePaymentFacts';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 
 function WorkOrderReference({ id }: { id: string }) {
   const { t } = useTranslation('finance');
@@ -130,12 +137,18 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
           />
         ) : viewTarget ? (
           <>
-            <RecordStack>
             {/* The record frame (as on the project record): one header panel holding identity, status, facts, the status
                 steps, the actions and the delivery note; then the evidence panel. Nothing sits bare on the page. */}
-            <RecordHeader
+            <RecordShell
+              trail={[{ label: t('financeCopy.backToInvoices', 'Back to Receivables'), href: '/finance/receivables' }, { label: viewTargetNumber ?? invoiceDisplayLabel(viewTarget) }]}
+              items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}
+              value="overview"
+              onChange={() => {}}
+              ariaLabel={t('finance:record.invoiceSections', 'Invoice sections')}
+              idBase="sales-invoice"
+              header={<RecordHeader
               panelInset
-              className={cn('mb-0!', viewTargetNumber && '[&_h1]:whitespace-normal [&_h1]:overflow-visible [&_h1]:text-clip')}
+              className={cn(viewTargetNumber && '[&_h1]:whitespace-normal [&_h1]:overflow-visible [&_h1]:text-clip')}
               icon={null}
               name={viewTargetNumber ? (
                 <>
@@ -232,7 +245,8 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                     : t('uxs17.manualHandoffHelp', 'Download the PDF and send it to your client yourself.')}</span>
                 </p>
               ) : null}
-            </RecordHeader>
+            </RecordHeader>}
+            >
             {/* hideLines: the Bill evidence section is the record page's single lines render (AC-991-001's accessible
                 "Line items" list lives there); its totals close the same panel, under the lines they sum. The approvals
                 panel keeps the preview as its own lines surface. */}
@@ -246,7 +260,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 hideFacts
               />
             )} />
-            </RecordStack>
+            </RecordShell>
           </>
         ) : (
           <ListState

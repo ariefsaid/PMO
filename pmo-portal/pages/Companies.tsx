@@ -2,22 +2,16 @@ import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabels';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ListPage,
-  useColumnVisibility,
-  useUrlFilters,
-  ListState,
-  DataTable,
-  StatusPill,
-  ConfirmDialog,
-  GateNotice,
-  AccessDenied,
-  useToast,
-  Button,
-  Icon,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
@@ -38,6 +32,7 @@ import { CompanyFormModal } from './company/CompanyFormModal';
 import { typeLabels } from './company/companyTypeLabels';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 
+import { useColumnVisibility, DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /** Type filter segments: All + the three company_type enum values (Internal / Client / Vendor).
  *  Reuses the URL codec's own `CompanyTypeFilter` type so the toolbar and the `type`/`q` URL
  *  working set (list-working-set-return, #683) never drift into two shapes for the same filter. */

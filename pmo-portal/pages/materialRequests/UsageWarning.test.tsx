@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ set: vi.fn(), reload: vi.fn(), isError: false, th: { pct1: 80, pct2: 100 } as { pct1: number | null; pct2: number | null } | null }));
 vi.mock('@/src/lib/repositories/materialRequests', async (orig) => {

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 import importEn from '@/public/locales/en/import.json';
 import refusalsEn from '@/public/locales/en/refusals.json';

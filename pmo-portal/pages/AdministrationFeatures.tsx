@@ -3,18 +3,19 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  Card,
-  ConfirmDialog,
-  ListState,
-  SectionHeader,
-  SelectField,
-  StatusPill,
-  Switch,
-  TextField,
-  ViewToggle,
-  useToast, Icon } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { SectionHeader } from '@/src/components/blocks/SectionHeader';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useOrgFeatures, invalidateFeatureState } from '@/src/hooks/useOrgFeatures';
@@ -262,13 +263,6 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
     [plans],
   );
 
-  const header = (
-    <SectionHeader
-      title={t('console.organisationHeading', 'Organisation and plan')}
-      action={anyPending ? <span className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
-    />
-  );
-
   // AC-NBR-036: the header and selectors need only the org list and the catalogue. The switch table and plan
   // editor need the org's resolved state, plan and overrides; no switch is offered over an unknown state.
   if (orgs.isError || catalogue.isError) {
@@ -305,40 +299,47 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
     <div className="min-w-0 space-y-6">
       {(Object.keys(queued).length > 0 || limitDraft !== null) && <AdministrationActions><Button variant="outline" onClick={() => { setQueued({}); setValues({}); setLimitDraft(null); }}><Icon name="x" />{t('console.discard', 'Discard changes')}</Button></AdministrationActions>}
       <ViewToggle semantics="toggle" ariaLabel={t('console.viewLabel', 'Feature settings view')} value={view} onChange={setView} options={[{ value: 'organisation', label: t('console.orgView', 'This organisation') }, { value: 'plans', label: t('console.planDefaultsHeading', 'Plan defaults and limits') }]} />
-      {view === 'organisation' && <Card data-testid="console-header" className="px-4 py-4">
-        {header}
-        <div className="grid gap-3 md:grid-cols-2">
+      {view === 'organisation' && <div data-testid="console-header"><SettingsSection
+        title={t('console.organisationHeading', 'Organisation and plan')}
+        notice={anyPending ? <span className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
+      >
+        <SettingRow label={t('console.organisation', 'Organisation')} help={t('console.organisationHelper', 'Effective state shows saved settings. Changes apply when you select Save.')}>
           <SelectField
             label={t('console.organisation', 'Organisation')}
+            hideLabel
             value={selectedOrgId}
             options={orgOptions}
             onChange={(value) => setSelectedOrgId(value)}
             disabled={anyPending || Object.keys(queued).length > 0 || limitDraft !== null}
-            helper={t('console.organisationHelper', 'Effective state shows saved settings. Changes apply when you select Save.')}
             fullWidth
           />
+        </SettingRow>
+        <SettingRow
+          label={t('console.plan', 'Plan')}
+          help={
+            !orgPlan.isSuccess
+              ? <span aria-hidden="true" data-testid="plan-helper-reserve" className="block h-10 lg:h-5" />
+              : orgPlanRow
+              ? t('console.planHelper', 'Plan limits: {{seats}} seats, {{projects}} active projects, {{messages}} AI messages a month.', {
+                  seats: orgPlanRow.seatLimit ?? t('console.unlimitedShort', 'unlimited'),
+                  projects: orgPlanRow.projectLimit ?? t('console.unlimitedShort', 'unlimited'),
+                  messages: orgPlanRow.aiMonthlyMessages ?? t('console.unlimitedShort', 'unlimited'),
+                })
+              : t('console.planHelperUnassigned', 'No plan assigned. This organisation is treated as Enterprise.')
+          }
+        >
           <SelectField
             label={t('console.plan', 'Plan')}
+            hideLabel
             value={values[`org-plan:${selectedOrgId}`] as string ?? (orgPlan.isSuccess ? effectivePlanId : '')}
             options={planOptions}
             placeholder={orgPlan.isError ? t('console.planUnknown', 'Plan unavailable') : t('console.planLoading', 'Loading plan…')}
             onChange={(value) => stage(`org-plan:${selectedOrgId}`, value, () => planMutation.mutateAsync({ orgId: selectedOrgId, planId: value }))}
-            helper={
-              !orgPlan.isSuccess
-                ? <span aria-hidden="true" data-testid="plan-helper-reserve" className="block h-10 lg:h-5" />
-                : orgPlanRow
-                ? t('console.planHelper', 'Plan limits: {{seats}} seats, {{projects}} active projects, {{messages}} AI messages a month.', {
-                    seats: orgPlanRow.seatLimit ?? t('console.unlimitedShort', 'unlimited'),
-                    projects: orgPlanRow.projectLimit ?? t('console.unlimitedShort', 'unlimited'),
-                    messages: orgPlanRow.aiMonthlyMessages ?? t('console.unlimitedShort', 'unlimited'),
-                  })
-                : t('console.planHelperUnassigned', 'No plan assigned. This organisation is treated as Enterprise.')
-            }
             disabled={anyPending || bodyPending || bodyError}
             fullWidth
           />
-        </div>
-      </Card>}
+        </SettingRow>
+      </SettingsSection></div>}
 
       {bodyError ? (
         <ListState
@@ -697,33 +698,25 @@ const ReadOnlyFeatures: React.FC = () => {
   const { t } = useTranslation('plans');
   const { states } = useOrgFeatures();
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <ul className="divide-y divide-border">
-        {FEATURE_GROUPS.map((group) => (
-          <React.Fragment key={group.id}>
-            {group.keys.map((key) => {
-              const on = Boolean(states?.[key]?.displayEnabled);
-              return (
-                <li key={key} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <span className="text-control font-medium">{featureLabel(t, key)}</span>
-                  <StatusPill variant={on ? 'won' : 'neutral'}>
-                    {key === 'feedback_surveys'
-                      ? t('console.adminOwnedRow', 'Admin-owned')
-                      : <OnOff on={on} />}
-                  </StatusPill>
-                </li>
-              );
-            })}
-          </React.Fragment>
-        ))}
-        {CORE_FEATURES.map((key) => (
-          <li key={key} className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="text-control font-medium">{featureLabel(t, key)}</span>
-            <StatusPill variant="neutral">{t('console.sourceCore', 'Always on')}</StatusPill>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <SettingsSection title={t('console.readOnlyHeading', 'Features')}>
+      {FEATURE_GROUPS.map((group) => group.keys.map((key) => {
+        const on = Boolean(states?.[key]?.displayEnabled);
+        return (
+          <SettingRow key={key} label={featureLabel(t, key)}>
+            <StatusPill variant={on ? 'won' : 'neutral'}>
+              {key === 'feedback_surveys'
+                ? t('console.adminOwnedRow', 'Admin-owned')
+                : <OnOff on={on} />}
+            </StatusPill>
+          </SettingRow>
+        );
+      }))}
+      {CORE_FEATURES.map((key) => (
+        <SettingRow key={key} label={featureLabel(t, key)}>
+          <StatusPill variant="neutral">{t('console.sourceCore', 'Always on')}</StatusPill>
+        </SettingRow>
+      ))}
+    </SettingsSection>
   );
 };
 

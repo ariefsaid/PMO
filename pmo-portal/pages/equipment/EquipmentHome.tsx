@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListPage, ListState, buttonClasses } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { ListState } from '@/src/components/blocks/ListState';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFeature } from '@/src/auth/useFeature';

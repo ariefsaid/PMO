@@ -7,15 +7,16 @@ import { StatementPeriodPicker, type StatementPeriodKind } from './StatementPeri
 import { LedgerProvenance } from '@/src/components/odoo-ledger/LedgerProvenance';
 import { statementLedgerState } from '@/src/components/odoo-ledger/ledgerState';
 import { formatLedgerAmount } from '@/src/components/odoo-ledger/ledgerFormat';
-import { FormGrid, SelectField } from '@/src/components/ui/FormFields';
-import { ListState } from '@/src/components/ui/ListState';
-import { ViewToggle } from '@/src/components/ui/ViewToggle';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { FormGrid } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
+import { ListState } from '@/src/components/blocks/ListState';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { useOdooLedgerCurrency, useOdooStatement, useOdooStatementCatalogue } from '@/src/hooks/useOdooLedger';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatDayYear } from '@/src/lib/format';
 import type { OdooLedgerCheck, OdooStatementKind, OdooStatementPair, OdooStatementProvenance, OdooStatementRead } from '@/src/lib/db/odooLedger';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 
 const STATEMENTS: readonly OdooStatementKind[] = ['trial_balance', 'profit_and_loss', 'balance_sheet'];
 

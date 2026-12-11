@@ -40,7 +40,7 @@ vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => h.orgDay() }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users() }));
 
 import AdministrationExchangeRates from '../AdministrationExchangeRates';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const fxRow = (index: number): FxRateRow => ({
   id: `rate-${index}`,

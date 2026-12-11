@@ -1,7 +1,9 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, MenuButton, Tooltip, type Column, type RowMenuItem } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ExportButton } from '@/src/components/export';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -10,6 +12,7 @@ import { useLinkErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
 import { LinkErpDocumentsDialog, type PartialLink } from './LinkErpDocumentsDialog';
 import { erpDoctypeLabel, erpLinkReasonText, erpPreTaxAmount } from './erpLinkReasons';
 
+import { DataTable, MenuButton, type Column, type RowMenuItem } from '@/src/components/templates/table';
 export interface ErpOrphansSectionProps {
   /** Orphans only (procurementId === null). */
   rows: ErpPurchaseRow[];

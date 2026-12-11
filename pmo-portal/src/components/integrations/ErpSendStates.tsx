@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { repositories } from '@/src/lib/repositories';
 import { isAccountUnusableText, parseErpSendRefusal } from '@/src/lib/integrations/erpSendRefusal';
-import { Button, StatusPill } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { ConnectTier } from '@/src/lib/repositories/types';
 
 const POLL_MS = 10_000;

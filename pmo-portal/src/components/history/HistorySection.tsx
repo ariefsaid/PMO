@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, Icon } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Icon } from '@/src/components/blocks/Icon';
 import { RecordHistory } from './RecordHistory';
 
 /**

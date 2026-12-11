@@ -1,9 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Card, CardHead } from '@/src/components/ui/Card';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
-import { ListState } from '@/src/components/ui/ListState';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
+import { ListState } from '@/src/components/blocks/ListState';
 import { AccountingSnapshotProvenance } from '@/src/components/AccountingSnapshotProvenance';
 import { formatCurrency } from '@/src/lib/format';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';

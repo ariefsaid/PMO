@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProjectNameLink } from '@/src/components/ui';
-import type { TimesheetDay, TimesheetGridRow } from '@/src/components/ui/TimesheetGrid';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/TimesheetGrid';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { formatNumberMax2 } from '@/src/lib/format';
 
 const fmt = (h: number) => (h > 0 ? formatNumberMax2(h) : '');

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useStockItems } from '@/src/hooks/useStock';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useSectionMaterialCheck } from '@/src/hooks/useWorkOrderSectionMaterials';
 
 interface Props {

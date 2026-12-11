@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection, TextArea, TextField, useToast } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay } from '@/src/lib/format';

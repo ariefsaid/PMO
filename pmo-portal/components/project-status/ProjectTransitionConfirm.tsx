@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { projectStatusGroup, type ProjectStatus } from '@/src/lib/db/projectTransitions';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { projectConfirmCopy } from './projectTransitionCopy';

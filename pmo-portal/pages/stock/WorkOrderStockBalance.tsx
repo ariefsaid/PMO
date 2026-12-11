@@ -1,14 +1,18 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
-import { Button, DataTable, EntityFormModal, FormGrid, TextField, useToast, type Column } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
 import { rollupClientRequisitions, rollupEvents } from '@/src/lib/clientRequisitionRollup';
-import { PrimaryCell } from '@/src/components/ui/DataTableShared';
+import { PrimaryCell } from '@/src/components/templates/table/DataTableShared';
 import { useMyStockLocations, useStockDocumentMutations } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -21,6 +25,7 @@ import { allocateReturnLines, exceedsQuantity, returnableQuantity, type Returnab
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { WorkOrderMaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * One return document per location, citing the work order's posted issue lines (#3105). The database still decides
  * whether the quantity may be given back; this form only collects the leftover quantities and names the lines.

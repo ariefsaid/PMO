@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useBillingReconciliation } from '@/src/hooks/useBillingStages';
 import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 

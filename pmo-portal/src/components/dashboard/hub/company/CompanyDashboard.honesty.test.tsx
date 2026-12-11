@@ -8,7 +8,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import i18next from 'i18next';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import idDashboard from '../../../../../public/locales/id/dashboard.json';
 import idFinanceHub from '../../../../../public/locales/id/financeHub.json';
 import { buildManagementPack } from '@/src/lib/reports/managementPack';

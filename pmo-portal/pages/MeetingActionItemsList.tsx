@@ -1,11 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { DataTable, ListPage, ListState } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import { MEETING_ACTION_ITEMS_ID, meetingActionItemsCollection } from './meetingCollections';
 
+import { DataTable } from '@/src/components/templates/table';
 export const MeetingActionItemsList: React.FC<{
   rows: readonly TaskWithRefs[];
   query: Pick<UseQueryResult<TaskWithRefs[]>, 'isPending' | 'isError' | 'refetch'>;

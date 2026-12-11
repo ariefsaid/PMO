@@ -8,7 +8,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
 
 const { listState } = vi.hoisted(() => ({ listState: { data: [] as Array<Record<string, unknown>> } }));

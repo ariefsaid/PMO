@@ -1,9 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Combobox, EntityFormModal, FormGrid, Icon, SelectField, TextArea, TextField, useEntityForm, useToast,
-  type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useSaveJournalDraft, useSubmitJournal } from '@/src/hooks/useJournals';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -13,7 +15,7 @@ import { JOURNAL_KINDS, type JournalDetail, type JournalKind } from '@/src/lib/d
 import { journalBalance, toLinePayload, type JournalLineDraft } from '@/src/lib/journals/journalBalance';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { journalErrorOverrides, journalKindLabel } from './journalWords';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 const blankLine = (): JournalLineDraft => ({ account: '', debit: '', credit: '', label: '', projectId: '' });
 const isBlank = (l: JournalLineDraft) => !l.account.trim() && !l.debit.trim() && !l.credit.trim() && !l.label.trim() && !l.projectId;

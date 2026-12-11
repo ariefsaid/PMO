@@ -7,7 +7,7 @@ import { createInstance } from 'i18next';
 import enCommon from '../../public/locales/en/common.json';
 import enWos from '../../public/locales/en/workOrderSections.json';
 import enRefusals from '../../public/locales/en/refusals.json';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 
 const h = vi.hoisted(() => ({

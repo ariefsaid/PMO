@@ -15,7 +15,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 }));
 
 import { render, screen } from '@testing-library/react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 
 const DB_DOMAIN = {

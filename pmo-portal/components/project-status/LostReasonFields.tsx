@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField, TextArea } from '@/src/components/ui';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
 import { LOST_REASON_KEYS, LOST_NOTE_MAX, lostReasonLabel } from '@/src/lib/lostReasons';
 
 export interface LostReasonValue {

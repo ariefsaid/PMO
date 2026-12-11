@@ -1,11 +1,14 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, Icon, RecordReference, type Column } from '@/src/components/ui';
+import { RecordReference } from '@/src/components/blocks/RecordReference';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { TaskListMatchReview } from './TaskListMatchReview';
 import { proposeTaskListMatches } from '@/src/lib/repositories/taskListMatchReview';
 import type { ClickUpListItem, LinkClickUpProjectInput, ProjectBinding } from '@/src/lib/repositories/types';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * The ClickUp binding map of the organization integrations surface (extracted from
  * IntegrationsView, #1941): the project → ClickUp List table, its match proposals, the

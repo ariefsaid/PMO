@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { DateField, EntityFormModal, FormGrid, FormSection, NumberField, SelectField, TextArea, TextField, type SubmitError } from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatNumberExact } from '@/src/lib/format';
 import type { ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
 import type { CsrLineFigures } from '@/src/lib/clientRequisitionRollup';

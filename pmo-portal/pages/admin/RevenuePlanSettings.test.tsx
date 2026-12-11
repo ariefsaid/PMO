@@ -7,7 +7,7 @@ import RevenuePlanSettings from './RevenuePlanSettings';
 
 const s = vi.hoisted(() => ({ canManage: true, save: vi.fn(), data: { enabled: true, workingWeekdays: [1, 2, 3, 4, 5] } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => s.canManage }));
-vi.mock('@/src/components/ui', async () => ({ ...(await vi.importActual<object>('@/src/components/ui')), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async () => ({ ...(await vi.importActual<object>('@/src/components/blocks/Toast')), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({
   useRevenuePlanSettings: () => ({ data: s.data, isError: false, refetch: vi.fn() }),
   useSetRevenuePlanSettings: () => ({ mutateAsync: s.save, isPending: false }),

@@ -2,7 +2,12 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, SelectField, StatusPill, Switch, useToast } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Switch } from '@/src/components/blocks/Switch';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { emailNotificationsRepository } from '@/src/lib/repositories/emailNotifications';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { usePermission } from '@/src/auth/usePermission';

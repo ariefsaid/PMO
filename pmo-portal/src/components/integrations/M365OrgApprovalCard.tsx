@@ -1,6 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Icon } from '@/src/components/ui';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { usePermission } from '@/src/auth/usePermission';
 import { initiateM365OrgApproval } from '@/src/lib/m365/connectClient';
 import { m365ErrorReason } from '@/src/lib/m365/errorCopy';

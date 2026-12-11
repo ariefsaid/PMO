@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ToastProvider } from '@/src/components/ui/Toast';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { LoadingFallback } from '@/components/LoadingFallback';

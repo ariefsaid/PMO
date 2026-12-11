@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { FileCell } from '@/src/components/FileCell';
 import { useFileUpload } from '@/src/hooks/useFileUpload';
 import { useUploadDestination } from '@/src/hooks/useUploadDestination';

@@ -1,4 +1,4 @@
-import type { StatusVariant } from '@/src/components/ui';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import type { SupplyRiskStatus } from '@/src/lib/supplyRisk';
 
 /** Pill tone for a supply-risk status. The label always carries the meaning; colour only reinforces it. */

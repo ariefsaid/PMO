@@ -1,13 +1,8 @@
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import type { TFunction } from 'i18next';
-import {
-  Badge,
-  StatusPill,
-  ProgressBar,
-  type Column,
-  TaxBasisLabel,
-} from '@/src/components/ui';
+import { ProgressBar, TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
@@ -18,6 +13,7 @@ import {
   ATTENTION_THRESHOLD_DAYS,
 } from '../../components/salesPipeline';
 
+import { type Column } from '@/src/components/templates/table';
 export interface BuildPipelineColumnsOptions {
   t: TFunction | ((key: string, fallback?: string, options?: Record<string, unknown>) => string);
 }

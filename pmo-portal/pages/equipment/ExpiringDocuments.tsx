@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, StatusPill, cn, type Column } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
@@ -11,6 +15,7 @@ import type { ExpiringDocumentRow } from '@/src/lib/db/documentExpiry';
 import RecordRenewalAction from './RecordRenewalAction';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** Loads the whole record of the expiring document, then opens the renew form on it. */
 const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }> = ({ row, onClose }) => {
   const { t } = useTranslation();

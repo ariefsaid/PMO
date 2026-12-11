@@ -9,7 +9,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'use
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: 'Finance', effectiveRole: 'Finance', canImpersonate: false, viewAs: vi.fn() }),
 }));
-vi.mock('@/src/components/ui', async (orig) => ({ ...(await orig<typeof import('@/src/components/ui')>()), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<typeof import('@/src/components/blocks/Toast')>()), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useProcurementFiles', () => ({
   useProcurementFiles: vi.fn(() => ({ list: { data: [], isPending: false, isError: false }, upload: { mutate: vi.fn(), isPending: false }, archive: { mutate: vi.fn(), isPending: false }, download: vi.fn(), progress: null, uploadError: null, cancelUpload: vi.fn(), clearUploadError: vi.fn() })),
 }));

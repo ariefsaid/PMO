@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { Button, ConfirmDialog, FieldError, ListState, TextField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FieldError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import {
   archivePurchaseLineCategory, getPurchaseLinePlanning, listPurchaseLineCategories, savePurchaseLineCategory,

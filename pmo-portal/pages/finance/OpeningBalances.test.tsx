@@ -43,6 +43,13 @@ describe('Opening balances screen (AC-OBS-004..006)', () => {
     for (const table of tables) expect(table).toHaveAttribute('tabindex', '0');
     expect(screen.getByText('Scroll sideways to see every column.')).toBeInTheDocument();
   });
+  it('renders inside the list page template', () => {
+    state.data = [stock(), order()];
+    renderPage();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent('Opening balances');
+    expect(within(header.parentElement as HTMLElement).getByTestId('ob-total-stock')).toBeInTheDocument();
+  });
   it('AC-OBS-004 shows each location with its items, the load date and who loaded it', () => {
     state.data = [stock(), order()];
     renderPage();

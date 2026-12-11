@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import { setPricesHidden, setHidePricesActive } from '@/src/lib/priceReadPath';
 import { ProcurementQuotesTab } from './ProcurementDetailTabs';

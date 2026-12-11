@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, TextField } from '@/src/components/ui';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useMyAbsence, useReportAbsence } from '@/src/hooks/useMyHome';
 import type { AbsenceReason, MyHomeWorkOrder } from '@/src/lib/repositories/myHome';
 import { MySection } from './MySection';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useImprestRequesterRoute } from '@/src/hooks/useImprest';
 import { waitingForText, waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';

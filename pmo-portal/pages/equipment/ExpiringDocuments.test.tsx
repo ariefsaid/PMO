@@ -14,7 +14,7 @@ vi.mock('@/src/hooks/useDocumentExpiry', () => ({
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayEdit }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
-vi.mock('@/src/components/ui', async (orig) => ({ ...(await orig<typeof import('@/src/components/ui')>()), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<typeof import('@/src/components/blocks/Toast')>()), useToast: () => ({ toast: vi.fn() }) }));
 
 import ExpiringDocumentsPage from './ExpiringDocuments';
 
@@ -22,7 +22,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   id: 'd1', subject_kind: 'person', subject_id: 'p1', subject_name: 'Person One', type_name: 'Work permit', is_medical: false,
   number: 'WP-1', expires_on: '2026-12-20', days_left: 30, medical_status: null, location_note: 'Site office', ...over,
 });
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter>);
 
 describe('ExpiringDocumentsPage (AC-DEX-006)', () => {

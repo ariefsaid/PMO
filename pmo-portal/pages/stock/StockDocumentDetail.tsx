@@ -1,10 +1,18 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, ListState, PageHeader, RecordHeader, StatusPill, useToast, type Column, Icon } from '@/src/components/ui';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockFailureNotice } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
@@ -22,6 +30,7 @@ import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 import { StockDocumentAttachments } from './StockDocumentAttachments';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 function StockWorkOrder({ order }: { order: { id: string; wo_number: string | null; title: string } }) {
   const { t } = useTranslation('stock');
   return <span>{t('detail.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${order.id}`}>{order.wo_number ?? order.title}</Link></span>;
@@ -218,7 +227,7 @@ const StockDocumentDetail: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title={d?.number ?? t('detail.title', 'Document')} />
+      {!d && <PageHeader title={t('detail.title', 'Document')} />}
       <StockTabs />
       {doc.isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={5} /></div>}
       {doc.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void doc.refetch()} />}
@@ -226,10 +235,11 @@ const StockDocumentDetail: React.FC = () => {
         <ListState variant="empty" icon="folder" title={t('detail.notFound.title')} sub={t('detail.notFound.sub')} action={{ label: t('detail.backToList'), onClick: () => navigate('/stock/documents') }} />
       )}
       {d && (
-        <div className="max-w-5xl space-y-4">
-          <RecordHeader
+        <RecordShell
+          trail={[{ label: t('tabs.documents'), href: '/stock/documents' }, { label: d.number }]}
+          back={{ label: t('tabs.documents'), onBack: () => navigate('/stock/documents') }}
+          header={<RecordHeader
             className="!mb-4"
-            headingLevel={2}
             name={t(`kinds.${d.kind}`)}
             meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}
@@ -242,7 +252,14 @@ const StockDocumentDetail: React.FC = () => {
               ...(canPost && canEdit ? [{ key: 'edit', label: t('count.editDraft'), onSelect: () => navigate(`/stock/documents/${d.id}/edit`) }] : []),
               ...(canCancel ? [{ key: 'cancel', label: t('detail.cancelDraft'), danger: true, onSelect: () => setConfirmCancel(true) }] : []),
             ]}
-          />
+          />}
+          items={[{ value: 'document', label: t('detail.title', 'Document') }]}
+          value="document"
+          onChange={() => {}}
+          ariaLabel={t('tabs.documents')}
+          idBase="stock-document"
+        >
+        <div className="max-w-5xl space-y-4">
           {d.status === 'Draft' && settling && <p role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">{t('detail.erp.settling')}</p>}
           {d.status === 'Draft' && refusal && !settling && !held && (
             <p role="alert" className="rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground">
@@ -312,6 +329,7 @@ const StockDocumentDetail: React.FC = () => {
             {d.status === 'Posted' && !postedFromOdoo && !awaitingEvidence && <p className="mt-2 text-sm"><Link className="underline" to={`/stock/ledger?document=${d.id}`}>{t('detail.openInLedger')}</Link></p>}
           </section>
         </div>
+        </RecordShell>
       )}
       <ConfirmDialog
         open={confirmPost}

@@ -1,7 +1,8 @@
 import React from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useOrderReceivingEnabled } from '@/src/hooks/useOrderReceiving';
 import StockNewDocument from './StockMovementForm';
 import OrderReceiving, { OrderReceivingSetting } from './OrderReceiving';

@@ -2,7 +2,7 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { formatNumberMax2 } from '@/src/lib/format';
 
 export type ApprovalCardState = 'pending' | 'approving' | 'approved' | 'denied' | 'refused';

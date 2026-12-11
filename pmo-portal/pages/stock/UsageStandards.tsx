@@ -1,9 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ListPage, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid, Button, Icon,
-  useColumnVisibility, useEntityForm, useToast, useUrlFilters, type Column, type RowMenuItem, type SubmitError,
-} from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { usePermission } from '@/src/auth/usePermission';
@@ -15,6 +21,7 @@ import { USAGE_STANDARDS_PAGE_SIZE, type UsageStandardRow, type UsageStandardInp
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatNumberExact } from '@/src/lib/format';
 
+import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /** `0.050000` -> `0.05`; the standard is shown as typed, without trailing zeros. */
 const plain = (v: string): string => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v);
 

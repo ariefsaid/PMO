@@ -2,20 +2,14 @@ import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ListPage,
-  Combobox,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  AccessDenied,
-  useToast,
-  Button,
-  Icon,
-  useColumnVisibility,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
 import { makeContactImportDescriptor } from '@/src/lib/import';
@@ -32,6 +26,7 @@ import type { ContactRow } from '@/src/lib/db/contacts';
 import { ContactFormModal } from './contact/ContactFormModal';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /** The server page size (#1989): 50, the established Odoo-directory/AdminUsers page size. */
 const PAGE_SIZE = 50;
 

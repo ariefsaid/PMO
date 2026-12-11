@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { setPricesHidden } from '@/src/lib/priceReadPath';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
@@ -93,6 +93,14 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     expect(screen.getByText('Prices are hidden from requesters.')).toBeVisible();
     expect(await screen.findByText('+30 bag')).toBeVisible();
     expect(screen.queryByRole('columnheader', { name: /^Value$/ })).toBeNull();
+  });
+
+  it('T3 the document renders inside the record shell', async () => {
+    documents.get.mockResolvedValue(detail({ kind: 'receive', number: 'RCV-1' }));
+    renderPage();
+    const shell = await screen.findByTestId('record-shell');
+    expect(shell).toHaveTextContent('RCV-1');
+    expect(shell.querySelector('nav[aria-label]')).not.toBeNull();
   });
 
   it('AC-WORP-004 opens the readable work order named by the stock document', async () => {

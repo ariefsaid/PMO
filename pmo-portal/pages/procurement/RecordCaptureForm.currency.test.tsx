@@ -21,7 +21,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 

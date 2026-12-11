@@ -1,14 +1,8 @@
 import { companyIdentityChanged } from '@/src/lib/crmOwnership';
 import React, { useMemo, useState } from 'react';
-import {
-  EntityFormModal,
-  TextField,
-  SelectField,
-  FormSection,
-  FormGrid,
-  useEntityForm,
-  type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormSection, FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useOverdueClaimSteps } from '@/src/hooks/useBillingSteps';
 
 /**

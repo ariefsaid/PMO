@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 vi.mock('@/src/hooks/useProjectNumberProposal', () => ({
   useProjectNumberProposal: () => ({ status: 'success', number: 'PMO-TEST-0001', error: null }),
 }));

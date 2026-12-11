@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import {
-  Button, EntityFormModal, FormGrid, FormSection, NumberField, SelectField, TextArea, type SubmitError,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import type {
   PrepareSubcontractAcceptanceInput, SubcontractAcceptanceWithLines, SubcontractPoPositionRow,
 } from '@/src/lib/db/subcontracts';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 /**
  * Prepare (or re-record a Draft of) a subcontractor acceptance, then confirm or withdraw it (#1513 S7.3).

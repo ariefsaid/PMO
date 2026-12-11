@@ -5,8 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 const toast = vi.fn();
-vi.mock('@/src/components/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/src/components/ui')>()),
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/components/blocks/Toast')>()),
   useToast: () => ({ toast }),
 }));
 

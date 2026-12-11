@@ -1,11 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  cn,
-  FilterBar,
-  ViewToggle,
-} from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
+import { FilterBar } from '@/src/components/blocks/FilterBar';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { salesInvoiceStatusLabel, type StatusFilter } from './salesInvoiceListModel';
 
 type InvoiceGroupMode = 'none' | 'client' | 'project' | 'step';

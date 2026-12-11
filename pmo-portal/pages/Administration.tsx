@@ -3,14 +3,16 @@ import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOperatorMembership } from '@/src/auth/useIsOperator';
-import { cn } from '@/src/components/ui/cn';
-import { GateNotice, ListState, PageHeader } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
@@ -50,7 +52,7 @@ const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: 
     <PageHeader
       title={title ?? t('admin.nav.title', 'Administration')}
       action={<div className="flex flex-wrap items-center gap-2"><div id="administration-page-actions" className="flex gap-2" /><SettingsSaveAction /></div>}
-      titleAddon={section === 'users' ? <span id="administration-title-addon" className="contents" /> : undefined}
+      titleAddon={<span id="administration-title-addon" className="contents" />}
       help={section === 'accounting' ? <AccountingHelp /> : undefined}
       helpSubject={t('admin.nav.accounting', 'Accounting setup')}
     />

@@ -1,30 +1,20 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  buttonClasses,
-  ConfirmDialog,
-  DataTable,
-  Drawer,
-  FilterBar,
-  Icon,
-  ListState,
-  MenuButton,
-  ReasonDialog,
-  Tooltip,
-  useToast,
-  type Column,
-  type DataTableProps,
-  type FilterBarFilter,
-  type RowMenuItem,
-  type SortState,
-} from '@/src/components/ui';
+import { FilterBar, type FilterBarFilter } from '@/src/components/blocks/FilterBar';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
@@ -76,6 +66,14 @@ import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procur
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
 
+import {
+  DataTable,
+  MenuButton,
+  type Column,
+  type DataTableProps,
+  type RowMenuItem,
+  type SortState,
+} from '@/src/components/templates/table';
 /**
  * ProcurementBlockProps: omit `projectId` for the company-wide procurement index;
  * pass a project id for the project-detail slice. Both surfaces use the same list,

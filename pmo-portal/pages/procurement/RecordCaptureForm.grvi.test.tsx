@@ -42,7 +42,7 @@ afterEach(() => resetActiveLocale());
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm, RecordCaptureTrigger } from './RecordCaptureForm';
 import { BahasaProvider } from '@/test/bahasa';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';

@@ -37,6 +37,7 @@
   },
   "settings": {
     "title": "Jenis pembelian",
+    "navLabel": "Di halaman ini",
     "back": "Pengadaan",
     "link": "Jenis pembelian",
     "switchTitle": "Gunakan jenis pembelian",

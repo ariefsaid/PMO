@@ -1,4 +1,4 @@
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 
 /**
  * Shared recharts chrome derived from DESIGN.md tokens (replaces the legacy

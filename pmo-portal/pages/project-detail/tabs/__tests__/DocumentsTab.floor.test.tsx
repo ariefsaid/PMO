@@ -9,7 +9,7 @@ import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { toast as sonnerToast } from 'sonner';
 import { act } from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerProvider } from '@/src/components/documents';
 
 // Same harness as DocumentsTab.test.tsx — the real register tab; its reads and writes are faked.

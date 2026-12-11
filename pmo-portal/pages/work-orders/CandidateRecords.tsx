@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordSection } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { repositories } from '@/src/lib/repositories';
 import { formatDay } from '@/src/lib/format';

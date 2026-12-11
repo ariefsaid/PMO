@@ -1,10 +1,12 @@
 import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ListState, type Column } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
+import { ListPage } from '@/src/components/templates/ListPage';
 import type { UsageSummaryRow, OperatorUsageSummaryRow } from '@/src/lib/db/usage';
 import { PLATFORM_CURRENCY, formatCurrencyFine, formatNumber, formatUtcMonthYearFull } from '@/src/lib/format';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * Administration › Usage section (ops-admin-surface S5, FR-USE-002/003/004/006). Sourced ONLY
  * from `org_usage_summary()` / `operator_usage_summary()` — the privacy line (NFR-PRIV-001): no
@@ -42,36 +44,36 @@ export const AdministrationUsage: React.FC<AdministrationUsageProps> = ({
 }) => {
   const { t } = useTranslation('administration');
   const assistant = useAgentRuntimeContext();
+  // The Administration title row names this section, so the list page template carries no header of its own.
+  const inTemplate = (body: React.ReactNode) => (
+    <ListPage title={t('admin.nav.usage', 'Usage')} headingLevel={2} hideHeader>{body}</ListPage>
+  );
   if (isPending) {
-    return (
-      <div className="rounded-lg border border-border bg-card">
-        <ListState variant="loading" shape="table" rows={4} />
-      </div>
-    );
+    return inTemplate(<ListState variant="loading" shape="table" rows={4} />);
   }
 
   if (isError) {
-    return (
+    return inTemplate(
       <ListState
         variant="error"
         title={t('usage.errorTitle', "Couldn't load usage")}
         sub={t('usage.errorSub', 'The request failed. Check your connection and try again.')}
         onRetry={onRetry}
-      />
+      />,
     );
   }
 
   if (rows.length === 0) {
-    return (
+    return inTemplate(
       <ListState
         variant="empty"
         quiet
-        className="rounded-lg border border-border bg-card px-4 py-4"
+        className="px-4 py-4"
         icon="admin"
         title={t('usage.emptyTitle', 'No usage yet')}
         sub={t('usage.emptySub', 'Agent usage appears here once your workspace starts using the assistant.')}
         action={assistant.runtime ? { label: t('usage.openAssistant', 'Open assistant'), onClick: () => assistant.openPanel() } : undefined}
-      />
+      />,
     );
   }
 
@@ -124,14 +126,14 @@ export const AdministrationUsage: React.FC<AdministrationUsageProps> = ({
       : []),
   ];
 
-  return (
-    <div>
+  return inTemplate(
+    <>
       <DataTable<UsageRow> rows={rows} columns={columns} rowKey={(r) => `${r.month}-${r.owner_id}-${r.action}`} tableId="administrationusage-table" cardBelow={810} />
       {!hasMargin && (
-        <p className="mt-2 text-control text-muted-foreground">
+        <p className="px-3 py-2 text-control text-muted-foreground">
           {t('usage.pricingNote', 'Pricing not yet configured — margin will appear here once a per-credit USD rate is set.')}
         </p>
       )}
-    </div>
+    </>,
   );
 };

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { lostReasonLabel } from '@/src/lib/lostReasons';
 
 export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own card: no divider or top gap. */ bare?: boolean }> = ({ range, bare = false }) => {

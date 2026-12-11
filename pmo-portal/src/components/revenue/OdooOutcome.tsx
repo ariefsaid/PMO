@@ -1,7 +1,7 @@
 /** Plain-language state of an Odoo invoice, including when PMO last read it and what happens next. */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusPill, type StatusVariant } from '@/src/components/ui';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { formatCurrencyCents, formatRelativeTime } from '@/src/lib/format';
 import type { OdooOutcome as Outcome, OdooOutcomeClass } from '@/src/lib/procurement/odooOutcome';
 

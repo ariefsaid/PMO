@@ -3,8 +3,18 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
-import { Button, ConfirmDialog, DataTable, ListState, MobileActionBar, ReasonDialog, RecordHeader, RecordMenu, RecordSection, RecordStack, SelectField, cn, useToast, type Column, Icon } from '@/src/components/ui';
-import { BackBar } from '@/src/components/shell';
+import { cn } from '@/src/lib/ui/cn';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings, useMaterialRequest, useMaterialRequestMutations, useStepPins, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
@@ -21,6 +31,7 @@ import { ManifestNumber } from './materialRequests/ManifestNumber';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The current round's open step and whether it is the round's last (the one whose approver may pick the source warehouse). */
 function openStepOf(steps: Array<{ round: number; position: number; status: string }>, round: number): { position: number; isLast: boolean } | undefined {
   const live = steps.filter((s) => s.round === round && s.status !== 'superseded');
@@ -148,9 +159,10 @@ const MaterialRequestDetailPage: React.FC = () => {
   ];
 
   return (
-    <div>
-      <div className="hidden max-[920px]:block"><BackBar label={t('form.back', 'Material requests')} onBack={() => navigate('/material-requests')} /></div>
-      <RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}
+    <RecordShell
+      trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
+      back={{ label: t('form.back', 'Material requests'), onBack: () => navigate('/material-requests'), className: 'hidden max-[920px]:block' }}
+      header={<RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}
         meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
         primaryAction={canDecide ? <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex gap-2 border-t border-border bg-card p-3 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0"><Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>
           : canEdit ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button>
@@ -160,7 +172,13 @@ const MaterialRequestDetailPage: React.FC = () => {
         <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /></p>
         {req.note && <p>{req.note}</p>}
         <div><FollowUpTaskButton type="material_request" recordId={req.id} projectId={req.projectId} defaultName={req.number} finished={['fulfilled', 'rejected', 'cancelled'].includes(req.status)} /></div>
-      </RecordHeader>
+      </RecordHeader>}
+      items={[{ value: 'request', label: t('detail.chain', 'Approval') }]}
+      value="request"
+      onChange={() => {}}
+      ariaLabel={t('form.back', 'Material requests')}
+      idBase="material-request"
+    >
 
       <RecordStack>
         {/* The notice reads the reservation switch itself, so it mounts only for a request that borrowed. */}
@@ -235,7 +253,7 @@ const MaterialRequestDetailPage: React.FC = () => {
           options={[{ value: '', label: t('detail.chooseSource', 'Choose a warehouse') }, ...retrySourceOptions]} />}
         confirmDisabled={!source} loading={m.retryTransfer.isPending} error={dialogError} onCancel={close}
         onConfirm={() => void run(() => m.retryTransfer.mutateAsync({ id: req.id, sourceWarehouseId: source }), t('detail.retried', 'Transfer draft created'))} />
-    </div>
+    </RecordShell>
   );
 };
 export default MaterialRequestDetailPage;

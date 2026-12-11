@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, SelectField, TextField } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { REPORT_KINDS, type ReportFrequency, type ReportKind, type ScheduledReportInput, type ReportRecipientOption } from '@/src/lib/db/scheduledReports';
 import { NOTIFY_ROLES } from '@/src/lib/db/documentExpiry';
 

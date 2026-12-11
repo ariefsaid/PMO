@@ -1,11 +1,13 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, SelectField } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';

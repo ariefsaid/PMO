@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Button } from '@/src/components/blocks/ActionButton';
 
 export interface RoleChecklistProps {
   /** The group's name ("May enter a second record"); visible unless `hideLegend`. */

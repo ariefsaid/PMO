@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { efakturRefusal, normalizeEfakturValues, validateEfakturValues } from '@/src/lib/efaktur';
-import { EntityFormModal, TextField, type SubmitError } from '@/src/components/ui';
-import { DateField } from '@/src/components/ui/DateField';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { DateField } from '@/src/components/blocks/fields';
 
 export interface EfakturSaveValues {
   efakturNumber: string | null;

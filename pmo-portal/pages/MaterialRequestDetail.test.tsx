@@ -13,7 +13,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 import userEvent from '@testing-library/user-event';
 import { tableCell } from '@/src/test/tableCell';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   req: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
@@ -99,6 +99,11 @@ describe('material request detail', () => {
   it('FR-CUS-012 a request submitted before plan sources existed shows no label', () => {
     renderPage();
     expect(screen.queryByTestId('mrq-detail-plan-source')).not.toBeInTheDocument();
+  });
+
+  it('T3 the request renders inside the record shell', () => {
+    renderPage();
+    expect(screen.getByTestId('record-shell')).toContainElement(screen.getByTestId('mrq-chain'));
   });
 
   it('shows the chain with who acted and the line against plan', () => {

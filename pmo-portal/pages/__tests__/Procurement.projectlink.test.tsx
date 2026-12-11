@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ProjectNameLink } from '@/src/components/ui/ProjectNameLink';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 
 // We test the ProjectNameLink directly for the Procurement project cell contract

@@ -1,12 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { FigureContent } from '@/src/components/ui/FigureContent';
-import { chartTheme } from '@/src/components/ui/chartTheme';
-import { cn } from '@/src/components/ui/cn';
+import { FigureContent } from '@/src/components/blocks/figures';
+import { chartTheme } from '@/src/components/blocks/figures';
+import { cn } from '@/src/lib/ui/cn';
 import { moneyFigure } from '@/src/lib/dashboardMoney';
 import { formatUtcMonthYearFull } from '@/src/lib/format';
 import { TREND_MONTHS, type InvoicedTrend } from '@/src/lib/dashboardTrend';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 const W = 400;
 const H = 88;

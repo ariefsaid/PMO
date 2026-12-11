@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { BahasaProvider } from '@/test/bahasa';
 
@@ -44,6 +44,16 @@ describe('Document types screen (#2614)', () => {
     h.days = { data: [30, 14, 7], isError: false, refetch: vi.fn() };
     h.create.mockReset().mockResolvedValue({}); h.update.mockReset().mockResolvedValue(undefined);
     h.archive.mockReset().mockResolvedValue(undefined); h.setDays.mockReset();
+  });
+
+  it('renders the list inside the list page template under the one Administration title, and the warning days inside a settings section', () => {
+    renderIt();
+    expect(screen.queryByTestId('list-page-header')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add document type' })).toBeInTheDocument();
+    expect(screen.getByText('Safety passport').closest('[data-slot="card"]')).not.toBeNull();
+    const settings = document.querySelector('[data-settings-section]') as HTMLElement;
+    expect(within(settings).getByRole('heading', { name: 'Expiry warning days' })).toBeInTheDocument();
+    expect(within(settings).getByRole('textbox', { name: 'Warn this many days before expiry' })).toBeInTheDocument();
   });
 
   it('lists types with kind and roles notified', () => {
@@ -171,7 +181,7 @@ describe('Document types screen (#2614)', () => {
 
   it('reads as Bahasa Indonesia', () => {
     renderIt(true);
-    expect(screen.getByRole('heading', { name: 'Jenis dokumen' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Jenis dokumen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tambah jenis dokumen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Simpan hari peringatan' })).toBeInTheDocument();
     expect(screen.queryByText('Add document type')).toBeNull();

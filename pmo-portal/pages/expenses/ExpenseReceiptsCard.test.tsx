@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerProvider } from '@/src/components/documents/DocumentViewerProvider';
 
 const RECEIPT = { id: 'f1', file_path: 'org/c1/f/receipt.pdf', title: null };

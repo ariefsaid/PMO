@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** fix/walk-people item 10: "Send this report every …" on the report itself, for Admin or enabled Project Control Manager. */
 const sched = vi.hoisted(() => ({ recipientOptions: vi.fn(), save: vi.fn() }));

@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, Drawer, ReasonDialog, StatusPill, useToast, type Column } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useLeaveMutations } from '@/src/hooks/useLeave';
@@ -8,6 +12,7 @@ import type { LeaveRequestRow } from '@/src/lib/repositories/leave';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { useLeaveErrorText } from '../crews/crewErrors';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const PILL: Record<LeaveRequestRow['status'], 'warn' | 'won' | 'lost' | 'neutral'> = {
   Pending: 'warn', Approved: 'won', Rejected: 'lost', Cancelled: 'neutral',
 };

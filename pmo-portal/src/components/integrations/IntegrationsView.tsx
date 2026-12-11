@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ConfirmDialog, ListState } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useIntegrations } from '@/src/hooks/useIntegrations';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useProjects } from '@/src/hooks/useProjects';

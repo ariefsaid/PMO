@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EntityFormModal, FormGrid, TextField, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactDecimal } from '@/src/lib/format';
 import { useClearSharedSplit, useSetSharedSplit } from '@/src/hooks/useWorkOrderPlanVsActual';

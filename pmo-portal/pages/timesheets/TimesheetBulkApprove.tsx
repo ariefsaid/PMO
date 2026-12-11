@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button, Checkbox, ConfirmDialog, Icon, useToast } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTimesheetMutations } from '@/src/hooks/useTimesheetApproval';
 import { timesheetActions, type TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';

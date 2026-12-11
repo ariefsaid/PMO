@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateField, SelectField } from '@/src/components/ui';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
 import { usePurchaseTypes, usePurchaseTypesEnabled } from '@/src/hooks/usePurchaseTypes';
 import type { PurchaseTypeValue } from './purchaseTypeValue';
 import { purchaseTypePeriodErrors } from './purchaseTypeValue';

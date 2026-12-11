@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, ConfirmDialog, DateField, EntityFormModal, FormGrid, ListState, SelectField, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useLabourClassAssignments, useLabourCostMutations, usePeopleWithoutLogin } from '@/src/hooks/useLabourCost';
 import { validateAssignmentInput, type LabourClass, type LabourClassAssignment } from '@/src/lib/db/labourCost';
 import { useRefusalText } from '@/src/lib/refusals';

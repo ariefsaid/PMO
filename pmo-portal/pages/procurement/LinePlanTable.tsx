@@ -1,13 +1,14 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, DateField, SelectField } from '@/src/components/ui';
-import type { Column } from '@/src/components/ui';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
 import { formatDay } from '@/src/lib/format';
 import type { PurchaseLineCategory } from '@/src/lib/db/procurementLinePlanning';
 import {
   lineDiffersFromRequest, lineWorkOrderChoices, NO_LINE_ATTRIBUTION, SAME_AS_REQUEST, type LineAttributionValue, type LineWorkOrderOption,
 } from './lineWorkOrderValue';
 
+import { DataTable } from '@/src/components/templates/table';
+import type { Column } from '@/src/components/templates/table';
 type Line = { id: string; name: string };
 const dateOf = (iso: string | null | undefined) => (iso ? formatDay(iso) : '—');
 

@@ -6,7 +6,7 @@ import { AuthProvider } from '@/src/auth/AuthProvider';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role, Profile } from '@/src/auth/AuthContext';
 import { I18nProvider } from '@/src/lib/i18n/I18nProvider';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { figureAgreementFixture } from './fixtures/figureAgreement';
 import type { FigureAgreementRoute } from './figureAgreementRoutes';
 

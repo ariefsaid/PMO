@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 
 export interface BulkBarProps {
   count: number;

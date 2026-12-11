@@ -1,7 +1,8 @@
 import React from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useMaterialRequest, useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useWorkOrderMaterialCompletion } from '@/src/hooks/useStockSiteWork';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';

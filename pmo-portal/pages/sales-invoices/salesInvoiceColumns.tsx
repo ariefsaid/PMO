@@ -1,8 +1,9 @@
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import { Link, type Location } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Badge, StatusPill, TaxBasisLabel, type Column } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { EfakturCell } from '@/src/components/EfakturCell';
 import { withCurrencyColumn } from '@/src/components/export';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
@@ -16,6 +17,7 @@ import { salesInvoiceStatusLabel } from './salesInvoiceListModel';
 import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
 import type { OdooOutcome as OdooOutcomeValue } from '@/src/lib/procurement/odooOutcome';
 
+import { type Column } from '@/src/components/templates/table';
 interface Props {
   t: ReturnType<typeof useTranslation>['t'];
   all: SalesInvoiceRow[];

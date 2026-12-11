@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { ViewToggle } from '../ViewToggle';
-import { KPITile } from '../KPITile';
-import { Button } from '../Button';
+import { KPITile } from '@/src/components/blocks/figures';
+import { Button } from '@/src/components/blocks/ActionButton';
 
 /**
  * WCAG 2.5.5 Target Size (AA) — item D. Compact controls (28px segmented-control

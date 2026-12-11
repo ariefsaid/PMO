@@ -10,7 +10,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import en from '../../../public/locales/en/emailNotifications.json';
 import id from '../../../public/locales/id/emailNotifications.json';
 

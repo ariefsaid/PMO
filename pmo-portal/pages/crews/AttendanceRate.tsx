@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, DateField, ListState, StatusPill } from '@/src/components/ui';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { DateField } from '@/src/components/blocks/fields';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAttendanceRate, useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { isBelowTarget, type CrewAttendanceRateRow } from '@/src/lib/db/attendanceRate';

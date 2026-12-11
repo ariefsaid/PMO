@@ -35,8 +35,8 @@ vi.mock('@/src/hooks/useUserViews', () => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: mockUseAuth }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' }) }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: mockToast }) };
 });
 

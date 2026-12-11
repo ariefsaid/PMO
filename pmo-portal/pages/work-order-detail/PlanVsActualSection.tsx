@@ -1,7 +1,9 @@
 import { useAreaHelp } from './useAreaHelp';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, RecordSection } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';

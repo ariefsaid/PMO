@@ -34,7 +34,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm, type CreatePaymentInput } from '../RecordCaptureForm';
 import type { ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';

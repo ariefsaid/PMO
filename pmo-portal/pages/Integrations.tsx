@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@/src/components/ui';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { M365ConnectionCard } from '@/src/components/integrations/M365ConnectionCard';
 
 /**
@@ -24,16 +25,19 @@ import { M365ConnectionCard } from '@/src/components/integrations/M365Connection
 const IntegrationsPage: React.FC = () => {
   const { t } = useTranslation();
   return (
-    <div>
-      <PageHeader
-        title={t('integrations.personal.title', 'My integrations')}
-        help={t('integrations.personal.description', 'Your own Microsoft 365 account, so PMO Portal can reach the content it has access to. Separate from the organization setup under Administration.')}
-        helpSubject={t('integrations.personal.title', 'My integrations')}
-      />
-      <div className="mt-4 max-w-xl">
-        <M365ConnectionCard showUnavailable />
-      </div>
-    </div>
+    <SettingsPage
+      title={t('integrations.personal.title', 'My integrations')}
+      navLabel={t('administration:integrationsPersonal.navLabel', 'On this page')}
+    >
+      <SettingsSection
+        title={t('administration:integrationsPersonal.section', 'Microsoft 365')}
+        description={t('integrations.personal.description', 'Your own Microsoft 365 account, so PMO Portal can reach the content it has access to. Separate from the organization setup under Administration.')}
+      >
+        <div className="max-w-xl px-4 pt-4">
+          <M365ConnectionCard showUnavailable />
+        </div>
+      </SettingsSection>
+    </SettingsPage>
   );
 };
 

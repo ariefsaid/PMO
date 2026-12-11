@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListPage, ListState } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useBillingBoard } from '@/src/hooks/useBillingBoard';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { groupBoard, type BoardCard, type BoardColumn, type BoardRow } from '@/src/lib/billingBoard';

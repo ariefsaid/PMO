@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';

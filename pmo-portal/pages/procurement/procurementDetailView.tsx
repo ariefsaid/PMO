@@ -1,6 +1,8 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
-import { CompanyNameLink, ProjectNameLink, type TabItem } from '@/src/components/ui';
+import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import type { TabItem } from '@/src/components/blocks/Tabs';
 import type { useLinkedErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { LedgerRow } from '@/src/lib/db/procurementLedger';

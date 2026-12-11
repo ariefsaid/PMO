@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import {
-  EntityFormModal, FormGrid, FormSection, NumberField, SelectField, TextArea, type SubmitError,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
@@ -12,7 +13,7 @@ import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import type {
   PrepareWorkOrderAcceptanceInput, WorkOrderAcceptanceWithLines, WorkOrderLineRow,
 } from '@/src/lib/db/workOrderAcceptances';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 /**
  * Prepare (or re-record a Draft of) a BAST — the client's acceptance of work on one work order (ADR-0091, OD-CQ-2).

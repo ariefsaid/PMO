@@ -1,10 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, type SubmitError } from '@/src/components/ui/EntityFormModal';
-import { Button } from '@/src/components/ui/Button';
-import { ListState } from '@/src/components/ui';
-import { Checkbox } from '@/src/components/ui/Checkbox';
-import { SelectField, TextArea, TextField } from '@/src/components/ui/FormFields';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useDefaultStepTemplate, useStepTemplateMutations, useStepTemplates } from '@/src/hooks/useBillingSteps';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';

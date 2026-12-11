@@ -1,11 +1,17 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, DataTable, FieldError, ListState, ReasonDialog, useToast, type Column } from '@/src/components/ui';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { FieldError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useCheckInRequests, useDecideCheckIn } from '@/src/hooks/usePhoneCheckIn';
 import type { CheckInRequest } from '@/src/lib/repositories/phoneCheckIn';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * Phone check-ins that need a supervisor (#2705): outside the work area, off the roster, or without a position. Renders NOTHING
  * unless at least one request waits for the signed-in person, so an organisation that never sets an area sees no change. The database

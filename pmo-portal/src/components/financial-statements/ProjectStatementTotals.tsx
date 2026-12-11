@@ -1,8 +1,8 @@
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import type { NativeProjectStatementTotals, StatementReportPeriod } from '@/src/lib/adapterSeam/erpnext/statementReports';
 import { formatDayYear } from '@/src/lib/format';
 import { formatNativeStatementAmount } from '@/src/lib/nativeStatementPresentation';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 export interface ProjectStatementTotalsProps {
   current: Readonly<NativeProjectStatementTotals>;

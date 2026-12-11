@@ -1,22 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  ConfirmDialog,
-  EntityFormModal,
-  FormGrid,
-  FormSection,
-  GateNotice,
-  ListState,
-  StatusPill,
-  TextField,
-  useEntityForm,
-  useToast,
-  type SubmitError,
-} from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { repositories } from '@/src/lib/repositories';

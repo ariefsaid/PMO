@@ -7,7 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import SalesPipeline from './SalesPipeline';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { addBuilderFilter, builderChips, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { findPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 import { formatCurrency, formatTileMoney } from '@/src/lib/format';
@@ -19,7 +19,7 @@ import enSales from '@/public/locales/en/sales.json';
 import idSales from '@/public/locales/id/sales.json';
 
 const viewport = vi.hoisted(() => ({ isDesktop: true }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
 
 // Oracle stages from spec §3.8 — Won/Lost are NOT in the funnel band.
 const seedStages = [

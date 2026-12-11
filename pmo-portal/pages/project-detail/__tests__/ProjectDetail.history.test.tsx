@@ -7,7 +7,7 @@ import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * The stage-entries read the sales-history disclosure serves. AC-PERF-002 (plan 1b) asserts the

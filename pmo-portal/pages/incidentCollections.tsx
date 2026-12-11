@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
-import type { Column } from '@/src/components/ui/DataTable';
+import type { Column } from '@/src/components/templates/table/DataTable';
 import type { IncidentTaskLine } from '@/src/lib/db/incidents';
 import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 

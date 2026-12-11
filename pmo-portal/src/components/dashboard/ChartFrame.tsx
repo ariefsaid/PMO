@@ -1,5 +1,5 @@
 import React from 'react';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 
 export type ChartState = 'ready' | 'loading' | 'empty' | 'error';
 
@@ -8,7 +8,7 @@ interface ChartFramePropsBase {
   loadingRows?: number;
   emptyTitle?: string;
   emptySub?: string;
-  emptyIcon?: import('@/src/components/ui/icons').IconName;
+  emptyIcon?: import('@/src/components/blocks/Icon').IconName;
   errorTitle?: string;
   errorSub?: string;
   children: React.ReactNode;

@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Icon, ReasonDialog, useToast, type RecordMenuItem } from '@/src/components/ui';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkOrderMutations } from '@/src/hooks/useWorkOrders';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

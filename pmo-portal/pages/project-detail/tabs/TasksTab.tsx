@@ -1,13 +1,8 @@
 import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
-import {
-  ListPage,
-  ListState,
-  ConfirmDialog,
-  useToast,
-  cycleSort,
-  useColumnVisibility,
-  type SortState,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ProjectIntegrationsCard } from '@/src/components/projects/ProjectIntegrationsCard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -54,6 +49,7 @@ import {
   type TaskListViewState,
 } from './tasksListView';
 
+import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
 /** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
 const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 

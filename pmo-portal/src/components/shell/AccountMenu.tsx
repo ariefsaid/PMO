@@ -1,21 +1,21 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from '@/src/components/shadcn/menu';
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 import { UserRole } from '@/types';
-import { cn } from '@/src/components/ui/cn';
-import { menuItemClass, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from '@/src/components/ui/menuStyles';
-import { Icon } from '@/src/components/ui/icons';
+import { cn } from '@/src/lib/ui/cn';
+import { menuItemClass, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from '@/src/lib/ui/menuStyles';
+import { Icon } from '@/src/components/blocks/Icon';
 import { HELP_URL } from '@/src/lib/legalConfig';
 import { useTheme } from '@/src/hooks/useTheme';
 import { useTextSize, type TextSize } from '@/src/hooks/useTextSize';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
-import { useOverlayPortalContainer } from '@/src/components/ui/useOverlayPortalContainer';
+import { useOverlayPortalContainer } from '@/src/hooks/useOverlayPortalContainer';
 
 const SHOW_LEGAL_SUPPORT = false;
 

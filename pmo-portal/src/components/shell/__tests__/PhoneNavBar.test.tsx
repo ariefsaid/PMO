@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
   features: {} as Record<string, boolean>,
 }));
 
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => state.narrow }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => state.narrow }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.realRole ?? state.role }),
 }));

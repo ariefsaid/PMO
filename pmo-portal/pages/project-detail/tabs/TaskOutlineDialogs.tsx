@@ -5,7 +5,10 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, EntityFormModal, FormGrid, SelectField, TextField, useToast, type ComboboxOption, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useTaskGroupMutations } from '@/src/hooks/useTaskGroups';
 import { useMilestoneMutations } from '@/src/hooks/useMilestones';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

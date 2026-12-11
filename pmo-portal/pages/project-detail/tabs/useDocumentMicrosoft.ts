@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { projectReference, type MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import { getItem } from '@/src/lib/m365/graphClient';
 import { useDocumentLinkPermissions } from '@/src/components/m365/DocumentLinkPermissions';

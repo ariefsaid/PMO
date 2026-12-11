@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ may: true, mayReopen: true, transition: vi.fn(), cancel: vi.fn(), reopen: vi.fn(), checks: [] as { name: string; status: string }[] }));
 vi.mock('@/src/auth/usePermission', () => ({

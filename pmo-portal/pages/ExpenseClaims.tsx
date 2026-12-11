@@ -2,8 +2,16 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { Button, Card, DataTable, Icon, ListPage, ListState, StatusPill, parsePageParam, useClampPage, useColumnVisibility, useToast, useUrlFilters, type Column } from '@/src/components/ui';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton, withCurrencyColumn } from '@/src/components/export';
 import { usePermission } from '@/src/auth/usePermission';
 import { useExpenseClaimPages, useExpenseClaimMutations } from '@/src/hooks/useExpenseClaims';
@@ -21,6 +29,7 @@ import { expenseKindLabel, expenseStatusLabel } from './expenses/expenseLabels';
 import { EXPENSE_CLAIMS_LIST_ID } from './my-work/expenseClaimsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /**
  * Expenses — claims and cash advances (#775, FR-EXP-060..062). Reads are RLS-scoped: an Engineer sees their own,
  * approval rank sees the org's. Filters are server-side; the list pages 200 at a time and reads "Showing x of y" (#843).

@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatTableMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import type { Column } from '@/src/components/ui/DataTable';
+import type { Column } from '@/src/components/templates/table/DataTable';
 import type { ContactRow } from '@/src/lib/db/contacts';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';

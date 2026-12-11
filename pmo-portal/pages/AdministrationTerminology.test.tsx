@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const permissions = vi.hoisted(() => ({ write: true }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => permissions.write }));
@@ -100,5 +100,12 @@ describe('AC-TERM-004 Administration › Terminology', () => {
     wrap();
     await userEvent.click(await screen.findByRole('button', { name: 'Role names' }));
     expect(await screen.findByTestId('role-name-card-storekeeper')).toBeInTheDocument();
+  });
+  it('T2 #3478: renders the terms inside a SettingsSection, one SettingRow per term', async () => {
+    const { container } = wrap();
+    await screen.findByTestId('term-card-workOrder');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(TERM_KEYS.length);
+    expect(screen.getByRole('heading', { level: 2, name: 'Terms' })).toBeInTheDocument();
   });
 });

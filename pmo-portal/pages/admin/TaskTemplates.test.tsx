@@ -15,7 +15,7 @@ vi.mock('@/src/hooks/useJobRoleOptions', () => ({
 }));
 
 import TaskTemplates from './TaskTemplates';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const renderPage = () => render(<ToastProvider><TaskTemplates /></ToastProvider>);
 
@@ -44,6 +44,15 @@ describe('Administration › Task templates (#3194)', () => {
     h.may.mockReturnValue(false);
     renderPage();
     expect(screen.queryByRole('button', { name: 'New template' })).toBeNull();
+  });
+
+  it('renders the list inside the list page template under the one Administration title, with the show filter in its toolbar', () => {
+    h.list = [{ id: 't1', name: 'Site start', recordType: 'project', autoEvent: null, taskCount: 2, archivedAt: null }];
+    renderPage();
+    expect(screen.queryByTestId('list-page-header')).toBeNull();
+    expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
+    const card = screen.getByText('Site start').closest('[data-slot="card"]') as HTMLElement;
+    expect(card).toContainElement(screen.getByRole('button', { name: 'Archived' }));
   });
 
   it('AC-TTPL-020 a subtask can only go under a main task, never under a subtask', async () => {

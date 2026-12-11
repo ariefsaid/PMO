@@ -1,5 +1,5 @@
 import { startOfWeek } from 'date-fns/startOfWeek';
-import type { TimesheetDay, TimesheetGridRow } from '@/src/components/ui';
+import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/TimesheetGrid';
 import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
 import type { EditRow } from '@/src/lib/timesheet-edit';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';

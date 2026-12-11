@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { buildExportRows } from '../buildExportRows';
-import type { Column } from '@/src/components/ui';
 
+import type { Column } from '@/src/components/templates/table';
 type R = { name: string; value: number; status: string };
 
 const cols: Column<R>[] = [

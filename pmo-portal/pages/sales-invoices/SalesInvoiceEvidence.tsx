@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useSalesInvoiceEvidence, useIncomingPayments } from '@/src/hooks/useRevenue';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { displayAllocations } from '@/src/lib/revenue/receiptAllocation';

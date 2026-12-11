@@ -23,7 +23,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { clearOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { LedgerCaptureRow } from './LedgerCaptureRow';
 import { nextExpectedType } from './ledgerCapture';

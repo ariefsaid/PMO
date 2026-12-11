@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: {id: 'pm', role: 'Project Manager'} }) }));

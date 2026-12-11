@@ -3,7 +3,7 @@ import React from 'react';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useTranslation } from 'react-i18next';
 import { formatDay } from '@/src/lib/format';
-import { Icon } from '@/src/components/ui';
+import { Icon } from '@/src/components/blocks/Icon';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectStatusControl from '../../components/ProjectStatusControl';
 import { ProjectErpLink } from './ProjectErpLink';

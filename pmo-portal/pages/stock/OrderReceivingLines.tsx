@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, StatusPill, TextField, type Column, type RowMenuItem } from '@/src/components/ui';
+import { TextField } from '@/src/components/blocks/fields';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ReceiptQualityFields } from '@/src/components/stock/ReceiptQualityFields';
 import type { QualityProblem, QualityValue } from '@/src/lib/receiptQuality';
 import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
@@ -9,6 +10,7 @@ import type { ReceivingLine } from '@/src/lib/db/orderReceiving';
 import { RECEIVING_VARIANT } from './receivingStatus';
 
 
+import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /**
  * The order's lines as ONE table: a row per line, the counted quantity in its own right-aligned column.
  * Purchasing (`purchaser`) also reads ordered / received / outstanding and the stock-item mapping; a receiver

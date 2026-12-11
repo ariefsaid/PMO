@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 
 const { roleState, operatorState, listState, mutations, panelMounts, pcmSwitchState } = vi.hoisted(() => ({

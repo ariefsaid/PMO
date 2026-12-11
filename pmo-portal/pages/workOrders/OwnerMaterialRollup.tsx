@@ -1,10 +1,13 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon, ListState, PageHeader, SelectField } from '@/src/components/ui';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
-import { parsePageParam, useClampPage } from '@/src/components/ui/usePageParam';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { useMaterialRollup, useOrderNumbers, useSectionStages } from '@/src/hooks/useOwnerMaterial';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { MATERIAL_PAGE_SIZE, type MaterialRollupRow } from '@/src/lib/repositories/ownerMaterial';

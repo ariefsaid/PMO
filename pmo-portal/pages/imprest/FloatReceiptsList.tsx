@@ -1,10 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { DataTable, ListPage, ListState } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import { FLOAT_RECEIPTS_ID, floatReceiptsCollection, type FloatReceiptRow } from './imprestCollections';
 
+import { DataTable } from '@/src/components/templates/table';
 export const FloatReceiptsList: React.FC<{
   rows: readonly FloatReceiptRow[];
   currency: string;

@@ -3,8 +3,8 @@ import { DocumentTitleCell } from './DocumentDrawer';
 import { isMicrosoftFolder } from './documentUtils';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import type React from 'react';
-import type { Column } from '@/src/components/ui';
 
+import type { Column } from '@/src/components/templates/table';
 export interface DocumentRegisterColumnDeps {
   t: TFunction;
   documentsById: Map<string, ProjectDocumentRow>;

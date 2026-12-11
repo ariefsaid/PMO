@@ -1,18 +1,13 @@
 import { formatMoneyInputValue } from '@/src/lib/format';
-import { TaxRateFields } from '@/src/components/ui/TaxRateFields';
+import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  EntityFormModal,
-  type SubmitError,
-  NumberField,
-  SelectField,
-  FormSection,
-  FormGrid,
-  useEntityForm,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { parseMoneyInputAtScale } from '@/src/lib/format';
 import { validateWorkOrderAmount } from './workOrderAmountValidation';

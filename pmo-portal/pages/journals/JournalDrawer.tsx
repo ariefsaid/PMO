@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge, Button, ConfirmDialog, DataTable, Drawer, ListState, ReasonDialog, StatusPill, TextArea, useToast,
-  type Column,
-} from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useApproveJournal, useJournal, useMayApproveJournal, usePostJournal, useRequestJournalReversal, useReturnJournal, useSubmitJournal } from '@/src/hooks/useJournals';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
@@ -13,8 +16,9 @@ import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { ApprovedSendFailure } from '@/src/lib/journals/approvedSendFailure';
 import type { JournalDetail, JournalLineRow, JournalListRow } from '@/src/lib/db/journals';
 import { journalErrorOverrides, journalKindLabel } from './journalWords';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** numeric(18,2) from PostgREST (string or number) as exact two-decimal text; '' for zero. */
 const exactText = (v: string | number): string => {
   const s = typeof v === 'number' ? v.toFixed(2) : v;

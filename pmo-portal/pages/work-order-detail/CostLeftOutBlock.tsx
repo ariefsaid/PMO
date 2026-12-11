@@ -1,7 +1,7 @@
 import React, { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { Icon } from '@/src/components/ui';
+import { Icon } from '@/src/components/blocks/Icon';
 import { formatTableMoney } from '@/src/lib/format';
 import { useWorkOrderCostLeftOut } from '@/src/hooks/useWorkOrderCostLeftOut';
 import { summarizeLeftOut, type LeftOutItem, type WorkOrderCostLeftOut } from '@/src/lib/db/workOrderCostLeftOut';

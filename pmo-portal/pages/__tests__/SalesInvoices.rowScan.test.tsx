@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 
@@ -60,8 +60,8 @@ vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: vi.fn
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: [], isError: false }) }));
 vi.mock('@/src/hooks/useOdooRevenue', () => ({ useOdooRevenueCommandsForInvoices: () => ({ data: h.commands }) }));
 vi.mock('@/src/hooks/useOdooPurchase', () => ({ useOdooUnreachable: () => ({ unreachable: false }) }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...real, useToast: () => ({ toast: vi.fn() }) };
 });
 

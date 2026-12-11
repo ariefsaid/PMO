@@ -47,7 +47,7 @@ vi.mock('./index', async (importOriginal) => {
 import { I18nProvider } from './I18nProvider';
 import { useResolvedLocale } from '@/src/hooks/useResolvedLocale';
 import { I18nContext } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 const INSTANT = '2026-06-14T23:30:00.000Z';
 

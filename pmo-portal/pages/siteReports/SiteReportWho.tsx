@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { RecordSection, SelectField } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectField } from '@/src/components/blocks/fields';
 import { useAuth } from '@/src/auth/useAuth';
 import { useCrews } from '@/src/hooks/useCrews';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';

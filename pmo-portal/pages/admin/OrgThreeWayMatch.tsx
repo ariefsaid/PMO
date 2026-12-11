@@ -1,8 +1,12 @@
 import React, { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import { Button, FieldError, ListState, NumberField, Switch } from '@/src/components/ui';
-import { cn } from '@/src/components/ui/cn';
+import { NumberField } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
+import { FieldError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
+import { cn } from '@/src/lib/ui/cn';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { parseMoneyInputAtScale } from '@/src/lib/format';
 import { useSaveThreeWayMatchSettings, useThreeWayMatchHeldCount, useThreeWayMatchSettings } from '@/src/hooks/useMatchSettingsAndLines';

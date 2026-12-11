@@ -49,6 +49,11 @@ describe('JOB-SPK-TRANSFER a keeper opens the transfer record', () => {
     expect(screen.getByRole('link', { name: 'SD-2' })).toHaveAttribute('href', '/stock/documents/d2');
   });
 
+  it('T3 the transfer renders inside the record shell', () => {
+    mount();
+    expect(screen.getByTestId('record-shell')).toHaveTextContent('WOT-7');
+  });
+
   it('with the module off, says so and still offers the way back', () => {
     h.enabled = false;
     mount();

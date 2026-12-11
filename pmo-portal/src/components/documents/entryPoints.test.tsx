@@ -7,7 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MicrosoftReference, ReferenceOwner } from '@/src/lib/m365/reference';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerContext, type DocumentViewerApi } from './viewerContext';
 import type { DocumentViewTarget } from './types';
 

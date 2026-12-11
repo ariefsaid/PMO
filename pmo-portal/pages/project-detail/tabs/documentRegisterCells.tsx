@@ -1,6 +1,8 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
-import { Avatar, Tooltip, StatusPill } from '@/src/components/ui';
+import { Avatar } from '@/src/components/blocks/Avatar';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { projectReference, validMicrosoftBrowserUrl } from '@/src/lib/m365/reference';
 import { isMicrosoftFolder } from './documentUtils';

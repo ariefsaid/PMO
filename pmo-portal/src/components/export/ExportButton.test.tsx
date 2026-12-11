@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ExportButton } from './ExportButton';
 import { BahasaProvider } from '@/test/bahasa';
 

@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
 vi.mock('@/src/hooks/useProjectNumberProposal', () => ({
   useProjectNumberProposal: (clientId: string | null) => clientId

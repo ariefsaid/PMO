@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import Timesheets from './Timesheets';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), submit: vi.fn(), offline: false, deleted: false }));

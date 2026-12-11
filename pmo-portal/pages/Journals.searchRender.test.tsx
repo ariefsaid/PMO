@@ -11,11 +11,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { paints, tableProbe, typeKeystrokes } from '@/test/dataTableProbe';
 
-vi.mock('@/src/components/ui', async (importOriginal) =>
-  (await import('@/test/dataTableProbe')).probeUiModule(await importOriginal<typeof import('@/src/components/ui')>()));
+vi.mock('@/src/components/templates/table', async (importOriginal) =>
+  (await import('@/test/dataTableProbe')).probeUiModule(await importOriginal<typeof import('@/src/components/templates/table')>()));
 
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test (mirrors Journals.test.tsx). ──
 const h = vi.hoisted(() => ({

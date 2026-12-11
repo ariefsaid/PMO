@@ -1,7 +1,9 @@
 import type { StockItemOption } from '@/src/lib/stockItemMatch';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, useToast } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import type { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import type { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import type { useErpItemOptions } from '@/src/hooks/useErpItemOptions';

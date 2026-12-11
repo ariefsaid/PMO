@@ -1,13 +1,17 @@
 import React, { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListState, StatusPill, Tooltip, type Column } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectJournalLines } from '@/src/hooks/useErpJournalLines';
 import { formatCurrency, formatDate } from '@/src/lib/format';
 import type { ErpJournalLine } from '@/src/lib/repositories/erpJournalLines';
 import { AttachJournalLineDialog } from './AttachJournalLineDialog';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * FR-JEC-001/003/004 — the journal entries the accounting system booked to this project, each attachable to a PMO
  * purchase (link only). Their cost is already in Actuals through the ledger, so the list shows no total that could be

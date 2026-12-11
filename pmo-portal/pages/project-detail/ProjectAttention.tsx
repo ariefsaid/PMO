@@ -1,8 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListState, RecordSection, Tooltip } from '@/src/components/ui';
-import { cn } from '@/src/components/ui/cn';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { cn } from '@/src/lib/ui/cn';
 import type { AttentionItem } from '@/src/hooks/useProjectPosition';
 
 /** "Needs attention": what is wrong (with its status word), how big, and the verb that fixes it. */

@@ -3,13 +3,11 @@ import { getYear } from 'date-fns/getYear';
 import { parseISO } from 'date-fns/parseISO';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  ListState,
-  Button,
-  ConfirmDialog,
-  useToast,
-} from '@/src/components/ui';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMilestones, useMilestoneMutations } from '@/src/hooks/useMilestones';
 import { useOrgToday } from '@/src/hooks/useOrgToday';

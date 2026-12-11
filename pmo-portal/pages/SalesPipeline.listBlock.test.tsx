@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
   exportXlsx: vi.fn(async () => undefined),
 }));
 
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }),
 }));

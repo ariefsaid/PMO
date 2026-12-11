@@ -14,7 +14,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { TrailStep } from '@/src/hooks/useAssistantPanel';
-import { Crossfade } from '@/src/components/ui/Crossfade';
+import { Crossfade } from '@/src/components/blocks/Crossfade';
 import { friendlyActivity } from '@/src/lib/agent/activityLabel';
 
 interface ActivityTrailProps {

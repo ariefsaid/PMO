@@ -1,13 +1,17 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Icon, RecordActionZone, TaxBasisLabel } from '@/src/components/ui';
-import { DateField } from '@/src/components/ui/DateField';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { DateField } from '@/src/components/blocks/fields';
 import { LostReasonFields } from '@/components/project-status/LostReasonFields';
 import { lostReasonLabel, lostReasonValid } from '@/src/lib/lostReasons';
 import { formatCurrency, formatDecisionDateNumeric } from '@/src/lib/format';
 import { formatPercent, weightedValue } from '../../components/salesPipeline';
 import type { DealActions } from './useDealActions';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 type Fig = { key: string; label: string; value: React.ReactNode; sub?: React.ReactNode };
 

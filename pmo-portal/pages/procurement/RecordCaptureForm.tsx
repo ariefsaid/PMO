@@ -18,8 +18,14 @@ import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
  */
 import React, { useState } from 'react';
 import type { TFunction } from 'i18next';
-import { DateField } from '@/src/components/ui/DateField';
-import { Button, ConfirmDialog, FieldError, Icon, SelectField, useMoneyInputMask, useToast } from '@/src/components/ui';
+import { DateField } from '@/src/components/blocks/fields';
+import { useMoneyInputMask } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { Input } from '@/src/components/shadcn/input';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { ProcurementInvoiceRow, TaxTreatment } from '@/src/lib/db/procurementLifecycle';

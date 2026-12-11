@@ -11,7 +11,7 @@ import i18next from 'i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import en from '../../../public/locales/en/emailNotifications.json';
 import id from '../../../public/locales/id/emailNotifications.json';
 
@@ -244,5 +244,12 @@ describe('TC-PC-19 Project Control Manager scheduled reports', () => {
     renderStandalone('Project Manager', 'project_manager');
     expect(screen.queryByText('Scheduled reports')).toBeNull();
     expect(sched.list).not.toHaveBeenCalled();
+  });
+
+  it('T2 #3478: standalone, renders inside a SettingsSection with the title as its h2', async () => {
+    const { container } = renderStandalone('Admin', null);
+    await screen.findByText('Morning progress');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Scheduled reports' })).toBeInTheDocument();
   });
 });

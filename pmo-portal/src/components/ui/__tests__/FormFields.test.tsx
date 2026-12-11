@@ -4,18 +4,9 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { formatMoneyInputDraft, parseMoneyInputAtScale } from '@/src/lib/format';
-import {
-  TextField,
-  NumberField,
-  TextArea,
-  SelectField,
-  FieldError,
-  FormErrorStrip,
-  FileInput,
-  FormGrid,
-  FormSection,
-  FormActions,
-} from '../FormFields';
+import { NumberField, FileInput, FormActions } from '../FormFields';
+import { FieldError, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
 
 afterEach(() => resetActiveLocale());
 

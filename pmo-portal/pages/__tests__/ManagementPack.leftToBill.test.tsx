@@ -4,7 +4,7 @@ import i18next from 'i18next';
 import idFinanceHub from '../../public/locales/id/financeHub.json';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 // The real derivation: the page, the home selectors and this test all read the same pack.
 import { buildManagementPack, selectLeftToBillTotals, type ManagementPack as Pack } from '@/src/lib/reports/managementPack';
 import { selectLeftToBillByProject } from '@/src/components/dashboard/restructure/useCompanyFigures';
@@ -12,7 +12,7 @@ import type { ManagementPackFacts } from '@/src/lib/db/managementPack';
 
 const h = vi.hoisted(() => ({ pack: undefined as unknown }));
 
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useManagementPack', () => ({
   useManagementPack: () => ({ data: h.pack, isPending: false, isError: false, error: null, refetch: vi.fn() }),

@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormSection, FormGrid, TextField, FieldError } from '@/src/components/ui';
+import { FormSection, FormGrid, FieldError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { TextField } from '@/src/components/blocks/fields';
 import { useEntityForm } from '@/src/components/ui/useEntityForm';
 import { tierLabel } from './integrationLabels';
 import type { ExternalTier } from '@/src/lib/repositories/types';

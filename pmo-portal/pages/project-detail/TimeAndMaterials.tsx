@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Card, CardHead, CardPad, Combobox, ConfirmDialog, Drawer, EntityFormModal, FieldError, FormGrid,
-  ListState, SelectField, StatusPill, TextArea, TextField, useToast, useEntityForm, type SubmitError,
-} from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FieldError, FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -23,8 +29,8 @@ import type { ProfileRow } from '@/src/lib/db/profiles';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatDayRange, formatNumberExact, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
-import type { ComboboxOption } from '@/src/components/ui/Combobox';
-import { DateField } from '@/src/components/ui/DateField';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
+import { DateField } from '@/src/components/blocks/fields';
 
 interface TimeAndMaterialsProps {
   projectId: string;

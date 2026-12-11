@@ -78,7 +78,8 @@
     "superseded": "Diganti oleh koreksi",
     "title": "Laporan lapangan",
     "version": "Versi {{n}}",
-    "needsPhotoAuthor": "Tambahkan foto formulir kertas sebelum mengirim. Validator tidak bisa menerima laporan tanpa foto itu."
+    "needsPhotoAuthor": "Tambahkan foto formulir kertas sebelum mengirim. Validator tidak bisa menerima laporan tanpa foto itu.",
+    "sections": "Bagian laporan"
   },
   "equipment": {
     "add": "Tambah pemakaian",

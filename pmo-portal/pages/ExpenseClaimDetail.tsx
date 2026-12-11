@@ -1,10 +1,16 @@
-import { ReturnedBanner } from '@/src/components/ui/ReturnedBanner';
+import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
-import { AccessDenied, ListState, RecordHeader, RecordStack, type PageStat, StatusPill, useToast } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { useAuth } from '@/src/auth/useAuth';
@@ -138,8 +144,15 @@ const ExpenseClaimDetail: React.FC = () => {
   return (
     // Phone: the sticky action bar covers the page's foot, so the page reserves its height (published by the bar).
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
-      <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>
-      <RecordHeader
+      <RecordShell
+        trail={[{ label: backLabel, href: '/expenses' }, { label: claim.title }]}
+        back={{ label: backLabel, onBack: goBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
+        items={[{ value: 'overview', label: t('expenseClaims:detail.overview', 'Overview') }]}
+        value="overview"
+        onChange={() => {}}
+        ariaLabel={t('expenseClaims:detail.sections', 'Expense sections')}
+        idBase="expense-claim"
+        header={<RecordHeader
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
@@ -190,8 +203,8 @@ const ExpenseClaimDetail: React.FC = () => {
         )}
         <ExpensePostingNote claimId={claim.id} />
         <div><FollowUpTaskButton type="expense_claim" recordId={claim.id} projectId={claim.project_id} defaultName={claim.claim_number ?? claim.title} finished={claim.status === 'Paid' || claim.status === 'Cancelled'} /></div>
-      </RecordHeader>
-
+      </RecordHeader>}
+      >
       <RecordStack>
         {hasReturnDetails && (
           <ReturnedBanner
@@ -214,6 +227,7 @@ const ExpenseClaimDetail: React.FC = () => {
         <WhenNear><ExpenseReceiptsCard claimId={claim.id} canWrite={canEdit} /></WhenNear>
         <ExpensePostingsCard claimId={claim.id} noteInHeader />
       </RecordStack>
+      </RecordShell>
 
       {editOpen && (
         <ExpenseClaimFormWithChoices

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui';
+import { Icon } from '@/src/components/blocks/Icon';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 
 /**

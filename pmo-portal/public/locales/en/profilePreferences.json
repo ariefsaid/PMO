@@ -12,6 +12,13 @@
     "focused": "Focused",
     "help": "Applied immediately on this device."
   },
+  "navLabel": "On this page",
+  "sections": {
+    "language": "Language and format",
+    "languageSub": "How the app speaks to you and shows numbers and times.",
+    "device": "On this device",
+    "deviceSub": "These stay on this device."
+  },
   "noChanges": "No changes to save",
   "savedDetails": "Saved preferences",
   "deviceSave": "Saved on this device when you select Save."

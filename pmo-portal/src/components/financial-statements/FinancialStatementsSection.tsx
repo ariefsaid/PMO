@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { AccountingSnapshotProvenance } from '@/src/components/AccountingSnapshotProvenance';
-import { Button } from '@/src/components/ui/Button';
-import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { ListState } from '@/src/components/ui/ListState';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatInstantDate } from '@/src/lib/format';
 
 export type FinancialStatementsSectionState =

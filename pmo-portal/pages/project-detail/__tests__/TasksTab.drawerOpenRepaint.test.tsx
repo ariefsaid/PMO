@@ -6,7 +6,7 @@ import React from 'react';
 import { act } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // ── Repository-seam-backed hooks are mocked; the tab is the unit under test. ──

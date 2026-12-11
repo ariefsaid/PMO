@@ -5,7 +5,7 @@ import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 
 /**
@@ -40,7 +40,7 @@ const { pipelineState, lostState, wonState } = vi.hoisted(() => ({
 
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 let desktop = true;
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktop }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktop }));
 vi.mock('@/src/hooks/useDashboard', () => ({
   useSalesPipeline: () => pipelineState,
   useLostDeals: () => lostState,

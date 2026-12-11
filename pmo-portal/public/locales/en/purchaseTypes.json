@@ -37,6 +37,7 @@
   },
   "settings": {
     "title": "Purchase types",
+    "navLabel": "On this page",
     "back": "Procurement",
     "link": "Purchase types",
     "switchTitle": "Use purchase types",

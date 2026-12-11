@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerProvider } from '@/src/components/documents';
 import { AppError } from '@/src/lib/appError';
 
@@ -238,6 +238,12 @@ beforeEach(() => {
 });
 
 describe('DocumentsTab — register rows (AC-DOC-001)', () => {
+  it('T8 renders inside the list page template, with the drawer still available', () => {
+    renderTab();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Documents');
+    expect(screen.getByTestId('documents-register-assembly')).toBeInTheDocument();
+  });
+
   it('reports the loaded document register count from its existing query', () => {
     const onCountChange = vi.fn();
     renderTab('Admin', 'admin-1', '/', false, onCountChange);

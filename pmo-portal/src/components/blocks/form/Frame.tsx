@@ -1,0 +1,100 @@
+import React, { useEffect, useRef } from 'react';
+import { cn } from '@/src/lib/ui/cn';
+import { Icon } from '@/src/components/blocks/Icon';
+
+// ---- FieldError -----------------------------------------------------------
+
+export interface FieldErrorProps {
+  id?: string;
+  children?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * Inline below-field error. `role="alert"` + a leading `alert` icon so the
+ * state is conveyed by icon + text, never red alone. Renders nothing when
+ * there is no message.
+ */
+export const FieldError: React.FC<FieldErrorProps> = ({ id, children, className }) => {
+  if (!children) return null;
+  return (
+    <span
+      id={id}
+      role="alert"
+      className={cn('flex items-center gap-1.5 text-control font-medium text-destructive-text', className)}
+    >
+      <Icon name="alert" className="size-[13px] shrink-0" />
+      {children}
+    </span>
+  );
+};
+
+export interface FormErrorStripProps {
+  children?: React.ReactNode;
+  className?: string;
+}
+
+/** Shared submit-error banner that brings a failed form response into view and reading order. */
+export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, className }) => {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const hasMessage = React.Children.count(children) > 0;
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!hasMessage || !strip) return;
+    strip.scrollIntoView({ block: 'center' });
+    strip.focus({ preventScroll: true });
+  }, [children, hasMessage]);
+
+  if (!hasMessage) return null;
+  return (
+    <div
+      ref={stripRef}
+      role="alert"
+      tabIndex={-1}
+      className={cn(
+        'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+};
+
+export interface FormGridProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * Responsive field grid: 1-col on phone, auto-fit 2-col (`minmax(210px,1fr)`)
+ * from ~480px up (structural, not fluid). Children may opt into full width with
+ * the field's `fullWidth` prop (`col-span-full`).
+ */
+export const FormGrid: React.FC<FormGridProps> = ({ children, className }) => (
+  <div
+    className={cn('grid grid-cols-1 gap-x-4 gap-y-3.5 sm:[grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]', className)}
+  >
+    {children}
+  </div>
+);
+
+export interface FormSectionProps {
+  legend?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}
+
+/** `fieldset`/`legend` group with a subheading title (`field-grouping`). */
+export const FormSection: React.FC<FormSectionProps> = ({ legend, children, className }) => (
+  <fieldset className={cn('m-0 mb-4 border-0 p-0 last:mb-0', className)}>
+    {legend && (
+      <legend className="mb-2 p-0 text-group font-semibold text-foreground">
+        {legend}
+      </legend>
+    )}
+    {children}
+  </fieldset>
+);
+

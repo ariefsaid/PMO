@@ -81,7 +81,8 @@
     "edit": "Ubah",
     "loggedIn": "Dicatat dalam",
     "inServiceSince": "Beroperasi sejak",
-    "lastUsageMonth": "Bulan terakhir dicatat"
+    "lastUsageMonth": "Bulan terakhir dicatat",
+    "sections": "Bagian aset"
   },
   "availability": {
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",
@@ -528,7 +529,8 @@
     "notFound": "Orang ini tidak ditemukan",
     "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
     "active": "Aktif",
-    "actions": "Tindakan orang"
+    "actions": "Tindakan orang",
+    "sections": "Bagian personel"
   },
   "vendorResponse": {
     "title": "Respons vendor terhadap kerusakan",

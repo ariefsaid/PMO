@@ -6,12 +6,12 @@ import { overdueAgeDays } from '@/src/lib/repositories/revenueDisplay';
 import type { MyTask } from '@/src/hooks/useMyTasks';
 import type { ExpenseClaimWithRefs } from '@/src/lib/db/expenseClaims';
 import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
-import { StatusPill } from '@/src/components/ui/StatusPill';
-import { LateText } from '@/src/components/ui/LateText';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { LateText } from '@/src/components/blocks/LateText';
 import { MonthColumns } from '@/src/components/dashboard/charts';
 
 interface PanelState {

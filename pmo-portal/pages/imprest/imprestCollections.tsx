@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { StatusPill, type StatusVariant } from '@/src/components/ui';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency } from '@/src/lib/format';
-import type { Column } from '@/src/components/ui/DataTable';
+import type { Column } from '@/src/components/templates/table/DataTable';
 import type { OpenRequest } from '@/src/lib/imprest/planSeed';
 import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 

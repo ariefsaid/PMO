@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 vi.mock('@/src/components/my/MyDeliveries', () => ({ MyDeliveries: () => null }));
 import ExecutiveDashboard from './ExecutiveDashboard';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { openHiddenReasons, pinHomeLayout } from '@/test/homeLayout';
 
 pinHomeLayout('focused');

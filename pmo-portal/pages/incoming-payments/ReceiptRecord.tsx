@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, Icon, RecordHeader, StatusPill, type Column } from '@/src/components/ui';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
 import { knownUnappliedCash, type ReceiptAllocation } from '@/src/lib/revenue/receiptAllocation';
@@ -9,6 +13,7 @@ import { receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 import { OdooReceiptStatus } from './OdooReceiptStatus';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface Props {
   receipt: IncomingPaymentRow;
   /** Allocations to show (`null` = the source has not reported them). */
@@ -72,17 +77,26 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         {receipt.status === 'Paid' ? t('uxs06.statusReceived', 'Received') : t('uxs06.statusExpected', 'Expected')}
       </StatusPill>;
 
+  const title = odoo && !number
+    ? t('finance:receipts.incomingPaymentUnnumbered', 'Incoming payment, not numbered yet')
+    : t('finance:receipts.incomingPaymentTitle', 'Incoming payment {{number}}', { number: number ?? receipt.id });
+
   return (
     <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
       <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3">
         <Icon name="back" className="size-4" />
         {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
       </Button>
-      <RecordHeader
+      <RecordShell
+        trail={[{ label: t('uxs06.backToReceipts', 'Back to Incoming Payments'), href: '/finance/receivables' }, { label: title }]}
+        items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}
+        value="overview"
+        onChange={() => {}}
+        ariaLabel={t('finance:record.receiptSections', 'Receipt sections')}
+        idBase="receipt-record"
+        header={<RecordHeader
         icon={null}
-        name={odoo && !number
-          ? t('finance:receipts.incomingPaymentUnnumbered', 'Incoming payment, not numbered yet')
-          : t('finance:receipts.incomingPaymentTitle', 'Incoming payment {{number}}', { number: number ?? receipt.id })}
+        name={title}
         status={status}
         meta={receipt.customer_name ?? '—'}
         stats={[
@@ -93,8 +107,8 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
           },
           ...missingHeaderFacts,
         ]}
-      />
-
+      />}
+      >
       <dl className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
         {facts.map((f) => (
           <div key={f.label}>
@@ -131,6 +145,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
           accessibleName={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')}
         />
       )}
+      </RecordShell>
     </main>
   );
 };

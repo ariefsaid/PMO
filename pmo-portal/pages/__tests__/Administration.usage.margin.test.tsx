@@ -23,6 +23,18 @@ const baseRow: UsageSummaryRow = {
   margin_usd: null,
 };
 
+describe('AdministrationUsage — list page template', () => {
+  it('renders the rows, the pricing note and the states inside the template card', () => {
+    const { unmount } = render(<AdministrationUsage rows={[baseRow]} isPending={false} isError={false} onRetry={vi.fn()} />);
+    const card = screen.getByRole('table').closest('[data-slot="card"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card).toContainElement(screen.getByText(/pricing not yet configured/i));
+    unmount();
+    render(<AdministrationUsage rows={[]} isPending={false} isError={false} onRetry={vi.fn()} />);
+    expect(screen.getByText('No usage yet').closest('[data-slot="card"]')).not.toBeNull();
+  });
+});
+
 describe('AdministrationUsage — token counts', () => {
   it('identifies input and output counts separately', () => {
     render(<AdministrationUsage rows={[baseRow]} isPending={false} isError={false} onRetry={vi.fn()} />);

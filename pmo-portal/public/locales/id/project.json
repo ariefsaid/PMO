@@ -1088,6 +1088,7 @@
       }
     },
     "documents": {
+      "title": "Dokumen",
       "category": {
         "microsoftFolders": "Folder Microsoft",
         "uncategorized": "Tanpa kategori"

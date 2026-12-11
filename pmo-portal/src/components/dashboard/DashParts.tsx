@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead } from '@/src/components/ui/Card';
-import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
-import { StatusPill } from '@/src/components/ui/StatusPill';
-import { cn } from '@/src/components/ui/cn';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { cn } from '@/src/lib/ui/cn';
 import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useOrgToday } from '@/src/hooks/useOrgToday';

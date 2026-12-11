@@ -29,6 +29,11 @@ describe('SafetySummary', () => {
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(h.enabled.refetch).toHaveBeenCalled();
   });
+  it('renders inside the list page template', () => {
+    renderAt();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Safety summary');
+    expect(within(screen.getByTestId('list-page-header')).getByTestId('safety-client-view')).toBeInTheDocument();
+  });
   it('shows hours as hours (minutes only when there are some) and the counts as counts', () => {
     renderAt();
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h');

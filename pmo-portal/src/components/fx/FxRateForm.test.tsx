@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
-import type { SubmitError } from '@/src/components/ui';
+import type { SubmitError } from '@/src/components/blocks/form';
 import type { FxRateRow } from '@/src/lib/repositories/types';
 import FxRateForm from './FxRateForm';
 import { commonCatalogue } from '@/test/commonCatalogue';

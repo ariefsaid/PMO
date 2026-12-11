@@ -39,6 +39,7 @@
   },
   "console": {
     "organisationHeading": "Organisasi dan paket",
+    "readOnlyHeading": "Fitur",
     "organisation": "Organisasi",
     "organisationHelper": "Status efektif menunjukkan pengaturan tersimpan. Perubahan diterapkan setelah Anda memilih Simpan.",
     "plan": "Paket",

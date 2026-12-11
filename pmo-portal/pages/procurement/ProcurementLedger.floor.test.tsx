@@ -49,8 +49,8 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
   useProcurementRecordMutations: () => mutState,
 }));
 
-vi.mock('@/src/components/ui', async (orig) => {
-  const actual = await orig<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
+  const actual = await orig<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });
 

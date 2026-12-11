@@ -20,7 +20,9 @@
  */
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Drawer, Icon, useToast } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { procurementFileTarget } from '@/src/components/documents/targets/procurement';
 import { useViewerOnDemand } from '@/src/components/documents/viewerContext';
 import { useProcurementFiles } from '@/src/hooks/useProcurementFiles';

@@ -1,19 +1,27 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, EntityFormModal, FormGrid, Icon, ListState, NumberField, RecordMenu, RecordSection, SelectField,
-  TextField, useEntityForm, useToast, type Column, type SubmitError,
-} from '@/src/components/ui';
-import { cn } from '@/src/components/ui/cn';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { cn } from '@/src/lib/ui/cn';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useExpenseClaimMutations } from '@/src/hooks/useExpenseClaims';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { ExpenseClaimLineRow, ExpenseLineInput, ExpenseType } from '@/src/lib/db/expenseClaims';
 import { expenseTypeLabel } from './expenseLabels';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** A claim's lines (FR-EXP-003/063). Editable only by the claimant while Draft/Rejected (RLS is the authority);
  *  the claim total is the server's Σ lines — the footer sum here is display, in integer cents. */
 export interface ExpenseLinesCardProps {

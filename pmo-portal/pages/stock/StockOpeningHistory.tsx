@@ -3,8 +3,12 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, DataTable, DateField, ListPage, ListState, useToast, type Column } from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { DateField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -22,6 +26,7 @@ import { ImportParseError } from '@/src/lib/import/types';
 import { makeStockMovementHistoryDescriptor, movementRowFromCells, STOCK_MOVEMENT_MAX_ROWS, type StockMovementRow } from '@/src/lib/import/stockMovementHistoryDescriptor';
 import type { OpeningPreviewRow } from '@/src/lib/db/stockOpening';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MAX_SHOWN_CLIENT_ERRORS = 100;
 

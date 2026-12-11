@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { GateNotice, PageHeader, StatusPill } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { ORG_SETTINGS, ORG_SETTING_GROUPS, orgSettingKeys, type OrgSettingGroup, type OrgSettingKey } from '@/src/lib/orgSettingsCatalogue';

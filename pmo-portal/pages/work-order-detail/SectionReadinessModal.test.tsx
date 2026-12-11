@@ -1,7 +1,7 @@
 import { it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 import { SectionReadinessModal } from './SectionReadinessModal';
 

@@ -5,7 +5,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { orgSwitch, type OrgSwitchKey } from '@/src/lib/repositories/orgSwitches';
 import { useOrgSwitch, useSetOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { FieldError, ListState } from '@/src/components/ui';
+import { FieldError } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from './SettingSwitch';
 
 interface Props {

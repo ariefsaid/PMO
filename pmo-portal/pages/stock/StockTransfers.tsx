@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, DataTable, ListPage, ListState, StatusPill, useColumnVisibility, type Column,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -14,6 +15,7 @@ import type { StockTransfer } from '@/src/lib/repositories/stockTransfers';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** The groups in the order a person acts on them: a shortfall waits for a decision, then what is still on the road. */
 const GROUPS = ['short', 'inTransit', 'closed'] as const;
 const groupOf = (r: StockTransfer): (typeof GROUPS)[number] =>

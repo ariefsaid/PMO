@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import { ReasonDialog } from '@/src/components/ui/ReasonDialog';
-import { SelectField, TextField } from '@/src/components/ui/FormFields';
-import { DateField } from '@/src/components/ui/DateField';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { DateField } from '@/src/components/blocks/fields';
 import { usePermission } from '@/src/auth/usePermission';
 import { useClaimStepMutations, useStepTemplates } from '@/src/hooks/useBillingSteps';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';

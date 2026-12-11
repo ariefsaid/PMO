@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, EntityFormModal, FieldError, ListState, SelectField, TextField, type Column } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import type { BillRow } from '@/src/lib/db/vendorWithholdingSlips';
 import type { PphType } from '@/src/lib/vendorWithholding';
@@ -11,8 +16,9 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
 import { VendorInvoiceIdentity } from '@/src/components/procurement/VendorInvoiceIdentity';
 import { vendorInvoiceIdentityAccessibleLabel } from '@/src/components/procurement/vendorInvoiceIdentityLabels';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 export interface VendorWithholdingSlipModalProps {
   invoice: ProcurementInvoiceRow;
   vendorId: string;

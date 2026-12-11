@@ -1,4 +1,8 @@
 {
+  "integrationsPersonal": {
+    "navLabel": "On this page",
+    "section": "Microsoft 365"
+  },
   "orgSwitch": {
     "loadError": "Couldn't load this setting",
     "adminOnly": "Only an Admin can change this."
@@ -621,6 +625,7 @@
       "expensePostingOff": "Expense posting off"
     },
     "modules": {
+      "title": "Modules",
       "intro": "Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.",
       "peopleCrews": {
         "label": "People and crews",
@@ -1178,6 +1183,7 @@
     "intro": "Turn approved timesheet hours into cost in money on each work order, at a cost rate you set for a person or a role. This is cost only, not pay.",
     "loadError": "Couldn't load labour cost settings",
     "switch": "Cost approved hours in money",
+    "switchRow": "Labour cost in money",
     "adminOnly": "Only an Admin or Finance can change labour cost settings.",
     "locked": "This would change hours already priced on approved timesheets. Start the new rate after the last priced day.",
     "duplicate": "A rate for this person, role or class already starts on that date.",

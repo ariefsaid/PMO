@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tooltip } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
 import type { TFunction } from 'i18next';
 import type { WorkOrderRow, WorkOrderStatus } from '@/src/lib/db/workOrders';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';

@@ -5,9 +5,9 @@ import { Kanban, KanbanColumn, KanbanCard } from '../Kanban';
 import { LifecycleStepper } from '../LifecycleStepper';
 import { Funnel } from '../Funnel';
 import { GateNotice } from '../GateNotice';
-import { RecordHeader } from '../RecordHeader';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { Tabs } from '../Tabs';
-import { StatTiles } from '../StatTiles';
+import { StatTiles } from '@/src/components/blocks/figures';
 
 describe('Kanban', () => {
   it('renders columns; empty column shows its message', () => {

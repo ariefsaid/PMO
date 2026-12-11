@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EllipsisIcon } from 'lucide-react';
-import { Button, ConfirmDialog, DataTable, ListState, NumberField, RecordSection, SelectField, TextArea, useToast, type Column } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Button as LibButton } from '@/src/components/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
@@ -10,6 +16,7 @@ import { standingTotal, type ReportDayWorker } from '@/src/lib/db/attendanceSeco
 import type { Standing } from '@/src/lib/repositories/attendanceSecondRecords';
 import { useReportDayHours, useSecondRecordMutations } from '@/src/hooks/useAttendanceSecondRecords';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * The day's hours on a site report, person by person (pay-time, FR-PAY-007). The figure that stands is the one that is paid and
  * costed; a second record (a surveyor's or timekeeper's) sits beside it until a person the organisation names decides. UI only:

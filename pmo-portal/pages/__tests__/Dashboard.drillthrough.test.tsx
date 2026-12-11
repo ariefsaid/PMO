@@ -126,8 +126,8 @@ vi.mock('@/src/auth/impersonation', () => ({
 }));
 
 import { CompanyDashboard } from '@/src/components/dashboard/hub/company/CompanyDashboard';
-import { ToastProvider } from '@/src/components/ui/Toast';
-import { KPITile } from '@/src/components/ui/KPITile';
+import { ToastProvider } from '@/src/components/blocks/Toast';
+import { KPITile } from '@/src/components/blocks/figures';
 
 const renderExec = () =>
   render(

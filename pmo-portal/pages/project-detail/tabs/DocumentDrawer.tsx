@@ -2,13 +2,18 @@ import { isMicrosoftFolder } from './documentUtils';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Drawer, GateNotice, Icon, StatusPill, type RowMenuItem } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { formatDay } from '@/src/lib/format';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
 
+import { type RowMenuItem } from '@/src/components/templates/table';
 // ── D12: read-first quick-view drawer + inline status workflow ────────────────
 
 interface LineageButtonProps {

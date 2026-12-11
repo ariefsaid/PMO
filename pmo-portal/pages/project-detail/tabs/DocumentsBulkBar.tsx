@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import type { DocStatus } from '@/src/lib/db/documents';
 
 /** The selected-documents action bar (download, bulk status, export, clear). */

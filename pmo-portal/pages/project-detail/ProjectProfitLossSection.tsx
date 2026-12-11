@@ -5,7 +5,7 @@ import { FinancialStatementsSection, type FinancialStatementsSectionState } from
 import { ProjectStatementTotals } from '@/src/components/financial-statements/ProjectStatementTotals';
 import { StatementPeriodPicker, type StatementPeriodKind } from '@/src/components/financial-statements/StatementPeriodPicker';
 import { OdooStatementsSection } from '@/src/components/financial-statements/OdooStatementsSection';
-import { FormGrid } from '@/src/components/ui/FormFields';
+import { FormGrid } from '@/src/components/blocks/form';
 import { useOdooLedgerMode } from '@/src/hooks/useOdooLedger';
 import { LedgerModeNotice } from '@/src/components/odoo-ledger/LedgerModeNotice';
 import { useFinancialStatement, useFinancialStatementCatalogue } from '@/src/hooks/useFinancialStatements';

@@ -12,7 +12,6 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 vi.mock('@/src/components/integrations/M365ConnectionCard', () => ({
@@ -31,7 +30,6 @@ afterEach(() => cleanup());
 describe('Integrations — the PERSONAL connection route (AC-ADMIA-006)', () => {
   it('labels the route as personal integrations with a separating description', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /about my integrations/i }));
     // The page-level h1 identifies the personal surface, not the org surface.
     expect(screen.getByRole('heading', { level: 1, name: 'My integrations' })).toBeInTheDocument();
     // Supporting copy is explicitly personal-account scope.
@@ -42,11 +40,18 @@ describe('Integrations — the PERSONAL connection route (AC-ADMIA-006)', () => 
 
   it('AC-M365LOC-007: the intro does not promise documents or a calendar in projects (a connection alone proves neither)', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /about my integrations/i }));
     const intro = screen.getByText(/your own microsoft 365 account/i);
     expect(intro.textContent).not.toMatch(/documents|calendar|into projects/i);
     // It says what a connection does grant: access to what the user's own account can reach.
     expect(intro).toHaveTextContent(/PMO Portal can reach the content it has access to/i);
+  });
+
+  it('T2 #3478: renders inside the settings page template with the card in a section', () => {
+    const { container } = renderPage();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    const section = container.querySelector('[data-settings-section]');
+    expect(section).not.toBeNull();
+    expect(section).toContainElement(screen.getByTestId('personal-m365-card'));
   });
 
   it('does not claim that a personal connection makes the organization integration ready', () => {

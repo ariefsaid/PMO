@@ -1,11 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead } from '@/src/components/ui/Card';
-import { cn } from '@/src/components/ui/cn';
-import { ListState } from '@/src/components/ui/ListState';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { cn } from '@/src/lib/ui/cn';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatTileMoney } from '@/src/lib/format';
 import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { SplitBar, type SplitBarPart } from '@/src/components/finance/SplitBar';
 import type { OwedSplit } from '@/src/components/dashboard/restructure/useCompanyFigures';
 import { CardLink } from './OverviewCards';

@@ -14,7 +14,7 @@ import {
   roleVariant,
   budgetVersionVariant,
 } from '../../lib/status/statusVariants';
-import type { StatusVariant } from '../../components/ui/StatusPill';
+import type { StatusVariant } from '../../components/blocks/StatusPill';
 
 const FORBIDDEN_FOR_CATEGORY: StatusVariant = 'open';
 const FORBIDDEN_GREEN_FOR_ROLE: StatusVariant = 'won'; // workflow-green must not be used for categorical role

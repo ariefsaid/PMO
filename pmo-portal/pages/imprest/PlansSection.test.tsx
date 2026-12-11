@@ -3,7 +3,7 @@ import React from 'react';
 import i18next from 'i18next';
 import { render, screen, within, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import enWaitingList from '../../public/locales/en/waitingList.json';
 import idWaitingList from '../../public/locales/id/waitingList.json';
 import enImprest from '../../public/locales/en/imprest.json';
@@ -25,6 +25,14 @@ vi.mock('@/src/components/ui', async (importOriginal) => {
   };
   return { ...actual, Button: ButtonWithVariant };
 });
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
+  const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
+    const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
+    return React.createElement(actual.Button, buttonProps);
+  };
+  return { ...actual, Button: ButtonWithVariant };
+});
 
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 const mut = () => ({ mutateAsync: vi.fn().mockResolvedValue('x'), isPending: false });
@@ -39,7 +47,7 @@ vi.mock('@/src/hooks/useImprest', () => ({
   useCreatePlan: () => h.m.createPlan, useSavePlanLine: () => h.m.savePlanLine,
   useDeletePlanLine: () => h.m.deletePlanLine, useTransitionPlan: () => h.m.transitionPlan,
 }));
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 

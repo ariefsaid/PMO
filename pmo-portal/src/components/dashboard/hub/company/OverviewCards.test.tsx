@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { InvoicedCollectedCard } from './OverviewCards';
 
 const renderCard = (months: Array<{ month: string; amount: number }> | undefined, collectedByMonth: Map<string, number> | undefined, periodMonths?: string[]) => render(

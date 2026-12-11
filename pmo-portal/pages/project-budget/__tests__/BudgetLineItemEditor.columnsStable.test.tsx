@@ -15,8 +15,8 @@ const probes = vi.hoisted(() => ({
   columnIdentities: [] as unknown[],
 }));
 
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/templates/table/DataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/DataTable')>();
   const CountingDataTable: React.FC<React.ComponentProps<typeof actual.DataTable>> = (props) => {
     probes.columnIdentities.push(props.columns);
     return <actual.DataTable {...props} />;

@@ -56,7 +56,7 @@ vi.mock('@/src/lib/repositories/workOrderLists', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories/workOrderLists')>();
   return { ...actual, workOrderListRepository: { ...actual.workOrderListRepository, list: async () => [] } };
 });
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
 

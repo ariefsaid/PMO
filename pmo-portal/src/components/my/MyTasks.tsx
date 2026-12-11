@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import type { MyHomeTask } from '@/src/lib/repositories/myHome';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { MySection } from './MySection';

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { DataTable, type Column, type SortState } from '@/src/components/ui/DataTable';
+import { DataTable, type Column, type SortState } from '@/src/components/templates/table/DataTable';
 import type { ProjectPortfolioRow } from '@/src/lib/projectPortfolio';
 import { sortPortfolioRows } from '@/src/lib/projectPortfolio';
 import { formatTableMoney } from '@/src/lib/format';

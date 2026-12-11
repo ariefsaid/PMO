@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
-import { Button, Icon } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { usePermission, type PermissionCtx } from '@/src/auth/usePermission';
 import type { Entity } from '@/src/auth/policy';
 import type { ImportDescriptor } from '@/src/lib/import';

@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { Switch } from '@/src/components/ui';
+import { Switch } from '@/src/components/blocks/Switch';
 
 /**
  * The one look for an organisation setting that is on or off and saves as it is flipped (#1126): the switch, the setting's

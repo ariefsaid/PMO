@@ -14,7 +14,7 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { addBuilderFilter, removeBuilderFilter } from './projectFilterBuilder.helpers';
 

@@ -2,7 +2,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams, Link } from 'react-router';
-import { AccessDenied, Button, DataTable, Icon, ListPage, SearchMini, StatusPill, Tabs, tabId, tabPanelId, type Column } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { Tabs } from '@/src/components/blocks/Tabs';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useMasterRecords, useMasterSummary, useOdooConnection } from '@/src/hooks/useOdoo';
 import type { DirectoryKind, MasterRecord } from '@/src/lib/repositories/types';
 import { OdooConnectionBanner } from '@/src/components/integrations/odoo/OdooConnectionBanner';
@@ -11,6 +17,7 @@ import { useOdooCan } from '@/src/components/integrations/odoo/useOdooCan';
 import { missingForKind } from '@/src/lib/adapterSeam/odoo/kinds';
 import { formatDay, formatNumberWhole, formatPercent } from '@/src/lib/format';
 
+import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
 const PAGE_SIZE = 50;
 const LOCATION_CAP = 1000;   // the platform's max rows per read; more than this for one page of warehouses shows a notice
 type PageKind = Exclude<DirectoryKind, 'location'>;

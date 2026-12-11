@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { render, screen, act } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Crossfade } from '../Crossfade';
-import { useExitPresence } from '../useExitPresence';
 
 const css = readFileSync('index.css', 'utf8');
 
@@ -45,21 +44,6 @@ describe('#1970 motion', () => {
     expect(screen.getByText('new')).toBeTruthy();
     act(() => { vi.advanceTimersByTime(250); });
     expect(screen.queryByText('old')).toBeNull();
-    vi.useRealTimers();
-  });
-
-  it('useExitPresence stays mounted for the exit, then unmounts', () => {
-    vi.useFakeTimers();
-    document.documentElement.style.setProperty('--motion-test-out', '100ms');
-    const Probe = ({ open }: { open: boolean }) => {
-      const { mounted, closing } = useExitPresence(open, '--motion-test-out');
-      return mounted ? <p>{closing ? 'closing' : 'open'}</p> : null;
-    };
-    const { rerender } = render(<Probe open />);
-    rerender(<Probe open={false} />);
-    expect(screen.getByText('closing')).toBeTruthy();
-    act(() => { vi.advanceTimersByTime(120); });
-    expect(screen.queryByText('closing')).toBeNull();
     vi.useRealTimers();
   });
 });

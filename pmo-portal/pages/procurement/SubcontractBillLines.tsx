@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePoPosition } from '@/src/hooks/useSubcontract';
 import { formatCurrency, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import { prefillBillLines } from '@/src/lib/subcontracts/subcontractRules';

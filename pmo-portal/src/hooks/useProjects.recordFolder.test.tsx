@@ -8,12 +8,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider, useOptionalToast } from '@/src/components/ui/Toast';
+import { ToastProvider, useOptionalToast } from '@/src/components/blocks/Toast';
 import type { Role } from '@/src/auth/AuthContext';
 
 const toastSpy = vi.hoisted(() => vi.fn());
-vi.mock('@/src/components/ui/Toast', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/src/components/ui/Toast')>()),
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/components/blocks/Toast')>()),
   useOptionalToast: () => ({ toast: toastSpy }),
 }));
 const { project, integrations, m365RecordFolders, order } = vi.hoisted(() => ({

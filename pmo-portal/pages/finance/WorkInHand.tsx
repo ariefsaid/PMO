@@ -1,11 +1,14 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, ListState, PageHeader, ViewToggle } from '@/src/components/ui';
-import { KPIRow, KPITile } from '@/src/components/ui/KPITile';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
-import { useFigureReport, type HiddenFigure } from '@/src/components/ui/useFigureScope';
-import { AccessDenied } from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { ListState } from '@/src/components/blocks/ListState';
+import type { StatTile } from '@/src/components/blocks/figures';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
+import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkInHand } from '@/src/hooks/useWorkInHand';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
@@ -46,25 +49,24 @@ const HiddenReport: React.FC<{ figures: HiddenFigure[] }> = ({ figures }) => {
   return null;
 };
 
-const Totals: React.FC<{ group: WipCurrencyGroup }> = ({ group }) => {
+/** The per-currency figures as list-page summary tiles. With more than one currency the label names it, so no two tiles read alike. */
+function useTotalsTiles(groups: WipCurrencyGroup[]): StatTile[] {
   const { t } = useTranslation('workInHand');
   const money = useMoney();
-  const tot: WipTotals = group.totals;
-  const ratePresent = tot.ratePerMonthCents > 0n;
-  return (
-    <KPIRow aria-label={group.currency} className="grid-cols-1 min-[640px]:grid-cols-2">
-      <KPITile
-        icon="grid" tone="blue" label={t('tile.left', 'Left to bill')}
-        value={money(tot.leftToBillCents, group.currency)}
-      />
-      <KPITile
-        icon="grid" tone="blue" label={t('tile.rate', 'Billing rate per month')}
-        value={ratePresent ? money(tot.ratePerMonthCents, group.currency) : null}
-        unavailableReason={ratePresent ? undefined : t('tile.rateUnknown', 'no row has a billing rate')}
-      />
-    </KPIRow>
-  );
-};
+  return groups.flatMap((group) => {
+    const tot: WipTotals = group.totals;
+    const ratePresent = tot.ratePerMonthCents > 0n;
+    const suffix = groups.length > 1 ? ` (${group.currency})` : '';
+    return [
+      { label: `${t('tile.left', 'Left to bill')}${suffix}`, value: money(tot.leftToBillCents, group.currency) },
+      {
+        label: `${t('tile.rate', 'Billing rate per month')}${suffix}`,
+        value: ratePresent ? money(tot.ratePerMonthCents, group.currency) : null,
+        unavailableReason: ratePresent ? undefined : t('tile.rateUnknown', 'no row has a billing rate'),
+      },
+    ] as StatTile[];
+  });
+}
 
 const MonthsTable: React.FC<{ row: WipRow; currency: string }> = ({ row, currency }) => {
   const { t } = useTranslation('workInHand');
@@ -179,6 +181,7 @@ const WorkInHand: React.FC = () => {
   const facts = query.facts;
   const rows = query.rows;
   const groups = React.useMemo(() => (facts ? rankWorkInHand(rows, order, facts.orgCurrency) : []), [facts, rows, order]);
+  const totalsTiles = useTotalsTiles(groups);
   const incompleteRows = React.useMemo(() => rows.filter((r) => r.state === 'incomplete'), [rows]);
   const hidden = React.useMemo(() => (facts ? hiddenFigures(rows, { noValueContractCount: facts.noValueContractCount, undatedInvoiceCount: facts.undatedInvoiceCount, truncated: facts.truncated }) : null), [facts, rows]);
 
@@ -215,39 +218,38 @@ const WorkInHand: React.FC = () => {
   const attention = rows.filter((r) => r.state === 'figures' && (r.overBilled || (r.rate?.state === 'none' && (r.leftToBillCents ?? 0n) > 0n)));
   const sharedAttentionReason = attention.length > 1 && attention.every((r) => !r.overBilled && noRateCause(r) === noRateCause(attention[0])) ? noRateCause(attention[0]) : null;
 
-  const header = (
-    <PageHeader
+  const managedScope = isProjectManager ? <p className="text-control text-muted-foreground">{t('managedScope', 'These figures cover only projects assigned to you.')}</p> : null;
+  const frame = (body: React.ReactNode, summary?: { tiles: StatTile[] }) => (
+    <ListPage
       title={isProjectManager ? t('titleManaged', 'My work in hand') : t('title', 'Work in hand')}
-      count={facts ? <span data-testid="wih-as-of">{t('asOf', { date: formatDay(facts.asOf), defaultValue: 'As of {{date}}' })}</span> : undefined}
       help={<>
         <p>{t('help.leftToBill', 'Left to bill is the value not yet invoiced: the contract or work-order value less invoiced work, before tax. Draft and cancelled invoices do not count.')}</p>
         <p>{t('help.rate', 'Billing rate per month is invoiced work in the last 6 complete months, divided by the months since billing began (at most 6).')}</p>
         <p>{t('help.backlog', "Months of backlog per row is Left to bill divided by the row's billing rate. Months of work in hand divides organisation-currency work in hand by the Admin's monthly capacity; other currencies are not converted or included.")}</p>
       </>}
       helpSubject={t('title', 'Work in hand')}
-    />
+      summary={summary}
+      banner={(facts || managedScope) ? <>
+        {facts && <p className="text-control text-muted-foreground" data-testid="wih-as-of">{t('asOf', { date: formatDay(facts.asOf), defaultValue: 'As of {{date}}' })}</p>}
+        {managedScope}
+      </> : undefined}
+    >
+      <div className="min-w-0 p-3">{body}</div>
+    </ListPage>
   );
 
   if (query.isLoading) {
-    return <div className="min-w-0">{header}{isProjectManager && <p className="mb-3 text-control text-muted-foreground">{t('managedScope', 'These figures cover only projects assigned to you.')}</p>}<ListState variant="loading" shape="table" rows={5} loadingLabel={t('loading', 'Loading work in hand')} /></div>;
+    return frame(<ListState variant="loading" shape="table" rows={5} loadingLabel={t('loading', 'Loading work in hand')} />);
   }
   if (query.isError || !facts || !hidden) {
-    return (
-      <div className="min-w-0">
-        {header}
-        {isProjectManager && <p className="mb-3 text-control text-muted-foreground">{t('managedScope', 'These figures cover only projects assigned to you.')}</p>}
-        <ListState variant="error" title={t('error.title', "Couldn't load work in hand")} retryLabel={t('error.retry', 'Try again')} onRetry={() => void query.refetch()} />
-      </div>
-    );
+    return frame(<ListState variant="error" title={t('error.title', "Couldn't load work in hand")} retryLabel={t('error.retry', 'Try again')} onRetry={() => void query.refetch()} />);
   }
 
   const nothingRanked = groups.length === 0 && incompleteRows.length === 0;
 
   return (
     <FigureScope>
-      <div className="min-w-0">
-        {header}
-        {isProjectManager && <p className="mb-3 text-control text-muted-foreground">{t('managedScope', 'These figures cover only projects assigned to you.')}</p>}
+      {frame(<>
         <HiddenReport figures={hiddenFigureList} />
         <div className="mb-3"><FigureHiddenLine compact /></div>
         {nothingRanked ? (
@@ -288,7 +290,6 @@ const WorkInHand: React.FC = () => {
               <Card key={group.currency} role="region" aria-labelledby={`wih-${group.currency}`} data-testid={`wih-group-${group.currency}`}>
                 <CardHead id={`wih-${group.currency}`}>{group.currency}</CardHead>
                 <CardPad className="space-y-[var(--space-panel-gap)]">
-                  <Totals group={group} />
                   <GroupTable group={group} />
                 </CardPad>
               </Card>
@@ -315,7 +316,7 @@ const WorkInHand: React.FC = () => {
             )}
           </div>
         )}
-      </div>
+      </>, nothingRanked ? undefined : { tiles: totalsTiles })}
     </FigureScope>
   );
 };

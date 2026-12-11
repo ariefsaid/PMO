@@ -1,7 +1,7 @@
 /** FR-OPP-090 (AC-OPP-080): the plain-words Odoo state of one purchase record, the age of the last read, and the next step. */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatRelativeTime } from '@/src/lib/format';
 import { matchRefusalReasonKey, type OdooOutcome as Outcome, type OdooOutcomeClass } from '@/src/lib/procurement/odooOutcome';
 

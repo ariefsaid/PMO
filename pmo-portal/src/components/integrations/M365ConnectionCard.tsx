@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button, Card, Icon } from '@/src/components/ui';
-import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useFeature } from '@/src/auth/useFeature';
 import { formatDay } from '@/src/lib/format';
 import {

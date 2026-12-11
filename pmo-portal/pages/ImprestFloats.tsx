@@ -1,10 +1,17 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Card, Combobox, DataTable, Icon, EntityFormModal, FormGrid, ListPage, ListState, TextField, parsePageParam, useClampPage, useColumnVisibility, useEntityForm, useToast, useUrlFilters,
-  type Column, type SubmitError,
-} from '@/src/components/ui';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';
@@ -20,6 +27,7 @@ import { offerablePeople } from '@/src/lib/assignablePeople';
 import { ListFilterChips } from './lists/ListFilterChips';
 import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 type FloatListRow = ImprestFloatListRow & { position?: ImprestPosition | null };
 type Figure = 'cash_book' | 'advances_out' | 'receipts_waiting' | 'gap' | 'count';
 

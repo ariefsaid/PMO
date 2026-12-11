@@ -20,6 +20,14 @@ vi.mock('@/src/components/ui', async (importOriginal) => {
   };
   return { ...actual, Button: ButtonWithVariant };
 });
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
+  const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
+    const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
+    return React.createElement(actual.Button, buttonProps);
+  };
+  return { ...actual, Button: ButtonWithVariant };
+});
 
 import { accountUnusableText } from '@/src/lib/integrations/erpSendRefusal';
 import { ConnectProposalReview } from './ConnectProposalReview';

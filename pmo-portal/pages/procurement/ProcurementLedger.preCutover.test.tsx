@@ -13,8 +13,8 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => authState }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager', canImpersonate: false, viewAs: vi.fn() }),
 }));
-vi.mock('@/src/components/ui', async (orig) => {
-  const actual = await orig<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
+  const actual = await orig<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });
 vi.mock('@/src/hooks/useProcurementFiles', () => ({

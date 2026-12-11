@@ -1,13 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Icon,
-  RecordHeader,
-  StatusPill,
-  type PageStat,
-  type RecordMenuItem,
-} from '@/src/components/ui';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';

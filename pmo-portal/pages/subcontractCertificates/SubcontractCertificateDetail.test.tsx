@@ -9,7 +9,7 @@ import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { CertificateView } from '@/src/lib/db/subcontractCertificates';
 
 /** AC-SPC-019 — the certificate screen in each state, in English and Bahasa Indonesia: every figure, exclusion reason and refusal renders. */
@@ -92,6 +92,14 @@ const renderPage = (lng: 'en' | 'id' = 'en') => render(
 beforeEach(() => { h.isError = false; h.userId = 'u-prep'; h.realRole = 'Finance'; h.pm = 'pm1'; Object.keys(h.m).forEach((k) => delete h.m[k]); });
 
 describe('subcontract certificate screen', () => {
+  it('renders inside the record template', () => {
+    h.view = make('draft');
+    renderPage();
+    const shell = screen.getByTestId('record-shell');
+    expect(shell).toContainElement(screen.getByTestId('spc-status'));
+    expect(shell).toContainElement(screen.getByTestId('spc-net'));
+    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+  });
   it('AC-SPC-019 draft: every figure, the cap picture and every exclusion reason render, with the preparer\'s actions', async () => {
     h.view = make('draft');
     renderPage();

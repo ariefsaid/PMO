@@ -1,7 +1,7 @@
 import { CheckIcon } from 'lucide-react';
 import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../ui/Button';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { SettingsSaveContext, type SaveEntry } from './settingsSaveContext';
 
 /** Runs the existing independent writes; each setting retains its own error handling. */

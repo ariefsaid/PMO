@@ -21,20 +21,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useLocation } from 'react-router';
-import {
-  ListState,
-  UnsavedChangesDialog,
-  TextField,
-  TextArea,
-  SelectField,
-  FormGrid,
-  FormSection,
-  Button,
-  Icon,
-  ConfirmDialog,
-  useToast,
-  type SelectOption,
-} from '@/src/components/ui';
+import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField, type SelectOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useUserView, useUserViewMutations } from '@/src/hooks/useUserViews';
 import type { UserViewRow } from '@/src/lib/db/userViews';
 import { useAuth } from '@/src/auth/useAuth';

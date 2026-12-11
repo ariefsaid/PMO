@@ -40,7 +40,7 @@ try {
     return `  ${JSON.stringify(name)}: (\n    <>\n${renderChildren(readFileSync(source, 'utf8'))}\n    </>\n  ),`;
   }).join('\n');
   const output = `import React from 'react';\n\n/** Selected Lucide SVG geometry, vendored from ${manifest.package}@${manifest.version}; source mapping: scripts/ui-icon-manifest.json. */\nexport const ICON_NAMES = ${JSON.stringify(names)} as const;\nexport type IconName = (typeof ICON_NAMES)[number];\n\nexport const ICON_PATHS: Record<IconName, React.ReactNode> = {\n${entries}\n};\n`;
-  const outputPath = join(root, 'pmo-portal/src/components/ui/iconPaths.tsx');
+  const outputPath = join(root, 'pmo-portal/src/components/blocks/Icon/iconPaths.tsx');
   mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, output);
   const licensePath = join(root, 'pmo-portal/public/licenses/lucide-icons.txt');

@@ -2,17 +2,13 @@ import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  useToast,
-  Button,
-  Icon,
-  type RowMenuItem,
-} from '@/src/components/ui';
-import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportAllButton } from '@/src/components/export';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { usePermission } from '@/src/auth/usePermission';
@@ -32,6 +28,7 @@ import {
   incidentColumns, incidentFilterDefs, incidentGroupOf, incidentGroupOptions, incidentViewOptions,
 } from './list/incidentListConfig';
 
+import { DataTable, type RowMenuItem } from '@/src/components/templates/table';
 /**
  * `/incidents` on the assembled list block (#3278, #3284 phase B): the block draws the header, the search, the
  * view pills, the chips, the Group control, the Columns chooser, "Showing n of N" and the pager; this module

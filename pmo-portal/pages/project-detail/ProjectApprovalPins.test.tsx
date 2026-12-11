@@ -18,7 +18,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => h.role }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: h.me }) }));
-vi.mock('@/src/components/ui', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ toast: h.toast }) }));
+vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ toast: h.toast }) }));
 import { ProjectApprovalPins } from './ProjectApprovalPins';
 
 const mount = (managerId: string | null = 'u-pm') => render(<ProjectApprovalPins projectId={PROJECT} managerId={managerId} />);

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ReportDayHours } from '@/src/lib/db/attendanceSecondRecords';
 
 /** AC-PAY-009 the site report lists each worker's hours and lets the right person add a second record or decide. */

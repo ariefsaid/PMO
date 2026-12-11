@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AreaHelpContext, useAreaNote, type AreaHelpEntry as Entry } from './useAreaHelp';
-import { HelpPopover } from '@/src/components/ui';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 
 /**
  * The work-order page's ONE help control (screen rules: at most one per screen). A section that has a definition to

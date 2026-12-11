@@ -2,9 +2,17 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, ConfirmDialog, DataTable, MobileActionBar, FieldError, ListState, PageHeader, SelectField, StatusPill, TextField, type Column } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay } from '@/src/lib/format';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -20,6 +28,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { NO_QUALITY, qualityProblem, qualityWire, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
 import { OrderReceivingLines } from './OrderReceivingLines';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type ReceiptRow = { key: string; count: ReceiptCount; line: ReceiptCount['lines'][number]; first: boolean };
 const RECEIPT_VARIANT = { posted: 'won', approved: 'open', waiting: 'warn', reversed: 'neutral' } as const;
 

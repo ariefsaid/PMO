@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { procurementStatusTone } from './procurementStatusTone';
 import { StageSegments } from './StageSegments';
 import idDashboard from '../../../public/locales/id/dashboard.json';

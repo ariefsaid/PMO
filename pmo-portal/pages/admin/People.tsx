@@ -1,13 +1,19 @@
 import React, { useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, buttonClasses, Combobox, DataTable, EntityFormModal, FormGrid, Icon, ListState, SearchMini, StatusPill, TextField, ViewToggle, useToast,
-  type Column, type SubmitError,
-} from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -22,6 +28,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { MarkLeftDialog } from './MarkLeftDialog';
 import { PEOPLE_PAGE_SIZE, type PersonListRow, type PeopleListStatus } from '@/src/lib/db/people';
 
+import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
 interface FormValues { name: string; code: string; job_title: string; profile_id: string; manager_id: string }
 
 const initial = (p?: PersonListRow): FormValues => ({ name: p?.name ?? '', code: p?.code ?? '', job_title: p?.job_title ?? '', profile_id: p?.profile_id ?? '', manager_id: p?.manager_id ?? '' });

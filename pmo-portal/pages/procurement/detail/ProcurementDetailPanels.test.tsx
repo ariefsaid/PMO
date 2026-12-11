@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
-import { FigureScope } from '@/src/components/ui';
+import { FigureScope } from '@/src/components/blocks/figures';
 import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 import { ProcurementBudgetSignal, ProcurementMoneySummary, ProcurementStageTracker, ProcurementTimeline } from './ProcurementDetailPanels';
 

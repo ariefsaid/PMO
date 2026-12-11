@@ -2,8 +2,8 @@ import type { TFunction } from 'i18next';
 import { projectReference } from '@/src/lib/m365/reference';
 import { isMicrosoftFolder } from './documentUtils';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
-import type { RowMenuItem } from '@/src/components/ui';
 
+import type { RowMenuItem } from '@/src/components/templates/table';
 export interface DocumentRowMenuDeps {
   t: TFunction;
   openPreview: (doc: ProjectDocumentRow) => void;

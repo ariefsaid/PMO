@@ -1275,5 +1275,10 @@
   "workOrderReference": "$t(common:terms.clientWorkOrder)",
   "invoiceProject": {
     "attribution": "Atribusi proyek"
+  },
+  "record": {
+    "overview": "Ringkasan",
+    "invoiceSections": "Bagian invoice",
+    "receiptSections": "Bagian penerimaan"
   }
 }

@@ -7,7 +7,7 @@ import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 import enProject from '@/public/locales/en/project.json';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DocumentRegisterPageOptions, ProjectDocumentRow } from '@/src/lib/db/documents';
 import { mockDocumentRegisterPage } from './mockDocumentRegisterPage';
 import { makeDoc, makeLinkedDoc } from './m365Fixtures';

@@ -11,22 +11,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  cycleSort,
-  sortTableRows,
-  useColumnVisibility,
-  type SortState,
-  Button,
-  Icon,
-  useToast,
-  useUrlFilters,
-  TaxBasisLabel,
-  MenuButton,
-  StatusPill,
-} from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -51,7 +43,7 @@ import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { useInvoicePdfDownload } from '@/src/hooks/useInvoicePdfDownload';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { BulkBar } from '@/src/components/finance/receivables/BulkBar';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { isTaxTreatment } from '@/src/lib/taxTreatment';
 import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
@@ -65,6 +57,14 @@ import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChi
 import { FLUSH_TOOLBAR, GRID_BLEED } from '@/pages/finance/receivables/ReceivablesLayout';
 import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type SortState,
+  MenuButton,
+} from '@/src/components/templates/table';
 type InvoiceGroupMode = 'none' | 'client' | 'project' | 'step';
 
 interface SalesInvoicesProps {

@@ -18,7 +18,9 @@
  */
 import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Icon, SelectField } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { RecordCaptureForm, type RecordKind, type StagedRecord } from './RecordCaptureForm';
 import type { ProcurementGates } from '@/src/lib/db/orgs';
 import { gateHold, type GateHold } from './firstDocument';

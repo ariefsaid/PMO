@@ -8,7 +8,7 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 
 const load = (lng: 'en' | 'id', ns: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/${ns}.json`), 'utf8'));
@@ -152,6 +152,13 @@ describe('site report record — walk fixes', () => {
     h.detail = { ...make('draft'), progress: [] };
     renderPage();
     expect(h.sectionReads.at(-1)).toBe('w1');
+  });
+  it('renders inside the record template, with the trail back to the site reports', () => {
+    h.detail = make('draft');
+    renderPage();
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).getByTestId('dsr-status')).toBeInTheDocument();
+    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Site reports' })).toHaveAttribute('href', '/site-reports');
   });
   it('JOB-DSR-EMPTY: sending an empty report says what is missing, in words, and no database text', async () => {
     h.detail = make('draft');

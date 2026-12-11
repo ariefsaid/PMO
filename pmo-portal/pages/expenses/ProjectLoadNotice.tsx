@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, GateNotice } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { Button } from '@/src/components/blocks/ActionButton';
 import type { ProjectLoad } from './useProjectChoices';
 
 export const ProjectLoadNotice: React.FC<{ projects: ProjectLoad }> = ({ projects }) => {

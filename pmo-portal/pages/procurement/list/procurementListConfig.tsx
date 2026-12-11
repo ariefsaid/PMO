@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next';
-import type { Column } from '@/src/components/ui';
 import { withCurrencyColumn } from '@/src/components/export';
 import { externalRefsOf, type ProcurementWithRefs } from '@/src/lib/db/procurements';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import type { ListFilterDef } from '../../lists/ListFilterChips';
 
+import type { Column } from '@/src/components/templates/table';
 /**
  * `/procurement`'s half of the list block (#3277 rule 2, #3284 phase B). The TABLE columns stay in
  * `ProcurementBlock` — that block is shared with the project tab (#3283) and its widths, money column and

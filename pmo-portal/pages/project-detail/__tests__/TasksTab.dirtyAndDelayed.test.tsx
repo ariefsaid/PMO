@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';

@@ -4,9 +4,15 @@ import { claimBillingTraceQuery, useStagesIncompleteReason } from '@/src/hooks/u
 import { queryClient as fallbackQueryClient } from '@/src/lib/queryClient';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import {
-  Button, Card, CardHead, CardPad, ConfirmDialog, DataTable, Drawer, ListState, StatusPill, Tooltip, buttonClasses, useToast, type Column,
-} from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -46,6 +52,7 @@ import { useRevenueRouteReady } from '@/src/hooks/useOwnershipCacheSync';
 import { repositories } from '@/src/lib/repositories';
 import type { PricingChoice } from '../RatePicker';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * The project's Billing tab (#766). Three things on one page, kept visibly apart (DD-PBL-2):
  *   • the PM's ASSESSMENT of progress ("Record progress") — operational, never an invoice;

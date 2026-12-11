@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField, useToast } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useIdleCostEnabled, useIdleCostScope, useSetIdleCostScope } from '@/src/hooks/useIdleCost';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

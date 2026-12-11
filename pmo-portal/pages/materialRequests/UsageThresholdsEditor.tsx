@@ -1,10 +1,13 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, TextField, useToast } from '@/src/components/ui';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { materialRequestRepository as repo, parseUsageThresholds } from '@/src/lib/repositories/materialRequests';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import { useRefusalText } from './useMaterialRequestText';

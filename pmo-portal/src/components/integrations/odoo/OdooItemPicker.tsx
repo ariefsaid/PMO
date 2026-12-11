@@ -1,7 +1,7 @@
 /** AC-ODC-040: pick an Odoo item from PMO's mirror. The mirror can hold thousands, so search and paging run on the server through the shared Combobox's server-search mode (keyboard, focus and ARIA come from there). */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox } from '@/src/components/ui/Combobox';
+import { Combobox } from '@/src/components/blocks/fields';
 import { useMasterRecordsInfinite } from '@/src/hooks/useOdoo';
 import type { MasterRecord } from '@/src/lib/repositories/types';
 

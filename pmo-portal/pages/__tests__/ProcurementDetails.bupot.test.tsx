@@ -52,8 +52,8 @@ vi.mock('@/src/hooks/useProcurements', () => ({ useProjectCommittedSpend: () => 
 vi.mock('@/src/hooks/useAgentContext', () => ({ useAgentContext: () => ({ setEntity: vi.fn() }) }));
 vi.mock('@/src/hooks/useListReturn', () => ({ useListReturn: () => ({ returnToList: vi.fn() }) }));
 vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: () => null }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: h.toast }) };
 });
 

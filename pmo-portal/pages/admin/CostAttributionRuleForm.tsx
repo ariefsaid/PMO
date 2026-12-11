@@ -1,19 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Button,
-  Combobox,
-  EntityFormModal,
-  FormGrid,
-  FormSection,
-  SelectField,
-  StatusPill,
-  TextField,
-  useEntityForm,
-  type ComboboxOption,
-  type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatMonthYear } from '@/src/lib/format';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -31,7 +23,7 @@ import {
   type RuleFormErrorCode,
   type RuleFormValues,
 } from './costAttributionDraft';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 interface Props {
   /** The rule being edited (saves a new version of it), or null for a new rule. */

@@ -7,7 +7,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { describe, expect, it, vi } from 'vitest';
 
 const routeChunkState = vi.hoisted(() => {

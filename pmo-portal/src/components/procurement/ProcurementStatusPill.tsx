@@ -1,5 +1,5 @@
 import React from 'react';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 /**
  * A procurement's stored state, named and coloured by the shared status map — including `Rejected`, which

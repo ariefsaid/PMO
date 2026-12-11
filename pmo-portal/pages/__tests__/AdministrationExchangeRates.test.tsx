@@ -37,7 +37,7 @@ vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => h.orgDay() }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users() }));
 
 import AdministrationExchangeRates from '../AdministrationExchangeRates';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const fxRow = (index: number): FxRateRow => ({
   id: `rate-${index}`,
@@ -103,6 +103,15 @@ afterEach(() => {
 });
 
 describe('AC-FX-008 Administration exchange-rate list', () => {
+  it('renders the rates and their pager inside the list page template card', async () => {
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Exchange rates' });
+    const card = table.closest('[data-slot="card"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(within(card).getByTestId('fx-rates-range')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument();
+  });
+
   it('names the exchange rates table', async () => {
     renderPage();
     expect(await screen.findByRole('table', { name: 'Exchange rates' })).toBeInTheDocument();

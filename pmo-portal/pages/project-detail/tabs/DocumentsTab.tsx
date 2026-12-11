@@ -7,17 +7,12 @@ import { useDocumentWorkflow } from './useDocumentWorkflow';
 import { useDocumentFiles } from './useDocumentFiles';
 import { useDocumentMicrosoft } from './useDocumentMicrosoft';
 import { DocumentDrawer } from './DocumentDrawer';
-import {
-  ListState,
-  DataTable,
-  GateNotice,
-  Button,
-  useToast,
-  parsePageParam,
-  useClampPage,
-  type DataTableSelection,
-  type SortState,
-} from '@/src/components/ui';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useDocumentRegisterPage, useDocumentMutations } from '@/src/hooks/useDocuments';
@@ -46,6 +41,7 @@ import DocumentsBulkBar from './DocumentsBulkBar';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
+import { DataTable, type DataTableSelection, type SortState } from '@/src/components/templates/table';
 /** Rows per register page (the shared list pager's page size). */
 const DOCUMENT_PAGE_SIZE = 50;
 
@@ -538,7 +534,9 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   };
 
   return (
-    <div className="min-w-0">
+    <>
+    <ListPage embedded title={t('projectDetail.documents.title', 'Documents')}>
+    <div className="min-w-0 p-3">
       {microsoftEntry && (
         <MicrosoftEntry code={projectCode} onClose={() => setMicrosoftEntry(null)} onSelect={onSelectReference} />
       )}
@@ -694,6 +692,8 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
           </div>
         )}
       </div>
+    </div>
+    </ListPage>
 
       {drawerDoc && (
         <DocumentDrawer
@@ -777,7 +777,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         onDeleteCancel={() => { setDeleteTarget(null); setDeleteError(null); }}
         deleteLoading={remove.isPending}
       />
-    </div>
+    </>
   );
 };
 

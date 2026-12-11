@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { ConfirmDialog } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { DocumentFormModal } from './DocumentFormModal';
 import { NewRevisionModal } from '@/src/components/NewRevisionModal';
 import { FILE_INPUT_ACCEPT } from '@/src/lib/fileConstants';

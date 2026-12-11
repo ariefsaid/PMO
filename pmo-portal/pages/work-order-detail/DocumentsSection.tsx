@@ -5,14 +5,9 @@ import { referenceTarget } from '@/src/components/documents/targets/reference';
 import { projectOwner, projectReference, validMicrosoftBrowserUrl } from '@/src/lib/m365/reference';
 import { repositories } from '@/src/lib/repositories';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  ListPage,
-  ListState,
-  StatusPill,
-  useColumnVisibility,
-  type Column,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -20,6 +15,7 @@ import { formatDay } from '@/src/lib/format';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { WorkOrderDocumentActions, type WorkOrderDocumentSlot } from './WorkOrderDocumentActions';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 interface Props {
   workOrderId?: string;
   projectId?: string;

@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, ListState, RecordSection } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { ListState } from '@/src/components/blocks/ListState';
 import { PerformanceGate } from '@/src/components/performance/PerformanceGate';
 import { formatIsoDay } from '@/src/lib/format';
 import { useProjectPerformance } from '@/src/hooks/useWorkOrderPerformance';

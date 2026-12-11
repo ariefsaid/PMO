@@ -1,17 +1,13 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ListPage,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  useToast,
-  Button,
-  Icon,
-  type RowMenuItem,
-} from '@/src/components/ui';
-import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -26,6 +22,7 @@ import type { MeetingListItem } from '@/src/lib/db/meetings';
 import { ListFilterChips } from './lists/ListFilterChips';
 import { meetingColumns, meetingFilterDefs, meetingGroupOf, meetingGroupOptions, meetingViewOptions } from './meetings/list/meetingListConfig';
 
+import { DataTable, type RowMenuItem } from '@/src/components/templates/table';
 /**
  * Meetings — the reverse-chronological list (#526, FR-MTG-028..030) on the assembled list block
  * (#3278, #3284 phase B): the block draws the header, the search, the view pills, the chips, the Group

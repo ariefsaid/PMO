@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** AC-SCWO-013 (#2732) — the claim detail shows the work order and discipline and lets a permitted person correct them. */
 const h = vi.hoisted(() => ({ set: vi.fn(), error: false, retry: vi.fn(), woProjects: [] as string[], disciplineReads: [] as boolean[] }));

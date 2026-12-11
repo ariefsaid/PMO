@@ -9,7 +9,7 @@ vi.mock('@/src/hooks/useStockIssueCostSettings', () => ({
   useStockIssueCostSettings: () => ({ data: { effectiveOn: h.date }, isLoading: false, isError: false, refetch: vi.fn() }),
   useSetStockIssueCostSettings: () => ({ mutateAsync: h.save, isPending: false }),
 }));
-vi.mock('@/src/components/ui', async () => ({ ...(await vi.importActual<object>('@/src/components/ui')), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async () => ({ ...(await vi.importActual<object>('@/src/components/blocks/Toast')), useToast: () => ({ toast: vi.fn() }) }));
 beforeEach(() => { h.date = null; h.may = true; h.save.mockReset().mockResolvedValue(undefined); });
 async function enable() {
   await userEvent.click(screen.getByRole('checkbox', { name: 'Count stock issues as cost' }));

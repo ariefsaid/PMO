@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon, type IconName } from '@/src/components/ui/icons';
-import { cn } from '@/src/components/ui/cn';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { cn } from '@/src/lib/ui/cn';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import type { OverdueInvoiceNeeds } from '@/src/components/dashboard/restructure/useNeedsYou';
 
 // Each fact is a chip: its icon and colour say the state (clear, exception, waiting), the words say the count.

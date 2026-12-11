@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, SelectField, useToast } from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { useViewableCategories } from '@/src/hooks/useDocumentCategories';
 import { useHeadcountEvidenceMutations } from '@/src/hooks/useHeadcount';
 import { repositories } from '@/src/lib/repositories';

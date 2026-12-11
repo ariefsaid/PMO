@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { pickClassification } from '@/src/lib/projectClassification';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';

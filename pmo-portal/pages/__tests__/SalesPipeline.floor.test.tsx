@@ -16,10 +16,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const viewport = vi.hoisted(() => ({ isDesktop: true }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
 
 const seedStages = [
   { status: 'Leads', count: 0, total_value: 0, win_probability: 0.1, weighted_value: 0 },

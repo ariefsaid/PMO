@@ -1,10 +1,13 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, StatusPill, cycleSort, useColumnVisibility,
-  useToast, type Column, type RowMenuItem, type SortState,
-} from '@/src/components/ui';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -24,6 +27,14 @@ import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } fro
 import MaterialForm from './MaterialForm';
 import type { StockItemPageRow } from '@/src/lib/db/stockMaster';
 
+import {
+  DataTable,
+  cycleSort,
+  useColumnVisibility,
+  type Column,
+  type RowMenuItem,
+  type SortState,
+} from '@/src/components/templates/table';
 const PAGE_SIZE = 50;
 type QualityView = 'all' | 'qc';
 /** DataTable sort key → the server's order column (#3278: sort is part of the block). */

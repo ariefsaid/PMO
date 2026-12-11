@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ mayCreate: true, extend: vi.fn(), links: { extends: null as null | Record<string, unknown>, extensions: [] as Array<Record<string, unknown>> } }));
 vi.mock('@/src/hooks/usePurchaseTypes', () => ({

@@ -1,7 +1,7 @@
 /** AC-ODC-015: the one place that turns the stored Odoo connection record into words. Healthy and fresh renders nothing. */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui';
+import { Icon } from '@/src/components/blocks/Icon';
 import { formatClockTime } from '@/src/lib/format';
 import { displayedConnection, type ConnectionRecord } from '@/src/lib/adapterSeam/odoo/connectionState';
 

@@ -8,21 +8,12 @@
  */
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  EntityFormModal,
-  type SubmitError,
-  TextField,
-  TextArea,
-  SelectField,
-  Combobox,
-  FormSection,
-  FormGrid,
-  useEntityForm,
-  Button,
-  Checkbox,
-  Icon,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
@@ -35,7 +26,7 @@ import type { WithTaskGroup } from '@/src/lib/db/taskGroups';
 import { SubtaskDraftsEditor } from './SubtaskDrafts';
 import { countDrafts, namedDrafts, newDraft } from './subtaskDraftModel';
 import { STATUS_OPTIONS } from './taskViewModel';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 // OD-INT-9 — the four task_priority enum values, for the Priority select. The first option is the
 // explicit unset (value="" → null): the column is nullable, so "no priority" must stay expressible

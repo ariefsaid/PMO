@@ -2,11 +2,20 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
-import {
-  ListPage, ListState, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid,
-  Checkbox, Drawer, Tabs, Button, Icon, useEntityForm, useToast, tabId, tabPanelId,
-  type Column, type RowMenuItem, type SubmitError,
-} from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Tabs } from '@/src/components/blocks/Tabs';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { ImportButton } from '@/src/components/import';
@@ -23,13 +32,14 @@ import { StockTransferSettings } from './StockTransferSettings';
 import { StockTagsPanel } from './StockTagsPanel';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { useRefusalText } from '@/src/lib/refusals';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { categoryVariant } from '@/src/lib/status/statusVariants';
 import type {
   StockUnitRow, StockWarehouseRow, StockUnitInput, StockWarehouseInput,
 } from '@/src/lib/db/stockMaster';
 
+import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };

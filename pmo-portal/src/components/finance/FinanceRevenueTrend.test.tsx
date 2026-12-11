@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import FinanceRevenueTrend from './FinanceRevenueTrend';
 
 const repo = vi.hoisted(() => ({ invoices: vi.fn(), payments: vi.fn() }));

@@ -1,9 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import { Icon } from '@/src/components/ui/icons';
-import { Tooltip } from '@/src/components/ui/Tooltip';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { useFeature } from '@/src/auth/useFeature';
 import { usePermission } from '@/src/auth/usePermission';
 import { trackComingSoonClicked } from '@/src/lib/analytics';

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 const h = vi.hoisted(() => ({
@@ -106,7 +106,7 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     view.rerender();
     const alert = screen.getByText("Couldn't load equipment assets").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Loader 1')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Loader 1' })).toBeInTheDocument();
   });
 
   it('floor: the usage totals Retry shows the usage table after refetch', async () => {

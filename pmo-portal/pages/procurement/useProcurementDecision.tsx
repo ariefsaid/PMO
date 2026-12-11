@@ -1,7 +1,8 @@
 import { threeWayMatchHeldMessage } from './threeWayMatchError';
 import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { ProjectNameLink, useToast } from '@/src/components/ui';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { useToast } from '@/src/components/blocks/Toast';
 import type { useProcurementMutations } from '@/src/hooks/useProcurementDetail';
 import { formatCurrency } from '@/src/lib/format';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';

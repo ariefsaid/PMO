@@ -10,12 +10,12 @@
  */
 
 import { useCallback, useState } from 'react';
-import type { Column } from '@/src/components/ui';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { buildExportRows, exportFilename, toCsv, toWorkbookBuffer, type ExportTable } from '@/src/lib/export';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { triggerBlobDownload } from '@/src/lib/download';
 
+import type { Column } from '@/src/components/templates/table';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CSV_MIME = 'text/csv;charset=utf-8';
 

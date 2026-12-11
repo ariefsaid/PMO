@@ -12,7 +12,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me'
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: (opts?: unknown) => { h.profileOpts(opts); return { data: [{ id: 'p2', full_name: 'Peer Person', status: 'active' }] }; },
 }));
-vi.mock('@/src/components/ui/Avatar', () => ({ Avatar: () => { h.avatarRenders(); return <span />; } }));
+vi.mock('@/src/components/blocks/Avatar', () => ({ Avatar: () => { h.avatarRenders(); return <span />; } }));
 
 const comments = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, author_id: 'p2', body: `Note ${i}`, created_at: new Date().toISOString(), author: { id: 'p2', full_name: 'Peer Person' } }));
 

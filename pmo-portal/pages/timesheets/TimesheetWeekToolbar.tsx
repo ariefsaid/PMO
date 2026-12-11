@@ -1,8 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Icon, PageHeader, Toolbar } from '@/src/components/ui';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 
+import { Toolbar } from '@/src/components/templates/table';
 type Props = {
   weekRangeLabel: string;
   isApprover: boolean;

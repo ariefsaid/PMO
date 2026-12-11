@@ -10,7 +10,7 @@ let role = 'Finance';
 vi.mock('@/src/lib/supabase/client', async () => ({ supabase: (await import('@/src/test/readCounter')).countingSupabase }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', role }, role, loading: false, session: {} }) }));
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { readLog, resetReads } from '@/src/test/readCounter';
 import FinanceHub from './FinanceHub';
 

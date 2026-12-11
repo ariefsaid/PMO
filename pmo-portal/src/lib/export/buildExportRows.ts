@@ -8,9 +8,9 @@
  * handles serialization separately (lazy-loaded).
  */
 
-import type { Column } from '@/src/components/ui';
 import type { CellType } from './cellType';
 
+import type { Column } from '@/src/components/templates/table';
 export type CellValue = string | number | boolean;
 
 export interface ExportTable {
