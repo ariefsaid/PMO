@@ -8,6 +8,7 @@ import { useDocumentFiles } from './useDocumentFiles';
 import { useDocumentMicrosoft } from './useDocumentMicrosoft';
 import { DocumentDrawer } from './DocumentDrawer';
 import {
+  ListPage,
   ListState,
   DataTable,
   GateNotice,
@@ -538,7 +539,9 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   };
 
   return (
-    <div className="min-w-0">
+    <>
+    <ListPage embedded title={t('projectDetail.documents.title', 'Documents')}>
+    <div className="min-w-0 p-3">
       {microsoftEntry && (
         <MicrosoftEntry code={projectCode} onClose={() => setMicrosoftEntry(null)} onSelect={onSelectReference} />
       )}
@@ -694,6 +697,8 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
           </div>
         )}
       </div>
+    </div>
+    </ListPage>
 
       {drawerDoc && (
         <DocumentDrawer
@@ -777,7 +782,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         onDeleteCancel={() => { setDeleteTarget(null); setDeleteError(null); }}
         deleteLoading={remove.isPending}
       />
-    </div>
+    </>
   );
 };
 
