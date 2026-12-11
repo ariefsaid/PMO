@@ -124,28 +124,20 @@ export { MobileActionStrip, type MobileActionStripProps } from './MobileActionSt
 export {
   FieldShell,
   FieldError,
-  TextField,
   NumberField,
-  TextArea,
-  SelectField,
   FormGrid,
   FormSection,
   FormActions,
   type FieldShellProps,
   type FieldErrorProps,
-  type TextFieldProps,
   type NumberFieldProps,
-  type TextAreaProps,
-  type SelectFieldProps,
-  type SelectOption,
   type FormGridProps,
   type FormSectionProps,
   type FormActionsProps,
 } from './FormFields';
-export { DateField, type DateFieldProps } from './DateField';
+export { TextField, type TextFieldProps, TextArea, type TextAreaProps, SelectField, type SelectFieldProps, type SelectOption, DateField, type DateFieldProps, Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields';
 export { FormFooter, type FormFooterProps } from './FormFooter';
 export { useMoneyInputMask } from './useMoneyInputMask';
-export { Combobox, type ComboboxProps, type ComboboxOption } from './Combobox';
 export {
   EntityFormModal,
   type EntityFormModalProps,

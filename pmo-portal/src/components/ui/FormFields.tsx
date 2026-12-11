@@ -400,3 +400,5 @@ export const FormActions: React.FC<FormActionsProps> = ({
   </div>
   );
 };
+
+export { TextField, type TextFieldProps, TextArea, type TextAreaProps, SelectField, type SelectFieldProps, type SelectOption } from '@/src/components/blocks/fields';
