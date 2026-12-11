@@ -1,8 +1,8 @@
 import React from 'react';
-import { HelpPopover } from './HelpPopover';
-import { FigureHelpList } from './FigureScope';
-import { useFigureScope } from './useFigureScope';
-import { cn } from './cn';
+import { HelpPopover } from '@/src/components/ui/HelpPopover';
+import { FigureHelpList } from '@/src/components/ui/FigureScope';
+import { useFigureScope } from '@/src/components/ui/useFigureScope';
+import { cn } from '@/src/components/ui/cn';
 import { Badge } from '@/src/components/reui/badge';
 
 export interface PageHeaderProps {

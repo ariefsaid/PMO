@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
-import { cn } from './cn';
-import { Icon } from './icons';
-import { Button } from './Button';
-import { FormActions } from './FormFields';
-import { ConfirmDialog } from './ConfirmDialog';
-import { acquireBackgroundInert } from './backgroundInert';
+import { cn } from '@/src/components/ui/cn';
+import { Icon } from '@/src/components/ui/icons';
+import { Button } from '@/src/components/ui/Button';
+import { FormActions } from '@/src/components/ui/FormFields';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
 import {
   overlayBackdropClassName,
   overlayBackdropStyle,
   overlayBodyClassName,
   overlayFooterClassName,
-} from './OverlaySurface';
+} from '@/src/components/ui/OverlaySurface';
 
 // ---------------------------------------------------------------------------
 // EntityFormModal — the create / focused-edit composite (crud-components §2.2).

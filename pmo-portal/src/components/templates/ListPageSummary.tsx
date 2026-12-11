@@ -1,8 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn } from './cn';
-import { StatTiles, type StatTile } from './StatTiles';
-import { useIsDesktop } from './useIsDesktop';
+import { cn } from '@/src/components/ui/cn';
+import { StatTiles, type StatTile } from '@/src/components/ui/StatTiles';
+import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { FigureCard, type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
 export interface ListSummaryFigure {

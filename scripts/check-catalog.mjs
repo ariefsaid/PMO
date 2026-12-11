@@ -16,7 +16,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = 'docs/ui-catalog.md';
 const COMP = 'pmo-portal/src/components';
 const FOLDERS = ['blocks', 'templates'];
-const LEGACY = ['ListPage', 'RecordShell', 'RecordHeader', 'EntityFormModal', 'Drawer', 'KPITile', 'StatTiles'].map((n) => `${COMP}/ui/${n}.tsx`);
+const LEGACY = ['KPITile', 'StatTiles'].map((n) => `${COMP}/ui/${n}.tsx`);
 
 /** Piece name for a repo-relative path, or null when the file is not a piece. */
 export function pieceName(path) {
@@ -55,12 +55,13 @@ function walk(dir, out = []) {
 if (process.argv.includes('--self-test')) {
   const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error(`check-catalog self-test: ${what}: ${JSON.stringify(a)}`); process.exit(1); } };
   const planted = `${COMP}/blocks/FilterChips.tsx`;
-  const md = '| Name | Tier |\n|---|---|\n| `ListPage` | template |\n';
+  const md = '| Name | Tier |\n|---|---|\n| `ListPage` | template |\n| `KPITile` | block |\n';
   eq(missing([planted], md).length, 1, 'planted block with no row fails');
   eq(missing([planted], `${md}| \`FilterChips\` | block |\n`), [], 'passes once the row is added');
   eq(missing([`${COMP}/templates/FormDialog/index.tsx`], md).length, 1, 'template folder fails');
-  eq(missing([`${COMP}/ui/ListPage.tsx`], md), [], 'legacy piece with a row');
-  eq(missing([`${COMP}/ui/Drawer.tsx`], md).length, 1, 'legacy piece with no row');
+  eq(missing([`${COMP}/templates/ListPage.tsx`], md), [], 'template piece with a row');
+  eq(missing([`${COMP}/ui/KPITile.tsx`], md), [], 'legacy piece with a row');
+  eq(missing([`${COMP}/ui/StatTiles.tsx`], md).length, 1, 'legacy piece with no row');
   eq(missing([`${COMP}/blocks/FilterChips.test.tsx`, `${COMP}/ui/Button.tsx`, `${COMP}/blocks/helpers.ts`], md), [], 'tests, other files and non-tsx ignored');
   process.exit(0);
 }

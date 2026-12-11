@@ -7,7 +7,7 @@ import { CanWrite } from '@/src/auth/usePermission';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { RecordHeader } from '../RecordHeader';
 import { RecordShell } from '../RecordShell';
-import { tabId, tabPanelId } from '../tabIds';
+import { tabId, tabPanelId } from '@/src/components/ui/tabIds';
 
 // The record page template, tested through its inputs: header, tabs, side panel, and the actions a role may not take.
 const role = vi.hoisted(() => ({ current: 'Admin' }));

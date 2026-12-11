@@ -14,7 +14,7 @@
  * future record cannot re-fork the verb into an ad-hoc placement.
  */
 import React from 'react';
-import { cn } from './cn';
+import { cn } from '@/src/components/ui/cn';
 
 export interface RecordActionZoneProps {
   children: React.ReactNode;

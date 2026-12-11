@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { Drawer as BaseDrawer } from '@base-ui/react/drawer';
 import { useTranslation } from 'react-i18next';
-import { cn } from './cn';
-import { Icon } from './icons';
-import { Button } from './Button';
+import { cn } from '@/src/components/ui/cn';
+import { Icon } from '@/src/components/ui/icons';
+import { Button } from '@/src/components/ui/Button';
 import { RecordHeader } from './RecordHeader';
-import { overlayBackdropClassName, overlayBackdropStyle } from './OverlaySurface';
+import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/ui/OverlaySurface';
 
 // ---------------------------------------------------------------------------
 // Drawer: the app's one right-side sheet (quick views, record previews, file viewer).

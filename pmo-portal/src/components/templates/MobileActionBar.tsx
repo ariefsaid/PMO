@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { cn } from './cn';
+import { cn } from '@/src/components/ui/cn';
 
 const activeBarHeights = new Map<HTMLElement, number>();
 

@@ -1,22 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SearchMini, Toolbar } from './DataTable';
-import { useIsDesktop } from './useIsDesktop';
+import { SearchMini, Toolbar } from '@/src/components/ui/DataTable';
+import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
-import { Button } from './Button';
+import { Button } from '@/src/components/ui/Button';
 import { Drawer } from './Drawer';
-import { ViewToggle, type ViewOption } from './ViewToggle';
-import { MobileToolbarDisclosure } from './MobileToolbarDisclosure';
-import { ColumnChooser } from './ColumnChooser';
-import { PaginationFooter, type PaginationState } from './PaginationFooter';
-import { StatTiles } from './StatTiles';
+import { ViewToggle, type ViewOption } from '@/src/components/ui/ViewToggle';
+import { MobileToolbarDisclosure } from '@/src/components/ui/MobileToolbarDisclosure';
+import { ColumnChooser } from '@/src/components/ui/ColumnChooser';
+import { PaginationFooter, type PaginationState } from '@/src/components/ui/PaginationFooter';
+import { StatTiles } from '@/src/components/ui/StatTiles';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
-import type { ListColumnsConfig } from './useColumnVisibility';
-import type { IconName } from './icons';
-import { cn } from './cn';
+import type { ListColumnsConfig } from '@/src/components/ui/useColumnVisibility';
+import type { IconName } from '@/src/components/ui/icons';
+import { cn } from '@/src/components/ui/cn';
 
 export type { ListSummaryConfig, ListSummaryFigure };
 

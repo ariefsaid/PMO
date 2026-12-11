@@ -29,17 +29,26 @@ from the pieces on this page. Do not rebuild a piece by hand.
 
 ## Existing shared pieces
 
-These five pieces predate the `blocks/` and `templates/` folders. They still sit in
-`pmo-portal/src/components/ui/`. They move into the folders when the rebuild reaches them.
+The page templates live in `pmo-portal/src/components/templates/` and the newer blocks live in
+`pmo-portal/src/components/blocks/`. `KPITile` and `StatTiles` still sit in `pmo-portal/src/components/ui/`
+until their move lands.
 
 ### Page templates
 
 | Name | Tier | What it does | Use when | Example screen |
 |---|---|---|---|---|
 | `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |
+| `ListPageSummary` | Page template | The summary strip above a list toolbar: figure cards, clickable exception counts, and figure tiles, collapsed behind a tap on a phone | `ListPage` renders its summary band | `pages/Procurement.tsx` |
+| `ListBody` | Page template | The body region of a list page: qualifying notes above the list, the list itself, its footnote, and following sections (`CardGrid` lays out record cards) | A list page wraps its table, cards, notes, and footnote | `pages/Companies.tsx` |
+| `PageHeader` | Page template | The page title row: title, optional count chip, one help popover, and one primary action on the right | A screen starts with a title row outside `ListPage` or `RecordShell` | `pages/ManagementPack.tsx` |
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
+| `RecordMenu` | Page template | The overflow action menu for a record, on Base UI Menu with a divider before destructive items | A record header or bar holds secondary actions | `pages/ProcurementDetails.tsx` |
+| `RecordActionZone` | Page template | The canonical placement wrapper for a record's advance, approve, or decide actions, sticky at the bottom on desktop | A record page offers lifecycle or approval decisions | `pages/IncidentDetail.tsx` |
 | `EntityFormModal` | Page template | The form dialog: a side sheet on desktop and full screen on a phone, a large title, fields in a two-column grid, the footer fixed at the bottom, the error summary and the discard check | A user creates or edits one record | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
 | `Drawer` | Page template | A side panel that opens over a list and closes back to the same place: a header with the name, status chip and actions, a scrolling body, a footer band | A user reads or edits a record without leaving the list | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
+| `MobileActionBar` | Page template | Fixed bottom-anchored mobile action bar wrapper that publishes its height so toasts clear it | A phone view pins a bottom action bar | `pages/finance/FinanceHub.tsx` |
+| `MobileActionStrip` | Page template | Fixed phone action strip with weekly hours summary and Save draft / Submit week buttons | The timesheets screen offers phone completion actions | `pages/Timesheets.tsx` |
+| `MobileDecisionBar` | Page template | Fixed phone decision bar above the bottom navigation for record approval actions | A record page exposes approval decisions on a phone | `pages/ExpenseClaimDetail.tsx` |
 | `SettingsPage` | Page template | The settings frame: title, a list of the sections on the page, sections with labelled rows in one frame card, one save place, and its phone layout | A screen holds the settings of one area, saved together | `pages/MaterialRequestSettings.tsx` |
 | `DashboardPage` | Page template | The dashboard frame: a header slot (title, period, refresh), one strip of figure tiles (a hidden tile takes no cell), one chart block beside one summary panel from 1100 px, then full-width rows (`DashboardPair` puts two cards on a row). One column on a phone, with the summary panel optionally above the figures | A screen shows company figures, one chart and short lists together | `pages/ExecutiveDashboard.tsx` (through `CompanyDashboard`) |
 

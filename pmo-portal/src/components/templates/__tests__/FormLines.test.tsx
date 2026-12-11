@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FormLine, FormLineFigure, FormLines } from '../FormLines';
 import { DrawerSection, DrawerTotals } from '../Drawer';
-import { TextField } from '../FormFields';
+import { TextField } from '@/src/components/ui/FormFields';
 
 describe('FormLines', () => {
   it('puts the column headings out of the accessibility tree and keeps the figure label for a phone', () => {

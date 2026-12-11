@@ -65,7 +65,7 @@ if (process.argv.includes('--self-test')) {
   const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error(`check-screen-imports self-test: ${what}: ${JSON.stringify(a)}`); process.exit(1); } };
   const page = 'pmo-portal/pages/Demo.tsx';
   const bad = "import { DataGrid } from '@/src/components/reui/data-grid/data-grid';";
-  const good = "import { ListPage } from '@/src/components/ui/ListPage';";
+  const good = "import { ListPage } from '@/src/components/templates/ListPage';";
   eq(breaches(page, bad).length, 1, 'screen importing a part directly');
   eq(breaches(page, good), [], 'same screen built from the template');
   eq(breaches('pmo-portal/src/components/budget/Grid.tsx', bad).length, 1, 'feature component');
