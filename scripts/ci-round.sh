@@ -16,10 +16,15 @@ stamps="$(git rev-parse --git-common-dir)/ci-proof"
 # level_of <sha> → none | local | full
 level_of() { [ -f "$stamps/$1" ] && cut -d' ' -f1 "$stamps/$1" || echo none; }
 
-# decide <gated> <proof level> <rounds> <owner_ok> <other_open_branch> <has_pr> → "ok" or the refusal reason
+# decide <gated> <proof level> <rounds> <owner_ok> <other_open_branch> <has_pr> <sign-in file in a batch> → "ok" or the refusal reason
 decide() {
   [ "$1" = 1 ] || { echo ok; return; }
   [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (the fast checks; it stamps the commit when all pass)"; return; }
+  # Sign-in and permission code ships alone, with a security review (CLAUDE.md). A scripted move once
+  # rewrote src/auth/ files on a batch branch unnoticed (#3478).
+  if [ -n "${7:-}" ] && [ -z "$4" ]; then
+    echo "this batch branch changes sign-in or permission code ($7): that ships alone, as its own PR with a security review. Move it out, or push with the owner's OK, CI_ROUND_OK=\"<their words>\""; return
+  fi
   # Batching (owner, 2026-12-06): one branch open to dev at a time. A branch that is not yet a pull
   # request may not be pushed while another one is open; its commits belong on that branch.
   if [ -n "${5:-}" ] && [ -z "$4" ]; then
@@ -44,6 +49,8 @@ case "${1:-}" in
     b "" "" ok; b "" batch/1206-chores no; b "ship it alone" batch/1206-chores ok; [ "$(decide 0 none 0 "" batch/x)" = ok ] || { echo "FAIL batch ungated"; exit 1; }
     p() { [ "$(decide 1 "$1" 0 "" "" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL proof level $*"; exit 1; }; }
     p fast 0 ok; p fast 1 ok; p none 1 no
+    a() { [ "$(decide 1 full 0 "$1" "" 0 "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL sign-in $*"; exit 1; }; }
+    a "" "" ok; a "" pmo-portal/src/auth/policy.ts no; a "ship it alone" pmo-portal/src/auth/policy.ts ok
     g() { [ "$(gated_for "$1")" = "$2" ] || { echo "FAIL gated_for $*"; exit 1; }; }
     g dev 0; g main 0; g production 0; g box/3417-race 0; g batch/1206-x 1; g fix/one-screen 1; g release/v1 1
     echo "ci-round self-test: ok" ;;
@@ -71,7 +78,9 @@ case "${1:-}" in
       other="$(gh pr list --base dev --state open --limit 100 --json headRefName,author \
         -q "if any(.[]; .headRefName == \"$branch\") then \"\" else ([.[] | select(.author.is_bot | not) | select(.headRefName | startswith(\"release-please\") | not) | .headRefName] | first // \"\") end" 2>/dev/null || echo "")"
     fi
-    verdict="$(decide "$gated" "$(level_of "$sha")" "$rounds" "${CI_ROUND_OK:-}" "$other" "$has_pr")"
+    auth=""
+    case "$branch" in batch/*) auth="$(git diff --name-only "origin/dev...$sha" -- pmo-portal/src/auth/ 2>/dev/null | head -1)" ;; esac
+    verdict="$(decide "$gated" "$(level_of "$sha")" "$rounds" "${CI_ROUND_OK:-}" "$other" "$has_pr" "$auth")"
     [ "$gated" = 0 ] || echo "$(date -u +%FT%TZ) $branch $sha rounds=$rounds ok='${CI_ROUND_OK:-}' -> $verdict" >> "${CI_ROUND_LOG:-$HOME/.ci-round.log}"
     [ "$verdict" = ok ] || { echo "pre-push refused ($branch): $verdict" >&2; exit 1; } ;;
   *) echo "usage: scripts/ci-round.sh check <branch> <sha> | pr-check | --self-test" >&2; exit 2 ;;
