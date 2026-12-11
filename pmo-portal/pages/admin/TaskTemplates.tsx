@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, ListState, NumberField, SelectField, TextField,
-  ViewToggle, useToast, type Column, type SubmitError,
+  useToast, type Column, type SubmitError,
 } from '@/src/components/ui';
 import { ListPage } from '@/src/components/ui/ListPage';
 import { Menu } from '@/src/components/shadcn/menu';
