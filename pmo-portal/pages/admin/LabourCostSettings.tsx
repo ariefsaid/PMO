@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, ConfirmDialog, DateField, EntityFormModal, FormGrid, ListState, SelectField, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useLabourClasses, useLabourCostEnabled, useLabourCostMutations, useLabourRates } from '@/src/hooks/useLabourCost';
@@ -50,61 +52,78 @@ export default function LabourCostSettings() {
   const rates = ratesQ.data ?? [];
   const title = t('labourCost.title', 'Labour cost');
 
-  return <section aria-label={title} className="max-w-3xl space-y-4" data-testid="labour-cost-settings">
-    <h3 className="text-base font-semibold">{title}</h3>
-    <p className="text-sm text-muted-foreground">{t('labourCost.intro', 'Turn approved timesheet hours into cost in money on each work order, at a cost rate you set for a person or a role. This is cost only, not pay.')}</p>
-    {enabledQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void enabledQ.refetch()} />
-      : enabledQ.data === undefined ? <ListState variant="loading" rows={2} />
-      : <Checkbox checked={enabled} disabled={!canManage || m.setEnabled.isPending}
+  const loadError = (refetch: () => unknown) => <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void refetch()} />;
+
+  return <div className="max-w-3xl space-y-6" data-testid="labour-cost-settings">
+    <SettingsSection title={title} description={t('labourCost.intro', 'Turn approved timesheet hours into cost in money on each work order, at a cost rate you set for a person or a role. This is cost only, not pay.')}
+      notice={<>
+        {enabledQ.isError && loadError(enabledQ.refetch)}
+        {!enabledQ.isError && enabledQ.data === undefined && <ListState variant="loading" rows={2} />}
+        {!canManage && <p className="text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
+      </>}>
+      {!enabledQ.isError && enabledQ.data !== undefined && <SettingRow label={t('labourCost.switchRow', 'Labour cost in money')}>
+        <Checkbox checked={enabled} disabled={!canManage || m.setEnabled.isPending}
           label={t('labourCost.switch', 'Cost approved hours in money')}
-          onChange={(v) => m.setEnabled.mutate(v, { onError: fail })}>{t('labourCost.switch', 'Cost approved hours in money')}</Checkbox>}
-    {!canManage && <p className="text-sm text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
+          onChange={(v) => m.setEnabled.mutate(v, { onError: fail })}>{t('labourCost.switch', 'Cost approved hours in money')}</Checkbox>
+      </SettingRow>}
+    </SettingsSection>
 
     {enabled && <>
-      <div className="flex items-center justify-between gap-3">
-        <h4 className="text-sm font-semibold">{t('labourCost.classes', 'Labour classes')}</h4>
-        {canManage && <Button variant="outline" size="sm" onClick={() => setClassForm({ mode: 'add' })}>{t('labourCost.addClass', 'Add class')}</Button>}
-      </div>
-      {classesQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void classesQ.refetch()} />
-        : !classesQ.data ? <ListState variant="loading" rows={2} />
-        : <ul className="divide-y divide-border text-sm" data-testid="labour-classes">{classes.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-3 py-2">
-            <span className={c.archivedAt ? 'text-muted-foreground' : 'font-medium'}>{c.name}{c.archivedAt ? ` (${t('labourCost.archived', 'archived')})` : ''}</span>
-            {canManage && <span className="flex gap-1.5">
-              <Button variant="ghost" size="sm" aria-label={t('labourCost.renameLabel', 'Rename {{name}}', { name: c.name })} onClick={() => setClassForm({ mode: 'rename', row: c })}>{t('labourCost.rename', 'Rename')}</Button>
-              <Button variant="ghost" size="sm" aria-label={t('labourCost.archiveClassLabel', '{{action}} {{name}}', { action: c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive'), name: c.name })}
-                onClick={() => m.archiveClass.mutate({ id: c.id, archived: !c.archivedAt }, { onError: fail })}>{c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive')}</Button>
-            </span>}
-          </li>))}</ul>}
+      <SettingsSection title={t('labourCost.classes', 'Labour classes')}
+        notice={<>
+          {classesQ.isError && loadError(classesQ.refetch)}
+          {!classesQ.isError && !classesQ.data && <ListState variant="loading" rows={2} />}
+        </>}>
+        {!classesQ.isError && classesQ.data && <>
+          <ul className="divide-y divide-border px-4 text-control" data-testid="labour-classes">{classes.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+              <span className={c.archivedAt ? 'text-muted-foreground' : 'font-medium'}>{c.name}{c.archivedAt ? ` (${t('labourCost.archived', 'archived')})` : ''}</span>
+              {canManage && <span className="flex gap-1.5">
+                <Button variant="ghost" size="sm" aria-label={t('labourCost.renameLabel', 'Rename {{name}}', { name: c.name })} onClick={() => setClassForm({ mode: 'rename', row: c })}>{t('labourCost.rename', 'Rename')}</Button>
+                <Button variant="ghost" size="sm" aria-label={t('labourCost.archiveClassLabel', '{{action}} {{name}}', { action: c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive'), name: c.name })}
+                  onClick={() => m.archiveClass.mutate({ id: c.id, archived: !c.archivedAt }, { onError: fail })}>{c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive')}</Button>
+              </span>}
+            </li>))}</ul>
+          {canManage && <SettingRow label={t('labourCost.addClass', 'Add class')}>
+            <Button variant="outline" size="sm" onClick={() => setClassForm({ mode: 'add' })}>{t('labourCost.addClass', 'Add class')}</Button>
+          </SettingRow>}
+        </>}
+      </SettingsSection>
 
-      <div className="flex items-center justify-between gap-3 pt-2">
-        <h4 className="text-sm font-semibold">{t('labourCost.rates', 'Cost rates')}</h4>
-        {canManage && classes.some((c) => !c.archivedAt) && <Button variant="outline" size="sm" onClick={() => setRateForm(true)}>{t('labourCost.addRate', 'Add rate')}</Button>}
-      </div>
-      {ratesQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void ratesQ.refetch()} />
-        : !ratesQ.data ? <ListState variant="loading" rows={2} />
-        : rates.length === 0 ? <p className="text-sm text-muted-foreground">{t('labourCost.noRates', 'No rates yet. Hours with no rate stay as hours, with no money.')}</p>
-        : <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="labour-rates">
-          <thead><tr className="text-left text-muted-foreground">
-            <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.appliesTo', 'Applies to')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.class', 'Class')}</th>
-            <th scope="col" className="py-2 pr-4 text-right font-normal">{t('labourCost.rate', 'Rate')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.period', 'From – to')}</th>
-            {canManage && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('labourCost.actions', 'Actions')}</span></th>}
-          </tr></thead>
-          <tbody>{rates.map((r) => (
-            <tr key={r.id} className="border-t border-border align-top">
-              <td className="py-2 pr-4 font-medium">{r.subjectKind === 'person' ? (r.personName ?? '') : r.subjectKind === 'class' ? t('labourCost.subjectClassCell', 'People with no login in this class') : r.roleKey}</td>
-              <td className="py-2 pr-4">{className(r.classId)}</td>
-              <td className="py-2 pr-4 text-right tabular-nums">{money(r.amount)} {t(`labourCost.basis.${r.basis}`, r.basis)}
-                {Number(r.overtimeMultiplier) > 1 && <div className="text-muted-foreground">{t('labourCost.overtimeShort', 'Overtime ×{{n}}', { n: Number(r.overtimeMultiplier) })}</div>}</td>
-              <td className="py-2 pr-4 tabular-nums">{r.effectiveFrom} – {r.effectiveTo ?? t('labourCost.open', 'open')}</td>
-              {canManage && <td className="py-2 text-right"><span className="flex justify-end gap-1.5">
-                <Button variant="ghost" size="sm" onClick={() => { setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
-                <Button variant="ghost" size="sm" onClick={() => setArchiveFor(r)}>{t('labourCost.archive', 'Archive')}</Button>
-              </span></td>}
-            </tr>))}</tbody>
-        </table></div>}
+      <SettingsSection title={t('labourCost.rates', 'Cost rates')}
+        notice={<>
+          {ratesQ.isError && loadError(ratesQ.refetch)}
+          {!ratesQ.isError && !ratesQ.data && <ListState variant="loading" rows={2} />}
+          {!ratesQ.isError && ratesQ.data && rates.length === 0 && <p className="text-muted-foreground">{t('labourCost.noRates', 'No rates yet. Hours with no rate stay as hours, with no money.')}</p>}
+        </>}>
+        {!ratesQ.isError && ratesQ.data && <>
+          {rates.length > 0 && <div className="overflow-x-auto px-4"><table className="w-full text-control" data-testid="labour-rates">
+            <thead><tr className="text-left text-muted-foreground">
+              <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.appliesTo', 'Applies to')}</th>
+              <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.class', 'Class')}</th>
+              <th scope="col" className="py-2 pr-4 text-right font-normal">{t('labourCost.rate', 'Rate')}</th>
+              <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.period', 'From – to')}</th>
+              {canManage && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('labourCost.actions', 'Actions')}</span></th>}
+            </tr></thead>
+            <tbody>{rates.map((r) => (
+              <tr key={r.id} className="border-t border-border align-top">
+                <td className="py-2 pr-4 font-medium">{r.subjectKind === 'person' ? (r.personName ?? '') : r.subjectKind === 'class' ? t('labourCost.subjectClassCell', 'People with no login in this class') : r.roleKey}</td>
+                <td className="py-2 pr-4">{className(r.classId)}</td>
+                <td className="py-2 pr-4 text-right tabular-nums">{money(r.amount)} {t(`labourCost.basis.${r.basis}`, r.basis)}
+                  {Number(r.overtimeMultiplier) > 1 && <div className="text-muted-foreground">{t('labourCost.overtimeShort', 'Overtime ×{{n}}', { n: Number(r.overtimeMultiplier) })}</div>}</td>
+                <td className="py-2 pr-4 tabular-nums">{r.effectiveFrom} – {r.effectiveTo ?? t('labourCost.open', 'open')}</td>
+                {canManage && <td className="py-2 text-right"><span className="flex justify-end gap-1.5">
+                  <Button variant="ghost" size="sm" onClick={() => { setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setArchiveFor(r)}>{t('labourCost.archive', 'Archive')}</Button>
+                </span></td>}
+              </tr>))}</tbody>
+          </table></div>}
+          {canManage && classes.some((c) => !c.archivedAt) && <SettingRow label={t('labourCost.addRate', 'Add rate')}>
+            <Button variant="outline" size="sm" onClick={() => setRateForm(true)}>{t('labourCost.addRate', 'Add rate')}</Button>
+          </SettingRow>}
+        </>}
+      </SettingsSection>
+
       <LabourClassAssignments classes={classes} canManage={canManage} />
     </>}
 
@@ -129,7 +148,7 @@ export default function LabourCostSettings() {
       confirmLabel={t('labourCost.archiveRate', 'Archive rate')} loading={m.archiveRate.isPending}
       onConfirm={() => archiveFor && m.archiveRate.mutate(archiveFor.id, { onSuccess: () => setArchiveFor(null), onError: (e) => { setArchiveFor(null); fail(e); } })}
       onCancel={() => setArchiveFor(null)} />
-  </section>;
+  </div>;
 }
 
 const ClassFormModal: React.FC<{ target: ClassForm; refusals: Record<string, string>; onClose: () => void; onSave: (code: string, name: string) => Promise<void> }> = ({ target, refusals, onClose, onSave }) => {

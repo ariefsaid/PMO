@@ -82,6 +82,15 @@ beforeEach(async () => {
 });
 
 describe('AC-CAT-014 Cost attribution screen', () => {
+  it('renders the rules list and its Add rule action inside the list page template', async () => {
+    renderScreen();
+    await screen.findByText('Engineer payroll');
+    const table = screen.getByRole('table', { name: 'Cost attribution' });
+    const card = table.closest('[data-slot="card"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Add rule' })).toBeInTheDocument();
+  });
+
   it('lists each rule with its match, targets with percentages, dates and version', async () => {
     renderScreen();
     const row = (await screen.findByText('Engineer payroll')).closest('tr') as HTMLElement;

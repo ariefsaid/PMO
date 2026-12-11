@@ -46,6 +46,17 @@ describe('Document types screen (#2614)', () => {
     h.archive.mockReset().mockResolvedValue(undefined); h.setDays.mockReset();
   });
 
+  it('renders the list inside the list page template and the warning days inside a settings section', () => {
+    renderIt();
+    const header = screen.getByTestId('list-page-header');
+    expect(within(header).getByRole('heading', { name: 'Document types' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Add document type' })).toBeInTheDocument();
+    expect(header.parentElement).toContainElement(screen.getByText('Safety passport'));
+    const settings = document.querySelector('[data-settings-section]') as HTMLElement;
+    expect(within(settings).getByRole('heading', { name: 'Expiry warning days' })).toBeInTheDocument();
+    expect(within(settings).getByRole('textbox', { name: 'Warn this many days before expiry' })).toBeInTheDocument();
+  });
+
   it('lists types with kind and roles notified', () => {
     renderIt();
     expect(screen.getByText('Safety passport')).toBeInTheDocument();

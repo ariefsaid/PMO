@@ -1178,6 +1178,7 @@
     "intro": "Ubah jam lembar waktu yang disetujui menjadi biaya dalam uang pada setiap $t(common:terms.clientWorkOrder), dengan tarif biaya yang Anda tetapkan untuk seseorang atau satu peran. Ini hanya biaya, bukan gaji.",
     "loadError": "Pengaturan biaya tenaga kerja gagal dimuat",
     "switch": "Hitung jam yang disetujui sebagai biaya dalam uang",
+    "switchRow": "Biaya tenaga kerja dalam uang",
     "adminOnly": "Hanya Admin atau Keuangan yang dapat mengubah pengaturan biaya tenaga kerja.",
     "locked": "Ini akan mengubah jam yang sudah dihitung pada lembar waktu yang disetujui. Mulai tarif baru setelah hari terakhir yang sudah dihitung.",
     "duplicate": "Tarif untuk orang, peran, atau kelas ini sudah dimulai pada tanggal itu.",

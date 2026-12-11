@@ -47,6 +47,17 @@ beforeEach(() => {
 });
 
 describe('AC-LCM-018 labour cost settings', () => {
+  it('draws the switch, the classes and the rates as settings sections', () => {
+    h.enabled = true;
+    setup();
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-settings-section]'));
+    expect(sections.length).toBeGreaterThanOrEqual(3);
+    expect(within(sections[0]).getByText('Labour cost')).toBeInTheDocument();
+    expect(within(sections[0]).getByRole('checkbox', { name: 'Cost approved hours in money' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('labour-classes')).getByText('Guard').closest('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByTestId('labour-rates').closest('[data-settings-section]')).not.toBeNull();
+  });
+
   it('the switch is named and labelled on screen: its accessible name is the visible text beside the box', () => {
     h.enabled = true;
     setup();
