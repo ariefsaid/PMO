@@ -6,7 +6,6 @@ import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useMasterRecords, useMasterSummary, useOdooConnection } from '@/src/hooks/useOdoo';
@@ -15,7 +14,7 @@ import { OdooConnectionBanner } from '@/src/components/integrations/odoo/OdooCon
 import { OdooWarehouseDefault } from '@/src/components/integrations/odoo/OdooWarehouseDefault';
 import { useOdooCan } from '@/src/components/integrations/odoo/useOdooCan';
 import { missingForKind } from '@/src/lib/adapterSeam/odoo/kinds';
-import { formatDay, formatNumberWhole, formatPercent } from '@/src/lib/format';
+import { formatDay, formatPercent } from '@/src/lib/format';
 
 import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
 const PAGE_SIZE = 50;
@@ -65,8 +64,6 @@ export default function MasterDataPage() {
   const showList = readable || rows.length > 0;
   // A disconnected mirror remains readable, but its count can be stale or internally inconsistent; leave it unnamed.
   const count = connected && list.data ? list.data.total : undefined;
-  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const to = Math.min(page * PAGE_SIZE, total);
 
   if (!kind) return <Navigate to="/master-data/product" replace />;
   if (blocked) return <AccessDenied onBack={() => navigate('/')} />;
@@ -106,6 +103,11 @@ export default function MasterDataPage() {
     <ListPage
       title={t('administration:odoo.master.title', 'Odoo directories')}
       count={count}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
+      paginationTotal={total}
+      // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
+      paginationShown={Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
       banner={conn && (
         <OdooConnectionBanner connection={conn.connection} binding={{ status: conn.status, activated: conn.activated }}>
           {!readable && (
@@ -177,13 +179,6 @@ export default function MasterDataPage() {
                   </div>
                 )}
 
-                {total > PAGE_SIZE && <nav aria-label={t('administration:odoo.master.pager', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-                  <span>{t('administration:odoo.master.range', '{{from}}–{{to}} of {{total}}', { from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}</span>
-                  <span className="flex gap-2">
-                    <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label={t('administration:odoo.master.prev', 'Previous page')}><Icon name="back" aria-hidden="true" /></Button>
-                    <Button variant="outline" size="sm" disabled={to >= total} onClick={() => setPage((p) => p + 1)} aria-label={t('administration:odoo.master.next', 'Next page')}><Icon name="chev" aria-hidden="true" /></Button>
-                  </span>
-                </nav>}
               </>
         )}
           </div>

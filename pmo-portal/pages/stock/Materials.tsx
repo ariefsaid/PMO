@@ -199,6 +199,10 @@ const Materials: React.FC = () => {
     <ListPage
       title={t('materialList.title', 'Materials')}
       count={items.data ? total : undefined}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }) }}
+      paginationTotal={total}
+      paginationShown={rows.length}
       primaryAction={canCreate && tagsReady && (
         <Button variant="primary" onClick={() => setForm({ item: null })}><Icon name="plus" />{t('setup.actions.newItem')}</Button>
       )}
@@ -280,25 +284,6 @@ const Materials: React.FC = () => {
             emptyActionVariant="outline"
             emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: clearAll }}
           />
-          {total > 0 && (
-            <nav aria-label={t('materialList.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-              <span>
-                {t('materialList.pager.range', '{{from}}–{{to}} of {{total}}', {
-                  from: (page - 1) * PAGE_SIZE + 1,
-                  to: Math.min(page * PAGE_SIZE, total),
-                  total,
-                })}
-              </span>
-              <span className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1 || items.isFetching} onClick={() => setFilters({ page: String(page - 1) }, { replace: true })}>
-                  {t('materialList.pager.previous', 'Previous')}
-                </Button>
-                <Button variant="outline" size="sm" disabled={page * PAGE_SIZE >= total || items.isFetching} onClick={() => setFilters({ page: String(page + 1) }, { replace: true })}>
-                  {t('materialList.pager.next', 'Next')}
-                </Button>
-              </span>
-            </nav>
-          )}
         </>
       )}
 

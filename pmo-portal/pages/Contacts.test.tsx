@@ -291,13 +291,13 @@ describe('Contacts index — server paging (#1989)', () => {
     await waitFor(() => expect(screen.getByText('Bulk Person 47')).toBeInTheDocument());
     expect(screen.getByText('Jane Doe')).toBeInTheDocument();
     expect(screen.queryByText('Bulk Person 51')).not.toBeInTheDocument();
-    expect(screen.getByText('1–50 of 59')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 59')).toBeInTheDocument();
     const next = screen.getByRole('button', { name: /Next page/i });
     expect(next).toBeEnabled();
     await userEvent.click(next);
     await waitFor(() => expect(screen.getByText('Bulk Person 51')).toBeInTheDocument());
     expect(h.lastInput).toMatchObject({ page: 2 });
-    expect(screen.getByText('51–59 of 59')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51–59 of 59')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next page/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Previous page/i })).toBeEnabled();
   });
@@ -316,7 +316,7 @@ describe('Contacts index — server paging (#1989)', () => {
     renderPage();
     await selectCompanyFilter('Cascade Port Authority');
     expect((await screen.findAllByText('Showing 2 of 16')).length).toBeGreaterThan(0);
-    expect(screen.getByText('1–2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
     expect(h.totalEnabled).toBe(true);
   });
 
@@ -336,7 +336,7 @@ describe('Contacts index — server paging (#1989)', () => {
     renderPage('Admin', '/contacts?title=manager&hasEmail=yes');
     expect((await screen.findAllByText('Showing 2 of 16')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Showing 16 of 16')).not.toBeInTheDocument();
-    expect(screen.getByText('1–2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
   });
 
   it('#2446: the count sits once in the list footer and the toolbar is the shared one row (filter, search, actions)', async () => {
@@ -368,13 +368,13 @@ describe('Contacts index — server paging (#1989)', () => {
   it('a filter/search change lands on page 1 of the new result set', async () => {
     h.directory = bigDirectory;
     renderPage();
-    await waitFor(() => expect(screen.getByText('1–50 of 59')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 1–50 of 59')).toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(screen.getByText('51–59 of 59')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 51–59 of 59')).toBeInTheDocument());
     await selectCompanyFilter('Steelforge Fabrication');
     // the Steelforge set is small — page 1 of it, not page 2 of the old result set
     await waitFor(() => expect(h.lastInput).toMatchObject({ companyId: '22222222-2222-4222-8222-222222222222', page: 1 }));
-    expect(screen.getByText('1–1 of 1')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument();
     expect(screen.getByText('Marcus Webb')).toBeInTheDocument();
   });
 

@@ -245,13 +245,13 @@ describe('Companies index — server paging (#1989)', () => {
     expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
     expect(screen.getByText('Bulk Co 47')).toBeInTheDocument();
     expect(screen.queryByText('Bulk Co 51')).not.toBeInTheDocument();
-    expect(screen.getByText('1–50 of 60')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 60')).toBeInTheDocument();
     const next = screen.getByRole('button', { name: /Next page/i });
     expect(next).toBeEnabled();
     await userEvent.click(next);
     await waitFor(() => expect(screen.getByText('Bulk Co 51')).toBeInTheDocument());
     expect(h.lastInput).toMatchObject({ page: 2 });
-    expect(screen.getByText('51–60 of 60')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51–60 of 60')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next page/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Previous page/i })).toBeEnabled();
   });
@@ -260,11 +260,11 @@ describe('Companies index — server paging (#1989)', () => {
     h.directory = bigDirectory;
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(screen.getByText('51–60 of 60')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 51–60 of 60')).toBeInTheDocument());
     await userEvent.click(screen.getByRole('tab', { name: /^Supplier$/ }));
     // the vendor set is small — page 1 of it, not page 2 of the old result set
     await waitFor(() => expect(h.lastInput).toMatchObject({ type: 'Vendor', page: 1 }));
-    expect(screen.getByText('1–1 of 1')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument();
     expect(screen.getByText('Steelforge Fabrication')).toBeInTheDocument();
   });
 
@@ -290,16 +290,16 @@ describe('Companies index — server paging (#1989)', () => {
       </ToastProvider>
     );
     const view = render(tree());
-    await waitFor(() => expect(screen.getByText('1–50 of 57')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 1–50 of 57')).toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(screen.getByText('51–57 of 57')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 51–57 of 57')).toBeInTheDocument());
     // the directory shrinks under the user (rows deleted elsewhere): the page read now comes
     // back EMPTY on page 2 with total 1 — an empty page-N is corrected down, never shown as truth.
     h.directory = [seed[0]];
     h.totalOverride = 1;
     view.rerender(tree());
     await waitFor(() => expect(h.lastInput).toMatchObject({ page: 1 }));
-    await waitFor(() => expect(screen.getByText('1–1 of 1')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument());
   });
 });
 

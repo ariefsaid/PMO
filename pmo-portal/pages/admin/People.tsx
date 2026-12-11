@@ -243,7 +243,7 @@ const People: React.FC = () => {
       {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}
         sub={t('administration:people.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('administration:people.retry', 'Retry')} />}
       {!q.isPending && !q.isError && (rows.length === 0
-        ? <ListState variant="empty" quiet className="mt-3"
+        ? <ListState variant="empty"
             title={filtering
               ? t('administration:people.noMatch', 'No people match your search')
               : staffView === 'former'

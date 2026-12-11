@@ -4,12 +4,15 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { pageWindow } from '@/src/lib/ui/pageWindow';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { formatNumberWhole } from '@/src/lib/format';
 
 export interface PaginationState {
   /** 1-based current page. */
   page: number;
   pageSize: number;
   onPageChange: (page: number) => void;
+  /** Pages on the server when the shown total is narrowed in the browser (a filter over one server page). */
+  pageCount?: number;
 }
 
 /**
@@ -20,7 +23,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   const { t } = useTranslation('projects');
   const wide = useIsDesktop();
   const { page, pageSize, onPageChange } = pagination;
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageCount = pagination.pageCount ?? Math.max(1, Math.ceil(total / pageSize));
   if (total === 0) return null; // nothing to count: the empty message stands alone
   const from = shown === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = (page - 1) * pageSize + shown;
@@ -30,7 +33,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   return (
     <div className="flex flex-col gap-2 border-t px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
       <p role="status" className="text-xs text-muted-foreground tabular-nums">
-        {t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from, to, total })}
+        {t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
       </p>
       {pageCount > 1 && (
         <nav aria-label={t('pagination.label', 'Pagination')} className="flex items-center sm:gap-1">

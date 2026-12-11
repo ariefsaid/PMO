@@ -209,7 +209,7 @@ const PeoplePage: React.FC = () => {
       {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}
         sub={t('administration:people.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('administration:people.retry', 'Retry')} />}
       {!q.isPending && !q.isError && (sorted.length === 0
-        ? <ListState variant="empty" quiet className="mt-3"
+        ? <ListState variant="empty"
             title={staffView === 'former'
               ? t('administration:people.formerEmpty', 'No former staff. People you mark as left appear here.')
               : (needle || jobNeedle || linked) ? t('administration:people.noMatch', 'No people match your search')
