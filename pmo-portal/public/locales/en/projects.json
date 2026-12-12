@@ -145,7 +145,10 @@
     "statusOverBudget": "{{status}} · over budget",
     "statusAtRisk": "{{status}} · at risk",
     "pastEnd_one": "{{count}} day past end date",
-    "pastEnd_other": "{{count}} days past end date"
+    "pastEnd_other": "{{count}} days past end date",
+    "ofProjects_one": "of {{count}} project",
+    "ofProjects_other": "of {{count}} projects",
+    "amountOver": "{{amount}} over budget"
   },
   "absence": {
     "note": "— : {{reasons}}",

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { type StatTile } from '@/src/components/blocks/figures';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
@@ -74,7 +75,7 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
 
   return (
     <section aria-label={t('summary.label', 'Procurement summary')}>
-      <StatTiles alignRows tiles={tiles} columns={2} className="max-sm:!grid-cols-1 sm:grid-cols-2" />
+      <div data-testid="stat-tiles"><ListFigureBand className="border-b-0" items={tiles.map((item, index) => ({ ...item, key: index, testId: item.testId ?? 'stat-tile' }))} /></div>
     </section>
   );
 });

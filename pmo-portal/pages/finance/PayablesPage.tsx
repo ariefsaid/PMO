@@ -274,7 +274,7 @@ const PayablesPage: React.FC = () => {
   const toPay = noKnownTotal && payablesPosition.payables.length > 0 ? null : moneyTileProps(payablesPosition.payables.length === 0 ? { [home]: 0 } : payablesPosition.payablesTotals, home);
 
   const figures = (
-      <KPIRow aria-label={t('financeHub:hub.payablesFigures', 'Payables figures')} className="grid-cols-2 rounded-none! ring-0!">
+      <KPIRow band aria-label={t('financeHub:hub.payablesFigures', 'Payables figures')} className="grid-cols-2 rounded-none! ring-0!">
         <KPITile
           icon="grid" tone="blue" label={t('financeHub:hub.toPaySuppliers', 'To pay suppliers')}
           caption={isPending || isError ? undefined : supplierCaption}
@@ -284,6 +284,7 @@ const PayablesPage: React.FC = () => {
         />
         {(agePending || ageError || oldest) && <KPITile
           icon="grid" tone="amber" label={t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age')}
+          caption={t('financeHub:hub.invoiceAgeContext', 'since supplier invoice date')}
           value={agePending || ageError || oldest?.ageDays === null || !oldest ? null : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays })} loading={agePending} error={ageError}
         />}
       </KPIRow>

@@ -232,7 +232,10 @@
     "receiptUnknown_other": "{{count}} jumlah penerimaan tidak diketahui",
     "allocation": "Alokasi",
     "unappliedOnly": "Ada kas belum teralokasi",
-    "groupStatus": "Kelompok: Status"
+    "groupStatus": "Kelompok: Status",
+    "overdueContext": "melewati tanggal jatuh tempo",
+    "dueSoonContext": "jatuh tempo dalam 30 hari",
+    "receivedContext": "pembayaran bulan ini"
   },
   "invoices": {
     "clearProject": "Hapus filter proyek"

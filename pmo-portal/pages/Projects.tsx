@@ -29,6 +29,10 @@ import ProjectCalendarView from '../components/ProjectCalendarView';
 import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { readProjectExportData } from './projects/projectExportData';
+import { formatExactCents } from '@/src/lib/exactDecimal';
+import { overBudgetTotals } from './projects/overBudgetTotals';
+import { formatExactMoney } from '@/src/lib/format';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 import {
   DataTable,
@@ -287,6 +291,10 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
+  const overBudgetProjects = canViewMoney ? all.filter(isOverBudget) : [];
+  const amountsOver = !moneyPending && !moneyError ? overBudgetTotals(overBudgetProjects, projectMoney) : null;
+  const overBudgetAmount = amountsOver ? t('projects:health.amountOver', { amount: [...amountsOver].map(([currency, cents]) => formatExactMoney(formatExactCents(cents), currency, getNumberLocale(), { trimZeroFraction: true }) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') }) : undefined;
+
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
@@ -296,7 +304,7 @@ const Projects: React.FC = () => {
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
       summaryFlush
-      summary={<ProjectsFinding health={health} filter={filter} t={t}
+      summary={<ProjectsFinding health={health} filter={filter} t={t} overBudgetAmount={overBudgetAmount}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
         label: t('projects:groupBy.label', 'Group by'),

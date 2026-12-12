@@ -178,10 +178,10 @@ export default function ReceivablesPage() {
         {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
       </div>}
     >
-      <div className="flex min-w-0 flex-col">
-      <div className="order-2 mb-3"><FigureHiddenLine /></div>
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="order-2 empty:hidden"><FigureHiddenLine /></div>
 
-      <div className={view === 'payments' ? 'order-6 min-w-0' : 'order-4 max-sm:order-5 min-w-0'}>
+      <div className="order-4 min-w-0">
         <ReceivablesTiles label={t('finance:receivables.figures', 'Receivables figures')} columns={figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}>
           <KPITile
             icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Owed to you')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
@@ -190,26 +190,27 @@ export default function ReceivablesPage() {
             help={t('finance:receivables.owedHelp', 'Known outstanding balances on submitted and unpaid client invoices, including tax.')}
           />
           <KPITile
-            icon="alert" tone="red" label={t('finance:receivables.overdue', 'Overdue')} caption={receivablesPending || receivablesError || overduePercent == null ? undefined : t('finance:receivables.overduePercent', '{{percent}}% of owed', { percent: overduePercent })}
+            icon="alert" tone="red" label={t('finance:receivables.overdue', 'Overdue')} caption={receivablesPending || receivablesError || overduePercent == null ? t('finance:receivables.overdueContext', 'past their due date') : t('finance:receivables.overduePercent', '{{percent}}% of owed', { percent: overduePercent })}
             value={overdueTile?.value ?? null} exactValue={overdueTile?.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={overdueTile || receivablesPending || receivablesError ? undefined : unknownReason(overdueUnknown)} hiddenLink={seeInvoices}
             help={t('finance:receivables.overdueHelp', 'Known overdue balances divided by known owed balances in the same currency. Invoice count includes invoices with an unknown balance.')}
           />
           <KPITile
             icon="cal" tone="amber" label={t('finance:receivables.dueNext30', 'Due in next 30 days')}
-            caption={!receivablesPending && !receivablesError && dueSoon[0] ? t('finance:receivables.nextDue', 'next due {{date}}', { date: formatDay(dueSoon[0].due) }) : undefined}
+            caption={!receivablesPending && !receivablesError && dueSoon[0] ? t('finance:receivables.nextDue', 'next due {{date}}', { date: formatDay(dueSoon[0].due) }) : t('finance:receivables.dueSoonContext', 'due within 30 days')}
             value={receivablesPending || receivablesError ? null : dueSoonTile.value} exactValue={receivablesPending || receivablesError ? undefined : dueSoonTile.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={!receivablesPending && !receivablesError && dueSoonTile.value == null && dueSoonUnknown > 0 ? unknownReason(dueSoonUnknown) : undefined} hiddenLink={seeInvoices}
             help={t('finance:receivables.dueHelp', 'Open invoices with a due date from today through 30 days from today, using the invoice date, client terms, and ERP due date.')}
           />
           <KPITile
             icon="inbox" tone="green" label={t('finance:receivables.receivedThisMonth', 'Received this month')}
-            caption={!cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonth', '{{delta}} vs last month', { delta: cashDelta }) : undefined}
+            caption={!cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonth', '{{delta}} vs last month', { delta: cashDelta }) : t('finance:receivables.receivedContext', 'payments this month')}
             value={cashPending || cashError || thisMonthCash.unknown ? null : cashTile.value} exactValue={cashPending || cashError || thisMonthCash.unknown ? undefined : cashTile.exactValue} loading={cashPending} error={cashError}
             unavailableReason={!cashPending && !cashError && thisMonthCash.unknown ? t('finance:receivables.receiptUnknown', { defaultValue: '{{count}} receipt amounts unknown', count: thisMonthCash.unknown }) : undefined}
             help={t('finance:receivables.receivedHelp', 'Cash received on non-cancelled payments dated in this calendar month, compared with the previous calendar month.')}
           />
         </ReceivablesTiles>
+        <div className="px-3 py-3">
         {cashError && <ListState
           variant="error"
           title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
@@ -232,10 +233,11 @@ export default function ReceivablesPage() {
         {!receivablesPending && !receivablesError && retentionHeld.length > 0 && <p className="-mt-3 mb-5 text-sm text-muted-foreground" data-testid="receivables-retention-held">
           {t('finance:receivables.retentionHeld', 'Retention held, not due until released: {{amount}}', { amount: retentionHeld.join(' · ') })}
         </p>}
+        </div>
       </div>
 
-      <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-3 min-w-0 sm:order-5">
-        {/* ponytail: no outer card — the DataTable frame is the one container (no card inside a card). */}
+      <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-5 min-w-0 [&>div>div>[data-slot=card]]:rounded-none [&>div>div>[data-slot=card]]:border-0 [&>div>div>[data-slot=card]]:ring-0">
+        {/* The list uses the same frame as the figure band above it. */}
         <div>
           {(afterFirstData || searchParams.has('open') || searchParams.has('create')) && (view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />

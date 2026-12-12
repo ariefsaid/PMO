@@ -516,7 +516,9 @@
       "late": "Late",
       "over": "Over budget",
       "lateShow": "Show late work orders ({{count}})",
-      "overShow": "Show work orders over budget ({{count}})"
+      "overShow": "Show work orders over budget ({{count}})",
+      "ofWorkOrders_one": "of {{count}} work order",
+      "ofWorkOrders_other": "of {{count}} work orders"
     },
     "openRow": "Open {{label}}",
     "figuresError": "Some figures couldn't load.",

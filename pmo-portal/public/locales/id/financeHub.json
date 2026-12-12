@@ -210,7 +210,8 @@
       "none": "Kelompokkan menurut: Tanpa",
       "supplier": "Kelompokkan menurut: Pemasok",
       "project": "Kelompokkan menurut: Proyek"
-    }
+    },
+    "invoiceAgeContext": "sejak tanggal faktur pemasok"
   },
   "nav": {
     "finance": "Keuangan",

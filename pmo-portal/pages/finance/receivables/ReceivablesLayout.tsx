@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
+import { KPIRow } from '@/src/components/blocks/figures';
 
 /**
  * The receivables page frame. On a desktop the invoices view sits in one white card on the grey page:
@@ -16,7 +17,7 @@ export function ReceivablesCard({ framed, children }: { framed: boolean; childre
 
 /** The figure tiles: separate tiles in one row, two per row on a phone. */
 export function ReceivablesTiles({ label, columns, children }: { label: string; columns: string; children: React.ReactNode }) {
-  return <section aria-label={label} className={cn('mb-5 grid min-w-0 grid-cols-2 gap-3', columns)}>{children}</section>;
+  return <KPIRow band aria-label={label} className={columns}>{children}</KPIRow>;
 }
 
 /** ListPage's toolbar, drawn flush inside the card instead of as its own box. */
