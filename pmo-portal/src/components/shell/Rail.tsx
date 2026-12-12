@@ -289,6 +289,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
   const railId = useId().replaceAll(':', '');
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
+  const [openedForGroup, setOpenedForGroup] = useState<NavigationGroup | undefined>(undefined);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (viewsVisible || !userViewsEnabled || !role || typeof IntersectionObserver === 'undefined') return undefined;
@@ -387,8 +388,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const currentGroup = items.find((item) =>
     item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to),
   )?.group;
+  // Landing on a page inside a collapsed group opens that group once; after that every header
+  // toggles, the current page's group included, so the chevron always does what it shows.
+  if (currentGroup !== openedForGroup) {
+    setOpenedForGroup(currentGroup);
+    if (currentGroup && collapsedGroups.has(currentGroup)) {
+      const next = new Set(collapsedGroups);
+      next.delete(currentGroup);
+      setCollapsedGroups(next);
+      saveCollapsedGroups(next);
+    }
+  }
   const toggleGroup = (group: NavigationGroup) => {
-    if (group === currentGroup) return;
     const next = new Set(collapsedGroups);
     if (next.has(group)) next.delete(group);
     else next.add(group);
@@ -646,19 +657,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               const groupItems = items.filter((i) => i.group === group)
                 .sort((a, b) => functionItemRank(functionKey, a.to) - functionItemRank(functionKey, b.to));
               if (groupItems.length === 0) return null;
-              const expanded = group === currentGroup || !collapsedGroups.has(group);
+              const expanded = !collapsedGroups.has(group);
               const groupId = `${railId}-group-${group.toLowerCase().replaceAll(' ', '-')}`;
               return (
                 <div key={group} role="group" aria-label={groupLabels[group]}>
                   <button
                     type="button"
                     aria-expanded={expanded}
-                    aria-disabled={group === currentGroup || undefined}
                     aria-controls={groupId}
                     onClick={() => toggleGroup(group)}
                     className={cn(
                       'touch-target sticky top-0 z-10 flex min-h-11 w-full items-center gap-2 rounded-md bg-card px-2.5 text-left text-control font-normal text-muted-foreground hover:bg-surface-hover',
-                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:hover:bg-transparent',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     )}
                   >
                     <Icon name="chev" className={cn('transition-transform', expanded && 'rotate-90')} />
