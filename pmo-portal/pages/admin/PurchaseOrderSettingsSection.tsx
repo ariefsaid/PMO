@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { FieldError } from '@/src/components/blocks/form';
@@ -261,9 +262,9 @@ export default function PurchaseOrderSettingsSection() {
 
             {/* Admin Notice or Actions */}
             {!canManage ? (
-              <p className="mt-2 text-control text-muted-foreground">
+              <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">
                 {t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}
-              </p>
+              </AdminOnlyNotice>
             ) : (
               <div className="flex items-center gap-3 pt-2">
                 <Button

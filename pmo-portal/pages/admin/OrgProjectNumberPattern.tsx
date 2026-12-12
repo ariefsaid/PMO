@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
@@ -188,9 +189,9 @@ const OrgProjectNumberPattern: React.FC = () => {
         ) : (
           <p data-testid="org-project-number-pattern-readonly" className="text-sm">
             <span className="font-semibold">{current}</span>
-            <span className="ml-2 text-muted-foreground">
+            <AdminOnlyNotice as="span" className="ml-2 text-muted-foreground">
               {t('admin.projectNumberPattern.adminOnly', 'Only an Admin can change this.')}
-            </span>
+            </AdminOnlyNotice>
           </p>
         )}
       </div>

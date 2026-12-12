@@ -54,6 +54,8 @@ export interface RecordHeaderProps {
    * Wrapped in a `data-testid="record-header-actions"` slot so the placement contract is testable.
    */
   actions?: React.ReactNode;
+  /** The actions render their own persistent phone bar and must stay mounted outside the menu. */
+  mobileActionsPersistent?: boolean;
   /** Preserve an existing direct action's position after the primary action during a staged migration. */
   actionsAfterPrimary?: boolean;
   /**
@@ -102,6 +104,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   menuItems,
   menuLabel,
   actions,
+  mobileActionsPersistent = false,
   actionsAfterPrimary = false,
   variant = 'page',
   actionsOnTitleRow: actionsOnTitleRowProp,
@@ -130,15 +133,18 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       {desktop || isDrawer ? <>
         {actionsAfterPrimary ? <>{primaryAction}{actions}</> : <>{actions}{primaryAction}</>}
         {hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}
-      </> : <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
+      </> : <>
+        {mobileActionsPersistent && actions}
+        {(primaryAction || hasMenu || (!mobileActionsPersistent && actions)) && <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
         <Popover.Trigger aria-label={label} className={buttonClasses('outline', 'icon')}><span aria-hidden="true">⋯</span></Popover.Trigger>
         <Popover.Portal keepMounted><Popover.Positioner align="end" sideOffset={4} className="z-50"><Popover.Popup aria-label={label} className="flex min-w-48 flex-col gap-2 rounded-lg bg-popover p-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 [&_button]:min-h-11">
-          {actionsAfterPrimary ? <>{primaryAction}{actions}</> : <>{actions}{primaryAction}</>}
+          {actionsAfterPrimary ? <>{primaryAction}{!mobileActionsPersistent && actions}</> : <>{!mobileActionsPersistent && actions}{primaryAction}</>}
           {menuItems?.map((item) => <button key={item.key} type="button" data-testid={item.testId} disabled={item.disabled}
             className={cn(menuItemClass, item.danger && menuItemDanger)}
             onClick={() => { item.onSelect(); setActionsOpen(false); }}>{item.label}</button>)}
         </Popover.Popup></Popover.Positioner></Popover.Portal>
-      </Popover.Root>}
+        </Popover.Root>}
+      </>}
     </span>
   ) : undefined;
   const Frame = (isDrawer ? 'div' : Card) as React.ElementType;
@@ -147,7 +153,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       data-testid={dataTestId}
       className={cn(
         // The drawer host already supplies a border-bottom seam + popover surface (no double border / nested radius).
-        !isDrawer && 'mb-3 gap-0 px-4 py-3 text-[length:inherit]',
+        !isDrawer && 'relative mb-[var(--space-panel-gap)] gap-0 px-4 py-3 text-[length:inherit]',
         isDrawer && '[&_h1]:text-control [&_h1]:font-semibold [&_h1]:leading-5',
         className,
       )}
@@ -162,7 +168,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {icon}
           </span>
         )}
-        <div className={cn('flex-1', actionsOnTitleRow ? 'min-w-0' : 'min-w-[min(100%,18rem)]', !isDrawer && (icon ? 'max-sm:basis-[calc(100%-3rem)]' : 'max-sm:basis-full'))}>
+        <div className={cn('flex-1', actionsOnTitleRow ? 'min-w-0' : 'min-w-[min(100%,18rem)]', !isDrawer && (icon ? 'max-sm:basis-[calc(100%-3rem)]' : 'max-sm:basis-full'), !isDrawer && zone && 'max-sm:pr-12')}>
           <div className={cn(
             'min-w-0 gap-2',
             statusBelowMetaOnMobile
@@ -191,7 +197,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             statusBelowMetaOnMobile && 'col-span-2 row-start-2 sm:row-start-auto',
           )}>{meta}</div>}
         </div>
-        {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:w-full max-sm:justify-end')}>{zone}</div>}
+        {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
       {stats && stats.length > 0 && (

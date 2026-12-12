@@ -28,6 +28,7 @@ describe('locked administration page', () => {
     const picker = screen.getByRole('combobox', { name: 'Administration sections' });
     expect(picker).toHaveValue('exchange-rates');
     expect(within(picker).getByRole('option', { name: 'All settings' })).toHaveValue('all-settings');
+    expect(screen.getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/administration/all-settings');
     viewport.desktop = true;
   });
 });

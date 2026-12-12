@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { NumberField } from '@/src/components/ui';
@@ -94,7 +95,7 @@ export default function OrgThreeWayMatch() {
               )}
               {canManage
                 ? <Button type="submit" variant="primary" disabled={!dirty || save.isPending || countUnavailable} loading={save.isPending}>{t('procurement:threeWayMatchSettings.save', 'Save')}</Button>
-                : <p className="text-control text-muted-foreground">{t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}</p>}
+                : <AdminOnlyNotice className="text-control text-muted-foreground">{t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
               <p role="status" className="min-h-5 text-control text-muted-foreground">
                 {save.isSuccess && !dirty ? t('procurement:threeWayMatchSettings.saved', 'Saved') : ''}
               </p>

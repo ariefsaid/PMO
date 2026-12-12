@@ -160,6 +160,7 @@ const MaterialRequestDetailPage: React.FC = () => {
 
   return (
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
       back={{ label: t('form.back', 'Material requests'), onBack: () => navigate('/material-requests'), className: 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -34,7 +35,7 @@ export default function OrgPaymentChannels() {
       <div className="mt-3 max-w-md">
         <p className="mb-2 text-control text-muted-foreground">{t('procurement:paymentChannel.intro', 'Record how each purchase request will be paid. Edit the list of channels here.')}</p>
         {onQuery.isPending && <ListState variant="loading" rows={2} />}
-        {!canManage && <p className="mt-2 text-control text-muted-foreground">{t('procurement:paymentChannel.onlyAdmin', 'Only an Admin can change this.')}</p>}
+        {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('procurement:paymentChannel.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         {on && (list.isError ? <ListState variant="error" title={t('procurement:paymentChannel.loadError', 'Couldn’t load payment channels')} onRetry={() => void list.refetch()} />
           : list.isPending ? <ListState variant="loading" rows={4} />
           : (

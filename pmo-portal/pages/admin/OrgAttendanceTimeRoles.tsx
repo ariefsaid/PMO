@@ -1,4 +1,5 @@
 import React from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
@@ -64,7 +65,7 @@ export default function OrgAttendanceTimeRoles() {
                   onClick={() => { save.reset(); save.mutate({ secondRecordRoles: second, deciderRoles: decider }, { onSuccess: () => { remoteDraft.acceptSaved(JSON.stringify(roles)); toast(t('admin.attendanceRoles.saved', 'Time record roles saved'), 'success'); } }); }}>
                   {t('admin.attendanceRoles.save', 'Save')}
                 </Button>
-              ) : <p className="text-control text-muted-foreground">{t('admin.attendanceRoles.adminOnly', 'Only an Admin can change this.')}</p>}
+              ) : <AdminOnlyNotice className="text-control text-muted-foreground">{t('admin.attendanceRoles.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
             </>
           )}
         {saveError && <FieldError>{saveError.detail || saveError.headline}</FieldError>}

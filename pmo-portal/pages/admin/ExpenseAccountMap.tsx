@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { Link } from 'react-router';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useTranslation } from 'react-i18next';
@@ -134,7 +135,7 @@ const ExpenseAccountMap: React.FC = () => {
   return (
     <section id="expense-account-map" tabIndex={-1} className="scroll-mt-4" aria-label={t('admin.expenseMap.title', 'Expense account map')}>
       <h2 className="text-group font-semibold tracking-[-0.01em]">{t('admin.expenseMap.title', 'Expense account map')}</h2>
-      {!canManage && <p className="mt-2 text-control text-muted-foreground">{t('administration:admin.accountMap.adminOnly', 'Only an Admin can change this.')}</p>}
+      {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('administration:admin.accountMap.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
       {/* S-12 (UX-080/RF-053): one gate banner per readiness state, each naming its own missing step.
           The map stays readable in every state; only mapping actions wait for readiness. */}
       {readiness.state === 'notConnected' && (

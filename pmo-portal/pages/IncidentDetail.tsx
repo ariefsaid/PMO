@@ -7,6 +7,7 @@ import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -203,9 +204,11 @@ const IncidentDetail: React.FC = () => {
   ];
   const knownTab: IncidentTab = tabs.some((item) => item.value === tabParam) ? (tabParam as IncidentTab) : 'overview';
   const goTab = (next: string) => navigate(`/incidents/${incident.id}${next === 'overview' ? '' : `/${next}`}`);
+  const showNextAction = Boolean((canTransition || isAssignee) && next);
 
   return (
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: incident.type }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
@@ -242,17 +245,11 @@ const IncidentDetail: React.FC = () => {
       onChange={goTab}
       ariaLabel={t('detail.tabs.label', 'Issue sections')}
       idBase="incident-detail"
-      beforeTabs={(
-        <>
-      {/* RecordActionZone — advance/decide verb (DESIGN.md §7: advance verbs live here, not in the header).
-          Sticky on desktop so the action is never below the fold. Only rendered when the user can transition
-          AND a next state exists for this incident. */}
-      {(canTransition || isAssignee) && next && (
+      beforeTabs={(showNextAction || incident.status !== 'Closed') ? (
+        <RecordSection title={showNextAction ? t('action.next', 'Next action') : t('nextSteps.title', 'What happens next')} className="mb-[var(--space-panel-gap)]">
+      {showNextAction && next && (
         <RecordActionZone>
-          <div className="flex flex-col gap-2 py-3">
-            {/* Consistent zone chrome: a "Next action" label leads the verb, matching the
-                procurement "Ready to advance" + pipeline "Next actions" record-action zones. */}
-            <div className="text-control font-semibold text-muted-foreground">{t('action.next', 'Next action')}</div>
+          <div className="flex">
             <Button
               variant="primary"
               size="sm"
@@ -266,8 +263,8 @@ const IncidentDetail: React.FC = () => {
       )}
 
       {incident.status !== 'Closed' && (
-        <div role="status" data-testid="incident-next-steps" className="mb-4 space-y-1 rounded-lg border border-border bg-card p-3 text-control">
-          <div className="font-semibold">{t('nextSteps.title', 'What happens next')}</div>
+        <div role="status" data-testid="incident-next-steps" className={showNextAction ? 'mt-4 space-y-1 text-control' : 'space-y-1 text-control'}>
+          {showNextAction && <div className="font-semibold">{t('nextSteps.title', 'What happens next')}</div>}
           <p>
             {assigneeName
               ? t('nextSteps.inCharge', { defaultValue: 'Person in charge: {{name}}.', name: assigneeName })
@@ -286,8 +283,8 @@ const IncidentDetail: React.FC = () => {
         </div>
       )}
 
-        </>
-      )}
+        </RecordSection>
+      ) : undefined}
     >
       <div
         role="tabpanel"

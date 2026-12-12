@@ -52,24 +52,20 @@ describe('AC-CLR-009 the person checklist', () => {
     expect(screen.getByText('Done')).toBeInTheDocument();
     expect(screen.getByText('Not cleared')).toBeInTheDocument();
   });
-  it('#3279 reads as a record: the Clearance trail names the person, and one section shows no tab bar', async () => {
+  it('#3279 reads as a record with its parent in the top bar and no tab bar for one section', async () => {
     h.checklist.mockResolvedValue([row({})]);
     renderAt(<PersonClearance />);
     await screen.findByText('Item A');
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Clearance' })).toHaveAttribute('href', '/clearance');
-    // The trail names the record by its code so the header's name is not repeated beside it.
-    expect(within(trail).getByText('P-0001')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
     // Rule 10: tabs only where a record has two or more things people work in.
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
-  it('F6: the way back says “Back to Clearance” once', async () => {
+  it('F6: the original Back control is retained but hidden when the top bar owns the parent', async () => {
     h.checklist.mockResolvedValue([row({})]);
     renderAt(<PersonClearance />);
     await screen.findByText('Item A');
-    expect(screen.getByRole('button', { name: 'Back to Clearance' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Back to Back to/ })).toBeNull();
+    expect(screen.getByTestId('clearance-back')).not.toBeVisible();
   });
 
   it('shows the Cleared badge when the database says cleared', async () => {

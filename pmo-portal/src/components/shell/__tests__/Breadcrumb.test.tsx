@@ -9,6 +9,15 @@ import { Breadcrumb } from '../Breadcrumb';
 import { BackBar } from '../BackBar';
 
 describe('Breadcrumb', () => {
+  it('treats the last crumb as the current page even when route data includes a link', () => {
+    render(<Breadcrumb parts={[{ label: 'Projects', href: '/projects' }]} />);
+    expect(screen.getByText('Projects')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument();
+  });
+  it('uses a crumb identifier supplied with its route data', () => {
+    render(<Breadcrumb parts={[{ label: 'Companies', href: '/companies', testId: 'company-parent' }, { label: 'Acme' }]} />);
+    expect(screen.getByTestId('company-parent')).toHaveAttribute('href', '/companies');
+  });
   it('AC-SHELL-IDLE-002: observes only page content and follows asynchronously mounted titles', async () => {
     const observe = vi.spyOn(MutationObserver.prototype, 'observe');
     const { container, unmount } = render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);

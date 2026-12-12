@@ -53,6 +53,13 @@ export const MODULES: ModuleDef[] = NAV_REGISTRY.map((entry) => ({
   ...(entry.permission && entry.paletteChecksPermission ? { permission: entry.permission } : {}),
 }));
 
+/** Whether the real user's top-bar breadcrumb may link to this parent route. */
+export function canOpenBreadcrumbParent(href: string | undefined, realRole: string | null): boolean {
+  if (!href || !realRole) return true;
+  const destination = MODULES.find((module) => module.path === href.split('?')[0]);
+  return !destination?.roles || (destination.roles as string[]).includes(realRole);
+}
+
 /**
  * Returns the subset of MODULES visible to the given role (AC-W3-N3 + AC-W3-N4).
  *

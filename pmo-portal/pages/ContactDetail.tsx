@@ -17,6 +17,8 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useContact, useContactMeetings, useContactMutations } from '@/src/hooks/useContacts';
 import { useCompanyOptions, useCompany } from '@/src/hooks/useCompanies';
@@ -38,6 +40,7 @@ import { ContactMeetingsList } from './contact/ContactMeetingsList';
  */
 
 const ContactDetail: React.FC = () => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const ownership = useDomainOwnershipMode('companies');
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
@@ -187,6 +190,7 @@ const ContactDetail: React.FC = () => {
     <>
       <style>{`@media (max-width: 480px) { [data-testid="contact-archive"] { min-height: 44px; } }`}</style>
       <RecordShell
+        parentInBreadcrumb={canOpenBreadcrumbParent('/contacts', breadcrumbRole)}
         trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
         back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
         header={<RecordHeader

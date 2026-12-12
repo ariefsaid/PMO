@@ -26,6 +26,8 @@ import {
 } from './company/CompanyLists';
 import { CompanyCollections } from '@/src/components/companies/CompanyCollections';
 import { usePermission } from '@/src/auth/usePermission';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useCompany, useCompanyMutations, useCompanyTaxNumber, useProjectsByClient, useProcurementsByVendor } from '@/src/hooks/useCompanies';
 import { useContactsByCompany, useContactMutations } from '@/src/hooks/useContacts';
@@ -54,6 +56,7 @@ import { typeLabels } from './company/companyTypeLabels';
  */
 
 const CompanyDetail: React.FC = () => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const { companyId } = useParams<{ companyId: string }>();
   const location = useLocation();
@@ -231,6 +234,7 @@ const CompanyDetail: React.FC = () => {
 
   return (
     <RecordShell
+      parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader

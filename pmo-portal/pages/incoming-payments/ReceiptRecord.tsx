@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
@@ -24,6 +26,7 @@ interface Props {
 
 /** S-06 (RF-030..034) — the read-only receipt page: every invoice allocation, cash not yet applied, and recorded withholding. */
 export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, odoo = false }) => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const money = (n: number) => formatCurrency(n, receipt.currency, { precision: 'minor' });
   const cancelled = Boolean(receipt.cancelled_at || receipt.erp_cancelled_at);
@@ -88,6 +91,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
       </Button>
       <RecordShell
+        parentInBreadcrumb={canOpenBreadcrumbParent('/finance/receivables', breadcrumbRole)}
         trail={[{ label: t('uxs06.backToReceipts', 'Back to Incoming Payments'), href: '/finance/receivables' }, { label: title }]}
         items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}
         value="overview"

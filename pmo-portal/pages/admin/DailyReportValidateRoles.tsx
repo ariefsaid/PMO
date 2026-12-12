@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -97,9 +98,9 @@ const DailyReportValidateRoles: React.FC = () => {
               disabled={disabled}
             />
             {!isAdminRole ? (
-              <p className="text-control text-muted-foreground">
+              <AdminOnlyNotice className="text-control text-muted-foreground">
                 {t('admin.dsrValidateRoles.adminOnly', 'Only an Admin can change this.')}
-              </p>
+              </AdminOnlyNotice>
             ) : viewOnly ? (
               <p className="text-control text-muted-foreground">
                 {t('admin.dsrValidateRoles.viewOnly', 'Exit view-as mode to change this setting.')}

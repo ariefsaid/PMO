@@ -7,20 +7,21 @@ import { RecordHeader } from '../RecordHeader';
 import { SettingsPage } from '../SettingsPage';
 import { SettingsSection } from '../../blocks/SettingsSection';
 import { SettingRow } from '../../blocks/SettingRow';
-import { breadcrumbForPath, recordLabelForPath } from '../../shell/routeMatch';
+import { breadcrumbForPath, canOpenBreadcrumbParent, recordLabelForPath } from '../../shell/routeMatch';
 
 const viewport = vi.hoisted(() => ({ desktop: true }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
 
 describe('record frame', () => {
   it('uses the top bar for page navigation', () => {
-    render(<MemoryRouter><nav data-shell-breadcrumb=""><a href="/companies">Companies</a></nav><RecordShell trail={[{ label: 'Companies', href: '/companies' }, { label: 'Acme' }]} back={{ label: 'Companies', onBack: vi.fn() }} header={<RecordHeader name="Acme" status="Active" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
+    render(<MemoryRouter><RecordShell parentInBreadcrumb trail={[{ label: 'Companies', href: '/companies' }, { label: 'Acme' }]} back={{ label: 'Companies', onBack: vi.fn(), testId: 'original-back' }} header={<RecordHeader name="Acme" status="Active" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /back to companies/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('original-back')).not.toBeVisible();
   });
 
   it('keeps a parent link if the top bar cannot yet name that parent', () => {
-    render(<MemoryRouter><nav data-shell-breadcrumb=""><a href="/projects">Projects</a></nav><RecordShell trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'WO-1' }]} header={<RecordHeader name="WO-1" status="Issued" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
+    render(<MemoryRouter><RecordShell trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'WO-1' }]} header={<RecordHeader name="WO-1" status="Issued" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
     expect(within(screen.getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Harbour' })).toHaveAttribute('href', '/projects/p1');
   });
 
@@ -34,6 +35,16 @@ describe('record frame', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(run).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
+    viewport.desktop = true;
+  });
+
+  it('keeps the phone decision actions visible while secondary actions use the menu', async () => {
+    viewport.desktop = false;
+    render(<RecordHeader name="Expense" status="Submitted" mobileActionsPersistent actions={<><button>Reject</button><button>Approve</button></>} menuItems={[{ key: 'history', label: 'History', onSelect: vi.fn() }]} />);
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('button', { name: 'History' })).toBeVisible();
     viewport.desktop = true;
   });
 
@@ -58,5 +69,11 @@ describe('record frame', () => {
     expect(breadcrumbForPath('/incidents/i1').map((p) => p.label)).not.toContain('Loading…');
     expect(breadcrumbForPath('/equipment/assets/a1', 'EQ-1').map((p) => p.label)).toContain('Assets');
     expect(recordLabelForPath('/equipment/assets/a1', { equipmentAssets: [{ id: 'a1', name: 'Excavator', code: 'EQ-1' }] })).toBe('EQ-1');
+  });
+
+  it('keeps the page trail when the real role cannot open the top-bar parent', () => {
+    expect(canOpenBreadcrumbParent('/finance/receivables', 'Project Manager')).toBe(false);
+    expect(canOpenBreadcrumbParent('/finance/receivables', 'Executive')).toBe(true);
+    expect(canOpenBreadcrumbParent('/companies', 'Engineer')).toBe(false);
   });
 });

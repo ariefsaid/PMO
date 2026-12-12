@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -77,7 +78,7 @@ const OrgPerformanceIndicesCard: React.FC = () => {
         ) : (
           <p className="text-sm" data-testid="org-performance-indices-readonly">
             <span className="font-semibold">{query.data.enabled ? t('performanceIndices.on', 'On') : t('performanceIndices.off', 'Off')}</span>
-            <span className="ml-2 text-muted-foreground">{t('performanceIndices.adminOnly', 'Only an Admin can change this.')}</span>
+            <AdminOnlyNotice as="span" className="ml-2 text-muted-foreground">{t('performanceIndices.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>
           </p>
         )}
       </div>

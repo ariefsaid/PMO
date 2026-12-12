@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
@@ -53,7 +54,7 @@ const OrgHidePrices: React.FC = () => {
             </p>
             <p className="text-control">
               <span className="font-semibold">{enabled ? t('admin.hidePrices.on', 'On') : t('admin.hidePrices.off', 'Off')}</span>
-              {!canManage && <span className="ml-2 text-muted-foreground">{t('admin.hidePrices.adminOnly', 'Only an Admin can change this.')}</span>}
+              {!canManage && <AdminOnlyNotice as="span" className="ml-2 text-muted-foreground">{t('admin.hidePrices.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
             </p>
             {error && <FieldError>{error}</FieldError>}
             {canManage && (

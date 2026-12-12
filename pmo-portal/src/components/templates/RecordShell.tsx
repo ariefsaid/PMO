@@ -45,6 +45,8 @@ interface RecordShellBaseProps {
 
 interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   variant?: 'page';
+  /** The route supplies the same parent as a link in the application breadcrumb. */
+  parentInBreadcrumb?: boolean;
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
@@ -111,22 +113,6 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   const { t } = useTranslation();
   const location = useLocation();
   const trailLabel = props.trailLabel ?? t('ui:recordShell.trail', 'Record trail');
-  const parentHref = props.trail.at(-2)?.href;
-  const [shellHasParent, setShellHasParent] = React.useState(false);
-  React.useEffect(() => {
-    if (props.variant === 'panel') return;
-    const nav = document.querySelector('[data-shell-breadcrumb]');
-    const update = () => setShellHasParent(Boolean(parentHref && nav && [...nav.querySelectorAll('a[href]')].some((link) => {
-      const href = link.getAttribute('href');
-      return href && new URL(href, window.location.origin).pathname === new URL(parentHref, window.location.origin).pathname;
-    })));
-    update();
-    if (!nav) return;
-    const observer = new MutationObserver(update);
-    observer.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
-    return () => observer.disconnect();
-  }, [parentHref, props.variant]);
-
   if (props.variant === 'panel') {
     const panel = props.panel;
     const backLabel = panel.backLabel ?? t('ui:recordShell.back', 'Back');
@@ -176,7 +162,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   const main = (
     <>
       {hasSections && mobileNavigation === 'select' && (
-        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-2 bg-background py-1.5 md:hidden', props.mobileSelectorClassName)}>
+        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-4 md:hidden', props.mobileSelectorClassName)}>
           <SelectField
             label={props.ariaLabel}
             hideLabel
@@ -214,8 +200,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
-      {!shellHasParent && <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />}
-      {!shellHasParent && props.back && <div data-testid={props.back.testId} className={props.back.className}>
+      {!props.parentInBreadcrumb && <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />}
+      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={props.back.className}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
       {renderHeader(props.header, 'page')}

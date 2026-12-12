@@ -426,14 +426,14 @@ describe('breadcrumbForPath: Stock module (#1512 S3)', () => {
 });
 
 describe('#1519 equipment routes', () => {
-  it('AC-EQU-017 /equipment, /equipment/assets and /equipment/assets/:id read Equipment > Assets > the asset name', () => {
+  it('AC-EQU-017 the asset record returns to the Assets register', () => {
     expect(breadcrumbForPath('/equipment')).toEqual([{ label: 'Equipment', i18nKey: 'equipment:nav.equipment' }]);
     expect(breadcrumbForPath('/equipment/assets')).toEqual([
       { label: 'Equipment', i18nKey: 'equipment:nav.equipment', href: '/equipment', onClick: expect.any(Function) },
       { label: 'Assets', i18nKey: 'equipment:nav.assets' },
     ]);
     expect(breadcrumbForPath('/equipment/assets/a1', 'Loader 1')).toEqual([
-      { label: 'Equipment', i18nKey: 'equipment:nav.equipment', href: '/equipment', onClick: expect.any(Function) },
+      { label: 'Assets', i18nKey: 'equipment:nav.assets', href: '/equipment/assets', onClick: expect.any(Function) },
       { label: 'Loader 1' },
     ]);
     expect(recordLabelForPath('/equipment/assets/a1', { equipmentAssets: [{ id: 'a1', name: 'Loader 1' }] })).toBe('Loader 1');

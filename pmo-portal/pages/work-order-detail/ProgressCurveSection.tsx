@@ -70,11 +70,12 @@ export const ProgressCurveSection: React.FC<Props> = ({
 
   return (
     <Card role="region" aria-label={title} data-testid="wo-progress-curve" className="min-w-0 gap-0 py-0">
-      <CardHeader className="border-b border-border py-4">
+      <CardHeader className="py-4">
         <CardTitle>{title}</CardTitle>
       </CardHeader>
-      <CardContent className="py-4">
+      <CardContent className="pb-4">
       <ChartFrame
+        embedded
         state={state}
         loadingRows={4}
         emptyIcon="cal"
