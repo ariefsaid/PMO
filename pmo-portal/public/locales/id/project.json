@@ -1180,7 +1180,8 @@
       "form": {
         "partialSave": "Detail dokumen tersimpan. Kategori belum dapat diubah. Coba lagi untuk menyelesaikan pemindahan."
       },
-      "savedWithoutFile": "Dokumen tersimpan tanpa berkasnya. Klik Tambah dokumen lagi untuk mengulang unggahan."
+      "savedWithoutFile": "Dokumen tersimpan tanpa berkasnya. Klik Tambah dokumen lagi untuk mengulang unggahan.",
+      "uploadFailedNothingAdded": "Unggahan berkas gagal, jadi tidak ada dokumen yang ditambahkan. Detail dan berkas Anda masih ada di sini: klik Tambah dokumen untuk mencoba lagi."
     },
     "procurement": {
       "erpCard": {

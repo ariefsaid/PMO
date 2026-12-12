@@ -112,16 +112,29 @@ export function useDocumentFiles(
    * file landed or was refused, so the caller cannot announce success before the file is there. */
   const uploadNewFile = (docId: string, file: File): Promise<boolean> => dispatchUpload(docId, file, null);
 
-  /** #3487: the add form's create and attach as one step. A file that cannot be stored is refused before
-   * any row exists. When the upload fails after the create, the row is kept and the next try in the same
-   * dialog uploads to it, so a retry never makes a second row. Call `resetCreate` when the dialog closes. */
+  /** #3487/F3: the add form's create and attach as one step. A file that cannot be stored is refused before
+   * any row exists. When the upload fails after the create, `discard` takes that just-created entry away
+   * again, so a failed upload leaves no empty Draft behind and the form's details are retried onto a new
+   * entry. Where the database refuses the removal (only an Admin may delete a document), the entry is kept
+   * and the next try in the same dialog uploads to it, so a retry never makes a second row. Call
+   * `resetCreate` when the dialog closes. */
   const savedWithoutFile = useRef<string | null>(null);
-  const createWithFile = async (create: () => Promise<{ id: string }>, file?: File): Promise<boolean> => {
+  const createWithFile = async (
+    create: () => Promise<{ id: string }>,
+    file?: File,
+    discard?: (id: string) => Promise<unknown>,
+  ): Promise<boolean> => {
     if (file && !canStore(file)) return false;
     const id = savedWithoutFile.current ?? (await create()).id;
     if (file && !(await uploadNewFile(id, file))) {
-      savedWithoutFile.current = id;
-      toast(t('projectDetail.documents.savedWithoutFile', 'The document was saved without its file. Click Add document again to retry the upload.'), undefined, 'warning');
+      const removed = discard ? await discard(id).then(() => true).catch(() => false) : false;
+      if (removed) {
+        savedWithoutFile.current = null;
+        toast(t('projectDetail.documents.uploadFailedNothingAdded', 'The file upload failed, so no document was added. Your details and file are still here: click Add document to try again.'), undefined, 'warning');
+      } else {
+        savedWithoutFile.current = id;
+        toast(t('projectDetail.documents.savedWithoutFile', 'The document was saved without its file. Click Add document again to retry the upload.'), undefined, 'warning');
+      }
       return false;
     }
     savedWithoutFile.current = null;
