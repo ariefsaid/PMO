@@ -67,6 +67,8 @@ describe('Statements with no accounting system', () => {
       h.noErp = value;
       mount();
       expect(screen.getByText('No statements yet')).toBeInTheDocument();
+      expect(screen.getByTestId('statement-period-count')).toHaveTextContent('Available periods');
+      expect(screen.getByTestId('statement-period-count')).toHaveTextContent('0');
       expect(screen.queryByRole('heading', { name: 'Management profit and loss' })).not.toBeInTheDocument();
       cleanup();
     }

@@ -35,7 +35,7 @@ export interface TabsProps<V extends string = string> {
   kind?: 'section' | 'view';
   /** Record pages: the heading sits inside the bordered record header, so the first label starts on that inset instead of the page edge. */
   insetFirstTab?: boolean | 'panel';
-  /** Legacy appearance hint; every tab uses the underline appearance. */
+  /** Section tabs use a line; a view switch may use a segmented pill. */
   variant?: 'line' | 'pill';
   /** `'tabs'` (default) renders a tablist; `'toggle'` renders a group of pressed toggle buttons with the same view style. */
   semantics?: 'tabs' | 'toggle';
@@ -111,6 +111,7 @@ export function Tabs<V extends string = string>({
   showScrollCue = true,
 }: TabsProps<V>) {
   const isToggle = semantics === 'toggle';
+  const segmented = variant === 'pill';
   const tabKind = kind ?? (variant === 'pill' ? 'view' : 'section');
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
@@ -215,11 +216,11 @@ export function Tabs<V extends string = string>({
           ref={listRef}
           role="group"
           data-tab-kind="view"
-          data-variant="line"
+          data-variant={segmented ? 'default' : 'line'}
           aria-label={ariaLabel}
           style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
           className={cn(
-            sectionTrackClass,
+            segmented ? 'inline-flex h-11 w-fit gap-1 rounded-lg bg-muted p-1' : sectionTrackClass,
             'overflow-x-auto snap-x snap-mandatory',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
             className,
@@ -238,10 +239,11 @@ export function Tabs<V extends string = string>({
                 data-testid={t.testId}
                 onClick={() => onChange(t.value)}
                 className={cn(
-                  'inline-flex h-full flex-none shrink-0 snap-start items-center justify-start gap-1.5 border-b-2 px-4 first:ps-0 first:pe-0 text-sm whitespace-nowrap transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
-                  active
+                  'inline-flex h-full flex-none shrink-0 snap-start items-center justify-start gap-1.5 px-4 text-sm whitespace-nowrap transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+                  segmented ? (active ? 'rounded-md bg-background font-medium text-foreground shadow-sm' : 'rounded-md text-muted-foreground hover:text-foreground') : active
                     ? 'border-foreground font-medium text-foreground'
                     : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
+                  !segmented && 'border-b-2 first:ps-0 first:pe-0',
                 )}
               >
                 {t.icon && <Icon name={t.icon} />}
@@ -265,7 +267,7 @@ export function Tabs<V extends string = string>({
     <div className={cn('relative min-w-0', wrapperClassName ?? 'mb-4')}>
     {showScrollCue && overflow.left && <TabScrollCue direction="left" surface="canvas" onClick={() => nudge(-1)} />}
     <TabsList
-      variant="line"
+      variant={segmented ? 'default' : 'line'}
       data-tab-kind={tabKind}
       ref={listRef}
       aria-label={ariaLabel}
@@ -273,7 +275,7 @@ export function Tabs<V extends string = string>({
       style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
-        cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
+        segmented ? 'h-11 w-fit justify-start gap-1 p-1 group-data-[orientation=horizontal]/tabs:h-11' : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -298,12 +300,13 @@ export function Tabs<V extends string = string>({
             className={cn(
               // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
               cn(
-                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start rounded-none border-0 px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0',
-                  insetFirstTab === 'panel'
+                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start border-0 px-4 font-normal data-active:font-medium',
+                  !segmented && 'rounded-none group-data-[orientation=horizontal]/tabs:after:bottom-0',
+                  !segmented && (insetFirstTab === 'panel'
                     ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                     : insetFirstTab
                       ? 'first:ps-[calc(var(--space-content-inset)+1px)]'
-                      : 'first:ps-0 first:pe-0',
+                      : 'first:ps-0 first:pe-0'),
                 ),
             )}
           >

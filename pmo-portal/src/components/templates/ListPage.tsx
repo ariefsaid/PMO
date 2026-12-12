@@ -10,7 +10,6 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
 import type { ViewOption } from '@/src/components/blocks/ViewToggle';
 import { Icon } from '@/src/components/blocks/Icon';
-import { Tabs as SegmentedTabs, TabsList as SegmentedList, TabsTrigger as SegmentedTrigger } from '@/src/components/shadcn/tabs';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
@@ -29,6 +28,7 @@ export interface ListLayoutConfig<L extends string = string> {
   value: L;
   onChange(layout: L): void;
   ariaLabel: string;
+  variant?: 'segmented' | 'line';
 }
 
 export interface ListSearchConfig {
@@ -106,6 +106,8 @@ export interface ListShowingConfig {
 }
 
 export interface ListPageProps {
+  /** Dashboard pages place their common header and figure row above the list surface. */
+  dashboard?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -204,6 +206,8 @@ export interface ListPageProps {
   view?: React.ReactNode;
   /** Legacy opt-in phone-width toolbar. */
   mobileToolbar?: React.ReactNode;
+  /** A primary phone filter that must stay visible outside the Options menu. */
+  mobilePrimaryFilter?: React.ReactNode;
   /** Viewport width at which the canonical desktop toolbar replaces `mobileToolbar` (default 768px). */
   mobileToolbarBreakpoint?: number;
   /** Page-specific desktop toolbar layout refinements. */
@@ -237,6 +241,7 @@ export interface ListPageProps {
 const BARE = 'border-0 bg-transparent shadow-none ring-0';
 
 export const ListPage: React.FC<ListPageProps> = ({
+  dashboard = false,
   title,
   headingLevel = 1,
   embedded = false,
@@ -279,6 +284,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   importAction,
   view,
   mobileToolbar,
+  mobilePrimaryFilter,
   mobileToolbarBreakpoint = 768,
   desktopToolbarClassName,
   mobileToolbarClassName,
@@ -348,20 +354,15 @@ export const ListPage: React.FC<ListPageProps> = ({
     </MobileToolbarDisclosure>
   ) : null;
 
-  const renderLayoutSwitch = (closeOnChange = false) => layouts ? (
-    <SegmentedTabs value={layouts.value} onValueChange={(value) => {
-      if (value == null) return;
-      layouts.onChange(value);
-      if (closeOnChange) setOptionsOpen(false);
-    }}>
-      <SegmentedList aria-label={layouts.ariaLabel}>
-        {layouts.options.map((option) => <SegmentedTrigger key={option.value} value={option.value} aria-label={option.ariaLabel} data-testid={option.testId}>
-          {option.icon && <Icon name={option.icon} />}{option.label}{option.count != null && <span>{option.count}</span>}
-        </SegmentedTrigger>)}
-      </SegmentedList>
-    </SegmentedTabs>
+  const layoutSwitch = layouts ? (
+    <ViewToggle
+      options={layouts.options}
+      value={layouts.value}
+      onChange={layouts.onChange}
+      ariaLabel={layouts.ariaLabel}
+      variant={layouts.variant}
+    />
   ) : null;
-  const layoutSwitch = renderLayoutSwitch();
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
   const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu);
@@ -425,6 +426,9 @@ export const ListPage: React.FC<ListPageProps> = ({
           ))}
         </div>
       );
+    }
+    if (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle') {
+      return <div data-testid="status-filter-scroll" className="inline-flex min-w-0 items-center gap-2"><ViewToggle options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange} ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} />{viewsConfig.savedViewsSlot}</div>;
     }
     return (
       <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 items-center gap-2">
@@ -498,7 +502,17 @@ export const ListPage: React.FC<ListPageProps> = ({
             {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
-                {renderLayoutSwitch(true)}
+                <ViewToggle
+                  className="flex-wrap"
+                  options={layouts.options}
+                  value={layouts.value}
+                  onChange={(v) => {
+                    layouts.onChange(v);
+                    setOptionsOpen(false);
+                  }}
+                  ariaLabel={layouts.ariaLabel}
+                  variant={layouts.variant}
+                />
               </div>
             )}
             {(headerSecondaryActions || exportImport || showColumns) && (
@@ -528,6 +542,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {optionsMenu}
               </Toolbar>
             )}
+            {mobilePrimaryFilter && <div className="px-3 pb-3">{mobilePrimaryFilter}</div>}
           </div>
         </div>
       );
@@ -650,35 +665,40 @@ export const ListPage: React.FC<ListPageProps> = ({
   // Cards and figures share the list frame; the summary renders their dividing strip.
   const summaryInCard = summary;
   const hasListChrome = Boolean(
-    description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
+    description || (!dashboard && summaryInCard) || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
     || bulkBar || showing || showingFooterText || hasPager,
+  );
+  const headerCount = countLine ?? (total === undefined ? count : undefined);
+  const header = !hideHeader && (
+    <PageHeader
+      framed={!dashboard && hasListChrome}
+      className={dashboard ? undefined : hasListChrome ? 'border-b' : 'mb-3'}
+      data-testid="list-page-header"
+      title={title}
+      headingLevel={effectiveHeadingLevel}
+      help={help}
+      helpSubject={helpSubject}
+      subtitleLine={dashboard ? <>{headerCount != null && <span data-testid="list-page-count" className="tabular-nums">{headerCount}</span>}{headerSubtitle}</> : headerSubtitle}
+      action={headerAction}
+      count={dashboard ? undefined : headerCount}
+    />
   );
 
   return (
     <div className={cnMerge('min-w-0', className)}>
+      {dashboard && header}
+      {dashboard && sectionNavigation}
+      {dashboard && summaryInCard && <div className="mb-4">{React.isValidElement(summaryInCard) ? summaryInCard : <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}</div>}
       {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
           its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
           a card. Such a page puts each table in its own section card. */}
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
-      {!hideHeader && (
-        <PageHeader
-          framed={hasListChrome}
-          className={hasListChrome ? "border-b" : "mb-3"}
-          data-testid="list-page-header"
-          title={title}
-          headingLevel={effectiveHeadingLevel}
-          help={help}
-          helpSubject={helpSubject}
-          subtitleLine={headerSubtitle}
-          action={headerAction}
-          count={countLine ?? count}
-        />
-      )}
-      {sectionNavigation}
+      {!dashboard && header}
+      {!dashboard && sectionNavigation}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {!dashboard && summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
         {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 

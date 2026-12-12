@@ -65,6 +65,8 @@ export interface KPITileProps {
   helpLabel?: string;
   /** The tile's ONE caption (short; may wrap to two lines and is never cut — a caption that explains a figure must be readable in full). */
   caption?: string;
+  /** Additional supporting content or an independent action beneath the figure. */
+  footerContent?: React.ReactNode;
   /** Keep the label on one line (a money card's label never wraps). */
   nowrapLabel?: boolean;
   /** Screen-reader text read beside the caption (e.g. the rate's source date); not shown. */
@@ -172,6 +174,7 @@ export function KPITile({
   help,
   helpLabel,
   caption: captionProp,
+  footerContent,
   captionWrap,
   nowrapLabel = false,
   captionNote,
@@ -271,9 +274,10 @@ export function KPITile({
   const valueLine = row === 'band'
     ? <div className="flex min-w-0 flex-col">{figure}{captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}</div>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
-  const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0)) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
+  const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
     {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></div>}
+    {footerContent && <div className="col-span-2">{footerContent}</div>}
   </div>;
 
   // Linked tiles retain one full-surface navigation target. Presentation sits

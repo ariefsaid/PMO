@@ -27,6 +27,7 @@ import type { GetFinancialStatementInput } from '@/src/lib/db/financialStatement
 import type { FinancialStatementPair, FinancialStatementRead, FinancialStatementScope } from '@/src/lib/financialStatements';
 import { formatDayYear } from '@/src/lib/format';
 import { repositories } from '@/src/lib/repositories';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 
 const STATEMENTS = ['trial_balance', 'profit_and_loss', 'balance_sheet'] as const;
 type Statement = typeof STATEMENTS[number];
@@ -277,9 +278,18 @@ const FinancialStatements: React.FC = () => {
     sectionState = { kind: 'unavailable' };
   }
 
+  const lineCount = isValidRead && detailRead && detailRead.result.viewKind === 'account_breakdown'
+    ? detailRead.result.payload.current.rows.filter((row) => Object.keys(row).length > 0).length
+    : undefined;
+  // This is the number of period choices actually supplied by the catalogue, not a ledger balance.
+  const statementFigures = catalogue ? <KPIRow className="grid-cols-1 sm:grid-cols-3">
+    <KPITile icon="cal" tone="blue" label={tf('statements.availablePeriods', 'Available periods')} value={catalogue.periods.length} testId="statement-period-count" />
+    {lineCount !== undefined && <KPITile icon="statements" tone="violet" label={tf('statements.statementLines', 'Statement lines')} value={lineCount} testId="statement-line-count" />}
+  </KPIRow> : undefined;
+
   if (loading || (session !== null && currentUser === null && profileError === null)) {
     return (
-      <ListPage title={t('financeHub:hub.statements', 'Statements')}>
+      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')}>
         <ListState variant="loading" shape="detail" />
       </ListPage>
     );
@@ -287,7 +297,7 @@ const FinancialStatements: React.FC = () => {
 
   if (!catalogueQuery.eligible) {
     return (
-      <ListPage title={t('financeHub:hub.statements', 'Statements')}>
+      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')}>
         <section className="min-w-0 rounded-lg border border-border bg-card p-4" aria-labelledby="financial-statements-access-title">
           <h2 id="financial-statements-access-title" className="text-base font-semibold text-foreground">
             {t('financialStatements.accessDenied', "You don't have access to financial statements")}
@@ -305,7 +315,7 @@ const FinancialStatements: React.FC = () => {
 
   if (odooMode.odoo) {
     return (
-      <ListPage title={t('financeHub:hub.statements', 'Statements')} className="min-w-0">
+      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')} className="min-w-0">
         <OdooStatementsSection />
       </ListPage>
     );
@@ -313,7 +323,7 @@ const FinancialStatements: React.FC = () => {
 
   if (noAccounting === true && sectionState.kind === 'unavailable') {
     return (
-      <ListPage title={t('financeHub:hub.statements', 'Statements')} className="min-w-0">
+      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')} className="min-w-0" summary={statementFigures}>
         <ManagementProfitLossCard
           labels={{
             title: tf('statements.managementTitle', 'Management profit and loss'),
@@ -363,15 +373,14 @@ const FinancialStatements: React.FC = () => {
     refreshing: t('financialStatements.refreshing', 'Refreshing statements…'),
   };
 
-  const lineCount = isValidRead && detailRead && detailRead.result.viewKind === 'account_breakdown'
-    ? detailRead.result.payload.current.rows.filter((row) => Object.keys(row).length > 0).length
-    : undefined;
-
   return (
     <ListPage
+      dashboard
       title={t('financeHub:hub.statements', 'Statements')}
+      headerSubtitle={selectedPair ? pairLabel(selectedPair) : undefined}
       count={lineCount}
       total={lineCount}
+      summary={statementFigures}
       className="min-w-0"
     >
       {odooMode.error && <LedgerModeNotice className="mb-4" onRetry={odooMode.retry} />}

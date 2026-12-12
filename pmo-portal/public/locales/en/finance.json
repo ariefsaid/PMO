@@ -75,6 +75,9 @@
     "earnedNotInvoiced": "{{amount}} earned, not yet invoiced",
     "revenueSummary": "Earned {{earned}} · Invoiced {{invoiced}} · Backlog {{backlog}} · through {{month}} · before tax",
     "showMonthlyTotals": "Show monthly totals",
+    "reportView": "Report view",
+    "projectsOnly": "Projects only",
+    "projectsAndMonthly": "Projects and monthly totals",
     "hideMonthlyTotals": "Hide monthly totals",
     "monthlyTotalsCount": "{{count}} months",
     "export": "Export",
@@ -298,6 +301,8 @@
     "createdOnInvoice": "Payment received. {{invoice}} is now {{status}}."
   },
   "statements": {
+    "availablePeriods": "Available periods",
+    "statementLines": "Statement lines",
     "amountsIn": "Amounts in",
     "forThePeriod": "For the period",
     "periodShown": "Period shown",
@@ -1186,6 +1191,7 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",
     "filterProject": "Project",

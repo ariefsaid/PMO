@@ -129,11 +129,12 @@ async function chooseScope(scope: 'Won' | 'Lost') {
 }
 
 describe('SalesPipeline header + funnel (AC-SP-202)', () => {
-  it('withholds an unknown open value and explains the missing figure', () => {
+  it('withholds an unknown open value and explains the missing figure', async () => {
     pipelineState.data = { stages: seedStages.map((s) => ({ ...s, total_value: null })), projects: seedProjects.filter((p) => p.currency === 'USD') } as never;
     renderPage();
     expect(screen.queryByTestId('pipeline-open-value-figure')).not.toBeInTheDocument();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('Not available');
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Not available');
   });
   it('renders on the shared ListPage shell and keeps weighted-forecast help in the page help popover', async () => {
     renderPage();
@@ -975,6 +976,7 @@ describe('SalesPipeline stage band: one scale, counts out of the money row', () 
     const caption = screen.getByTestId('pipeline-open-count');
     expect(caption).toHaveTextContent('3 projects');
     expect(screen.getByTestId('pipeline-open-value')).toContainElement(caption);
+    expect(caption.closest('[data-kpi-footer]')).not.toBeNull();
   });
 });
 

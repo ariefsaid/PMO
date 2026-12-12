@@ -75,6 +75,9 @@
     "earnedNotInvoiced": "{{amount}} sudah diperoleh, belum ditagih",
     "revenueSummary": "Diperoleh {{earned}} · Ditagih {{invoiced}} · Sisa kontrak {{backlog}} · sampai {{month}} · sebelum pajak",
     "showMonthlyTotals": "Tampilkan total bulanan",
+    "reportView": "Tampilan laporan",
+    "projectsOnly": "Hanya proyek",
+    "projectsAndMonthly": "Proyek dan total bulanan",
     "hideMonthlyTotals": "Sembunyikan total bulanan",
     "monthlyTotalsCount": "{{count}} bulan",
     "export": "Ekspor",
@@ -298,6 +301,8 @@
     "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {
+    "availablePeriods": "Periode tersedia",
+    "statementLines": "Baris laporan",
     "amountsIn": "Jumlah dalam",
     "forThePeriod": "Untuk periode",
     "periodShown": "Periode yang ditampilkan",
@@ -1186,6 +1191,7 @@
     "empty": "Belum ada snapshot"
   },
   "billingBoard": {
+    "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",
     "filterProject": "Proyek",

@@ -61,6 +61,13 @@ describe('Equipment home', () => {
     expect(screen.queryByText('Hours log page')).not.toBeInTheDocument();
   });
 
+  it('shows the known machine total in the dashboard figure row', () => {
+    renderAt();
+    expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('2');
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('11 Sep');
+    expect(screen.getByTestId('list-page-header')).not.toHaveTextContent('2');
+  });
+
   it('AC-EQM-001 the hours log is one tap away, and its own deep links still open it', async () => {
     const first = renderAt();
     expect(screen.getByRole('link', { name: 'Hours log' })).toHaveAttribute('href', '/equipment?view=hours');
