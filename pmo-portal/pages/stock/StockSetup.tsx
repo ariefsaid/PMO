@@ -34,6 +34,7 @@ import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } fro
 import { useRefusalText } from '@/src/lib/refusals';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { StockTabs } from '@/src/components/stock/StockTabs';
+import { Card } from '@/src/components/shadcn/card';
 import { categoryVariant } from '@/src/lib/status/statusVariants';
 import type {
   StockUnitRow, StockWarehouseRow, StockUnitInput, StockWarehouseInput,
@@ -179,7 +180,7 @@ const StockSetup: React.FC = () => {
   const emptyKey = tab === 'units' ? 'emptyUnits' : 'emptyWarehouses';
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('setup.title')}
       count={state === undefined ? rows.length : undefined}
       primaryAction={canCreate && (
@@ -211,7 +212,6 @@ const StockSetup: React.FC = () => {
           </Link>
         )}
       </div>
-      <StockTabs />
       {canKeepers && ownership === 'external' && <p className="my-3 text-sm text-muted-foreground">{t('siteWork.tags.connectedUnavailable')}</p>}
       {((canKeepers || canThreshold) && tagsEnabled) && <div className="my-4 flex flex-wrap items-start gap-2" data-testid="stock-setup-settings">
         {canKeepers && tagsEnabled && <div className="has-[[aria-expanded=true]]:basis-full"><Button variant="outline" aria-expanded={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}>{t('siteWork.tags.manage')}</Button>
@@ -222,9 +222,11 @@ const StockSetup: React.FC = () => {
         </div>}
         {canKeepers && tagsEnabled && <div className="has-[[aria-expanded=true]]:basis-full [&>div]:my-0"><StockTransferSettings /></div>}
       </div>}
-      <div className="mb-4 flex flex-col items-stretch border-b border-border sm:flex-row sm:items-center">
+      <Card className="gap-0 overflow-hidden bg-card py-0">
+      <div className="flex flex-col items-stretch border-b border-border px-3 py-2 sm:flex-row sm:items-center">
         <Tabs<Tab>
-          className="mb-0 w-full min-w-0 border-b-0 sm:w-auto sm:flex-1 [&>[role=tab]:first-child]:pl-0"
+          kind="view"
+          className="mb-0 max-w-full"
           idBase="stock-setup"
           ariaLabel={t('setup.tabsLabel')}
           value={tab}
@@ -242,7 +244,7 @@ const StockSetup: React.FC = () => {
       {!canCreate && state === undefined && (
         <p className="mt-3 text-sm text-muted-foreground">{t('setup.states.readOnlyHint', 'You can view stock setup. Finance, Project Managers, Executives, and Admins can change it.')}</p>
       )}
-      <div className="mt-3" role="tabpanel" id={tabPanelId('stock-setup', tab)} aria-labelledby={tabId('stock-setup', tab)}>
+      <div role="tabpanel" id={tabPanelId('stock-setup', tab)} aria-labelledby={tabId('stock-setup', tab)}>
         {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
         {state === 'error' && (
           <ListState variant="error" title={t('setup.states.errorTitle')} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} onRetry={() => needed.filter((q) => q.isError).forEach((q) => void q.refetch())} />
@@ -258,6 +260,7 @@ const StockSetup: React.FC = () => {
         )}
         {state === undefined && (
           <DataTable<StockUnitRow | StockWarehouseRow>
+            embedded
             rows={rows}
             columns={columns}
             rowKey={(r) => r.id}
@@ -267,6 +270,7 @@ const StockSetup: React.FC = () => {
           />
         )}
       </div>
+      </Card>
 
       {form && (
         <MasterFormModal

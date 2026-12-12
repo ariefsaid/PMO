@@ -33,6 +33,7 @@ export interface ViewToggleProps<V extends string = string> {
   className?: string;
   /** Option labels remain accessible while allowing icon-only compact layouts. */
   labelClassName?: string;
+  showZeroCounts?: boolean;
   /**
    * ARIA semantics variant.
    * - `'tabs'` (default): `role="tablist"` container + `role="tab"` + `aria-selected`. Use when
@@ -62,6 +63,7 @@ export function ViewToggle<V extends string = string>({
   ariaLabel,
   className,
   labelClassName,
+  showZeroCounts = false,
   semantics = 'tabs',
   variant = 'segmented',
 }: ViewToggleProps<V>) {
@@ -83,7 +85,7 @@ export function ViewToggle<V extends string = string>({
               >
                 {opt.icon && <Icon name={opt.icon} />}
                 <span className={labelClassName}>{opt.label}</span>
-                {opt.count !== undefined && opt.count > 0 && (
+                {opt.count !== undefined && (opt.count > 0 || showZeroCounts) && (
                   <CountBadge variant="secondary" radius="full" className="font-normal tabular-nums">{opt.count}</CountBadge>
                 )}
               </TabsTrigger>
@@ -128,6 +130,7 @@ export function ViewToggle<V extends string = string>({
     <div
       ref={rootRef}
       role={isToggle ? 'group' : 'tablist'}
+      data-tab-kind={isToggle ? undefined : 'view'}
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={cn('inline-flex min-h-8 items-center gap-0.5 rounded-lg bg-secondary p-0.5', className)}
@@ -159,7 +162,7 @@ export function ViewToggle<V extends string = string>({
           >
             {opt.icon && <Icon name={opt.icon} />}
             <span className={labelClassName}>{opt.label}</span>
-            {opt.count !== undefined && opt.count > 0 && (
+            {opt.count !== undefined && (opt.count > 0 || showZeroCounts) && (
               <CountBadge variant="secondary" radius="full" className="min-w-0 px-1.5 font-normal tabular-nums">
                 {opt.count}
               </CountBadge>

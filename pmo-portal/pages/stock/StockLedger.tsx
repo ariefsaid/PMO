@@ -214,7 +214,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     { key: 'document', label: t('ledger.filters.oneDocument'), kind: 'text' as const },
   ];
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('ledger.title')}
       count={total}
       searchConfig={{
@@ -245,7 +245,6 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('ledger.title')} /> }}
       showing={{ shown: rows.length, total: total ?? rows.length }}
     >
-      <StockTabs />
       {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
       {body}
       {documentId && <StatusPill variant="neutral">{t('ledger.filters.oneDocument')}</StatusPill>}

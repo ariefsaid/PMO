@@ -124,7 +124,7 @@ const UsageStandards: React.FC = () => {
   ];
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('title', 'Usage standards')}
       help={<p>{t('intro', 'How much of a consumable a unit of planned work uses. Work orders turn these into a consumable plan.')}</p>}
       count={state === undefined ? rows.length : undefined}
@@ -156,7 +156,6 @@ const UsageStandards: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('title', 'Usage standards')} /> }}
       showing={{ shown: rows.length, total: list.data?.total ?? rows.length }}
     >
-      <StockTabs />
       <DataTable<UsageStandardRow>
         rows={rows}
         columns={columns}

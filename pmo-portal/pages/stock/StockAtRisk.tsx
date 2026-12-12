@@ -113,7 +113,7 @@ const StockAtRisk: React.FC = () => {
   ];
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('atRisk.title')}
       count={state === undefined ? rows.length : undefined}
       viewsConfig={{
@@ -161,7 +161,6 @@ const StockAtRisk: React.FC = () => {
       } : undefined}
       showing={{ shown: rows.length, total: all.length }}
     >
-      <StockTabs />
       {!maySeePrices && state === undefined && <WithheldPrice />}
       <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}</p>
       {state === undefined && (

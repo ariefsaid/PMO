@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { Tabs } from '@/src/components/blocks/Tabs';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -247,8 +248,10 @@ export default function ReceivablesPage() {
       <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-3 min-w-0 sm:order-5">
         {/* ponytail: no outer card — the DataTable frame is the one container (no card inside a card). */}
         <div className="mb-3">
-          <ViewToggle<ReceivablesView>
-            options={[
+          <Tabs<ReceivablesView>
+            kind="section"
+            idBase="receivables-sections"
+            items={[
               { value: 'invoices', label: pagePosition.invoiceCount === null ? t('finance:area.invoicesList', 'Invoices') : `${t('finance:area.invoicesList', 'Invoices')} · ${pagePosition.invoiceCount}` },
               { value: 'payments', label: pagePosition.paymentCount === null ? t('finance:area.paymentsList', 'Payments received') : `${t('finance:area.paymentsList', 'Payments received')} · ${pagePosition.paymentCount}` },
             ]}
@@ -257,7 +260,7 @@ export default function ReceivablesPage() {
             ariaLabel={t('finance:area.viewInvoicesOrPayments', 'Receivables list')}
           />
         </div>
-        <div>
+        <div role="tabpanel" id={tabPanelId('receivables-sections', view)} aria-labelledby={tabId('receivables-sections', view)}>
           {view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />
             : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}

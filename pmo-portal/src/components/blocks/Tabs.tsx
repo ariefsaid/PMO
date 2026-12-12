@@ -6,6 +6,7 @@ import { Badge } from '@/src/components/reui/badge';
 import { Icon } from '@/src/components/blocks/Icon';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { scrollBehavior } from '@/src/lib/motion';
+import { Link, NavLink, useLocation } from 'react-router';
 
 export interface TabItem<V extends string = string> {
   value: V;
@@ -23,6 +24,8 @@ export interface TabItem<V extends string = string> {
 }
 
 export interface TabsProps<V extends string = string> {
+  /** Route sections and list views have distinct, consistent appearances. */
+  kind?: 'section' | 'view';
   /** Record pages: the heading sits inside the bordered record header, so the first label starts on that inset instead of the page edge. */
   insetFirstTab?: boolean | 'panel';
   /** `line` (default): an underline under the active tab. `pill`: a segmented control, as on the record page template. */
@@ -66,8 +69,9 @@ export function Tabs<V extends string = string>({
   className,
   insetFirstTab = false,
   variant = 'line',
+  kind,
 }: TabsProps<V>) {
-  const pill = variant === 'pill';
+  const pill = kind ? kind === 'view' : variant === 'pill';
   const { t } = useTranslation('common');
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
@@ -167,19 +171,20 @@ export function Tabs<V extends string = string>({
   return (
     <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
     <div className="relative flex min-w-0 items-center gap-1">
-    {!pill && (overflow.left || overflow.right) && (
+    {!pill && overflow.left && (
       <button
         type="button"
         aria-label={t('ui:tabs.scrollLeft', 'Scroll tabs left')}
         disabled={!overflow.left}
         onClick={() => nudge(-1)}
-        className="mb-4 flex size-8 shrink-0 disabled:invisible items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:bg-surface-hover hover:text-foreground [&_svg]:size-4"
+        className="mb-4 flex size-11 shrink-0 disabled:invisible items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:bg-surface-hover hover:text-foreground [&_svg]:size-4"
       >
         <span className="rotate-180"><Icon name="chev" /></span>
       </button>
     )}
     <TabsList
       variant={pill ? 'default' : 'line'}
+      data-tab-kind={pill ? 'view' : 'section'}
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
@@ -187,8 +192,8 @@ export function Tabs<V extends string = string>({
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
         pill
-          ? 'mb-3 flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap bg-border'
-          : 'mb-4 flex h-10 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
+          ? 'mb-3 flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap bg-secondary'
+          : 'mb-4 flex h-11 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -236,18 +241,65 @@ export function Tabs<V extends string = string>({
         );
       })}
     </TabsList>
-    {!pill && (overflow.left || overflow.right) && (
+    {!pill && overflow.right && (
       <button
         type="button"
         aria-label={t('ui:tabs.scrollRight', 'Scroll tabs right')}
         disabled={!overflow.right}
         onClick={() => nudge(1)}
-        className="mb-4 flex size-8 shrink-0 disabled:invisible items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:bg-surface-hover hover:text-foreground [&_svg]:size-4"
+        className="mb-4 flex size-11 shrink-0 disabled:invisible items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:bg-surface-hover hover:text-foreground [&_svg]:size-4"
       >
         <Icon name="chev" />
       </button>
     )}
     </div>
     </LibraryTabs>
+  );
+}
+
+export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
+  'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
+  isActive ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+);
+
+/** Route sections stay links, including normal browser navigation and deep linking. */
+export function SectionNavigation({ items, ariaLabel, children }: {
+  items: Array<{ to: string; label: string; end?: boolean; active?: boolean }>;
+  ariaLabel: string;
+  children?: React.ReactNode;
+}) {
+  const { pathname } = useLocation();
+  const { t } = useTranslation('common');
+  const ref = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    const reveal = () => el.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    reveal();
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    const childrenObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { reveal(); measure(); });
+    observer?.observe(el);
+    childrenObserver?.observe(el, { childList: true });
+    return () => { el.removeEventListener('scroll', measure); observer?.disconnect(); childrenObserver?.disconnect(); };
+  }, [pathname, items.length]);
+  return (
+    <div className="relative mb-4 min-w-0">
+      <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
+        className={cn('flex min-w-0 flex-nowrap gap-x-0.5 overflow-x-auto border-b border-border', more && 'scroll-fade-x')}>
+        {items.map((item) => item.active === undefined
+          ? <NavLink key={item.to} to={item.to} end={item.end} className={sectionLinkClass}>{item.label}</NavLink>
+          : <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{item.label}</Link>)}
+        {children}
+      </nav>
+      {more && <button type="button" aria-label={t('ui:tabs.scrollRight', 'Scroll tabs right')}
+        onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })}
+        className="absolute right-0 top-0 flex size-11 items-center justify-end bg-gradient-to-l from-surface-canvas via-surface-canvas/90 to-transparent pr-1 text-muted-foreground [&_svg]:size-4">
+        <Icon name="chev" />
+      </button>}
+    </div>
   );
 }

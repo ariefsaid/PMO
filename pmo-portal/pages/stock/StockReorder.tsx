@@ -151,7 +151,7 @@ const StockReorder: React.FC = () => {
   const filterDefs = [{ key: 'warehouse', label: t('reorder.worklist.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map(whOption) }];
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('reorder.title')}
       count={state === undefined ? rows.length : undefined}
       searchConfig={{
@@ -179,7 +179,6 @@ const StockReorder: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('reorder.worklist.title')} /> }}
       showing={{ shown: rows.length, total: loaded.length }}
     >
-      <StockTabs />
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
       <h2 className="mb-2 text-base font-semibold">{t('reorder.worklist.title')}</h2>

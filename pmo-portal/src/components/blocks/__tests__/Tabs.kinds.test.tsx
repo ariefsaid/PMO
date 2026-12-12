@@ -1,0 +1,70 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { Tabs, SectionNavigation } from '../Tabs';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ViewToggle } from '../ViewToggle';
+
+const items = [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }];
+
+describe('shared tab kinds', () => {
+  it('renders section navigation as links in one non-wrapping scroll strip', () => {
+    render(<MemoryRouter initialEntries={['/one']}><SectionNavigation ariaLabel="Sections" items={[
+      { to: '/one', label: 'One', end: true }, { to: '/two', label: 'Two', end: true },
+    ]} /></MemoryRouter>);
+    const nav = screen.getByRole('navigation', { name: 'Sections' });
+    expect(nav).toHaveAttribute('data-tab-kind', 'section');
+    expect(nav).toHaveClass('overflow-x-auto', 'flex-nowrap');
+    expect(screen.getByRole('link', { name: 'One' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders view switches as a separate segmented style and changes the view', async () => {
+    const onChange = vi.fn();
+    render(<Tabs kind="view" items={items} value="one" onChange={onChange} ariaLabel="Views" idBase="views" />);
+    const row = screen.getByRole('tablist', { name: 'Views' });
+    expect(row).toHaveAttribute('data-tab-kind', 'view');
+    expect(row).toHaveAttribute('data-variant', 'default');
+    await userEvent.click(screen.getByRole('tab', { name: 'Two' }));
+    expect(onChange).toHaveBeenCalledWith('two');
+  });
+
+  it('shows a scroll cue when the section strip overflows', async () => {
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 200 });
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 500 });
+    try {
+      render(<MemoryRouter><SectionNavigation ariaLabel="Sections" items={[{ to: '/one', label: 'One' }]} /></MemoryRouter>);
+      expect(await screen.findByRole('button', { name: /scroll tabs right/i })).toBeVisible();
+      expect(screen.getByRole('navigation', { name: 'Sections' })).toHaveClass('scroll-fade-x');
+    } finally {
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client); else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+      if (scroll) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scroll); else Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
+    }
+  });
+
+  it('keeps a section row above the list card and allows only one section row in the page', () => {
+    const { container } = render(<MemoryRouter initialEntries={['/one']}><main><ListPage title="Stock" sectionNavigation={
+      <SectionNavigation ariaLabel="Sections" items={[{ to: '/one', label: 'One', end: true }]} />
+    } viewsConfig={{ options: items, value: 'one', onChange: () => {}, ariaLabel: 'Views' }}><p>Rows</p></ListPage></main></MemoryRouter>);
+    const main = container.querySelector('main')!;
+    const sections = main.querySelectorAll('[data-tab-kind="section"]');
+    expect(sections).toHaveLength(1);
+    expect(sections[0].compareDocumentPosition(screen.getByRole('tablist', { name: 'Views' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sections[0].closest('[data-slot="card"]')).toBeNull();
+  });
+
+  it('uses the section strip on a record even when the old phone selector was requested', () => {
+    render(<MemoryRouter><RecordShell trail={[]} header={<h1>Record</h1>} items={items} value="one" onChange={() => {}}
+      ariaLabel="Record sections" idBase="record" mobileNavigation="select"><p>Record content</p></RecordShell></MemoryRouter>);
+    expect(screen.getByRole('tablist', { name: 'Record sections' })).toHaveAttribute('data-tab-kind', 'section');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('preserves zero counts where a list needs them', () => {
+    render(<ViewToggle showZeroCounts options={[{ value: 'one', label: 'Open', count: 0 }]} value="one" onChange={() => {}} ariaLabel="Status" />);
+    expect(screen.getByRole('tab', { name: /Open\s*0/ })).toBeInTheDocument();
+  });
+});

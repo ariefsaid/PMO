@@ -5,7 +5,6 @@ import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
-import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -375,13 +374,12 @@ const ApprovalsPageBody: React.FC = () => {
 
       {hasTabs && !allCaughtUp && (
         <div className="mb-4 min-w-0">
-          {isLargeScreen ? (
             <div
               data-testid="approvals-scope-scroll"
               className="min-w-0 overflow-x-auto scroll-fade-x lg:overflow-visible"
             >
               <ViewToggle<Scope>
-                className="max-w-full flex-wrap"
+                className="max-w-full flex-nowrap whitespace-nowrap"
                 options={availableScopes.map((scope) => ({
                   value: scope,
                   label: scopeLabels[scope],
@@ -393,19 +391,6 @@ const ApprovalsPageBody: React.FC = () => {
                 ariaLabel={t('approvals.scopeToggleLabel', 'Approvals scope')}
               />
             </div>
-          ) : (
-            // Phone: every scope is visible in one 44px control instead of a clipped strip.
-            <SelectField
-              label={t('approvals.scopeToggleLabel', 'Approvals scope')}
-              hideLabel
-              value={activeScope}
-              options={availableScopes.map((scope) => ({ value: scope, label: allScopePending ? scopeLabels[scope] : `${scopeLabels[scope]} · ${scope === 'all' ? waiting.count : countFor(scope)}` }))}
-              onChange={(value) => selectScope(value as Scope)}
-              fullWidth
-              wrapperClassName="w-full"
-              className="h-11 w-full text-[16px]"
-            />
-          )}
         </div>
       )}
 

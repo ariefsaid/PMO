@@ -134,6 +134,8 @@ export interface ListPageProps {
    * gated by the consumer. Lives top-right in the header row.
    */
   primaryAction?: React.ReactNode;
+  /** Route navigation directly below the page header and outside the list card. */
+  sectionNavigation?: React.ReactNode;
 
   // --- Assembled list block config-driven API (#3278) ---
   /** Layout switcher (table, cards, calendar, board, timeline) in the header on desktop, Options on narrow. */
@@ -251,6 +253,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   count,
   total,
   primaryAction,
+  sectionNavigation,
   layouts,
   exportImport,
   headerSecondaryActions,
@@ -425,7 +428,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
     return (
       <ViewToggle
-        variant="line"
+        variant="segmented"
         className={viewsConfig.horizontal ? 'flex-nowrap' : toggleClassName}
         options={viewsConfig.options}
         value={viewsConfig.value}
@@ -710,6 +713,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           }
         />
       )}
+      {sectionNavigation}
       {figureTiles && summaryConfig && (
         <section aria-label={summaryConfig.tilesLabel} data-testid={summaryConfig.tilesTestId ?? 'list-page-figure-tiles'} className="mb-3">
           <StatTiles tiles={figureTiles} columns={4} />

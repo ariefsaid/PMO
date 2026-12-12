@@ -9,9 +9,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SearchXIcon, Settings2Icon, UserIcon, UsersIcon } from 'lucide-react';
-import { Badge } from '@/src/components/reui/badge';
 import { Card } from '@/src/components/shadcn/card';
-import { Tabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ButtonGroup, ButtonGroupText } from '@/src/components/shadcn/button-group';
 import { Button } from '@/src/components/shadcn/button';
 import { Input } from '@/src/components/shadcn/input';
@@ -82,16 +81,11 @@ const TasksGrid: React.FC<TasksGridProps> = ({
       </div>
       <div className="min-w-0 rounded-t-xl border-t bg-card">
         <div className="overflow-x-auto border-b px-3">
-          <Tabs value={status} onValueChange={(v) => onStatus(v as TaskStatus | 'all')}>
-            <TabsList variant="line" aria-label={t('projectDetail.tasks.statusTabs', 'Tasks by status')} className="h-10 gap-4 p-0">
-              <TabsTrigger value="all" className="px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]">
-                {t('projectDetail.tasks.scopeTab.all', 'All tasks')}{!loading && <Badge variant="secondary" radius="full" className="font-normal tabular-nums">{allCount}</Badge>}
-              </TabsTrigger>
-              {TASK_SUMMARY_STATUSES.map((s) => <TabsTrigger key={s} value={s} data-testid={`tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}`} className="px-1 font-normal data-active:font-medium group-data-horizontal/tabs:after:bottom-[-1px]">
-                {statusLabel('task', s, tStatus)}{!loading && <Badge variant="secondary" radius="full" className="font-normal tabular-nums">{statusCounts[s] ?? 0}</Badge>}
-              </TabsTrigger>)}
-            </TabsList>
-          </Tabs>
+          <ViewToggle showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
+            options={[
+              { value: 'all', label: t('projectDetail.tasks.scopeTab.all', 'All tasks'), count: loading ? undefined : allCount },
+              ...TASK_SUMMARY_STATUSES.map((s) => ({ value: s, label: statusLabel('task', s, tStatus), count: loading ? undefined : statusCounts[s] ?? 0, testId: `tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}` })),
+            ]} />
         </div>
         <div className="border-b px-3 py-2.5">
           {bulkBar ?? <div data-testid="tasks-toolbar-row" className="flex flex-wrap items-center gap-2">
@@ -140,14 +134,13 @@ const TasksGrid: React.FC<TasksGridProps> = ({
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Tabs value={view} onValueChange={(v) => onView(v as ViewMode)}>
-                <TabsList aria-label={t('projectDetail.tasks.viewAriaLabel', 'Task view')}>
-                  <TabsTrigger value="list" className="px-2.5">{t('projectDetail.tasks.view.list', 'List')}</TabsTrigger>
-                  <TabsTrigger value="board" className="px-2.5">{t('projectDetail.tasks.view.board', 'Board')}</TabsTrigger>
-                  <TabsTrigger value="timeline" className="px-2.5">{t('projectDetail.tasks.view.timeline', 'Timeline')}</TabsTrigger>
-                  <TabsTrigger value="calendar" className="px-2.5">{t('projectDetail.tasks.view.calendar', 'Calendar')}</TabsTrigger>
-                </TabsList>
-              </Tabs>
+              <ViewToggle semantics="toggle" value={view} onChange={onView} ariaLabel={t('projectDetail.tasks.viewAriaLabel', 'Task view')}
+                options={[
+                  { value: 'list', label: t('projectDetail.tasks.view.list', 'List') },
+                  { value: 'board', label: t('projectDetail.tasks.view.board', 'Board') },
+                  { value: 'timeline', label: t('projectDetail.tasks.view.timeline', 'Timeline') },
+                  { value: 'calendar', label: t('projectDetail.tasks.view.calendar', 'Calendar') },
+                ]} />
             </div>
           </div>}
         </div>

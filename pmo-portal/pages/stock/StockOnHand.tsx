@@ -221,7 +221,7 @@ const StockOnHand: React.FC = () => {
   const valueIsScoped = Boolean(tag || warehouseId || includeZero || committedSearch || belowOnly);
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('onHand.title')}
       viewsConfig={{
         options: [
@@ -296,7 +296,6 @@ const StockOnHand: React.FC = () => {
         </div>
       )}
     >
-      <StockTabs />
       <ProofChaseCard />
       {!maySeePrices && onHand.isSuccess && <WithheldPrice />}
       <div className="flex flex-col">

@@ -52,6 +52,8 @@ const CrewsPage: React.FC = () => {
   return (
     <ListPage
       title={t('crews:title', 'Crews')}
+      sectionNavigation={<Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}
+        ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4" />}
       primaryAction={(
         <span className="flex flex-wrap justify-end gap-2">
           {view === 'crews' && <CrewImports />}
@@ -60,8 +62,6 @@ const CrewsPage: React.FC = () => {
       )}
     >
       <CheckInRequests />
-      <Tabs items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}
-        ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4" />
       <div id={tabPanelId('crews', view)} role="tabpanel" aria-labelledby={tabId('crews', view)}>
         {view === 'crews' && <CrewList creating={creating} onCreate={() => setCreating(true)} onCloseCreate={() => setCreating(false)} />}
         {view === 'crews' && <CrewLoans />}

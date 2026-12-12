@@ -328,6 +328,8 @@ const SubcontractCertificatesPage: React.FC = () => {
   return (
     <ListPage
       title={t('subcontractCertificates:title', 'Progress certificates')}
+      sectionNavigation={tabs.length > 1 && <Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'certificates' ? '' : v)}
+        ariaLabel={t('subcontractCertificates:tabsLabel', 'Certificate views')} idBase="spc" className="mb-4" />}
       primaryAction={primary}
       // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no
       // export-everything variant). The rate card is a line list and takes no export.
@@ -341,10 +343,6 @@ const SubcontractCertificatesPage: React.FC = () => {
         ),
       } : undefined}
     >
-      {tabs.length > 1 && (
-        <Tabs items={tabs} value={view} onChange={(v) => setFilter('view', v === 'certificates' ? '' : v)}
-          ariaLabel={t('subcontractCertificates:tabsLabel', 'Certificate views')} idBase="spc" className="mb-4" />
-      )}
       <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)}>
         {view === 'certificates'
           ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} slice={certificatesSlice} />
