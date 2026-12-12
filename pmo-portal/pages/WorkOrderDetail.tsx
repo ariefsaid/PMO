@@ -284,24 +284,6 @@ const WorkOrderDetail: React.FC = () => {
     return { value: key, label: areaLabels[key], count: count ? count : null, countPresentation: 'inline' as const };
   });
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
-  const header = (
-    <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
-        status={<StatusPill record="workOrder" state={row.status} />}
-        meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{row.title}</span>
-            <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
-          {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
-        </span>}
-        primaryAction={decision.primaryAction}
-        menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
-        stats={[
-          { label: t('project', 'Project'), title: project?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
-          { label: t('client', 'Client'), secondaryOnMobile: true, value: project?.client?.name ?? '—' },
-          { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
-          // How far it has got, value-weighted over its contract lines (the scope area lists each line).
-          ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
-        ]} />
-  );
   // The record's own lines sit between the header and the section navigation: what the record is
   // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
   const recordBand = (
@@ -340,8 +322,36 @@ const WorkOrderDetail: React.FC = () => {
           ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),
           { label: row.wo_number ?? row.title },
         ]}
-        header={header}
-        beforeTabs={<React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>}
+        // The page's ONE help control sits at the end of the title row (the record pattern); the
+        // definitions belong to the open area, so it is built here where the provider hands them over.
+        header={
+          <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+            status={<StatusPill record="workOrder" state={row.status} />}
+            meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{row.title}</span>
+              <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
+              {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
+            </span>}
+            actions={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
+            actionsAfterPrimary
+            primaryAction={decision.primaryAction}
+            menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
+            // #3490: no empty band between the title and its key facts. The shared header spaces the rule and the
+            // facts row 12px apart; on this page that read as a hole, so both take the standard 8px step.
+            className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
+            stats={[
+              { label: t('project', 'Project'), title: project?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
+              { label: t('client', 'Client'), secondaryOnMobile: true, value: project?.client?.name ?? '—' },
+              { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
+              // How far it has got, value-weighted over its contract lines (the scope area lists each line).
+              ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
+            ]} />
+        }
+        beforeTabs={
+          <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
+            <React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>
+          </div>
+        }
         back={{ label: backLabel, onBack: goBack }}
         items={tabItems}
         value={area}
@@ -356,10 +366,7 @@ const WorkOrderDetail: React.FC = () => {
         onTabIntent={prefetchFromTab}
       >
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
-        <div className="flex items-start justify-between gap-3">
-          <AreaNotes notes={notes} />
-          <AreaHelpButton subject={areaLabels[area]} entries={help} />
-        </div>
+        <AreaNotes notes={notes} />
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>

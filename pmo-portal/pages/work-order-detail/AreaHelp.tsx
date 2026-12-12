@@ -34,7 +34,7 @@ export const AreaHelpProvider: React.FC<{ children: (entries: Entry[], notes: st
 export const AreaHelpButton: React.FC<{ subject: string; entries: Entry[] }> = ({ subject, entries }) => {
   if (entries.length === 0) return null;
   return (
-    <HelpPopover subject={subject} side="bottom" className="size-11">
+    <HelpPopover subject={subject} side="bottom">
       <dl className="flex flex-col gap-3" data-testid="wo-area-help">
         {entries.map((e) => (
           <div key={e.id}>
