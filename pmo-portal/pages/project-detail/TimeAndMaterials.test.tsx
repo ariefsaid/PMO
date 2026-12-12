@@ -1,3 +1,4 @@
+import 'jest-axe/extend-expect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import React from 'react';
@@ -9,11 +10,19 @@ import { join } from 'node:path';
 import { I18nextProvider } from 'react-i18next';
 import { axe } from 'jest-axe';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerContext, type DocumentViewerApi } from '@/src/components/documents';
 
 vi.mock('@/src/components/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/components/ui')>();
+  const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
+    const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
+    return React.createElement(actual.Button, buttonProps);
+  };
+  return { ...actual, Button: ButtonWithVariant };
+});
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
   const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
     const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
     return React.createElement(actual.Button, buttonProps);

@@ -5,7 +5,8 @@
  * query roots that depend on it. Storage, gates and validation stay in the database: this is the one front-end seam.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Entity } from '@/src/auth/policy';
 import type { Role } from '@/src/auth/AuthContext';
 import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
@@ -21,10 +22,10 @@ const safetyDays = () => import('./safetyDays').then((m) => m.safetyDayRepositor
 const stockWoTransfer = () => import('./stockWorkOrderTransfer').then((m) => m.stockWorkOrderTransferRepository);
 const billingStages = () => import('./billingStages').then((m) => m.billingStagesRepository);
 
-// ponytail: a literal until database.types.ts is regenerated (typed-client ticket); then derive it from the organizations Row.
-type OrgColumn =
+// Picked from the organizations Row, so a renamed column fails typecheck here.
+type OrgColumn = keyof Pick<Tables<'organizations'>,
   | 'qs_report_revenue_enabled' | 'pcm_scheduled_reports_enabled' | 'management_views_enabled' | 'clearance_checklist_enabled'
-  | 'module_people_crews' | 'module_site_day' | 'module_stock' | 'module_purchasing_extras' | 'module_billing_extras';
+  | 'module_people_crews' | 'module_site_day' | 'module_stock' | 'module_purchasing_extras' | 'module_billing_extras'>;
 
 export type OrgModuleKey = 'modulePeopleCrews' | 'moduleSiteDay' | 'moduleStock' | 'modulePurchasingExtras' | 'moduleBillingExtras';
 
@@ -64,19 +65,18 @@ export type OrgSwitchKey = keyof typeof ORG_SWITCHES;
 export const ORG_MODULES: readonly OrgModuleKey[] = ['modulePeopleCrews', 'moduleSiteDay', 'moduleStock', 'modulePurchasingExtras', 'moduleBillingExtras'];
 export const orgSwitch = (key: OrgSwitchKey): OrgSwitch => ORG_SWITCHES[key];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- same untyped organizations access as db/clearance.ts until the types are regenerated
-const organizations = (): any => supabase.from('organizations' as never);
-
 async function readColumn(column: OrgColumn): Promise<boolean> {
   const { data, error } = await readOrgColumns([column]);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.[column] === true;
 }
 
 async function writeColumn(column: OrgColumn, on: boolean): Promise<void> {
   const id = await getVisibleOrganizationId();
-  const { data, error } = await organizations().update({ [column]: on }).eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  const patch: TablesUpdate<'organizations'> = {};
+  patch[column] = on;
+  const { data, error } = await supabase.from('organizations').update(patch).eq('id', id).select('id');
+  if (error) throw toAppError(error);
   assertWriteLanded(data, 'You do not have permission to change this setting.');
 }
 

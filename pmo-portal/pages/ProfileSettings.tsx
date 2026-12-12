@@ -12,8 +12,13 @@ import { useOrgLocaleDefaults, useResolvedLocale } from '@/src/hooks/useResolved
 import { resolveLocale } from '@/src/lib/locale/resolveLocale';
 import { isValidTimeZone, listTimeZoneIds } from '@/src/lib/locale/timezones';
 import { formatMoneyInputValue } from '@/src/lib/format';
-import { Button, Combobox, PageHeader, SelectField, UnsavedChangesDialog, type ComboboxOption } from '@/src/components/ui';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { EmailOptOutSetting } from '@/src/components/emailNotifications/EmailOptOutSetting';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
+import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 
 type LocaleChoice = 'inherit' | 'id' | 'en';
@@ -236,15 +241,73 @@ const ProfileSettings: React.FC = () => {
     setStatus('saved');
   };
 
+  const pt = (key: string, fallback: string) => t(`profilePreferences:${key}`, fallback);
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
-      <PageHeader title={t('profileSettings.title', 'Profile & preferences')} action={<SettingsSaveAction describedBy={SAVE_NO_CHANGES_ID} />} />
-      <p className="mb-4 text-control text-muted-foreground">{currentUser.full_name} · {currentUser.email}{currentUser.built_in_role ? ` · ${roleName(currentUser.built_in_role)}` : ''}</p>
-      <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <div>
+    <>
+      <SettingsPage
+        title={t('profileSettings.title', 'Profile & preferences')}
+        navLabel={pt('navLabel', 'On this page')}
+        back={<p className="mb-2 text-control text-muted-foreground">{currentUser.full_name} · {currentUser.email}{currentUser.built_in_role ? ` · ${roleName(currentUser.built_in_role)}` : ''}</p>}
+        action={<SettingsSaveAction describedBy={SAVE_NO_CHANGES_ID} />}
+      >
+        <SettingsSection
+          title={pt('sections.language', 'Language and format')}
+          description={pt('sections.languageSub', 'How the app speaks to you and shows numbers and times.')}
+          notice={<>
+            <details className="text-control text-muted-foreground"><summary className="cursor-pointer font-medium">{t('profilePreferences:savedDetails', 'Saved preferences')}</summary>
+              <p>{t('profileSettings.language.effective', { defaultValue: 'Effective language: {{value}}', value: effectiveLanguage })}</p>
+              <p>{t('profileSettings.number.effective', { defaultValue: 'Effective number format: {{value}}', value: effectiveNumberFormat })}</p>
+              <p>{t('profileSettings.timezone.effective', { defaultValue: 'Effective timezone: {{value}}', value: resolvedLocale.timezone })}</p>
+            </details>
+            {/* A disabled control says why: the reason sits beside Save and leaves with the first change. */}
+            {!dirty && !pageDirty && (
+              <p id={SAVE_NO_CHANGES_ID} className="text-control text-muted-foreground">
+                {t('profilePreferences:noChanges', 'No changes to save')}
+              </p>
+            )}
+            {status === 'saving' && (
+              <p role="status" className="text-control text-muted-foreground">
+                {t('profileSettings.saving', 'Saving your preference…')}
+              </p>
+            )}
+            {status === 'saved' && (
+              <p role="status" className="text-control font-medium text-foreground">
+                {t('profileSettings.saved', 'Preferences saved')}
+              </p>
+            )}
+            {status === 'stale' && (
+              <div className="space-y-2">
+                <p role="status" className="text-control font-medium text-foreground">
+                  {t('profileSettings.saved', 'Preferences saved')}
+                </p>
+                <p role="alert" className="text-control leading-[1.5] text-muted-foreground">
+                  {t(
+                    'profileSettings.staleRefresh',
+                    'Refreshing this session failed — your choices are stored and will apply on your next sign-in.',
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={refreshBusy}
+                  onClick={() => void retryProfileRefresh()}
+                >
+                  {t('profileSettings.refreshRetry', 'Retry refresh')}
+                </Button>
+              </div>
+            )}
+            {((status === 'error' && errorMsg) || (dirty && timezoneChoice !== 'inherit' && !isValidTimeZone(timezoneChoice))) && (
+              <p role="alert" className="text-control font-medium text-destructive-text">
+                {errorMsg ?? t('profileSettings.invalidTimezone', 'Choose a valid timezone before saving.')}
+              </p>
+            )}
+          </>}
+        >
+          <SettingRow label={t('profileSettings.language.label', 'Interface language')}>
             <SelectField
               label={t('profileSettings.language.label', 'Interface language')}
+              hideLabel
               value={languageChoice}
               onChange={(value) => {
                 setLanguageChoice(value as LocaleChoice);
@@ -254,12 +317,11 @@ const ProfileSettings: React.FC = () => {
               disabled={isSaving}
               fullWidth
             />
-
-          </div>
-
-          <div>
+          </SettingRow>
+          <SettingRow label={t('profileSettings.number.label', 'Number format')}>
             <SelectField
               label={t('profileSettings.number.label', 'Number format')}
+              hideLabel
               value={numberChoice}
               onChange={(value) => {
                 setNumberChoice(value as NumberLocaleChoice);
@@ -270,12 +332,11 @@ const ProfileSettings: React.FC = () => {
               disabled={isSaving}
               fullWidth
             />
-
-          </div>
-
-          <div className="sm:col-span-2">
+          </SettingRow>
+          <SettingRow label={t('profileSettings.timezone.label', 'Timezone')}>
             <Combobox
               label={t('profileSettings.timezone.label', 'Timezone')}
+              hideLabel
               value={timezoneChoice}
               selectedOption={selectedTimezone}
               onChange={(value) => {
@@ -289,65 +350,14 @@ const ProfileSettings: React.FC = () => {
               noun={t('profileSettings.timezone.noun', 'timezone')}
               disabled={isSaving}
             />
-
-          </div>
-        </div>
-
-        <details className="mt-4 text-control text-muted-foreground"><summary className="cursor-pointer font-medium">{t('profilePreferences:savedDetails', 'Saved preferences')}</summary>
-          <p>{t('profileSettings.language.effective', { defaultValue: 'Effective language: {{value}}', value: effectiveLanguage })}</p>
-          <p>{t('profileSettings.number.effective', { defaultValue: 'Effective number format: {{value}}', value: effectiveNumberFormat })}</p>
-          <p>{t('profileSettings.timezone.effective', { defaultValue: 'Effective timezone: {{value}}', value: resolvedLocale.timezone })}</p>
-        </details>
-        <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1">
-
-          {/* A disabled control says why: the reason sits beside Save and leaves with the first change. */}
-          {!dirty && !pageDirty && (
-            <p id={SAVE_NO_CHANGES_ID} className="text-control text-muted-foreground">
-              {t('profilePreferences:noChanges', 'No changes to save')}
-            </p>
-          )}
-        </div>
-
-        {status === 'saving' && (
-          <p role="status" className="mt-3 text-control text-muted-foreground">
-            {t('profileSettings.saving', 'Saving your preference…')}
-          </p>
-        )}
-        {status === 'saved' && (
-          <p role="status" className="mt-3 text-control font-medium text-foreground">
-            {t('profileSettings.saved', 'Preferences saved')}
-          </p>
-        )}
-        {status === 'stale' && (
-          <div className="mt-3 space-y-2">
-            <p role="status" className="text-control font-medium text-foreground">
-              {t('profileSettings.saved', 'Preferences saved')}
-            </p>
-            <p role="alert" className="text-control leading-[1.5] text-muted-foreground">
-              {t(
-                'profileSettings.staleRefresh',
-                'Refreshing this session failed — your choices are stored and will apply on your next sign-in.',
-              )}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              loading={refreshBusy}
-              onClick={() => void retryProfileRefresh()}
-            >
-              {t('profileSettings.refreshRetry', 'Retry refresh')}
-            </Button>
-          </div>
-        )}
-        {((status === 'error' && errorMsg) || (dirty && timezoneChoice !== 'inherit' && !isValidTimeZone(timezoneChoice))) && (
-          <p role="alert" className="mt-3 text-control font-medium text-destructive-text">
-            {errorMsg ?? t('profileSettings.invalidTimezone', 'Choose a valid timezone before saving.')}
-          </p>
-        )}
-        <div className="mt-6 grid grid-cols-1 gap-5 border-t border-border pt-6 sm:grid-cols-2">
-          <div>
-            <SelectField label={t('profilePreferences:textSize.label', 'Text size')}
+          </SettingRow>
+        </SettingsSection>
+        <SettingsSection
+          title={pt('sections.device', 'On this device')}
+          description={pt('sections.deviceSub', 'These stay on this device.')}
+        >
+          <SettingRow label={t('profilePreferences:textSize.label', 'Text size')}>
+            <SelectField label={t('profilePreferences:textSize.label', 'Text size')} hideLabel
               value={textDraft} onChange={(value) => setTextDraft(value as TextSize)}
               options={[
                 { value: 'default', label: t('profilePreferences:textSize.default', 'Default') },
@@ -355,27 +365,25 @@ const ProfileSettings: React.FC = () => {
                 { value: 'larger', label: t('profilePreferences:textSize.larger', 'Larger') },
               ]}
               helper={t('profilePreferences:deviceSave', 'Saved on this device when you select Save.')} fullWidth />
-          </div>
-
-          <div>
-            <SelectField label={t('profilePreferences:homeLayout.label', 'Home layout')}
+          </SettingRow>
+          <SettingRow label={t('profilePreferences:homeLayout.label', 'Home layout')}>
+            <SelectField label={t('profilePreferences:homeLayout.label', 'Home layout')} hideLabel
               value={homeDraft} onChange={(value) => setHomeDraft(value as HomeLayout)}
               options={[
                 { value: 'overview', label: t('profilePreferences:homeLayout.overview', 'Overview') },
                 { value: 'focused', label: t('profilePreferences:homeLayout.focused', 'Focused') },
               ]}
-               fullWidth />
-          </div>
-
-        </div>
-      </div>
-      <EmailOptOutSetting />
+              fullWidth />
+          </SettingRow>
+        </SettingsSection>
+        <EmailOptOutSetting />
+      </SettingsPage>
       <UnsavedChangesDialog
         open={pendingLeave !== null}
         onDiscard={() => { const pending = pendingLeave; setPendingLeave(null); pending?.leave(); }}
         onKeepEditing={() => { const pending = pendingLeave; setPendingLeave(null); pending?.stay(); }}
       />
-    </div>
+    </>
   );
 };
 

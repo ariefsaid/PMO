@@ -27,7 +27,7 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }))
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'pm-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/components/export/ExportButton', () => ({
   ExportButton: ({ columns }: { columns: Array<{ header: string }> }) => <button type="button" data-testid="work-order-export-columns">{columns.map(({ header }) => header).join(' · ')}</button>,
 }));

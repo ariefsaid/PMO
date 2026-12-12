@@ -1,4 +1,4 @@
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 
 /**
@@ -10,7 +10,7 @@ export async function getDailyReportValidateRoles(): Promise<string[]> {
     .from('organizations')
     .select('daily_report_validate_roles')
     .limit(2);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data?.[0]?.daily_report_validate_roles ?? [];
 }
 
@@ -20,6 +20,6 @@ export async function getDailyReportValidateRoles(): Promise<string[]> {
  */
 export async function setDailyReportValidateRoles(roles: string[]): Promise<string[]> {
   const { data, error } = await supabase.rpc('set_daily_report_validate_roles', { p_roles: roles });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }

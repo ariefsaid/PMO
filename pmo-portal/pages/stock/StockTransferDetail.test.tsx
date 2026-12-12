@@ -3,7 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
@@ -68,6 +68,12 @@ describe('StockTransferDetail handover photos (F10)', () => {
     expect(screen.getByAltText('Photo of the goods')).toHaveAttribute('src', 'https://signed/o/t1/c1/goods.jpg');
     expect(screen.getByAltText('Photo of the person receiving')).toBeInTheDocument();
     expect(screen.queryByAltText('Photo of the signed paper')).toBeNull();
+  });
+  it('T3 the transfer renders inside the record shell', async () => {
+    h.transfer = transfer({ status: 'Received' });
+    renderPage();
+    const shell = await screen.findByTestId('record-shell');
+    expect(shell).toHaveTextContent('TST-1');
   });
   it('F10 a confirmation with no photo shows none', async () => {
     h.confirmations = [{ id: 'c1', transferId: 't1', stage: 'receive', proofType: 'paper', signerKind: 'user', signerName: 'Dest Keeper', recordedBy: 'me', confirmedAt: '2026-11-20T09:00:00Z', goodsPhotoPath: null, signerPhotoPath: null, paperPhotoPath: null }];
@@ -142,8 +148,11 @@ describe('StockTransferDetail receive (AC-TST-024)', () => {
     expect(await screen.findByRole('button', { name: 'It arrived' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send back' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Write off' })).not.toBeInTheDocument();
+    // 3103: a shortfall takes a reason from the list before any outcome can be chosen.
+    expect(screen.getByRole('button', { name: 'Send back' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Why is it short/ }), 'Damaged');
     await userEvent.click(screen.getByRole('button', { name: 'Send back' }));
-    await waitFor(() => expect(h.resolve).toHaveBeenCalledWith('l1', 'returned', ''));
+    await waitFor(() => expect(h.resolve).toHaveBeenCalledWith('l1', 'returned', '', 'damaged'));
   });
 
   it('AC-TST-024 quantities that arrive as JSON numbers (PostgREST numeric) render and submit as decimal strings', async () => {
@@ -175,7 +184,7 @@ describe('StockTransferDetail print (#1122 item 7)', () => {
     view.unmount();
     h.dn = false;
     renderPage();
-    await screen.findByText(/TST-1/);
+    await screen.findByRole('heading', { name: /TST-1/ });
     expect(screen.queryByRole('link', { name: 'Print delivery note' })).not.toBeInTheDocument();
   });
 });

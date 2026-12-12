@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { formatCurrency } from '@/src/lib/format';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -19,6 +19,15 @@ vi.mock('@/src/components/ui', async (importOriginal) => {
   };
   return { ...actual, Button: ButtonWithVariant, useToast: () => ({ toast: probabilityToast }) };
 });
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
+  const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
+    const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
+    return React.createElement(actual.Button, buttonProps);
+  };
+  return { ...actual, Button: ButtonWithVariant };
+});
+vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...await original<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast: probabilityToast }) }));
 
 /**
  * AC-IXD-DASH-005 (Area 4, plan task 21): confirm against the money. The mark-won capture panel

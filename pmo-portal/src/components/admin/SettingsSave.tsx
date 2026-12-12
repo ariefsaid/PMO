@@ -1,6 +1,7 @@
+import { CheckIcon } from 'lucide-react';
 import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../ui/Button';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { SettingsSaveContext, type SaveEntry } from './settingsSaveContext';
 
 /** Runs the existing independent writes; each setting retains its own error handling. */
@@ -57,7 +58,7 @@ export const SettingsSaveAction: React.FC<{ describedBy?: string }> = ({ describ
         loading={context.saving}
         disabled={pending.length === 0 || pending.some((entry) => entry.invalid || entry.busy)}
         onClick={() => void context.saveAll()}>
-        {t('ui:pageSave.save', 'Save')}
+        <CheckIcon aria-hidden size="1em" />{t('ui:pageSave.save', 'Save')}
       </Button>
     </div>
   );

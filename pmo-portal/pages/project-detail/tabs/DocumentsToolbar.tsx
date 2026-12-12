@@ -1,21 +1,18 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Toolbar,
-  SearchMini,
-  SelectField,
-  Button,
-  Icon,
-  ViewToggle,
-  useIsNarrow,
-} from '@/src/components/ui';
-import { Menu } from '@/src/components/ui/menu';
-import { cn } from '@/src/components/ui/cn';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Menu } from '@/src/components/shadcn/menu';
+import { cn } from '@/src/lib/ui/cn';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import type { DocStatus } from '@/src/lib/db/documents';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
+import { Toolbar, SearchMini } from '@/src/components/templates/table';
 /** Register rows, register rows grouped by category, or the linked Microsoft folder as a tree. */
 export type DocumentsView = 'register' | 'grouped' | 'folders';
 

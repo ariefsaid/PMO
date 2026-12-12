@@ -27,8 +27,6 @@ export const EXCLUDED = [
   'financial-statements-nightly-intent-race.test.mjs',
   // needs the database: pgtap job, "Financial statement script tests (local Supabase required)"
   '2195-journal-safety-rollback.test.mjs',
-  // launches the Playwright ux-proof render: integration job, "Rendered proof self-test"
-  'ux-proof.test.mjs',
   // needs the database: stock-connect job, under scripts/with-db-lock.sh
   'stock-connect-race.test.mjs',
   // needs the database: pgtap job, "AI credit allocation two-session race" under scripts/with-db-lock.sh

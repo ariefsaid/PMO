@@ -1,15 +1,15 @@
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button } from '@/src/components/ui/Button';
-import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
-import { cn } from '@/src/components/ui/cn';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { cn } from '@/src/lib/ui/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import {
   overlayBackdropClassName,
   overlayBackdropStyle,
@@ -17,7 +17,7 @@ import {
   overlayFooterClassName,
   overlayHeaderClassName,
   overlayMobileContainerClassName,
-} from '@/src/components/ui/OverlaySurface';
+} from '@/src/components/blocks/OverlaySurface';
 import { AppError } from '@/src/lib/appError';
 import type { ViewerState } from './viewerContext';
 import type { DocumentViewTarget, PreviewFailureKind, PreviewResult } from './types';

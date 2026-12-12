@@ -1,19 +1,14 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  EntityFormModal,
-  FormGrid,
-  TextField,
-  type ErrorSummaryItem,
-  type SubmitError,
-  useEntityForm,
-} from '@/src/components/ui';
+import { EntityFormModal, type ErrorSummaryItem } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError, useEntityForm } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
 import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 // Deep date-fns import (same convention as src/lib/format.ts).
 import { isValid } from 'date-fns/isValid';
 import { parseISO } from 'date-fns/parseISO';
 import type { FxRateInput, FxRateRow } from '@/src/lib/repositories/types';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 export interface FxRateFormProps {
   row?: FxRateRow;

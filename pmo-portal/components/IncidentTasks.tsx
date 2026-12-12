@@ -1,11 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, DataTable, EntityFormModal, FormGrid, ListPage, TextField, useEntityForm, type ComboboxOption } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { FormGrid, useEntityForm } from '@/src/components/blocks/form';
+import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import { INCIDENT_TASKS_ID, incidentTasksCollection } from '@/pages/incidentCollections';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import type { IncidentTaskLine } from '@/src/lib/db/incidents';
 
+import { DataTable } from '@/src/components/templates/table';
 interface FormValues {
   name: string;
   assignee_id: string | null;

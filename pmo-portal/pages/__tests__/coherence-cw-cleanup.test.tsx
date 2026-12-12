@@ -152,7 +152,7 @@ vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useNavigate: () => vi.fn() };
 });
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });
@@ -166,7 +166,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 
 // useIsDesktop — controlled per describe block
 let mockIsDesktop = true; // default: desktop for Fix 2 tests
-vi.mock('@/src/components/ui/useIsDesktop', () => ({
+vi.mock('@/src/hooks/useIsDesktop', () => ({
   useIsDesktop: () => mockIsDesktop,
 }));
 

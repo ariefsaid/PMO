@@ -1,10 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, FormGrid, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { BackBar } from '@/src/components/shell';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { FormGrid } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { HandoverCapture } from '@/src/components/stock/HandoverCapture';
 import { HandoverPhotos } from '@/src/components/stock/HandoverPhotos';
 import { buildConfirmation, emptyHandover, isHandoverComplete, type HandoverValue } from '@/src/components/stock/handoverValue';
@@ -23,8 +33,10 @@ import { formatDecisionDateTime } from '@/src/lib/format';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
 import { formatQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
-import { stockTransfersRepository as repo, type ProofRule, type QualityResult, type ShortResolution, type StockTransfer, type StockTransferLine } from '@/src/lib/repositories/stockTransfers';
+import { SHORT_REASONS } from '@/src/lib/stockShortReasons';
+import { stockTransfersRepository as repo, type HandoverStage, type ProofRule, type QualityResult, type ShortReasonCode, type ShortResolution, type StockTransfer, type StockTransferLine } from '@/src/lib/repositories/stockTransfers';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface Count { counted: string; accepted: string; reason: string; quality: QualityResult | '' }
 const ruleOf = (tag: { proof_required?: string; paper_required: boolean }): ProofRule => (tag.proof_required as ProofRule | undefined) ?? (tag.paper_required ? 'paper' : 'none');
 const flagged = (item: object | undefined): boolean => (item as { needs_quality_check?: boolean } | undefined)?.needs_quality_check === true;
@@ -68,6 +80,9 @@ const StockTransferDetail: React.FC = () => {
   const [withHandover, setWithHandover] = useState(false);
   const [late, setLate] = useState<HandoverValue>(emptyHandover());
   const [reason, setReason] = useState('');
+  const [reasonCode, setReasonCode] = useState<ShortReasonCode | ''>('');
+  // 2974: an organisation may waive the two photos of a receipt confirmation; the send stage always keeps them.
+  const photosRequired = settings.data?.receiptPhotosRequired !== false;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [recalling, setRecalling] = useState(false);
@@ -121,19 +136,20 @@ const StockTransferDetail: React.FC = () => {
 
   const run = async (fn: () => Promise<void>, done: string) => {
     setBusy(true); setError('');
-    try { await fn(); await refresh(); toast(done, '', 'success'); setReason(''); setWithHandover(false); setHandover(emptyHandover()); setLate(emptyHandover()); return true; }
+    try { await fn(); await refresh(); toast(done, '', 'success'); setReason(''); setReasonCode(''); setWithHandover(false); setHandover(emptyHandover()); setLate(emptyHandover()); return true; }
     catch (err) { setError(errorText(err)); return false; } finally { setBusy(false); }
   };
   const receive = () => run(async () => {
     const confirmation = withHandover ? await buildConfirmation(me!.org_id, transfer.id, handover, 'receive') : null;
     await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: normalizeDecimal(c.counted), accepted: normalizeDecimal(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
   }, countOnly ? t('transfers.countRecordedToast') : t('transfers.receivedToast'));
+  const lateStage: HandoverStage = transfer.status === 'Sent' ? 'send' : 'receive';
   const addProof = () => run(async () => {
-    const stage = transfer.status === 'Sent' ? 'send' : 'receive';
+    const stage = lateStage;
     await repo.recordHandover(transfer.id, { ...(await buildConfirmation(me!.org_id, transfer.id, late, stage)), stage });
   }, t('transfers.proofAddedToast'));
   const valid = transfer.lines.every((l) => { const c = countOf(l); return c.counted !== '' && c.accepted !== '' && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
-  const canSubmit = valid && !busy && (countOnly || ((!withHandover || isHandoverComplete(handover)) && (!blocking || (withHandover && isHandoverComplete(handover)))));
+  const canSubmit = valid && !busy && (countOnly || ((!withHandover || isHandoverComplete(handover, photosRequired)) && (!blocking || (withHandover && isHandoverComplete(handover, photosRequired)))));
 
   const unitOf = (l: StockTransferLine) => unitCode.get(itemById.get(l.itemId)?.unit_id ?? '') ?? '';
   const qty = (v: string | null | undefined, l: StockTransferLine) => v === null || v === undefined
@@ -163,7 +179,7 @@ const StockTransferDetail: React.FC = () => {
     { key: 'note', header: t('transfers.columns.note'), size: 240, cell: (l) => {
       const parts = [
         ...(l.qtyRejected !== null && Number(l.qtyRejected) > 0 && l.rejectReason ? [l.rejectReason] : []),
-        ...(l.shortResolution ? [`${t(`transfers.resolution.${l.shortResolution}`)}${l.shortReason ? ` · ${l.shortReason}` : ''}`] : []),
+        ...(l.shortResolution ? [`${t(`transfers.resolution.${l.shortResolution}`)}${l.shortReasonCode ? ` · ${t(`transfers.shortReasons.${l.shortReasonCode}`)}` : ''}${l.shortReason ? ` · ${l.shortReason}` : ''}`] : []),
       ];
       return parts.length > 0 ? <span className="break-words">{parts.join(' · ')}</span> : null;
     } },
@@ -189,20 +205,27 @@ const StockTransferDetail: React.FC = () => {
   );
 
   return (
-    <div className="pb-24 md:pb-0">
-      {/* The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9). */}
-      <BackBar phoneOnly label={t('transfers.title')} onBack={() => navigate('/stock/transfers')} />
-      <section aria-label={t('transfers.summary')}>
+    <RecordShell
+      className="pb-24 md:pb-0"
+      trail={[{ label: t('transfers.title'), href: '/stock/transfers' }, { label: transfer.number }]}
+      back={{ label: t('transfers.title'), onBack: () => navigate('/stock/transfers') }}
+      header={<section aria-label={t('transfers.summary')}>
         <RecordHeader
           panelInset
           clampNameOnMobile
           name={`${t('transfers.detailTitle')} ${transfer.number}`}
           status={<StatusPill variant={TRANSFER_VARIANT[transfer.status]}>{t(`transfers.status.${transfer.status}`)}</StatusPill>}
           meta={facts}
-          actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}>{t('transfers.print.action')}</Link> : undefined}
+          actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
           menuItems={recallItems}
         />
-      </section>
+      </section>}
+      items={[{ value: 'transfer', label: t('transfers.summary') }]}
+      value="transfer"
+      onChange={() => {}}
+      ariaLabel={t('transfers.title')}
+      idBase="stock-transfer"
+    >
       <RecordStack>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         {transfer.status === 'Sent' && !viewOnly && !canCount && <p className="panel-card p-[var(--panel-inset)] text-control" role="status">{t('transfers.senderWaits')}</p>}
@@ -233,7 +256,7 @@ const StockTransferDetail: React.FC = () => {
                 {countOnly ? <p className="text-control">{t('transfers.countOnlyNote')}</p> : <>
                 {needsProof && <p className="text-control">{blocking ? t('proof.requiredNow', { rules: [...rules].map((r) => t(`proof.rule.${r}`)).join(', ') }) : t('proof.mayFollow')}</p>}
                 <Checkbox label={t('handover.confirmNow')} checked={withHandover || blocking} disabled={blocking} onChange={(c) => setWithHandover(c === true)}>{t('handover.confirmNow')}</Checkbox>
-                {(withHandover || blocking) && <HandoverCapture idPrefix="receive" value={handover} onChange={(v) => { setHandover(v); setWithHandover(true); }} signerName={me?.full_name ?? ''} proofs={['in_app', 'paper']} />}
+                {(withHandover || blocking) && <HandoverCapture idPrefix="receive" value={handover} onChange={(v) => { setHandover(v); setWithHandover(true); }} signerName={me?.full_name ?? ''} proofs={['in_app', 'paper']} photosRequired={photosRequired} />}
                 </>}
                 <div className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
                   <Button variant="primary" type="submit" disabled={!canSubmit} loading={busy} className="max-md:w-full">{countOnly ? t('transfers.recordCountAction') : t('transfers.receiveAction')}</Button>
@@ -250,13 +273,17 @@ const StockTransferDetail: React.FC = () => {
         {transfer.status === 'Received' && openShort.length > 0 && canResolve && (
           <RecordSection title={t('transfers.shortfalls')} className="bg-waiting-surface">
             <div className="space-y-4">
-              <div className="max-w-md"><TextField id="short-reason" label={t('transfers.shortReason')} value={reason} onChange={setReason} /></div>
+              <FormGrid>
+                <SelectField label={t('transfers.shortReasonList')} required value={reasonCode} onChange={(v) => setReasonCode(v as ShortReasonCode)} placeholder={t('transfers.shortReasonChoose')}
+                  options={SHORT_REASONS.map((c) => ({ value: c, label: t(`transfers.shortReasons.${c}`) }))} />
+                <TextField id="short-reason" label={t('transfers.shortReasonDetail')} value={reason} onChange={setReason} />
+              </FormGrid>
               <ul className="divide-y divide-border">{openShort.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
                   <span className="min-w-0 flex-1 font-medium">{item(l)}</span>
                   <span className="whitespace-nowrap tabular-nums">{t('transfers.shortQty', { qty: [formatQuantity(String(Number(l.qtySent) - Number(l.qtyCounted)), loc), unitOf(l)].filter(Boolean).join(' ') })}</span>
                   <span className="flex flex-wrap gap-2">{(['delivered', 'returned', ...(isAdmin ? ['written_off'] : [])] as ShortResolution[]).map((r) => (
-                    <Button key={r} variant={r === 'written_off' ? 'ghost' : 'outline'} disabled={busy || (r === 'written_off' && !reason.trim())} onClick={() => void run(() => repo.resolveShortfall(l.id, r, reason), t('transfers.resolvedToast'))}>{t(`transfers.resolveAs.${r}`)}</Button>))}</span>
+                    <Button key={r} variant={r === 'written_off' ? 'ghost' : 'outline'} disabled={busy || !reasonCode} onClick={() => void run(() => repo.resolveShortfall(l.id, r, reason, reasonCode || undefined), t('transfers.resolvedToast'))}>{t(`transfers.resolveAs.${r}`)}</Button>))}</span>
                 </li>))}</ul>
             </div>
           </RecordSection>
@@ -276,8 +303,8 @@ const StockTransferDetail: React.FC = () => {
           {proofRow?.proofStatus === 'outstanding' && transfer.status !== 'Cancelled' && !viewOnly && (
             <div className="space-y-3 border-t border-border p-[var(--panel-inset)]">
               <h3 className="text-control font-semibold">{t('proof.addTitle')}</h3>
-              <HandoverCapture idPrefix="late" value={late} onChange={setLate} signerName={me?.full_name ?? ''} />
-              <Button variant="primary" disabled={busy || !isHandoverComplete(late)} onClick={() => void addProof()}>{t('proof.addAction')}</Button>
+              <HandoverCapture idPrefix="late" value={late} onChange={setLate} signerName={me?.full_name ?? ''} photosRequired={lateStage === 'send' || photosRequired} />
+              <Button variant="primary" disabled={busy || !isHandoverComplete(late, lateStage === 'send' || photosRequired)} onClick={() => void addProof()}>{t('proof.addAction')}</Button>
             </div>)}
         </RecordSection>
       </RecordStack>
@@ -293,7 +320,7 @@ const StockTransferDetail: React.FC = () => {
         onConfirm={(why) => void run(() => repo.recall(transfer.id, why), t('transfers.recalledToast')).then((ok) => { if (ok) setRecalling(false); })}
         onCancel={() => { if (!busy) setRecalling(false); }}
       />
-    </div>
+    </RecordShell>
   );
 };
 export default StockTransferDetail;

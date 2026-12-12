@@ -17,7 +17,8 @@
 // it cannot see an untyped client.
 //
 // WHAT IS FLAGGED: `as unknown as` and `as never` in any non-test `.ts` under `src/lib/db/`
-// (`database.types.ts` excluded). Comments are stripped first, so a note ABOUT a cast is fine.
+// (`database.types.ts` excluded), and in any other non-test `.ts`/`.tsx` under `src/lib/repositories/`, `src/lib/viewspec/` or `pages/` that imports
+// the Supabase client. Comments are stripped first, so a note ABOUT a cast is fine.
 //
 // THE EXEMPTIONS, in two kinds, each with its own reason:
 //   • PRE_GATE_DEBT     — files that already carried a cast before this gate landed. Grouped, one
@@ -47,34 +48,49 @@ import { dirname, join, relative, resolve } from 'node:path';
 const isRunAsMain = import.meta.url === pathToFileURL(process.argv[1] ?? '').href;
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DB_DIR = 'pmo-portal/src/lib/db';
 const TYPES_FILE = 'pmo-portal/src/lib/supabase/database.types.ts';
 
 const CASTS = ['as unknown as', 'as never'];
+/** The client itself cast to `any` (#2979): `(supabase as any).rpc(...)` or `supabase.from('t' as any)`. */
+const ANY_CLIENT_CAST = /\bsupabase\s+as\s+any\b|\b(?:from|rpc)\(\s*['"\w]+['"]?\s+as\s+any\b/;
+/** Outside the DAL folder, only a file that imports the Supabase client can hold an untyped client. */
+const SCAN_ROOTS = ['pmo-portal/src/lib/db', 'pmo-portal/src/lib/repositories', 'pmo-portal/src/lib/viewspec', 'pmo-portal/pages'];
+const CLIENT_IMPORT = /from\s+['"][^'"]*supabase\/client(?:\.ts)?['"]/;
+
+/** Pure: does the guard read this file? Everything in the DAL folder, plus any client importer elsewhere. */
+export function inScope(rel, src) {
+  if (/(^|\/)(__tests__|node_modules)\//.test(rel) || /\.test\.tsx?$/.test(rel) || rel.endsWith('database.types.ts')) return false;
+  if (rel.startsWith('src/lib/db/')) return rel.endsWith('.ts');
+  return /\.tsx?$/.test(rel) && CLIENT_IMPORT.test(src);
+}
 
 /** Files that carried a cast before this gate landed. Ordinary debt, one shared reason. */
 const PRE_GATE_DEBT = [
-  'src/lib/db/adminUsers.ts', 'src/lib/db/agentAttachments.ts', 'src/lib/db/approvalRoutes.ts',
-  'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 'src/lib/db/comments.ts',
-  'src/lib/db/companies.ts', 'src/lib/db/companyCollections.ts', 'src/lib/db/contacts.ts',
+  
+  'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 
+  'src/lib/db/companies.ts', 
   'src/lib/db/crews.ts', 'src/lib/db/crmActivities.ts',
-  'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 'src/lib/db/documents.ts',
-  'src/lib/db/equipment.ts', 'src/lib/db/equipmentAvailability.ts', 'src/lib/db/erpSnapshots.ts',
-  'src/lib/db/expenseCapture.ts', 'src/lib/db/expenseClaims.ts', 'src/lib/db/imprest.ts',
+  'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 
+  'src/lib/db/equipment.ts', 
+  'src/lib/db/expenseClaims.ts', 'src/lib/db/imprest.ts',
   'src/lib/db/journals.ts', 'src/lib/db/managementPack.ts', 'src/lib/db/materialRequests.ts',
   'src/lib/db/meetings.ts', 'src/lib/db/opportunity.ts',
-  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts', 'src/lib/db/people.ts',
+  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts',
   'src/lib/db/procurementCrud.ts', 'src/lib/db/procurementFiles.ts', 'src/lib/db/procurementImportSkip.ts',
   'src/lib/db/procurementLedger.ts', 'src/lib/db/procurementLifecycle.ts', 'src/lib/db/procurementPaymentCeiling.ts',
-  'src/lib/db/procurementRecords.ts', 'src/lib/db/procurements.ts', 'src/lib/db/projectStageEntries.ts',
+  'src/lib/db/procurementRecords.ts', 'src/lib/db/procurements.ts', 
   'src/lib/db/projects.ts',
-  'src/lib/db/revenue.ts', 'src/lib/db/spendApprovers.ts', 'src/lib/db/stockAllowances.ts',
+  'src/lib/db/revenue.ts', 'src/lib/db/stockAllowances.ts',
   'src/lib/db/stockDocuments.ts', 'src/lib/db/stockMaster.ts', 'src/lib/db/stockReorder.ts',
-  'src/lib/db/subcontracts.ts',
+  
   'src/lib/db/tasks.ts', 'src/lib/db/threeWayMatch.ts', 'src/lib/db/timeAndMaterials.ts',
-  'src/lib/db/timesheetPush.ts', 'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
-  'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCostMoney.ts', 'src/lib/db/workOrderCosts.ts',
+  'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
+  'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCosts.ts',
   'src/lib/db/workOrderFinance.ts', 'src/lib/db/workOrders.ts',
+  // The repositories folder joined the gate later. These files cast a result shape or a `Json` argument (never the client).
+  'src/lib/repositories/budgetOccupant.ts', 'src/lib/repositories/budgetProjection.ts', 'src/lib/repositories/costAttribution.ts',
+  'src/lib/repositories/employeeMatchReview.ts', 'src/lib/repositories/erpJournalLines.ts', 'src/lib/repositories/erpPurchases.ts',
+  'src/lib/repositories/integrations.ts', 'src/lib/repositories/recordHistory.ts',
 ];
 
 /**
@@ -83,6 +99,12 @@ const PRE_GATE_DEBT = [
  * @type {Array<{file: string, reason: string, until: string}>}
  */
 const SHAPE_NOT_IN_TYPES = [
+  { file: 'src/lib/db/documents.ts', until: 'project_document_register_page: \\{[\\s\\S]*?Returns: Json',
+    reason: '`project_document_register_page` is declared `returns jsonb`; the module checks the page shape before using it.' },
+  { file: 'src/lib/db/equipmentAvailability.ts', until: 'change_equipment_rental_rate: \\{[\\s\\S]*?p_new_rate: number',
+    reason: 'A rental rate goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
+  { file: 'src/lib/viewspec/executor.ts', until: '\\n      projects: \\{\\n        Row',
+    reason: 'The table name is chosen at run time from the entity whitelist, so no literal table type can state it.' },
   { file: 'src/lib/db/supplyRisk.ts', until: 'vendor_supply_risk_suggestion: \\{[\\s\\S]*?Returns: Json',
     reason: '`vendor_supply_risk_suggestion` is declared `returns jsonb`, so its shape is stated in the module, not by the compiler.' },
   { file: 'src/lib/db/thirdPartyInspections.ts', until: 'work_order_inspection_prerequisites: \\{[\\s\\S]*?Returns: Json',
@@ -122,7 +144,7 @@ export function stripComments(src) {
 export function findCasts(src) {
   const out = [];
   stripComments(src).split('\n').forEach((line, i) => {
-    for (const c of CASTS) if (line.includes(c)) { out.push({ line: i + 1, snippet: line.trim() }); break; }
+    if (CASTS.some((c) => line.includes(c)) || ANY_CLIENT_CAST.test(line)) out.push({ line: i + 1, snippet: line.trim() });
   });
   return out;
 }
@@ -162,8 +184,8 @@ export function compare(found, exempt = {}) {
 function walk(dir, acc = []) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    if (e.isDirectory()) { if (e.name !== '__tests__' && e.name !== 'node_modules') walk(p, acc); }
-    else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && e.name !== 'database.types.ts') acc.push(p);
+    if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p, acc); }
+    else acc.push(p);
   }
   return acc;
 }
@@ -176,10 +198,12 @@ function main() {
     process.exit(1);
   }
   const found = [];
-  for (const abs of walk(resolve(REPO, DB_DIR))) {
+  for (const root of SCAN_ROOTS) for (const abs of walk(resolve(REPO, root))) {
     // Key = `src/lib/db/<name>`, the form the exemptions use, so a lookup can never miss on a prefix.
     const file = relative(resolve(REPO, 'pmo-portal'), abs);
-    for (const c of findCasts(readFileSync(abs, 'utf8'))) found.push({ file, ...c });
+    const text = readFileSync(abs, 'utf8');
+    if (!inScope(file, text)) continue;
+    for (const c of findCasts(text)) found.push({ file, ...c });
   }
   const { fresh, stale } = compare(found, {
     preGate: PRE_GATE_DEBT, shapes: SHAPE_NOT_IN_TYPES, typesText,
@@ -193,7 +217,7 @@ function main() {
     process.exit(1);
   }
   const exempted = PRE_GATE_DEBT.length + SHAPE_NOT_IN_TYPES.length;
-  console.log(`✓ src/lib/db reads and writes through the generated types (${typeNames.size} generated objects, 0 unexcused casts, ${exempted} documented exemption(s))`);
+  console.log(`✓ the data layer reads and writes through the generated types (${typeNames.size} generated objects, 0 unexcused casts, ${exempted} documented exemption(s))`);
 }
 
 if (isRunAsMain && process.argv.includes('--self-test')) {
@@ -210,7 +234,17 @@ if (isRunAsMain && process.argv.includes('--self-test')) {
   t('catches a Loose client cast', casts.length === 2);
   t('ignores a cast in a line comment', !casts.some((c) => c.line === 3));
   t('ignores a cast in a block comment', !casts.some((c) => c.line === 4));
+  t('catches the client cast to any', findCasts('const { error } = await (supabase as any).rpc("x", {});').length === 1);
+  t('catches a table name cast to any', findCasts("supabase.from('t' as any)").length === 1);
   t('ignores a typed call', !casts.some((c) => c.line === 5));
+
+  const client = "import { supabase } from '@/src/lib/supabase/client';";
+  t('a DAL file is in scope', inScope('src/lib/db/a.ts', 'x'));
+  t('a client importer outside the DAL is in scope', inScope('src/lib/repositories/a.ts', client) && inScope('pages/leave/F.tsx', client));
+  t('a file that never imports the client is out of scope', !inScope('src/components/reui/gantt/gantt.tsx', 'x as never'));
+  t('a test file is out of scope', !inScope('src/lib/repositories/a.test.ts', client) && !inScope('src/lib/db/a.test.ts', client));
+  t('the generated file is out of scope', !inScope('src/lib/supabase/database.types.ts', client));
+  t('a cast in an in-scope page is found', findCasts(client + '\nconst r = (supabase as unknown as Loose).rpc;').length === 1);
 
   const types = parseTypeNames([
     'export type Database = {',

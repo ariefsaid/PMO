@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EntityFormModal, Icon, ListState, TextField, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useMicrosoftDocuments } from '@/src/hooks/useMicrosoftDocuments';
 import {
   browseDrives, browseOneDrive, browseSites, getPersonalDrive, listChildren, searchDrive,
@@ -38,7 +43,7 @@ const NOT_A_LIBRARY_PROBLEM = new Set([
 ]);
 /** `overflow-wrap:anywhere` (not `break-words`) so a long unbroken name also shrinks its flex row instead of overflowing it. */
 const WRAP = '[overflow-wrap:anywhere]';
-const ROW_BUTTON = `touch-target h-auto min-h-8 min-w-0 justify-start whitespace-normal! ${WRAP} py-1 text-left`;
+const ROW_BUTTON = `touch-target h-auto min-h-8 min-w-0 shrink justify-start whitespace-normal! ${WRAP} py-1 text-left`;
 
 const codeOf = (error: unknown): string | undefined => (error as { code?: string } | null)?.code;
 const itemKey = (item: GraphItem) => `${item.drive_id}\u0000${item.item_id}`;

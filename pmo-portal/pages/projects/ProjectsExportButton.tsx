@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Button, Icon, useToast, type Column } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useExport } from '@/src/components/export';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
+import { type Column } from '@/src/components/templates/table';
 export function ProjectsExportButton<Row>({ prepare, disabled, entity, label, onExport }: {
   prepare: () => Promise<{ rows: Row[]; columns: Column<Row>[] }>;
   disabled: boolean;

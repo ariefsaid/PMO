@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 
 /**
  * Survey record DAL (survey-cap-record; migrations 1784-1787). Reads are RLS-scoped (own organisation, never a light account); every
@@ -52,7 +52,7 @@ export interface RecordSurveyInput {
 }
 
 function fail(error: { message: string; code?: string }): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** The work order's live records (not discarded), newest first; superseded ones stay in the list as history. */

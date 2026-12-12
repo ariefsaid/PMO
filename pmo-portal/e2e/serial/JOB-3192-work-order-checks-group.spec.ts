@@ -80,7 +80,10 @@ test('AC-TTPL-016 JOB-3192 the captured work order shows its standard checks in 
   await expect(page.getByRole('button', { name: `Open task ${run} material checked` })).toBeVisible();
 
   // 3. Grouping by work order puts the same checks together under the work order.
-  await page.getByLabel('Group by').selectOption('workOrder');
+  // The grouping choice sits in the Tasks card's Settings menu.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('menuitemradio', { name: 'By work order' }).click();
+  await page.keyboard.press('Escape');
   const woRow = page.getByRole('row').filter({ hasText: title }).filter({ hasText: '2 open' });
   await expect(woRow).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: `${title}: Checks` })).toHaveCount(0);

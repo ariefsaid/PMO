@@ -1,14 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  ListPage,
-  ListState,
-  StatusPill,
-  useColumnVisibility,
-  type Column,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -16,6 +11,7 @@ import { useDailySiteReports } from '@/src/hooks/useDailySiteReports';
 import type { DsrReportListRow } from '@/src/lib/db/dailySiteReports';
 import { formatDay } from '@/src/lib/format';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** The block keeps the columns chooser per person; a page rendered outside a session has no per-person key. */
 const useColumnViewerId = (): string | undefined => React.useContext(AuthContext)?.currentUser?.id;
 

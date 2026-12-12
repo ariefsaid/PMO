@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * R2 (ux/1110): the My Tasks queue (open/completed) and search box are URL-owned like the
@@ -67,6 +67,13 @@ beforeEach(() => {
 });
 
 describe('R2 — the My Tasks queue and search live in the URL', () => {
+  it('keeps a shared second-page address while tasks are loading', () => {
+    tasksState.data = null;
+    tasksState.isPending = true;
+    renderMyTasks('/my-tasks?page=2');
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?page=2');
+  });
+
   it('a refresh of ?queue=completed reopens the completed queue', () => {
     renderMyTasks('/my-tasks?queue=completed');
     expect(screen.getByRole('button', { name: /^Completed/ })).toHaveAttribute('aria-pressed', 'true');

@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
+import { nullableArg } from './nullableArg';
 
 /**
  * Task templates (#3194, migrations 2920-2922). An organisation's reusable group of tasks about one record type. Only an
@@ -78,7 +79,7 @@ export function wouldCycle(tasks: TemplateTask[], from: string, on: string): boo
   return p?.rule === 'cycle' || p?.rule === 'self';
 }
 
-const fail = (error: { message: string; code?: string; details?: string }): never => { throw new AppError(error.message, error.code, error.details); };
+const fail = (error: { message: string; code?: string; details?: string }): never => { throw toAppError(error); };
 
 /** Every template the caller may read (archived ones reach an Admin only, by row security), by name. */
 export async function listTaskTemplates(): Promise<TaskTemplateSummary[]> {
@@ -135,7 +136,7 @@ export function toSavePayload(input: TaskTemplateInput) {
 
 /** Save the whole template (Admin); null id creates one. Returns its id. */
 export async function saveTaskTemplate(id: string | null, input: TaskTemplateInput): Promise<string> {
-  const { data, error } = await supabase.rpc('set_task_template', { p_id: id, p_payload: toSavePayload(input) });
+  const { data, error } = await supabase.rpc('set_task_template', { p_id: nullableArg(id), p_payload: toSavePayload(input) });
   if (error) fail(error);
   return data as string;
 }

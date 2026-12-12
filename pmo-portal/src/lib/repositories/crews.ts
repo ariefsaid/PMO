@@ -41,6 +41,7 @@ export const crewRepository = {
   workOrderCrews: (workOrderId: string) => wrap(() => crews.listWorkOrderCrews(workOrderId)),
   schedule: (crewId: string) => wrap(() => crews.listCrewSchedule(crewId)),
   roster: (input: crews.RosterInput) => wrap(() => crews.rosterCrew(input)),
+  rosterReplacing: (input: crews.RosterInput, endOpen: boolean) => wrap(() => crews.rosterCrewReplacing(input, endOpen)),
   correctRoster: (id: string, version: number, patch: Pick<crews.RosterInput, 'valid_from' | 'valid_to'>) =>
     wrap(() => crews.correctRoster(id, version, patch)),
   rosterFor: (workOrderId: string, date: string) => wrap(() => crews.getWorkOrderRoster(workOrderId, date)),

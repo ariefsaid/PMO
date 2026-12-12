@@ -1,8 +1,8 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
-import type { Tables } from '@/src/lib/supabase/database.types';
+import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from './limits';
 import type { VendorTaxDefaultsInput } from '@/src/lib/vendorWithholding';
 
@@ -34,7 +34,7 @@ interface PostgrestErrorLike {
  * `23505` duplicate) so the UI can classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**
@@ -360,6 +360,8 @@ export async function setCompanyTaxNumber(companyId: string, taxNumber: string |
   }
   const { error } = await supabase
     .from('company_tax_numbers')
-    .upsert({ company_id: companyId, tax_number: trimmed }, { onConflict: 'company_id' });
+    // `org_id` is stamped by the company_tax_numbers BEFORE trigger (migration 2788); the generated Insert type requires it
+    // because introspection cannot see the trigger.
+    .upsert({ company_id: companyId, tax_number: trimmed } as TablesInsert<'company_tax_numbers'>, { onConflict: 'company_id' });
   if (error) throwWrite(error);
 }

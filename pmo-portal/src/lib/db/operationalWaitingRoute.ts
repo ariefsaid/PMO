@@ -1,6 +1,6 @@
 import { parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 /**
  * Operational "who is it waiting on" read (fix-waiting item 3, Waiting 3). One RPC answers for the three record
@@ -49,6 +49,6 @@ export async function getOperationalWaitingRoute(
     p_kind: kind,
     p_record_id: recordId,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return mapOperationalWaitingRoute(data);
 }

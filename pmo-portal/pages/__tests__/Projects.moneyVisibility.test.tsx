@@ -23,7 +23,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import ExcelJS from 'exceljs';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import Projects from '../Projects';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { formatCurrency } from '@/src/lib/format';

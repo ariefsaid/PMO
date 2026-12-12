@@ -1,45 +1,75 @@
 ---
 name: to-spec
-description: Turn the current conversation into a PMO Portal spec — no interview, just synthesis of what you've already discussed — with EARS functional requirements, Given/When/Then acceptance criteria, and test-pyramid ownership. Project-upgraded override. Writes docs/specs/<feature>.spec.md. For a from-scratch requirements WORKSHOP (interviewing the owner), use feature-forge — it stays the loop's step-2 owner for new behavior; this skill is the no-interview synthesis path when the thread already holds the requirements.
+description: "Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed."
 disable-model-invocation: true
 ---
 
-Take the current conversation context and codebase understanding and produce a spec. **Do NOT interview the user** — synthesize what you already know. (`feature-forge` owns the interview workshop; `spec-miner` owns reverse-engineering existing code. This skill converts an already-had discussion into the same artifact they produce.)
+This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
+
+The issue tracker and triage label vocabulary should have been provided to you. They are in `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
 
 ## Process
 
-1. **Ground it.** Explore the repo for the current state if you haven't. Use the project's domain vocabulary (`docs/glossary.md`) throughout, and respect any ADRs (`docs/adr/`) in the area you're touching. Check `docs/decisions.md` (OD-*) — a spec that contradicts a locked owner decision is wrong before it is written.
+1. Explore the repo to understand the current state of the codebase, if you haven't already. Use the project's domain glossary vocabulary throughout the spec, and respect any ADRs in the area you're touching.
 
-2. **Pick the seams.** Sketch where you'll test the feature. Prefer existing seams; use the highest seam possible; the fewer, the better. Confirm the seams match expectations before writing.
+2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
 
-3. **Write the spec** to `docs/specs/<feature>.spec.md` in the project's normal format:
-   - IDs: `FR-###` (functional), `OBS-###` (observed/legacy), `NFR-###`, `AC-###` (acceptance).
-   - Requirements in **EARS** (ubiquitous / event-driven `When…` / state-driven `While…` / optional `Where…` / conditional `While…when…`).
-   - All acceptance criteria in **Given/When/Then**.
-   - A **traceability table** assigning each `AC-###` its owning test layer per ADR-0010 (unit / pgTAP / curated e2e) — one owning layer per AC, never push an AC up a layer to satisfy a convention.
-   - If the work is architecturally significant (schema, auth, cross-cutting, irreversible), note that an ADR is needed — authorship stays with the planner (`eng-planner`).
-   - **Public-repo rule (CLAUDE.md banner):** if the spec documents an unpatched weakness, the spec carries a neutral stub and the detail goes to the private channel until the fix ships.
+Check with the user that these seams match their expectations.
 
-## Is this a PORT, a MIGRATION, or a REWRITE? (ask first — binding)
+3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
 
-If the work moves existing behaviour from one place to another — another branch, framework, schema,
-design system, service — **it is not a feature spec and the format above is not enough on its own.**
-Ports fail differently from features: a missing feature does nothing, so you notice; a missing port
-keeps serving the old thing, so you do not. Three additions are mandatory (post-mortem-derived, from
-a sibling repo's design port that was declared DELIVERED with 253 element-level differences unported):
+<spec-template>
 
-1. **Decide the decomposition axis explicitly, and write down why.** For a port the default axis is
-   **"what conflicts?"**, not "what does the user see?" Split the tree first: where the target is
-   merely *behind* the source → **copy wholesale**, one commit, no per-file judgement; where the
-   target has genuinely *diverged* → port carefully, with per-file decisions. Getting this backwards
-   is the failure mode.
+## Problem Statement
 
-2. **Write an equivalence requirement, with a measure.** e.g. *"When any route is rendered, the
-   system shall be visually equivalent to the source build at 1280/768/380px"* — and name the check
-   that proves it. A spec whose criteria are all structural can be fully satisfied by an app that
-   looks nothing like its source. **No stated measure = no definition of done.**
+The problem that the user is facing, from the user's perspective.
 
-3. **Give the cross-cutting layer its own stage, before the surfaces.** Tokens, shared component
-   kits, i18n catalogs, the design document itself, shell chrome — none of it is reachable by
-   working through surfaces, so a surface-shaped plan can never discover it. List it explicitly and
-   merge it first.
+## Solution
+
+The solution to the problem, from the user's perspective.
+
+## User Stories
+
+A LONG, numbered list of user stories. Each user story should be in the format of:
+
+1. As an <actor>, I want a <feature>, so that <benefit>
+
+<user-story-example>
+1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
+</user-story-example>
+
+This list of user stories should be extremely extensive and cover all aspects of the feature.
+
+## Implementation Decisions
+
+A list of implementation decisions that were made. This can include:
+
+- The modules that will be built/modified
+- The interfaces of those modules that will be modified
+- Technical clarifications from the developer
+- Architectural decisions
+- Schema changes
+- API contracts
+- Specific interactions
+
+Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
+
+Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+
+## Testing Decisions
+
+A list of testing decisions that were made. Include:
+
+- A description of what makes a good test (only test external behavior, not implementation details)
+- Which modules will be tested
+- Prior art for the tests (i.e. similar types of tests in the codebase)
+
+## Out of Scope
+
+A description of the things that are out of scope for this spec.
+
+## Further Notes
+
+Any further notes about the feature.
+
+</spec-template>

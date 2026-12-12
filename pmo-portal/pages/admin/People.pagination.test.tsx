@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { Role } from '@/src/auth/AuthContext';
 
 /**
@@ -67,7 +67,7 @@ describe('People register paging (#3257)', () => {
   it('AC-PPL-012 reads ONE page of 50 and says how many people there are', () => {
     renderPage();
     expect(h.calls.at(-1)).toEqual({ status: 'active', page: 1, pageSize: 50, search: '' });
-    expect(screen.getByText('Showing 1–50 of 3220')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 3,220')).toBeInTheDocument();
     // Exactly one page is drawn: the register never mounts every person.
     expect(screen.getAllByRole('row').length).toBeLessThanOrEqual(51);
     expect(screen.queryByText('Person 51')).toBeNull();

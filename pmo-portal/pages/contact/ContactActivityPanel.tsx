@@ -2,18 +2,14 @@ import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  Button,
-  Icon,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  TextField,
-  TextArea,
-  SelectField,
-  FormGrid,
-  useToast,
-} from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useContactActivities, useContactMeetings, useContactMutations } from '@/src/hooks/useContacts';
 import type { ContactMeetingRef } from '@/src/lib/db/meetings';
@@ -25,7 +21,7 @@ import type { CrmActivityKind, CrmActivityInput, CrmActivityRow } from '@/src/li
 import { EditActivityModal } from '@/pages/activity/EditActivityModal';
 import { ActivityShowMore } from '@/pages/activity/ActivityShowMore';
 import { hrefForActivity } from './activityLinks';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 /**
  * The contact record page's activity panel (CROSS-69): the touchpoint log + timeline, moved off

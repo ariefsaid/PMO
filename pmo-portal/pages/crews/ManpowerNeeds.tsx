@@ -1,9 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Card, CardHead, CardPad, Combobox, ConfirmDialog, DataTable, Drawer, Icon, ListState, ProgressBar, StatusPill, useToast, useUrlFilters,
-  type Column, type ComboboxOption,
-} from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useCanManageManpower, useManpowerLinks, useManpowerMutations, useManpowerNeeds, useManpowerProgress } from '@/src/hooks/useManpowerNeeds';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
@@ -13,6 +20,7 @@ import { formatDay } from '@/src/lib/format';
 import { ManpowerNeedForm } from './ManpowerNeedForm';
 import { useManpowerErrorText } from './manpowerErrors';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const statusLabel = (t: (k: string, d: string) => string, s: ManpowerNeedRow['status']) =>
   s === 'open' ? t('crews:manpower.status.open', 'Open') : s === 'met' ? t('crews:manpower.status.met', 'Met') : t('crews:manpower.status.cancelled', 'Cancelled');
 const statusVariant = { open: 'open', met: 'won', cancelled: 'lost' } as const;

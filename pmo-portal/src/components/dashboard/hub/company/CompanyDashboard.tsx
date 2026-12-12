@@ -1,18 +1,19 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import { cn } from '@/src/components/ui/cn';
-import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
-import { Icon } from '@/src/components/ui/icons';
-import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { LateText } from '@/src/components/ui/LateText';
-import { isMostUrgentLateRow } from '@/src/components/ui/lateTextRows';
-import { ListState } from '@/src/components/ui/ListState';
-import { PageHeader } from '@/src/components/ui/PageHeader';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { cn } from '@/src/lib/ui/cn';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { KPIRow, KPITile, KPITileError, type KPITone } from '@/src/components/blocks/figures';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { LateText } from '@/src/components/blocks/LateText';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
+import { ListState } from '@/src/components/blocks/ListState';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { DashboardPage, DashboardPair } from '@/src/components/templates/DashboardPage';
 import { ClaimsBoardLink } from '@/src/components/finance/ClaimsBoardLink';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -36,7 +37,7 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 import { Analysis, DashboardWaitsOnYou, ProjectRows, type ProjectRow, type WaitRow } from '@/src/components/dashboard/DashParts';
 import { StageSegments } from '@/src/components/dashboard/StageSegments';
 import { WinRateCard } from '@/src/components/dashboard/WinRateCard';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { stageForStatus, PROCUREMENT_STAGES, type ProcurementStage } from '@/src/lib/procurement/stage';
 import { formatTableMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -56,13 +57,14 @@ import { ApprovalItems } from './ApprovalItems';
 import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
+import { ProjectHealthTable } from './ProjectHealthTable';
 import { FinancesCard, LeftToBillSection } from './FinancesCard';
 import { healthOrder, overBudget, overdueTaskCount } from './homeHealth';
 import { WorkOrdersTile } from '@/src/components/dashboard/WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { ProjectPortfolioTable } from './ProjectPortfolioTable';
 
-type TileOpts = { label?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean };
+type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
 /** The order of "waits on you" rows per role (a row is drawn only when its count is above zero). */
 const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
@@ -237,7 +239,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon="grid" tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
+    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -422,11 +424,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const tilesRow = (cols: string, tileList: React.ReactNode[]) => <KPIRow panelInset aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')} className={cols}>{tileList}</KPIRow>;
 
   if (overview) {
-    // One grid: 12 columns, one gutter (--space-panel-gap, 24px desktop). At 1440 the canvas is 1168px:
-    // 12c + 11 x 24 = 1168 -> c = 75.33; a half is 6c + 5g = 572, a third 4c + 3g = 373.3; 3 x 373.3 + 2 x 24 = 1168.
-    // Rows: Waits on you and financial queues (6) | Project health (6) · Figures (12) · Billing (12) · then
-    // Executive/Admin: Sales (12); Finance: Billing carries owed by age · Client overdue (12) · Ready to pay (12).
-    // Below 900px every block takes the full width, with waits and health ahead of position figures.
+    // The page is the `DashboardPage` template (one 12-column grid, one gutter). At 1440 the canvas is 1168px:
+    // 12c + 11 x 24 = 1168 -> c = 75.33; the main block is 8 columns (770px), the aside 4 (373px).
+    // Rows: Figures as icon tiles (12) · Billing (8) | Waits on you (4) · Project health table (12) · Finances beside Purchasing ·
+    // Executive/Admin: Sales (12); Finance: Client overdue (12) · Ready to pay (12).
+    // Below 1100px every block takes the full width: waits first, then figures, billing, health, owed.
     const lossRange = figures.winRateRange;
     const wonAmounts = won?.amounts && won.count !== undefined ? { count: won.count, amounts: won.amounts, href: won.href } : undefined;
     const trendRange = trendWindow(figures.organizationToday);
@@ -435,20 +437,15 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // Each tile carries a secondary line so their captions end together at the band's foot.
     const marginStatus = figures.figureStatus('billed-margin');
     const bandTiles = [
-      moneyTile(todayFigure('contract-on-hand'), { caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
-      moneyTile(invoiced, { label: t('home.invoiced', 'Invoiced'), caption: periodLabel }),
-      moneyTile(collected, collectedOpts),
-      moneyTile(leftToBill, { label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
+      moneyTile(todayFigure('contract-on-hand'), { icon: 'doc', tone: 'blue', caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
+      moneyTile(invoiced, { icon: 'invoices', tone: 'violet', label: t('home.invoiced', 'Invoiced'), caption: periodLabel }),
+      moneyTile(collected, { ...collectedOpts, icon: 'payments', tone: 'green' }),
+      moneyTile(leftToBill, { icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
       // One label in every state: the figure is always the known amount (AC-1414), so it says so before its read lands.
       // While loading, the tile is held only if it showed last time, so the band does not settle from five to four.
       (marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts
-        ? moneyTile(margin, { label: t('dashboard:hub.company.knownMarginOnBilledWork', 'Known margin on billed work'), caption: t('home.marginCaption', 'Billed revenue less spending') }) : null,
+        ? moneyTile(margin, { icon: 'chart-column', tone: 'blue', label: t('dashboard:hub.company.knownMarginOnBilledWork', 'Known margin on billed work'), caption: t('home.marginCaption', 'Billed revenue less spending') }) : null,
     ].filter((tile) => tile !== null);
-    // Five figures do not fit one line below 1280px (values ran past their cells at 1024): there they sit three over two.
-    const band = tilesRow(cn('grid-cols-2 max-[899px]:[&>*:last-child:nth-child(odd)]:col-span-2', bandTiles.length >= 5
-      ? 'min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr'
-      : 'min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'), bandTiles);
-
     // Each card takes its natural height; for Executive/Admin, Purchasing by stage (the right column's last card)
     // absorbs the few pixels that let the column end level with Project health.
     // First row: Project health beside what waits on you and what is owed each way, so both questions
@@ -456,16 +453,21 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const overdue = needs.overdueInvoices;
     const retryOwed = () => { figures.todayRetry(); figures.periodRetry(); refetchPurchaseRows(); };
     const owedCard = (
-      <FinancesCard className="max-[899px]:order-5" currency={orgCurrency}
+      <FinancesCard currency={orgCurrency}
         receivables={figures.receivables} receivablesPending={figures.receivablesPending} receivablesError={figures.receivablesError}
         payables={figures.payables} payablesPending={figures.payablesPending} payablesError={figures.payablesError || erpPurchases.isError}
         retry={retryOwed} />
     );
-    const healthCard = (
-      <ProjectHealthCard className={cn('min-w-0 min-[900px]:col-span-6', 'min-[900px]:col-start-7 min-[900px]:row-start-1', 'max-[899px]:order-4')} rows={healthRows} delivery={healthDelivery.data}
-        pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
-        budgetLinkOnOverBudget={finance} />
-    );
+    // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
+    const healthState = figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} />
+      : figures.dashboardError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={figures.dashboardRetry} quiet /> : undefined;
+    const healthCard = wide
+      ? <ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} />
+      : (
+        <ProjectHealthCard className="min-w-0" rows={healthRows} delivery={healthDelivery.data}
+          pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
+          budgetLinkOnOverBudget={finance} />
+      );
     const availableApprovals = needs.availableApprovals ?? needs.approvals;
     const approvalsTotal = availableApprovals?.length ?? 0;
     const otherWaits = waitRows.filter((row) => row.id !== 'approvals');
@@ -473,7 +475,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
+      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || needs.approvalsPendingKinds?.length ? <>
           {availableApprovals && <ApprovalItems entries={availableApprovals} />}
@@ -481,26 +483,15 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         </> : undefined}
         actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
-    const firstRow = (
-      <>
-        {/* Waiting decisions lead the overview at every width. */}
-        <div className={cn('flex min-w-0 flex-col gap-[var(--space-panel-gap)] min-[900px]:col-span-6', 'min-[900px]:col-start-1 min-[900px]:row-start-1', 'max-[899px]:contents')}>
-          {waits}
-          {owedCard}
-          {!finance && <PurchasingCard className="max-[899px]:order-7" counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />}
-        </div>
-        {healthCard}
-      </>
-    );
     // Money in: invoiced and collected by month beside what is left to bill on signed work (one band, one card).
     const billingBand = (
-      <div ref={billingRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-6')}>
+      <div ref={billingRef}>
       <Card data-testid="billing">
         <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
-        {/* With the monthly chart withheld (too few months), what is left to bill takes the whole card. */}
-        <CardPad className="grid gap-x-[var(--space-panel-gap)] gap-y-5 min-[900px]:grid-cols-12 min-[900px]:[&>:only-child]:col-span-12">
-          <InvoicedCollectedCard className="min-w-0 min-[900px]:col-span-7" embedded chartHeight={188} fill={finance && wide} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} currency={orgCurrency} />
-          <div className="flex min-w-0 flex-col gap-5 min-[900px]:col-span-5">
+        {/* The main block is 8 columns: the chart takes the card's width, with what is left to bill under it. */}
+        <CardPad className="grid gap-y-5">
+          <InvoicedCollectedCard className="min-w-0" embedded chartHeight={188} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} currency={orgCurrency} />
+          <div className="flex min-w-0 flex-col gap-5">
             <LeftToBillSection limit={finance ? 3 : 5} currency={orgCurrency} rows={figures.leftToBillByProject} pending={figures.figureStatus('left-to-bill').pending} error={figures.figureStatus('left-to-bill').error} retry={retryOwed} />
             {/* Finance: what clients owe, by how long it has been due, under what is left to bill. */}
             {finance && <ReceivablesAgeCard embedded rowPitch={36} ageing={financePosition.position.receivablesAgeing} unknownCount={financePosition.position.receivablesUnknownCount} noDueDateCount={financePosition.position.receivablesNoDueDateCounts?.[orgCurrency] ?? 0} currency={orgCurrency} pending={financePosition.isPending} error={financePosition.isError} retry={financePosition.retry} />}
@@ -514,54 +505,60 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       : null;
     // Finance: who owes us (worst first), then what is ready to pay.
     // Executive and Admin: Sales as one full-width band (purchasing by stage sits under Finances).
-    const lowerRows = finance ? (
-      <>
-        <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-7')}>{overdueCard}</div>
-        <div ref={readyRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-9')}>{readyCard}</div>
-      </>
-    ) : (
-      <>
-        <div ref={salesRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-8')}>
+    const lowerRows = finance ? [
+      <div key="overdue">{overdueCard}</div>,
+      <div key="ready" ref={readyRef}>{readyCard}</div>,
+    ] : [
+      <div key="sales" ref={salesRef}>
         <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
           aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
-        </div>
-      </>
-    );
+      </div>,
+    ];
     return (
       <FigureScope>
         <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-        <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="overview">
-          <div>
-            <PageHeader
-              className="mb-1"
-              title={t('dashboard:hub.company.title', 'Dashboard')}
-              help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
-              action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
-            />
-            {/* The summary keeps its row in every state: a skeleton while it loads, one line and Retry when it fails. */}
-            <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
-              <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
-                failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
-              <FigureHiddenLine compact />
-            </div>
-          </div>
+        <div data-company-role={role} data-home-layout="overview">
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
-          <div data-testid="home-grid" className="grid items-start gap-[var(--space-panel-gap)] max-[899px]:grid-cols-1 min-[900px]:grid-cols-12">
-            {firstRow}
-            <div ref={bandRef} className="min-w-0 max-[899px]:order-5 min-[900px]:col-span-12">{band}</div>
-            {billingBand}
+          <DashboardPage
+            header={(
+              <PageHeader
+                className="mb-1"
+                title={t('dashboard:hub.company.title', 'Dashboard')}
+                help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
+                action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
+              />
+            )}
+            /* The summary keeps its row in every state: a skeleton while it loads, one line and Retry when it fails. */
+            summary={(
+              <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
+                <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
+                  failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
+                <FigureHiddenLine compact />
+              </div>
+            )}
+            figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')}
+            tiles={bandTiles}
+            tilesRef={bandRef}
+            main={billingBand}
+            aside={waits}
+            asideFirst
+            testId="home-grid"
+          >
+            {healthCard}
+            {finance ? owedCard : (
+              <DashboardPair>
+                {owedCard}
+                <PurchasingCard counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />
+              </DashboardPair>
+            )}
             {lowerRows}
-            <div ref={workOrdersRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-10')}>
-              <WorkOrdersTile enabled={near(workOrdersNear)} />
-            </div>
-            <div ref={workInHandRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-11')}>
-              <WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} />
-            </div>
-          </div>
-          {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
-          {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
+            <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
+            <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
+            {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
+            {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
+          </DashboardPage>
         </div>
       </FigureScope>
     );

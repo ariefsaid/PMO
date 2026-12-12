@@ -3,7 +3,7 @@ import { render, screen, act } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * AC-JR-W1-14 — ContactDetail activity rows link to related project/company when the
@@ -23,7 +23,7 @@ vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useNavigate: () => vi.fn() };
 });
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });

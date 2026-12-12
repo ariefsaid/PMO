@@ -34,20 +34,14 @@ export const appRouteConfig: RouteObject[] = [
 export const AppRoutes = () => <Routes />;
 `;
 
-const RAIL_TSX = `
-const ALL_ITEMS: NavItem[] = [
-  { to: '/', text: 'Dashboard', group: 'Overview' },
-  { to: '/sales', text: 'Sales', group: 'CRM', feature: 'crm' },
-  { to: '/companies?type=Vendor', text: 'Suppliers', group: 'Delivery', unlessFeature: 'crm' },
-  { to: '/stock', text: 'Stock', group: 'Delivery', feature: 'stock' },
-];
-`;
-
-const ROUTE_MATCH_TS = `
-export const MODULES: ModuleDef[] = [
-  { module: 'dashboard', path: '/' },
-  { module: 'sales', path: '/sales', feature: 'crm' },
-  { module: 'stock', path: '/stock', feature: 'stock' },
+// #2986: one registry feeds both the rail (every entry but the foot) and the palette.
+const REGISTRY_TS = `
+export const NAV_REGISTRY: readonly NavEntry[] = [
+  { path: '/', module: 'dashboard', placement: 'top' },
+  { path: '/sales', module: 'sales', placement: 'Sales', feature: 'crm' },
+  { path: '/companies?type=Vendor', module: 'vendors', placement: 'Delivery', unlessFeature: 'crm' },
+  { path: '/stock', module: 'stock', placement: 'Delivery', feature: 'stock', detail: { pattern: '/stock/documents/:documentId', param: 'documentId' } },
+  { path: '/administration', module: 'administration', placement: 'foot' },
 ];
 `;
 
@@ -173,8 +167,8 @@ function assistantInventory() {
 function completeInput(overrides = {}) {
   return {
     routes: parseRoutes(APP_TSX),
-    rail: parseRail(RAIL_TSX),
-    palette: parsePalette(ROUTE_MATCH_TS),
+    rail: parseRail(REGISTRY_TS),
+    palette: parsePalette(REGISTRY_TS),
     features: parseFeatures(FEATURES_TS),
     catalogue: parsePlanCatalogue([{ name: '0531_plan_catalogue.sql', sql: CATALOGUE_SQL }]),
     assistant: assistantInventory(),
@@ -182,7 +176,7 @@ function completeInput(overrides = {}) {
     migrations: [],
     coreRoutes: { '/': 'dashboard', '/projects': 'projects' },
     coreNav: { '/': 'dashboard' },
-    corePalette: { '/': 'dashboard' },
+    corePalette: { '/': 'dashboard', '/administration': 'administration' },
     allowlist: [],
     ...overrides,
   };
@@ -210,12 +204,12 @@ test('parsers discover every route, nav, palette and registry entry from source 
       ['*', null],
     ],
   );
-  const rail = parseRail(RAIL_TSX);
+  const rail = parseRail(REGISTRY_TS);
   assert.deepEqual(rail.map((item) => item.to), ['/', '/sales', '/companies?type=Vendor', '/stock']);
   assert.equal(rail[1].feature, 'crm');
   assert.equal(rail[2].unlessFeature, 'crm');
   assert.deepEqual(parseFeatures(FEATURES_TS), { keys: ['incidents', 'crm', 'stock', 'revenue'], core: ['projects', 'dashboard'] });
-  assert.deepEqual(parsePalette(ROUTE_MATCH_TS).map((module) => module.path), ['/', '/sales', '/stock']);
+  assert.deepEqual(parsePalette(REGISTRY_TS).map((module) => module.path), ['/', '/sales', '/companies?type=Vendor', '/stock', '/administration']);
 });
 
 test('parseAssistant discovers both entity sources and only inputSchema-backed action names', () => {
@@ -272,8 +266,8 @@ test('a stale core marking fails', () => {
 
 test('nav and palette gaps fail; an unlessFeature item is a declared key, not a gap', () => {
   const errors = check(completeInput({
-    rail: parseRail(RAIL_TSX).map((item) => (item.to === '/stock' ? { ...item, feature: null } : item)),
-    palette: parsePalette(ROUTE_MATCH_TS).map((module) => (module.path === '/stock' ? { ...module, feature: null } : module)),
+    rail: parseRail(REGISTRY_TS).map((item) => (item.to === '/stock' ? { ...item, feature: null } : item)),
+    palette: parsePalette(REGISTRY_TS).map((module) => (module.path === '/stock' ? { ...module, feature: null } : module)),
   }));
   assert.ok(has(errors, 'nav /stock:'), errors.join('\n'));
   assert.ok(!has(errors, 'nav /companies?type=Vendor:'), 'unlessFeature is a declared key');
@@ -651,13 +645,13 @@ test('a commented-out gate is not a gate on any of the three FE surfaces', () =>
   { path: '/', element: <ExecutiveDashboard /> },
   { path: '/fixture-module', /* <FeatureRoute feature="stock"> */ element: <FixturePage /> },
 ];`;
-  const rail = `const ALL_ITEMS: NavItem[] = [
-  { to: '/', text: 'Dashboard' },
-  { to: '/fixture-nav', text: 'Fixture' /* feature: 'stock' */ },
+  const rail = `export const NAV_REGISTRY: readonly NavEntry[] = [
+  { path: '/', placement: 'top' },
+  { path: '/fixture-nav', placement: 'Delivery' /* feature: 'stock' */ },
 ];`;
-  const palette = `export const MODULES: ModuleDef[] = [
-  { module: 'dashboard', path: '/' },
-  { module: 'fixture-module', path: '/fixture-module' /* feature: 'stock' */ },
+  const palette = `export const NAV_REGISTRY: readonly NavEntry[] = [
+  { path: '/', placement: 'top' },
+  { path: '/fixture-module', placement: 'foot' /* feature: 'stock' */ },
 ];`;
   assert.equal(parseRoutes(app).find((route) => route.path === '/fixture-module')?.feature, null);
   assert.equal(parseRail(rail).find((item) => item.to === '/fixture-nav')?.feature, null);
@@ -679,8 +673,8 @@ test('an allowlist entry without a restore note fails', () => {
 test('an allowlist entry suppresses the gaps it names, and only those', () => {
   const errors = check(completeInput({
     routes: parseRoutes(APP_TSX).map((route) => (route.path === '/stock' ? { ...route, feature: null } : route)),
-    rail: parseRail(RAIL_TSX).map((item) => (item.to === '/stock' ? { ...item, feature: null } : item)),
-    palette: parsePalette(ROUTE_MATCH_TS).map((module) => (module.path === '/stock' ? { ...module, feature: null } : module)),
+    rail: parseRail(REGISTRY_TS).map((item) => (item.to === '/stock' ? { ...item, feature: null } : item)),
+    palette: parsePalette(REGISTRY_TS).map((module) => (module.path === '/stock' ? { ...module, feature: null } : module)),
     keyMap: {
       entity: new Map([['stock_items', 'stock'], ['procurements', 'crm'], ['projects', 'crm']]),
       tool: new Map([['query_stock', 'stock'], ['query_entity', 'revenue']]),

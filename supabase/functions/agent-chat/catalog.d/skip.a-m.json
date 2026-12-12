@@ -193,6 +193,18 @@
       "reason": "internal"
     },
     {
+      "table": "erp_actuals_snapshot",
+      "reason": "erp"
+    },
+    {
+      "table": "erp_ap_aging_snapshot",
+      "reason": "erp"
+    },
+    {
+      "table": "erp_ar_aging_snapshot",
+      "reason": "erp"
+    },
+    {
       "table": "erp_employees",
       "reason": "erp"
     },

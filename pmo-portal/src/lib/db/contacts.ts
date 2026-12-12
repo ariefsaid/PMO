@@ -1,7 +1,7 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type ContactRow = Tables<'contacts'>;
@@ -27,7 +27,7 @@ interface PostgrestErrorLike {
  * (e.g. `42501` RLS-rejected) so the UI can classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** One server page of the directory + the exact total matching the filter/search. */
@@ -131,7 +131,7 @@ export async function listContacts(params?: {
       query = query.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
     }
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<ContactRow>>;
+    return query;
   });
   return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
@@ -152,7 +152,7 @@ export async function listContactsByCompany(companyId: string): Promise<ContactR
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<ContactRow>>;
+    return query;
   });
   return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
 }

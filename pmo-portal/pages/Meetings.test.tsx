@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
 
@@ -241,7 +241,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
       </ToastProvider>,
     );
 
-    expect(within(screen.getByTestId('list-page-header')).getByText('Showing 2 of 2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-showing')).getByText('Showing 2 of 2')).toBeInTheDocument();
   });
 
   it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
@@ -548,13 +548,13 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     );
   });
 
-  it('keeps the count in the toolbar while a project filter is active and the total is unavailable', () => {
+  it('keeps the count in the list footer while a project filter is active and the total is unavailable', () => {
     listState.total = undefined;
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     expect(useMeetingsSpy).toHaveBeenNthCalledWith(useMeetingsSpy.mock.calls.length - 1,
       expect.objectContaining({ projectId: '33333333-3333-4333-8333-333333333333' }),
     );
-    expect(within(screen.getByTestId('list-page-header')).getByText('Showing 0 of …')).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-showing')).getByText('Showing 0 of …')).toBeInTheDocument();
   });
 
   it('AC-LRC-001: the project chip reads its choice from ?project= and its Clear all writes the removal', async () => {

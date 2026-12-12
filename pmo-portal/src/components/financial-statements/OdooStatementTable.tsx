@@ -1,6 +1,6 @@
 /** One side (current or previous period) of an Odoo statement: account lines as `code name`, grouped by section, with totals underneath (FR-ODA-020/021/024). */
 import { useTranslation } from 'react-i18next';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { formatLedgerAmount } from '@/src/components/odoo-ledger/ledgerFormat';
 import type { OdooStatementKind, OdooStatementRow, OdooStatementSide } from '@/src/lib/db/odooLedger';
 

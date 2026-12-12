@@ -1,7 +1,7 @@
 import { parseMoneyInputAtScale } from '@/src/lib/format';
 import { useTranslation } from 'react-i18next';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
-import type { SubmitError } from '@/src/components/ui';
+import type { SubmitError } from '@/src/components/blocks/form';
 
 /** A rejected write as the dialog's persistent error region reads it: the refusal's sentence, else the shared classifier's words. */
 export function useSubmitError(): (err: unknown) => SubmitError {

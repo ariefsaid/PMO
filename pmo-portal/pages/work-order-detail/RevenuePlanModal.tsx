@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, DateField, EntityFormModal, FormGrid, SelectField, TextField, type SubmitError } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useRevenuePlanMutations } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { useOrgToday } from '@/src/hooks/useOrgToday';

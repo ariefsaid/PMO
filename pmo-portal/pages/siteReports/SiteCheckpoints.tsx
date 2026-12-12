@@ -1,6 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, RecordSection, StatusPill, TextArea, type StatusVariant } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';

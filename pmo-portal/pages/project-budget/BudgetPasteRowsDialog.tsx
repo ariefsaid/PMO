@@ -1,6 +1,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, EntityFormModal, SelectField, TextArea } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatExactCents } from '@/src/lib/exactDecimal';
 import { formatCurrencyCents } from '@/src/lib/format';

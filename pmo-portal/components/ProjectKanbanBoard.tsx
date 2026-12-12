@@ -1,4 +1,4 @@
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 /**
  * ProjectKanbanBoard — Projects index kanban view grouped by lifecycle status.
@@ -24,14 +24,10 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Kanban,
-  KanbanColumn,
-  KanbanStageIndicator,
-  StatusPill,
-  type KanbanStageItem,
-  TaxBasisLabel,
-} from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';
+import { KanbanStageIndicator, type KanbanStageItem } from '@/src/components/blocks/KanbanStageIndicator';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useKanbanMobileScroll } from '@/src/components/kanban/useKanbanMobileScroll';
 import { formatCurrency } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';

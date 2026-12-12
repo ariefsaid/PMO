@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
 import i18next from 'i18next';
@@ -195,36 +195,6 @@ describe('Companies index — rows + filters (AC-CO-001)', () => {
     await waitFor(() => expect(screen.queryByText('Cascade Port Authority')).not.toBeInTheDocument());
     expect(screen.getByText('Steelforge Fabrication')).toBeInTheDocument();
   });
-
-  it('AC-CO-001: company_type pills are the category family (Client violet dot+label; never the action-blue)', () => {
-    renderPage();
-    // The Type column pill is the closest pill ancestor of the type label inside its row.
-    const pillEl = (label: string, rowName: string) => {
-      const row = screen.getByText(rowName).closest('tr')!;
-      return within(row).getByText(label).closest('span.rounded-full')!;
-    };
-    const client = pillEl('Client', 'Cascade Port Authority'); // categorical violet (highlighted)
-    const vendor = pillEl('Supplier', 'Steelforge Fabrication'); // neutral grey
-    const internal = pillEl('Internal', 'Internal Holdings'); // neutral grey
-    // S1 (ADR-0068) as amended 2026-10-29 (decorative dot ban): status is a quiet
-    // AA label on its paired pale surface — NO filled slab, no leading dot. The
-    // category family is `violet` for the highlighted kind (Client) + `neutral`
-    // for the rest; identity comes from the label token + the label word.
-    expect(client.className).not.toMatch(/\bbg-(violet|primary|secondary)\b/);
-    expect(client.getAttribute('style') ?? '').toContain('--status-violet-text');
-    // vendor/internal are the quiet neutral grey (muted label on the neutral surface)
-    expect(vendor.className).toContain('text-count-foreground');
-    expect(internal.className).toContain('text-count-foreground');
-    // Freed-Blue Status Rule (CW-2): a TYPE pill never uses the action-blue.
-    expect(client.className).not.toContain('bg-primary');
-    expect(vendor.className).not.toContain('bg-primary');
-    expect(internal.className).not.toContain('bg-primary');
-    // The label (Client / Supplier / Internal) carries identity — never colour-only:
-    // each type pill renders its name inside its own row.
-    expect(within(screen.getByText('Cascade Port Authority').closest('tr')!).getByText('Client')).toBeInTheDocument();
-    expect(within(screen.getByText('Steelforge Fabrication').closest('tr')!).getByText('Supplier')).toBeInTheDocument();
-    expect(within(screen.getByText('Internal Holdings').closest('tr')!).getByText('Internal')).toBeInTheDocument();
-  });
 });
 
 describe('Companies index — states', () => {
@@ -275,13 +245,13 @@ describe('Companies index — server paging (#1989)', () => {
     expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
     expect(screen.getByText('Bulk Co 47')).toBeInTheDocument();
     expect(screen.queryByText('Bulk Co 51')).not.toBeInTheDocument();
-    expect(screen.getByText('1–50 of 60')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 60')).toBeInTheDocument();
     const next = screen.getByRole('button', { name: /Next page/i });
     expect(next).toBeEnabled();
     await userEvent.click(next);
     await waitFor(() => expect(screen.getByText('Bulk Co 51')).toBeInTheDocument());
     expect(h.lastInput).toMatchObject({ page: 2 });
-    expect(screen.getByText('51–60 of 60')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51–60 of 60')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next page/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Previous page/i })).toBeEnabled();
   });
@@ -290,11 +260,11 @@ describe('Companies index — server paging (#1989)', () => {
     h.directory = bigDirectory;
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(screen.getByText('51–60 of 60')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 51–60 of 60')).toBeInTheDocument());
     await userEvent.click(screen.getByRole('tab', { name: /^Supplier$/ }));
     // the vendor set is small — page 1 of it, not page 2 of the old result set
     await waitFor(() => expect(h.lastInput).toMatchObject({ type: 'Vendor', page: 1 }));
-    expect(screen.getByText('1–1 of 1')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument();
     expect(screen.getByText('Steelforge Fabrication')).toBeInTheDocument();
   });
 
@@ -302,10 +272,12 @@ describe('Companies index — server paging (#1989)', () => {
     h.directory = bigDirectory;
     h.allTotal = 60;
     renderPage();
-    // unfiltered: count === directory total → the bare count, no "Showing" split
+    // unfiltered: count === directory total → the bare count in the title, no "Showing" split
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('60');
     await userEvent.click(screen.getByRole('tab', { name: /^Supplier$/ }));
-    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('Showing 1 of 60'));
+    // Filtered: the "Showing x of y" count sits once, in the list footer, not also in the title.
+    await waitFor(() => expect(screen.getAllByText('Showing 1 of 60')).toHaveLength(1));
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
 
   it('an out-of-range page corrects down instead of showing an empty page as truth', async () => {
@@ -318,16 +290,16 @@ describe('Companies index — server paging (#1989)', () => {
       </ToastProvider>
     );
     const view = render(tree());
-    await waitFor(() => expect(screen.getByText('1–50 of 57')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 1–50 of 57')).toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(screen.getByText('51–57 of 57')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 51–57 of 57')).toBeInTheDocument());
     // the directory shrinks under the user (rows deleted elsewhere): the page read now comes
     // back EMPTY on page 2 with total 1 — an empty page-N is corrected down, never shown as truth.
     h.directory = [seed[0]];
     h.totalOverride = 1;
     view.rerender(tree());
     await waitFor(() => expect(h.lastInput).toMatchObject({ page: 1 }));
-    await waitFor(() => expect(screen.getByText('1–1 of 1')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Showing 1–1 of 1')).toBeInTheDocument());
   });
 });
 

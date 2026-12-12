@@ -2,7 +2,7 @@ import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 /**
  * Medical release (migrations 1750-1752). The people team opens a release for a person and a date; the person's direct
@@ -10,7 +10,7 @@ import { AppError } from '@/src/lib/appError';
  * database owns the rules. A release carries a decision and a short note, never medical content. org_id is never sent.
  */
 const fail = (error: { message: string; code?: string } | null): void => {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 };
 
 export type ReleaseStatus = 'Pending' | 'Approved' | 'Deferred';

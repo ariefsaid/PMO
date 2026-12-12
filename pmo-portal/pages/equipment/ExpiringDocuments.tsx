@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, StatusPill, cn, type Column } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
@@ -9,7 +13,9 @@ import { formatDay } from '@/src/lib/format';
 import { ExpiryDocumentForm } from './ExpiryDocumentsCard';
 import type { ExpiringDocumentRow } from '@/src/lib/db/documentExpiry';
 import RecordRenewalAction from './RecordRenewalAction';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** Loads the whole record of the expiring document, then opens the renew form on it. */
 const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }> = ({ row, onClose }) => {
   const { t } = useTranslation();
@@ -31,7 +37,18 @@ const ExpiringDocumentsPage: React.FC = () => {
   const mayRenew = (d: ExpiringDocumentRow) => may('edit', 'expiryDocument', { record: { kind: d.subject_kind, viewOnly: realRole !== effectiveRole } });
   const [renewing, setRenewing] = useState<ExpiringDocumentRow | null>(null);
   const { data, isPending, isError, refetch } = useExpiringDocuments();
-  const rows = data ?? [];
+  const [params, setParams] = useSearchParams();
+  const requestedKind = params.get('kind');
+  const kind = requestedKind === 'person' || requestedKind === 'equipment' ? requestedKind : '';
+  const allRows = data ?? [];
+  const rows = kind ? allRows.filter((row) => row.subject_kind === kind) : allRows;
+  const filterDefs: ListFilterDef[] = [{
+    key: 'kind', label: t('equipment:expiry.filterSubject', 'Subject'), kind: 'select',
+    options: [
+      { value: 'person', label: t('equipment:expiry.kindPerson', 'Person') },
+      { value: 'equipment', label: t('equipment:expiry.kindEquipment', 'Equipment') },
+    ],
+  }];
 
   const recordPath = (d: ExpiringDocumentRow) => d.subject_kind === 'person' ? `/equipment/people/${d.subject_id}` : `/equipment/assets/${d.subject_id}`;
   // The single most urgent row of the screen carries the exception colour; the rest state their age in plain text.
@@ -66,7 +83,12 @@ const ExpiringDocumentsPage: React.FC = () => {
     : <span className="inline-flex items-center gap-2">{t('equipment:expiry.groupDue', 'Due in 30 days')}<span className="font-normal text-muted-foreground">{rows.length - expiredCount}</span></span>;
 
   return (
-    <ListPage title={t('equipment:expiry.title', 'Expiring documents')} count={isPending || isError ? undefined : rows.length}>
+    <ListPage title={t('equipment:expiry.title', 'Expiring documents')} count={isPending || isError ? undefined : rows.length}
+      filterBuilder={<ListFilterChips defs={filterDefs} values={{ kind }} onChange={(next) => setParams((current) => {
+        const updated = new URLSearchParams(current);
+        if (next.kind) updated.set('kind', next.kind); else updated.delete('kind');
+        return updated;
+      }, { replace: true })} />}>
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && isError && (
         <ListState variant="error" title={t('equipment:expiry.error', "Couldn't load expiring documents")}
@@ -74,8 +96,10 @@ const ExpiringDocumentsPage: React.FC = () => {
           onRetry={() => void refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}
       {!isPending && !isError && (rows.length === 0
-        ? <ListState variant="empty" title={t('equipment:expiry.empty', 'Nothing expires in the next 30 days')}
-            sub={t('equipment:expiry.emptySub', 'Documents for people and equipment show here as they come due.')} />
+        ? kind && allRows.length > 0
+          ? <ListState variant="empty" title={t('equipment:expiry.filterEmpty', 'No documents match this filter')} />
+          : <ListState variant="empty" title={t('equipment:expiry.empty', 'Nothing expires in the next 30 days')}
+              sub={t('equipment:expiry.emptySub', 'Documents for people and equipment show here as they come due.')} />
         : <DataTable<ExpiringDocumentRow> rows={[...rows].sort((x, y) => x.days_left - y.days_left)} columns={columns} rowKey={(d) => d.id} tableId="expiring-documents-table"
             accessibleName={t('equipment:expiry.title', 'Expiring documents')}
             groupBy={(d) => (d.days_left < 0 ? 'expired' : 'due')} groupLabel={groupName} />

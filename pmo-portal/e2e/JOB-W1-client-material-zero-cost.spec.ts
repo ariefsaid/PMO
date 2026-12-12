@@ -26,6 +26,7 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
   let unitId = '';
   let siteId = '';
   let tagId = '';
+  let taskId = '';
   try {
     const project = need('project', await svc.from('projects').select('org_id,currency').eq('id', SEED_PROJECT_ID).single());
     ok('work order', await svc.from('work_orders').insert({ id: workOrderId, org_id: project.org_id, project_id: SEED_PROJECT_ID,
@@ -65,36 +66,55 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await rsv.getByLabel(/Client's reference/).fill(`RSV-${sfx.slice(-6)}`);
     await rsv.getByRole('button', { name: 'Record reservation' }).click();
     await expect(rsv).toBeHidden({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Schedule pickup' }).click();
+    const schedule = page.getByRole('dialog');
+    await schedule.getByLabel(/Pickup date/).fill('2027-01-20');
+    await schedule.getByLabel(/Storekeeper/).selectOption(storekeeper.id);
+    await schedule.getByRole('button', { name: 'Schedule pickup' }).click();
+    await expect(schedule).toBeHidden({ timeout: 15_000 });
+    const calloff = need('scheduled call-off', await svc.from('client_requisitions').select('number,pickup_task_id').eq('work_order_id', workOrderId).single());
+    taskId = calloff.pickup_task_id as string;
+    expect(taskId).toBeTruthy();
 
     // 1–3. The storekeeper opens Work orders → [work order] → Client material → Record pickup and attaches the slip.
     await storekeeper.signIn(page);
+    await page.goto('/my-tasks');
+    const pickupTask = page.getByRole('link', { name: `Collect client material ${calloff.number}`, exact: true });
+    await expect(pickupTask).toBeVisible({ timeout: 20_000 });
+    await pickupTask.click();
+    await expect(page.getByText(`${calloff.number} · ${number}`, { exact: true })).toBeVisible();
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'material');
     await expect(page.getByTestId('client-material-section')).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Record pickup' }).click();
     const pick = page.getByRole('dialog');
-    await pick.getByLabel(/Quantity collected/).fill('8');
+    await pick.getByLabel(/Quantity collected/).fill('5');
     await pick.getByLabel(/Collected by/).fill('Site Driver');
     // Since #3150 a storekeeper also keeps every store with no named keeper, so several locations are offered: they pick the site store.
     await pick.getByLabel(/Received at/).selectOption(site.id);
     await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
-    await pick.getByLabel('Delivery slip photo').setInputFiles({ name: 'picking-slip.png', mimeType: 'image/png', buffer: slip });
+    await pick.getByLabel(/Slip number/).fill(`PS-${sfx}`);
+    await pick.getByLabel('Slip photo').setInputFiles({ name: 'picking-slip.png', mimeType: 'image/png', buffer: slip });
     await pick.getByRole('button', { name: 'Record pickup' }).click();
     await expect(pick).toBeHidden({ timeout: 20_000 });
 
-    // 4. Goal: collected 8 on that work order; stock rose by 8 at zero value in the site store; the slip is attached to the receipt.
-    await expect(total().getByTestId('csr-collected')).toHaveText('8');
+    // 4. Five items are collected at zero cost; three remain on the reservation, and the slip is attached to the receipt.
+    await expect(total().getByTestId('csr-collected')).toHaveText('5');
+    await expect(total().getByTestId('csr-still')).toHaveText('3');
+    const stockRow = page.getByTestId('wo-stock').getByRole('row').filter({ hasText: item.name });
+    await expect(stockRow).toContainText('3');
     const balance = await admin.rpc('get_work_order_stock_balance', { p_work_order_id: workOrderId });
     if (balance.error) throw new Error(`balance: ${balance.error.message}`);
     const balanceRow = (balance.data as Array<Record<string, string>>).find((r) => r.item_id === item.id);
-    expect(balanceRow?.on_site_qty).toBe('8');
+    expect(balanceRow?.on_site_qty).toBe('5');
     expect(Number(balanceRow?.on_site_value)).toBe(0);
     const pickup = need('pickup', await svc.from('client_requisition_pickups').select('stock_document_id').eq('warehouse_id', site.id).single());
     docIds.push(pickup.stock_document_id as string);
     const line = need('receipt line', await svc.from('stock_document_lines').select('unit_cost').eq('document_id', pickup.stock_document_id).single());
     expect(Number(line.unit_cost)).toBe(0);
-    const files = need('slip', await svc.from('stock_document_files').select('id').eq('document_id', pickup.stock_document_id));
+    const files = need('slip', await svc.from('stock_document_files').select('id,label').eq('document_id', pickup.stock_document_id));
     expect(files.length).toBeGreaterThan(0);
+    expect(files[0].label).toBe(`Picking slip · PS-${sfx}`);
   } finally {
     sqlAsOwner(`
       delete from client_requisition_events where requisition_id in (select id from client_requisitions where work_order_id = '${workOrderId}');
@@ -102,6 +122,7 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
       delete from client_requisition_lines where requisition_id in (select id from client_requisitions where work_order_id = '${workOrderId}');
       delete from client_requisitions where work_order_id = '${workOrderId}';
     `);
+    if (taskId) sqlAsOwner(`delete from tasks where id = '${taskId}';`);
     const ids = docIds.filter(Boolean);
     if (ids.length) {
       const list = ids.map((id) => `'${id}'`).join(',');

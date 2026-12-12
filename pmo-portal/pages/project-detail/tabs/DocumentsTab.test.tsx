@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -5,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerProvider } from '@/src/components/documents';
 import { AppError } from '@/src/lib/appError';
 
@@ -71,6 +73,7 @@ vi.mock('@/src/lib/m365/graphClient', async (orig) => ({
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
   useDocuments: () => listState,
   useDocumentMutations: () => ({ ...mutations, refresh }),
   useChildDocument: (parentId: string | null) => ({
@@ -235,6 +238,12 @@ beforeEach(() => {
 });
 
 describe('DocumentsTab — register rows (AC-DOC-001)', () => {
+  it('T8 renders inside the list page template, with the drawer still available', () => {
+    renderTab();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Documents');
+    expect(screen.getByTestId('documents-register-assembly')).toBeInTheDocument();
+  });
+
   it('reports the loaded document register count from its existing query', () => {
     const onCountChange = vi.fn();
     renderTab('Admin', 'admin-1', '/', false, onCountChange);
@@ -314,6 +323,17 @@ describe('DocumentsTab — register rows (AC-DOC-001)', () => {
     await userEvent.selectOptions(screen.getByLabelText('Filter by source'), 'upload');
     expect(screen.getByText('Site Plan')).toBeInTheDocument();
     expect(screen.queryByText('Steel Spec')).not.toBeInTheDocument();
+  });
+
+  it('keeps a category found only beyond the first page available to filter', async () => {
+    listState.data = [
+      ...withDocumentCount(50),
+      { ...seed[0], id: 'tail-doc', title: 'ZZZ Tail Document', category: 'Tail-only', category_id: 'cat-tail' },
+    ];
+    renderTab();
+    expect(screen.queryByText('ZZZ Tail Document')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), 'Tail-only');
+    expect(screen.getByText('ZZZ Tail Document')).toBeInTheDocument();
   });
 });
 
@@ -1402,6 +1422,21 @@ describe('DocumentsTab — floor (register controls)', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Site Plan' })).not.toBeChecked();
   });
 
+  it('clears selection when the signed-in user changes', async () => {
+    const view = renderTab('Admin', 'admin-1');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Steel Spec' }));
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), 'Drawing');
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    currentUserId = 'other-user';
+    listState.data = [seed[0]];
+    view.rerender(
+      <QueryClientProvider client={testQueryClient}><ToastProvider>
+        <MemoryRouter initialEntries={['/']}><RouteSearch /><RoutePath /><DocumentViewerProvider><DocumentsTab projectId="p1" /></DocumentViewerProvider></MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+  });
+
   it('floor: Copy link copies this register deep link and confirms it', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -1604,6 +1639,14 @@ describe('DocumentsTab — Folders view (#2806 AC-DOCTREE-001)', () => {
       drive_id: 'drive-1', item_id: 'file-9', name: 'Survey.pdf', item_kind: 'file', modified_at: '2026-06-02T00:00:00Z', size: 2048,
       web_url: 'https://tenant.sharepoint.com/sites/project/ReferenceSet/Survey.pdf', parent_path: null, content_tag: null, sharepoint_ids: null,
     }] });
+  });
+
+  it('opens the linked folder when its register row falls beyond the first page', async () => {
+    listState.data = [...withDocumentCount(50), { ...linkedFolder, title: 'ZZZ Reference folder' }];
+    renderTab();
+    expect(screen.getByRole('heading', { name: 'Project folders' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ZZZ Reference folder' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open Survey.pdf in SharePoint' })).toBeInTheDocument();
   });
 
   it('AC-DOCTREE-001: a project with a linked folder opens on the folder tree, with the register filters stepped aside', async () => {

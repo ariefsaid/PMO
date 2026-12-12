@@ -1,12 +1,16 @@
 import { withEnglishOrgTerms } from '@/src/lib/i18n/orgTerms';
 import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
-import { Button, DataTable, Icon, StatusPill, UnsavedChangesDialog, type Column, type StatusVariant } from '@/src/components/ui';
-import { FileInput, SelectField, TextArea } from '@/src/components/ui/FormFields';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
+import { FileInput } from '@/src/components/blocks/FileInput';
+import { SelectField, TextArea } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/src/components/ui/cn';
-import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/ui/OverlaySurface';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { cn } from '@/src/lib/ui/cn';
+import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import type { ImportDescriptor, ImportField } from '@/src/lib/import';
 import { MAX_IMPORT_ROWS, rowToCells } from '@/src/lib/import';
 import { exportFilename } from '@/src/lib/export';
@@ -17,6 +21,7 @@ import { useImportWizard, type WizardStep } from './useImportWizard';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import type { TFunction } from 'i18next';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type PendingImportExit = { kind: 'close' | 'leave'; run: () => void };
 
 /**

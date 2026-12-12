@@ -1,7 +1,7 @@
 import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { tintStatusFill } from '@/src/components/ui/chartTheme';
+import { tintStatusFill } from '@/src/components/blocks/figures';
 import type { StatusDatum } from './StatusBarChart';
 
 export interface StageSegmentsProps<S extends string> {

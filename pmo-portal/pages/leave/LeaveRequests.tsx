@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardHead, CardPad, Icon, ListPage, ListState } from '@/src/components/ui';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useLeaveEnabled, useLeaveRequests, useLeaveSettings } from '@/src/hooks/useLeave';
@@ -28,7 +32,7 @@ const LeaveRequestsPage: React.FC = () => {
   const waiting = rows.filter((r) => r.can_decide);
   const mine = rows.filter((r) => !r.can_decide);
   const settingsLink = isAdmin
-    ? <Link className={buttonClasses('outline')} to="/leave?view=settings">{t('crews:leave.settings', 'Leave settings')}</Link> : null;
+    ? <Link className={buttonClasses('outline')} to="/leave?view=settings"><Icon name="admin" />{t('crews:leave.settings', 'Leave settings')}</Link> : null;
   return (
     <ListPage title={t('crews:leave.title', 'Leave')}
       primaryAction={(settingsLink || (enabled && canRequest)) ? (

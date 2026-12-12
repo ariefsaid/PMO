@@ -18,7 +18,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { api } = vi.hoisted(() => ({
   api: {
@@ -371,5 +371,20 @@ describe('AC-PLN-012 — Operator console', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('T2 #3478: the console shows organisation and plan as setting rows inside a SettingsSection', async () => {
+    const { container } = renderConsole();
+    await screen.findByTestId('feature-row-incidents');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('console-header')).toBeInTheDocument();
+  });
+
+  it('T2 #3478: the read-only list renders inside a SettingsSection', () => {
+    const { container } = render(
+      <QueryClientProvider client={makeQc()}><AdministrationFeatures isOperator={false} orgId="org-1" /></QueryClientProvider>,
+    );
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
   });
 });

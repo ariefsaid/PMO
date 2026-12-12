@@ -1,0 +1,125 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { statusLabel, statusVariantOf, type StatusRecord } from '@/src/lib/status/statusMap';
+import { cn } from '@/src/components/shadcn/cn';
+import { Badge as LibraryBadge, type BadgeProps as LibraryBadgeProps } from '@/src/components/reui/badge';
+
+export type StatusVariant =
+  | 'open'
+  | 'progress'
+  | 'won'
+  | 'lost'
+  | 'warn'
+  | 'overdue'
+  | 'neutral'
+  | 'draft'
+  | 'superseded'
+  | 'violet';
+
+/**
+ * Status is conveyed through a light library badge: the tone picks the badge variant, whose text uses the
+ * "*-text" colours. The label always carries the status meaning, including for people who do not
+ * distinguish the colours; there is no decorative dot (owner taste ban 2026-10-29).
+ */
+type PillTone = { variant: LibraryBadgeProps['variant']; className?: string };
+
+const STYLES: Record<StatusVariant, PillTone> = {
+  open: { variant: 'primary-light' },
+  won: { variant: 'success-light' },
+  lost: { variant: 'destructive-light' },
+  // Overdue is red, same as `lost` (screen rule: overdue / over budget / rejected = red).
+  overdue: { variant: 'destructive-light' },
+  warn: { variant: 'warning-light' },
+  // The library has no violet badge: a light outline in the violet status tokens.
+  violet: { variant: 'outline', className: 'border-transparent bg-status-violet-surface text-status-violet-text' },
+  progress: { variant: 'secondary' },
+  neutral: { variant: 'secondary' },
+  draft: { variant: 'secondary' },
+  superseded: { variant: 'secondary' },
+};
+
+interface StatusPillBase extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
+  /** Only for a sentence-long label that must wrap; a status name never does (it shortens with an ellipsis, full text in `title`). */
+  wrap?: boolean;
+}
+
+/** The legacy call: the caller picks the variant and supplies the words. */
+interface StatusPillByVariant extends StatusPillBase {
+  variant: StatusVariant;
+  children: React.ReactNode;
+  record?: never;
+  state?: never;
+}
+
+/** The vocabulary call: record type + stored state; label and tone come from `statusMap`. */
+interface StatusPillByState extends StatusPillBase {
+  record: StatusRecord;
+  state: string;
+  /** Only when the screen must say something other than the shared name; the tone still follows the state. */
+  children?: React.ReactNode;
+  variant?: never;
+}
+
+export type StatusPillProps = StatusPillByVariant | StatusPillByState;
+
+const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: React.ReactNode }> = ({
+  variant,
+  children,
+  wrap = false,
+  className,
+  style,
+  ...rest
+}) => {
+  const s = STYLES[variant];
+  return (
+    <LibraryBadge
+      variant={s.variant}
+      size="lg"
+      radius="full"
+      className={cn(
+        'h-auto min-h-5.5 min-w-0 max-w-full font-normal',
+        s.className,
+        !wrap && 'whitespace-nowrap',
+        className
+      )}
+      style={style}
+      title={typeof children === 'string' ? children : undefined}
+      {...rest}
+    >
+      {/* Not `.truncate`: table cells rewrite that class to wrap. */}
+      <span className={wrap ? 'min-w-0 break-words' : 'min-w-0 overflow-hidden text-ellipsis'}>{children}</span>
+    </LibraryBadge>
+  );
+};
+
+/** Reads the shared map; split out so the legacy path keeps calling no hook. */
+const StateStatusPill: React.FC<StatusPillByState> = ({ record, state, children, ...rest }) => {
+  const { t } = useTranslation('status');
+  return (
+    <PillBody variant={statusVariantOf(record, state)} {...rest}>
+      {children ?? statusLabel(record, state, t)}
+    </PillBody>
+  );
+};
+
+export const StatusPill: React.FC<StatusPillProps> = (props) =>
+  props.record !== undefined
+    ? <StateStatusPill {...props} />
+    : <PillBody {...props} />;
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  /** Active context (e.g. active nav item) flips to the primary tint. */
+  active?: boolean;
+}
+
+/** Count badge: a quiet secondary library badge; primary tint in an active context. */
+export const Badge: React.FC<BadgeProps> = ({ active = false, className, children, ...rest }) => (
+  <LibraryBadge
+    variant={active ? 'primary-light' : 'secondary'}
+    radius="full"
+    className={cn('font-normal tabular-nums', className)}
+    {...rest}
+  >
+    {children}
+  </LibraryBadge>
+);

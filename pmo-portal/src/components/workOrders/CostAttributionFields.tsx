@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, type ComboboxOption } from '@/src/components/ui';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';

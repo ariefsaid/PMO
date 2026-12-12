@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-IXD-PROJ-W5-C3 — Wave-5 Cluster-3 PR-2:
  *   D15 role-adaptive header (finance-forward vs delivery-forward)
@@ -16,7 +18,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -117,6 +119,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(({ data: [], isPending: false, isError: false, refetch: vi.fn() }), options),
   useDocuments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useDocumentMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false },
@@ -287,15 +290,6 @@ describe('AC-IXD-PROJ-W5-C3 N10: post-transition wayfinding', () => {
     renderLens(lostRow);
     // Terminal lost copy — the gate notice names the outcome
     expect(screen.getByText(/marked lost/i)).toBeInTheDocument();
-  });
-
-  it('AC-IXD-PROJ-W5-C3-18: "Back to Sales Pipeline" link uses text-primary-text + hover:underline (One Blue, no solid fill)', () => {
-    renderLens();
-    const link = screen.getByRole('link', { name: /back to sales pipeline/i });
-    // Token-compliant: AA-safe link text token, never a solid primary button.
-    expect(link.className).toMatch(/text-primary-text/);
-    // Must not be a solid primary button
-    expect(link.className).not.toMatch(/bg-primary\b/);
   });
 
   // list-working-set-return (#682): FR-LRC-006 — when the project was opened FROM a narrowed

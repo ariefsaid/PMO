@@ -1,10 +1,17 @@
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import type { Column } from '@/src/components/ui';
-import { Button, DataTable, Drawer, Icon, ListState, NumberField, ProgressBar, SelectField, StatusPill, Tooltip } from '@/src/components/ui';
+import { NumberField} from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { ActiveBudgetCategoryPhasing, BudgetComparisonRow, BudgetProjectionCellRow } from '@/src/lib/repositories/budgetProjection';
 import { fetchActiveBudgetCategoryPhasing, fetchBudgetComparison, fetchBudgetProjection, fetchPmoFiscalCalendar, fetchProjectFiscalCalendar, listBudgetFiscalYears } from '@/src/lib/repositories/budgetProjection';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -22,6 +29,8 @@ import { interpretForecast } from './budget-projection/forecastInterpretation';
 import { useBudgetDistribution } from '@/src/hooks/useBudget';
 import type { BudgetProjectionExport } from '@/src/lib/budget/budgetProjectionExport';
 
+import type { Column } from '@/src/components/templates/table';
+import { DataTable } from '@/src/components/templates/table';
 type BudgetForecastCellRow = BudgetProjectionCellRow & {
   mapped: boolean | null;
   hasLedger: boolean | null;

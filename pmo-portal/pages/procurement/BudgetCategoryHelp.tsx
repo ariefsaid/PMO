@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { HelpPopover } from '@/src/components/ui';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { BUDGET_CATEGORY_HELPER } from './budgetCategoryOptions';
 
 export const BudgetCategoryHelp: React.FC = () => {

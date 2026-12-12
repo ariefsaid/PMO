@@ -4,7 +4,7 @@ import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
@@ -27,7 +27,7 @@ const { roleBox, desktopBox, transitionMutations } = vi.hoisted(() => ({
 }));
 const orgTodayBox = vi.hoisted(() => ({ value: '2026-11-11' }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => orgTodayBox.value }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
 const { budgetBox } = vi.hoisted(() => ({ budgetBox: { data: 4_200_000 as number | undefined, isPending: false, isError: false } }));
 const { financeBox } = vi.hoisted(() => ({
   financeBox: {

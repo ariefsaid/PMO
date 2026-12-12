@@ -1,9 +1,9 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { isPostgresAuthored42501 } from '@/src/lib/classifyMutationError';
 
 /**
@@ -49,8 +49,8 @@ export interface DsrReportListRow extends DsrReport { work_order_label: string; 
 export interface DsrProgressLine { id: string; position: number; work_order_line_id: string; sub_stage: string | null; quantity: number; unit: string; section_id?: string | null }
 export interface DsrIdlePeriod { id: string; position: number; minutes: number; reason_id: string }
 export interface DsrConsumable { id: string; position: number; stock_item_id: string; quantity: number; unit: string; work_order_line_id?: string | null }
-export interface DsrPhoto { id: string; kind: 'paper_form' | 'other'; file_path: string; created_at: string }
-export interface DsrEvent { id: string; action: string; actor_id: string | null; reason: string | null; at: string }
+export interface DsrPhoto { id: string; kind: 'paper_form' | 'other'; file_path: string; created_at: string; uploaded_by_id?: string | null }
+export interface DsrEvent { id: string; action: string; actor_id: string | null; reason: string | null; at: string; actor?: { full_name: string | null } | null }
 export interface DsrWorkOrderRef { label: string; currency: string; orderValue: number }
 export interface DsrReportDetail {
   report: DsrReport;
@@ -98,7 +98,7 @@ export const DSR_PAGE_SIZE = 50;
 export const SITE_REPORT_PHOTOS_BUCKET = 'site-report-photos';
 const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, area_id';
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 async function rows<T>(query: PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>): Promise<T[]> {
   const { data, error } = await query;
@@ -132,10 +132,23 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
   return { rows: list, hasMore: data.length > DSR_PAGE_SIZE };
 }
 
+/** One head count per status (the list tabs show them); the crew scope follows the list's own filter. */
+export async function countReportsByStatus(filter: Pick<DsrListFilter, 'crewId'> = {}): Promise<Record<DsrStatus, number>> {
+  const statuses: DsrStatus[] = ['draft', 'submitted', 'returned', 'validated'];
+  const counts = await Promise.all(statuses.map(async (status) => {
+    let q = supabase.from('daily_site_reports').select('id', { count: 'exact', head: true }).is('archived_at', null).eq('status', status);
+    if (filter.crewId) q = q.eq('crew_id', filter.crewId);
+    const { count, error } = await q;
+    if (error) fail(error);
+    return count ?? 0;
+  }));
+  return { draft: counts[0], submitted: counts[1], returned: counts[2], validated: counts[3] };
+}
+
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')
-    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at)`)
+    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
     .eq('id', id)
     .order('position', { referencedTable: 'progress' }).order('position', { referencedTable: 'idle' }).order('position', { referencedTable: 'consumables' })
     .order('created_at', { referencedTable: 'photos' }).order('id', { referencedTable: 'photos' })
@@ -283,20 +296,41 @@ export function buildSiteReportPhotoPath(orgId: string, reportId: string, photoI
  *  its plain sentence; anything else keeps the generic recoverable handling. */
 export async function uploadPhoto(report: Pick<DsrReport, 'id' | 'org_id'>, file: File, kind: DsrPhoto['kind'] = 'paper_form'): Promise<void> {
   const path = buildSiteReportPhotoPath(report.org_id, report.id, crypto.randomUUID(), file.name || 'photo.jpg');
-  const bucket = supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET);
-  const { error: upErr } = await bucket.upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (upErr) throw isPostgresAuthored42501(upErr.message)
-    ? new AppError(upErr.message, '42501')
-    : new AppError(upErr.message);
-  const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
-  if (error) {
-    await bucket.remove([path]);
-    fail(error);
-  }
+  // Keep the existing distinction between a returned insert error and a rejected request.
+  let recordResponded = false;
+  await uploadThenRecord({
+    bucket: SITE_REPORT_PHOTOS_BUCKET, path, file, propagateCleanupError: true,
+    shouldCleanup: () => recordResponded,
+    uploadError: (error) => toAppError({
+      message: error.message,
+      code: isPostgresAuthored42501(error.message) ? '42501' : undefined,
+      details: (error as { details?: unknown }).details,
+    }),
+    record: async () => {
+      const { error } = await supabase.from('dsr_photos').insert({ report_id: report.id, kind, file_path: path } as TablesInsert<'dsr_photos'>); // org_id is stamped by the database
+      recordResponded = true;
+      if (error) fail(error);
+    },
+  });
+}
+
+/**
+ * #3297: remove a paper-form photo from a submitted report. The database decides who may do it (its
+ * uploader or an Admin) and keeps one photo on the report; it also writes the report-history entry.
+ * The stored object goes after the row, because the bucket's delete rule reads the rows.
+ */
+export async function removePaperFormPhoto(photo: Pick<DsrPhoto, 'id' | 'file_path'>): Promise<void> {
+  const { error } = await supabase.rpc('dsr_remove_paper_form_photo', { p_photo: photo.id });
+  if (error) fail(error);
+  // The photo row and the history entry are the record, and both are already written. The object goes after
+  // the row (the bucket's delete rule reads the rows), and a failed cleanup leaves an unreachable orphan
+  // rather than telling the caller the removal failed when it did not.
+  await supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET).remove([photo.file_path]);
 }
 
 export async function photoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(SITE_REPORT_PHOTOS_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the photo');
-  return data.signedUrl;
+  return signAttachmentUrl(SITE_REPORT_PHOTOS_BUCKET, path, {
+    missingMessage: 'Could not open the photo',
+    storageError: (error) => toAppError(error),
+  });
 }

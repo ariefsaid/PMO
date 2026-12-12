@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useFeature } from '@/src/auth/useFeature';
 import { useProjectTransition, useProjectWinEligibility } from '@/src/hooks/useProjectTransitions';
-import { Button, useToast } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import {
   legalProjectTransitionsFor,
   type ProjectStatus,

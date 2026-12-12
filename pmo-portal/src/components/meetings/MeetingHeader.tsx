@@ -1,16 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  FieldError,
-  RecordHeader,
-  SelectField,
-  StatusPill,
-  TextField,
-} from '@/src/components/ui';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { FieldError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
-import { useToast } from '@/src/components/ui';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatClockTime, formatDay, instantToZonedDatetimeLocal, zonedDatetimeLocalToInstant } from '@/src/lib/format';
@@ -185,7 +183,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
             disabled={!headerDirty || update.isPending || !headerDraft.title.trim() || !zonedDatetimeLocalToInstant(headerDraft.occurredAt)}
             onClick={() => void saveHeader()}
           >
-            {tMeetingCreate('save', 'Save meeting')}
+            <Icon name="check" />{tMeetingCreate('save', 'Save meeting')}
           </Button>
           <Button
             variant="ghost"
@@ -193,7 +191,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
             data-testid="meeting-header-cancel"
             onClick={() => { setHeaderDraft(serverDraft); setSaveError(null); setEditing(false); }}
           >
-            {tMeetingCreate('cancel', 'Cancel')}
+            <Icon name="x" />{tMeetingCreate('cancel', 'Cancel')}
           </Button>
           </span>
           <FieldError id="meeting-header-save-error">{saveError}</FieldError>
@@ -205,7 +203,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
           data-testid="meeting-header-edit"
           onClick={() => setEditing(true)}
         >
-          {tMeetings('editDetails', 'Edit details')}
+          <Icon name="pencil" />{tMeetings('editDetails', 'Edit details')}
         </Button>
       ) : canArchive && meeting.archived_at ? (
         <Button
@@ -215,6 +213,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
           disabled={restorePending}
           onClick={onRestore}
         >
+          <Icon name="refresh" />
           {restorePending
             ? tMeetings('actions.restoring', 'Restoring…')
             : tMeetings('actions.restore', 'Restore')}

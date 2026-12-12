@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState, StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useWorkOrderCostVariations } from '@/src/hooks/useSubcontract';
 import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 import { formatCurrency } from '@/src/lib/format';

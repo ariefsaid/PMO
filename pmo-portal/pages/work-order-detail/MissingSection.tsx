@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import { ListState, RecordSection, StatusPill } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useExport } from '@/src/components/export/useExport';
 import { useBillingReconciliation } from '@/src/hooks/useBillingStages';
 import { deriveWorkOrderMissing, toMissingExport, type MissingRow, type MissingScopeLine, type MissingStep } from '@/src/lib/workOrderMissing';

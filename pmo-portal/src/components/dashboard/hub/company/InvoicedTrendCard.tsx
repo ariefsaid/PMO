@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { InvoicedTrend } from '@/src/lib/dashboardTrend';
 import { InvoicedTrendTile } from './InvoicedTrendTile';
 

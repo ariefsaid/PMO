@@ -37,7 +37,7 @@ test.afterEach(async () => {
 test('AC-QSR-005 Quantity Surveyor reads quantity times frozen rate on the validated daily report', async ({ page }) => {
   await worker.login(page);
   await page.goto('/site-reports');
-  await page.getByRole('link').filter({ hasText: tag }).first().click();
+  await page.getByRole('link', { name: new RegExp(tag) }).first().click();
   await expect(page).toHaveURL(new RegExp(`/site-reports/${reportId}$`));
   await expect(page.getByTestId('dsr-total')).toContainText('50.00');
   await expect(page.getByText('Validated to date', { exact: true })).toHaveCount(0);

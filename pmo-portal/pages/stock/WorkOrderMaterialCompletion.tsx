@@ -1,8 +1,9 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/ui';
-import { WorkOrderMaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
+import { MaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useWorkOrderMaterialCompletion } from '@/src/hooks/useStockSiteWork';
@@ -13,8 +14,8 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
  * Material completion of one work order (1124d): per material what was issued, returned, moved in and out, the counted difference and the balance,
- * with totals. Read-only, one database read over the stock ledger; print it to PDF and attach it to the close-out item as its document. Cost figures
- * show only when the database sent them (roles without cost access never receive them).
+ * with totals. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
+ * to the close-out item as its document. Cost figures show only when the database sent them (roles without cost access never receive them).
  */
 const WorkOrderMaterialCompletion: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -54,7 +55,12 @@ const WorkOrderMaterialCompletion: React.FC = () => {
     <div className="min-h-screen bg-surface-canvas print:bg-transparent" data-testid="material-completion-page">
       <PrintActionBar title={`${title} ${row.wo_number ?? ''}`.trim()} onBack={back} printLabel={t('materialCompletion.print')} backLabel={t('materialCompletion.back')} />
       <main className="p-4 sm:p-6 print:p-0">
-        <div className="mx-auto mb-4 max-w-4xl print:hidden"><WorkOrderMaterialProgressBanner workOrderId={row.id} /></div>
+        <ListPage
+          title={title}
+          className="print:[&>[data-testid=list-page-header]]:hidden print:[&>div]:border-0 print:[&>div]:shadow-none print:[&>div]:ring-0"
+          banner={<div className="print:hidden"><MaterialProgressBanner progress={data.progress} /></div>}
+        >
+        <div className="p-3 print:p-0">
         <PrintDocument>
           <PrintHeader orgName={orgName} documentTitle={title} documentNumber={row.wo_number ?? ''} metaItems={[
             { label: t('materialCompletion.workOrder'), value: row.title ?? '' },
@@ -81,6 +87,8 @@ const WorkOrderMaterialCompletion: React.FC = () => {
               </>} />}
           <PrintSignatureBlocks blocks={[t('materialCompletion.preparedBy'), t('materialCompletion.checkedBy')]} nameLabel={t('transfers.print.name')} dateLabel={t('transfers.print.signatureDate')} />
         </PrintDocument>
+        </div>
+        </ListPage>
       </main>
     </div>
   );

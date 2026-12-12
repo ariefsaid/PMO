@@ -1,10 +1,12 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { getPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 import { setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 import ProjectDetail from '../ProjectDetail';
@@ -73,7 +75,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 // ADR-0016: the Budget tab (ProjectBudget) + ProjectStatusControl gate write on the REAL
 // role via usePermission, so the mock supplies realRole (equal to effectiveRole here).
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: roleBox.value, realRole: roleBox.value }) }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
 // Budget tab mounts the real ProjectBudget — stub its data hooks to avoid network.
 vi.mock('@/src/hooks/useBudget', () => ({
   // AC-W2-1-FE-01: budget utilization reads from useProjectBudget (derived from Active version
@@ -161,6 +163,7 @@ vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => 
 // The Documents tab is now a real register (no longer a deferred placeholder); stub its
 // data hooks so the shell test stays a pure shell test (no network / no QueryClient needed).
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(({ data: [], isPending: false, isError: false, refetch: vi.fn() }), options),
   useDocuments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useDocumentMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false },

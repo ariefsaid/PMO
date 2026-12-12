@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type AgentEventRow = Tables<'agent_events'>;
@@ -13,7 +13,7 @@ interface PostgrestErrorLike {
 }
 
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**

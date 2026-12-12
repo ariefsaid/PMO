@@ -10,7 +10,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { FigureHiddenLine, FigureScope, ToastProvider } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const detail = { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() };
 const positions = { data: undefined as unknown, isPending: false, isError: false };

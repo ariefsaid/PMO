@@ -1,18 +1,13 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useViewerOnDemand } from '@/src/components/documents/viewerContext';
 import { storageTarget } from '@/src/components/documents/targets/storage';
 import { referenceTarget } from '@/src/components/documents/targets/reference';
 import { projectOwner, projectReference, validMicrosoftBrowserUrl } from '@/src/lib/m365/reference';
 import { repositories } from '@/src/lib/repositories';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  ListPage,
-  ListState,
-  StatusPill,
-  useColumnVisibility,
-  type Column,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -20,6 +15,7 @@ import { formatDay } from '@/src/lib/format';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { WorkOrderDocumentActions, type WorkOrderDocumentSlot } from './WorkOrderDocumentActions';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 interface Props {
   workOrderId?: string;
   projectId?: string;
@@ -52,6 +48,7 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
   const currentUserId = useColumnViewerId();
   const viewer = useViewerOnDemand();
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [filters, setFilters] = useState<ListFilterValues>({});
   const [group, setGroup] = useState<'none' | 'category' | 'status'>('none');
 
@@ -140,14 +137,14 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
   ], [open, slot, t]);
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
+    const query = deferredSearch.trim().toLocaleLowerCase();
     return documents.filter((d) => {
       if (filters.category && d.category !== filters.category) return false;
       if (filters.status && d.status !== filters.status) return false;
       if (!query) return true;
       return [d.title, d.code, d.category].some((value) => value?.toLocaleLowerCase().includes(query));
     });
-  }, [documents, filters, search]);
+  }, [documents, filters, deferredSearch]);
 
   const columnVisibility = useColumnVisibility('work-order-documents', columns, currentUserId);
   const groupOptions = [

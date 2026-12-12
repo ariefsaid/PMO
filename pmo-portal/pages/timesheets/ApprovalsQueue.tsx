@@ -3,20 +3,16 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  ApprovalRow,
-  Button,
-  Card,
-  Checkbox,
-  ConfirmDialog,
-  Icon,
-  ListState,
-  ReasonDialog,
-  StatusPill,
-  useToast,
-  type TimesheetDay,
-  type TimesheetGridRow,
-} from '@/src/components/ui';
+import { ApprovalRow } from '@/src/components/blocks/ApprovalRow';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/TimesheetGrid';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { TimesheetStatus } from '../../types';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTimesheetsAwaitingApproval, useTimesheetMutations } from '@/src/hooks/useTimesheetApproval';

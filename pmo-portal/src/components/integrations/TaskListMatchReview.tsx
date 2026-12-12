@@ -1,12 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Combobox,
-  EntityFormModal,
-  FormGrid,
-  FormSection,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import type { ClickUpListItem, LinkClickUpProjectInput, LinkDirection } from '@/src/lib/repositories/types';
 
 interface TaskListMatchReviewProps {

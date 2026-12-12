@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ role: 'Admin', enabled: true, setSettings: vi.fn(), upsert: vi.fn(), setActive: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
@@ -67,6 +67,15 @@ describe('monthly plan settings (#2700)', () => {
     await userEvent.click(screen.getByLabelText('The author may approve their own plan'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Turn on purchase types and keep an active rental type first.')).toBeInTheDocument();
+  });
+
+  it('T2 #3478 renders inside the settings page template: the switch and the categories are sections of setting rows', async () => {
+    const { container } = renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Monthly plan settings' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-settings-section]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(6);
+    expect(await screen.findByRole('button', { name: 'Plan categories' })).toBeInTheDocument();
   });
 
   it('AC-EQP-001 the category list is hidden while the plan is off', () => {

@@ -1,13 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon, type IconName } from '@/src/components/ui/icons';
-import { cn } from '@/src/components/ui/cn';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { cn } from '@/src/lib/ui/cn';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import type { OverdueInvoiceNeeds } from '@/src/components/dashboard/restructure/useNeedsYou';
 
 // Each fact is a chip: its icon and colour say the state (clear, exception, waiting), the words say the count.
-const chipClass = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-control text-foreground hover:bg-accent/40 touch-target focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const chipClass = 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-control text-foreground hover:bg-accent/40 touch-target focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 type ClauseTone = 'clear' | 'bad' | 'waiting';
 const TONE_ICON: Record<ClauseTone, { icon: IconName; cls: string }> = {
   clear: { icon: 'circle-check', cls: 'text-success' },
@@ -59,7 +59,7 @@ export const FindingLine: React.FC<{
   return (
     <ul data-testid="home-finding" className="flex list-none flex-wrap items-center gap-2 p-0">
       {clauses.map((clause) => (
-        <li key={clause.key}>
+        <li key={clause.key} className="min-w-0 max-w-full">
           <Link to={clause.to} className={chipClass}>
             <Icon name={TONE_ICON[clause.tone].icon} className={cn('size-4 shrink-0', TONE_ICON[clause.tone].cls)} />
             {clause.text}

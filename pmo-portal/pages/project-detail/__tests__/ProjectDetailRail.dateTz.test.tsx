@@ -11,7 +11,7 @@ import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocal
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true })); // #3023: the status control and deal actions read the sales-pipeline entitlement; on = the behaviour this test pins
 vi.mock('@/src/auth/usePermission', () => ({

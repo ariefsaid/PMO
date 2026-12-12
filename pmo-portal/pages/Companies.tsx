@@ -2,22 +2,16 @@ import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabels';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ListPage,
-  useColumnVisibility,
-  useUrlFilters,
-  ListState,
-  DataTable,
-  StatusPill,
-  ConfirmDialog,
-  GateNotice,
-  AccessDenied,
-  useToast,
-  Button,
-  Icon,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
@@ -38,6 +32,7 @@ import { CompanyFormModal } from './company/CompanyFormModal';
 import { typeLabels } from './company/companyTypeLabels';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 
+import { useColumnVisibility, DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /** Type filter segments: All + the three company_type enum values (Internal / Client / Vendor).
  *  Reuses the URL codec's own `CompanyTypeFilter` type so the toolbar and the `type`/`q` URL
  *  working set (list-working-set-return, #683) never drift into two shapes for the same filter. */
@@ -292,10 +287,14 @@ const Companies: React.FC = () => {
 
   return (
     <ListPage
-      className="max-w-3xl"
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
       count={directory.data ? total : undefined}
       total={directory.data && !unfiltered ? directoryTotal : undefined}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
+      paginationTotal={total}
+      // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
+      paginationShown={Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
       primaryAction={
         canCreate && state !== 'loading' && state !== 'empty' && (
           <Button variant="primary" onClick={() => setFormTarget({ company: null })}>
@@ -456,38 +455,6 @@ const Companies: React.FC = () => {
             tableId="companies-table"
           />
 
-          {/* #1989: the pager under the server page — the Master-data/AdminUsers anatomy. */}
-          {total > 0 && <nav aria-label={t('companies.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-            <span>
-              {total === 0
-                ? ''
-                : t('companies.pager.range', '{{from}}–{{to}} of {{total}}', {
-                    from: (page - 1) * PAGE_SIZE + 1,
-                    to: Math.min(page * PAGE_SIZE, total),
-                    total,
-                  })}
-            </span>
-            <span className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1 || directory.isFetching}
-                onClick={() => setPage((p) => p - 1)}
-                aria-label={t('companies.pager.prev', 'Previous page')}
-              >
-                <Icon name="back" aria-hidden="true" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * PAGE_SIZE >= total || directory.isFetching}
-                onClick={() => setPage((p) => p + 1)}
-                aria-label={t('companies.pager.next', 'Next page')}
-              >
-                <Icon name="chev" aria-hidden="true" />
-              </Button>
-            </span>
-          </nav>}
         </>
       )}
 

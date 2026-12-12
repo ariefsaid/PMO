@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import type { StatTile } from '@/src/components/ui';
+import type { StatTile } from '@/src/components/blocks/figures';
 import type { ProgressionEvent } from '@/src/lib/db/procurementHistory';
 
 // DecisionSupportPanel reads budget hooks; stub them so the bento renders a real

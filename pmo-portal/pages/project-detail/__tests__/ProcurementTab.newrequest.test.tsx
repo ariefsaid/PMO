@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ProcurementBlock } from '@/src/components/procurement/ProcurementBlock';
@@ -239,12 +239,13 @@ describe('project procurement tab', () => {
       procurement('supplier invoice', 'Vendor Invoiced'),
     ];
     renderTab('Project Manager');
-    await userEvent.click(screen.getByRole('button', { name: /Pay/ }));
+    // The row's next step is also a "Pay" button, so the stage band's one is the toggle (aria-pressed).
+    await userEvent.click(screen.getByRole('button', { name: /Pay/, pressed: false }));
     expect(screen.getByText('supplier invoice')).toBeInTheDocument();
     expect(screen.getByText('Supplier invoice')).toBeInTheDocument();
     expect(screen.queryByText('awaiting review')).not.toBeInTheDocument();
     // #2497: pressing the chosen stage again clears it (the band is the one stage control).
-    await userEvent.click(screen.getByRole('button', { name: /Pay/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Pay/, pressed: true }));
     expect(screen.getByText('awaiting review')).toBeInTheDocument();
   });
 

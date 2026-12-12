@@ -5,7 +5,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectKeys } from './projectQueryKeys';
 import { useAuth } from '@/src/auth/useAuth';
-import type { ComboboxOption } from '@/src/components/ui';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 
 // ---------------------------------------------------------------------------
 // FK-option hooks (crud-components §4, "hooks own data fetching").

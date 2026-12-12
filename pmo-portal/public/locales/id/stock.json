@@ -739,6 +739,7 @@
       "loading": "Memuat label stok…"
     },
     "balance": {
+      "clientOutstanding": "Reservasi klien yang belum diambil",
       "connectedUnavailable": "Sisa stok $t(common:terms.clientWorkOrder) tidak tersedia untuk inventaris yang terhubung.",
       "issuedValue": "Nilai terpakai",
       "loading": "Memuat stok…",
@@ -755,7 +756,16 @@
       "value": "Nilai",
       "unassigned": "Tidak terkait $t(common:terms.clientWorkOrder)",
       "noValue": "—",
-      "zeroCost": "Dari klien, tanpa biaya"
+      "zeroCost": "Dari klien, tanpa biaya",
+      "returnAction": "Kembalikan sisa material",
+      "returnTitle": "Kembalikan sisa material",
+      "returnQty": "Jumlah yang dikembalikan",
+      "returnAvailable": "Maksimal {{qty}} {{unit}}",
+      "returnSubmit": "Kembalikan material",
+      "returnPosted": "Sisa material dikembalikan",
+      "returnNothing": "Tidak ada material yang masih bisa dikembalikan untuk $t(common:terms.clientWorkOrder) ini.",
+      "returnErrQuantity": "Masukkan jumlah di atas nol.",
+      "returnErrExceeds": "Masukkan tidak lebih dari {{qty}}."
     }
   },
   "atRisk": {
@@ -853,6 +863,16 @@
     },
     "shortfalls": "Selisih",
     "shortReason": "Alasan (wajib untuk menghapuskan)",
+    "shortReasonList": "Mengapa kurang?",
+    "shortReasonChoose": "Pilih alasan",
+    "shortReasonDetail": "Keterangan tambahan (opsional)",
+    "shortReasons": {
+      "damaged": "Rusak",
+      "not_loaded": "Tidak dimuat",
+      "miscounted": "Salah hitung saat dikirim",
+      "lost_in_transit": "Hilang di jalan",
+      "other": "Lainnya"
+    },
     "shortQty": "Kurang {{qty}}",
     "resolveAs": {
       "delivered": "Sudah tiba",
@@ -912,6 +932,7 @@
     "signingAs": "Menandatangani sebagai {{name}}",
     "goodsPhoto": "Foto barang",
     "personPhoto": "Foto orang yang menerima",
+    "optional": "(opsional)",
     "paperPhoto": "Foto kertas bertanda tangan",
     "confirmNow": "Konfirmasi serah terima di PMO sekarang",
     "recorded": "Konfirmasi serah terima",
@@ -964,6 +985,10 @@
     "scopeTransfers": "Hanya transfer antar lokasi",
     "scopeIssues": "Transfer, dan pengeluaran ke proyek atau perintah kerja",
     "scopeHelp": "Pengeluaran lalu diposting hanya dengan dokumen bertanda tangan terlampir, atau, bila bukti boleh menyusul, diposting dan menunggu di daftar \"bukti masih terutang\" sampai dokumen dilampirkan.",
+    "receiptPhotos": "Foto untuk mengonfirmasi penerimaan",
+    "receiptPhotosRequired": "Wajib dua foto",
+    "receiptPhotosOptional": "Foto tidak wajib",
+    "receiptPhotosHelp": "Berlaku saat penerima mengonfirmasi penerimaan di PMO. Pengiriman transfer tetap memerlukan kedua foto.",
     "proofPerTag": "Bukti yang berlaku, per tag",
     "qualityItems": "Barang yang perlu pemeriksaan mutu saat diterima",
     "inTransit_one": "{{count}} transfer stok sedang dalam perjalanan. Kembali ke satu langkah setelah diterima atau ditarik.",
@@ -988,6 +1013,9 @@
     "available": "Dipegang $t(common:terms.clientWorkOrder): {{qty}} {{unit}}",
     "nothingHeld": "$t(common:terms.clientWorkOrder) ini tidak memegang material yang dapat dipindahkan.",
     "move": "Pindahkan ke $t(common:terms.clientWorkOrder) lain",
+    "paper": "Kertas serah terima bertanda tangan",
+    "paperRequired": "Organisasi memerlukan kertas bertanda tangan sebelum pemindahan ini dapat diposting.",
+    "paperOptional": "Kertas bertanda tangan dapat dilampirkan sekarang atau setelah posting.",
     "entry": "Pindahkan sisa ke $t(common:terms.clientWorkOrder) lain",
     "postedToast": "Material dipindahkan antar $t(common:terms.clientWorkOrder)",
     "notFound": "Transfer antar $t(common:terms.clientWorkOrder) ini tidak ditemukan.",
@@ -1006,7 +1034,8 @@
       "same": "Pilih $t(common:terms.clientWorkOrder) yang berbeda.",
       "location": "Pilih lokasi material.",
       "duplicate": "Setiap barang hanya boleh di satu baris.",
-      "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini."
+      "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini.",
+      "paper": "Lampirkan kertas bertanda tangan sebelum memposting pemindahan ini."
     }
   },
   "reservations": {

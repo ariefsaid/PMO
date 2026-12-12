@@ -42,6 +42,7 @@
     "recordReceipt": "Record receipt",
     "recordInvoice": "Record supplier invoice",
     "recordPayment": "Record payment",
+    "addPaymentRecord": "Add payment record",
     "return": "Return",
     "rework": "Rework",
     "addQuote": "Add quotation",
@@ -235,5 +236,24 @@
     "needsSupplier": "An order needs its supplier. Choose it, then record the order.",
     "confirmTitle": "Record this order?",
     "confirmBody": "Order {{amount}} from {{supplier}}. This records the order; it does not send it to the supplier."
+  },
+  "overview": {
+    "details": "Order details",
+    "reference": "Reference",
+    "created": "Created",
+    "neededBy": "Needed by",
+    "rental": "Rental period",
+    "value": "Value",
+    "updated": "Updated",
+    "lines": "Line items",
+    "linesCount_one": "{{count}} line",
+    "linesCount_other": "{{count}} lines",
+    "noLines": "No line items yet.",
+    "item": "Item",
+    "quantity": "Qty",
+    "unitPrice": "Unit price",
+    "amount": "Amount",
+    "subtotal": "Line items total",
+    "total": "Request total"
   }
 }

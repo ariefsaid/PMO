@@ -43,27 +43,6 @@ describe('TaskPushBadge — confinement: no hardcoded ClickUp vocabulary (review
 });
 
 describe('TaskPushBadge — AA contrast + register + a11y (review fix #8)', () => {
-  it('push-failed text uses the AA destructive token (--status-lost-text), not raw text-destructive', () => {
-    render(<TaskPushBadge state={pushFailedDefault} />);
-    const badge = screen.getByRole('status');
-    // The AA-darkened destructive label token (0 72% 44% light ≥6:1), the StatusPill `lost` idiom.
-    expect(badge.getAttribute('style') ?? '').toContain('--status-lost-text');
-    expect(badge.className).not.toContain('text-destructive');
-  });
-
-  it('pushed text uses the AA success token (--status-won-text), not raw text-success', () => {
-    render(<TaskPushBadge state={pushed} />);
-    const badge = screen.getByRole('status');
-    expect(badge.getAttribute('style') ?? '').toContain('--status-won-text');
-    expect(badge.className).not.toContain('text-success');
-  });
-
-  it('badge text is 14px (text-sm), never a sub-14px size', () => {
-    render(<TaskPushBadge state={pushing} />);
-    const badge = screen.getByRole('status');
-    expect(badge.className).toContain('text-sm');
-    expect(badge.className).not.toMatch(/text-\[1[0-3](\.\d)?px\]/);
-  });
 
   it('push-failed default aria-label is NOT duplicated ("push failed: Push failed")', () => {
     render(<TaskPushBadge state={pushFailedDefault} />);

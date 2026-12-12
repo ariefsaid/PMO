@@ -5,7 +5,7 @@ import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { useProjectIdleCost } from '@/src/hooks/useIdleCost';
 import { totalIdleAmount } from '@/src/lib/db/idleCost';
 import { sumDecimal } from '@/src/lib/exactDecimal';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 
 /**
  * Idle time of one work order by idle reason (#2673, FR-IHC-006): hours and cost of recorded idle time at the work

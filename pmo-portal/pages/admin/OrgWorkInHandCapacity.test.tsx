@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * M8 — Admin monthly work capacity setting (AC-M8-004). Empty (null) is a valid default;
@@ -60,21 +60,15 @@ describe('monthly work capacity setting (M8)', () => {
     expect(h.mutateAsync).toHaveBeenCalledWith(null);
   });
 
-  it('refuses zero, negative, or more than two decimals without writing', async () => {
+  it('refuses malformed text without writing; zero and extra decimals reach the server', async () => {
     const user = userEvent.setup();
     renderPanel();
     const field = screen.getByLabelText('Monthly capacity (IDR)');
     await user.clear(field);
-    await user.type(field, '0');
-    await user.click(screen.getByRole('button', { name: 'Save capacity' }));
-    expect(h.mutateAsync).not.toHaveBeenCalled();
-    expect(screen.getByText('Monthly capacity must be greater than zero.')).toBeInTheDocument();
-
-    await user.clear(field);
     await user.type(field, '10.123');
     await user.click(screen.getByRole('button', { name: 'Save capacity' }));
-    expect(h.mutateAsync).not.toHaveBeenCalled();
-    expect(screen.getByText('Give monthly capacity at most two decimals.')).toBeInTheDocument();
+    expect(h.mutateAsync).toHaveBeenLastCalledWith(10.123);
+    h.mutateAsync.mockClear();
 
     await user.clear(field);
     await user.type(field, '2,50,000');
@@ -136,4 +130,27 @@ it('explains malformed input when monthly capacity has not been set', async () =
   await userEvent.click(screen.getByRole('button', { name: 'Save capacity' }));
   expect(screen.getByText('Enter a valid amount.')).toBeInTheDocument();
   expect(h.mutateAsync).not.toHaveBeenCalled();
+});
+
+it('sends 1234.56 and leaves the capacity rule to the server', async () => {
+  const { setActiveLocale } = await import('@/src/lib/locale/activeLocale');
+  setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'Asia/Jakarta' });
+  renderPanel();
+  const field = screen.getByLabelText('Monthly capacity (IDR)');
+  await userEvent.clear(field); await userEvent.type(field, '1234.56');
+  await userEvent.click(screen.getByRole('button', { name: 'Save capacity' }));
+  expect(h.mutateAsync).toHaveBeenCalledWith(1234.56);
+});
+
+it('passes zero to the server and shows its refusal', async () => {
+  const { setActiveLocale } = await import('@/src/lib/locale/activeLocale');
+  setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'Asia/Jakarta' });
+  const { AppError } = await import('@/src/lib/appError');
+  h.mutateAsync.mockRejectedValue(new AppError('Monthly capacity must be greater than zero.', '22023'));
+  renderPanel();
+  const field = screen.getByLabelText('Monthly capacity (IDR)');
+  await userEvent.clear(field); await userEvent.type(field, '0');
+  await userEvent.click(screen.getByRole('button', { name: 'Save capacity' }));
+  expect(h.mutateAsync).toHaveBeenCalledWith(0);
+  expect(await screen.findByText('Monthly capacity must be greater than zero.')).toBeInTheDocument();
 });

@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -10,7 +10,7 @@ import { fetchAllPages } from '@/src/lib/pagedRead';
  */
 export const REPORT_KINDS = ['daily_progress', 'overdue_tasks'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
-export type ReportFrequency = 'daily' | 'weekly';
+export type ReportFrequency = 'daily' | 'weekly' | 'hourly';
 /** The role that created a schedule and may change it besides an Admin (`scheduled_reports.managed_by`, written once at creation). */
 export type ScheduleManager = 'admin' | 'project_control_manager' | 'project_administrator';
 
@@ -23,6 +23,8 @@ export interface ScheduledReport {
   weekday: number | null;
   /** Local time in the organisation's timezone, "HH:MM". */
   sendTime: string;
+  intervalHours?: number | null;
+  endTime?: string | null;
   recipientUserIds: string[];
   recipientRoles: string[];
   enabled: boolean;
@@ -32,12 +34,20 @@ export interface ScheduledReport {
 export type ScheduledReportInput = Omit<ScheduledReport, 'id' | 'managedBy'> & { id: string | null };
 export interface ReportRecipientOption { id: string; name: string; builtInRole?: string | null }
 
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+export function validScheduleTiming(report: ScheduledReportInput): boolean {
+  if (!/^\d{2}:\d{2}$/.test(report.sendTime)) return false;
+  if (report.frequency === 'weekly') return report.weekday !== null;
+  if (report.frequency !== 'hourly') return true;
+  return Number.isInteger(report.intervalHours) && (report.intervalHours ?? 0) >= 1 && (report.intervalHours ?? 0) <= 23
+    && /^\d{2}:\d{2}$/.test(report.endTime ?? '') && (report.endTime ?? '') > report.sendTime;
+}
+
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 export async function listScheduledReports(): Promise<ScheduledReport[]> {
   // The list has no provable ceiling (an Admin adds reports), so it is paged rather than silently truncated.
   const data = await fetchAllPages((f, t) => supabase.from('scheduled_reports')
-    .select('id, name, kind, frequency, weekday, send_time, recipient_user_ids, recipient_roles, enabled, managed_by')
+    .select('id, name, kind, frequency, weekday, send_time, interval_hours, interval_end_time, recipient_user_ids, recipient_roles, enabled, managed_by')
     .is('archived_at', null)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
@@ -47,6 +57,7 @@ export async function listScheduledReports(): Promise<ScheduledReport[]> {
   return data.map((r) => ({
     id: r.id, name: r.name, kind: r.kind as ReportKind, frequency: r.frequency as ReportFrequency, weekday: r.weekday,
     sendTime: r.send_time.slice(0, 5), recipientUserIds: r.recipient_user_ids ?? [], recipientRoles: r.recipient_roles ?? [], enabled: r.enabled,
+    intervalHours: r.interval_hours, endTime: r.interval_end_time?.slice(0, 5) ?? null,
     managedBy: r.managed_by === 'project_control_manager' || r.managed_by === 'project_administrator' ? r.managed_by : 'admin',
   }));
 }
@@ -59,6 +70,16 @@ export async function listReportRecipientOptions(): Promise<ReportRecipientOptio
 }
 
 export async function saveScheduledReport(input: ScheduledReportInput): Promise<string> {
+  if (input.frequency === 'hourly') {
+    if (!validScheduleTiming(input)) throw new Error('Invalid interval or working hours');
+    const { data, error } = await supabase.rpc('save_scheduled_report_interval', {
+      p_id: nullableArg(input.id), p_name: input.name, p_kind: input.kind, p_send_time: input.sendTime,
+      p_user_ids: input.recipientUserIds, p_roles: input.recipientRoles, p_enabled: input.enabled,
+      p_interval_hours: input.intervalHours!, p_interval_end_time: input.endTime!,
+    });
+    if (error) fail(error);
+    return data;
+  }
   const { data, error } = await supabase.rpc('save_scheduled_report', {
     p_id: nullableArg(input.id), p_name: input.name, p_kind: input.kind, p_frequency: input.frequency,
     p_weekday: nullableArg(input.weekday),

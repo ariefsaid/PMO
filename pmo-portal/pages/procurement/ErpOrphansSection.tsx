@@ -1,7 +1,9 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, MenuButton, Tooltip, type Column, type RowMenuItem } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ExportButton } from '@/src/components/export';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -10,6 +12,7 @@ import { useLinkErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
 import { LinkErpDocumentsDialog, type PartialLink } from './LinkErpDocumentsDialog';
 import { erpDoctypeLabel, erpLinkReasonText, erpPreTaxAmount } from './erpLinkReasons';
 
+import { DataTable, MenuButton, type Column, type RowMenuItem } from '@/src/components/templates/table';
 export interface ErpOrphansSectionProps {
   /** Orphans only (procurementId === null). */
   rows: ErpPurchaseRow[];
@@ -97,7 +100,7 @@ const DocumentSelectCell = React.memo<{
   const checked = useStoreSelected(id);
   return (
     <Checkbox
-      className="max-[767px]:!size-6"
+      className="max-[767px]:!size-11"
       checked={checked}
       onChange={() => onToggle(id)}
       label={label}
@@ -327,7 +330,7 @@ export const ErpOrphansSection: React.FC<ErpOrphansSectionProps> = ({ rows, proj
         <div role="group" aria-label={t('erpLinks.selectionGroup', 'Selected documents')}
           className="mb-3 flex min-h-12 flex-wrap items-center gap-2.5 rounded-lg bg-secondary px-3 py-2">
           <Checkbox
-            className="max-[767px]:!size-6"
+            className="max-[767px]:!size-11"
             checked={allChosen ? true : selecting ? 'mixed' : false}
             onChange={toggleAll}
             label={t('erpLinks.selectAll', 'Select all {{count}} documents', { count: rows.length })}

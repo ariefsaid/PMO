@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Menu as MenuPrimitive } from "@/src/components/ui/menu"
+import { Menu as MenuPrimitive } from "@/src/components/shadcn/menu"
 import { cn } from "@/src/components/shadcn/cn"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
 

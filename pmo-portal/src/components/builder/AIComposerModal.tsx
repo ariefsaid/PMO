@@ -11,12 +11,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import {
-  overlayBackdropClassName,
-  overlayBackdropStyle,
-} from '@/src/components/ui/OverlaySurface';
-import { acquireBackgroundInert } from '@/src/components/ui/backgroundInert';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
+import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import { useAIComposer } from '@/src/hooks/useAIComposer';
 import type { CompositionSpec } from '@/src/lib/viewspec/types';
 

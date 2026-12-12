@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { DataTable, ListPage, ListState } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import type { ContactRow } from '@/src/lib/db/contacts';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -11,6 +12,7 @@ import {
   companyContactsCollection, companyProjectsCollection, companyProcurementCollection,
 } from './companyCollections';
 
+import { DataTable } from '@/src/components/templates/table';
 /** The company record's three tabs: `ListPage` embedded over `DataTable`, fed by the spec above. */
 type Read<Row> = Pick<UseQueryResult<Row[]>, 'data' | 'isPending' | 'isError' | 'refetch'>;
 

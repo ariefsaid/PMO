@@ -9,6 +9,7 @@ import { test, expect } from '@playwright/test';
 import { visibleToast } from './helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { waitingReportLink } from './support/waitingReports';
 
 test.setTimeout(180_000);
 
@@ -73,8 +74,7 @@ test('JOB-F1 quantity surveyor files a daily site report with a paper-form photo
     // 4. Goal: assigned project manager finds the report in the queue and validates it.
     await pm.signIn(page);
     await page.goto('/site-reports');
-    const queue = page.getByTestId('dsr-queue');
-    const link = queue.getByRole('link', { name: new RegExp(`${run} pipe run`) });
+    const link = await waitingReportLink(page, new RegExp(`${run} pipe run`));
     await expect(link).toBeVisible({ timeout: 15_000 });
     await link.click();
     await expect(page.getByTestId('dsr-photos')).toContainText('paper-form.png');

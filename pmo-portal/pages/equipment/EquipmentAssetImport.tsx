@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListState } from "@/src/components/ui";
+import { ListState } from '@/src/components/blocks/ListState';
 import { ImportButton } from '@/src/components/import';
 import { makeEquipmentImportDescriptor } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';

@@ -5,7 +5,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import { queryClient } from '@/src/lib/queryClient';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
-import type { ComboboxOption } from '@/src/components/ui/Combobox';
+import type { ComboboxOption } from '@/src/components/blocks/fields';
 
 /**
  * ERP item picker for invoice/purchase lines. ADR-0055: the ERP is the source of truth per DOMAIN,

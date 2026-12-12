@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, TextArea, Button, Icon } from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { needsCloseProof } from '@/src/lib/incidents/overdue';
 import { INCIDENT_FILE_ACCEPT, type IncidentRow } from '@/src/lib/db/incidents';
 import { useIncidentEvidenceMutations } from '@/src/hooks/useIncidents';

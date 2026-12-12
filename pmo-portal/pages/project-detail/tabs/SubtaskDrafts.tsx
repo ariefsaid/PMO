@@ -5,8 +5,11 @@
  */
 import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, SelectField, TextField, Tooltip } from '@/src/components/ui';
-import { DateField } from '@/src/components/ui/DateField';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { DateField } from '@/src/components/blocks/fields';
 import type { SubtaskDraft } from '@/src/lib/db/tasks';
 import { newDraft } from './subtaskDraftModel';
 

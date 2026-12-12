@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
@@ -35,7 +35,7 @@ vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => ({
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import WorkOrders from './WorkOrders';
-import * as columnTools from '@/src/components/ui/dataTableColumns';
+import * as columnTools from '@/src/components/templates/table/dataTableColumns';
 
 const row = (over: Partial<DashboardRow>): DashboardRow => ({
   id: 'w1', wo_number: 'WO-1', title: 'Pipe laying', status: 'Issued', project_id: 'p1', project_name: 'Depot', end_date: null,

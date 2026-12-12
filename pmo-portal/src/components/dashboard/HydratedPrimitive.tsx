@@ -14,17 +14,17 @@
 import React from 'react';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { useTranslation } from 'react-i18next';
-import { KPITile } from '@/src/components/ui/KPITile';
-import { DataTable, type Column } from '@/src/components/ui/DataTable';
-import { StatTiles } from '@/src/components/ui/StatTiles';
-import { Funnel } from '@/src/components/ui/Funnel';
-import { ProgressBar, type ProgressTone } from '@/src/components/ui/ProgressBar';
-import { Card } from '@/src/components/ui/Card';
+import { KPITile } from '@/src/components/blocks/figures';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
+import { StatTiles } from '@/src/components/blocks/figures';
+import { Funnel } from '@/src/components/blocks/Funnel';
+import { ProgressBar, type ProgressTone } from '@/src/components/blocks/figures';
+import { Card } from '@/src/components/blocks/Card';
 import { StatusBarChart } from '@/src/components/dashboard/StatusBarChart';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { registry } from '@/src/lib/viewspec/registry';
 import type { CompiledPanel } from '@/src/lib/viewspec/types';
-import type { IconName } from '@/src/components/ui/icons';
+import type { IconName } from '@/src/components/blocks/Icon';
 import { formatDateOnly, formatNumber } from '@/src/lib/format';
 
 /** A date-only ISO string — the one string shape a built view renders as a date. */

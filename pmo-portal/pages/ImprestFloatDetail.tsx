@@ -1,12 +1,19 @@
 import { orgToday } from '@/src/lib/checklistDue';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
-import { ReturnedBanner } from '@/src/components/ui/ReturnedBanner';
+import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessDenied, Button, ConfirmDialog, DataTable, ListState, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea, TextField, useToast, type Column,
-} from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -30,6 +37,7 @@ import type { PlanSeedLine } from '@/src/lib/imprest/planSeed';
 import { FloatAmountSection } from './imprest/FloatAmountSection';
 import { CashAccountSection } from './imprest/CashAccountSection';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type PlanLineUsage = { budget_category: string; planned: number; drawn: number; remaining: number;
   exceptions: Array<{ id: string; number: string | null; kind: string; amount: string; status: string }> };
 type Dialog =

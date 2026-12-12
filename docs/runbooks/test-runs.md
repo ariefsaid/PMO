@@ -9,6 +9,7 @@ Light work (typecheck, lint, one or two test files) stays where you are.
 |---|---|
 | Whole unit suite, whole pgTAP job, browser journeys, script suite | **Test box** (below) |
 | Touched pgTAP files, one browser journey, a quick diagnosis | Mac, under the locks below (max two heavy runs at once) |
+| A run that measures time (a slow-CPU journey, a before and after comparison) | Test box, alone: `TEST_BOX_ALONE=1 scripts/test-box.sh ...` waits for every slot and holds them all |
 | The merge gate | CI (`docs/ci-push-rules.md`) |
 
 The test box is a dedicated Linux machine (8 cores, 24 GB) with the same tools as CI: Docker, Node 22,
@@ -40,14 +41,18 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
   while another slot's e2e finishes — that serialization is the fix. Hand-running `supabase
   start`/`stop`/`db reset` on a box? Take the same exclusive hold:
   `scripts/lib/net-lock.sh x supabase db reset`.
+- **A run is detached on the box.** Its log and exit code stay in `~/.tb/` there. A dropped
+  connection or a sleeping Mac does not end it: the script reconnects and carries on. Stopping the
+  script stops the run.
 - **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
   (it pipes `scripts/test-box-remote.sh` to the box).
+- **`scripts/prove.sh --box` runs only the browser journeys the diff reaches.** CI runs the unit, script and pgTAP suites split across machines; the box ran the same unit suite in one slot for 118 minutes (10 Dec).
 - **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.
 - **Gate on the printed result**, not the exit code of a pipe.
 - **Ssh access** is the alias `contabo-test` (override with `PMO_TEST_BOX`). No access from your harness?
-  Ask the coordinator to run it.
+  Ask the owner.
 - **Never** open ports, change the firewall, or put secrets or a `.env` with real keys on the box. The local
-  stack's keys are the public demo keys. Need a system package? Ask the Director.
+  stack's keys are the public demo keys. Need a system package? Ask the owner.
 - Cancelled a run? The box ends it within about five minutes (dead-connection check) and frees its slot.
 
 ## Locks (Mac and box)

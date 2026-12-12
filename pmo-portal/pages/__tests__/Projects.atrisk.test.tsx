@@ -10,7 +10,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { projectsState, myTasksState, deliverySummaryState, projectMoneyState } = vi.hoisted(() => ({
   projectsState: {

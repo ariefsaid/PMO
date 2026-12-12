@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { revenueRefusalCode } from '@/src/lib/db/revenueNative';
 import type { Json, Tables } from '@/src/lib/supabase/database.types';
 
@@ -200,7 +200,7 @@ const bounded = <T>(rows: T[] | null): Bounded<T> =>
   ({ rows: (rows ?? []).slice(0, LIST_LIMIT), truncated: (rows ?? []).length > LIST_LIMIT });
 
 const fail = (error: { message: string; code?: string } | null): void => {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 };
 
 /** A required finite number; a missing, blank or non-finite value is an error, never zero. */
@@ -390,7 +390,7 @@ export async function confirmTmSignoff(claimId: string): Promise<TmConfirmResult
  */
 export async function invoiceTmClaimNative(claimId: string): Promise<string> {
   const { data, error } = await supabase.rpc('create_native_tm_invoice', { p_claim: claimId });
-  if (error) throw new AppError(error.message, revenueRefusalCode(error));
+  if (error) throw toAppError({ message: error.message, code: revenueRefusalCode(error), details: error.details });
   if (typeof data !== 'string' || data === '') throw new AppError('the server recorded the invoice but returned no id', 'tm-malformed');
   return data;
 }

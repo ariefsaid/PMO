@@ -1,12 +1,17 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DataTable, ListState, RecordSection, StatusPill, type Column } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useDetachJournalLine, usePurchaseJournalLines } from '@/src/hooks/useErpJournalLines';
 import type { ErpJournalLine } from '@/src/lib/repositories/erpJournalLines';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /**
  * FR-JEC-016 — the accounting-system journal lines attached to this purchase. Read-only except Detach (FR-JEC-014,
  * Admin/Finance; the RPC is the authority). Renders nothing until a line is attached, so a purchase without journals

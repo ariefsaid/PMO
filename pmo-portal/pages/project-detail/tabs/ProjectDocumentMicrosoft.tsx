@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, GateNotice } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { MicrosoftDocumentPicker } from '@/src/components/m365/MicrosoftDocumentPicker';
 import { M365BrowseNotice } from '@/src/components/m365/M365BrowseNotice';
 import { useMicrosoftDocuments } from '@/src/hooks/useMicrosoftDocuments';

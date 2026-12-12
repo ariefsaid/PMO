@@ -2,7 +2,7 @@
 -- Org a1: b1 finance, b6 engineer. Org a2 (foreign): b9 finance. Project c1 (live), c3 (archived), c4 (foreign).
 begin;
 create extension if not exists pgtap;
-select plan(24);
+select plan(25);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('13760000-0000-0000-0000-0000000000a1', 'MBP Org A', 'IDR', 'UTC'), ('13760000-0000-0000-0000-0000000000a2', 'MBP Org B', 'IDR', 'UTC');
@@ -104,5 +104,7 @@ select is((select string_agg(kind, ',') from billing_plan_candidates(null, '1376
   '2930 filtered to a money-only order, only that order comes back');
 select is((select count(*)::int from billing_plan_candidates('13760000-0000-0000-0000-0000000000c4', '13760000-0000-0000-0000-0000000000d1')), 0,
   '2930 a work order outside the named project returns nothing');
+select matches(pg_get_functiondef('public.billing_plan_candidates(uuid,uuid)'::regprocedure), 'eligible as materialized[\s\S]*from eligible pr\s+cross join lateral \(select public\.get_project_billing',
+  '2964 billing is computed only for the projects chosen first (confirmed acceptance, live, in the gate)');
 select * from finish();
 rollback;

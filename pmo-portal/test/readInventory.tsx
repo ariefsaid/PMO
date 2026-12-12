@@ -3,7 +3,7 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { queryClient } from '@/src/lib/queryClient';
 import { signedOutAuth } from './signedOutTestAuth';
 

@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, ListState, PageHeader } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useOpeningBalances } from '@/src/hooks/useOpeningBalances';
@@ -165,44 +167,45 @@ const OpeningBalances: React.FC = () => {
 
   if (!allowed) return <FinanceAccessDenied />;
 
-  const header = (
-    <PageHeader
+  const frame = (body: React.ReactNode) => (
+    <ListPage
       title={t('openingBalances.title', 'Opening balances')}
       help={<>
         <p>{t('openingBalances.help.what', 'What was loaded when you went live: where each running work order stood, what each stock location held, and each finished work order\'s sales against its cost. Nothing here can be changed on this screen.')}</p>
         <p>{t('openingBalances.help.how', 'Opening balances are loaded and reversed with the pmo command line tool. Check the totals below against your source file.')}</p>
       </>}
       helpSubject={t('openingBalances.title', 'Opening balances')}
-    />
+    >
+      <div className="min-w-0 p-3">{body}</div>
+    </ListPage>
   );
 
   if (setupWorkflows.isLoading) {
-    return <div className="min-w-0">{header}<ListState variant="loading" shape="table" rows={2} loadingLabel={t('setupWorkflows.loading', 'Checking setup workflow access')} /></div>;
+    return frame(<ListState variant="loading" shape="table" rows={2} loadingLabel={t('setupWorkflows.loading', 'Checking setup workflow access')} />);
   }
   if (setupWorkflows.isError) {
-    return <div className="min-w-0">{header}<ListState variant="error" title={t('setupWorkflows.error', 'Could not load or save this setting. Try again.')} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void setupWorkflows.refetch()} /></div>;
+    return frame(<ListState variant="error" title={t('setupWorkflows.error', 'Could not load or save this setting. Try again.')} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void setupWorkflows.refetch()} />);
   }
   if (!setupWorkflows.enabled) {
-    return <div className="min-w-0">{header}<p className="text-control text-muted-foreground">{t('openingBalances.setupDisabled', 'Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.')}</p></div>;
+    return frame(<p className="text-control text-muted-foreground">{t('openingBalances.setupDisabled', 'Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.')}</p>);
   }
 
   if (query.isLoading) {
-    return <div className="min-w-0">{header}<ListState variant="loading" shape="table" rows={4} loadingLabel={t('openingBalances.loading', 'Loading opening balances')} /></div>;
+    return frame(<ListState variant="loading" shape="table" rows={4} loadingLabel={t('openingBalances.loading', 'Loading opening balances')} />);
   }
   if (query.isError || !query.data) {
-    return <div className="min-w-0">{header}<ListState variant="error" title={t('openingBalances.error', "Couldn't load opening balances")} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void query.refetch()} /></div>;
+    return frame(<ListState variant="error" title={t('openingBalances.error', "Couldn't load opening balances")} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void query.refetch()} />);
   }
 
   const stock = query.data.filter((r): r is OpeningStock => r.kind === 'stock');
   const orders = query.data.filter((r): r is OpeningWorkOrder => r.kind === 'work_order');
   const past = query.data.filter((r): r is PastWorkOrder => r.kind === 'past_work_order');
   if (stock.length === 0 && orders.length === 0 && past.length === 0) {
-    return <div className="min-w-0">{header}<ListState variant="empty" title={t('openingBalances.empty', 'No opening balances are loaded')} /></div>;
+    return frame(<ListState variant="empty" title={t('openingBalances.empty', 'No opening balances are loaded')} />);
   }
 
-  return (
-    <div className="min-w-0">
-      {header}
+  return frame(
+    <>
       <p className="mb-3 text-control text-muted-foreground sm:hidden">{t('openingBalances.scrollHint', 'Scroll sideways to see every column.')}</p>
       <div className="space-y-[var(--space-panel-gap)]">
         <Card role="region" aria-labelledby="ob-totals">
@@ -246,7 +249,7 @@ const OpeningBalances: React.FC = () => {
         {past.length > 0 && <PastCard rows={past} />}
         <p className="text-control text-muted-foreground"><Link to="/finance" className="font-medium text-primary-text underline-offset-4 hover:underline">{t('openingBalances.back', 'Back to Finance')}</Link></p>
       </div>
-    </div>
+    </>,
   );
 };
 

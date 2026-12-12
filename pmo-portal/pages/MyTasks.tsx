@@ -1,7 +1,17 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, LateText, ListPage, ListState, StatusPill, SelectField, Icon, buttonClasses, useToast, isMostUrgentLateRow, parsePageParam, useClampPage, useColumnVisibility, type Column } from '@/src/components/ui';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { LateText } from '@/src/components/blocks/LateText';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { useMyTasks, useMyTaskMutations } from '@/src/hooks/useMyTasks';
 import { useTaskLinkedRecords } from '@/src/hooks/useTaskLinkedRecords';
@@ -20,6 +30,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import { MY_TASKS_LIST_ID, myTaskSearchMatches, MY_TASK_STATUSES, MY_TASK_PRIORITIES } from './my-work/myTasksList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** AC-IFW-TASKS-01 / PGA03-008: Today's calendar date string (YYYY-MM-DD) in user's timezone. */
 function todayIso(timezone = getActiveOrgTimezone()): string {
   return formatCalendarDayInTimeZone(new Date(), timezone);
@@ -287,7 +298,7 @@ const MyTasks: React.FC = () => {
     .map((task) => [task.work_order_id!, task.work_order_name!] as const)).entries()]
     .map(([value, label]) => ({ value, label }));
   const hasActiveFilters = Boolean(search.trim() || dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
-  useClampPage(page, visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
+  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
   const orderedTasks = React.useMemo(() => [...visibleTasks].sort((a, b) => {
     const urgency = urgencyKey(a, today) - urgencyKey(b, today);
     if (urgency !== 0) return urgency;
@@ -311,7 +322,7 @@ const MyTasks: React.FC = () => {
             {task.archived_at && <StatusPill variant="neutral">{t('myTasks.archived', 'Archived')}</StatusPill>}
             {task.priority && <StatusPill variant={task.priority === 'Urgent' ? 'overdue' : task.priority === 'High' ? 'warn' : 'neutral'}>{priorityLabels[task.priority]}</StatusPill>}
           </div>
-          {sourceIssues?.get(task.id) && <SourceIssueLink incidentId={sourceIssues.get(task.id)!} className="inline-block text-control font-medium text-primary underline-offset-2 hover:underline" />}
+          {sourceIssues?.get(task.id) && <SourceIssueLink incidentId={sourceIssues.get(task.id)!} className="inline-block text-control font-medium text-primary-text underline-offset-2 hover:underline" />}
           <LinkedRecordLine className="flex flex-wrap items-center gap-x-2 gap-y-1 text-control" task={{
             procurement_id: task.procurement_id ?? null,
             expense_claim_id: task.expense_claim_id ?? null,
@@ -327,7 +338,7 @@ const MyTasks: React.FC = () => {
     {
       key: 'workOrder', header: tasksT('myTasks.columns.workOrder', 'Work order'), kind: 'meta',
       cell: (task) => task.work_order_id && task.work_order_name
-        ? <Link to={`/work-orders/${task.work_order_id}`} className="text-primary hover:underline">{task.work_order_name}</Link>
+        ? <Link to={`/work-orders/${task.work_order_id}`} className="text-primary-text hover:underline">{task.work_order_name}</Link>
         : '—',
       sortValue: (task) => task.work_order_name,
       exportValue: (task) => task.work_order_name ?? '',

@@ -96,11 +96,11 @@ describe('Master data floor — pager', () => {
   it('floor: Previous page returns to page one and asks for its rows', async () => {
     mount('Admin');
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('51–100 of 2,500')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51–100 of 2,500')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
 
-    expect(screen.getByText('1–50 of 2,500')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 2,500')).toBeInTheDocument();
     expect(lastReadOf('product')).toMatchObject({ page: 1 });
     expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
   });

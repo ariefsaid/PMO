@@ -1,0 +1,127 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { ListPage, type ListPageProps } from './ListPage';
+import { axeViolations } from '../__tests__/axe';
+
+/**
+ * The list page template, tested only through its inputs: what a screen hands it is what a person sees.
+ * The look (spacing, colour, size) is the tokens' and blocks' job and is not pinned here.
+ */
+function renderPage(props: Partial<ListPageProps> = {}) {
+  return render(
+    <MemoryRouter>
+      <ListPage title="Orders" {...props}>
+        <p>the rows</p>
+      </ListPage>
+    </MemoryRouter>,
+  );
+}
+
+const cards = [
+  { label: 'Needs you', tone: 'warning' as const, count: '3 orders', value: '$289K', caption: 'Waiting for a decision', testId: 'card-needs' },
+  { label: 'Waiting', tone: 'info' as const, count: '12 orders', value: '$4.4M', caption: 'With the supplier', testId: 'card-waiting' },
+];
+
+describe('ListPage template', () => {
+  it('shows the title as the page heading and the body it is given', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument();
+    expect(screen.getByText('the rows')).toBeInTheDocument();
+  });
+
+  it('draws no card around a page with no list controls, so its sections are not pressed against a card edge', () => {
+    const { unmount } = renderPage();
+    expect(screen.getByText('the rows').closest('[data-slot="card"]')).toHaveClass('border-0', 'bg-transparent');
+    unmount();
+    renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+    expect(screen.getByText('the rows').closest('[data-slot="card"]')).not.toHaveClass('border-0');
+  });
+
+  it('shows the primary action only when the screen passes one (the screen gates it by permission)', () => {
+    const { unmount } = renderPage({ primaryAction: <button type="button">New order</button> });
+    expect(screen.getByRole('button', { name: 'New order' })).toBeInTheDocument();
+    unmount();
+    renderPage({ primaryAction: undefined });
+    expect(screen.queryByRole('button', { name: 'New order' })).not.toBeInTheDocument();
+  });
+
+  it('draws the figure cards above the list, and a card with an action filters when pressed', async () => {
+    const onNeeds = vi.fn();
+    renderPage({ summary: { cards: [{ ...cards[0], onClick: onNeeds, active: true }, cards[1]] } });
+    const needs = screen.getByTestId('card-needs');
+    expect(within(needs).getByText('$289K')).toBeInTheDocument();
+    expect(within(needs).getByText('3 orders')).toBeInTheDocument();
+    expect(needs).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(needs);
+    expect(onNeeds).toHaveBeenCalledTimes(1);
+    // A card without an action is a plain figure, not a button.
+    expect(screen.getByTestId('card-waiting').tagName).not.toBe('BUTTON');
+  });
+
+  it('offers the views as one menu with a count on each option, and reports a change', async () => {
+    const onChange = vi.fn();
+    renderPage({
+      viewsConfig: {
+        semantics: 'menu',
+        ariaLabel: 'Order lists',
+        value: 'all',
+        onChange,
+        options: [{ value: 'needs', label: 'Needs you', count: 3 }, { value: 'all', label: 'All', count: 24 }],
+      },
+    });
+    const menu = screen.getByRole('combobox', { name: 'Order lists' });
+    expect(within(menu).getByRole('option', { name: 'All 24' })).toBeInTheDocument();
+    await userEvent.selectOptions(menu, 'needs');
+    expect(onChange).toHaveBeenCalledWith('needs');
+  });
+
+  it('reports what is typed in the search box', async () => {
+    const onChange = vi.fn();
+    renderPage({ searchConfig: { value: '', onChange, ariaLabel: 'Search orders' } });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'a');
+    expect(onChange).toHaveBeenCalledWith('a');
+  });
+
+  it('offers a group-by choice and reports a change; a hidden one is not drawn', async () => {
+    const onChange = vi.fn();
+    const group = { label: 'Group by', value: 'next', onChange, options: [{ value: 'next', label: 'Next step' }, { value: 'none', label: 'None' }] };
+    const { unmount } = renderPage({ groupConfig: group });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none');
+    expect(onChange).toHaveBeenCalledWith('none');
+    unmount();
+    renderPage({ groupConfig: { ...group, hidden: true } });
+    expect(screen.queryByRole('combobox', { name: 'Group by' })).not.toBeInTheDocument();
+  });
+
+  it('shows the saved-views slot beside the view menu', () => {
+    renderPage({
+      viewsConfig: {
+        semantics: 'menu', ariaLabel: 'Order lists', value: 'all', onChange: () => {}, options: [{ value: 'all', label: 'All', count: 24 }],
+        savedViewsSlot: <button type="button">Saved views</button>,
+      },
+    });
+    expect(screen.getByRole('combobox', { name: 'Order lists' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saved views' })).toBeInTheDocument();
+  });
+
+  it('says how many rows are shown', () => {
+    renderPage({ showing: { shown: 3, total: 24 } });
+    expect(screen.getByText(/3 of 24/)).toBeInTheDocument();
+  });
+
+  it('has no serious accessibility violation with cards, views, search and group-by on', async () => {
+    const { container } = renderPage({
+      primaryAction: <button type="button">New order</button>,
+      summary: { cards },
+      viewsConfig: { semantics: 'menu', ariaLabel: 'Order lists', value: 'all', onChange: () => {}, options: [{ value: 'all', label: 'All', count: 24 }] },
+      searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+      groupConfig: { label: 'Group by', value: 'next', onChange: () => {}, options: [{ value: 'next', label: 'Next step' }] },
+      showing: { shown: 3, total: 24 },
+    });
+    const { blocking } = await axeViolations(container);
+    expect(blocking).toEqual([]);
+  });
+});

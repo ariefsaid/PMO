@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -28,7 +28,7 @@ vi.mock('@/src/hooks/useProjectStageEntries', () => ({
   useStageEntryMutations: () => ({ redate: { mutateAsync: vi.fn() }, addSkipped: { mutateAsync: vi.fn() } }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => false }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => false }));
 vi.mock('@/src/lib/repositories', async (orig) => {
   const actual = await orig() as typeof import('@/src/lib/repositories');
   return { ...actual, repositories: { ...actual.repositories, project: { ...actual.repositories.project, transition: transitionProject } } };

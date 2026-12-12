@@ -4,21 +4,17 @@ import { HistorySection } from '@/src/components/history/HistorySection';
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  Card,
-  CardHead,
-  CardPad,
-  Button,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  AccessDenied,
-  useToast,
-} from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -239,7 +235,7 @@ const ContactDetail: React.FC = () => {
             aria-expanded={logFormOpen}
             onClick={() => setLogFormOpen((open) => !open)}
           >
-            {t('contactDetail.activity.logAction', 'Log activity')}
+            <Icon name="plus" />{t('contactDetail.activity.logAction', 'Log activity')}
           </Button>
         ) : undefined}
         actions={canEdit ? (
@@ -249,7 +245,7 @@ const ContactDetail: React.FC = () => {
             data-testid="contact-edit"
             onClick={() => setEditOpen(true)}
           >
-            {t('contactDetail.edit', 'Edit')}
+            <Icon name="pencil" />{t('contactDetail.edit', 'Edit')}
           </Button>
         ) : undefined}
         actionsAfterPrimary

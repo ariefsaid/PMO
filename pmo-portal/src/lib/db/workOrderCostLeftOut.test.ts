@@ -38,6 +38,14 @@ describe('parseWorkOrderCostLeftOut', () => {
     ]);
   });
 
+  it('#2983 a refusal names the field it refuses', () => {
+    const base = { workOrderId: 'wo-1', pricesHidden: false, labourCostEnabled: false, stockIssueCostEnabled: false };
+    expect(() => parseWorkOrderCostLeftOut({ ...base, pricesHidden: 'no', items: [] })).toThrow(/pricesHidden/);
+    expect(() => parseWorkOrderCostLeftOut({ ...base, items: [{ kind: 'unpaid_bill', count: 0, currency: null, total: null }] })).toThrow(/items\[0\]\.count/);
+    expect(() => parseWorkOrderCostLeftOut({ ...base, items: [{ kind: 'unpaid_bill', count: 1, currency: 'IDR', total: 'NaN' }] })).toThrow(/items\[0\]\.total/);
+    expect(() => parseWorkOrderCostLeftOut({ ...base, items: [{ kind: 'bogus', count: 1, currency: null, total: null }] })).toThrow(/items\[0\]\.kind/);
+  });
+
   it('rejects malformed rows, unknown kinds, zero counts, and mismatched currency/total', () => {
     expect(() => parseWorkOrderCostLeftOut(null)).toThrow(AppError);
     expect(() => parseWorkOrderCostLeftOut({ workOrderId: 'wo-1', pricesHidden: false, labourCostEnabled: false, stockIssueCostEnabled: false, items: [{ kind: 'bogus', count: 1, currency: null, total: null }] })).toThrow(AppError);

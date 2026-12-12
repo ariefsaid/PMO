@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ set: vi.fn(), refetch: vi.fn().mockResolvedValue(undefined), source: 'site_reports', isError: false }));
 vi.mock('@/src/lib/repositories/materialRequests', async (orig) => {

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  EntityFormModal, FormGrid, NumberField, SelectField, TextField, useEntityForm, useToast, type SubmitError,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useCreateAsset, useCreateRentedAsset, useUpdateAsset } from '@/src/hooks/useEquipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -28,6 +30,7 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
   const form = useEntityForm({
     initialValues: {
       code: asset?.code ?? '', name: asset?.name ?? '', unit: asset?.default_unit ?? 'hours',
+      clientRef: asset?.client_ref ?? '', clientPass: asset?.client_pass_status ?? 'not_required',
       ownership: 'owned', vendor: '', rate: '', basis: 'day', currency: 'IDR', rentedFrom: '', rentedTo: '',
     },
     idPrefix: 'equipment-asset',
@@ -44,7 +47,7 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
       return errors;
     },
   });
-  const f = (key: 'code' | 'name' | 'vendor' | 'rate' | 'rentedFrom' | 'rentedTo') => form.fieldProps(key);
+  const f = (key: 'code' | 'name' | 'clientRef' | 'vendor' | 'rate' | 'rentedFrom' | 'rentedTo') => form.fieldProps(key);
   const rented = !editing && form.values.ownership === 'rented';
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,7 +55,15 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
     void form.handleSubmit(async (v) => {
       try {
         if (asset) {
-          await update.mutateAsync({ id: asset.id, patch: { code: v.code.trim(), name: v.name.trim(), default_unit: v.unit as 'hours' | 'days' } });
+          await update.mutateAsync({
+            id: asset.id,
+            patch: {
+              code: v.code.trim(), name: v.name.trim(), default_unit: v.unit as 'hours' | 'days',
+              // #3097: the client's own reference and the state of their site pass ride the unit's edit right.
+              client_ref: v.clientRef.trim() || null,
+              client_pass_status: v.clientPass as 'not_required' | 'pending' | 'approved' | 'rejected',
+            },
+          });
           toast(t('equipment:assets.updated', 'Equipment saved'), undefined, 'success');
         } else if (v.ownership === 'rented') {
           await createRented.mutateAsync({
@@ -82,6 +93,16 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
         <TextField label={t('equipment:assets.name', 'Name')} required {...f('name')} />
         <SelectField label={t('equipment:assets.unit', 'Default unit')} value={form.values.unit} onChange={(v) => form.setValue('unit', v)}
           options={[{ value: 'hours', label: t('equipment:unit.hours', 'hours') }, { value: 'days', label: t('equipment:unit.days', 'days') }]} />
+        {editing && <>
+          <TextField label={t('equipment:assets.clientRef', 'Client reference')} {...f('clientRef')} />
+          <SelectField label={t('equipment:assets.clientPass', 'Client pass')} value={form.values.clientPass} onChange={(v) => form.setValue('clientPass', v)}
+            options={[
+              { value: 'not_required', label: t('equipment:assets.pass.not_required', 'Not required') },
+              { value: 'pending', label: t('equipment:assets.pass.pending', 'Pending') },
+              { value: 'approved', label: t('equipment:assets.pass.approved', 'Approved') },
+              { value: 'rejected', label: t('equipment:assets.pass.rejected', 'Rejected') },
+            ]} />
+        </>}
         {!editing && <SelectField label={t('equipment:assets.ownership', 'Owned or rented')} value={form.values.ownership} onChange={(v) => form.setValue('ownership', v)}
           options={[{ value: 'owned', label: t('equipment:assets.owned', 'Owned') }, { value: 'rented', label: t('equipment:assets.rented', 'Rented') }]} />}
         {rented && <>

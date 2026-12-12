@@ -154,6 +154,12 @@ describe('listTimesheets', () => {
 // ---------------------------------------------------------------------------
 
 describe('createDraftTimesheet', () => {
+  it('preserves structured database refusal detail on a failed write', async () => {
+    builderResolving({ data: null, error: { message: 'ATT_LOCKED: changed wording', code: 'P0001', details: '{"date":"2026-06-08"}' } });
+    await expect(createDraftTimesheet('2026-06-08', 'u1')).rejects.toMatchObject({
+      message: 'ATT_LOCKED: changed wording', code: 'P0001', details: '{"date":"2026-06-08"}',
+    });
+  });
   it('AC-TSE-019: createDraftTimesheet inserts (user_id, week_start_date, status=Draft), sends NO org_id, throws TimesheetWriteError preserving error.code', async () => {
     const newRow = {
       id: 'ts-new', org_id: 'org-1', user_id: 'u1',

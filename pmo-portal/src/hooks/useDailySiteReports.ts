@@ -24,6 +24,15 @@ export function useDailySiteReports(filter: DsrListFilter, page: number) {
   return useQuery({ queryKey: dsrKeys.list(orgId, filter, page), queryFn: () => repo().list(filter, page), enabled: Boolean(orgId) });
 }
 
+export function useDailySiteReportStatusCounts(crewId: string) {
+  const orgId = useOrg();
+  return useQuery({
+    queryKey: [...root(orgId), 'status-counts', crewId] as const,
+    queryFn: () => repo().countByStatus(crewId ? { crewId } : {}),
+    enabled: Boolean(orgId),
+  });
+}
+
 export function useDailySiteReport(id: string | undefined) {
   const orgId = useOrg();
   return useQuery({ queryKey: dsrKeys.detail(orgId, id), queryFn: () => repo().get(id as string), enabled: Boolean(orgId && id) });
@@ -90,6 +99,10 @@ export function useDailySiteReportMutations(projectId?: string) {
     correct: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().correct(v.id, v.reason), ...progressOpts }),
     uploadPhoto: useMutation({
       mutationFn: (v: { report: Pick<DsrReport, 'id' | 'org_id'>; file: File; kind?: DsrPhoto['kind'] }) => repo().uploadPhoto(v.report, v.file, v.kind),
+      onSuccess: refreshReports,
+    }),
+    removePhoto: useMutation({
+      mutationFn: (photo: Pick<DsrPhoto, 'id' | 'file_path'>) => repo().removePhoto(photo),
       onSuccess: refreshReports,
     }),
   };

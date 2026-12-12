@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 
@@ -119,7 +119,7 @@ describe('Procurement — Engineer own-scoped view (A-3)', () => {
     // No own-scoping framing for a manager.
     expect(screen.queryByRole('heading', { name: 'Your procurements' })).not.toBeInTheDocument();
     // The PM opens the full list: every requester's rows for the PM's projects, including u-other's.
-    await userEvent.click(screen.getByRole('tab', { name: /^All/ }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Procurement lists' }), screen.getByRole('option', { name: /^All/ }));
     expect(screen.getByText('Crane hire')).toBeInTheDocument();
     expect(screen.getByText('Scaffolding rental')).toBeInTheDocument();
   });
@@ -128,6 +128,6 @@ describe('Procurement — Engineer own-scoped view (A-3)', () => {
 it("JOB-BQ9 Buyer discovers a purchase raised by quality", async () => {
  auth.role = "Engineer"; auth.mayOrder = true;
  renderAs('Engineer');
- await userEvent.click(screen.getByRole('tab', { name: /^All/ }));
+ await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Procurement lists' }), screen.getByRole('option', { name: /^All/ }));
  expect(screen.getByText("Scaffolding rental")).toBeInTheDocument();
 });

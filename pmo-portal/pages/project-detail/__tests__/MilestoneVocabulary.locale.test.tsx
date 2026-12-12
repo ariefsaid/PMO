@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 
 const milestoneState = {
@@ -33,7 +33,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Project Manager' }),
 }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 import MilestoneStrip from '../MilestoneStrip';
 

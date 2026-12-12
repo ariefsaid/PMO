@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { buildSurveyContext, showSurvey } from '@/src/lib/analytics';
 import { useSurveyId } from '@/src/hooks/useSurveyId';
 

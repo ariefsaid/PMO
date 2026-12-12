@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { Role } from '@/src/auth/AuthContext';
 
 const { procurement, m365RecordFolders } = vi.hoisted(() => ({

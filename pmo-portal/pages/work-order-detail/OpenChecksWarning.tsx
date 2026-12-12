@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWorkOrderChecks } from '@/src/hooks/useWorkOrderChecks';
-import { ListState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 
 /** Names a work order's checks still open, inside its Issue confirm (#2898). Never blocks Issue; nothing when all are done. */
 export const OpenChecksWarning: React.FC<{ projectId: string; workOrderId: string }> = ({ projectId, workOrderId }) => {

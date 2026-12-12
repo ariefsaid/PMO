@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 // @vitest-environment jsdom
 /**
  * AC-M365DOC-069/071 — the project Documents register mounts the one Create-folder action, driven
@@ -9,7 +11,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider, useEffectiveRole } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 import { AppError } from '@/src/lib/appError';
@@ -20,6 +22,7 @@ const { docsState, ensure } = vi.hoisted(() => ({
   ensure: vi.fn(),
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(docsState, options),
   useDocuments: () => docsState,
   useDocumentMutations: () => ({
     create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() },

@@ -1,10 +1,15 @@
 import React, { useContext, useMemo, useState } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Card, CardHead, CardPad, ConfirmDialog, DataTable, DateField, EntityFormModal, FormGrid, Icon, ListState, SelectField,
-  useEntityForm, useToast, type Column, type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useCrewMembers, useCrewSchedule, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
@@ -16,6 +21,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { uncoveredLoanDays } from '@/src/lib/crewLoanCoverage';
 import { useCrewErrorText } from './crewErrors';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** Lend a worker from their home crew to another crew for a period (FR-LOAN-001/002). */
 const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[] }> = ({ onClose, allowedCrewIds }) => {
   const { t } = useTranslation('crews');

@@ -1,15 +1,7 @@
 import React, { useMemo } from 'react';
-import {
-  EntityFormModal,
-  type SubmitError,
-  SelectField,
-  TextField,
-  Combobox,
-  FormSection,
-  useEntityForm,
-  Icon,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { SelectField, TextField, Combobox, FormSection, useEntityForm, type ComboboxOption } from '@/src/components/ui';
+import { EntityFormModal, type SubmitError } from '@/src/components/templates/EntityFormModal';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { UserDirectoryRow, UserManagerChoice, UserRole } from '@/src/lib/db/adminUsers';

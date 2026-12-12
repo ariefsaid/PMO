@@ -9,6 +9,7 @@ import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
 import { createJobRoleUser } from '../support/jobRoleUser'
 import { userClient } from '../support/stockFixture';
 import { ADMIN_SEED_EMAIL } from '../support/transferJourney';;
+import { waitingReportLink } from '../support/waitingReports';
 
 test.setTimeout(180_000);
 
@@ -64,8 +65,7 @@ test('JOB-BQ2 a submitted report waits at zero validated revenue until another p
     await page.context().clearCookies();
     await pcm.signIn(page);
     await page.goto('/site-reports');
-    const queue = page.getByTestId('dsr-queue');
-    const link = queue.getByRole('link', { name: new RegExp(`${run} grader`) });
+    const link = await waitingReportLink(page, new RegExp(`${run} grader`));
     await expect(link).toBeVisible({ timeout: 15_000 });
     await link.click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted');

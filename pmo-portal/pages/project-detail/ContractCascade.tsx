@@ -3,7 +3,14 @@ import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
-import { buttonClasses, CardHead, CardPad, DataTable, Drawer, HelpPopover, ListState, ProgressBar, StatusPill, Tooltip, type Column, type RowMenuItem } from '@/src/components/ui';
+import { ProgressBar } from '@/src/components/blocks/figures';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { CardHead, CardPad } from '@/src/components/blocks/Card';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
@@ -20,6 +27,7 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectDrawdown from './ProjectDrawdown';
 
+import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 type InvoiceRowWithWorkOrder = SalesInvoiceRow & { work_order_id?: string | null };
 
 interface UnorderedLine {

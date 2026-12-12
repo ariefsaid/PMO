@@ -79,6 +79,7 @@
   },
   "settings": {
     "title": "Monthly plan settings",
+    "navLabel": "On this page",
     "back": "Monthly plan",
     "adminOnly": "Only an Admin can change the plan settings.",
     "switchTitle": "Use the monthly plan",

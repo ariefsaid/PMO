@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { bandsValid } from '@/src/lib/workOrderPerformance';
 
 const h = vi.hoisted(() => ({ settings: { data: undefined as unknown, isError: false, refetch: vi.fn() }, save: vi.fn(), canManage: true }));

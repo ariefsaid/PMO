@@ -33,7 +33,7 @@ export function ok(step: string, r: { error: { message: string } | null }): void
 export const runId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
 /** A USD client project managed by the seed PM, with `n` issued work orders. */
-export async function projectWithWorkOrders(admin: SupabaseClient, run: string, titles: string[], opts: { orderValue?: number; managerId?: string } = {}) {
+export async function projectWithWorkOrders(admin: SupabaseClient, run: string, titles: string[], opts: { orderValue?: number; managerId?: string; startDate?: string | null; endDate?: string | null } = {}) {
   const project = need('project', await admin.from('projects').insert(managedProject(opts.managerId ?? PM_ID, {
     org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD',
   })).select('id').single());
@@ -44,6 +44,7 @@ export async function projectWithWorkOrders(admin: SupabaseClient, run: string, 
     ok('work order', await admin.from('work_orders').insert({
       id, org_id: ORG_ID, project_id: project.id, title: `${run} ${title}`, status: 'Issued', wo_number: number,
       issued_at: new Date().toISOString(), order_value: opts.orderValue ?? 100_000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
+      start_date: opts.startDate ?? null, end_date: opts.endDate ?? null,
     }));
     workOrders.push({ id, number, title: `${run} ${title}` });
   }

@@ -1,7 +1,10 @@
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, Icon, StatusPill, Button, type StatusVariant } from '@/src/components/ui';
+import { Card } from '@/src/components/blocks/Card';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { tierLabel } from './integrationLabels';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { formatDay } from '@/src/lib/format';

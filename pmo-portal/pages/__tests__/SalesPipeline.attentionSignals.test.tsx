@@ -37,7 +37,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -305,7 +305,7 @@ describe('AC-IXD-PIPE-W5-C5 — Pipeline table attention signals (N14)', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
     const winBar = screen.getByRole('progressbar', { name: /% Go 92%/i });
     const fill = winBar.querySelector('[data-testid="progress-fill"]')!;
-    expect(fill).toHaveClass('bg-primary');
+    expect(fill).toHaveClass('bg-primary-text');
     expect(fill).not.toHaveClass('bg-destructive');
   });
 

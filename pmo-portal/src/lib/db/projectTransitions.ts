@@ -159,7 +159,7 @@ export async function listPipelineStageConfig(): Promise<PipelineStageConfig[]> 
   const { data, error } = await supabase
     .from('pipeline_stage_config')
     .select('status, win_probability');
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return ((data ?? []) as Array<{ status: string; win_probability: string | number }>).map(r => ({
     status: r.status as ProjectStatus,
     go_probability: Number(r.win_probability),

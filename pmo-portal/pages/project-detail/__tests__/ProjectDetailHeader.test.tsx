@@ -4,7 +4,8 @@ import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
-import { ToastProvider, Tooltip } from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -45,7 +46,7 @@ const { roleBox, desktopBox, projectMutations } = vi.hoisted(() => ({
 }));
 const orgTodayBox = vi.hoisted(() => ({ value: '2026-11-11' }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => orgTodayBox.value }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
 // B-0.2: useProjectBudget is now called from ProjectDetailHeader to get the DERIVED
 // budget (Σ Active-version line-items). Default: 4_200_000 (real budget, not the
 // stale stored budget 4_700_000 on the onHand fixture).
@@ -819,29 +820,6 @@ describe('ProjectDetailHeader — Actual tile derives from mapped project financ
     expect(actualTile!.textContent).toContain('$3,700,000');
     expect(actualTile!.textContent).not.toContain('$4,000,000');
     expect(actualTile!.textContent).not.toContain('$0');
-  });
-});
-
-// ── content-over-containers (monochrome-calm reskin, L2-RECORD) ──────────────
-// The delivery finance strip + contract-value row sit directly on the canvas —
-// no card-in-card box (a borderless StatTiles strip + a de-boxed SoD row). Fewer
-// boxes, more air; the KPI values + SoD gating behavior are unchanged.
-describe('ProjectDetailHeader — content-over-containers (L2-RECORD)', () => {
-  it('the finance stat strip is borderless (no card frame around the KPIs)', () => {
-    renderHeader('Project Manager', onHand, 2_100_000);
-    const strip = document.querySelector('[data-testid="stat-tiles"]') as HTMLElement;
-    expect(strip).toBeInTheDocument();
-    expect(strip.className).not.toContain('border-border');
-    expect(strip.className).not.toContain('bg-border');
-    expect(strip.className).not.toContain('rounded-lg');
-  });
-
-  it('the contract-value SoD row sits on the canvas (no card box)', () => {
-    renderHeader('Project Manager', onHand, 2_100_000);
-    const sod = screen.getByTestId('contract-value-sod');
-    expect(sod.className).not.toContain('bg-card');
-    expect(sod.className).not.toContain('border-border');
-    expect(sod.className).not.toContain('rounded-lg');
   });
 });
 

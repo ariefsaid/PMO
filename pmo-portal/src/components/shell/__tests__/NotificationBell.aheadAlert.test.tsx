@@ -10,7 +10,6 @@ vi.mock('react-router', async (importOriginal) => {
   const real = await importOriginal<typeof import('react-router')>();
   return { ...real, useNavigate: () => mockNavigate };
 });
-vi.mock('@/src/hooks/useAssistantPanel', () => ({ useAssistantPanel: () => ({ openPanel: vi.fn(), openThread: vi.fn() }) }));
 
 const listNotifications = vi.fn();
 vi.mock('@/src/lib/db/notifications', () => ({

@@ -1,23 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
+import { OwnerCell } from '@/src/components/blocks/OwnerCell';
+import { StatusBadge } from '@/src/components/blocks/StatusBadge';
+import type { Tone } from '@/src/components/blocks/tone';
+import { ChevronLeftIcon, ChevronRightIcon, FunnelIcon, FunnelXIcon } from 'lucide-react';
+import { Badge } from '@/src/components/reui/badge';
+import { Button } from '@/src/components/shadcn/button';
+import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import {
-  Toolbar,
-  SearchMini,
-  ListState,
-  DataTable,
-  StatusPill,
-  Button,
-  Icon,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/src/components/shadcn/dropdown-menu';
 import { useTranslation } from 'react-i18next';
-import { roleVariant } from '@/src/lib/status/statusVariants';
 import { formatNumberWhole } from '@/src/lib/format';
 import { scrollBehavior } from '@/src/lib/motion';
-import type { UserDirectoryRow } from '@/src/lib/db/adminUsers';
-import { Avatar } from '@/src/components/ui/Avatar';
-import { initialsOf } from './avatar';
+import type { UserDirectoryRow, UserRole } from '@/src/lib/db/adminUsers';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -26,6 +26,7 @@ import { usePeople } from '@/src/hooks/usePeople';
 import { formatCalendarDayInTimeZone } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
+import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /**
  * The Administration › Users directory (CROSS-65 / XG01-002): the body block — toolbar + search,
  * the load/empty/error states, the columns, the per-row action menu and the same-screen manager
@@ -72,7 +73,28 @@ export interface UserDirectoryProps {
   onEditRole: (u: UserDirectoryRow) => void;
   onChangeManager: (u: UserDirectoryRow) => void;
   onSetStatus: (u: UserDirectoryRow, status: 'active' | 'disabled') => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  /** Access levels to keep; empty keeps all. The server applies it, so the count stays exact. */
+  roleFilter?: UserRole[];
+  onRoleFilterChange?: (roles: UserRole[]) => void;
+  statusFilter?: 'active' | 'disabled';
+  onStatusFilterChange?: (status: 'active' | 'disabled' | undefined) => void;
+  /** The card's title band: the screen name, a line under the count, and the header action. */
+  title?: string;
+  note?: string;
+  actions?: React.ReactNode;
 }
+
+const NO_ROLES: UserRole[] = [];
+const noop = () => {};
+
+/** One colour per access level, so a column of roles reads at a glance. */
+const ROLE_TONE: Record<string, Tone> = {
+  Admin: 'danger',
+  Executive: 'info',
+  Finance: 'warning',
+  'Project Manager': 'positive',
+};
 
 export const UserDirectory: React.FC<UserDirectoryProps> = ({
   rows,
@@ -95,6 +117,14 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   onEditRole,
   onChangeManager,
   onSetStatus,
+  onPageSizeChange,
+  roleFilter = NO_ROLES,
+  onRoleFilterChange = noop,
+  statusFilter,
+  onStatusFilterChange = noop,
+  title,
+  note,
+  actions,
 }) => {
   const { t } = useTranslation();
   const roleNames = useRoleLabels();
@@ -161,30 +191,19 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return () => clearTimeout(timer);
   }, [focus?.state, focus?.userId, rows]);
 
-  const columns: Column<UserDirectoryRow>[] = [
+  const filterCount = roleFilter.length;
+  const allColumns: Column<UserDirectoryRow>[] = [
     {
       key: 'user',
       header: t('admin.users.columns.user', 'User'),
-      cell: (u) => (
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={u.full_name} size="md" decorative initials={initialsOf(u.full_name)} />
-          <div className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate font-semibold" title={u.full_name}>
-              {u.full_name}
-            </span>
-            <span className="truncate text-control text-muted-foreground" title={u.email}>
-              {u.email}
-            </span>
-          </div>
-        </div>
-      ),
+      cell: (u) => <OwnerCell size="md" name={u.full_name} detail={u.email} empty="" />,
     },
     {
       key: 'role',
       header: t('admin.users.columns.role', 'Access level'),
       cell: (u) => (
         <span>
-          <StatusPill variant={roleVariant(u.role)}>{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</StatusPill>
+          <StatusBadge tone={ROLE_TONE[u.role] ?? 'neutral'}>{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</StatusBadge>
           {u.built_in_role && <span className="ml-2 text-muted-foreground">{roleNames.label(u.role)}</span>}
           {isSoleAdmin(u) && <span className="ml-2 text-muted-foreground">{t('administration:onlyActiveAdmin', 'The only active Admin cannot be disabled')}</span>}
           {setupGap(u) === 'unknown' && (
@@ -207,16 +226,15 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
         </span>
       ),
     },
-    // Everyone active is the normal case: the column appears only once someone is disabled.
-    ...(rows.some((u) => u.status === 'disabled') ? [{
+    {
       key: 'status',
       header: t('admin.users.columns.status', 'Status'),
       cell: (u: UserDirectoryRow) => (
-        <StatusPill record="user" state={u.status === 'disabled' ? 'Disabled' : 'Active'}>
+        <StatusBadge tone={u.status === 'disabled' ? 'neutral' : 'positive'}>
           {u.status === 'disabled' ? t('admin.users.status.disabled', 'Disabled') : t('admin.users.status.active', 'Active')}
-        </StatusPill>
+        </StatusBadge>
       ),
-    }] : []),
+    },
     {
       key: 'manager',
       header: t('admin.users.columns.manager', 'Manager'),
@@ -243,6 +261,9 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     },
   ];
 
+  const columnVisibility = useColumnVisibility('admin-users', allColumns, currentUserId);
+  const columns = allColumns;
+
   const rowMenu = (u: UserDirectoryRow): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
     // 0179 (profiles_hierarchy_write): the write RLS denies an Admin editing their OWN
@@ -267,101 +288,159 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return items;
   };
 
+  const range = t('administration:admin.users.pager.range', '{{from}}–{{to}} of {{total}}', {
+    from: formatNumberWhole((page - 1) * pageSize + 1),
+    to: formatNumberWhole(Math.min(page * pageSize, total)),
+    total: formatNumberWhole(total),
+  });
+
+  const filtersMenu = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+          <FunnelIcon aria-hidden />{t('administration:admin.users.filters.button', 'Filters')}
+          {filterCount > 0 && <Badge variant="secondary" radius="full" className="tabular-nums">{filterCount}</Badge>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-auto min-w-52">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('admin.users.columns.role', 'Access level')}</DropdownMenuLabel>
+            {roleNames.options.map((o) => (
+              <DropdownMenuCheckboxItem
+                key={o.value}
+                checked={roleFilter.includes(o.value)}
+                onCheckedChange={(on) => onRoleFilterChange(on ? [...roleFilter, o.value] : roleFilter.filter((r) => r !== o.value))}
+              >
+                {o.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {(filterCount > 0 || statusFilter !== undefined || typed !== '') && (
+        <Button variant="outline" size="sm" onClick={() => { setTyped(''); onRoleFilterChange([]); onStatusFilterChange(undefined); }}>
+          <FunnelXIcon aria-hidden />{t('administration:admin.users.filters.clear', 'Clear')}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <>
-      {/* Toolbar */}
-      {state !== 'loading' && (
-        <Toolbar standalone>
-          <span className="text-control font-semibold">{t('admin.users.allUsers', 'All users')}</span>
-          {state === undefined && (
-            <span className="text-control text-muted-foreground tabular" data-testid="admin-users-total">{formatNumberWhole(total)}</span>
-          )}
-          <SearchMini
-            placeholder={t('admin.users.search.placeholder', 'Search by name or email…')}
-            aria-label={t('admin.users.search.label', 'Search users')}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto sm:w-80"
+    <div className="min-w-0">
+    {/* The Administration title row carries the one title: the count chip follows it and the invite action ends it. */}
+    {state === undefined && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{total}</Badge></AdministrationTitleAddon>}
+    {actions && <AdministrationActions>{actions}</AdministrationActions>}
+    <ListPage
+      title={title ?? t('admin.users.allUsers', 'All users')}
+      headingLevel={2}
+      hideHeader
+      banner={state === undefined ? note : undefined}
+      searchConfig={{
+        value: typed,
+        onChange: setTyped,
+        pending: state === 'loading',
+        placeholder: t('admin.users.search.placeholder', 'Search by name or email…'),
+        ariaLabel: t('admin.users.search.label', 'Search users'),
+      }}
+      viewsConfig={{
+        semantics: 'menu',
+        ariaLabel: t('administration:admin.users.columns.status', 'Status'),
+        value: statusFilter ?? 'all',
+        onChange: (v) => onStatusFilterChange(v === 'all' ? undefined : (v as 'active' | 'disabled')),
+        pending: state === 'loading',
+        options: [
+          { value: 'all', label: t('administration:admin.users.filters.allStatus', 'All') },
+          { value: 'active', label: t('admin.users.status.active', 'Active') },
+          { value: 'disabled', label: t('admin.users.status.disabled', 'Disabled') },
+        ],
+      }}
+      filterBuilder={state === 'loading' ? undefined : filtersMenu}
+      columnsConfig={state === undefined ? columnVisibility.columnsConfig : undefined}
+      mobileToolbarTestId="admin-users-toolbar"
+      desktopToolbarTestId="admin-users-toolbar"
+    >
+        {state === 'loading' && <ListState variant="loading" shape="table" columns={7} rows={6} />}
+
+        {state === 'error' && (
+          <ListState
+            variant="error"
+            title={t('admin.users.error.title', "Couldn't load users")}
+            sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
+            retryLabel={t('admin.retry', 'Retry')}
+            onRetry={onRetry}
           />
-        </Toolbar>
-      )}
+        )}
 
-      {/* Body */}
-      {state === 'loading' && (
-        <div className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" shape="table" columns={7} rows={6} />
-        </div>
-      )}
+        {state === 'empty' && (
+          <ListState
+            variant="empty"
+            icon="admin"
+            title={t('admin.users.empty.title', 'No users yet')}
+            sub={t('admin.users.empty.sub', 'People appear here once they are invited to the workspace.')}
+          />
+        )}
 
-      {state === 'error' && (
-        <ListState
-          variant="error"
-          title={t('admin.users.error.title', "Couldn't load users")}
-          sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
-          retryLabel={t('admin.retry', 'Retry')}
-          onRetry={onRetry}
-        />
-      )}
-
-      {state === 'empty' && (
-        <ListState
-          variant="empty"
-          icon="admin"
-          title={t('admin.users.empty.title', 'No users yet')}
-          sub={t('admin.users.empty.sub', 'People appear here once they are invited to the workspace.')}
-        />
-      )}
-
-      {state === undefined && (
-        <>
-          {focus && (
-            <div role="status" data-testid="admin-users-focus" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-control">
-              <span>
-                {focus.state === 'locating'
-                  ? t('administration:admin.users.focus.locating', 'Finding {{name}}…', { name: focus.name })
-                  : focus.state === 'error'
-                    ? t('administration:admin.users.focus.error', "Couldn't find where {{name}} is in the directory.", { name: focus.name })
-                    : focus.state === 'unavailable'
-                      ? t('administration:admin.users.focus.unavailable', '{{name}} is no longer in your directory.', { name: focus.name })
-                      : t('administration:admin.users.focus.showing', 'Showing {{name}}', { name: focus.name })}
-              </span>
-              <span className="flex gap-2">
-                {focus.state === 'error' && (
-                  <Button variant="ghost" size="sm" onClick={focus.onRetry}>{t('administration:admin.users.focus.retry', 'Retry')}</Button>
+        {state === undefined && (
+          <>
+            {focus && (
+              <div role="status" data-testid="admin-users-focus" className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-3 py-2 text-sm">
+                <span>
+                  {focus.state === 'locating'
+                    ? t('administration:admin.users.focus.locating', 'Finding {{name}}…', { name: focus.name })
+                    : focus.state === 'error'
+                      ? t('administration:admin.users.focus.error', "Couldn't find where {{name}} is in the directory.", { name: focus.name })
+                      : focus.state === 'unavailable'
+                        ? t('administration:admin.users.focus.unavailable', '{{name}} is no longer in your directory.', { name: focus.name })
+                        : t('administration:admin.users.focus.showing', 'Showing {{name}}', { name: focus.name })}
+                </span>
+                <span className="flex gap-2">
+                  {focus.state === 'error' && (
+                    <Button variant="ghost" size="sm" onClick={focus.onRetry}>{t('administration:admin.users.focus.retry', 'Retry')}</Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={focus.onReturn}>{t('administration:admin.users.focus.return', 'Back to your page')}</Button>
+                </span>
+              </div>
+            )}
+            <div ref={tableRef} aria-busy={busy || undefined}>
+              <DataTable<UserDirectoryRow>
+                embedded
+                rows={rows}
+                columns={columns}
+                hiddenColumns={columnVisibility.hiddenColumns}
+                cardMenuCorner
+                mobileCardTitle={(u) => columns[0].cell(u)}
+                mobileCardDetails={(u) => (
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">{columns[1].cell(u)}{columns[2].cell(u)}</span>
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-control text-muted-foreground">{columns[3].header}{columns[3].cell(u)}</span>
+                  </span>
                 )}
-                <Button variant="ghost" size="sm" onClick={focus.onReturn}>{t('administration:admin.users.focus.return', 'Back to your page')}</Button>
-              </span>
+                rowKey={(u) => u.id}
+                rowTarget={(u) => rowDomId(u.id)}
+                rowMenu={canManage || canDisable ? rowMenu : undefined}
+                state={rows.length === 0 ? 'empty' : undefined}
+                emptyTitle={t('admin.users.noMatch.title', 'No users match your search')}
+                emptySub={t('admin.users.noMatch.sub', 'Try a different name or email.')}
+                tableId="adminusers-table"
+              />
             </div>
-          )}
-          <div ref={tableRef} aria-busy={busy || undefined}>
-            <DataTable<UserDirectoryRow>
-              rows={rows}
-              columns={columns}
-              rowKey={(u) => u.id}
-              rowTarget={(u) => rowDomId(u.id)}
-              rowMenu={canManage || canDisable ? rowMenu : undefined}
-              state={rows.length === 0 ? 'empty' : undefined}
-              emptyTitle={t('admin.users.noMatch.title', 'No users match your search')}
-              emptySub={t('admin.users.noMatch.sub', 'Try a different name or email.')}
-            tableId="adminusers-table" />
-          </div>
-          {total > 0 && (
-            <nav aria-label={t('administration:admin.users.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-              <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true">
-                {t('administration:admin.users.pager.range', '{{from}}–{{to}} of {{total}}', {
-                  from: formatNumberWhole((page - 1) * pageSize + 1),
-                  to: formatNumberWhole(Math.min(page * pageSize, total)),
-                  total: formatNumberWhole(total),
-                })}
-              </span>
-              <span className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1 || busy} onClick={() => onPageChange(page - 1)} aria-label={t('administration:admin.users.pager.prev', 'Previous page')}><Icon name="back" aria-hidden="true" /></Button>
-                <Button variant="outline" size="sm" disabled={page * pageSize >= total || busy} onClick={() => onPageChange(page + 1)} aria-label={t('administration:admin.users.pager.next', 'Next page')}><Icon name="chev" aria-hidden="true" /></Button>
-              </span>
-            </nav>
-          )}
-        </>
-      )}
-    </>
+            {total > 0 && (
+              <nav aria-label={t('administration:admin.users.pager.label', 'Pages')} className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">
+                {onPageSizeChange ? <label className="flex items-center gap-2">
+                  {t('administration:admin.users.pager.rowsPerPage', 'Rows per page')}
+                  <NativeSelect size="sm" value={String(pageSize)} onChange={(e) => onPageSizeChange(Number(e.target.value))}>
+                    {[10, 25, 50].map((n) => <NativeSelectOption key={n} value={String(n)}>{n}</NativeSelectOption>)}
+                  </NativeSelect>
+                </label> : <span />}
+                <span className="flex items-center gap-1.5">
+                  <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true" className="me-1.5">{range}</span>
+                  <Button variant="outline" size="icon-sm" disabled={page <= 1 || busy} onClick={() => onPageChange(page - 1)} aria-label={t('administration:admin.users.pager.prev', 'Previous page')}><ChevronLeftIcon aria-hidden /></Button>
+                  <Button variant="outline" size="icon-sm" disabled={page * pageSize >= total || busy} onClick={() => onPageChange(page + 1)} aria-label={t('administration:admin.users.pager.next', 'Next page')}><ChevronRightIcon aria-hidden /></Button>
+                </span>
+              </nav>
+            )}
+          </>
+        )}
+    </ListPage>
+    </div>
   );
 };

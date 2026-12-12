@@ -1,48 +1,80 @@
 ---
 name: tdd
-description: Test-driven development — the red→green→refactor loop that produces tests worth keeping. Use when building features or fixing bugs test-first, when the user mentions "red-green-refactor", or wants integration tests. Project-upgraded override — Matt's seam/anti-pattern structure fused with the project's enforcement discipline. In Claude Director sessions the superpowers plugin owns TDD; this vendored copy carries the same discipline to pi dispatches, which cannot load plugins.
+description: Test-driven development. Use when implementing or changing any logic, fixing a bug (reproduce with a failing test first), adding tests to existing code, or when the user mentions "red-green-refactor" or integration tests.
 ---
 
 # Test-Driven Development
 
-TDD is the red → green → refactor loop. This skill is the reference that makes the loop produce tests worth keeping. Every section applies on **every** cycle.
+TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
 
-Read `docs/glossary.md` so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you touch.
-
-## The Iron Law
-```
-NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST
-```
-Wrote code before the test? **Delete it and start over.** Don't keep it "as reference", don't "adapt" it while writing tests. Thinking "skip TDD just this once"? That's rationalization; stop. (Exceptions, ask first: throwaway prototypes via `/prototype`, generated code, config.)
+When exploring the codebase, read `docs/glossary.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
 ## What a good test is
-Tests verify **behavior through public interfaces**, not implementation details. A good test reads like a specification and survives refactors. One behavior per test; if the name needs "and", split it. Real code; mocks only when unavoidable. **The owning test names its `AC-###` in its title** so `grep -r AC-XXX` finds the canonical proof (CLAUDE.md AC-id tagging). Each AC is owned by ONE test at the lowest sufficient layer — unit (Vitest/RTL) / integration (pgTAP) / e2e (Playwright) per ADR-0010.
 
-## Seams — where tests go
-A **seam** is the public boundary you test at. **Test only at pre-agreed seams** — before writing any test, write down the seams under test and confirm them (with the user, or with the plan/spec that dispatched you). Prefer the highest existing seam; the fewer seams, the better.
+Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
 
-## The loop
-1. **RED — write the failing test.** It encodes the user's real, intuitive journey to the goal and asserts the **goal** (BDD authoring rule, CLAUDE.md). Expected values come from an **independent source of truth** — never recomputed the way the code does.
-2. **Verify RED (MANDATORY, never skip).** Run the single test file. Confirm it **fails, not errors**, for the **expected reason**. Passes immediately? You're testing existing behavior — fix the test.
-3. **GREEN — minimal code to pass.** No speculative features (YAGNI).
-4. **Verify GREEN.** Test passes, others still pass, output pristine. Test fails? Fix the **code**, not the test — never bend an assertion to the app's current state.
-5. **REFACTOR.** Staying green, adding no behavior.
-6. **Repeat.** Final gate before any claim of done: the local final gate in CLAUDE.md (typecheck, lint on touched files, `vitest run --changed origin/dev`, touched e2e journeys, `supabase test db` for DB changes); CI's full `verify` decides the merge.
+See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+
+Discover how this repo builds and tests (CMake/UBT, Automation tests, CI, README) before the first test. Use its focused-test command in the loop and its full-suite command before finishing; never assume a default.
+
+Keep the physics/sim core free of rendering-engine dependencies so it is testable on its own. Test it at that level; keep engine-coupled code thin.
+
+## Seams: where tests go
+
+A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+
+**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+
+Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
+
+When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
+
+## Test levels
+
+Mostly small, fast tests; fewer as scope grows (~80/15/5).
+
+| Size | Constraints | Example |
+|---|---|---|
+| Small | one process, no I/O, no engine | physics step, math, state machines |
+| Medium | localhost/files, no external services | subsystem integration, data loading |
+| Large | full engine/editor, slow | critical end-to-end flows only |
+
+Pure logic → small. Crosses a boundary (file system, engine API) → medium. Critical end-to-end flow → large, sparingly. If you liked it, put a test on it: refactors and migrations don't owe you bug-catching, your tests do.
+
+## Writing tests
+
+- **State, not interactions.** Assert outcomes, not which methods were called.
+- **Arrange-Act-Assert**, one concept per test.
+- **DAMP over DRY.** Each test tells a complete story without tracing shared helpers; duplication is fine if it aids reading.
+- **Name as a spec**: "completing an already-completed task is a no-op", not "works".
+- **Prefer real > fake > stub > mock.** Mock only where the real thing is slow, non-deterministic or uncontrollable. For crash/rollback behavior, exercise the real boundary: an injected exception is not process termination.
+- **Isolated and deterministic.** Each test owns its setup and teardown; no timing or order dependence.
 
 ## Anti-patterns
-- **Implementation-coupled** — mocks internal collaborators, asserts through a side channel. Tell: breaks on refactor when behavior hasn't changed.
-- **Tautological** — the assertion recomputes the expected value the way the code does, so it can never disagree with the code. (This project's pgTAP corollary: suspect every `throws_ok(sql, code, null)` and every `prosrc LIKE` assertion — a comment can satisfy a source-text match with the guard deleted.)
-- **Horizontal slicing** — all tests first, then all implementation. Work in **vertical slices**: one test → one implementation → repeat.
-- **Unbound tests** — an edge-fn test MUST import the SHIPPED handler from `./index.ts`; copied handlers/validators are a hard CI failure (`check-edge-fn-test-binding`).
 
-## Mutation-check anything security-critical
-Break the rule (e.g. `const allowed = true`) and the tests MUST go red. A suite that stays green while the handler is broken is not a suite. After a grant/policy change, re-run mutations against the NEIGHBOURING oracles too — a fix can disarm the oracle next door.
+- **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
+- **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
+- **Testing third-party/framework code**, or snapshots nobody reviews. Test only your code.
+- **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
 
-## Bug fixes
-Never fix a bug without a test that **reproduces** it first.
+## Fixing bugs (Prove-It)
 
-## Red flags — STOP and start over
-Code before test · test after implementation · test passes immediately · can't explain why it failed · "I'll add tests later" · "already manually tested it" · "keep as reference" · sunk-cost keeping of unverified code · "TDD is dogmatic, I'm being pragmatic".
+Don't start with the fix. Write a test that reproduces the bug and confirm it fails, then fix, confirm it passes, then run the full suite.
 
-## Before marking complete
-Every new function has a test · you watched each fail for the right reason · minimal code to pass · the local final gate green with fresh evidence · real code · edge/error cases covered. Can't check every box? You skipped TDD — start over.
+## Rules of the loop
+
+- **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
+- **One slice at a time.** One seam, one test, one minimal implementation per cycle.
+- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review-and-quality` skill), not the red → green implementation cycle.
+- **Evidence over assertion.** "Seems right" is not done. Every new behavior has a test; bug fixes have a reproduction test that failed first; no skipped or disabled tests; the full suite passes via the repo's own command. Don't rerun an unchanged command for reassurance.
+
+## Rationalizations
+
+| Excuse | Reality |
+|---|---|
+| "I'll test after it works" | You won't, and after-the-fact tests pin implementation, not behavior. |
+| "Too simple to test" | Simple code grows; the test documents intent. |
+| "I tested it manually" | Manual checks don't persist. |
+| "It's just a prototype" | Prototypes become production. |
+
+Red flags: a test that passes on first run, a bug fix without a reproduction test, "all tests pass" with none run.

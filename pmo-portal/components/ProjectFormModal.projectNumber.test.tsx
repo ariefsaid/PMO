@@ -4,7 +4,7 @@ import 'jest-axe/extend-expect'; // global registration moved out of test/setup.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 expect.extend(toHaveNoViolations);
 const h = vi.hoisted(() => ({ proposeNumber: vi.fn() }));

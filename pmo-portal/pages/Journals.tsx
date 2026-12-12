@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge, Button, DataTable, GateNotice, Icon, ListPage, ListState, StatusPill,
-  cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState,
-} from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -19,9 +21,17 @@ import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { JournalDrawer } from './journals/JournalDrawer';
 import { JournalFormModal } from './journals/JournalFormModal';
 import { journalKindLabel } from './journals/journalWords';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type Column,
+  type SortState,
+} from '@/src/components/templates/table';
 const rowKey = (r: JournalListRow) => (r.id ? `pmo:${r.id}` : `ledger:${r.ledger_name ?? ''}:${r.date}`);
 
 /**
@@ -46,13 +56,14 @@ const JournalsPage: React.FC = () => {
   const [ledgerRow, setLedgerRow] = useState<JournalListRow | null>(null);
   const [form, setForm] = useState<{ draft?: JournalDetail } | null>(null);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [chipFilters, setChipFilters] = useState<Record<string, string>>({});
   const all = useMemo(() => data ?? [], [data]);
   const kindFilter = chipFilters.kind ?? '';
   const statusFilter = chipFilters.status ?? '';
   const originFilter = chipFilters.origin ?? '';
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return all.filter((r) => {
       if (kindFilter && (r.kind ?? '') !== kindFilter) return false;
       if (statusFilter && r.status !== statusFilter) return false;
@@ -60,7 +71,7 @@ const JournalsPage: React.FC = () => {
       if (!q) return true;
       return [r.memo, r.ledger_name, r.kind ? journalKindLabel(t, r.kind) : null].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [all, kindFilter, originFilter, search, statusFilter, t]);
+  }, [all, kindFilter, originFilter, deferredSearch, statusFilter, t]);
   const filterDefs = useMemo<ListFilterDef[]>(() => {
     const kinds = new Set<string>();
     const statuses = new Set<string>();

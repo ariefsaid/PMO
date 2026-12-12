@@ -1,12 +1,12 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import {
-  DataTable, ListPage, ListState, StatusPill, useColumnVisibility, type Column,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
@@ -18,6 +18,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatDay } from '@/src/lib/format';
 import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** Desktop code columns reserve their full width and the table scrolls inside its own viewport. The
  * phone card may wrap a long code to keep it within the card. */
 const CodeText: React.FC<{ code: string; className: string; testId?: string }> = ({ code, className, testId }) => {
@@ -144,11 +145,12 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   });
   const loaded = useMemo(() => (ledger.data?.pages ?? []).flatMap((p) => p.rows), [ledger.data]);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'warehouse'>('none');
   const rows = useMemo(() => {
-    const text = search.trim().toLowerCase();
+    const text = deferredSearch.trim().toLowerCase();
     return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
-  }, [loaded, search]);
+  }, [loaded, deferredSearch]);
   const total = ledger.data && !ledger.hasNextPage ? rows.length : undefined;
   const showCost = maySeePrices && rows.some((r) => r.valueDelta !== undefined);
 

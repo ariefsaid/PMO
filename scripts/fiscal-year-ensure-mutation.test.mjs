@@ -31,6 +31,13 @@ export const CASES = [
     test,
   },
   {
+    id: 'stale_observation_guard',
+    fn: 'public.record_fiscal_year_observation(uuid,uuid,text,text,timestamptz,timestamptz,jsonb)',
+    from: /v_existing_checked >= p_checked_at/,
+    to: 'false',
+    test,
+  },
+  {
     id: 'unique_identity',
     fn: 'public.prepare_fiscal_year_intent(uuid,uuid,text,text,timestamptz,date,date,text)',
     from: /on conflict \(org_id, binding_id, company, start_date, end_date\) do nothing;/,

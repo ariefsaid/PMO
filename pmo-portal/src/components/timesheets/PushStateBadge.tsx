@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, StatusPill } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusVariantOf } from '@/src/lib/status/statusMap';
 import { describePushError } from '@/src/lib/adapterSeam/pushErrorCopy';
 import type { TimesheetPushState } from '@/src/lib/db/timesheetPush';

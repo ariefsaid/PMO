@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { setOrgRoleNames } from '@/src/hooks/useOrgRoleNames';
 import { AppError } from '@/src/lib/appError';
 
-const h = vi.hoisted(() => ({ checkIn: vi.fn() }));
+const h = vi.hoisted(() => ({ checkIn: vi.fn(), absence: null as { reason: string; note: string | null } | null, absenceLoading: false }));
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { checkIn: h.checkIn } }));
+// #3238: the card reads the person's absence report for today. These tests are about the tap, so nobody reported.
+vi.mock('@/src/hooks/useMyHome', () => ({ useMyAbsence: () => ({ data: h.absence, isFetching: h.absenceLoading }) }));
 import { ClockInSection } from './ClockInSection';
 import type { MyHomeWorkOrder } from '@/src/lib/repositories/myHome';
 
@@ -20,7 +22,7 @@ function mount(workOrders: MyHomeWorkOrder[], deciderRole: string | null = null)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><ToastProvider><ClockInSection today="2026-11-22" workOrders={workOrders} deciderRole={deciderRole} /></ToastProvider></QueryClientProvider>);
 }
-beforeEach(() => { vi.clearAllMocks(); h.checkIn.mockResolvedValue({ status: 'recorded', outcome: 'no_area' }); });
+beforeEach(() => { vi.clearAllMocks(); h.absence = null; h.absenceLoading = false; h.checkIn.mockResolvedValue({ status: 'recorded', outcome: 'no_area' }); });
 
 afterEach(() => setOrgRoleNames({}));
 
@@ -60,6 +62,11 @@ describe('clock-in result state', () => {
 });
 
 describe('Foreman clock-in', () => {
+  it('does not offer clock-in while the absence report is loading', () => {
+    h.absenceLoading = true;
+    mount([wo({ is_controller: true })]);
+    expect(screen.queryByRole('button', { name: /Clock in/ })).not.toBeInTheDocument();
+  });
   it('AC-WCI-034 a login with no person in the workforce list gets no dead button: the card says why and what to do', () => {
     mount([wo({ my_worker_id: null, is_controller: true })]);
     expect(screen.queryByRole('button', { name: /Clock in/ })).not.toBeInTheDocument();
@@ -72,6 +79,14 @@ describe('Foreman clock-in', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Clock in' })[1]);
     await waitFor(() => expect(h.checkIn).toHaveBeenCalledWith(expect.objectContaining({ workOrderId: 'w1', crewId: 'c2' })));
     expect(screen.getAllByRole('button', { name: 'Clock in' })).toHaveLength(1);
+  });
+  it('#3238 a person who reported not coming in today gets no Clock in, and the card says why', () => {
+    h.absence = { reason: 'sick', note: null };
+    mount([wo({ is_controller: true })]);
+    expect(screen.getByTestId('clock-in-absent')).toHaveTextContent('You told your crew leader you are not coming in today, so you cannot clock in. Ask them to record your attendance.');
+    expect(screen.queryByRole('button', { name: /Clock in/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Hours today')).not.toBeInTheDocument();
+    expect(screen.getByText('Slab works')).toBeInTheDocument();
   });
   it('AC-WCI-035 nothing rostered: the sentence says what to do', () => {
     mount([]);

@@ -6,7 +6,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel, type StatusRecord } from '@/src/lib/status/statusMap';
 import { recordPath } from './recordPaths';
 import { closedReasonOf, recordLinkOf, type RecordLinkType, type TaskLinkedRecord, type TaskRow } from '@/src/lib/db/tasks';
@@ -61,7 +61,7 @@ export const LinkedRecordLine: React.FC<LinkedRecordLineProps> = ({ task, linked
       {linked?.label && linked.recordId ? (
         <Link
           to={recordPath(link.type, linked.recordId)}
-          className="font-medium text-primary underline-offset-2 hover:underline"
+          className="font-medium text-primary-text underline-offset-2 hover:underline"
           aria-label={t('linkedRecord.open', 'Open {{type}} {{label}}', { type: typeLabel, label: linked.label })}
         >
           {linked.label}

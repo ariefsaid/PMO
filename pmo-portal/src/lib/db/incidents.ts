@@ -1,10 +1,10 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { toStorageAppError } from '@/src/lib/storageError';
+import { ATTACHMENT_URL_SECONDS, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 
 export type IncidentRow = Tables<'incident_reports'>;
 export type IncidentSeverity = IncidentRow['severity']; // 'Low' | 'Medium' | 'High' | 'Critical'
@@ -71,7 +71,7 @@ interface PostgrestErrorLike {
  * classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** Quote a user-typed term for a PostgREST `ilike`: `%`/`_` are LIKE metacharacters, `\\` escapes them, `"` ends the quoted value. */
@@ -294,25 +294,23 @@ export async function uploadIncidentFile(input: {
   if (tooLarge) throw new AppError(tooLarge, 'FILE_TOO_LARGE');
   const fileId = crypto.randomUUID();
   const path = `${incident.org_id}/${incident.id}/${fileId}/${sanitizeFilename(file.name)}`;
-  const up = await supabase.storage.from(INCIDENT_FILES_BUCKET).upload(path, file, { contentType: file.type || undefined });
-  if (up.error) throw toStorageAppError(up.error);
-  const { data, error } = await supabase
-    .from('incident_files')
-    .insert({ id: fileId, incident_id: incident.id, kind, title: file.name, file_path: path })
-    .select()
-    .single();
-  if (error) {
-    await supabase.storage.from(INCIDENT_FILES_BUCKET).remove([path]);
-    throwWrite(error);
-  }
-  return data as IncidentFileRow;
+  return uploadThenRecord({
+    bucket: INCIDENT_FILES_BUCKET, path, file,
+    record: async () => {
+      const { data, error } = await supabase
+        .from('incident_files')
+        .insert({ id: fileId, incident_id: incident.id, kind, title: file.name, file_path: path })
+        .select()
+        .single();
+      if (error) throwWrite(error);
+      return data as IncidentFileRow;
+    },
+  });
 }
 
 /** A short-lived signed URL to view one attachment. */
 export async function getIncidentFileUrl(filePath: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(INCIDENT_FILES_BUCKET).createSignedUrl(filePath, 300);
-  if (error) throw toStorageAppError(error);
-  return data.signedUrl;
+  return signAttachmentUrl(INCIDENT_FILES_BUCKET, filePath, { expiresIn: ATTACHMENT_URL_SECONDS.short });
 }
 
 /** Make a task from an issue (managers; one task per issue, refused a second time with the existing task's id in `detail`). */

@@ -1,15 +1,13 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ConfirmDialog,
-  DataTable,
-  ListState,
-  useToast,
-  type Column,
-  type SubmitError,
-} from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFxRates, useFxRateMutations } from '@/src/hooks/useFxRates';
@@ -24,6 +22,7 @@ import type { FxCommitCounts, FxRateInput, FxRateRow } from '@/src/lib/repositor
 import FxRateForm from '@/src/components/fx/FxRateForm';
 import FxRateUpload from '@/src/components/fx/FxRateUpload';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface FormTarget {
   row?: FxRateRow;
   draft?: FxRateInput;
@@ -201,7 +200,7 @@ const AdministrationExchangeRates: React.FC = () => {
       <AdministrationActions><div className="flex flex-wrap items-center justify-end gap-2">
         {canUpload && !listEmpty && (
           <Button disabled={busy} aria-describedby={busy ? 'fx-actions-unavailable' : undefined} onClick={openUpload}>
-            {t('fx.upload', 'Upload rates')}
+            <Icon name="upload" />{t('fx.upload', 'Upload rates')}
           </Button>
         )}
         {canCreate && (
@@ -215,7 +214,7 @@ const AdministrationExchangeRates: React.FC = () => {
               setFormTarget({});
             }}
           >
-            {t('fx.newRate', 'New rate')}
+            <Icon name="plus" />{t('fx.newRate', 'New rate')}
           </Button>
         )}
       </div></AdministrationActions>
@@ -225,160 +224,162 @@ const AdministrationExchangeRates: React.FC = () => {
           : t('fx.actionsUnavailableLoading', 'Wait for the organization currency to load before using these actions.')}
       </p>}
 
-      {orgDay.isPending ? (
-        <ListState variant="loading" rows={1} testId="fx-org-day-loading" />
-      ) : orgDay.isError || !orgDay.day ? (
-        <ListState
-          variant="error"
-          title={t('fx.orgCurrencyError', 'Could not resolve the organization currency.')}
-          sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
-          retryLabel={t('fx.retry', 'Retry')}
-          onRetry={orgDay.retry}
-        />
-      ) : rates.isPending ? (
-        <ListState variant="loading" rows={5} testId="fx-rates-loading" />
-      ) : rates.isError ? (
-        <ListState
-          variant="error"
-          title={t('fx.loadError', 'Could not load exchange rates')}
-          sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
-          retryLabel={t('fx.retry', 'Retry')}
-          onRetry={() => void rates.refetch()}
-        />
-      ) : !rates.data?.rows.length ? (
-        <ListState
-          variant="empty"
-          className="rounded-lg border border-border bg-card p-6"
-          icon="upload"
-          title={t('fx.empty', 'No JISDOR rates yet')}
-          sub={
-            canUpload
-              ? `${t('fx.emptyBody', 'Upload JISDOR history to show rupiah equivalents.')} ${t(
-                  'uxs38.emptyScope',
-                  'Accounting records never change.',
-                )}`
-              : `${t('fx.emptyBody', 'Upload JISDOR history to show rupiah equivalents.')} ${t(
-                  'uxs38.emptyScope',
-                  'Accounting records never change.',
-                )} ${t(
-                  'uxs38.emptyNeedRole',
-                  viewOnly
-                    ? 'Stop viewing as another role to upload rates.'
-                    : 'Admin or Finance can upload them.',
-                )}`
-          }
-          stateId="fx-rates-empty"
-          role={realRole ?? undefined}
-          module="administration"
-          action={
-            canUpload
-              ? { label: t('fx.upload', 'Upload rates'), onClick: openUpload }
-              : undefined
-          }
-        />
-      ) : (
-        <>
-          {(rates.data.nextCursor || cursorStack.length > 0) &&
-            missingFxRateDates(rates.data.rows.map((row) => row.rate_date)).length > 0 && (
-              <ListState
-                variant="partial"
-                className="mb-2"
-                title={t('exchangeRates.pageGapsPartial', { ns: 'administration', defaultValue: 'These gaps cover this page only; use the page controls to review other dates.' })}
-              />
-            )}
-          <p data-testid="fx-page-summary" className="mb-2 text-sm text-muted-foreground">
-            {t('uxs38.pageSummary', 'Dates from {{first}} to {{last}}: {{count}} with rates', {
-              first: formatDay(rates.data.rows[rates.data.rows.length - 1].rate_date),
-              last: formatDay(rates.data.rows[0].rate_date),
-              count: new Set(rates.data.rows.map((row) => row.rate_date)).size,
-            })}
-            {(() => {
-              const gaps = missingFxRateDates(rates.data.rows.map((row) => row.rate_date));
-              return gaps.length > 0 ? (
-                <> · {t('uxs38.pageGaps', 'No rate for {{dates}}', { dates: gaps.map((d) => formatDay(d)).join(', ') })}</>
-              ) : null;
-            })()}
-            {rates.data.nextCursor && (
-              <>
-                {' · '}
-                {t('uxs38.moreEarlier', 'earlier rates on the next pages')}
-              </>
-            )}
-            {/* T1: the page states what these rates are FOR wherever the history is loaded — they
-                feed display equivalents and never write an accounting record. (The empty state
-                said it; a loaded page did not.) */}
-            {' · '}
-            {t('administration:exchangeRates.displayOnly', 'Display equivalents only')}
-          </p>
-          <DataTable<FxRateRow>
-            rows={rates.data.rows}
-            columns={columns}
-            rowKey={(row) => row.id}
-            rowMenu={
-              canEdit
-                ? (row) => [
-                    {
-                      label: t('fx.editRate', 'Edit rate'),
-                      onClick: () => {
-                        if (!may('edit', 'fxRate', { record: { viewOnly } })) return;
-                        setManualError(null);
-                        setFormTarget({ row });
-                      },
-                    },
-                  ]
+      <ListPage title={t('admin.nav.exchangeRates', 'Exchange rates')} headingLevel={2} hideHeader>
+        {orgDay.isPending ? (
+          <ListState variant="loading" rows={1} testId="fx-org-day-loading" />
+        ) : orgDay.isError || !orgDay.day ? (
+          <ListState
+            variant="error"
+            title={t('fx.orgCurrencyError', 'Could not resolve the organization currency.')}
+            sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
+            retryLabel={t('fx.retry', 'Retry')}
+            onRetry={orgDay.retry}
+          />
+        ) : rates.isPending ? (
+          <ListState variant="loading" rows={5} testId="fx-rates-loading" />
+        ) : rates.isError ? (
+          <ListState
+            variant="error"
+            title={t('fx.loadError', 'Could not load exchange rates')}
+            sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
+            retryLabel={t('fx.retry', 'Retry')}
+            onRetry={() => void rates.refetch()}
+          />
+        ) : !rates.data?.rows.length ? (
+          <ListState
+            variant="empty"
+            className="p-6"
+            icon="upload"
+            title={t('fx.empty', 'No JISDOR rates yet')}
+            sub={
+              canUpload
+                ? `${t('fx.emptyBody', 'Upload JISDOR history to show rupiah equivalents.')} ${t(
+                    'uxs38.emptyScope',
+                    'Accounting records never change.',
+                  )}`
+                : `${t('fx.emptyBody', 'Upload JISDOR history to show rupiah equivalents.')} ${t(
+                    'uxs38.emptyScope',
+                    'Accounting records never change.',
+                  )} ${t(
+                    'uxs38.emptyNeedRole',
+                    viewOnly
+                      ? 'Stop viewing as another role to upload rates.'
+                      : 'Admin or Finance can upload them.',
+                  )}`
+            }
+            stateId="fx-rates-empty"
+            role={realRole ?? undefined}
+            module="administration"
+            action={
+              canUpload
+                ? { label: t('fx.upload', 'Upload rates'), onClick: openUpload }
                 : undefined
             }
-            tableId="administrationexchangerates-table"
-            cardBelow={810}
-            accessibleName={t('admin.nav.exchangeRates', 'Exchange rates')} />
-          {users.isError && (
-            <div className="mt-2">
-              <ListState
-                variant="error"
-                title={t('fx.actorDirectoryError', "Couldn't read the people who changed these rates")}
-                sub={t('fx.actorDirectoryErrorSub', 'Each rate still shows the day it changed; the person is not named until this read succeeds.')}
-                retryLabel={t('fx.retry', 'Retry')}
-                onRetry={() => void users.refetch()}
-              />
-            </div>
-          )}
-          <div className="mt-3 flex items-center justify-between gap-3">
-            {rates.data.total !== null && (
-              <span
-                data-testid="fx-rates-range"
-                aria-live="polite"
-                aria-atomic="true"
-                className="tabular-nums text-control text-muted-foreground"
-              >
-                {t('fx.pager.range', '{{from}}–{{to}} of {{total}}', {
-                  from: cursorStack.length * FX_RATE_PAGE_SIZE + 1,
-                  to: cursorStack.length * FX_RATE_PAGE_SIZE + rates.data.rows.length,
-                  total: rates.data.total,
-                })}
-              </span>
+          />
+        ) : (
+          <>
+            {(rates.data.nextCursor || cursorStack.length > 0) &&
+              missingFxRateDates(rates.data.rows.map((row) => row.rate_date)).length > 0 && (
+                <ListState
+                  variant="partial"
+                  className="mb-2"
+                  title={t('exchangeRates.pageGapsPartial', { ns: 'administration', defaultValue: 'These gaps cover this page only; use the page controls to review other dates.' })}
+                />
+              )}
+            <p data-testid="fx-page-summary" className="mx-3 my-2 text-sm text-muted-foreground">
+              {t('uxs38.pageSummary', 'Dates from {{first}} to {{last}}: {{count}} with rates', {
+                first: formatDay(rates.data.rows[rates.data.rows.length - 1].rate_date),
+                last: formatDay(rates.data.rows[0].rate_date),
+                count: new Set(rates.data.rows.map((row) => row.rate_date)).size,
+              })}
+              {(() => {
+                const gaps = missingFxRateDates(rates.data.rows.map((row) => row.rate_date));
+                return gaps.length > 0 ? (
+                  <> · {t('uxs38.pageGaps', 'No rate for {{dates}}', { dates: gaps.map((d) => formatDay(d)).join(', ') })}</>
+                ) : null;
+              })()}
+              {rates.data.nextCursor && (
+                <>
+                  {' · '}
+                  {t('uxs38.moreEarlier', 'earlier rates on the next pages')}
+                </>
+              )}
+              {/* T1: the page states what these rates are FOR wherever the history is loaded — they
+                  feed display equivalents and never write an accounting record. (The empty state
+                  said it; a loaded page did not.) */}
+              {' · '}
+              {t('administration:exchangeRates.displayOnly', 'Display equivalents only')}
+            </p>
+            <DataTable<FxRateRow>
+              rows={rates.data.rows}
+              columns={columns}
+              rowKey={(row) => row.id}
+              rowMenu={
+                canEdit
+                  ? (row) => [
+                      {
+                        label: t('fx.editRate', 'Edit rate'),
+                        onClick: () => {
+                          if (!may('edit', 'fxRate', { record: { viewOnly } })) return;
+                          setManualError(null);
+                          setFormTarget({ row });
+                        },
+                      },
+                    ]
+                  : undefined
+              }
+              tableId="administrationexchangerates-table"
+              cardBelow={810}
+              accessibleName={t('admin.nav.exchangeRates', 'Exchange rates')} />
+            {users.isError && (
+              <div className="mx-3 mt-2">
+                <ListState
+                  variant="error"
+                  title={t('fx.actorDirectoryError', "Couldn't read the people who changed these rates")}
+                  sub={t('fx.actorDirectoryErrorSub', 'Each rate still shows the day it changed; the person is not named until this read succeeds.')}
+                  retryLabel={t('fx.retry', 'Retry')}
+                  onRetry={() => void users.refetch()}
+                />
+              </div>
             )}
-            <span className="ml-auto flex gap-2">
-              <Button
-                variant="outline"
-                disabled={cursorStack.length === 0}
-                onClick={() => setCursorStack((stack) => stack.slice(0, -1))}
-              >
-                {t('fx.previous', 'Previous')}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!rates.data.nextCursor}
-                onClick={() => {
-                  if (rates.data?.nextCursor)
-                    setCursorStack((stack) => [...stack, rates.data!.nextCursor!]);
-                }}
-              >
-                {t('fx.next', 'Next')}
-              </Button>
-            </span>
-          </div>
-        </>
-      )}
+            <div className="flex items-center justify-between gap-3 px-3 py-3">
+              {rates.data.total !== null && (
+                <span
+                  data-testid="fx-rates-range"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className="tabular-nums text-control text-muted-foreground"
+                >
+                  {t('fx.pager.range', '{{from}}–{{to}} of {{total}}', {
+                    from: cursorStack.length * FX_RATE_PAGE_SIZE + 1,
+                    to: cursorStack.length * FX_RATE_PAGE_SIZE + rates.data.rows.length,
+                    total: rates.data.total,
+                  })}
+                </span>
+              )}
+              <span className="ml-auto flex gap-2">
+                <Button
+                  variant="outline"
+                  disabled={cursorStack.length === 0}
+                  onClick={() => setCursorStack((stack) => stack.slice(0, -1))}
+                >
+                  {t('fx.previous', 'Previous')}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={!rates.data.nextCursor}
+                  onClick={() => {
+                    if (rates.data?.nextCursor)
+                      setCursorStack((stack) => [...stack, rates.data!.nextCursor!]);
+                  }}
+                >
+                  {t('fx.next', 'Next')}
+                </Button>
+              </span>
+            </div>
+          </>
+        )}
+      </ListPage>
 
       {uploadOpen && orgDay.day && (
         <FxRateUpload

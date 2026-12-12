@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
 /**
@@ -49,7 +49,7 @@ export interface ManpowerToFillRow { need_id: string; project_id: string; needed
 export interface ManpowerLinkRow { id: string; need_id: string; person_id: string }
 
 const COLUMNS = 'id, project_id, discipline_id, headcount, needed_by, work_order_id, crew_id, note, status';
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 /** Open needs first by date, then the others; paged on the key so a large organisation is read whole. */
 export async function listManpowerNeeds(): Promise<ManpowerNeedRow[]> {

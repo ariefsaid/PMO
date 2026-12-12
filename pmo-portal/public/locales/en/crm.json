@@ -1,4 +1,5 @@
 {
+  "companyContactLabel": "Contact",
   "mappingUnavailable": "Company mappings could not be loaded. Try again later.",
   "mappingLoading": "Checking company mappings…",
   "mappingRequired": "Map a company to ERP before adding or importing its contacts.",

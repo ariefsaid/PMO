@@ -42,12 +42,25 @@ vi.mock('@/src/components/ui', async (importOriginal) => {
     probes.record(props.label);
     return <actual.Checkbox {...props} />;
   };
+  return { ...actual, Checkbox: CountingCheckbox };
+});
+vi.mock('@/src/components/blocks/Checkbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/Checkbox')>();
+  const CountingCheckbox: React.FC<React.ComponentProps<typeof actual.Checkbox>> = (props) => {
+    probes.record(props.label);
+    return <actual.Checkbox {...props} />;
+  };
+  return { ...actual, Checkbox: CountingCheckbox };
+});
+
+vi.mock('@/src/components/templates/table/DataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/DataTable')>();
   const CountingDataTable = ((props: Record<string, unknown>) => {
     probes.tableRenders += 1;
     const Real = actual.DataTable as unknown as React.FC<Record<string, unknown>>;
     return <Real {...props} />;
   }) as unknown as typeof actual.DataTable;
-  return { ...actual, Checkbox: CountingCheckbox, DataTable: CountingDataTable };
+  return { ...actual, DataTable: CountingDataTable };
 });
 
 // Every row body formats its date and its pre-tax amount; counting the formatters counts the row

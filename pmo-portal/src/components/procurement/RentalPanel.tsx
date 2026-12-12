@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection, useToast } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useExtendRental, usePurchaseTypes, useRentalLinks } from '@/src/hooks/usePurchaseTypes';
 import { formatDayRange } from '@/src/lib/format';

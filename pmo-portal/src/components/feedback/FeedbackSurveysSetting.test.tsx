@@ -13,7 +13,7 @@ import idCatalogue from '../../../public/locales/id/administration.json';
 import enCatalogue from '../../../public/locales/en/administration.json';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const state = vi.hoisted(() => ({ features: {} as Record<string, boolean | undefined>, setMock: vi.fn() }));
 

@@ -10,18 +10,15 @@ import type {
   ConnectStagedRecord,
   ConnectTier,
 } from '@/src/lib/repositories/types';
-import {
-  Button,
-  Card,
-  Checkbox,
-  Combobox,
-  type ComboboxOption,
-  ConfirmDialog,
-  Icon,
-  ListState,
-  RecordReference,
-  StatusPill,
-} from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { RecordReference } from '@/src/components/blocks/RecordReference';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { isAccountUnusableText } from '@/src/lib/integrations/erpSendRefusal';
@@ -536,7 +533,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
               className='flex items-center gap-2 rounded-md border border-panel-border px-3 py-1.5 text-sm font-medium text-foreground'
               role='status'
             >
-              <Icon name='refresh' className='h-4 w-4 animate-spin text-primary' aria-hidden />
+              <Icon name='refresh' className='h-4 w-4 animate-spin text-primary-text' aria-hidden />
               <span>
                 {t('integrations.connect.sendingProgress', 'Sending {{remaining}} of {{total}}', {
                   remaining: sendingRemaining,
@@ -874,7 +871,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
               {t('integrations.connect.purchaseDocs', '{{n}} purchase documents are in your connected system.', { n: purchaseRow.erp_count })}{' '}
               <Link
                 to='/procurement#erp-documents'
-                className='font-medium text-primary underline underline-offset-4 hover:text-primary/80'
+                className='font-medium text-primary-text underline underline-offset-4 hover:text-primary/80'
               >
                 {t('integrations.connect.purchaseLink', 'Link them to PMO purchases')}
               </Link>

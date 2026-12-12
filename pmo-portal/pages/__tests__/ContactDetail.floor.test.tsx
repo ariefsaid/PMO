@@ -14,7 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { toast as sonnerToast } from 'sonner';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 vi.mock('@/src/hooks/useDomainOwnershipMode', async () => await import('@/test/domainOwnershipMock'));
 
@@ -24,7 +24,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: 'Project Manager', realRole: 'Project Manager' }),
 }));
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });

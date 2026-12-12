@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SafetyDayDetail } from '@/src/lib/db/safetyDays';
 
 /** #2596 `/safety-days/:dayId` — the form's own behaviour: load states, role gating of Submit/Correct,
@@ -101,6 +101,13 @@ describe('SafetyDayForm', () => {
     h.query = { ...h.query, data: undefined, isPending: false, isError: false };
     view();
     expect(screen.getByText('Safety day not found')).toBeInTheDocument();
+  });
+
+  it('renders inside the record template, with the trail back to the safety summary', () => {
+    view();
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).getByTestId('safety-day-status')).toBeInTheDocument();
+    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Safety summary' })).toHaveAttribute('href', '/safety');
   });
 
   it('#3093 the work order link names the work order by its number, never the generic label', () => {

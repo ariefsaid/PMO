@@ -1,5 +1,5 @@
 /**
- * Vendor-chunk assignment for rollup/rolldown `manualChunks`.
+ * Chunk assignment for rolldown's `output.codeSplitting.groups` (the Vite 8 replacement for `manualChunks`).
  *
  * Extracted from `vite.config.ts` so it can be UNIT TESTED. It previously lived as an inline
  * closure in the config with no testable seam, and that cost us: the react rule matched the literal
@@ -12,6 +12,8 @@
  * also swallows application files (`src/lib/react-helpers.ts`) and future sibling packages
  * (`react-router-devtools`, `@react-router/*`).
  */
+
+import { isStartupModule } from './startupGraph';
 
 /** Chunk names are stable — they become long-lived browser cache keys. */
 export type VendorChunk =
@@ -53,4 +55,25 @@ export function vendorChunkFor(id: string): VendorChunk | undefined {
     if (packages.includes(pkg)) return chunk;
   }
   return undefined;
+}
+
+/**
+ * The production build's `output.codeSplitting.groups` (#3428). A cold open used to fetch 135 files for
+ * the app's own startup graph (226 on /finance), and the renderer pays loader, module-map and compile
+ * work per FILE, at 2x CPU 2-3 s that pushed the page's first read past its 5 s check. Groups, in order
+ * (the first match wins):
+ * 1. vendor families (long-lived browser cache);
+ * 2. `app-entry`: what the entry statically imports; evaluated eagerly anyway;
+ * 3. `app-startup`: the rest of startupApp's static graph. Kept apart from the entry so the entry still
+ *    evaluates before the app does (the login page paints without running the routed app).
+ * Byte-neutral on every route (all of it is already preloaded); lazy pages keep rolldown's default split.
+ * Do NOT merge lazy route-shared code into these (app-shared arms grew the up-front set 458 -> 677+ KB)
+ * and do NOT add `maxSize` (it broke sign-in).
+ */
+export function codeSplittingGroups() {
+  return [
+    { name: (id: string) => vendorChunkFor(id) ?? null },
+    { name: 'app-entry', tags: ['$initial' as const] },
+    { name: 'app-startup', test: isStartupModule },
+  ];
 }

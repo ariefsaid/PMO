@@ -1,3 +1,4 @@
+import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { maskSelection, priceFn, priceSource } from '@/src/lib/priceReadPath';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -121,7 +122,7 @@ export interface ProjectCommittedSpend {
  */
 export async function getProjectCommittedSpend(projectId: string): Promise<ProjectCommittedSpend> {
   const { data, error } = await supabase.rpc(priceFn('project_committed_spend') as 'project_committed_spend', { p_project_id: projectId });
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return parseCommittedSpend(data ?? []);
 }
 
@@ -172,7 +173,7 @@ export interface SupplierPayablesTotal {
 /** Home's supplier figures: a few rows per currency instead of every purchase with its bills and payments. RLS scopes the rows. */
 export async function getSupplierPayablesTotals(today: string): Promise<SupplierPayablesTotal[]> {
   const { data, error } = await supabase.rpc('get_supplier_payables_totals', { p_today: today });
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data ?? []).map((row) => ({
     currency: row.currency,
     invoiceCount: row.invoice_count,
@@ -190,7 +191,7 @@ export async function getSupplierPayablesTotals(today: string): Promise<Supplier
 
 export async function getProjectReservedSpend(projectId: string): Promise<ProjectReservedSpend> {
   const { data, error } = await supabase.rpc('project_reserved_position', { p_project_id: projectId });
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   if (!data?.length) throw new Error('Project budget position unavailable');
   const { project_currency: projectCurrency, budget_currency: budgetCurrency, positions } = data[0];
   if (!Array.isArray(positions)) throw new Error('Project budget position unavailable');
@@ -215,7 +216,7 @@ const OPEN_COMMITMENT_CHUNK = 1000;
 /** One page's open commitments (≤ OPEN_COMMITMENT_CHUNK ids, one RPC). SECURITY INVOKER: RLS decides which ids exist. */
 async function readOpenCommitments(ids: string[]): Promise<Map<string, number | null>> {
   const { data, error } = await supabase.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids: ids });
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return new Map((data ?? []).map((r) => [r.procurement_id, r.amount == null ? null : Number(r.amount)]));
 }
 
@@ -254,7 +255,7 @@ const MAX_SCOPE_PROJECTS = 100;
  */
 async function ownAndManagedFilter(userId: string): Promise<string | null> {
   const { data, error } = await supabase.from('projects').select('id').eq('project_manager_id', userId).limit(MAX_SCOPE_PROJECTS + 1);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   const ids = (data ?? []).map((p) => p.id);
   if (ids.length > MAX_SCOPE_PROJECTS) return null;
   return ids.length ? `requested_by_id.eq.${userId},project_id.in.(${ids.join(',')})` : `requested_by_id.eq.${userId}`;

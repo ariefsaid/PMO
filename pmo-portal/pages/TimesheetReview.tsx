@@ -2,23 +2,17 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import {
-  AccessDenied,
-  Button,
-  Card,
-  DataTable,
-  Drawer,
-  Icon,
-  ListPage,
-  ListState,
-  StatusPill,
-  parsePageParam,
-  useClampPage,
-  useColumnVisibility,
-  useUrlFilters,
-  type Column,
-} from '@/src/components/ui';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { ExportButton } from '@/src/components/export';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useTimesheetsForReview } from '@/src/hooks/useTimesheets';
@@ -32,6 +26,7 @@ import { timesheetReviewSearchMatches, TIMESHEET_REVIEW_LIST_ID } from './my-wor
 import type { TFunction } from 'i18next';
 import { ListFilterChips } from './lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 const REVIEW_PAGE_SIZE = 25;
 
 function shiftIsoDays(iso: string, delta: number): string {

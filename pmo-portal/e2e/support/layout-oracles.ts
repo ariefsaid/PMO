@@ -1021,7 +1021,7 @@ export async function driveAdministrationSections(
     // the SECTION ("Users", "Accounting setup") instead of the area ("Administration"). The a11y
     // oracle is unchanged — exactly one level-1 heading tells a screen-reader user where they are.
     const heading = page.getByRole('heading', { level: 1, name: s.heading, exact: true });
-    const panelHeading = page.getByRole('heading', { level: 2, name: s.heading });
+    const panelHeading = page.getByRole('heading', { name: s.heading }).first();
     await expect(heading).toBeVisible();
     await expect(panelHeading).toBeVisible();
     await waitForFonts(page);

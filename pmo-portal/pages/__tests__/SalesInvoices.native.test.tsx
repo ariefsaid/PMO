@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 
@@ -84,8 +84,8 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
   data: !h.ownershipLoaded ? undefined : h.route === 'external' ? [{ id: 'o-1', orgId: 'org-1', externalTier: 'erpnext', domain: 'revenue' }] : [],
   isError: false,
 }) }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...real, useToast: () => ({ toast: h.toast }) };
 });
 
@@ -250,7 +250,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(within(drawer).getAllByText('INV-2610070001')).toHaveLength(1);
   });
 
-  it('AC-1405 renders each invoice status and its detail in one pill, with overdue age only once', () => {
+  it('AC-1405 renders each invoice status in one pill, with overdue age as its own badge, only once', () => {
     h.invoices.data = [
       nativeInvoice({ id: 'draft-approve', pmo_number: 'DRAFT-APPROVE' }),
       nativeInvoice({ id: 'draft-own', pmo_number: 'DRAFT-OWN', author_user_id: 'u-fin2', author_user_ids: ['u-fin2'] }),
@@ -268,8 +268,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       ['DRAFT-APPROVE', 'Draft · to approve'],
       ['DRAFT-OWN', 'Draft · needs a second approver'],
       ['UNPAID', 'Unpaid'],
-      ['PARTIAL', 'Partly paid · 12 days overdue'],
-      ['OVERDUE', '104 days overdue'],
+      // The desktop list shows late days as a short badge beside the status pill (its full phrase is read out).
+      ['PARTIAL', 'Partly paid'],
+      ['OVERDUE', 'Unpaid'],
       ['SETTLED', 'Paid'],
       ['CANCELLED', 'Cancelled'],
       ['ERP-SUBMITTED', 'Submitted'],
@@ -279,13 +280,15 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       expect(within(row).getByText(label)).toBeInTheDocument();
       // One StatusPill per row: the status label sits inside the pill's paired
       // status surface (owner ban 2026-10-29: pills are text-only, no dot).
-      const pill = within(row).getByText(label).closest('span[class*="bg-status-"]');
+      const pill = within(row).getByText(label).closest('[data-slot="badge"]');
       expect(pill).not.toBeNull();
-      expect(row.querySelectorAll('span[class*="bg-status-"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
     }
     const partlyPaid = rowFor('PARTIAL');
-    // One age text, once: the partly paid pill carries it, nothing else in the row repeats it.
+    // One age text, once: the late badge carries it, nothing else in the row repeats it.
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);
+    expect(within(partlyPaid).getByText('12d late')).toBeInTheDocument();
+    expect(rowFor('OVERDUE').textContent?.match(/104 days overdue/g)).toHaveLength(1);
   });
 
   it('AC-1405 keeps search, status, group, filters and export in one toolbar and the merged client/project column in receivables', () => {
@@ -987,10 +990,12 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
       allocations: [{ id: 'a1', sales_invoice_id: 'si-n1', amount: 1110000, cash_amount: 1110000, withheld_amount: 0, currency: 'IDR' }] } as IncomingPaymentRow];
     renderPage('/finance/receivables?open=si-n1', true);
     const drawer = screen.getByRole('dialog');
-    const facts = within(drawer).getByText('Amount').closest('dl') as HTMLElement;
-    expect(within(facts).queryByText('Outstanding · tax included')).not.toBeInTheDocument();
-    expect(within(facts).queryByText('Due date')).not.toBeInTheDocument();
-    expect(within(facts).getByText('Amount paid').parentElement).toHaveTextContent(/1,110,000/);
+    // The drawer splits its facts into an Amounts block and a Details block.
+    const totals = within(drawer).getByText('Amount').closest('dl') as HTMLElement;
+    const facts = within(drawer).getByText('Payment date').closest('dl') as HTMLElement;
+    expect(within(drawer).queryByText('Outstanding · tax included')).not.toBeInTheDocument();
+    expect(within(drawer).queryByText('Due date')).not.toBeInTheDocument();
+    expect(within(totals).getByText('Amount paid').closest('div')).toHaveTextContent(/1,110,000/);
     expect(within(facts).getByText('Payment date').parentElement).toHaveTextContent('20 Oct 2026');
     // #2442 one date format per surface: this drawer's facts and timeline both carry the year.
     expect(within(facts).getByText('Invoice date').parentElement).toHaveTextContent('1 Oct 2026');
@@ -1010,7 +1015,9 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     h.invoices.data = [nativeInvoice({ ...facts, status: 'Paid', pmo_number: 'PAID-1', invoice_date: '2026-10-01', received_date: '2026-10-12', erp_payment_terms_days: 30 })];
     renderPage('/finance/receivables?open=si-n1', true);
     const drawer = screen.getByRole('dialog');
-    const field = within(drawer).getByText('Payment date').closest('dl') as HTMLElement;
+    // The payment facts sit in the drawer's Amounts and Details groups; assert on the whole drawer.
+    expect(within(drawer).getByText('Payment date')).toBeInTheDocument();
+    const field = drawer;
     expect(within(field).getByText('Payment date not available')).toBeInTheDocument();
     expect(within(field).getByText('Not available in this view')).toBeInTheDocument();
     expect(within(field).queryByText('Amount not available')).not.toBeInTheDocument();
@@ -1054,8 +1061,8 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     h.invoices.data = [nativeInvoice({ status: 'Unpaid', received_date: '2026-10-12', erp_outstanding_amount: 610_000, erp_payment_terms_days: 30, retention_held: 50_000 })];
     renderPage('/finance/receivables?open=si-n1', true);
     const drawer = screen.getByRole('dialog');
-    expect((within(drawer).getByText('Retention held').parentElement as HTMLElement)).toHaveTextContent(/IDR\s?50,000/);
-    expect((within(drawer).getByText('Due now').parentElement as HTMLElement)).toHaveTextContent(/IDR\s?560,000/);
+    expect((within(drawer).getByText('Retention held').closest('div') as HTMLElement)).toHaveTextContent(/IDR\s?50,000/);
+    expect((within(drawer).getByText('Due now').closest('div') as HTMLElement)).toHaveTextContent(/IDR\s?560,000/);
   });
 
   it('#3138: the retention held links to the claim where its release is scheduled', () => {

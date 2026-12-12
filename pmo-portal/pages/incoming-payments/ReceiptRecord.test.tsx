@@ -17,6 +17,19 @@ function LocationProbe() {
 }
 
 describe('ReceiptRecord', () => {
+  it('renders inside the record template', () => {
+    const receipt = {
+      id: 'receipt-t', org_id: 'org-1', customer_id: null, customer_name: 'Example customer',
+      sales_invoice_id: null, ip_number: 'RCP-T', reference_number: null, date: '2026-10-01',
+      amount: 10, currency: 'USD', status: 'Paid', erp_docstatus: 1, erp_modified: null,
+      erp_amended_from: null, erp_cancelled_at: null, created_at: '2026-10-01T00:00:00Z',
+      received_amount: 10, withheld_amount: 0,
+    } as IncomingPaymentRow;
+    render(<MemoryRouter><ReceiptRecord receipt={receipt} allocations={[]} onBack={() => {}} /></MemoryRouter>);
+    const shell = screen.getByTestId('record-shell');
+    expect(shell).toContainElement(screen.getByTestId('record-header'));
+    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+  });
   it('keeps receipt evidence and applied allocation amounts exact to cents for reconciliation', () => {
     const receipt = {
       id: 'receipt-1', org_id: 'org-1', customer_id: null, customer_name: 'Example customer',

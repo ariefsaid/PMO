@@ -3,7 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
@@ -26,7 +26,8 @@ vi.mock('@/src/hooks/useImprest', async () => {
       h.filtersSeen.push(filters);
       return asPagedQuery(h.floats);
     },
-    useImprestPosition: (id: string) => ({ data: h.positions[id], isPending: !(id in h.positions), isError: false }),
+    // #2106: the page reads every row's position from ONE batched request, so the mock hands back the whole map.
+    useImprestPositions: () => ({ byId: new Map(Object.entries(h.positions).filter(([, row]) => row !== undefined)), isPending: false, isError: false }),
     useEstablishFloat: () => h.establish,
   };
 });

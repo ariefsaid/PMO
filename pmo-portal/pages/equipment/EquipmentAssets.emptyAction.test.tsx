@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * Move 2 (equipment assets judging): an empty register offers the fix — a quiet "New asset" that
@@ -14,7 +14,7 @@ import { ToastProvider } from '@/src/components/ui';
  */
 const recorded = vi.hoisted(() => ({ buttons: [] as Array<{ variant: string; label: string }> }));
 
-vi.mock('@/src/components/ui/Button', async () => {
+vi.mock('@/src/components/blocks/ActionButton', async () => {
   const ReactModule = await import('react');
   const labelOf = (node: React.ReactNode): string => {
     if (node == null || node === false) return '';

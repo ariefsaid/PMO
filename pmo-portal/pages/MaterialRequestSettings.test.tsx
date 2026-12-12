@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   revoke: vi.fn(),
@@ -19,11 +19,12 @@ const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useApprovalChain: () => ({ ...ok, data: [] }),
   useMaterialRequestCutoff: () => ({ ...ok, data: null }),
+  useMaterialRequestMinLead: () => ({ ...ok, data: 0 }),
   useDeliveryNoteSettings: () => h.dnSettings,
   useStandIns: () => ({ ...ok, data: h.standIns }),
   useUsageInstalledSource: () => ({ data: 'site_reports', refetch: vi.fn() }),
   useMaterialRequestMutations: () => ({
-    setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false },
+    setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false }, setMinLead: { mutateAsync: vi.fn(), isPending: false },
     setDeliveryNoteSettings: { mutateAsync: h.setDeliveryNoteSettings, isPending: false },
     setStandIn: { mutateAsync: vi.fn(), isPending: false }, revokeStandIn: { mutateAsync: h.revoke },
   }),
@@ -50,7 +51,7 @@ describe('material request approval settings', () => {
   it('AC-MRQ-021 a non-Admin does not see the cut-off control', () => {
     h.role = 'Engineer';
     render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
-    expect(screen.queryByText('Daily cut-off')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Daily cut-off' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Time$/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
@@ -58,9 +59,20 @@ describe('material request approval settings', () => {
   it('AC-MRQ-021 an Admin sees the cut-off control and can save it', () => {
     h.role = 'Admin';
     render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
-    expect(screen.getByText('Daily cut-off')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Daily cut-off' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Time$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('#3098 an Admin sees the earliest request day; a non-Admin does not', () => {
+    h.role = 'Admin';
+    const { unmount } = render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'Earliest request day' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Days ahead')).toHaveValue(0);
+    unmount();
+    h.role = 'Engineer';
+    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    expect(screen.queryByText('Earliest request day')).not.toBeInTheDocument();
   });
 
   describe('#2687 printable delivery note settings', () => {

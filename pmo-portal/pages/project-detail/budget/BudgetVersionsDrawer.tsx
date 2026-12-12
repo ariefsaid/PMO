@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, Drawer, StatusPill, type Column } from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { BudgetDocumentLinks } from '@/src/components/m365/BudgetDocumentLinks';
 import type { BudgetVersionWithItems } from '@/src/lib/db/budgets';
 import { formatDay } from '@/src/lib/format';
@@ -8,6 +10,7 @@ import { formatBudgetAmount, formatBudgetExactNumber } from './budgetMoney';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { compareBudgetVersions, type BudgetComparisonRow } from '@/src/lib/budget/budgetModel';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface BudgetVersionsDrawerProps {
   open: boolean;
   onClose: () => void;

@@ -3,8 +3,13 @@ import React, { useEffect, useState } from 'react';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, ListState, TextField, ViewToggle, useToast } from '@/src/components/ui';
-import { RenameList } from './admin/RenameRows';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { resetOrgTerm, saveOrgTerm, validateOverride } from '@/src/lib/db/orgTerminology';
 import { ORG_TERMINOLOGY_KEY, useOrgTerminology } from '@/src/hooks/useOrgTerminology';
@@ -80,46 +85,44 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const wide = false;
   const shippedEn = shippedTerm('en', termKey);
   const shippedId = shippedTerm('id', termKey);
+  const title = i18n.resolvedLanguage?.startsWith('id') ? shippedId.singular : shippedEn.singular;
   return (
-    <div role="listitem" className="space-y-3 border-b border-border p-4 last:border-b-0" data-testid={`term-card-${termKey}`}>
-      <div className="min-w-0 xl:pt-2">
-        <h3 className="text-control font-semibold">{i18n.resolvedLanguage?.startsWith('id') ? shippedId.singular : shippedEn.singular}</h3>
-        {hasOverride && (
-          <p className="text-control text-muted-foreground">
-            {t('administration:terminology.default', 'Default')}: {shippedEn.singular} / {shippedEn.plural} · {shippedId.singular} / {shippedId.plural}
-          </p>
-        )}
-      </div>
-      <div className="min-w-0 space-y-3 xl:space-y-2">
-      {TERM_LOCALES.map((locale) => {
-        const shipped = shippedTerm(locale, termKey);
-        return (
-          <div key={locale} className="min-w-0 space-y-2" data-testid={`term-row-${termKey}-${locale}`}>
-            <p className="mb-1 text-control font-medium xl:mb-0 xl:font-normal xl:text-muted-foreground">{LOCALE_NAME[locale]}</p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="min-w-0">
-                <TextField label={t('administration:terminology.singular', 'Singular')} hideLabel={wide} disabled={!canEdit || busy} value={drafts[locale].singular}
-                  placeholder={shipped.singular} maxLength={60} onChange={(v) => edit(locale, 'singular', v)} fullWidth />
+    <div role="listitem" data-testid={`term-card-${termKey}`}>
+      <SettingRow
+        label={title}
+        help={hasOverride ? `${t('administration:terminology.default', 'Default')}: ${shippedEn.singular} / ${shippedEn.plural} · ${shippedId.singular} / ${shippedId.plural}` : undefined}
+      >
+        <div className="w-full min-w-0 space-y-3">
+          {TERM_LOCALES.map((locale) => {
+            const shipped = shippedTerm(locale, termKey);
+            return (
+              <div key={locale} className="min-w-0 space-y-2" data-testid={`term-row-${termKey}-${locale}`}>
+                <p className="text-control font-medium">{LOCALE_NAME[locale]}</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <TextField label={t('administration:terminology.singular', 'Singular')} hideLabel={wide} disabled={!canEdit || busy} value={drafts[locale].singular}
+                      placeholder={shipped.singular} maxLength={60} onChange={(v) => edit(locale, 'singular', v)} fullWidth />
+                  </div>
+                  <div className="min-w-0">
+                    <TextField label={t('administration:terminology.plural', 'Plural')} hideLabel={wide} disabled={!canEdit || busy} value={drafts[locale].plural}
+                      placeholder={shipped.plural} maxLength={60} onChange={(v) => edit(locale, 'plural', v)} fullWidth />
+                  </div>
+                </div>
               </div>
-              <div className="min-w-0">
-                <TextField label={t('administration:terminology.plural', 'Plural')} hideLabel={wide} disabled={!canEdit || busy} value={drafts[locale].plural}
-                  placeholder={shipped.plural} maxLength={60} onChange={(v) => edit(locale, 'plural', v)} fullWidth />
-              </div>
+            );
+          })}
+          {canEdit ? (
+            <div className="flex gap-2">
+              {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || invalid || busy} onClick={() => save.mutate()}>
+                {t('administration:terminology.save', 'Save')}
+              </Button>}
+              <Button variant="ghost" size="sm" disabled={!hasOverride || busy} onClick={() => reset.mutate()}>
+                {t('administration:terminology.reset', 'Reset')}
+              </Button>
             </div>
-          </div>
-        );
-      })}
-      </div>
-      {canEdit ? (
-        <div className="flex gap-2 xl:w-[12.5rem] xl:justify-end">
-          {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || invalid || busy} onClick={() => save.mutate()}>
-            {t('administration:terminology.save', 'Save')}
-          </Button>}
-          <Button variant="ghost" size="sm" disabled={!hasOverride || busy} onClick={() => reset.mutate()}>
-            {t('administration:terminology.reset', 'Reset')}
-          </Button>
+          ) : null}
         </div>
-      ) : <span className="hidden" />}
+      </SettingRow>
     </div>
   );
 };
@@ -139,18 +142,22 @@ const AdministrationTerminology: React.FC = () => {
         ]} />
       {view === 'roles' ? <AdministrationRoleNames /> : (
         <>
-          <p className="text-control text-muted-foreground">
-            {t('administration:terminology.intro', 'Rename these terms to match how your organisation talks. The new wording replaces the default everywhere it is shown, in each language, and is used exactly as you type it.')}
-          </p>
-          {isLoading ? <ListState variant="loading" /> : null}
-          {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
-          {!isLoading && !isError ? (
-            <RenameList label={t('administration:terminology.viewTerms', 'Terms')}>
-              {TERM_KEYS.map((key) => (
-                <TermCard key={key} termKey={key} current={{ en: data?.en?.[key], id: data?.id?.[key] }} />
-              ))}
-            </RenameList>
-          ) : null}
+          <SettingsSection
+            title={t('administration:terminology.viewTerms', 'Terms')}
+            description={t('administration:terminology.intro', 'Rename these terms to match how your organisation talks. The new wording replaces the default everywhere it is shown, in each language, and is used exactly as you type it.')}
+            notice={<>
+              {isLoading ? <ListState variant="loading" /> : null}
+              {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
+            </>}
+          >
+            {!isLoading && !isError ? (
+              <div role="list" aria-label={t('administration:terminology.viewTerms', 'Terms')} className="divide-y divide-border">
+                {TERM_KEYS.map((key) => (
+                  <TermCard key={key} termKey={key} current={{ en: data?.en?.[key], id: data?.id?.[key] }} />
+                ))}
+              </div>
+            ) : null}
+          </SettingsSection>
         </>
       )}
     </div>

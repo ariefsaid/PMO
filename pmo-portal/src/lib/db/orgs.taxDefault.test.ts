@@ -100,7 +100,7 @@ describe('setOrgTaxDefault — Admin-only write, targeted at the row RLS returne
 
   it('refuses to write at all when no org row is readable — no unfiltered UPDATE', async () => {
     h.queue.push({ data: [], error: null });
-    await expect(setOrgTaxDefault('inclusive')).rejects.toThrow(/no organization/i);
+    await expect(setOrgTaxDefault('inclusive')).rejects.toThrow(/permission/i);
     expect(h.calls.update).toEqual([]);
   });
 
@@ -119,7 +119,7 @@ describe('setOrgTaxDefault refuses an ambiguous target (security review, Low)', 
   // "the first row Postgres returned" silently flips the wrong org's tax posture.
   it('refuses out loud rather than writing to whichever org came back first', async () => {
     h.queue.push({ data: [{ id: 'org-a' }, { id: 'org-b' }], error: null });
-    await expect(setOrgTaxDefault('inclusive')).rejects.toThrow(/more than one organization/i);
+    await expect(setOrgTaxDefault('inclusive')).rejects.toThrow(/no single organisation/i);
     // …and critically: it wrote NOTHING.
     expect(h.calls.update).toEqual([]);
   });

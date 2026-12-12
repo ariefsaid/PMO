@@ -7,6 +7,7 @@ import React from 'react';
 /** #2596 FR-DSF-011..013: hidden figures say why and never read 0; a count opens the rows behind it. */
 const h = vi.hoisted(() => ({ summary: null as unknown, kinds: [] as unknown[], enabled: { data: true as boolean | undefined, isPending: false, isError: false, refetch: vi.fn() } }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.enabled }));
+vi.mock('@/src/hooks/useSafetyTargets', () => ({ useSafetyTargets: () => ({ data: { workedMinutes: 1800, safeMinutes: null, lostTimeIncidents: 0 }, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetySummary: () => ({ data: h.summary, isPending: false, isError: false, refetch: vi.fn() }),
   useSafetySummaryDetail: (kind: string | null) => { h.kinds.push(kind); return { data: [{ date: '2026-03-12', work_order_id: 'w1', ref_id: null, label: '3' }], isPending: false, isError: false, refetch: vi.fn() }; },
@@ -28,11 +29,23 @@ describe('SafetySummary', () => {
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(h.enabled.refetch).toHaveBeenCalled();
   });
+  it('renders inside the list page template', () => {
+    renderAt();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Safety summary');
+    expect(within(screen.getByTestId('list-page-header')).getByTestId('safety-client-view')).toBeInTheDocument();
+  });
   it('shows hours as hours (minutes only when there are some) and the counts as counts', () => {
     renderAt();
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h');
     expect(screen.getByTestId('safety-figure-safeMinutes')).toHaveTextContent('10 h');
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
+  });
+
+  it('shows configured targets beside figures, including zero, and leaves unset targets unlabelled', () => {
+    renderAt();
+    expect(screen.getByTestId('safety-target-workedMinutes')).toHaveTextContent('Organisation target: 30 h');
+    expect(screen.getByTestId('safety-target-lostTimeIncidents')).toHaveTextContent('Organisation target: 0');
+    expect(screen.queryByTestId('safety-target-safeMinutes')).toBeNull();
   });
 
   it('AC-DSF-012 a figure that cannot be computed is hidden with its reason, not shown as 0', () => {

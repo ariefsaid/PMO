@@ -38,7 +38,7 @@ vi.mock('@/src/hooks/useOdoo', () => ({
   useMasterSummary: () => ({ data: { asOf: new Date().toISOString() } }),
 }));
 
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 import { queryClient } from '@/src/lib/queryClient';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';

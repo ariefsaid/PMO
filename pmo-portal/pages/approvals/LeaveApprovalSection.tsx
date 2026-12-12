@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead } from '@/src/components/ui';
+import { Card, CardHead } from '@/src/components/blocks/Card';
 import { useLeaveRequests } from '@/src/hooks/useLeave';
 import { LeaveRequestList } from '../leave/LeaveRequestList';
 import { useApprovalSearch } from './ApprovalSearchContext';

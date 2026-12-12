@@ -32,7 +32,8 @@
     "refused": "{{who}} refused this check-in: {{reason}}",
     "again": "Clock in again",
     "pendingOutsideShort": "You are outside the work area.",
-    "noPersonHere": "You are not in the workforce list yet, so you cannot clock in. Ask your supervisor to add you."
+    "noPersonHere": "You are not in the workforce list yet, so you cannot clock in. Ask your supervisor to add you.",
+    "reportedAbsent": "You told your crew leader you are not coming in today, so you cannot clock in. Ask them to record your attendance."
   },
   "roster": {
     "title": "My crew today",

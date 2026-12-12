@@ -79,6 +79,7 @@
   },
   "settings": {
     "title": "Pengaturan rencana bulanan",
+    "navLabel": "Di halaman ini",
     "back": "Rencana bulanan",
     "adminOnly": "Hanya Admin yang dapat mengubah pengaturan rencana.",
     "switchTitle": "Gunakan rencana bulanan",

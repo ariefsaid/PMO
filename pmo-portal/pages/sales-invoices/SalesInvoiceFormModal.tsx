@@ -1,8 +1,15 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Combobox, EntityFormModal, FormGrid, FormSection, Icon, NumberField, SelectField, TextField, type ComboboxOption, type SubmitError } from '@/src/components/ui';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { NumberField } from '@/src/components/ui';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormLine, FormLines } from '@/src/components/templates/FormLines';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useClientCompanyOptions, useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { useCommandIntent } from '@/src/hooks/useCommandIntent';
@@ -39,6 +46,7 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
   native,
 }) => {
   const { t } = useTranslation();
+  const wide = useIsDesktop();
   // The hook is called unconditionally. Unscoped creation keeps the org default; native project
   // entry follows the selected authorized project's source currency, and unknown stays explicit.
   const orgCurrency = useOrgCurrency();
@@ -210,6 +218,7 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
   return (
     <EntityFormModal
       open
+      width="lg"
       title={t('financeCopy.newInvoiceTitle', 'New invoice')}
       submitLabel={t('financeCopy.createInvoice', 'Create invoice')}
       cancelLabel={t('financeCopy.cancel', 'Cancel')}
@@ -283,94 +292,112 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
       </FormSection>
 
       <FormSection legend={t('financeCopy.lineItemsSection', 'Line items')}>
-        {lineItems.map((item, index) => (
-          <div key={index} className="flex flex-col sm:flex-row gap-2 mb-2">
-            <div className="min-w-0 flex-1 space-y-2">
-              {native && (
-                <TextField
-                  id={`sales-invoice-line-${index}-description`}
-                  label={t('financeCopy.description', 'Description')}
-                  value={item.description ?? ''}
-                  onChange={(value) => updateLineItem(index, 'description', value)}
-                  maxLength={140}
-                  placeholder={t('financeCopy.describeWorkOrGoods', 'Describe the work or goods…')}
-                />
-              )}
-              {erpItems.connected ? (
-                <Combobox
-                  id={`sales-invoice-line-${index}-item`}
-                  label={t('financeCopy.erpItem', 'ERP item')}
-                  value={item.item_code || null}
-                  selectedOption={item.item_code ? { value: item.item_code, label: item.item_code } : null}
-                  onChange={(code) => updateLineItem(index, 'item_code', code)}
-                  loadOptions={erpItems.loadOptions}
+        <FormLines
+          columns="minmax(0,1fr) 5rem 7rem 2.25rem"
+          heads={[
+            { label: t('financeCopy.description', 'Description') },
+            { label: t('financeCopy.qty', 'Qty'), numeric: true },
+            { label: t('financeCopy.rate', 'Rate'), numeric: true },
+            { label: '' },
+          ]}
+        >
+          {lineItems.map((item, index) => {
+            return (
+              <FormLine key={index}>
+                <div className="min-w-0 space-y-2">
+                  {native && (
+                    <TextField
+                      id={`sales-invoice-line-${index}-description`}
+                      label={t('financeCopy.description', 'Description')}
+                      hideLabel={wide}
+                      value={item.description ?? ''}
+                      onChange={(value) => updateLineItem(index, 'description', value)}
+                      maxLength={140}
+                      placeholder={t('financeCopy.describeWorkOrGoods', 'Describe the work or goods…')}
+                    />
+                  )}
+                  {erpItems.connected ? (
+                    <Combobox
+                      id={`sales-invoice-line-${index}-item`}
+                      label={t('financeCopy.erpItem', 'ERP item')}
+                      hideLabel={wide}
+                      value={item.item_code || null}
+                      selectedOption={item.item_code ? { value: item.item_code, label: item.item_code } : null}
+                      onChange={(code) => updateLineItem(index, 'item_code', code)}
+                      loadOptions={erpItems.loadOptions}
+                      required
+                      noun={t('financeCopy.erpItem', 'ERP item')}
+                      placeholder={t('financeCopy.selectOrSearchItem', 'Select or search item…')}
+                      searchPlaceholder={t('financeCopy.searchItemCodeOrName', 'Search item code or name…')}
+                    />
+                  ) : (
+                    <TextField
+                      id={`sales-invoice-line-${index}-item`}
+                      label={t('financeCopy.itemCode', "Item code")}
+                      hideLabel={wide}
+                      value={item.item_code}
+                      onChange={(v) => updateLineItem(index, 'item_code', v)}
+                      // FR-NAR-002 (I-3): a PMO line needs an item code OR a description.
+                      required={!native}
+                      maxLength={native ? 140 : undefined}
+                      placeholder={t('financeCopy.iTEM001', "ITEM-001")}
+                      className="w-full"
+                    />
+                  )}
+                  {!native && erpItems.connected && (
+                    <TextField
+                      id={`sales-invoice-line-${index}-description`}
+                      label={t('financeCopy.description', 'Description')}
+                      hideLabel={wide}
+                      value={item.description ?? ''}
+                      onChange={(value) => updateLineItem(index, 'description', value)}
+                      maxLength={native ? 140 : undefined}
+                      placeholder={t('financeCopy.describeWorkOrGoods', 'Describe the work or goods…')}
+                    />
+                  )}
+                </div>
+                <NumberField
+                  id={`sales-invoice-line-${index}-qty`}
+                  label={t('financeCopy.qty', "Qty")}
+                  hideLabel={wide}
+                  value={item.qty}
+                  onChange={(v) => updateLineItem(index, 'qty', v)}
                   required
-                  noun={t('financeCopy.erpItem', 'ERP item')}
-                  placeholder={t('financeCopy.selectOrSearchItem', 'Select or search item…')}
-                  searchPlaceholder={t('financeCopy.searchItemCodeOrName', 'Search item code or name…')}
+                  min={0}
+                  step={0.001}
+                  className="w-full"
+                  localeAware
                 />
-              ) : (
-                <TextField
-                  id={`sales-invoice-line-${index}-item`}
-                  label={t('financeCopy.itemCode', "Item code")}
-                  value={item.item_code}
-                  onChange={(v) => updateLineItem(index, 'item_code', v)}
-                  // FR-NAR-002 (I-3): a PMO line needs an item code OR a description.
-                  required={!native}
-                  maxLength={native ? 140 : undefined}
-                  placeholder={t('financeCopy.iTEM001', "ITEM-001")}
-                  className="flex-1"
+                <NumberField
+                  id={`sales-invoice-line-${index}-rate`}
+                  label={t('financeCopy.rate', "Rate")}
+                  hideLabel={wide}
+                  value={item.rate}
+                  onChange={(v) => updateLineItem(index, 'rate', v)}
+                  localeAware
+                  required
+                  min={0}
+                  step={0.01}
+                  className="w-full"
+                  prefix={moneyPrefix}
+                  helper={projectCurrencyUnavailable ? t('uxs15.currencyUnavailable', 'Project currency unavailable.') : undefined}
                 />
-              )}
-              {!native && erpItems.connected && (
-                <TextField
-                  id={`sales-invoice-line-${index}-description`}
-                  label={t('financeCopy.description', 'Description')}
-                  value={item.description ?? ''}
-                  onChange={(value) => updateLineItem(index, 'description', value)}
-                  maxLength={native ? 140 : undefined}
-                  placeholder={t('financeCopy.describeWorkOrGoods', 'Describe the work or goods…')}
-                />
-              )}
-            </div>
-            <NumberField
-              id={`sales-invoice-line-${index}-qty`}
-              label={t('financeCopy.qty', "Qty")}
-              value={item.qty}
-              onChange={(v) => updateLineItem(index, 'qty', v)}
-              required
-              min={0}
-              step={0.001}
-              localeAware
-              className="w-full sm:w-24"
-            />
-            <NumberField
-              id={`sales-invoice-line-${index}-rate`}
-              label={t('financeCopy.rate', "Rate")}
-              value={item.rate}
-              onChange={(v) => updateLineItem(index, 'rate', v)}
-              localeAware
-              required
-              min={0}
-              step={0.01}
-              prefix={moneyPrefix}
-              helper={projectCurrencyUnavailable ? t('uxs15.currencyUnavailable', 'Project currency unavailable.') : undefined}
-              className="w-full sm:w-32"
-            />
-            {lineItems.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="self-end mt-5"
-                onClick={() => removeLineItem(index)}
-                aria-label={t('financeCopy.removeLine', 'Remove line {{line}}', { line: index + 1 })}
-              >
-                <Icon name="trash" className="size-4" />
-              </Button>
-            )}
-          </div>
-        ))}
+                {lineItems.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-self-end md:justify-self-center"
+                    onClick={() => removeLineItem(index)}
+                    aria-label={t('financeCopy.removeLine', 'Remove line {{line}}', { line: index + 1 })}
+                  >
+                    <Icon name="trash" className="size-4" />
+                  </Button>
+                ) : <span aria-hidden className="hidden md:block" />}
+              </FormLine>
+            );
+          })}
+        </FormLines>
         <Button type="button" variant="outline" size="sm" onClick={addLineItem}>
           <Icon name="plus" className="size-4 mr-1.5" />
           {t('financeCopy.addLineItem', "Add line item")}</Button>

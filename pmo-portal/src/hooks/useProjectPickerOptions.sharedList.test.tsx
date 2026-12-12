@@ -13,7 +13,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 
 import { useProjectPickerOptions, useProjects } from './useProjects';
 
-const row = { id: 'p1', name: 'River', short_name: null, code: 'R-1', status: 'Ongoing Project', project_manager_id: 'u9', client: { name: 'X' }, contract_value: 5 };
+const row = { id: 'p1', name: 'River', short_name: null, code: 'R-1', status: 'Ongoing Project', project_manager_id: 'u9', currency: 'IDR', tax_rate: 11, client: { name: 'X' }, contract_value: 5 };
 // The app's client keeps list reads fresh for a while (LIST_STALE_TIME); a zero default would refetch anything at once.
 const appClient = () => new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 const wrap = (client: QueryClient) => ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -26,7 +26,7 @@ describe('project pickers and the shared project list (#3057)', () => {
     const list = renderHook(() => useProjects(), { wrapper: wrap(client) });
     await waitFor(() => expect(list.result.current.data).toHaveLength(1));
     const picker = renderHook(() => useProjectPickerOptions(), { wrapper: wrap(client) });
-    expect(picker.result.current.data).toEqual([{ id: 'p1', name: 'River', short_name: null, code: 'R-1', status: 'Ongoing Project', project_manager_id: 'u9' }]);
+    expect(picker.result.current.data).toEqual([{ id: 'p1', name: 'River', short_name: null, code: 'R-1', status: 'Ongoing Project', project_manager_id: 'u9', currency: 'IDR', tax_rate: 11 }]);
     expect(h.picker).not.toHaveBeenCalled();
     expect(h.full).toHaveBeenCalledTimes(1);
   });

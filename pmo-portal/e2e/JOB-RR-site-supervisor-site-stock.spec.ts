@@ -14,6 +14,7 @@ import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
 import { sqlAsOwner } from './support/jobFixtures';
 import { chooseItem } from './support/jobStock';
+import { waitingReportLink } from './support/waitingReports';
 
 test.setTimeout(240_000);
 
@@ -94,6 +95,8 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     await expect(visibleToast(page, 'Receipt recorded')).toBeVisible({ timeout: 20_000 });
     // Goal: the shortfall is recorded on the delivery, and the keeper settles it.
     await expect(page.getByText('Received, shortfall open')).toBeVisible({ timeout: 20_000 });
+    // #3103: the keeper says why it is short before settling it.
+    await page.getByRole('combobox', { name: /Why is it short/ }).selectOption({ label: 'Not loaded' });
     await page.getByRole('region', { name: 'Shortfalls' }).getByRole('button', { name: 'Send back' }).click();
     await expect(page.getByText('Received, shortfall open')).toHaveCount(0, { timeout: 20_000 });
 
@@ -117,7 +120,7 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     // 4. The supervisor validates the quantity surveyor's report from the queue.
     await supervisor.signIn(page);
     await page.goto('/site-reports');
-    const link = page.getByTestId('dsr-queue').getByRole('link', { name: /Quay wall/ });
+    const link = await waitingReportLink(page, /Quay wall/);
     await expect(link).toBeVisible({ timeout: 20_000 });
     await link.click();
     await page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true }).click();

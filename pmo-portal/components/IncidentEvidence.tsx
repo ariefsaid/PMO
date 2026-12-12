@@ -1,7 +1,9 @@
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, useToast } from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { INCIDENT_FILE_ACCEPT, type IncidentFileRow, type IncidentRow } from '@/src/lib/db/incidents';

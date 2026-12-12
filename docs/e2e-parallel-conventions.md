@@ -3,8 +3,7 @@
 One-page checklist for **every new/edited `pmo-portal/e2e/*.spec.ts`**, so the `workers:4` parallel
 lane stays green.
 
-New feature UI copy belongs in its own i18next namespace, not `public/locales/{en,id}/common.json`, to keep parallel feature slices editing separate files. Add matching `public/locales/en/<feature>.json` and `public/locales/id/<feature>.json` files with identical key trees, then call `useTranslation('<feature>')`; namespaces load lazily from the existing locale URL and missing keys fall back to `common`. Existing `common.json` keys remain in place; the namespace guard rejects new common keys unless their exact key is recorded in `scripts/i18n-common-key-allowlist.json`. This is the authoring contract; the mechanism (why/how it works) is documented once
-in `docs/superpowers/specs/2026-07-11-e2e-parallel-isolation-design.md` and enforced by
+New feature UI copy belongs in its own i18next namespace, not `public/locales/{en,id}/common.json`, to keep parallel feature slices editing separate files. Add matching `public/locales/en/<feature>.json` and `public/locales/id/<feature>.json` files with identical key trees, then call `useTranslation('<feature>')`; namespaces load lazily from the existing locale URL and missing keys fall back to `common`. Existing `common.json` keys remain in place; the namespace guard rejects new common keys unless their exact key is recorded in `scripts/i18n-common-key-allowlist.json`. This is the authoring contract; it is enforced by
 `pmo-portal/playwright.config.ts` + `scripts/check-e2e-isolation.sh` — don't re-derive it, link it.
 
 ## 1. Default to parallel-safe — pick the LOWEST class that fits
@@ -163,10 +162,9 @@ The description must be a positive integer in milliseconds and strictly below th
 
 ## Source of truth (don't duplicate, link)
 
-- Design & rationale: `docs/superpowers/specs/2026-07-11-e2e-parallel-isolation-design.md`
+- Design and rationale: removed with the old specs; read it with `git show e1cd6e1dd:docs/superpowers/specs/2026-07-11-e2e-parallel-isolation-design.md`
 - Config: `pmo-portal/playwright.config.ts` (the `setup` / `chromium` / `serial` projects)
 - Guard: `scripts/check-e2e-isolation.sh`
-- QA-portfolio summary: `docs/qa-portfolio.md` ("e2e parallel-isolation contract")
 - Quick table for authors: `pmo-portal/e2e/README.md`
 
 ## Sources (Playwright best practice)

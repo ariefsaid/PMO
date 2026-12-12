@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateField, EntityFormModal, FormGrid, FormSection, NumberField, type SubmitError } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { DateField } from '@/src/components/blocks/fields';
 import { useRefusalText } from '@/src/lib/refusals';
 import { defaultExtensionPeriod } from '@/src/lib/rentalPeriod';
 import { formatDay, parseMoneyInputAtScale } from '@/src/lib/format';

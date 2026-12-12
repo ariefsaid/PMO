@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { RecordSection, StatusPill } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { isFlaggedLine, type DsrStockStatus } from '@/src/lib/db/dsrStockIssue';
 import { stockLineReason } from './stockLineReason';

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, DateField, useToast } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { DateField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { usePeopleMutations } from '@/src/hooks/usePeople';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { formatCalendarDayInTimeZone } from '@/src/lib/format';

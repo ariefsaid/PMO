@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, EntityFormModal, FormGrid, NumberField, RecordMenu, RecordSection, SelectField, TextField, useToast, type Column,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { FormGrid } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useRentalTerms, useRentalTermHistory, useEquipmentOwnership, useChangeRentalRate, useEndRentalTerm } from '@/src/hooks/useEquipmentAvailability';
 import type { RentalTermRow } from '@/src/lib/db/equipmentAvailability';
@@ -11,6 +17,7 @@ import { formatExactMoney, formatIsoDay, normalizeLocalizedDecimal } from '@/src
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type Asset = { id: string; ownership?: string | null; in_service_on?: string | null };
 type Basis = 'hour' | 'day' | 'month';
 type Dialog = 'terms' | 'rate' | 'inService' | 'owned' | null;

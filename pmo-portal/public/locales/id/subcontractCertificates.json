@@ -31,6 +31,7 @@
   "chooseBackcharge": "Pilih salah satu",
   "chooseItem": "Pilih item",
   "choosePo": "Pilih purchase order",
+  "clearFilter": "Tampilkan semua",
   "col": {
     "amount": "Jumlah",
     "backcharge": "Potongan",
@@ -49,11 +50,14 @@
   "created": "Sertifikat disiapkan",
   "detail": {
     "error": "Tidak dapat memuat sertifikat ini",
-    "notFound": "Sertifikat tidak ditemukan"
+    "notFound": "Sertifikat tidak ditemukan",
+    "overview": "Ringkasan",
+    "sections": "Bagian sertifikat"
   },
   "effectiveFrom": "Mulai bulan",
   "effectiveTo": "Sampai",
   "empty": "Belum ada sertifikat",
+  "emptyFiltered": "Tidak ada sertifikat dengan status ini",
   "error": "Tidak dapat memuat sertifikat",
   "errors": {
     "alreadyBilled": "Sertifikat ini sudah diajukan atau ditagih.",
@@ -79,6 +83,7 @@
   "includeBackcharge": "Masukkan potongan yang tercatat",
   "item": "Item kontrak",
   "month": "Bulan",
+  "moreActions": "Tindakan sertifikat lainnya",
   "new": "Sertifikat baru",
   "newTitle": "Sertifikat baru",
   "newer": "Lebih baru",
@@ -89,8 +94,10 @@
   "note": "Catatan",
   "older": "Lebih lama",
   "open": "Terbuka",
+  "openProcurement": "Buka pesanan subkontrak",
   "po": "Purchase order subkontrak",
   "prepare": "Siapkan sertifikat",
+  "prepareRemedy": "Sertifikat disiapkan dari pesanan subkontrak oleh Keuangan atau manajer proyek.",
   "putBack": "Kembalikan",
   "rate": "Tarif",
   "rateCard": "Daftar tarif",
@@ -158,9 +165,6 @@
     "setAside": "Disisihkan",
     "submitted": "Diajukan untuk persetujuan"
   },
-  "moreActions": "Tindakan sertifikat lainnya",
-  "emptyFiltered": "Tidak ada sertifikat dengan status ini",
-  "clearFilter": "Tampilkan semua",
-  "openProcurement": "Buka pesanan subkontrak",
-  "prepareRemedy": "Sertifikat disiapkan dari pesanan subkontrak oleh Keuangan atau manajer proyek."
+  "total": "Total dibayar",
+  "totalPage": "Total dibayar di halaman ini"
 }

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * W2-2 — MyTasks silent no-op error handling.
@@ -46,8 +46,8 @@ vi.mock('@/src/hooks/useMyTasks', () => ({
   }),
 }));
 
-vi.mock('@/src/components/ui/Toast', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/src/components/ui/Toast')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return {
     ...real,
     useToast: () => ({ toast: toastSpy }),

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Database } from '@/src/lib/supabase/database.types';
 
 /** One row of `list_record_history` (SECURITY INVOKER: each table's own RLS decides what comes back). */
@@ -29,6 +29,6 @@ export async function listRecordHistory(q: RecordHistoryQuery): Promise<RecordHi
     p_before_at: q.cursor?.at ?? undefined,
     p_limit: q.limit ?? 50,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data ?? [];
 }

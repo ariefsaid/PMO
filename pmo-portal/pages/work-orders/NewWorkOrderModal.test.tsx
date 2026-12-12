@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 const h = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue({}) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({useWorkOrderMutations: () => ({create: {mutateAsync: h.create}})}));
-vi.mock('@/src/components/ui', async (original) => ({...await original<object>(), useToast: () => ({toast: vi.fn()})}));
+vi.mock('@/src/components/blocks/Toast', async (original) => ({...await original<object>(), useToast: () => ({toast: vi.fn()})}));
 vi.mock('@/src/hooks/useOrgQuery', () => ({useOrgQuery: (key: string[]) => ({data: [{id: key[1], name: key[1] === 'area' ? 'North' : 'Delivery', archived_at: null}]})}));
 import { NewWorkOrderModal } from './NewWorkOrderModal';
 describe('standalone SPK lists', () => {

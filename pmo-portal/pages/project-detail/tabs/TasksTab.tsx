@@ -1,16 +1,8 @@
 import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
-import {
-  ListPage,
-  ListState,
-  ConfirmDialog,
-  useToast,
-  cycleSort,
-  sortTableRows,
-  useColumnVisibility,
-  type RowMenuItem,
-  type DataTableSelection,
-  type SortState,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ProjectIntegrationsCard } from '@/src/components/projects/ProjectIntegrationsCard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -39,7 +31,9 @@ const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) 
 import TaskBoard from './TaskBoard';
 import TaskFormModal from './TaskFormModal';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
-import MilestoneGroupedList from './MilestoneGroupedList';
+import MilestoneGroupedList, { type TaskRowMenuItem, type TaskSelection } from './MilestoneGroupedList';
+import TasksGrid from './TasksGrid';
+import { ListFilterChips } from '../../lists/ListFilterChips';
 import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
@@ -50,10 +44,12 @@ import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
 import {
-  EMPTY_TASK_LIST_VIEW, TASK_SUMMARY_MIN, TASKS_LIST_ID, applyTaskListView, taskFilterDefs,
-  taskListViewFromParams, taskListViewToParams, taskSummaryConfig, type TaskListViewState,
+  EMPTY_TASK_LIST_VIEW, TASK_SUMMARY_MIN, TASK_SUMMARY_STATUSES, TASKS_LIST_ID, applyTaskListView, taskFilterDefs,
+  taskFilterStateOfValues, taskFilterValues, taskListViewFromParams, taskListViewToParams, taskSummaryConfig,
+  type TaskListViewState,
 } from './tasksListView';
 
+import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
 /** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
 const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 
@@ -109,7 +105,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
   }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles } = useAssignableProfiles();
-  const { create, createTree, update, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
+  const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
   // callbacks below depend on the function and keep their identity.
@@ -318,7 +314,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const canApplyBulk = bulkAction === 'status' ? canBulkStatus
     : bulkAction === 'archive' ? canBulkArchive
       : canBulkEdit;
-  const taskSelection: DataTableSelection<TaskWithRefs> = useMemo(() => ({
+  const taskSelection: TaskSelection = useMemo(() => ({
     selectedIds: selectedTaskIds,
     onChange: (ids) => {
       setSelectedTaskIds(ids);
@@ -485,8 +481,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }), [sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
   const buildColumns = useProjectTaskColumns(taskColumnDeps);
 
-  const rowMenu = useCallback((task: TaskWithRefs): RowMenuItem[] => {
-    const items: RowMenuItem[] = [{
+  const rowMenu = useCallback((task: TaskWithRefs): TaskRowMenuItem[] => {
+    const items: TaskRowMenuItem[] = [{
       label: t('comments.open', 'Comments'),
       onClick: () => openTask(task),
     }];
@@ -549,6 +545,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     if (recovery && (recovery.taskId !== task.id || recovery.parent !== parentTaskId || recovery.place !== place)) {
       throw new Error(t('projectDetail.tasks.move.finishRetry', 'Retry the unfinished move with its original destination first.'));
     }
+    if (!recovery && !externallyOwned) {
+      // #2996: one all-or-nothing write. The partial-result path below stays for externally owned projects.
+      await moveBranch.mutateAsync({ id: task.id, patch: { ...(parentTaskId !== (task.parent_task_id ?? null) ? { parent_task_id: parentTaskId } : {}), ...(placed ?? {}) } });
+      toast(t('projectDetail.tasks.toast.moved', 'Task moved'), task.name, 'success');
+      setMoveTarget(null);
+      return;
+    }
     if (!recovery) {
       await update.mutateAsync({ id: task.id, patch: { ...(parentTaskId !== (task.parent_task_id ?? null) ? { parent_task_id: parentTaskId } : {}), ...(placed ?? {}) } });
       recovery = { taskId: task.id, parent: parentTaskId, place, patch: placed ?? {}, failed: placed ? [...collectDescendants(task.id, all)] : [], moved: 1 };
@@ -567,7 +570,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setMoveRecovery(null);
     toast(t('projectDetail.tasks.toast.moved', 'Task moved'), task.name, 'success');
     setMoveTarget(null);
-  }, [all, canStructure, moveRecovery, t, toast, update]);
+  }, [all, canStructure, externallyOwned, moveBranch, moveRecovery, t, toast, update]);
 
   // #3278: the list block's configuration. Everything below is data the block renders; the page
   // keeps its reads, its permissions and its dialogs.
@@ -589,10 +592,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const columnVisibility = useColumnVisibility(TASKS_LIST_ID, chooserColumns, currentUserId ?? undefined);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
-  const sortedTasks = useMemo(
-    () => (sort && view === 'list' ? sortTableRows(filteredTasks, chooserColumns, sort) : filteredTasks),
-    [chooserColumns, filteredTasks, sort, view],
-  );
   const toolbar = useMemo(() => {
     const config = tasksToolbar({
       t,
@@ -627,14 +626,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     />
   ) : undefined;
 
-  return (
-    <div className="min-w-0 space-y-[var(--space-section)]">
-      <ListPage
-        embedded
-        title={t('projectDetail.tasks.heading', 'Tasks')}
-        count={baseTasks.length}
-        primaryAction={newTaskAction}
-        headerSecondaryActions={<TasksHeaderMenus
+  const headerMenus = <TasksHeaderMenus
           toolbarMenuOpen={toolbarMenuOpen}
           setToolbarMenuOpen={setToolbarMenuOpen}
           showArchived={showArchived}
@@ -644,32 +636,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           onManageTaskGroups={!workOrderId && may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
           onNewGroup={!workOrderId && may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
           onNewPhase={!workOrderId && may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
-        />}
-        summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
-        bulkBar={view === 'list' ? <TasksBulkBar
-          selectedCount={selectedTasks.length}
-          canBulkStatus={canBulkStatus}
-          canBulkEdit={canBulkEdit}
-          canBulkArchive={canBulkArchive}
-          bulkAction={bulkAction}
-          setBulkAction={setBulkAction}
-          canApplyBulk={canApplyBulk}
-          bulkStatus={bulkStatus}
-          setBulkStatus={setBulkStatus}
-          bulkAssignee={bulkAssignee}
-          setBulkAssignee={setBulkAssignee}
-          bulkDueDate={bulkDueDate}
-          setBulkDueDate={setBulkDueDate}
-          bulkClearDueDate={bulkClearDueDate}
-          setBulkClearDueDate={setBulkClearDueDate}
-          bulkPending={bulkPending}
-          onApplyBulk={() => void applyBulkAction()}
-          onClearSelection={clearSelection}
-          selectedActiveCount={selectedTasks.filter((task) => task.archived_at == null).length}
-          assignableProfiles={assignableProfiles ?? []}
-        /> : undefined}
-        {...toolbar}
-      >
+        />;
+  // The list keeps one frame (and its view switcher) through loading, error and empty.
+  const libraryList = view === 'list';
+  const stateBlock = <>
         {state === 'loading' && (
           <ListState variant="loading" rows={5} />
         )}
@@ -694,6 +664,98 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             )}
           />
         )}
+  </>;
+  const statusCounts = useMemo(
+    () => Object.fromEntries(TASK_SUMMARY_STATUSES.map((s) => [s, countedScoped.filter((task) => task.status === s).length])) as Record<TaskStatus, number>,
+    [countedScoped],
+  );
+  const bulkBar = <TasksBulkBar
+    selectedCount={selectedTasks.length}
+    canBulkStatus={canBulkStatus}
+    canBulkEdit={canBulkEdit}
+    canBulkArchive={canBulkArchive}
+    bulkAction={bulkAction}
+    setBulkAction={setBulkAction}
+    canApplyBulk={canApplyBulk}
+    bulkStatus={bulkStatus}
+    setBulkStatus={setBulkStatus}
+    bulkAssignee={bulkAssignee}
+    setBulkAssignee={setBulkAssignee}
+    bulkDueDate={bulkDueDate}
+    setBulkDueDate={setBulkDueDate}
+    bulkClearDueDate={bulkClearDueDate}
+    setBulkClearDueDate={setBulkClearDueDate}
+    bulkPending={bulkPending}
+    onApplyBulk={() => void applyBulkAction()}
+    onClearSelection={clearSelection}
+    selectedActiveCount={selectedTasks.filter((task) => task.archived_at == null).length}
+    assignableProfiles={assignableProfiles ?? []}
+  />;
+  const groupedList = <MilestoneGroupedList
+    milestones={milestoneList}
+    taskGroups={activeTaskGroups}
+    groupMode={groupMode}
+    workOrderLabels={workOrderLabels}
+    rollups={rollups}
+    tasks={filteredTasks}
+    sourceTasks={scopedTasks}
+    today={today}
+    buildColumns={buildColumns}
+    canCreate={canCreate}
+    rowMenu={rowMenu}
+    hashTaskId={null}
+    selection={taskSelection}
+    onAddTask={onAddTaskInGroup}
+    onActivate={openTask}
+    hiddenColumns={columnVisibility.hiddenColumns}
+    sort={sort}
+    onSort={onSort}
+  />;
+
+  return (
+    <div className="min-w-0 space-y-[var(--space-section)]">
+      {libraryList ? <TasksGrid
+        title={t('projectDetail.tasks.heading', 'Tasks')}
+        loading={state === 'loading'}
+        total={scopedTasks.length}
+        shown={filteredTasks.length}
+        actions={<>{headerMenus}{newTaskAction}</>}
+        statusCounts={statusCounts}
+        status={filterState.status}
+        onStatus={(status) => setFilterState({ ...filterState, status })}
+        search={searchText}
+        onSearch={(value) => { setSearchText(value); clearSelection(); }}
+        scope={scope}
+        onScope={setTaskScope}
+        filters={<ListFilterChips
+          defs={filterDefs}
+          values={taskFilterValues(effectiveFilterState)}
+          onChange={(next) => setFilterState(taskFilterStateOfValues(next))}
+          testId="tasks-filter-chips"
+        />}
+        groupMode={groupMode}
+        onGroupMode={workOrderId ? undefined : setGroupMode}
+        columns={columnVisibility.columnsConfig.columns}
+        hiddenColumns={columnVisibility.hiddenColumns}
+        onToggleColumn={columnVisibility.toggleColumn}
+        view={view}
+        onView={setTaskView}
+        onClearFilters={clearFilters}
+        bulkBar={selectedTasks.length > 0 ? bulkBar : undefined}
+      >
+        {stateBlock}
+        {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}
+        {state === undefined && (filteredTasks.length > 0 || milestoneList.length > 0 || activeTaskGroups.length > 0) && groupedList}
+      </TasksGrid> : <ListPage
+        embedded
+        title={t('projectDetail.tasks.heading', 'Tasks')}
+        count={baseTasks.length}
+        primaryAction={newTaskAction}
+        headerSecondaryActions={headerMenus}
+        summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
+        {...toolbar}
+      >
+        {stateBlock}
 
         {state === undefined && all.length > 0 && filteredTasks.length === 0 && <ListState
           variant="empty"
@@ -704,29 +766,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         />}
 
         {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}
-
-        {state === undefined && (filteredTasks.length > 0 || milestoneList.length > 0 || activeTaskGroups.length > 0) && view === 'list' && (
-          <MilestoneGroupedList
-            milestones={milestoneList}
-            taskGroups={activeTaskGroups}
-            groupMode={groupMode}
-            workOrderLabels={workOrderLabels}
-            rollups={rollups}
-            tasks={sortedTasks}
-            sourceTasks={scopedTasks}
-            today={today}
-            buildColumns={buildColumns}
-            canCreate={canCreate}
-            rowMenu={rowMenu}
-            hashTaskId={null}
-            selection={taskSelection}
-            onAddTask={onAddTaskInGroup}
-            onActivate={openTask}
-            hiddenColumns={columnVisibility.hiddenColumns}
-            sort={sort}
-            onSort={onSort}
-          />
-        )}
 
       {state === undefined && view === 'board' && (
         <TaskBoard
@@ -774,7 +813,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         />
         </React.Suspense>
       )}
-      </ListPage>
+      </ListPage>}
 
       {/* Setup stays available after the task register so it does not block daily task work; it belongs
           to the project, so a work-order-scoped Tasks tab leaves it off (#3282). */}

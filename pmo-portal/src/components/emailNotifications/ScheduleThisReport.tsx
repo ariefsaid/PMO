@@ -1,12 +1,16 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, EntityFormModal, FormGrid, useToast } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { isLightRoleKey } from '@/src/auth/lightAccount';
 import { useScheduledReportsAccess } from '@/src/hooks/useScheduledReportsAccess';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { scheduledReportsRepository } from '@/src/lib/repositories/scheduledReports';
-import type { ReportKind, ScheduledReportInput } from '@/src/lib/db/scheduledReports';
+import { validScheduleTiming, type ReportKind, type ScheduledReportInput } from '@/src/lib/db/scheduledReports';
 import { ScheduledReportFields } from './ScheduledReportFields';
 
 /**
@@ -42,10 +46,10 @@ const ScheduleThisReportDialog: React.FC<{ kind: ReportKind; isAdmin: boolean }>
     onError: (err) => setError(classifyMutationError(err, {}).detail ?? t('saveError', 'The change was not saved')),
   });
   const valid = draft !== null && draft.name.trim() !== '' && draft.recipientUserIds.length + draft.recipientRoles.length > 0
-    && (draft.frequency === 'daily' || draft.weekday !== null) && /^\d{2}:\d{2}$/.test(draft.sendTime);
+    && validScheduleTiming(draft);
   return (
     <>
-      <Button variant="outline" onClick={() => { setError(null); setDraft(blank); }}>{t('scheduled.sendEvery', 'Send this report every …')}</Button>
+      <Button variant="outline" onClick={() => { setError(null); setDraft(blank); }}><Icon name="bell" />{t('scheduled.sendEvery', 'Send this report every …')}</Button>
       {draft !== null && (
         <EntityFormModal open title={t('scheduled.sendEveryTitle', 'Email this report on a schedule')} submitLabel={t('scheduled.save', 'Save report')}
           onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(draft); }} onClose={() => { setDraft(null); setError(null); }}

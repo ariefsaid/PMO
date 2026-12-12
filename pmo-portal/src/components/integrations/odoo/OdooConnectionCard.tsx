@@ -2,8 +2,16 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button, Card, ConfirmDialog, EntityFormModal, FormGrid, FormSection, Icon, ListState, SelectField, StatusPill, TextField, type StatusVariant } from '@/src/components/ui';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { displayedConnection } from '@/src/lib/adapterSeam/odoo/connectionState';
 import { formatDay, formatRelativeTime } from '@/src/lib/format';
 import { useOdooConnect, useOdooConnection, useOdooDisconnect, useOdooSetup } from '@/src/hooks/useOdoo';
@@ -14,7 +22,7 @@ import { AppError } from '@/src/lib/appError';
 import { OdooConnectionBanner } from './OdooConnectionBanner';
 import { odooErrorMessage } from './odooErrors';
 import { useOdooCan } from './useOdooCan';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 interface Credential { siteUrl: string; database: string; apiKey: string; keyExpiresOn: string | null; confirmDiscard?: boolean }
 const BLANK = { siteUrl: '', database: '', apiKey: '', keyExpiresOn: '' };
@@ -182,7 +190,7 @@ export function OdooConnectionCard() {
               </Button>
             )}
             {active && read.activated && (
-              <Link className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-primary underline underline-offset-4" to="/master-data/product">{t('administration:odoo.card.browse', 'Browse Odoo directories')}</Link>
+              <Link className="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-primary-text underline underline-offset-4" to="/master-data/product">{t('administration:odoo.card.browse', 'Browse Odoo directories')}</Link>
             )}
             {active && may.manage && (
               <Button variant="outline" size="sm" onClick={() => { setError(null); form.reset(BLANK); setFormOpen(true); }}>

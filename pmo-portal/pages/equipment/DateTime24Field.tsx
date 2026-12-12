@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField } from '@/src/components/ui';
-import { DateField } from '@/src/components/ui/DateField';
+import { SelectField } from '@/src/components/blocks/fields';
+import { DateField } from '@/src/components/blocks/fields';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: pad(h), label: pad(h) }));

@@ -11,7 +11,7 @@ import i18next from 'i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import en from '../../../public/locales/en/emailNotifications.json';
 import id from '../../../public/locales/id/emailNotifications.json';
 
@@ -83,6 +83,12 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
     await waitFor(() => expect(sched.setEnabled).toHaveBeenCalledWith('r1', false));
   });
 
+  it('lists an hourly schedule with its time window', async () => {
+    sched.list.mockResolvedValue([{ ...REPORT, frequency: 'hourly', intervalHours: 1, endTime: '17:00' }]);
+    renderUi();
+    expect(await screen.findByText(/Every hour, 08:00–17:00/)).toBeInTheDocument();
+  });
+
   it('#2814 shows one recipient hint when no recipient is selected', async () => {
     renderUi();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
@@ -108,6 +114,34 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
       id: null, name: 'Weekly overdue', kind: 'overdue_tasks', frequency: 'weekly', weekday: 5, sendTime: '17:30',
       recipientUserIds: ['u1'], recipientRoles: ['Finance'], enabled: true,
     }));
+  });
+
+  it('an Admin schedules a report every two hours during a chosen time window', async () => {
+    renderUi();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
+    const form = await screen.findByRole('form', { name: 'Scheduled report' });
+    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: 'Site updates' } });
+    fireEvent.change(within(form).getByLabelText('Repeats'), { target: { value: 'hourly' } });
+    fireEvent.change(within(form).getByLabelText('Every (hours)'), { target: { value: '2' } });
+    fireEvent.change(within(form).getByLabelText(/^From/), { target: { value: '08:00' } });
+    fireEvent.change(within(form).getByLabelText(/^Until/), { target: { value: '17:00' } });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Finance' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Save report' }));
+    await waitFor(() => expect(sched.save).toHaveBeenCalledWith(expect.objectContaining({
+      frequency: 'hourly', sendTime: '08:00', intervalHours: 2, endTime: '17:00',
+    })));
+  });
+
+  it('does not save an interval whose end is at or before its start', async () => {
+    renderUi();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
+    const form = await screen.findByRole('form', { name: 'Scheduled report' });
+    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: 'Site updates' } });
+    fireEvent.change(within(form).getByLabelText('Repeats'), { target: { value: 'hourly' } });
+    fireEvent.change(within(form).getByLabelText(/^Until/), { target: { value: '08:00' } });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Finance' }));
+    expect(within(form).getByRole('button', { name: 'Save report' })).toBeDisabled();
+    expect(within(form).getByRole('alert')).toHaveTextContent('The end must be later than the start.');
   });
 
   it('archives a report after confirmation', async () => {
@@ -210,5 +244,12 @@ describe('TC-PC-19 Project Control Manager scheduled reports', () => {
     renderStandalone('Project Manager', 'project_manager');
     expect(screen.queryByText('Scheduled reports')).toBeNull();
     expect(sched.list).not.toHaveBeenCalled();
+  });
+
+  it('T2 #3478: standalone, renders inside a SettingsSection with the title as its h2', async () => {
+    const { container } = renderStandalone('Admin', null);
+    await screen.findByText('Morning progress');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Scheduled reports' })).toBeInTheDocument();
   });
 });

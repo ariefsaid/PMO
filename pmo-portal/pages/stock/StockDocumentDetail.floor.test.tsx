@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 
@@ -111,7 +111,7 @@ describe('stock document record floor controls', () => {
     reports.ledgerAll.mockResolvedValue([{
       seq: 1, id: 'e1', documentId: 'd1', documentNumber: 'CNT-1', documentStatus: 'Posted', kind: 'count', postedAt: 't', occurredOn: '2026-10-30', postedBy: 'me', actorName: 'Eka', itemId: 'i2', itemCode: 'CAB', itemName: 'Cable 4mm', unitCode: 'm', warehouseId: 'w1', warehouseCode: 'SITE-A', projectId: null, projectName: null, boqItemId: null, boqItemCode: null, qtyDelta: '2', qtyAfter: '92',
     }]);
-    const section = screen.getByRole('heading', { name: 'Stock entries' }).closest('section') as HTMLElement;
+    const section = screen.getByRole('region', { name: 'Stock entries' });
     await userEvent.click(within(section).getByRole('button', { name: 'Retry' }));
     expect(await within(section).findByText('SITE-A')).toBeInTheDocument();
     expect(screen.getByText('CNT-1')).toBeInTheDocument();

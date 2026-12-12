@@ -1,9 +1,15 @@
 import React from 'react';
 import ProjectClassificationFilters from '../../components/ProjectClassificationFilters';
 import { ExportButton } from '@/src/components/export';
-import {
-  Button, SelectField, Combobox, FigureHiddenLine, FigureScope, Icon, LifecycleStepper, RecordHeader, RecordShell, SearchMini, StatTiles, StatusPill, TaxBasisLabel, ViewToggle, type SortState,
-} from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope, StatTiles, TaxBasisLabel } from '@/src/components/blocks/figures';
+import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { SelectField, Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import {
@@ -15,6 +21,7 @@ import type { SalesModel } from './useSalesModel';
 import { useStageJourneyStepLabel } from './useDealActions';
 import { attentionDeals, attentionReason, dash, pipelineFigures, type FigureLines } from './salesLogic';
 
+import { SearchMini, type SortState } from '@/src/components/templates/table';
 export const SalesSearch: React.FC<{ m: SalesModel; className?: string }> = ({ m, m: { t }, className }) => (
   <SearchMini
     placeholder={t('sales.search.placeholder', 'Search projects…')}

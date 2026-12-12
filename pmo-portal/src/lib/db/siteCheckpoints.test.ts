@@ -51,7 +51,7 @@ describe('siteCheckpoints DAL', () => {
 
   it('does not record when the upload fails', async () => {
     h.upload.mockResolvedValue({ error: { message: 'too large' } });
-    await expect(recordCheckpoint({ checkpoint: refs, file: new File(['x'], 'p.jpg'), note: null })).rejects.toThrow('too large');
+    await expect(recordCheckpoint({ checkpoint: refs, file: new File(['x'], 'p.jpg'), note: null })).rejects.toThrow('The file service could not complete the request.');
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
@@ -101,7 +101,7 @@ describe('siteCheckpoints template list, flag, photo and record refs', () => {
     h.signed.mockResolvedValue({ data: { signedUrl: 'https://signed/cp' }, error: null });
     await expect(checkpointPhotoUrl('o/w/c/d/c1.jpg')).resolves.toBe('https://signed/cp');
     h.signed.mockResolvedValue({ data: null, error: { message: 'gone' } });
-    await expect(checkpointPhotoUrl('x')).rejects.toThrow('gone');
+    await expect(checkpointPhotoUrl('x')).rejects.toThrow('The file service could not complete the request.');
   });
 
   it('the record refs read gives exactly the columns the record call needs; an absent row is refused', async () => {

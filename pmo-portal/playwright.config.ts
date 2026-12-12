@@ -90,6 +90,10 @@ export default defineConfig({
       : {}),
     // With retries 0, 'on-first-retry' would never record; keep the trace of every failure.
     trace: 'retain-on-failure',
+    // #2958: a PASSING journey that uses 60% or more of its limit keeps a small JSON summary instead —
+    // its route steps, request timings and navigation timings (e2e/support/slowJourney.mjs). A trace for
+    // every pass would grow the artifact, so a fast pass keeps nothing. E2E_SLOW_JOURNEY_SHARE overrides
+    // the share for a local proof (0 keeps every pass); CI leaves it unset and so keeps the default.
     // Retained only on failure so local/CI runs stay light; these are the CI diagnostics that let
     // `npx playwright show-trace`/the report reconstruct a failing spec's DOM without re-running it.
     screenshot: 'only-on-failure',

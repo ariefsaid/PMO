@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
 import { FileCell } from '@/src/components/FileCell';
 import { useFileUpload } from '@/src/hooks/useFileUpload';
 import { useUploadDestination } from '@/src/hooks/useUploadDestination';
@@ -159,7 +159,18 @@ export function useDocumentFiles(
   // C4: the drawer shows a File field only when there is a file, a Draft to upload to, an upload in flight or an error.
   const drawerFileContent = (doc: ProjectDocumentRow) => (doc.source !== 'onedrive'
     && (doc.file_path || doc.status === 'Draft' || progress[doc.id] != null || clientUploadErrors[doc.id] || uploadErrors[doc.id]) ? fileCell(doc) : undefined);
-  const fileCell = (doc: ProjectDocumentRow) => {
+  // #2478: the register repaints a row only when its data or the column closures change, so the
+  // file cell is ONE function while what it paints is the same. The upload progress, both error
+  // maps, the edit gate and the destination are its dependencies: a change to any of them is a new
+  // cell, and the rows that carry it repaint.
+  // The handlers are read through a ref when a person clicks. A cell that kept its identity would
+  // otherwise hold an old copy of the register's handlers.
+  const fileActions = useRef({ handleUploadClick, handleReplaceClick, handleDownload, openPreview, clearAnyUploadError });
+  useEffect(() => {
+    fileActions.current = { handleUploadClick, handleReplaceClick, handleDownload, openPreview, clearAnyUploadError };
+  });
+  const destinationKind = destination.kind;
+  const fileCell = useMemo(() => (doc: ProjectDocumentRow) => {
     if (doc.source === 'onedrive') return <span className="text-muted-foreground">{'—'}</span>;
     return (
       <FileCell
@@ -168,15 +179,15 @@ export function useDocumentFiles(
         title={doc.title}
         uploadProgress={progress[doc.id] ?? null}
         uploadError={clientUploadErrors[doc.id] ?? uploadErrors[doc.id]?.message ?? null}
-        onUpload={doc.status === 'Draft' && canEditDoc(doc) && destination.kind !== 'unknown' ? () => handleUploadClick(doc.id) : undefined}
-        onReplace={doc.status === 'Draft' && canEditDoc(doc) && destination.kind !== 'unknown' ? () => handleReplaceClick(doc.id) : undefined}
+        onUpload={doc.status === 'Draft' && canEditDoc(doc) && destinationKind !== 'unknown' ? () => fileActions.current.handleUploadClick(doc.id) : undefined}
+        onReplace={doc.status === 'Draft' && canEditDoc(doc) && destinationKind !== 'unknown' ? () => fileActions.current.handleReplaceClick(doc.id) : undefined}
         onCancelUpload={progress[doc.id] != null ? () => cancelUpload(doc.id) : undefined}
-        onRemoveError={clientUploadErrors[doc.id] || uploadErrors[doc.id] ? () => clearAnyUploadError(doc.id) : undefined}
-        onDownload={doc.file_path ? () => void handleDownload(doc) : undefined}
-        onPreview={doc.file_path ? () => openPreview(doc) : undefined}
+        onRemoveError={clientUploadErrors[doc.id] || uploadErrors[doc.id] ? () => fileActions.current.clearAnyUploadError(doc.id) : undefined}
+        onDownload={doc.file_path ? () => void fileActions.current.handleDownload(doc) : undefined}
+        onPreview={doc.file_path ? () => fileActions.current.openPreview(doc) : undefined}
       />
     );
-  };
+  }, [canEditDoc, cancelUpload, clientUploadErrors, destinationKind, progress, uploadErrors]);
 
   return { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
 }

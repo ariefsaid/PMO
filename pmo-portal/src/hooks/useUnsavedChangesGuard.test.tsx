@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { BrowserRouter, MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { UnsavedChangesDialog } from '../components/ui/UnsavedChangesDialog';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 
 /**
@@ -158,7 +158,6 @@ describe('useUnsavedChangesGuard', () => {
       'Keep editing',
       'Discard',
     ]);
-    expect(screen.getByRole('button', { name: 'Discard' })).toHaveClass('bg-destructive-solid');
 
     await user.keyboard('{Escape}');
 

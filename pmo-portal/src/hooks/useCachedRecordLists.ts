@@ -72,12 +72,17 @@ function detailKeyFor(pathname: string, orgId: string | undefined, actorId: stri
     ['/tasks/', 'tasks'],
     ['/imprest/', 'imprest-float'],
     ['/equipment/people/', 'people'],
+    ['/site-reports/', 'daily-site-report'],
   ];
   for (const [prefix, key] of routes) {
     if (!pathname.startsWith(prefix)) continue;
     const id = pathname.slice(prefix.length).split('/')[0];
+    // `/site-reports/crews` is a page of its own, not a report.
+    if (prefix === '/site-reports/' && id === 'crews') continue;
     if (id) {
-      const queryKey = key === 'safety-day'
+      const queryKey = key === 'daily-site-report'
+        ? ['daily-site-reports', orgId, 'detail', id]
+        : key === 'safety-day'
         ? ['safety-days', orgId, 'detail', id]
         : key === 'procurement'
         ? [key, orgId, id, actorId, role]
@@ -215,6 +220,11 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       materialRequests: one(undefined, at('/material-requests/')) as RecordLists['materialRequests'],
       people: one(undefined, at('/equipment/people/')) as RecordLists['people'],
       tasks: one(undefined, at('/tasks/')) as RecordLists['tasks'],
+      // The report page's own by-id read names the crumb: the work order label.
+      siteReports: (() => {
+        const rec = at('/site-reports/') ? (detail.data as { report?: { id: string }; workOrder?: { label: string } | null } | null | undefined) : undefined;
+        return rec?.report && rec.workOrder?.label ? [{ id: rec.report.id, label: rec.workOrder.label }] : undefined;
+      })(),
     };
     const listSettled =
       (pathname.startsWith('/projects/') && projects.settled && pipeline.settled && lostDeals.settled) ||

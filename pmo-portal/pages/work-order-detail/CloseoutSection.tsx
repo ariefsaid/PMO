@@ -2,13 +2,17 @@ import React, { useContext, useState } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui/Button';
-import { DateField } from '@/src/components/ui/DateField';
-import { SelectField } from '@/src/components/ui/FormFields';
-import { Drawer, ListState, RecordSection, StatusPill } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { DateField } from '@/src/components/blocks/fields';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useCloseoutItemMutations, useWorkOrderCloser, useWorkOrderCloseoutItems } from '@/src/hooks/useCloseoutChecklist';
+import type { WorkOrderCloseoutItem } from '@/src/lib/db/closeoutChecklist';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { useDocuments } from '@/src/hooks/useDocuments';
 import { closeoutItemActionable, closeoutItemAgeDays, closeoutRemaining } from '@/src/lib/closeoutChecklist';
@@ -18,8 +22,8 @@ import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
 /**
  * The work order's close-out checklist (#2593, FR-WCO-010..013, 020): the organisation's ordered list as it stood when this
- * work order was issued, each item needing an attached document. The database decides (order, document, dates, who may record)
- * and refuses to close the work order while a required item is open. Nothing shows for a work order that has no checklist.
+ * work order was issued, each item needing an attached document. The database decides (dependency, document, dates, who may
+ * record) and refuses to close the work order while a required item is open. Nothing shows for a work order that has no checklist.
  * The item names are the organisation's own data: this component knows none of them.
  * A targeted item shows its due day (the database's `due_on`, #2800); past the organisation's day and not done it reads as
  * overdue. Nothing here works out a due day of its own.
@@ -35,9 +39,9 @@ export interface CloseoutSectionProps {
 }
 
 const REFUSALS: Record<string, [string, string]> = {
-  'item-out-of-order': ['refusal.outOfOrder', 'Complete the earlier items first.'],
+  'item-blocked': ['refusal.blocked', 'Complete the item this one waits for first.'],
   'item-document-missing': ['refusal.documentMissing', 'Attach a document before marking this item done.'],
-  'item-date-invalid': ['refusal.dateInvalid', 'Use a date that is not in the future and not before the previous item.'],
+  'item-date-invalid': ['refusal.dateInvalid', 'Use a date that is not in the future and not before this item started or the item it waits for.'],
   'item-document-invalid': ['refusal.documentInvalid', "Choose an issued or approved document with a file from this work order's project."],
   'item-already-done': ['refusal.alreadyDone', 'This item is already done.'],
   'work-order-not-issued': ['refusal.notIssued', 'Items can be recorded only while the work order is issued.'],
@@ -72,6 +76,8 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
   const remaining = closeoutRemaining(items);
   const eligible = (documents.data ?? []).filter((d) => (d.status === 'Issued' || d.status === 'Approved') && Boolean(d.file_path));
   const titleOf = (id: string) => (documents.data ?? []).find((d) => d.id === id)?.title ?? t('document', 'Document');
+  // #3143: the one item this row waits for, by name; position no longer holds anything back.
+  const blockerOf = (item: WorkOrderCloseoutItem) => (item.dependsOnId ? items.find((i) => i.id === item.dependsOnId) ?? null : null);
 
   const explain = (err: unknown) => {
     const code = (err as { code?: string } | null)?.code ?? '';
@@ -108,6 +114,7 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
       {items.map((item, index) => {
         const age = closeoutItemAgeDays(item, today);
         const isCurrent = closeoutItemActionable(items, index);
+        const blocker = !item.doneOn && !isCurrent ? blockerOf(item) : null;
         const overdue = isChecklistItemOverdue({ dueOn: item.dueOn, done: item.doneOn !== null }, today);
         const canOwner = !viewOnly && !item.doneOn && status === 'Issued' && may('edit', 'closeoutChecklist');
         const canAttach = canRecord(item) && !item.doneOn && !item.documentId;
@@ -134,6 +141,9 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
                   ? t('done', 'Done {{date}}', { date: formatIsoDay(item.doneOn) })
                   : isCurrent ? t('current', 'Current') : t('waiting', 'Waiting')}
               </StatusPill>
+              {blocker && <span data-testid={`closeout-blocked-${item.id}`} className="text-muted-foreground">
+                {t('waitsFor', 'Waits for {{item}}', { item: blocker.name })}
+              </span>}
               {(canOwner || canAttach || canDone) && <Button variant={canDone ? 'primary' : 'outline'} size="sm" aria-haspopup="dialog"
                 aria-label={t('updateNamed', 'Update {{item}}', { item: item.name })} onClick={() => { setRefusal(null); setOpenId(item.id); }}>{t('update', 'Update')}</Button>}
             </span>
@@ -147,7 +157,7 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
           </div>
           {isOpen && <Drawer open title={item.name} onClose={() => setOpenId(null)}>
             <div className="flex flex-col gap-5">
-              <p className="text-control text-muted-foreground">{item.doneOn ? t('done', 'Done {{date}}', { date: formatIsoDay(item.doneOn) }) : isCurrent ? t('current', 'Current') : t('waiting', 'Waiting')} · {item.required ? t('required', 'required') : t('optional', 'optional')}</p>
+              <p className="text-control text-muted-foreground">{item.doneOn ? t('done', 'Done {{date}}', { date: formatIsoDay(item.doneOn) }) : isCurrent ? t('current', 'Current') : t('waitsFor', 'Waits for {{item}}', { item: blocker?.name ?? t('waiting', 'Waiting') })} · {item.required ? t('required', 'required') : t('optional', 'optional')}</p>
               {canOwner && <SelectField label={t('admin.owner', 'Owner job role')} value={item.ownerJobRole ?? ''} options={ownerOptions}
                 onChange={(ownerRole) => { setRefusal(null); void assignOwner.mutateAsync({ itemId: item.id, ownerRole }).catch(explain); }} />}
               {item.documentId

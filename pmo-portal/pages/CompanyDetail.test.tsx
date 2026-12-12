@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── The single-company hook + mutations + the company-contacts read are mocked; the page is the unit. ──
 const { detailState, mutations, contactsState } = vi.hoisted(() => ({

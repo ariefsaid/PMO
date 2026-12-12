@@ -1,20 +1,13 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Card,
-  CardHead,
-  CardPad,
-  Button,
-  Icon,
-  StatusPill,
-  Combobox,
-  NumberField,
-  ConfirmDialog,
-  ListState,
-  DataTable,
-  type Column,
-  type ComboboxOption,
-} from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -25,6 +18,7 @@ import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from './Proc
 import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';
 import type { CommandIntent } from '@/src/lib/repositories/types';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** The single add-quotation session key (BLOCK 2 — one intent per open form, not per submit). */
 const ADD_QUOTE_INTENT_KEY = 'add-quotation';
 

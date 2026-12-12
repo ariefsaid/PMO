@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Checkbox, EntityFormModal, FormGrid, SelectField, TextArea, TextField, useEntityForm, type SubmitError,
-} from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { useStockItems, useStockMasterMutations, useStockUnits } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { SimilarItemNotice, type SimilarCheckState } from '@/src/components/stock/SimilarItemNotice';

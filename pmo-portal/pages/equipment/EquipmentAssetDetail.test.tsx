@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { setActiveLocale, setActiveOrgTimezone, resetActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
@@ -75,9 +75,23 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     h.end = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('renders inside the record template, with the trail back to the assets register', () => {
+    renderPage();
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).getByRole('heading', { name: 'Loader 1' })).toBeInTheDocument();
+    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/equipment/assets');
+  });
+
   it('offers rental terms on the selected asset to Finance', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Rental terms' })).toBeInTheDocument();
+  });
+
+  it('AC-WOEQ-007 the machine says the client reference and the pass state it was given', () => {
+    h.assets = assetPages([{ id: 'a1', code: 'EQU-1', name: 'Loader 1', default_unit: 'hours', external_ref: null, external_tier: null, archived_at: null, client_ref: 'CL-77', client_pass_status: 'approved' }]);
+    renderPage();
+    expect(screen.getByText('Client reference CL-77')).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
   });
 
   it('#2088: the usage window and Stop costing use the organization day, not the UTC day', async () => {

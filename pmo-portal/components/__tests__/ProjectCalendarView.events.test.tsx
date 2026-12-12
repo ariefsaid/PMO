@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Force the desktop month grid for the event-placement assertions.
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 import ProjectCalendarView from '../ProjectCalendarView';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';

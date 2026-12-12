@@ -2,20 +2,16 @@ import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  DataTable,
-  GateNotice,
-  MenuButton,
-  StatusPill,
-  type Column,
-} from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';
 
+import { DataTable, MenuButton, type Column } from '@/src/components/templates/table';
 /** The draft-orders list on the work orders tab — draft rows stay out of the issued register. */
 const EMPTY = '—'; // the shared empty marker (screen rules: em dash only as empty marker)
 

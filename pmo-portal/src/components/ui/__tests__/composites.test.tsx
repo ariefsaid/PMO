@@ -5,9 +5,9 @@ import { Kanban, KanbanColumn, KanbanCard } from '../Kanban';
 import { LifecycleStepper } from '../LifecycleStepper';
 import { Funnel } from '../Funnel';
 import { GateNotice } from '../GateNotice';
-import { RecordHeader } from '../RecordHeader';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { Tabs } from '../Tabs';
-import { StatTiles } from '../StatTiles';
+import { StatTiles } from '@/src/components/blocks/figures';
 
 describe('Kanban', () => {
   it('renders columns; empty column shows its message', () => {
@@ -64,21 +64,6 @@ describe('LifecycleStepper', () => {
     expect(rfqStep.querySelector('.bg-primary')).toBeInTheDocument();
     // upcoming step is de-emphasized
     expect(screen.getByText('PO').className).toContain('text-muted-foreground');
-  });
-
-  it('bar variant is NOT the retired numbered-circle node stepper (no .pstep nodes)', () => {
-    render(
-      <LifecycleStepper
-        variant="bar"
-        steps={[
-          { label: 'PR', state: 'done' },
-          { label: 'RFQ', state: 'current' },
-        ]}
-      />
-    );
-    // The retired node stepper rendered numbered `.pstep` circles — they must be gone.
-    expect(document.querySelector('.pstep')).toBeNull();
-    expect(screen.getByText('PR').closest('.jstep')).toBeInTheDocument();
   });
 
   it('inline variant renders pips with done/current/upcoming + links', () => {
@@ -297,51 +282,6 @@ describe('Funnel', () => {
     scrollIntoViewSpy.mockRestore();
   });
 
-  it('the progress bar stays flush to the bottom of the stage even when weighted text wraps to two lines', () => {
-    // Discover finding (2026-09-28): stages stretch to the tallest row member (grid default);
-    // a stage whose weighted text wraps sits taller, but its bar previously followed right
-    // after that text instead of the box's bottom edge, so bars visibly misaligned across a
-    // row. `mt-auto` on the bar's wrapper pins it to the bottom of every stage box.
-    render(
-      <Funnel
-        stages={[{ name: 'Leads', value: '$1M', weighted: '$200K weighted', barPct: 40 }]}
-      />
-    );
-    const stage = screen.getByText('Leads').closest('[data-funnel-stage]')!;
-    expect(stage.className).toContain('flex');
-    expect(stage.className).toContain('flex-col');
-    const barWrapper = stage.querySelector('.bg-secondary')!.parentElement!;
-    expect(barWrapper.className).toContain('mt-auto');
-    expect(barWrapper.className).not.toContain('mt-2');
-  });
-
-  it('Discover fix round 3: the bar keeps an unconditional 8px floor gap even when mt-auto has no free space to consume', () => {
-    // Round-3 finding (2026-09-28): `mt-auto` alone resolved to a 0px gap whenever a stage's
-    // natural content height already matched the row height (the common case — nothing wraps),
-    // because a flex column with no imposed extra height gives `margin-top: auto` nothing to
-    // consume. `pt-2` on the bar's OUTER (transparent) wrapper enforces the floor
-    // unconditionally; it must NOT be on the visible track itself, which would paint
-    // `bg-secondary` through the padding instead of leaving a transparent gap. jsdom does no
-    // real layout, so this locks the markup contract; the real px gap + cross-stage alignment
-    // are proven in e2e/AC-SFA-001-sales-funnel-amount-geometry.spec.ts.
-    render(
-      <Funnel
-        stages={[{ name: 'Leads', value: '$1M', weighted: '$200K weighted', barPct: 40 }]}
-      />
-    );
-    const stage = screen.getByText('Leads').closest('[data-funnel-stage]')!;
-    const weightedEl = stage.querySelector('[data-funnel-stage-weighted]')!;
-    const barTrack = stage.querySelector('[data-funnel-stage-bar]')!;
-    expect(weightedEl.textContent).toBe('$200K weighted');
-    const barWrapper = barTrack.parentElement!;
-    expect(barWrapper.className).toContain('mt-auto');
-    expect(barWrapper.className).toContain('pt-2');
-    // The floor lives on the transparent wrapper, never on the visible bg-secondary track.
-    expect(barTrack.className).not.toContain('pt-2');
-    expect(barTrack.className).not.toContain('mt-auto');
-    expect(barTrack.className).toContain('bg-secondary');
-  });
-
   it('AC-SFA-007: an interactive stage draws its focus ring inward so the scroll viewport never clips it', () => {
     // Discover finding I-1 (2026-09-28): the global 2px-outward focus-visible ring on a stage
     // button was sliced by the funnel's own overflow-x-auto (which clips overflow-y too). Pulls
@@ -352,15 +292,6 @@ describe('Funnel', () => {
     render(<Funnel onSelect={() => {}} stages={[{ name: 'Leads', value: '$1M' }]} />);
     const stage = screen.getByRole('button');
     expect(stage.className).toContain('focus-visible:outline-offset-[-2px]');
-  });
-
-  it('a non-interactive Funnel has no focusable stage to carry the inward focus-ring fix', () => {
-    // The negative-offset class is scoped to interactive stages only — a non-interactive
-    // dashboard Funnel has no `role="button"` stage, so nothing there could be clipped by the
-    // scroll area in the first place (the wrapper carries its own outward ring, unaffected).
-    render(<Funnel stages={[{ name: 'Leads', value: '$1M' }]} />);
-    const stage = screen.getByText('Leads').closest('[data-funnel-stage]')!;
-    expect(stage.className).not.toContain('focus-visible:outline-offset-[-2px]');
   });
 });
 

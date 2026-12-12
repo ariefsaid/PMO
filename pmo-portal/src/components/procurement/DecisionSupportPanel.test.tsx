@@ -21,7 +21,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { BahasaProvider } from '@/test/bahasa';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 
 // ---------------------------------------------------------------------------
 // Mock useProjectBudget + useProjectCommittedSpend — controlled per-test

@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, ConfirmDialog, ReasonDialog, Toolbar, useToast } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useBudgetArchiveTargets, useBudgetMutations, useBudgetActivationPrecheck } from '@/src/hooks/useBudget';
 import { repositories } from '@/src/lib/repositories';
 import type { BudgetArchiveTarget, BudgetVersionWithItems } from '@/src/lib/db/budgets';
 
+import { Toolbar } from '@/src/components/templates/table';
 /** A staged, not-yet-committed budget mutation awaiting the ConfirmDialog
  *  (owner rule: nothing writes on a single click). B1-B5 + delete-line-item. */
 type PendingBudgetConfirm =

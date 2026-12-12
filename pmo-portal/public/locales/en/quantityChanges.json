@@ -64,7 +64,9 @@
     "title": "Quantity change request",
     "withdrawn": "Withdrawn",
     "withdrawnFrom": "Withdrawn from {{status}}",
-    "workOrder": "Work order"
+    "workOrder": "Work order",
+    "overview": "Overview",
+    "sections": "Request sections"
   },
   "dialog": {
     "decisionTitle": "Record the client's decision",

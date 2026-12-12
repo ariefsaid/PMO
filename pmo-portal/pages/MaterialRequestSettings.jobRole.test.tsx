@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   setChain: vi.fn().mockResolvedValue(undefined),
@@ -13,11 +13,12 @@ const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useApprovalChain: () => ({ ...ok, data: h.chain }),
   useMaterialRequestCutoff: () => ({ ...ok, data: null }),
+  useMaterialRequestMinLead: () => ({ data: 0, isError: false, refetch: () => {} }),
   useDeliveryNoteSettings: () => ({ ...ok, data: { enabled: false, signatureBlocks: [] } }),
   useStandIns: () => ({ ...ok, data: [] }),
   useUsageInstalledSource: () => ({ data: 'site_reports', refetch: vi.fn() }),
   useMaterialRequestMutations: () => ({
-    setChain: { mutateAsync: h.setChain, isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false },
+    setChain: { mutateAsync: h.setChain, isPending: false }, setMinLead: { mutateAsync: () => Promise.resolve(), isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false },
     setDeliveryNoteSettings: { mutateAsync: vi.fn(), isPending: false },
     setStandIn: { mutateAsync: vi.fn(), isPending: false }, revokeStandIn: { mutateAsync: vi.fn() },
   }),

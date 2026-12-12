@@ -1,5 +1,7 @@
 # Environments & Supabase CLI hygiene
 
+> "The Director" in this page means the agent session doing the work, acting on the owner's word.
+
 The binding rules live in `CLAUDE.md` (§ Supabase environments). This is the **full reference + registry**.
 Mental model: **one source of truth = `supabase/migrations/` + `seed.sql` (in git); each environment is just a
 different connection target** for that same schema.
@@ -136,8 +138,7 @@ Supabase's auth/RLS/storage/pgTAP). Full parallel/serialized-owner operating mod
   up only for migration/pgTAP/e2e phases; down otherwise.
 - **Close browsers after every rendered check** — `agent-browser close` / kill stray Chromium and
   `@playwright/mcp` servers immediately; they accumulate and (with the stack + the Electron app's
-  context) have crashed the Claude app at >20 GB, killing in-flight agent runs. See `docs/orca-dispatch.md`
-  §3c for the pi process-tree detail (pi + everything it spawns lives under the app's process tree).
+  context) have crashed the Claude app at >20 GB, killing in-flight agent runs.
 - **Reclaim Docker disk periodically.** Stopped containers + dangling images pile up fast (seen: ~40 GB
   reclaimable). **`docker container prune` + `docker image prune`** are safe — they touch only *stopped*
   containers / *dangling* images, never a running stack or its **volumes** (Supabase data lives in volumes,
@@ -308,9 +309,9 @@ and the health endpoint, never this file.
 
 **Who runs which step (updated 2026-10-14).** The auto-mode safety check has varied: on 2026-10-09 it refused the
 function deploy and the management-token read even with the owner's yes; on 2026-10-14, with the owner's
-"deploy when green", it allowed the whole sequence. So the Director runs `scripts/db-push-prod.sh`, the function
+"deploy when green", it allowed the whole sequence. So the session runs `scripts/db-push-prod.sh`, the function
 deploy (token resolved inline, never written to a file), the health check, the `main` → `production` push and the
-hosted-grant sweep and the after-push probes (owner, 2026-10-16: the Director runs the probe driver too, in the
+hosted-grant sweep and the after-push probes (owner, 2026-10-16: the session runs the probe driver too, in the
 background, and reports its result) — and if a step is refused, stops there and hands the owner that exact command
 (never work around a refusal). The probe driver rotates the smoke-org Admin password and keeps the probe secrets
 inside its one process.
@@ -447,8 +448,8 @@ reruns the probe. This requirement does not authorize a production permission ch
 ## ERPNext v15 dev bed (P2)
 
 > ⚑ **2026-09-02, `DD-OPS-10`:** RIS's target major is **v16** and a v16.33 **test instance** exists (self-hosted on the
-> owner's Oracle ARM VM; coordinates owner-held, TLS via Caddy, app port localhost-only — runbook in the Director's
-> memory, ticket [#590](https://github.com/ariefsaid/PMO/issues/590)). This local v15 bed stays the adapter's
+> owner's Oracle ARM VM; coordinates owner-held, TLS via Caddy, app port localhost-only — runbook in the owner's private
+> notes, ticket [#590](https://github.com/ariefsaid/PMO/issues/590)). This local v15 bed stays the adapter's
 > proving ground until the #481 dry-run passes on v16, after which the pin below moves with it.
 
 The ERPNext adapter (ADR-0055 P2 phase, `docs/plans/2026-07-11-erpnext-adapter.md`) needs a real

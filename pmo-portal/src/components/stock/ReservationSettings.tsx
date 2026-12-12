@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { SelectField, TextField } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { useReservationRefresh, useReservationSettings } from '@/src/hooks/useStockReservations';
 import { stockReservationsRepository as repo, type BorrowMode, type ReservationSettings as Settings } from '@/src/lib/repositories/stockReservations';
 import { useStockErrorText } from './useStockErrorText';

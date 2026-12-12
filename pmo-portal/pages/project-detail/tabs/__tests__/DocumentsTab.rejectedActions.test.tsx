@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-W3-B2 — Document: Rejected → Draft / Rejected → Closed not offered (lifecycle dead-end fix).
  *
@@ -21,7 +23,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── Repository-seam-backed hooks (mirrors DocumentsTab.test.tsx) ─────────────
 const { listState, mutations, fileUploadState, revisionState } = vi.hoisted(() => ({
@@ -51,6 +53,7 @@ const { listState, mutations, fileUploadState, revisionState } = vi.hoisted(() =
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
   useDocuments: () => listState,
   useDocumentMutations: () => mutations,
   useChildDocument: () => ({ data: null, isPending: false }),

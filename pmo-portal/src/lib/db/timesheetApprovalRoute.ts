@@ -1,6 +1,6 @@
 import { parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 
 /**
  * fix-waiting item 3 (FR-WAIT-006) — who ONE visible Submitted timesheet waits for, from the server-
@@ -49,6 +49,6 @@ export async function getTimesheetApprovalRoute(timesheetId: string): Promise<Ti
   const { data, error } = await supabase.rpc('get_timesheet_approval_route', {
     p_timesheet_id: timesheetId,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return parseTimesheetApprovalRoute(data);
 }

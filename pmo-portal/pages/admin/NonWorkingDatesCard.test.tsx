@@ -7,7 +7,7 @@ import NonWorkingDatesCard from './NonWorkingDatesCard';
 
 const s = vi.hoisted(() => ({ canManage: true, enabled: true, add: vi.fn(), remove: vi.fn(), list: [] as { date: string; label: string | null }[] }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => s.canManage }));
-vi.mock('@/src/components/ui', async () => ({ ...(await vi.importActual<object>('@/src/components/ui')), useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', async () => ({ ...(await vi.importActual<object>('@/src/components/blocks/Toast')), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useRevenuePlanSettings: () => ({ data: { enabled: s.enabled, workingWeekdays: [1, 2, 3, 4, 5] } }) }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({
   useNonWorkingDates: () => ({ data: s.list, isPending: false, isError: false, refetch: vi.fn() }),

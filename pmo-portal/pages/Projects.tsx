@@ -4,24 +4,13 @@ import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ListPage,
-  ListBody,
-  CardGrid,
-  ListState,
-  DataTable,
-  FigureScope,
-  FigureHiddenLine,
-  useFigureReport,
-  Button,
-  Icon,
-  useToast,
-  cycleSort,
-  sortTableRows,
-  useColumnVisibility,
-  type RowMenuItem,
-  type SortState,
-} from '@/src/components/ui';
+import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListBody, CardGrid } from '@/src/components/templates/ListBody';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
@@ -41,6 +30,14 @@ import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { readProjectExportData } from './projects/projectExportData';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type RowMenuItem,
+  type SortState,
+} from '@/src/components/templates/table';
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();

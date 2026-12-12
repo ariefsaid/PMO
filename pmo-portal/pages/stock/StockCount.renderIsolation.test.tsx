@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import i18next from 'i18next';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 
 /**
@@ -114,4 +114,15 @@ describe('#2103 stock count line render isolation', () => {
     // Existing cards keep identical props (their row numbers did not shift), so only the new card renders.
     expect(rendered.lines).toEqual([`Item ${LINES + 1}`]);
   }, MOUNT_TIMEOUT_MS);
+});
+
+vi.mock('@/src/components/blocks/fields', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/src/components/blocks/fields')>();
+  return {
+    ...real,
+    TextField: ({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) =>
+      <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />,
+    SelectField: ({ label, value, onChange, options }: { label: string; value: string; onChange: (next: string) => void; options: { value: string; label: string }[] }) =>
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
+  };
 });

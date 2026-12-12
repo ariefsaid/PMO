@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon } from '@/src/components/ui';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { cn } from '@/src/components/ui/cn';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { cn } from '@/src/lib/ui/cn';
 import { APPROVED_STATUSES, microsoftProvenance, validMicrosoftBrowserUrl, type MicrosoftReference, type ReferenceOwner } from '@/src/lib/m365/reference';
 import { useOptionalDocumentViewer } from '@/src/components/documents/viewerContext';
 import { referenceTarget } from '@/src/components/documents/targets/reference';

@@ -1,10 +1,10 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable, ListPage, ListState, useColumnVisibility, useUrlFilters, type Column,
-} from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockAtRisk } from '@/src/hooks/useStock';
@@ -14,6 +14,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { StockAtRiskRow } from '@/src/lib/db/stockReports';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** True only for a figure that actually carries value; decimal strings, no negatives in this report. */
 const isNonZero = (v: string | undefined) => v !== undefined && /[1-9]/.test(v);
 
@@ -35,6 +36,7 @@ const StockAtRisk: React.FC = () => {
   const loc = getNumberLocale();
   const atRisk = useStockAtRisk();
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const { values, setFilters } = useUrlFilters(['kind', 'project', 'exposed']);
   const [group, setGroup] = useState<'none' | 'project' | 'kind'>('none');
 
@@ -43,13 +45,13 @@ const StockAtRisk: React.FC = () => {
   const showGuardCover = !showCost && all.some((r) => r.uncovered !== undefined);
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return all
       .filter((r) => !values.kind || r.warehouseKind === values.kind)
       .filter((r) => !values.project || (r.projectName ?? '') === values.project)
       .filter((r) => values.exposed !== '1' || isNonZero(r.atRisk))
       .filter((r) => !q || `${r.warehouseCode} ${r.warehouseName} ${r.projectName ?? ''}`.toLowerCase().includes(q));
-  }, [all, values.kind, values.project, values.exposed, search]);
+  }, [all, values.kind, values.project, values.exposed, deferredSearch]);
 
   const totalAtRisk = showCost ? sumDecimal(rows.flatMap((r) => (r.atRisk === undefined ? [] : [r.atRisk]))) : null;
   const totalHeld = showCost ? sumDecimal(rows.flatMap((r) => (r.stockValue === undefined ? [] : [r.stockValue]))) : null;

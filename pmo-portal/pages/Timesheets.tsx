@@ -1,21 +1,18 @@
-import { ReturnedBanner } from '@/src/components/ui/ReturnedBanner';
+import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectCodedPickerLabel } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatNumberMax2 } from '@/src/lib/format';
 import { useApproverName } from '@/src/hooks/useApproverName';
-import {
-  Button,
-  Card,
-  ConfirmDialog,
-  Icon,
-  ListState,
-  SelectField,
-  StatusPill,
-  TimesheetGrid,
-  AccessDenied,
-  UnsavedChangesDialog,
-  useToast,
-} from '@/src/components/ui';
+import { TimesheetGrid } from '@/src/components/blocks/TimesheetGrid';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { Card } from '@/src/components/blocks/Card';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -35,7 +32,7 @@ import { useTimesheetEntryMutations } from '@/src/hooks/useTimesheetEntries';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { dayKey, weekStart, datesInWeek, entriesToGridRows, gridDaysForWeek } from './timesheets/timesheetWeekModel';
 import { useTimesheetWeekEditor } from './timesheets/useTimesheetWeekEditor';
 import { TimesheetWeekToolbar } from './timesheets/TimesheetWeekToolbar';

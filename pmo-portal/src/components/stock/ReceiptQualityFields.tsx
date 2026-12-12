@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormGrid, TextField } from '@/src/components/ui';
+import { FormGrid } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
 import { thousandths, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
 
 /** The passed and rejected fields for one received line of an item flagged for a quality check; the same on the Receive form and on order receiving. */

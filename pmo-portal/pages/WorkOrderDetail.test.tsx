@@ -9,7 +9,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq } from '@/src/hooks/useWorkOrderRecord';
 import { useIncidentMutations } from '@/src/hooks/useIncidents';
 import { preloadWorkOrder } from '@/src/lib/routeData';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { makeTestQueryClient } from '@/test/testQueryClient';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, refetch: vi.fn(), ...over });
@@ -80,6 +80,10 @@ vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); ret
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
     <div data-testid="client-material-stub" data-wo={p.workOrderId}>{p.allocationOptions.map((o) => o.label).join('|')}</div>,
+}));
+vi.mock('./work-order-detail/WorkOrderEquipmentSection', () => ({
+  WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string }) =>
+    <div data-testid="wo-equipment-stub">{`${p.workOrderId}|${p.workOrderStatus}`}</div>,
 }));
 vi.mock('./project-detail/WorkOrderCostVariations', () => ({
   WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,

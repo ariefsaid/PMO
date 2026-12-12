@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Button, Icon } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useRecordFolderAction, type RecordFolderActionProps } from './useRecordFolderAction';
 
 export type { RecordFolderActionProps };

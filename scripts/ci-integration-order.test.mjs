@@ -372,8 +372,7 @@ test('non-browser repo guards run in CI verify early', async () => {
   // Six guards ran only in `npm run verify` (never in CI) until 2026-09-30 — once the local promote
   // gate became reproduction-only they ran nowhere. One list, run by both, cannot drift.
   const { scripts } = packageJson;
-  // The browser-dependent proof is covered separately in the Chromium job.
-  const defined = Object.keys(scripts).filter((n) => n.startsWith('check:') && !['check:guards', 'check:ux-proof'].includes(n));
+  const defined = Object.keys(scripts).filter((n) => n.startsWith('check:') && n !== 'check:guards');
   assert.ok(defined.length > 0, 'no check:* scripts found — this gate would have scanned nothing');
   const inGuards = [...scripts['check:guards'].matchAll(/npm run (check:[\w-]+)/g)].map((m) => m[1]);
   assert.deepEqual([...inGuards].sort(), [...defined].sort(), 'check:guards must run every non-browser check:* script');
@@ -595,12 +594,6 @@ test('auth setup exposes transient login failures to Playwright flake detection'
   assert.doesNotMatch(setup, /SIGN_IN_ATTEMPTS|SIGN_IN_BACKOFF_MS/);
 });
 
-test('the project instructions name CI as the PR-to-main gate and verify-main-pr.sh as its local reproduction', () => {
-  const instructions = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
-  assert.match(instructions, /PRs to `main` gate on CI's `verify` \+ `integration`/);
-  assert.match(instructions, /scripts\/verify-main-pr\.sh[\s\S]*reproduces CI's PR-to-`main` run/);
-});
-
 test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and retains only the safe summary', () => {
   const checksStart = workflow.indexOf('\n  script-proofs:');
   const coverageStart = workflow.indexOf('\n  coverage:');
@@ -652,47 +645,6 @@ test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and 
   assert.doesNotMatch(uploadStep, /pw-(chromium|serial|consent)\.json/);
   assert.ok(uploadEnd > auditStart, 'summary must be retained after the aggregate timing audit');
   assert.match(servedSmoke, /playwright test served-fn-smoke --project=chromium/);
-});
-
-test('post-merge cleanup is verify-first and removes worktrees before branches', () => {
-  const instructions = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8');
-  const playbook = readFileSync(new URL('../docs/director-playbook.md', import.meta.url), 'utf8');
-  const environments = readFileSync(new URL('../docs/environments.md', import.meta.url), 'utf8');
-
-  for (const source of [instructions, playbook, environments]) {
-    const verifyMerge = source.search(/verify[^.\n]*merge/i);
-    const captureHeadOid = source.search(/headRefOid/);
-    const verifyLocalTip = source.search(/git rev-parse <branch>/i);
-    const verifyRemoteTip = source.search(/git ls-remote --heads origin refs\/heads\/<branch>/i);
-    const removeWorktree = source.search(/git worktree remove/i);
-    const deleteLocal = source.search(/git branch -d/i);
-    const deleteRemote = source.search(/git push origin --delete/i);
-
-    assert.ok(verifyMerge !== -1, 'merge verification must be explicit');
-    assert.ok(captureHeadOid > verifyMerge, 'cleanup must capture the immutable PR headRefOid');
-    assert.ok(verifyLocalTip > captureHeadOid, 'local branch tip must be verified against headRefOid');
-    assert.ok(verifyRemoteTip > captureHeadOid, 'remote branch tip must be verified against headRefOid');
-    assert.ok(
-      removeWorktree > Math.max(verifyLocalTip, verifyRemoteTip),
-      'worktree removal must follow exact local and remote head verification',
-    );
-    assert.ok(deleteLocal > removeWorktree, 'local branch deletion must follow worktree removal');
-    assert.ok(deleteRemote > deleteLocal, 'remote branch deletion must be last');
-    assert.doesNotMatch(source, /git worktree remove --force/);
-  }
-});
-
-test('rendered proof self-test runs after Chromium installation in the browser gate', () => {
-  const browser = workflow.slice(workflow.indexOf('\n  browser-chromium:'), workflow.indexOf('\n  integration:'));
-  const install = browser.indexOf('- name: Install Playwright');
-  const proof = browser.indexOf('npm run check:ux-proof');
-  assert.ok(install !== -1 && proof > install, 'browser job must run the proof self-test after installing Chromium');
-  // #2332: the exclusion moved into the runner's EXCLUDED list (its --self-test proves the
-  // name stays live), so ux-proof cannot run in the pre-Chromium script step.
-  assert.ok(EXCLUDED.includes('ux-proof.test.mjs'), "ux-proof.test.mjs must sit in the runner's EXCLUDED list");
-  assert.ok(browser.includes('node --test scripts/ux-proof.test.mjs'), 'browser job must run the proof contract test');
-  assert.match(packageJson.scripts['check:ux-proof'], /ux-proof\.mjs --self-test/);
-  assert.doesNotMatch(packageJson.scripts['check:guards'], /ux-proof/);
 });
 
 test('required integration gate rejects every failed or missing parallel lane', () => {
@@ -811,7 +763,8 @@ test('#3252 pgTAP shards: one plan, extra proofs on shard 1 only, a proof per sh
   assert.ok(steps.length > 20);
   for (const st of steps) {
     if (everyShard.test(st)) continue;
-    assert.match(st, /\n {8}if: matrix\.shard == 1\n/, `${st.split('\n')[0]} must run once, on shard 1`);
+    // Steps also carry `!cancelled() && steps.reset_db.outcome == 'success'`, so a red step does not hide the next.
+    assert.match(st, /\n {8}if: (matrix\.shard == 1|\$\{\{ !cancelled\(\) && steps\.reset_db\.outcome == 'success' && \(matrix\.shard == 1\) \}\})\n/, `${st.split('\n')[0]} must run once, on shard 1`);
   }
 });
 

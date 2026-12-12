@@ -3,7 +3,12 @@ import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChi
 import { useNavigate } from 'react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, StatusPill, useUrlFilters, isMostUrgentLateRow, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
@@ -12,8 +17,8 @@ import { useProjects } from '@/src/hooks/useProjects';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import { formatTableMoney } from '@/src/lib/format';
-import { KPIRow, KPITile } from '@/src/components/ui/KPITile';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
 import { initials } from '@/src/lib/initials';
 import { usePaymentChannelNames, usePaymentChannelsOn } from '@/src/hooks/usePaymentChannels';
@@ -24,6 +29,14 @@ import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/f
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
 
+import {
+  DataTable,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type Column,
+  type SortState,
+} from '@/src/components/templates/table';
 /** The age bars sit in a panel on the same inset as the figure strip and the table beside it: one left edge below the page gutter. */
 const AGEING_PANEL = 'panel-card mb-5 min-w-0 p-[var(--space-content-inset)]';
 

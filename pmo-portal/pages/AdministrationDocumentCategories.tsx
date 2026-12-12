@@ -2,8 +2,17 @@ import { AdministrationActions } from '@/src/components/admin/AdministrationActi
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, EntityFormModal, Checkbox, ConfirmDialog, ListState, SelectField, TextField, useToast } from '@/src/components/ui';
-import { RowMenu } from '@/src/components/ui/RowMenu';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { Badge } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { can } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -204,6 +213,7 @@ const NewCategory: React.FC<{ busy: boolean; open: boolean; onClose: () => void;
         placeholder={t('administration:documentCategories.namePlaceholder', 'e.g. Commercial approval')}
         wrapperClassName="max-w-md"
         fullWidth
+        titleField
       />
       <RoleBoxes
         idPrefix="cat-new"
@@ -254,39 +264,46 @@ const AdministrationDocumentCategories: React.FC = () => {
 
   return (
     <div data-testid="administration-panel-document-categories" className="min-w-0 space-y-4">
-      <p className="max-w-prose text-control text-muted-foreground">
-        {t('administration:documentCategories.intro', 'Each document has one category. Choose which roles can see the documents in each category; people in other roles will not see them or their files. Admin always sees every category.')}
-      </p>
-      <p className="max-w-prose text-control text-muted-foreground">
-        {t('administration:documentCategories.m365Note', 'Files linked from Microsoft 365 keep Microsoft’s own permissions. These settings control only the register entry, preview and open link in PMO.')}
-      </p>
-      {isPending ? <ListState variant="loading" /> : null}
-      {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
+      <SettingsSection
+        title={t('administration:documentCategories.listLabel', 'Document categories')}
+        description={<>
+          {t('administration:documentCategories.intro', 'Each document has one category. Choose which roles can see the documents in each category; people in other roles will not see them or their files. Admin always sees every category.')}
+          {' '}
+          {t('administration:documentCategories.m365Note', 'Files linked from Microsoft 365 keep Microsoft’s own permissions. These settings control only the register entry, preview and open link in PMO.')}
+        </>}
+        notice={<>
+          {isPending ? <ListState variant="loading" /> : null}
+          {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
+        </>}
+      >
+        {!isPending && !isError ? (
+          <div role="list" aria-label={t('administration:documentCategories.listLabel', 'Document categories')} className="min-w-0">
+            <CategoryHeader />
+            {live.map((c, i) => (
+              <CategoryCard
+                key={c.id}
+                category={c}
+                canManage={canManage}
+                isFirst={i === 0}
+                isLast={i === live.length - 1}
+                busy={busy}
+                onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
+                onRename={(name) => run(() => m.rename.mutateAsync({ id: c.id, name }), t('administration:documentCategories.renamed', 'Category renamed'))}
+                onArchive={() => setArchiveTarget(c)}
+                onRestore={() => void run(() => m.restore.mutateAsync(c.id), t('administration:documentCategories.restored', 'Category restored'))}
+                onMove={(delta) => move(c.id, delta)}
+              />
+            ))}
+          </div>
+        ) : null}
+      </SettingsSection>
       {!isPending && !isError ? (
         <>
           {canManage && (
             <AdministrationActions><Button variant="outline" onClick={() => setNewOpen(true)}>
-              {t('administration:documentCategories.newTitle', 'New category')}
+              <Icon name="plus" />{t('administration:documentCategories.newTitle', 'New category')}
             </Button></AdministrationActions>
           )}
-          <div role="list" aria-label={t('administration:documentCategories.listLabel', 'Document categories')} className="min-w-0 rounded-lg border border-border bg-card">
-          <CategoryHeader />
-          {live.map((c, i) => (
-            <CategoryCard
-              key={c.id}
-              category={c}
-              canManage={canManage}
-              isFirst={i === 0}
-              isLast={i === live.length - 1}
-              busy={busy}
-              onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
-              onRename={(name) => run(() => m.rename.mutateAsync({ id: c.id, name }), t('administration:documentCategories.renamed', 'Category renamed'))}
-              onArchive={() => setArchiveTarget(c)}
-              onRestore={() => void run(() => m.restore.mutateAsync(c.id), t('administration:documentCategories.restored', 'Category restored'))}
-              onMove={(delta) => move(c.id, delta)}
-            />
-          ))}
-          </div>
           {canManage && (
             <NewCategory key={newOpen ? 'open' : 'closed'} open={newOpen} onClose={() => setNewOpen(false)}
               busy={busy} onCreate={async (name, roles) => {
@@ -296,9 +313,8 @@ const AdministrationDocumentCategories: React.FC = () => {
               }} />
           )}
           {archived.length > 0 && (
-            <>
-              <h3 className="pt-4 text-group font-semibold">{t('administration:documentCategories.archivedHeading', 'Archived categories')}</h3>
-              <div role="list" aria-label={t('administration:documentCategories.archivedHeading', 'Archived categories')} className="min-w-0 rounded-lg border border-border bg-card">
+            <SettingsSection title={t('administration:documentCategories.archivedHeading', 'Archived categories')}>
+              <div role="list" aria-label={t('administration:documentCategories.archivedHeading', 'Archived categories')} className="min-w-0">
               <CategoryHeader />
               {archived.map((c) => (
                 <CategoryCard
@@ -316,7 +332,7 @@ const AdministrationDocumentCategories: React.FC = () => {
                 />
               ))}
               </div>
-            </>
+            </SettingsSection>
           )}
         </>
       ) : null}

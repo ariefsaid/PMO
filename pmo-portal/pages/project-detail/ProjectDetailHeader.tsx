@@ -1,31 +1,26 @@
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { TaxRateFields } from '@/src/components/ui/TaxRateFields';
+import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  StatTiles,
-  StatusPill,
-  Button,
-  Icon,
-  NumberField,
-  SelectField,
-  ConfirmDialog,
-  UnsavedChangesDialog,
-  GateNotice,
-  TaxBasisLabel,
-  useToast,
-  type RecordMenuItem,
-  type StatTile,
-} from '@/src/components/ui';
+import { NumberField} from '@/src/components/ui';
+import { StatTiles, TaxBasisLabel, type StatTile } from '@/src/components/blocks/figures';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
-import { cn } from '@/src/components/ui/cn';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { cn } from '@/src/lib/ui/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useProjectMutations } from '@/src/hooks/useProjects';
@@ -35,7 +30,7 @@ import type { CommitmentSource, CommittedOtherCurrencies } from '@/src/hooks/use
 import { attributedSplit, buildProjectMoneyPosition, formatExactMoney, formatSignedExactMoney, projectBudgetUsedPercent } from '@/src/lib/projectFinances';
 import { useProjectVatEditability } from '@/src/hooks/useProjectVatEditability';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
-import { Checkbox } from '@/src/components/ui/Checkbox';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { projectVatRefusal } from '@/src/lib/projectVatRefusal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -592,7 +587,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const editInMenu = canEdit && ((compact && !isDesktopHeader) || primaryRendered);
   const editButton = canEdit && !editInMenu ? (
     <Button variant={editIsPrimary && !primaryRendered ? "primary" : "outline"} size="sm" className="touch-target" onClick={onEditProject}>
-      {t('projectDetail.header.action.edit', 'Edit')}
+      <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;
   const primarySlot = primaryAction ? <span ref={primarySlotRef} className="inline-flex">{primaryAction}</span> : null;
@@ -617,6 +612,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const detailsPanel = hasDetails ? (
     <Popover>
       <PopoverTrigger className={`${buttonClasses('ghost', 'sm', 'touch-target')} shrink-0 whitespace-nowrap`}>
+        <Icon name="info" />
         {t('projectDetail.header.projectDetails', 'Project details')}
       </PopoverTrigger>
       <PopoverContent ref={detailsPopupRef} initialFocus={detailsPopupRef} align="end" className="max-h-[min(80vh,36rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-1">

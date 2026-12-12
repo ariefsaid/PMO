@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { formatDecimal, parseDecimal } from '@/src/lib/exactDecimal';
 
@@ -49,7 +49,7 @@ export async function createWorkOrderListEntry(kind: WorkOrderListKind, input: W
   const { error } = kind === 'area'
     ? await supabase.from('work_order_areas').insert({ code: input.code, name: input.name, description: input.description?.trim() || null })
     : await supabase.from('work_order_groups').insert({ code: input.code, name: input.name });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** An update RLS filtered out returns no row: say so, never a silent success. */
@@ -57,7 +57,7 @@ async function updateEntry(kind: WorkOrderListKind, id: string, patch: { code?: 
   const { data, error } = kind === 'area'
     ? await supabase.from('work_order_areas').update(patch).eq('id', id).select('id')
     : await supabase.from('work_order_groups').update({ code: patch.code, name: patch.name, archived_at: patch.archived_at }).eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!Array.isArray(data) || data.length === 0) throw new AppError('only an Admin can change this list', '42501');
 }
 export function updateWorkOrderListEntry(kind: WorkOrderListKind, id: string, input: WorkOrderListInput): Promise<void> {
@@ -80,7 +80,7 @@ const asNumericRate = (rate: string) => rate as unknown as number;
 
 export async function listBoqItemAreaRates(boqItemId: string): Promise<BoqAreaRate[]> {
   const { data, error } = await supabase.from('boq_item_area_rates').select('area_id, rate_text:rate::text').eq('boq_item_id', boqItemId).order('area_id').limit(500);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => {
     const units = parseDecimal(r.rate_text, 8);
     return { areaId: r.area_id, rate: units === null ? r.rate_text : formatDecimal(units, 8, { trim: true }) };
@@ -89,5 +89,5 @@ export async function listBoqItemAreaRates(boqItemId: string): Promise<BoqAreaRa
 
 export async function setBoqItemAreaRate(boqItemId: string, areaId: string, rate: string | null): Promise<void> {
   const { error } = await supabase.rpc('set_boq_item_area_rate', rate === null ? { p_boq_item: boqItemId, p_area: areaId } : { p_boq_item: boqItemId, p_area: areaId, p_rate: asNumericRate(rate) });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

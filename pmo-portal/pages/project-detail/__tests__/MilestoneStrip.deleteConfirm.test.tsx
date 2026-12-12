@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 
 const milestoneState = {
@@ -26,7 +26,7 @@ const milestoneState = {
 };
 const removeSpy = vi.fn().mockResolvedValue(undefined);
 const viewport = vi.hoisted(() => ({ desktop: true }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
 const milestoneMutations = {
   create: { mutateAsync: vi.fn(), isPending: false },
   update: { mutateAsync: vi.fn(), isPending: false },

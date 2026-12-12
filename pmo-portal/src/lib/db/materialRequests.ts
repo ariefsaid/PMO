@@ -3,7 +3,7 @@ import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import type { Role } from '@/src/auth/AuthContext';
 
@@ -51,6 +51,8 @@ export interface MaterialRequestRow {
   submittedAt: string | null;
   transferDocumentId: string | null;
   transferCancelled: boolean;
+  /** The carrier's manifest number on the delivery note (#3103). Set by the keeper of the transfer's source. */
+  manifestNumber: string | null;
 }
 
 export interface MaterialRequestLine {
@@ -255,20 +257,20 @@ export function materialRequestRefusal(err: unknown): MaterialRequestRefusal {
 interface RequestDbRow {
   id: string; number: string; work_order_id: string; project_id: string; section_id: string | null; to_warehouse_id: string | null; needed_by: string;
   note: string | null; status: string; round: number; created_by: string; created_at: string; submitted_at: string | null;
-  transfer_document_id: string | null; transfer_cancelled: boolean;
+  transfer_document_id: string | null; transfer_cancelled: boolean; manifest_number: string | null;
 }
 
 const REQUEST_COLUMNS =
-  'id, number, work_order_id, project_id, section_id, to_warehouse_id, needed_by, note, status, round, created_by, created_at, submitted_at, transfer_document_id, transfer_cancelled';
+  'id, number, work_order_id, project_id, section_id, to_warehouse_id, needed_by, note, status, round, created_by, created_at, submitted_at, transfer_document_id, transfer_cancelled, manifest_number';
 
 const toRow = (r: RequestDbRow): MaterialRequestRow => ({
   id: r.id, number: r.number, workOrderId: r.work_order_id, projectId: r.project_id, sectionId: r.section_id ?? null, toWarehouseId: r.to_warehouse_id,
   neededBy: r.needed_by, note: r.note, status: r.status as MaterialRequestStatus, round: r.round, createdBy: r.created_by,
-  createdAt: r.created_at, submittedAt: r.submitted_at, transferDocumentId: r.transfer_document_id, transferCancelled: r.transfer_cancelled,
+  createdAt: r.created_at, submittedAt: r.submitted_at, transferDocumentId: r.transfer_document_id, transferCancelled: r.transfer_cancelled, manifestNumber: r.manifest_number ?? null,
 });
 
 type DbResult<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 export const MATERIAL_REQUEST_PAGE_SIZE = 50;
 
@@ -505,6 +507,8 @@ export async function listApprovalChain(): Promise<ChainStep[]> {
 /** Every material-request setting in one read of the org's one row (absent row = defaults); the screens share it through one query. */
 export interface MaterialRequestSettings {
   cutoff: string | null;
+  /** Days ahead of today the earliest request may be needed (0 = today). */
+  minLeadDays: number;
   deliveryNote: DeliveryNoteSettings;
   usageThresholds: UsageThresholds;
   approverInbox: boolean;
@@ -513,9 +517,9 @@ export interface MaterialRequestSettings {
 
 export async function getMaterialRequestSettings(): Promise<MaterialRequestSettings> {
   const { data, error } = await (supabase.from('material_request_settings')
-    .select('cutoff_time, delivery_note_enabled, delivery_note_signature_blocks, usage_warn_pct_1, usage_warn_pct_2, approver_inbox, usage_installed_source')
+    .select('cutoff_time, min_lead_days, delivery_note_enabled, delivery_note_signature_blocks, usage_warn_pct_1, usage_warn_pct_2, approver_inbox, usage_installed_source')
     .limit(1) as unknown as DbResult<Array<{
-      cutoff_time: string | null; delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null;
+      cutoff_time: string | null; min_lead_days: number | null; delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null;
       usage_warn_pct_1: number | string | null; usage_warn_pct_2: number | string | null; approver_inbox: boolean | null; usage_installed_source: string | null;
     }>>);
   if (error) fail(error);
@@ -523,6 +527,7 @@ export async function getMaterialRequestSettings(): Promise<MaterialRequestSetti
   const n = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
   return {
     cutoff: r?.cutoff_time ?? null,
+    minLeadDays: r?.min_lead_days ?? 0,
     deliveryNote: { enabled: Boolean(r?.delivery_note_enabled), signatureBlocks: r?.delivery_note_signature_blocks?.length ? r.delivery_note_signature_blocks : DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS },
     usageThresholds: { pct1: n(r?.usage_warn_pct_1), pct2: n(r?.usage_warn_pct_2) },
     approverInbox: r?.approver_inbox ?? false,
@@ -604,6 +609,11 @@ export async function retryMaterialRequestTransfer(id: string, sourceWarehouseId
   return String(data);
 }
 
+export async function setMaterialRequestManifestNumber(id: string, manifest: string): Promise<void> {
+  const { error } = await supabase.rpc('mrq_set_manifest_number', { p_request: id, p_manifest: manifest.trim() });
+  if (error) fail(error);
+}
+
 export async function setApprovalChain(steps: ChainStepInput[]): Promise<void> {
   const { error } = await supabase.rpc('mrq_set_chain', {
     p_steps: steps.map((s) => (s.jobRole
@@ -623,6 +633,11 @@ export async function setApproverInboxSetting(on: boolean): Promise<void> {
 
 export async function setMaterialRequestCutoff(cutoff: string | null): Promise<void> {
   const { error } = await supabase.rpc('mrq_set_cutoff', { p_cutoff: nullableArg(cutoff) });
+  if (error) fail(error);
+}
+
+export async function setMaterialRequestMinLead(days: number): Promise<void> {
+  const { error } = await supabase.rpc('mrq_set_min_lead', { p_days: days });
   if (error) fail(error);
 }
 

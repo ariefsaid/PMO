@@ -1,9 +1,18 @@
+import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Checkbox, ConfirmDialog, DataTable, EntityFormModal, FieldError, FormGrid, Icon, ListState, SelectField, TextField, useToast,
-  type Column, type SubmitError,
-} from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FieldError, FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
@@ -13,6 +22,7 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DEFAULT_NOTIFY_ROLES, NOTIFY_ROLES, parseWarningDays, type AdminDocumentTypeRow, type NotifyRole, type SubjectKind } from '@/src/lib/db/documentExpiry';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface TypeFormValues { name: string; applies_to: SubjectKind; is_medical: boolean; notify_roles: NotifyRole[]; notify_person: boolean }
 
 const TypeForm: React.FC<{ type?: AdminDocumentTypeRow; onClose: () => void }> = ({ type, onClose }) => {
@@ -113,30 +123,40 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const saved = (q.data ?? []).join(', ');
   const value = draft ?? saved;
 
+  const title = t('documentTypes.daysTitle', 'Expiry warning days');
   if (q.isError && !q.data) {
-    return <ListState variant="error" title={t('documentTypes.daysLoadError', "Couldn't load the warning days")} onRetry={() => void q.refetch()} />;
+    return <SettingsSection title={title} notice={<ListState variant="error" title={t('documentTypes.daysLoadError', "Couldn't load the warning days")} onRetry={() => void q.refetch()} />} />;
   }
-  if (!q.data) return <ListState variant="loading" rows={1} />;
+  if (!q.data) return <SettingsSection title={title} notice={<ListState variant="loading" rows={1} />} />;
   if (!canManage) {
-    return <p className="text-control"><span className="font-semibold">{saved}</span> <span className="text-muted-foreground">{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</span></p>;
+    return (
+      <SettingsSection title={title}>
+        <SettingRow label={t('documentTypes.daysLabel', 'Warn this many days before expiry')}>
+          <p className="text-control"><span className="font-semibold">{saved}</span> <span className="text-muted-foreground">{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</span></p>
+        </SettingRow>
+      </SettingsSection>
+    );
   }
   return (
-    <form className="max-w-md space-y-3" onSubmit={(e) => {
-      e.preventDefault();
-      const days = parseWarningDays(value);
-      if (!days) { setError(t('documentTypes.daysInvalid', 'Enter 1 to 5 whole numbers of days, from 1 to 365, separated by commas.')); return; }
-      setError(undefined);
-      save.mutate(days, {
-        onSuccess: () => { setDraft(null); toast(t('documentTypes.daysSaved', 'Warning days saved'), undefined, 'success'); },
-        onError: (err) => { const c = classifyMutationError(err); setError(c.detail || c.headline); },
-      });
-    }}>
-      <TextField id="document-warning-days" label={t('documentTypes.daysLabel', 'Warn this many days before expiry')} value={value}
-        helper={t('documentTypes.daysHelp', 'Up to 5 values, for example 30, 14, 7.')}
-        onChange={(next) => { setDraft(next); setError(undefined); }} disabled={save.isPending} />
-      {error && <FieldError>{error}</FieldError>}
-      <Button type="submit" variant="primary" disabled={save.isPending || value === saved}>{t('documentTypes.daysSave', 'Save warning days')}</Button>
-    </form>
+    <SettingsSection title={title}>
+      <SettingRow label={t('documentTypes.daysLabel', 'Warn this many days before expiry')} help={t('documentTypes.daysHelp', 'Up to 5 values, for example 30, 14, 7.')}>
+        <form className="w-full max-w-md space-y-3" onSubmit={(e) => {
+          e.preventDefault();
+          const days = parseWarningDays(value);
+          if (!days) { setError(t('documentTypes.daysInvalid', 'Enter 1 to 5 whole numbers of days, from 1 to 365, separated by commas.')); return; }
+          setError(undefined);
+          save.mutate(days, {
+            onSuccess: () => { setDraft(null); toast(t('documentTypes.daysSaved', 'Warning days saved'), undefined, 'success'); },
+            onError: (err) => { const c = classifyMutationError(err); setError(c.detail || c.headline); },
+          });
+        }}>
+          <TextField id="document-warning-days" label={t('documentTypes.daysLabel', 'Warn this many days before expiry')} hideLabel value={value}
+            onChange={(next) => { setDraft(next); setError(undefined); }} disabled={save.isPending} />
+          {error && <FieldError>{error}</FieldError>}
+          <Button type="submit" variant="primary" disabled={save.isPending || value === saved}>{t('documentTypes.daysSave', 'Save warning days')}</Button>
+        </form>
+      </SettingRow>
+    </SettingsSection>
   );
 };
 
@@ -148,6 +168,7 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 const DocumentTypes: React.FC = () => {
   const { t } = useTranslation('administration');
   const { toast } = useToast();
+  const roleNames = useRoleLabels();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = realRole !== effectiveRole;
@@ -174,7 +195,7 @@ const DocumentTypes: React.FC = () => {
       cell: (r) => <span>{r.applies_to === 'person' ? t('documentTypes.person', 'Person') : t('documentTypes.equipment', 'Equipment')}</span> },
     { key: 'medical', header: t('documentTypes.medicalCol', 'Medical'), cell: (r) => (r.is_medical ? <span>{t('documentTypes.yes', 'Yes')}</span> : null) },
     { key: 'roles', header: t('documentTypes.roles', 'Roles notified'), cell: (r) => {
-      const who = [...(r.applies_to === 'person' ? [t('documentTypes.manager', 'Direct manager')] : []), ...r.notify_roles, ...(r.applies_to === 'person' && !r.is_medical && r.notify_person ? [t('documentTypes.thePerson', 'The person')] : [])];
+      const who = [...(r.applies_to === 'person' ? [t('documentTypes.manager', 'Direct manager')] : []), ...r.notify_roles.map((role) => roleNames.label(role)), ...(r.applies_to === 'person' && !r.is_medical && r.notify_person ? [t('documentTypes.thePerson', 'The person')] : [])];
       return <span>{who.length ? who.join(', ') : t('documentTypes.noOne', 'No one is warned')}</span>;
     } },
     { key: 'actions', header: <span className="sr-only">{t('documentTypes.actions', 'Actions')}</span>,
@@ -185,20 +206,19 @@ const DocumentTypes: React.FC = () => {
         </span>) : null },
   ];
 
+  const addButton = canManage ? <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('documentTypes.add', 'Add document type')}</Button> : undefined;
   return (
-    <section id="document-types" tabIndex={-1} className="mt-8 scroll-mt-4" aria-labelledby="document-types-heading">
-      <h2 id="document-types-heading" className="text-group font-semibold tracking-[-0.01em]">{t('documentTypes.title', 'Document types')}</h2>
-      <div className="mt-3 mb-[var(--space-group)] flex justify-end">
-        {canManage && <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('documentTypes.add', 'Add document type')}</Button>}
-      </div>
-      {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
-      {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', "Couldn't load document types")}
-        sub={t('documentTypes.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('documentTypes.retry', 'Retry')} />}
-      {!q.isPending && !q.isError && (rows.length === 0
-        ? <ListState variant="empty" title={t('documentTypes.empty', 'No document types yet. Add one so documents can be recorded for people and equipment.')}
-            action={canManage ? { label: t('documentTypes.add', 'Add document type'), onClick: () => setEditing('new') } : undefined} />
-        : <DataTable<AdminDocumentTypeRow> rows={rows} columns={columns} rowKey={(r) => r.id} tableId="document-types" cardBelow={760} />)}
-      <h3 className="mt-6 mb-2 text-control font-semibold">{t('documentTypes.daysTitle', 'Expiry warning days')}</h3>
+    <section id="document-types" tabIndex={-1} className="scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
+      {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
+      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader>
+        {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
+        {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', "Couldn't load document types")}
+          sub={t('documentTypes.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('documentTypes.retry', 'Retry')} />}
+        {!q.isPending && !q.isError && (rows.length === 0
+          ? <ListState variant="empty" title={t('documentTypes.empty', 'No document types yet. Add one so documents can be recorded for people and equipment.')}
+              action={canManage ? { label: t('documentTypes.add', 'Add document type'), onClick: () => setEditing('new') } : undefined} />
+          : <DataTable<AdminDocumentTypeRow> rows={rows} columns={columns} rowKey={(r) => r.id} tableId="document-types" cardBelow={760} />)}
+      </ListPage>
       <WarningDays canManage={canManage} />
       {editing && <TypeForm type={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog open={archiving !== null} tone="destructive" title={t('documentTypes.archiveTitle', 'Archive document type')}

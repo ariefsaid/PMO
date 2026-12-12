@@ -1,4 +1,4 @@
-import type { StatusVariant } from '@/src/components/ui';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import type { CertificateStatus } from '@/src/lib/db/subcontractCertificates';
 
 /** Pill colour per certificate state: colour plus the label carry the state (screen rule). */

@@ -2,7 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -38,6 +46,7 @@ import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 
 const WorkOrderSupplyWarning = React.lazy(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));
 const ScopeSection = React.lazy(() => import('./work-order-detail/ScopeSection').then((module) => ({ default: module.ScopeSection })));
+const ProgressCurveSection = React.lazy(() => import('./work-order-detail/ProgressCurveSection').then((module) => ({ default: module.ProgressCurveSection })));
 const SiteReportsSection = React.lazy(() => import('./work-order-detail/SiteReportsSection').then((module) => ({ default: module.SiteReportsSection })));
 const SectionsSection = React.lazy(() => import('./work-order-detail/SectionsSection').then((module) => ({ default: module.SectionsSection })));
 const SiteCheckpointFlag = React.lazy(() => import('./work-order-detail/SiteCheckpointFlag').then((module) => ({ default: module.SiteCheckpointFlag })));
@@ -66,6 +75,7 @@ const QuantityChangesSection = React.lazy(() => import('./work-order-detail/Quan
 const ConsumablePlanSection = React.lazy(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
 const InspectionsSection = React.lazy(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
 const ClientMaterialSection = React.lazy(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
+const WorkOrderEquipmentSection = React.lazy(() => import('./work-order-detail/WorkOrderEquipmentSection').then((module) => ({ default: module.WorkOrderEquipmentSection })));
 const IncidentsList = React.lazy(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
 const WorkOrderStockBalance = React.lazy(() => import('./stock/WorkOrderStockBalance').then((module) => ({ default: module.WorkOrderStockBalance })));
 const WorkOrderCostVariations = React.lazy(() => import('./project-detail/WorkOrderCostVariations').then((module) => ({ default: module.WorkOrderCostVariations })));
@@ -102,7 +112,8 @@ const WorkOrderDetail: React.FC = () => {
   const issuesOn = useFeature('incidents');
   const qc = useQueryClient();
   // #3079: the page starts only the first tab's reads; each other tab's reads start when it is shown (or hovered/focused).
-  const hasMaterial = stockOn || may('view', 'clientRequisition');
+  // #3097: the machines on the order live here too, so this tab shows whenever the equipment reference is readable.
+  const hasMaterial = stockOn || may('view', 'clientRequisition') || may('view', 'equipmentAsset');
   const areas = useMemo(
     () => AREAS.filter((key) => (key !== 'material' || hasMaterial) && (key !== 'issues' || issuesOn)),
     [hasMaterial, issuesOn],
@@ -358,6 +369,17 @@ const WorkOrderDetail: React.FC = () => {
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
+            {/* The scope section above reads the same data and owns its error and Retry; the curve waits for it. */}
+            {!(allocations.isError || boq.isError || bastList.isError) && <ProgressCurveSection
+              startDate={row.start_date}
+              endDate={row.end_date}
+              allocations={allocations.data ?? []}
+              items={boq.data ?? []}
+              acceptances={acceptances}
+              isPending={allocations.isPending || boq.isPending || bastList.isPending}
+              isError={allocations.isError || boq.isError || bastList.isError}
+              onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }}
+            />}
             <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             </WhenNearViewport>
@@ -426,7 +448,8 @@ const WorkOrderDetail: React.FC = () => {
               </RecordSection>
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
+            <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
           </>}
           {area === 'checks' && <>
             <InspectionsSection workOrderId={row.id} />

@@ -12,7 +12,12 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('@/src/components/ui', () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  Drawer: () => null,
+}));
+vi.mock('@/src/components/blocks/Tooltip', () => ({
+  Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+vi.mock('@/src/components/templates/Drawer', () => ({ Drawer: () => null }));
+vi.mock('@/src/components/blocks/RecordSection', () => ({
   RecordSection: ({ title, actions }: { title: React.ReactNode; actions?: React.ReactNode }) => <section><h2>{title}</h2>{actions}</section>,
 }));
 vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: () => null }));

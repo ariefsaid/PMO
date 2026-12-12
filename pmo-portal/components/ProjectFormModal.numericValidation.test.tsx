@@ -29,7 +29,7 @@ vi.mock('@/src/hooks/useOrgTaxDefault', async (orig) => {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 vi.mock('@/src/hooks/useProjectNumberProposal', () => ({
   useProjectNumberProposal: () => ({ status: 'success', number: 'PMO-TEST-0001', error: null }),
 }));
@@ -262,7 +262,9 @@ describe('#684 AC-PLC-010: the estimated-value error distinguishes a FORMAT mist
     const { onSubmit } = renderModal();
     await fillRequired();
     await userEvent.type(screen.getByLabelText(/estimated value/i), '1.234');
-    await userEvent.click(screen.getByRole('button', { name: /^Create project$/i }));
+    // The field validates when the user leaves it. Create is disabled meanwhile (a value needs a tax basis),
+    // and the library button's disabled state takes no pointer focus, so leave by keyboard.
+    await userEvent.tab();
 
     expect(await screen.findByText(/no more than 2 decimal places/i, { selector: 'span[role="alert"]' })).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { VIEWABLE_EXTENSIONS } from '@/src/lib/fileConstants';
 
 function truncate(str: string, max: number): string {

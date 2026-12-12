@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection, SelectField, TextField, useToast } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { SafetyChecklistAnswer, SafetyDayDetail } from '@/src/lib/db/safetyDays';

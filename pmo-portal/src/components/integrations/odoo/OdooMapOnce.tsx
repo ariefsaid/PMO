@@ -5,7 +5,11 @@
  */
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ListState, SelectField, StatusPill } from '@/src/components/ui';
+import { Card } from '@/src/components/blocks/Card';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { DEFAULT_TYPES } from '@/src/lib/adapterSeam/odoo/configProposal';
 import { useOdooConfigProposal, useOdooConnection, useOdooSetup } from '@/src/hooks/useOdoo';
 import { odooErrorMessage } from './odooErrors';

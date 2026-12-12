@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ExportButton } from '../ExportButton';
-import type { Column } from '@/src/components/ui';
 
+import type { Column } from '@/src/components/templates/table';
 const exportXlsx = vi.fn();
 vi.mock('../useExport', () => ({ useExport: () => ({ exportXlsx, busy: false }) }));
 

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { StatusPill, type Column } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { severityVariant } from '@/src/lib/status/statusVariants';
 import { statusLabel, type StatusTranslate } from '@/src/lib/status/statusMap';
@@ -8,6 +8,7 @@ import { isIncidentOverdue } from '@/src/lib/incidents/overdue';
 import type { IncidentRow, IncidentStatus } from '@/src/lib/db/incidents';
 import type { ListFilterDef } from '../../lists/ListFilterChips';
 
+import { type Column } from '@/src/components/templates/table';
 /**
  * `/incidents`' half of the list block (#3277 rule 2, #3284 phase B). The block (`ListPage`) owns the header,
  * toolbar, body and pager; this module carries what only the page knows: its columns (table and export), the

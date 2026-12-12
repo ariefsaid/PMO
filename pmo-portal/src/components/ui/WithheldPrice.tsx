@@ -1,10 +1,2 @@
-import { useTranslation } from 'react-i18next';
-
-export function WithheldPrice() {
-  const { t } = useTranslation('priceVisibility');
-  return (
-    <span className="block text-sm font-normal text-muted-foreground">
-      {t('withheld', 'Prices are hidden from requesters.')}
-    </span>
-  );
-}
+/* eslint-disable react-refresh/only-export-components -- temporary re-export shim for the part moves (#3478) */
+export * from '@/src/components/blocks/figures/WithheldPrice';

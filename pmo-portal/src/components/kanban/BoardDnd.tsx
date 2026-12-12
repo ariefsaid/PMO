@@ -4,7 +4,7 @@ import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
-import type { DropState } from '@/src/components/ui/Kanban';
+import type { DropState } from '@/src/components/blocks/Kanban';
 import { prefersReducedMotion } from '@/src/lib/motion';
 import type { MoveState } from './useOptimisticMoves';
 import { buildAnnouncements, type BoardLabels } from './boardAnnouncements';

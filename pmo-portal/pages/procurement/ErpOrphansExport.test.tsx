@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import ExcelJS from 'exceljs';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { ErpOrphansSection } from './ErpOrphansSection';
 

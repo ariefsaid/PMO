@@ -8,7 +8,7 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 
 const load = (lng: 'en' | 'id', ns: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/${ns}.json`), 'utf8'));
@@ -56,6 +56,7 @@ const h = vi.hoisted(() => ({
     validate: { mutateAsync: vi.fn(), isPending: false }, returnReport: { mutateAsync: vi.fn(), isPending: false },
     withdraw: { mutateAsync: vi.fn(), isPending: false },
     correct: { mutateAsync: vi.fn(), isPending: false }, uploadPhoto: { mutateAsync: vi.fn(), isPending: false },
+    removePhoto: { mutateAsync: vi.fn(), isPending: false },
   },
 }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
@@ -152,6 +153,13 @@ describe('site report record — walk fixes', () => {
     renderPage();
     expect(h.sectionReads.at(-1)).toBe('w1');
   });
+  it('renders inside the record template, with the trail back to the site reports', () => {
+    h.detail = make('draft');
+    renderPage();
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).getByTestId('dsr-status')).toBeInTheDocument();
+    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Site reports' })).toHaveAttribute('href', '/site-reports');
+  });
   it('JOB-DSR-EMPTY: sending an empty report says what is missing, in words, and no database text', async () => {
     h.detail = make('draft');
     h.m.save.mutateAsync.mockResolvedValue('r1');
@@ -184,6 +192,17 @@ describe('site report record — walk fixes', () => {
     h.detail = make('draft'); h.noItems = true;
     renderPage();
     expect(screen.getByTestId('dsr-no-items')).toHaveTextContent('This work order has no items yet. Ask Rina Wati.');
+  });
+
+  it('#3297 the history names who removed a paper-form photo, when, and which file', () => {
+    h.detail = {
+      ...make('submitted'),
+      events: [{ id: 'e3', action: 'photo_removed', actor_id: 'eng', actor: { full_name: 'Budi Santoso' }, reason: 'form-2.jpg', at: '2026-03-11T09:00:00Z' }],
+    };
+    renderPage();
+    const line = screen.getByText(/Paper-form photo removed/);
+    expect(line).toHaveTextContent('Budi Santoso');
+    expect(line).toHaveTextContent('form-2.jpg');
   });
 });
 
@@ -239,6 +258,37 @@ describe('site report record', () => {
     const amounts = screen.getAllByTestId('dsr-line-amount');
     expect(amounts[0]).toHaveTextContent('50.00');
     expect(within(amounts[1]).getByText('No rate')).toBeInTheDocument();
+  });
+
+  it('a read-only report lists progress as a table with code, name, quantity, unit and amount', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
+    for (const name of ['Code', 'Name', 'Quantity', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+  });
+
+  it('a read-only report shows work time and weather as plain facts, not inputs', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    const facts = screen.getByTestId('dsr-time-weather');
+    expect(facts).toHaveTextContent('07:00');
+    expect(within(facts).queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('the reason Validate is off sits beside it', () => {
+    h.detail = { ...make('submitted'), photos: [] }; h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
+    expect(screen.getByTestId('dsr-validate-why')).toHaveTextContent('A photo of the paper form is needed to validate');
+  });
+
+  it('equipment hours read "1 day" and "2 days"', () => {
+    h.detail = make('validated', { validated_by: 'fin', validated_at: '2026-03-11T09:00:00Z' });
+    h.equipment = [{ id: 'e1', asset_name: 'Crane', quantity: 1, unit: 'days', kind: 'work', status: 'Approved' }, { id: 'e2', asset_name: 'Roller', quantity: 2, unit: 'days', kind: 'work', status: 'Approved' }];
+    renderPage();
+    const block = screen.getByTestId('dsr-equipment');
+    expect(within(block).getByText('1 day')).toBeInTheDocument();
+    expect(within(block).getByText('2 days')).toBeInTheDocument();
   });
 
   it('AC-DSR-005 a validator validates through the RPC', async () => {

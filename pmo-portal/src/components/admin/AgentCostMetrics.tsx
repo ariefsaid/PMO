@@ -4,11 +4,12 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
 import { monthToUtcEpoch } from './agentCostMetrics.utils';
-import { FigureHiddenLine, FigureScope, ListState, StatTiles, type StatTile } from '@/src/components/ui';
+import { FigureHiddenLine, FigureScope, StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ChartFrame, type ChartState } from '@/src/components/dashboard/ChartFrame';
 import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, axisTickStyle } from '@/src/components/dashboard/chartChrome';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { PLATFORM_CURRENCY, formatCurrencyFine, formatPercent, formatNumberExact, formatUtcMonthYear } from '@/src/lib/format';
 
 /**

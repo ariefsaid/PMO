@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { StatusPill, type StatusVariant } from '@/src/components/ui';
+import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import type { MaterialRequestStatus, StepStatus } from '@/src/lib/repositories/materialRequests';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';

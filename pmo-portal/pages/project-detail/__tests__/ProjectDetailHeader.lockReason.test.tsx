@@ -4,7 +4,7 @@ import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import ProjectDetailHeader from '../ProjectDetailHeader';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -36,7 +36,7 @@ const { roleBox, desktopBox, projectMutations } = vi.hoisted(() => ({
     setContractValue: { mutateAsync: vi.fn(), isPending: false },
   },
 }));
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
 const { budgetBox } = vi.hoisted(() => ({ budgetBox: { data: 4_200_000 as number | undefined, isPending: false, isError: false } }));
 const { financeBox } = vi.hoisted(() => ({
   financeBox: {

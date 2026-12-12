@@ -16,7 +16,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 // ── Projects page stubs ──────────────────────────────────────────────────────
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -124,15 +124,6 @@ const renderProcurement = () =>
 describe('AC-2: status filters wrap at phone width without horizontal scrolling', () => {
   beforeEach(() => sessionStorage.clear());
 
-  it('Projects: status-filter tablist wraps instead of scrolling sideways (AC-2)', () => {
-    renderProjects();
-    const statusFilter = screen.getByRole('tablist', { name: /status filter/i });
-    const scrollWrapper = statusFilter.closest('[data-testid="status-filter-scroll"]');
-    expect(scrollWrapper).toBeInTheDocument();
-    expect(scrollWrapper!.className).not.toContain('overflow-x-auto');
-    expect(statusFilter.className).toContain('flex-wrap');
-  });
-
   it('Projects: wrapped status filters preserve every option without a scroll fade (AC-2)', () => {
     renderProjects();
     const statusFilter = screen.getByRole('tablist', { name: /status filter/i });
@@ -140,13 +131,6 @@ describe('AC-2: status filters wrap at phone width without horizontal scrolling'
     expect(scrollWrapper!.className).not.toContain('scroll-fade-x');
     expect(within(statusFilter).getAllByRole('tab').map((tab) => tab.getAttribute('data-value')))
       .toEqual(['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk']);
-  });
-
-  it('Procurement: the list-tabs tablist is itself an overflow-x-auto container (AC-2)', () => {
-    renderProcurement();
-    const listTabs = screen.getByRole('tablist', { name: /procurement lists/i });
-    expect(listTabs.className).toContain('overflow-x-auto');
-    expect(within(listTabs).getAllByRole('tab').length).toBeGreaterThanOrEqual(2);
   });
 
 
@@ -202,15 +186,15 @@ describe('AC-MOB-VT: Projects view toggle remains reachable below md', () => {
     expect(readProcurementView()).toBe('board');
   });
 
-  it('Procurement: the list-tabs tablist is not hidden below md (A-MIN-1 negative)', () => {
+  it('Procurement: the list menu is not hidden below md (A-MIN-1 negative)', () => {
     renderProcurement();
-    const listTabs = screen.getByRole('tablist', { name: /procurement lists/i });
+    const listTabs = screen.getByRole('combobox', { name: /procurement lists/i });
     const hasDisplayHiddenUtility = (className: string) => className
       .split(/\s+/)
       .some((token) => /^(?:[a-z0-9-]+:)*hidden$/.test(token));
 
     for (let el: HTMLElement | null = listTabs; el && el !== document.body; el = el.parentElement) {
-      expect(hasDisplayHiddenUtility(el.className), `${el.tagName} must not hide the list tabs`).toBe(false);
+      expect(hasDisplayHiddenUtility(el.className), `${el.tagName} must not hide the list menu`).toBe(false);
     }
   });
 });

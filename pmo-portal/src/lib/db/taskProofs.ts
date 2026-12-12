@@ -1,8 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
-import { toStorageAppError } from '@/src/lib/storageError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { type AttachmentRefusal, attachmentRefusal, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -33,14 +32,11 @@ export function proofMime(file: { type: string; name?: string }): string {
   return ext === 'eml' ? 'message/rfc822' : ext === 'msg' ? 'application/vnd.ms-outlook' : file.type;
 }
 
-export type ProofRefusal = 'count' | 'size' | 'type';
+export type ProofRefusal = AttachmentRefusal;
 
 /** FR-TWOP-015 / AC-TWOP-012: why a file may not be attached (null = fine). Mirrors the bucket and the DB cap. */
 export function proofRefusal(file: { size: number; type: string; name?: string }, liveCount: number): ProofRefusal | null {
-  if (liveCount >= PROOF_MAX_COUNT) return 'count';
-  if (file.size > PROOF_MAX_BYTES) return 'size';
-  if (!(PROOF_ALLOWED_MIME as readonly string[]).includes(proofMime(file))) return 'type';
-  return null;
+  return attachmentRefusal(file, liveCount, { maxCount: PROOF_MAX_COUNT, maxBytes: PROOF_MAX_BYTES, allowedMime: PROOF_ALLOWED_MIME }, proofMime(file));
 }
 
 export function buildProofPath(orgId: string, taskId: string, proofId: string, filename: string): string {
@@ -56,7 +52,7 @@ export async function listTaskProofs(taskId: string): Promise<TaskProofRow[]> {
     .is('archived_at', null)
     .order('created_at', { ascending: false })
     .limit(PROOF_MAX_COUNT); // bounded: the DB caps live proofs at 10 per task
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []) as TaskProofRow[];
 }
 
@@ -68,23 +64,22 @@ export async function addTaskProof(taskId: string, file: File, liveCount: number
   const refusal = proofRefusal(file, liveCount);
   if (refusal) throw new AppError(`proof refused: ${refusal}`, 'proof-' + refusal);
   const { data: task, error: taskErr } = await supabase.from('tasks').select('org_id').eq('id', taskId).maybeSingle();
-  if (taskErr) throw new AppError(taskErr.message, taskErr.code);
+  if (taskErr) throw toAppError(taskErr);
   if (!task) throw new AppError('Task not found or you do not have permission to attach proof.', '42501');
   const proofId = crypto.randomUUID();
   const path = buildProofPath((task as { org_id: string }).org_id, taskId, proofId, file.name);
-  const up = await supabase.storage.from('task-proofs').upload(path, file, { contentType: proofMime(file), upsert: false });
-  if (up.error) throw toStorageAppError(up.error);
-  const { data, error } = await supabase
-    .from('task_proofs')
-    .insert({ id: proofId, task_id: taskId, file_path: path, file_name: file.name })
-    .select()
-    .single();
-  if (error) {
-    // Best effort: do not leave an orphan object behind a refused row.
-    await supabase.storage.from('task-proofs').remove([path]);
-    throw new AppError(error.message, error.code);
-  }
-  return data as TaskProofRow;
+  return uploadThenRecord({
+    bucket: 'task-proofs', path, file, contentType: proofMime(file),
+    record: async () => {
+      const { data, error } = await supabase
+        .from('task_proofs')
+        .insert({ id: proofId, task_id: taskId, file_path: path, file_name: file.name })
+        .select()
+        .single();
+      if (error) throw toAppError(error);
+      return data as TaskProofRow;
+    },
+  });
 }
 
 /** Remove a proof (soft archive). Refused by the database while the task is Done and requires proof. */
@@ -94,13 +89,11 @@ export async function removeTaskProof(proofId: string): Promise<void> {
     .update({ archived_at: new Date().toISOString() })
     .eq('id', proofId)
     .select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   assertWriteLanded(data, 'Proof not found or you do not have permission to remove it.');
 }
 
 /** A short-lived signed URL to view a proof. */
 export async function getTaskProofUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from('task-proofs').createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error) throw toStorageAppError(error);
-  return data.signedUrl;
+  return signAttachmentUrl('task-proofs', path);
 }

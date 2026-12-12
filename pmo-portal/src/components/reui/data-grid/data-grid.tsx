@@ -833,6 +833,14 @@ export interface DataGridProps<
   onRowClick?: (row: TData) => void
   /** pmo: DOM id for a body row (list return-to-row and prefetch read `tr[id]`). */
   getRowDomId?: (row: TData) => string | undefined
+  /** pmo: the table's accessible name (a page with one grid names it, e.g. "Project tasks"). */
+  tableLabel?: string
+  /**
+   * pmo: a row drawn as ONE header cell spanning every column (a section heading inside the grid).
+   * Return the cell's content, or undefined for an ordinary row. The cell is a `th scope="row"`, so
+   * the heading is the row's header for assistive technology.
+   */
+  renderFullWidthRow?: (row: TData) => ReactNode | undefined
   /**
    * Receives every spreadsheet write batch (paste, cut, clear, fill, edit).
    * Served through the props getter like `onRowClick`, so an inline identity
@@ -953,6 +961,8 @@ export interface DataGridProps<
     bodyRow?: string
     footer?: string
     edgeCell?: string
+    /** pmo: the spanning cell of a `renderFullWidthRow` row. */
+    fullWidthCell?: string
     /** Override the getRowStatus tints; defaults are the warning-muted set. */
     rowNew?: string
     rowDirty?: string

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({
   useExpensePostingReadiness: () => ({ state: 'inactive', retry: vi.fn() }),

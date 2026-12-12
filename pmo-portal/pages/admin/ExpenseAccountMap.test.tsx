@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
 
@@ -33,8 +33,8 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   expensePostings: { listAccountMap: h.list },
   integrations: { saveExpenseAccount: h.save, clearExpenseAccount: vi.fn() },
 } }));
-vi.mock('@/src/components/ui', async (original) => {
-  const actual = await original<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (original) => {
+  const actual = await original<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: h.toast }) };
 });
 

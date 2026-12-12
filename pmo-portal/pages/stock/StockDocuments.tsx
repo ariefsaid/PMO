@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, cn, DataTable, Icon, ListPage, ListState, StatusPill, useColumnVisibility, useUrlFilters, type Column,
-} from '@/src/components/ui';
-import { Menu } from '@/src/components/ui/menu';
-import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
+import { cn } from '@/src/lib/ui/cn';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { Menu } from '@/src/components/shadcn/menu';
+import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { usePermission } from '@/src/auth/usePermission';
@@ -17,6 +21,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import type { StockDocumentKind, StockDocumentListRow, StockDocumentStatus } from '@/src/lib/db/stockDocuments';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 const KINDS: StockDocumentKind[] = ['receive', 'transfer', 'issue', 'return', 'adjustment', 'count', 'opening'];
 const STATUSES: StockDocumentStatus[] = ['Draft', 'Posted', 'Cancelled'];
 const NEW_DOCUMENT_KINDS: StockDocumentKind[] = ['receive', 'transfer', 'issue', 'return', 'count', 'adjustment'];
@@ -54,6 +59,7 @@ const StockDocuments: React.FC = () => {
   const status = values.status;
   const setStatus = (value: string) => setFilters({ status: value });
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'status'>('none');
   const warehouses = useStockWarehouses(false);
   const q = useStockDocuments({
@@ -63,11 +69,11 @@ const StockDocuments: React.FC = () => {
   });
   const loaded = useMemo(() => [...(q.data?.pages ?? []).flat()].sort(compareDocuments), [q.data]);
   const rows = useMemo(() => {
-    const text = search.trim().toLowerCase();
+    const text = deferredSearch.trim().toLowerCase();
     return loaded
       .filter((r) => !values.project || (r.project?.name ?? '') === values.project)
       .filter((r) => !text || `${r.number} ${t(`kinds.${r.kind}`)} ${r.warehouse?.name ?? ''} ${r.to_warehouse?.name ?? ''} ${r.project?.name ?? ''}`.toLowerCase().includes(text));
-  }, [loaded, values.project, search, t]);
+  }, [loaded, values.project, deferredSearch, t]);
   const total = q.total;
 
   const columns: Column<StockDocumentListRow>[] = useMemo(() => [

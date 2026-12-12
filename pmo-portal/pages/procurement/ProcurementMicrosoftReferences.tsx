@@ -2,7 +2,11 @@ import { RecordFolderAction } from '@/src/components/m365/RecordFolderAction';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ConfirmDialog, Icon, ListState, SelectField } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import { LinkedDocumentCell } from '@/src/components/m365/LinkedDocumentCell';
 import { MicrosoftDocumentPicker } from '@/src/components/m365/MicrosoftDocumentPicker';
 import { useDocumentLinkPermissions } from '@/src/components/m365/DocumentLinkPermissions';
@@ -144,7 +148,7 @@ export function ProcurementMicrosoftReferences({ procurementId, requestNumber, c
         <span className="break-words text-sm font-medium text-foreground">{row.type}</span>
         <span className="text-sm text-muted-foreground">{t('m365Documents.procurement.legacyNote', 'Plain link, not from Microsoft 365')}</span>
         {href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1.5 break-all text-sm text-primary hover:underline">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1.5 break-all text-sm text-primary-text hover:underline">
             <Icon name="eye" className="shrink-0" />
             {t('m365Documents.procurement.openLegacy', 'Open linked document')}
           </a>

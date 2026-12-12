@@ -1,7 +1,7 @@
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React from 'react';
-import { Kanban, KanbanCard, KanbanColumn } from '@/src/components/ui';
+import { Kanban, KanbanCard, KanbanColumn } from '@/src/components/blocks/Kanban';
 import { formatCurrency } from '@/src/lib/format';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import type { NeedsYouReason } from '@/pages/procurement/blocks/needsYou';

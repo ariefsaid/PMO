@@ -4,15 +4,16 @@
  * an order (status Ordered) without the date when the rule is on; nothing here decides that.
  */
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { priceSource } from '@/src/lib/priceReadPath';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
+import { nullableArg } from './nullableArg';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function fail(error: { message: string; code?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function getPoNeededByRequired(): Promise<boolean> {
@@ -45,7 +46,7 @@ export async function setProcurementNeededBy(id: string, neededBy: string | null
     if (!UUID.test(l.itemId) || (l.neededBy !== null && !ISO_DATE.test(l.neededBy))) throw new Error('Invalid line');
   }
   const { error } = await supabase.rpc('set_procurement_needed_by', {
-    p_id: id, p_needed_by: neededBy,
+    p_id: id, p_needed_by: nullableArg(neededBy),
     p_lines: lines.length === 0 ? null : lines.map((l) => ({ item_id: l.itemId, needed_by: l.neededBy })),
   });
   fail(error);

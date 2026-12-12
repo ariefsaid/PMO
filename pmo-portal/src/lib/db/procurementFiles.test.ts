@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setHidePricesActive } from '@/src/lib/priceReadPath';
+import * as attachments from '@/src/lib/attachments';
 
 // Chainable supabase query-builder + storage mock — same harness shape as documents.test.ts.
 const h = vi.hoisted(() => {
@@ -111,6 +112,13 @@ beforeEach(() => {
   h.dlResult.value = { data: { signedUrl: 'https://dl/url' }, error: null };
 });
 afterEach(() => setHidePricesActive(false));
+
+it('signs procurement downloads through the shared attachment policy', async () => {
+  const sign = vi.spyOn(attachments, 'signAttachmentUrl');
+  await expect(getSignedDownloadUrl('org/file.pdf', { expiresIn: 300, download: true })).resolves.toBe('https://dl/url');
+  expect(sign).toHaveBeenCalledOnce();
+  sign.mockRestore();
+});
 
 describe('AC-PERF-2106-2 listProcurementFilesForParents', () => {
   it('AC-PERF-2106-2: one in(parent) read per phase present, rows grouped per record, empty record kept', async () => {

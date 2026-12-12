@@ -1,10 +1,13 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, StatusPill, cycleSort, useColumnVisibility,
-  useToast, type Column, type RowMenuItem, type SortState,
-} from '@/src/components/ui';
-import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -24,6 +27,14 @@ import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } fro
 import MaterialForm from './MaterialForm';
 import type { StockItemPageRow } from '@/src/lib/db/stockMaster';
 
+import {
+  DataTable,
+  cycleSort,
+  useColumnVisibility,
+  type Column,
+  type RowMenuItem,
+  type SortState,
+} from '@/src/components/templates/table';
 const PAGE_SIZE = 50;
 type QualityView = 'all' | 'qc';
 /** DataTable sort key → the server's order column (#3278: sort is part of the block). */
@@ -188,6 +199,10 @@ const Materials: React.FC = () => {
     <ListPage
       title={t('materialList.title', 'Materials')}
       count={items.data ? total : undefined}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }) }}
+      paginationTotal={total}
+      paginationShown={rows.length}
       primaryAction={canCreate && tagsReady && (
         <Button variant="primary" onClick={() => setForm({ item: null })}><Icon name="plus" />{t('setup.actions.newItem')}</Button>
       )}
@@ -269,25 +284,6 @@ const Materials: React.FC = () => {
             emptyActionVariant="outline"
             emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: clearAll }}
           />
-          {total > 0 && (
-            <nav aria-label={t('materialList.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-              <span>
-                {t('materialList.pager.range', '{{from}}–{{to}} of {{total}}', {
-                  from: (page - 1) * PAGE_SIZE + 1,
-                  to: Math.min(page * PAGE_SIZE, total),
-                  total,
-                })}
-              </span>
-              <span className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1 || items.isFetching} onClick={() => setFilters({ page: String(page - 1) }, { replace: true })}>
-                  {t('materialList.pager.previous', 'Previous')}
-                </Button>
-                <Button variant="outline" size="sm" disabled={page * PAGE_SIZE >= total || items.isFetching} onClick={() => setFilters({ page: String(page + 1) }, { replace: true })}>
-                  {t('materialList.pager.next', 'Next')}
-                </Button>
-              </span>
-            </nav>
-          )}
         </>
       )}
 

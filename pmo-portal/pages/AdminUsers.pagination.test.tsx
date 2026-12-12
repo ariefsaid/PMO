@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
  * Server-page behaviour of the Administration › Users directory (slice: list pagination +
@@ -218,7 +218,7 @@ describe('directory server pagination', () => {
   it('reads ONE page (never the whole org) with the exact whole-org total and a range', () => {
     renderPage();
     expect(dataRowCount()).toBe(50);
-    expect(screen.getByTestId('admin-users-total')).toHaveTextContent('120');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
     expect(range()).toHaveTextContent('1–50 of 120');
     // The first call is page 1 with the page size — no whole-list read.
     expect(h.state.pageCalls[0]).toMatchObject({ page: 1, pageSize: 50 });
@@ -293,7 +293,7 @@ describe('directory server pagination', () => {
     renderPage();
     expect(screen.getByText(/Couldn't load users/i)).toBeInTheDocument();
     expect(screen.queryByText(/No users yet/i)).not.toBeInTheDocument();
-    expect(screen.queryByTestId('admin-users-total')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
 });
 

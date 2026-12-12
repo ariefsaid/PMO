@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, type useLocation } from 'react-router';
 import type { useTranslation } from 'react-i18next';
-import { StatusPill, type Column } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { withCurrencyColumn } from '@/src/components/export';
 import { formatCurrency, formatCurrencyCents, formatDayYear } from '@/src/lib/format';
 import type { IncomingPaymentRow, IncomingPaymentStatus } from '@/src/lib/db/revenue';
@@ -10,6 +10,7 @@ import { receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { displayAllocations, knownUnappliedCash } from '@/src/lib/revenue/receiptAllocation';
 import { OdooReceiptStatus } from './OdooReceiptStatus';
 
+import { type Column } from '@/src/components/templates/table';
 /** Status filter segments. "Received"/"Cancelled" are how a PMO receipt reads (I-5): it is recorded as received, never
  *  Scheduled, and a cancelled one keeps its row (DD-NAR-10). */
 export type StatusFilter = 'All' | IncomingPaymentStatus | 'Received' | 'Cancelled';

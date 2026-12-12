@@ -9,7 +9,7 @@ import { render as rtlRender, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProjectCard from './ProjectCard';
 import ProjectKanbanBoard from './ProjectKanbanBoard';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';

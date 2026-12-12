@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import ApprovalsPage from './Approvals';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
@@ -277,6 +277,11 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('Approvals page states', () => {
+  it('T8 renders inside the list page template', () => {
+    renderPage('timesheets');
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Approvals');
+  });
+
   it('C1: the preview failure retries the correction read it names', async () => {
     correctionState.isError = true;
     renderPage('timesheets');

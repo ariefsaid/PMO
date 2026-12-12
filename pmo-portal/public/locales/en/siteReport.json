@@ -78,7 +78,8 @@
     "superseded": "Replaced by a correction",
     "title": "Site report",
     "version": "Version {{n}}",
-    "needsPhotoAuthor": "Add a photo of the paper form before you send. The validator cannot accept the report without it."
+    "needsPhotoAuthor": "Add a photo of the paper form before you send. The validator cannot accept the report without it.",
+    "sections": "Report sections"
   },
   "equipment": {
     "add": "Add usage",
@@ -87,6 +88,14 @@
     "unit": {
       "days": "days",
       "hours": "hours"
+    },
+    "asset": "Equipment",
+    "used": "Used",
+    "quantity": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours"
     }
   },
   "form": {
@@ -98,6 +107,7 @@
   "history": {
     "corrected": "Correction started",
     "created": "Created",
+    "photo_removed": "Paper-form photo removed",
     "returned": "Returned",
     "submitted": "Submitted",
     "superseded": "Replaced by a correction",
@@ -117,7 +127,11 @@
     "title": "Hours and weather",
     "total": "Total",
     "weather": "Weather",
-    "weatherNote": "Weather note"
+    "weatherNote": "Weather note",
+    "summaryTitle": "Work time and weather",
+    "idle": "Idle time",
+    "minutesShort_one": "{{count}} min",
+    "minutesShort_other": "{{count}} min"
   },
   "list": {
     "allStatuses": "All statuses",
@@ -132,6 +146,9 @@
     "allCrews": "All crews",
     "crewPerson": "Crew / person",
     "author": "Author",
+    "waiting": "Waiting",
+    "waitingDays_one": "{{count}} day",
+    "waitingDays_other": "{{count}} days",
     "crewLabel": "Crew {{name}}",
     "personLabel": "Person {{name}}"
   },
@@ -210,7 +227,17 @@
       "overtime": "Overtime hours",
       "note": "Note (optional)",
       "reason": "Why this figure stands"
-    }
+    },
+    "sourceColumn": "Source",
+    "nameColumn": "Name",
+    "hoursColumn": "Hours",
+    "secondColumn": "Second record",
+    "show": "Show",
+    "hide": "Hide",
+    "rowMenu": "Actions for {{name}}",
+    "total_one": "Total {{hours}} h, {{count}} person",
+    "total_other": "Total {{hours}} h, {{count}} people",
+    "rowActions": "Actions"
   },
   "photos": {
     "addForm": "Photo of paper form",
@@ -218,6 +245,10 @@
     "file": "Photo file",
     "none": "No photos yet",
     "paperForm": "Paper form",
+    "remove": "Remove",
+    "removeBody": "The removal is kept in the report history.",
+    "removeConfirm": "Remove photo",
+    "removeTitle": "Remove the paper-form photo?",
     "retry": "Retry",
     "submittedOnly": "Photos can be added only before the report is submitted.",
     "title": "Photos"
@@ -236,7 +267,11 @@
     "unrated_one": "{{count}} line without a rate",
     "unrated_other": "{{count}} lines without a rate",
     "section": "Section",
-    "outsideSections": "Outside sections"
+    "outsideSections": "Outside sections",
+    "code": "Code",
+    "name": "Name",
+    "unit": "Unit",
+    "amount": "Amount"
   },
   "queue": {
     "due_one": "Due {{count}} day",

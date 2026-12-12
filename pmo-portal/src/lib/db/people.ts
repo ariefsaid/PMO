@@ -1,13 +1,13 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { likeAny } from '@/src/lib/postgrestLike';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import type { TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 
 /**
  * People register DAL (#2542 follow-up, migration 1008). The workforce register behind expiring documents: anyone who
  * holds a document, app user or not. org_id is NEVER sent (column default + trigger stamp it, ADR-0017); a blank code is
- * assigned by the database (P-0001, …). RLS and the column grants are the authority. The table is not in the generated
- * types until the next `supabase gen types`, so the query builder is typed here.
+ * assigned by the database (P-0001, …). RLS and the column grants are the authority.
  */
 export interface PersonListRow {
   id: string;
@@ -36,9 +36,8 @@ const COLUMNS = 'id, code, name, job_title, profile_id, manager_id, archived_at'
 export const PEOPLE_COLUMNS = COLUMNS;
 /** One server page of the register. 50 is the established Odoo-directory / AdminUsers page size. */
 export const PEOPLE_PAGE_SIZE = 50;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const table = (): any => supabase.from('people' as never);
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+const table = () => supabase.from('people');
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 /** Quote a PostgREST filter VALUE (a code may hold a comma, period, parenthesis or a quote). */
 function quote(value: string): string { return `"${value.replace(/[\\"]/g, '\\$&')}"`; }
 
@@ -129,7 +128,8 @@ export async function findPersonPage(input: { id: string; code: string; pageSize
 /** `job_title`, `profile_id` and `manager_id` are optional on create (the people import sends code, name, job title and manager). */
 export async function createPerson(input: Omit<PersonInput, 'job_title' | 'profile_id' | 'manager_id'> & Partial<Pick<PersonInput, 'job_title' | 'profile_id' | 'manager_id'>>): Promise<PersonListRow> {
   const code = input.code?.trim();
-  const row = { name: input.name.trim(), job_title: input.job_title ?? null, profile_id: input.profile_id ?? null, manager_id: input.manager_id ?? null, ...(code ? { code } : {}) };
+  // The generated insert type requires `code`, but a blank one is assigned by the database trigger (1042), so an omitted code is sent as omitted.
+  const row = { name: input.name.trim(), job_title: input.job_title ?? null, profile_id: input.profile_id ?? null, manager_id: input.manager_id ?? null, ...(code ? { code } : {}) } as TablesInsert<'people'>;
   const { data, error } = await table().insert(row).select(COLUMNS).single();
   if (error) fail(error);
   return data as PersonListRow;
@@ -145,7 +145,7 @@ export async function updatePerson(id: string, input: PersonInput & { code: stri
 /** The people import's update: sends only the fields given and non-blank, so a blank never clears a stored value.
  *  Never touches `code`, `profile_id` or `archived_at`. */
 export async function updatePersonFields(id: string, input: { name?: string; job_title?: string; manager_id?: string }): Promise<void> {
-  const fields: Record<string, string> = {};
+  const fields: TablesUpdate<'people'> = {};
   if (input.manager_id) fields.manager_id = input.manager_id;
   const name = input.name?.trim();
   const jobTitle = input.job_title?.trim();
@@ -159,7 +159,6 @@ export async function updatePersonFields(id: string, input: { name?: string; job
 /** Mark a person as having left on a day (1610 person_mark_left): they become former staff and leave every crew roster from
  *  that day, history kept. Admin only; the database refuses anyone else. */
 export async function markPersonLeft(id: string, leftOn: string): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any).rpc('person_mark_left', { p_person_id: id, p_left_on: leftOn });
+  const { error } = await supabase.rpc('person_mark_left', { p_person_id: id, p_left_on: leftOn });
   if (error) fail(error);
 }

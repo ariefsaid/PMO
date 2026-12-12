@@ -1,7 +1,7 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { nullableArg } from './nullableArg';
 
 /**
@@ -34,7 +34,7 @@ export async function getMyHome(signal?: AbortSignal): Promise<MyHome> {
   throwIfAborted(signal);
   const call = supabase.rpc('my_home');
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   // `my_home` is declared `returns jsonb`, so its generated type is `Json` and carries no shape; the interface above is
   // the contract, and every field is defaulted rather than trusted.
   const home = data as unknown as MyHome | null;
@@ -44,7 +44,7 @@ export async function getMyHome(signal?: AbortSignal): Promise<MyHome> {
 /** A light account may change only the status of its own task (database-enforced). */
 export async function setMyTaskStatus(taskId: string, status: 'To Do' | 'In Progress' | 'Done' | 'Blocked'): Promise<void> {
   const { data, error } = await supabase.from('tasks').update({ status }).eq('id', taskId).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || data.length === 0) throw new AppError('Task not found', 'PGRST116');
 }
 
@@ -64,7 +64,7 @@ export async function getMyDeliveries(userId: string): Promise<MyDelivery[]> {
 export interface SeatReport { full: number; light: number; total: number }
 export async function getSeatReport(): Promise<SeatReport> {
   const { data, error } = await supabase.rpc('org_seat_report');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   // `org_seat_report` is declared `returns jsonb` too: `Json` in, the shape stated here, each figure defaulted.
   const r = data as unknown as Partial<SeatReport> | null;
   return { full: Number(r?.full ?? 0), light: Number(r?.light ?? 0), total: Number(r?.total ?? 0) };
@@ -76,13 +76,17 @@ export interface MyAbsence { reason: AbsenceReason; note: string | null }
 /** "I am not coming in today": the caller's own report for today (the database names the person, never the client). */
 export async function reportAbsence(reason: AbsenceReason, note: string): Promise<void> {
   const { error } = await supabase.rpc('report_absence', { p_reason: reason, p_note: nullableArg(note.trim() || null) });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
-/** The caller's report for a date, if any (RLS shows a worker only their own). */
-export async function getMyAbsence(workDate: string): Promise<MyAbsence | null> {
-  const { data, error } = await supabase.from('absence_reports').select('reason, note').eq('work_date', workDate).limit(1);
-  if (error) throw new AppError(error.message, error.code);
+/**
+ * The caller's report for a date, if any. The read names the person (#3200): RLS also shows a crew leader and a crew manager the
+ * reports of the people they cover, so a read by date alone answered with a crew member's report as the caller's own.
+ */
+export async function getMyAbsence(workDate: string, personId: string): Promise<MyAbsence | null> {
+  const { data, error } = await supabase.from('absence_reports').select('reason, note')
+    .eq('person_id', personId).eq('work_date', workDate).limit(1);
+  if (error) throw toAppError(error);
   const row = (data as MyAbsence[] | null)?.[0];
   return row ?? null;
 }

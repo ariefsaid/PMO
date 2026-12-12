@@ -84,6 +84,7 @@ export type Action =
   | 'recordReservation'
   | 'recordRelease'
   | 'recordPickup'
+  | 'schedulePickup'
   | 'recordReconciliation'
   | 'return'
   | 'attribute'
@@ -618,6 +619,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    */
   dailySiteReport: {
     view: allow(ALL),
+    // delete ← remove another uploader's paper-form photo from a submitted report (2944's rule; uploaders remove their own).
+    delete: allow(ADMIN),
     create: (role, ctx) => ctx.record?.viewOnly !== true && (has(DSR_ENTER, role) || isOwnProjectPm(role, ctx)),
     approve: (role, ctx) =>
       ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
@@ -771,6 +774,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     recordRelease: (role, ctx) => (has(MASTER_DATA, role) || holds(ctx, 'material_coordinator')) && ctx.record?.viewOnly !== true && ctx.record?.status === 'open',
     recordPickup: (role, ctx) =>
       has(ALL, role) && ctx.record?.viewOnly !== true && ctx.record?.status === 'open' && (ctx.record?.isKeeper === true || role === 'Admin'),
+    // #3099: the request's author or an Admin schedules its pickup while it is open.
+    schedulePickup: (role, ctx) => clientRequisitionAuthor(role, ctx) && ctx.record?.status === 'open',
   },
   /**
    * Owner-supplied material stages (#3010). Everyone reads; recording a section's reconciliation step is the Material

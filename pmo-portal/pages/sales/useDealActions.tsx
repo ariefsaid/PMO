@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useToast } from '@/src/components/ui';
+import { useToast } from '@/src/components/blocks/Toast';
+import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAuth } from '@/src/auth/useAuth';
 import { useMayViewProjectMoney } from "@/src/hooks/useProjectMoneyScope";
 import { usePermission } from '@/src/auth/usePermission';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useFeature } from '@/src/auth/useFeature';
 import { useSalesPipeline } from '@/src/hooks/useDashboard';
@@ -205,7 +206,9 @@ export function useDealActions(project: ProjectWithRefs) {
       }
     } catch (err) {
       setConfirmAction(null);
-      setError(err instanceof Error ? err.message : t('projectDetail.pipeline.transitionFailed', 'Transition failed'));
+      // Plain wording, never the raw server text (#1682); the raw text stays in rawDetail for diagnostics.
+      const { headline, detail } = classifyMutationError(err, undefined, { module: 'sales', operation: 'update' });
+      setError(detail ? `${headline} ${detail}` : headline);
     } finally {
       setPending(false);
     }

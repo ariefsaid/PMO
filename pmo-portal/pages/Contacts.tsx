@@ -2,20 +2,14 @@ import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ListPage,
-  Combobox,
-  ListState,
-  DataTable,
-  ConfirmDialog,
-  AccessDenied,
-  useToast,
-  Button,
-  Icon,
-  useColumnVisibility,
-  type Column,
-  type RowMenuItem,
-} from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Combobox } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
 import { makeContactImportDescriptor } from '@/src/lib/import';
@@ -32,6 +26,7 @@ import type { ContactRow } from '@/src/lib/db/contacts';
 import { ContactFormModal } from './contact/ContactFormModal';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
+import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 /** The server page size (#1989): 50, the established Odoo-directory/AdminUsers page size. */
 const PAGE_SIZE = 50;
 
@@ -93,8 +88,12 @@ const Contacts: React.FC = () => {
       return true;
     });
   }, [rawPageRows, titleFilter, hasEmailFilter]);
-  const total = directory.data?.total ?? 0;
-  const directoryTotal = unfiltered ? total : (totalCount.data ?? total);
+  const serverTotal = directory.data?.total ?? 0;
+  // #3419: title / has-email chips filter the loaded page in the browser, so the counts follow
+  // the rows left after them, not the server's pre-chip total.
+  const chipFiltered = Boolean(titleFilter.trim()) || Boolean(hasEmailFilter);
+  const total = chipFiltered ? pageRows.length : serverTotal;
+  const directoryTotal = unfiltered ? serverTotal : (totalCount.data ?? serverTotal);
   // C5 (DS contacts #5): `keepPreviousData` keeps the PREVIOUS page painted while a new query
   // lands. That payload says nothing about the new query — a kept-previous EMPTY page (e.g. right
   // after Clear filters or Clear search) would otherwise read as "No contacts yet" about a
@@ -109,9 +108,9 @@ const Contacts: React.FC = () => {
   // Out-of-range correction (the AdminUsers ruling): a deletion or a narrowing filter can leave
   // `page` past the last page — an empty page-N is corrected down instead of shown as truth.
   useEffect(() => {
-    if (!directory.data || pageRows.length > 0 || total === 0 || page <= 1) return;
-    setPage(Math.max(1, Math.ceil(total / PAGE_SIZE)));
-  }, [directory.data, pageRows.length, total, page]);
+    if (!directory.data || pageRows.length > 0 || serverTotal === 0 || page <= 1) return;
+    setPage(Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)));
+  }, [directory.data, pageRows.length, serverTotal, page]);
 
   const [formTarget, setFormTarget] = useState<{ contact: ContactRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ContactRow | null>(null);
@@ -322,9 +321,14 @@ const Contacts: React.FC = () => {
       }
       count={directory.data && !directory.isPlaceholderData ? total : undefined}
       total={directory.data && !directory.isPlaceholderData && !unfiltered ? directoryTotal : undefined}
+      // The pager block under the list (#3478): one footer, padded like every list.
+      // #3419: the chips narrow the loaded page, so the range counts the rows left and the pages stay the server's.
+      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage, pageCount: Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)) }}
+      paginationTotal={total}
+      paginationShown={pageRows.length}
       filterBuilder={
         state !== 'loading' && (
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <Combobox
               compact
               hideLabel
@@ -339,7 +343,7 @@ const Contacts: React.FC = () => {
               noun={t('contacts.filters.companyNoun', 'company')}
               nounPlural={t('contacts.filters.companyNounPlural', 'companies')}
               emptyMessage={() => null}
-              className="w-full min-w-0 sm:max-w-[420px] xl:flex-row xl:items-center sm:gap-2 sm:[&>span:first-child]:shrink-0 xl:[&>span:first-child]:whitespace-nowrap sm:[&>div.relative]:min-w-0 sm:[&>div.relative]:flex-1 sm:[&_[role=combobox]]:min-h-[var(--control-height)] sm:[&_[role=combobox]]:min-w-0"
+              className="w-full min-w-0 sm:w-72 sm:max-w-[420px] xl:flex-row xl:items-center sm:gap-2 sm:[&>span:first-child]:shrink-0 xl:[&>span:first-child]:whitespace-nowrap sm:[&>div.relative]:min-w-0 sm:[&>div.relative]:flex-1 sm:[&_[role=combobox]]:min-h-[var(--control-height)] sm:[&_[role=combobox]]:min-w-0"
             />
             {hasActiveFilter && (
               <button
@@ -359,7 +363,7 @@ const Contacts: React.FC = () => {
               }}
               testId="contacts-filters"
             />
-          </>
+          </div>
         )
       }
       groupConfig={state !== 'loading' ? {
@@ -505,38 +509,6 @@ const Contacts: React.FC = () => {
             emptyAction={{ label: t('contacts.table.clearFilters', 'Clear filters'), onClick: clear }}
           tableId="contacts-table" />
 
-          {/* #1989: the pager under the server page — the Master-data/AdminUsers anatomy. */}
-          <nav aria-label={t('contacts.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-            <span>
-              {total === 0
-                ? ''
-                : t('contacts.pager.range', '{{from}}–{{to}} of {{total}}', {
-                    from: (page - 1) * PAGE_SIZE + 1,
-                    to: Math.min(page * PAGE_SIZE, total),
-                    total,
-                  })}
-            </span>
-            <span className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1 || directory.isFetching}
-                onClick={() => setPage((p) => p - 1)}
-                aria-label={t('contacts.pager.prev', 'Previous page')}
-              >
-                <Icon name="back" aria-hidden="true" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * PAGE_SIZE >= total || directory.isFetching}
-                onClick={() => setPage((p) => p + 1)}
-                aria-label={t('contacts.pager.next', 'Next page')}
-              >
-                <Icon name="chev" aria-hidden="true" />
-              </Button>
-            </span>
-          </nav>
         </>
       )}
 

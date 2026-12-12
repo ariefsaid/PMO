@@ -1,10 +1,10 @@
 import { getVisibleOrganizationId } from './organizations';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
-import { SIGNED_URL_EXPIRY_SECONDS } from '@/src/lib/fileConstants';
+import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import type { ProgressSource, QuantityVersion, RequestStatus, TriggerKind } from '@/src/lib/quantityChangeRules';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
 
@@ -88,7 +88,7 @@ export const QCR_PAGE_SIZE = 50;
 export const QCR_FILES_BUCKET = 'quantity-change-files';
 const HEADER = 'id, org_id, project_id, work_order_id, status, withdrawn_from, note, author_id, editor_ids, first_submitted_at, submitted_by, submitted_at, approved_by, approved_at, returned_by, returned_at, return_reason, withdrawn_by, withdrawn_at, withdraw_reason, sent_date, client_reference, decision_date, decided_by, decision_note, created_at';
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 /** A `numeric` quantity goes on the wire as the exact decimal TEXT the caller typed, which the generated argument type
  * cannot state: it says `number`. The cast is the number's text, never a float. */
@@ -284,14 +284,13 @@ export function buildQcrFilePath(orgId: string, requestId: string, fileId: strin
 export async function uploadFile(request: Pick<QcrRequest, 'id' | 'org_id'>, kind: QcrFileKind, file: File, title?: string | null): Promise<void> {
   const fileId = crypto.randomUUID();
   const path = buildQcrFilePath(request.org_id, request.id, fileId, file.name || 'file.pdf');
-  const bucket = supabase.storage.from(QCR_FILES_BUCKET);
-  const { error: upErr } = await bucket.upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (upErr) throw new AppError(upErr.message);
-  const { error } = await supabase.from('quantity_change_request_files').insert({ id: fileId, request_id: request.id, kind, title: title ?? file.name ?? null, file_path: path });
-  if (error) {
-    await bucket.remove([path]);
-    fail(error);
-  }
+  await uploadThenRecord({
+    bucket: QCR_FILES_BUCKET, path, file,
+    record: async () => {
+      const { error } = await supabase.from('quantity_change_request_files').insert({ id: fileId, request_id: request.id, kind, title: title ?? file.name ?? null, file_path: path });
+      if (error) fail(error);
+    },
+  });
 }
 
 export async function archiveFile(fileId: string): Promise<void> {
@@ -300,7 +299,5 @@ export async function archiveFile(fileId: string): Promise<void> {
 }
 
 export async function fileUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(QCR_FILES_BUCKET).createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error || !data?.signedUrl) throw new AppError(error?.message ?? 'Could not open the file');
-  return data.signedUrl;
+  return signAttachmentUrl(QCR_FILES_BUCKET, path);
 }

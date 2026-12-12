@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import Procurement from './Procurement';
-import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const rows = [
   { id: 'req', code: 'PR-REQ', title: 'Request case', status: 'Requested', total_value: 100, currency: 'USD', project_id: 'p1', requested_by_id: 'u1', vendor_id: 'v1', budget_category: 'Materials', created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', project: { id: 'p1', name: 'Bridge project', code: 'P1', project_manager_id: 'u1' }, vendor: { name: 'Alpha Supply' }, requested_by: { full_name: 'Alice Requester' }, purchase_requests: [], purchase_orders: [], receipts: [], procurement_invoices: [], payments: [], status_events: [] },
@@ -68,9 +68,9 @@ describe('Procurement list floors', () => {
   it('floor: Not in a procurement loads orphan rows and their count', async () => {
     orphanState.data = [{ id: 'orphan-1', name: 'PINV-77', doctype: 'Purchase Invoice', supplier: 'Alpha Supply', currency: 'USD', grandTotal: 50, docDate: '2026-10-11', projectIds: [] }];
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /Not in a procurement/i }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Procurement lists' }), 'orphans');
     expect(await screen.findByText('PINV-77')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Not in a procurement\s*1/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Not in a procurement 1/ })).toBeInTheDocument();
   });
 
   it('floor: Grouped view replaces the procurement table with grouped sections', async () => {
@@ -87,14 +87,39 @@ describe('Procurement list floors', () => {
     expect(screen.getByRole('button', { name: 'Open Pay case' })).toBeInTheDocument();
   });
 
-  it('floor: Clear stage filter restores every procurement row', async () => {
+  it('floor: the stage band filters by stage and pressing the chosen stage again clears it', async () => {
     renderPage();
-    // #2497: the stage band is the one stage control; pressing the chosen stage again clears it.
     const stage = () => within(screen.getByRole('region', { name: 'Procurement stages' })).getByRole('button', { name: /^Request/ });
     await userEvent.click(stage());
     expect(renderedTitles()).toHaveLength(1);
     await userEvent.click(stage());
     expect(renderedTitles()).toHaveLength(4);
+  });
+
+  it('floor: a figure card filters the list to its next-step group and a second press clears it', async () => {
+    renderPage('/procurement?tab=all&cards=1');
+    const card = () => screen.getByTestId('procurement-card-needs-approval');
+    await userEvent.click(card());
+    await waitFor(() => expect(renderedTitles()).toHaveLength(1));
+    expect(card()).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(card());
+    await waitFor(() => expect(renderedTitles()).toHaveLength(4));
+  });
+
+  it('floor: each next-step group heading carries the sum of its values', () => {
+    renderPage();
+    expect(screen.getAllByRole('button', { expanded: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$/).length).toBeGreaterThan(0);
+  });
+
+  it('floor: Clear stage filter restores every procurement row', async () => {
+    renderPage();
+    // The Stage filter chip is the stage control; removing the chip clears it.
+    const user = userEvent.setup();
+    await addBuilderFilter(user, 'Stage', { value: 'Request' });
+    await waitFor(() => expect(renderedTitles()).toHaveLength(1));
+    await removeBuilderFilter(user, 'Stage');
+    await waitFor(() => expect(renderedTitles()).toHaveLength(4));
   });
 
   it('floor: phone Filters disclosure opens the filters and they still narrow the list', async () => {
@@ -158,7 +183,7 @@ describe('Procurement list floors', () => {
   it('floor: orphan Retry refetches documents after an orphan read error', async () => {
     orphanState.isError = true;
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /Not in a procurement/i }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Procurement lists' }), 'orphans');
     await userEvent.click(await screen.findByRole('button', { name: /Retry/i }));
     expect(orphanState.refetch).toHaveBeenCalledTimes(1);
   });

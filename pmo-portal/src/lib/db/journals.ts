@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { JournalLinePayload } from '@/src/lib/journals/journalBalance';
 
 /**
@@ -92,7 +92,7 @@ export interface JournalDraftInput {
 const LINES_LIMIT = 200;
 const AUTHORS_LIMIT = 500;
 
-const fail = (error: { message: string; code?: string } | null): void => { if (error) throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string } | null): void => { if (error) throw toAppError(error); };
 const rpcData = async <T>(call: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> => {
   const { data, error } = await call;
   fail(error);

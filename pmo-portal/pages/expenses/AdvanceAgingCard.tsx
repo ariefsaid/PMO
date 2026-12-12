@@ -1,13 +1,15 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad, DataTable, ListState, type Column } from '@/src/components/ui';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useExpenseAdvanceAging, useExpenseAdvanceAgingTotals } from '@/src/hooks/useExpenseClaims';
 import { formatCurrency } from '@/src/lib/format';
 import { AGING_BUCKETS } from '@/src/lib/expenses/expenseRules';
 import { AGING_LIMIT, type ExpenseAdvanceAgingRow } from '@/src/lib/db/expenseClaims';
 import { agingBucketLabel } from './expenseLabels';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 /** Advances outstanding (FR-EXP-062, DD-EXP-7). RLS scopes the rows: a claimant sees their own; approval rank sees
  *  all. Hidden when nothing is outstanding; a failed read is an error, never a fabricated empty. The bucket totals come
  *  from the aggregate read over every visible advance; the table lists only the oldest AGING_LIMIT. */

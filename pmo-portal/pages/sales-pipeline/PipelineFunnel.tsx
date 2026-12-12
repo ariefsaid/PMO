@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Funnel, type FunnelStage } from '@/src/components/ui';
+import { Funnel, type FunnelStage } from '@/src/components/blocks/Funnel';
 import { formatMoneyLines, formatTileMoney, formatTableMoney } from '@/src/lib/format';
 import { type OpenFunnelStage, type SalesColumn } from '../../components/salesPipeline';
 import type { FunnelProjection } from './pipelineFunnelModel';

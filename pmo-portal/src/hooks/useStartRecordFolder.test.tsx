@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider, useEffectiveRole } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { Role } from '@/src/auth/AuthContext';
 import { AppError } from '@/src/lib/appError';
 import type { RecordFolderTarget } from '@/src/lib/m365/recordFolders';
@@ -21,8 +21,8 @@ vi.mock('@/src/auth/useFeature', () => ({ useFeature: (key: string) => key !== '
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: auth.current }) }));
 
 const toastSpy = vi.hoisted(() => vi.fn());
-vi.mock('@/src/components/ui/Toast', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/src/components/ui/Toast')>()),
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/components/blocks/Toast')>()),
   useOptionalToast: () => ({ toast: toastSpy }),
 }));
 

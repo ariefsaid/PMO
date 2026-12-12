@@ -7,6 +7,10 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import { fetchAllPages } from '@/src/lib/pagedRead';
+import { ATTACHMENT_URL_SECONDS, removeRecordThenObject, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
+import { readMaterialProgress, type MaterialProgress } from './workOrderMaterialProgress';
+import { isPositiveDecimal, subtractDecimal } from '@/src/lib/stockFormat';
 
 export type StockTagRow = Tables<'stock_tags'>;
 export type StockDocumentFileRow = Tables<'stock_document_files'>;
@@ -71,15 +75,50 @@ export async function addStockDocumentFile(a: { documentId: string; filePath: st
   return data;
 }
 export async function deleteStockDocumentFile(id: string, filePath: string): Promise<void> {
-  const { data, error } = await supabase.from('stock_document_files').delete().eq('id', id).select('id');
-  if (error) throw toAppError(error);
-  assertWriteLanded(data, 'You cannot remove this attachment.');
-  const { error: storageError } = await supabase.storage.from('stock-documents').remove([filePath]);
-  if (storageError) throw toAppError(storageError);
+  await removeRecordThenObject('stock-documents', filePath, async () => {
+    const { data, error } = await supabase.from('stock_document_files').delete().eq('id', id).select('id');
+    if (error) throw toAppError(error);
+    assertWriteLanded(data, 'You cannot remove this attachment.');
+  });
 }
 export async function archiveStockDocumentFile(id: string, reason: string): Promise<void> {
   const { error } = await supabase.rpc('archive_stock_document_file', { p_file_id: id, p_reason: reason });
   if (error) throw toAppError(error);
+}
+
+/** What the work order's posted issue lines can still give back (#3105): each line less the posted returns that cite it. */
+export interface WorkOrderReturnSource { sourceLineId: string; itemId: string; warehouseId: string; remainingQty: string }
+
+/**
+ * The issue lines of one work order that still have something to give back, oldest first. A return document
+ * cites these lines (the database caps each at issued less returned); the balance screen decides the quantities.
+ */
+export async function getWorkOrderReturnSources(workOrderId: string): Promise<WorkOrderReturnSource[]> {
+  // Every page: a long-running work order can pass the 1,000-row response cap in issue or return lines.
+  const lines = await fetchAllPages((from, to) => supabase.from('stock_document_lines')
+    .select('id, line_no, item_id, quantity, document:stock_documents!inner(id, warehouse_id, occurred_on, work_order_id, kind, status)')
+    .eq('document.work_order_id', workOrderId)
+    .eq('document.kind', 'issue')
+    .eq('document.status', 'Posted')
+    .order('id')
+    .range(from, to));
+  const issues = [...lines].sort((a, b) => a.document.occurred_on.localeCompare(b.document.occurred_on) || a.line_no - b.line_no || a.id.localeCompare(b.id));
+  if (issues.length === 0) return [];
+  const returned = await fetchAllPages((from, to) => supabase.from('stock_document_lines')
+    .select('id, source_line_id, quantity, document:stock_documents!inner(kind, status)')
+    .in('source_line_id', issues.map((l) => l.id))
+    .eq('document.kind', 'return')
+    .eq('document.status', 'Posted')
+    .order('id')
+    .range(from, to));
+  const remaining = new Map(issues.map((l) => [l.id, String(l.quantity)]));
+  for (const line of returned) {
+    if (!line.source_line_id) continue;
+    remaining.set(line.source_line_id, subtractDecimal(remaining.get(line.source_line_id) ?? '0', String(line.quantity)));
+  }
+  return issues
+    .map((l) => ({ sourceLineId: l.id, itemId: l.item_id, warehouseId: l.document.warehouse_id, remainingQty: remaining.get(l.id) ?? '0' }))
+    .filter((l) => isPositiveDecimal(l.remainingQty));
 }
 
 /** Per work order (or, with a project, every bucket incl. unassigned). An empty list is "nothing moved yet", never zero money. */
@@ -106,9 +145,10 @@ export interface MaterialCompletionRow {
   issuedValue?: string; returnedValue?: string; balanceValue?: string;
 }
 export interface MaterialCompletionTotal { unitCode: string; issued: string; used: string; returned: string; movedIn: string; movedOut: string; countedDifference: string; balance: string }
-export interface MaterialCompletion { rows: MaterialCompletionRow[]; totals: MaterialCompletionTotal[]; valueTotals: { issued: string; returned: string; balance: string } | null }
+export interface MaterialCompletion { rows: MaterialCompletionRow[]; totals: MaterialCompletionTotal[]; valueTotals: { issued: string; returned: string; balance: string } | null; progress: MaterialProgress }
 
-/** One read for the printable material completion of a work order (1124d). Cost fields arrive only for roles with cost access. */
+/** One read for the printable material completion of a work order (1124d). Cost fields arrive only for roles with cost access.
+ *  The issued-ahead-of-progress comparison rides along (#3344), so the page's banner needs no second read. */
 export async function getWorkOrderMaterialCompletion(workOrderId: string): Promise<MaterialCompletion> {
   const { data, error } = await supabase.rpc('get_work_order_material_completion', { p_work_order_id: workOrderId });
   if (error) throw toAppError(error);
@@ -124,6 +164,7 @@ export async function getWorkOrderMaterialCompletion(workOrderId: string): Promi
     }),
     totals: ((d.totals ?? []) as Json[]).map((x) => ({ unitCode: x.unit_code, issued: x.issued, used: x.used, returned: x.returned, movedIn: x.moved_in, movedOut: x.moved_out, countedDifference: x.counted_difference, balance: x.balance })),
     valueTotals: d.value_totals ? { issued: d.value_totals.issued, returned: d.value_totals.returned, balance: d.value_totals.balance } : null,
+    progress: readMaterialProgress(d.progress),
   };
 }
 
@@ -132,16 +173,14 @@ export async function uploadStockDocumentFile(orgId: string, documentId: string,
   const id = crypto.randomUUID();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-160) || 'attachment';
   const filePath = `${orgId}/${documentId}/${id}/${safeName}`;
-  const { error: uploadError } = await supabase.storage.from('stock-documents').upload(filePath, file);
-  if (uploadError) throw toAppError(uploadError);
-  const { error } = await supabase.from('stock_document_files').insert({ id, document_id: documentId, file_path: filePath, label });
-  if (error) {
-    await supabase.storage.from('stock-documents').remove([filePath]);
-    throw toAppError(error);
-  }
+  await uploadThenRecord({
+    bucket: 'stock-documents', path: filePath, file,
+    record: async () => {
+      const { error } = await supabase.from('stock_document_files').insert({ id, document_id: documentId, file_path: filePath, label });
+      if (error) throw toAppError(error);
+    },
+  });
 }
 export async function stockDocumentFileUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from('stock-documents').createSignedUrl(path, 300);
-  if (error) throw toAppError(error);
-  return data.signedUrl;
+  return signAttachmentUrl('stock-documents', path, { expiresIn: ATTACHMENT_URL_SECONDS.short });
 }

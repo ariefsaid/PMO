@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 const { state } = vi.hoisted(() => ({
@@ -96,7 +96,7 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     // Header has count, layout switch, Export & import, and primary action
     const header = screen.getByTestId('list-page-header');
     expect(within(header).getByTestId('list-page-count')).toHaveTextContent('2');
-    expect(within(header).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /new project/i })).toBeInTheDocument();
 

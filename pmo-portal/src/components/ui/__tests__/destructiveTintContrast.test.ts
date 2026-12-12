@@ -30,13 +30,7 @@ const SCAN_ROOTS = ['src', 'pages', 'components'];
  * Reviewed exceptions. Each names WHY the raw hue is acceptable — the only sanctioned reason is
  * that the coloured element is a decorative/graphic glyph (WCAG 1.4.11, 3:1), never text.
  */
-const ALLOWLIST: Array<{ file: string; snippet: string; reason: string }> = [
-  {
-    file: 'src/components/ui/KPITile.tsx',
-    snippet: "red: 'bg-destructive/[0.12] text-destructive'",
-    reason: 'icon-tile tone: the tinted square carries a single aria-hidden glyph, no text',
-  },
-];
+const ALLOWLIST: Array<{ file: string; snippet: string; reason: string }> = [];
 
 function walk(dir: string, out: string[] = []): string[] {
   let entries: string[];

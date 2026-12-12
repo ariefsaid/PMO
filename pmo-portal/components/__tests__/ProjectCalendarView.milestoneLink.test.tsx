@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 // Force desktop month grid for event chip assertions
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 import ProjectCalendarView from '../ProjectCalendarView';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';

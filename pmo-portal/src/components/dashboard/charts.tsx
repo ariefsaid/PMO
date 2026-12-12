@@ -1,9 +1,9 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Card, CardHead } from '@/src/components/ui/Card';
-import { chartTheme } from '@/src/components/ui/chartTheme';
-import { ListState, type SkeletonSpec } from '@/src/components/ui/ListState';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { chartTheme } from '@/src/components/blocks/figures';
+import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import { tooltipContentStyle, tooltipCursorFill, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { peakLabelIndexes } from './chartLabels';
@@ -253,11 +253,11 @@ export interface Part { key: string; label: string; value: number }
 
 /** One-hue steps in order, darkest first: parts of a whole read as ordered, no rainbow. */
 const STEPS = [
-  { fill: 'hsl(var(--primary))' },
-  { fill: 'hsl(var(--primary) / 0.62)' },
-  { fill: 'hsl(var(--primary) / 0.4)' },
-  { fill: 'hsl(var(--primary) / 0.25)' },
-  { fill: 'hsl(var(--primary) / 0.14)' },
+  { fill: 'hsl(var(--primary-text))' },
+  { fill: 'hsl(var(--primary-text) / 0.62)' },
+  { fill: 'hsl(var(--primary-text) / 0.4)' },
+  { fill: 'hsl(var(--primary-text) / 0.25)' },
+  { fill: 'hsl(var(--primary-text) / 0.14)' },
 ];
 
 /**

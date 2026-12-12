@@ -210,7 +210,7 @@ export async function hasTimesheetApprovalWork(
     supabase.from('timesheets').select(columns).neq('user_id', selfId)
       .or(`status.eq.Submitted,and(status.eq.Approved,week_start_date.gte.${windowStart})`),
   ).limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data?.length ?? 0) > 0;
 }
 
@@ -303,7 +303,7 @@ export async function listReopenableApprovedTimesheets(
   if (viewerRole === 'Executive') query = query.or(`manager_id.eq.${selfId},manager_id.is.null`, { referencedTable: 'owner' });
   else if (viewerRole !== 'Admin') query = query.eq('owner.manager_id', selfId);
   const { data, error } = await query;
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   const sheets = ((data ?? []) as unknown as ReopenableApprovedTimesheet[]).filter(sheet => canDecideTimesheet(sheet, selfId, viewerRole));
   if (sheets.length === 0) return [];
 
@@ -317,7 +317,7 @@ export async function listReopenableApprovedTimesheets(
     .eq('domain', 'timesheets')
     .in('pmo_record_id', sheets.map(s => s.id))
     .in('state', NON_TERMINAL_PUSH_COMMAND_STATES);
-  if (commandError) throw new Error(commandError.message);
+  if (commandError) throw toAppError(commandError);
   const stateById = new Map(
     ((commands ?? []) as Array<{ pmo_record_id: string; state: string }>).map(c => [c.pmo_record_id, c.state]),
   );

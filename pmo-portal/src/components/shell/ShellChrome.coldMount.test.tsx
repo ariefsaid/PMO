@@ -40,7 +40,7 @@ vi.mock('@/src/lib/repositories', () => ({
 
 import { ShellChrome } from '@/App';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 describe('ShellChrome cold mount (AC-OVERFETCH-001)', () => {
   it('fires no list DAL call while the palette is closed', async () => {

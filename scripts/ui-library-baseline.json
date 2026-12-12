@@ -1,0 +1,328 @@
+{
+ "pmo-portal/pages/AdministrationCredits.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/AdministrationFeatures.tsx": {
+  "hand-built-import": 1,
+  "raw-table": 1
+ },
+ "pmo-portal/pages/AdministrationRoleNames.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/BudgetProjection.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/EquipmentPlans.tsx": {
+  "hand-built-import": 1,
+  "raw-table": 1
+ },
+ "pmo-portal/pages/ExpenseClaimNew.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/SafetySummary.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/admin-users/UserForms.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/admin/CostAttributionRuleForm.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/admin/CostDisciplines.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/admin/DailyReportValidateRoles.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/admin/LabourClassAssignments.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/admin/LabourCostSettings.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/admin/OrderJobRolesSection.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/admin/OrgThreeWayMatch.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/admin/SpendApprovers.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/admin/TaskTemplates.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/admin/WorkOrderLists.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/crews/AttendanceRate.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/crews/AttendanceTick.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/crews/CrewTools.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/crews/HeadCountSection.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/crews/WorkOrderRoster.tsx": {
+  "raw-table": 2
+ },
+ "pmo-portal/pages/equipment/AssetFormModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/equipment/EquipmentRentalTerms.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/equipment/HourlyRentalCheck.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/equipment/RentalInvoiceCheck.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/expenses/ExpenseLinesCard.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/finance/OpeningBalances.tsx": {
+  "raw-table": 4
+ },
+ "pmo-portal/pages/finance/WorkInHand.tsx": {
+  "raw-table": 2
+ },
+ "pmo-portal/pages/incidents/EffectiveHoursPanel.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/incoming-payments/ApplyReceiptForm.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/incoming-payments/IncomingPaymentFormModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/materialRequests/ApproverInboxSetting.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/materialRequests/WorkOrderUsageWarningBanner.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/procurement/BillMatchDrawer.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/procurement/LineItemsSection.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/MatchLinesEditor.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/PoVariationModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/ProcurementDecisionZone.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/ProcurementHeaderEdit.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/RecordCaptureForm.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/SubcontractAcceptanceModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/SubcontractLinesEditor.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/SubcontractLinesSection.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/procurement/VendorBillTaxFields.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/VendorQuotesTab.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/procurement/useVendorInvoiceCapture.ts": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-budget/BudgetLineItemEditor.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-budget/BudgetModeSwitchDialog.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-budget/BudgetPasteRowsDialog.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/BoqItemFormModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/DailyTargetRollup.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/DisciplineProfit.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/InvoiceWorkOrderModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/ProgressAssessmentModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/ProgressClaimModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/ProjectDetailHeader.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/PvaTable.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/RateCatalogue.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/RevenuePlanRollup.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/WorkOrderAcceptanceModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/WorkOrderFormModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/WorkOrderLinesModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/WorkOrderPlanVsActual.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/WorkOrderValueModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/project-detail/tabs/BillingReconciliation.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/project-detail/tabs/ConsumptionReport.tsx": {
+  "raw-table": 3
+ },
+ "pmo-portal/pages/quantityChanges/QuantityChanges.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/sales-invoices/SalesInvoiceFormModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/siteReports/SiteReportPeopleHours.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/stock/StockMovementForm.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/stock/StockTransferSend.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/stock/StockWorkOrderTransfer.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/stock/WorkOrderMaterialProgressBanner.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/timesheets/WeekHoursTable.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/ClientMaterialDialogs.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/work-order-detail/CostSection.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/DailyTargetView.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/IdleCostBlock.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/LabourByClass.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/OwnerMaterialPipeline.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/ScopeSection.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/SectionMaterialCheck.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/pages/work-order-detail/SurveyModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/pages/workOrders/OwnerMaterialRollup.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/auth/ImpersonationBanner.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/src/auth/LoginPage.tsx": {
+  "hand-built-import": 2
+ },
+ "pmo-portal/src/auth/OAuthConsentPage.tsx": {
+  "hand-built-import": 3
+ },
+ "pmo-portal/src/auth/RequireAuth.tsx": {
+  "hand-built-import": 4
+ },
+ "pmo-portal/src/auth/ResetPasswordPage.tsx": {
+  "hand-built-import": 2
+ },
+ "pmo-portal/src/auth/UpdatePasswordPage.tsx": {
+  "hand-built-import": 4
+ },
+ "pmo-portal/src/auth/authFormPrimitives.tsx": {
+  "hand-built-import": 2
+ },
+ "pmo-portal/src/components/admin/OrgSwitchSetting.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/src/components/dashboard/StageSegments.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/dashboard/StatusBarChart.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/dashboard/hub/company/PlanVsActualChart.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/finance/BillingPlanSettingsModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/src/components/finance/BudgetDraftReview.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/finance/DoneNotClaimedReminder.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/src/components/finance/EarnedBilledTable.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/financial-statements/NativeStatementPair.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/integrations/ConnectCredentialsModal.tsx": {
+  "hand-built-import": 2
+ },
+ "pmo-portal/src/components/integrations/InvoicePairReview.tsx": {
+  "raw-table": 1
+ },
+ "pmo-portal/src/components/procurement/RentalExtensionModal.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/src/components/shell/LightShell.tsx": {
+  "hand-built-import": 1
+ },
+ "pmo-portal/src/hooks/useJobRoleOptions.ts": {
+  "hand-built-import": 1
+ }
+}

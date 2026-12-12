@@ -164,6 +164,7 @@
   "MRQ_ADMIN_ONLY": "Only an Admin can change delivery note settings.",
   "MRQ_CUTOFF": "Requests for tomorrow close at {{time}}. The earliest date you can request is {{date}}.",
   "MRQ_DESTINATION": "Choose a site, yard or staging location of this work order's project.",
+  "MRQ_NEEDED_BY": "Choose a needed-by date that is not before the earliest day your organisation allows.",
   "MRQ_IMMUTABLE": "Request history cannot be changed.",
   "MRQ_INVALID": "Choose on or off.",
   "MRQ_JOB_ROLE_OFF": "A step can name a built-in role only once built-in roles are on. Turn them on in Administration > People > Built-in roles, or choose an access level for the step.",
@@ -310,6 +311,7 @@
   "STK_PROJECT_NOT_ACTIVE": "The project is not active, so stock cannot be issued to it.",
   "STK_PROOF_MODE": "A handover confirmation can only be required when transfers are two-step.",
   "STK_PROOF_REQUIRED": "This transfer needs its proof before it can be received.",
+  "STK_PHOTOS_REQUIRED": "Attach both photos to confirm this handover.",
   "STK_QUALITY": "This item needs a quality check: record pass or fail.",
   "STK_RANK": "Your role is not allowed to do this.",
   "STK_RETURN_EXCEEDS": "You cannot return more than was issued.",
@@ -581,5 +583,8 @@
   "EQ_TERMS_OWNED": "Rental terms can only be entered on a rented machine. Ask an Admin to change its ownership first.",
   "SCH_RECIPIENT_FORBIDDEN": "Choose active people and roles in your organisation who can read this report.",
   "EXPD_RENEW_ONLY": "An equipment officer can renew this document but not add, archive or change anything else.",
-  "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it."
+  "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it.",
+  "ABS_CLOCKED_IN": "You clocked in today, so you cannot also report yourself absent.",
+  "PCI_REPORTED_ABSENT": "You told your crew leader you are not coming in today, so this clock-in is not recorded.",
+  "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead."
 }

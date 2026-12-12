@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Database } from '@/src/lib/supabase/database.types';
 
 /**
@@ -29,7 +29,7 @@ type BreakdownRpcRow = Database['public']['Functions']['list_equipment_breakdown
 export async function listBreakdowns(assetIds: string[], from: string, to: string): Promise<BreakdownRow[]> {
   if (!assetIds.length) return [];
   const { data, error } = await supabase.rpc('list_equipment_breakdowns', { p_asset_ids: assetIds, p_from: from, p_to: to });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   // `returns table` states no nullability, so the generated row marks every column NOT NULL. The period end, the vendor
   // and the response are absent until a vendor answers; the interface above states that contract, and this maps onto it.
   return (data ?? []).map((row: BreakdownRpcRow) => ({
@@ -50,11 +50,11 @@ export async function recordVendorResponse(input: VendorResponseInput): Promise<
     // Both parameters DEFAULT to null, so omitting an absent one is the same request.
     p_reported_at: input.reported_at ?? undefined, p_note: input.note ?? undefined,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data;
 }
 
 export async function clearVendorResponse(assetId: string, periodStart: string): Promise<void> {
   const { error } = await supabase.rpc('clear_equipment_vendor_response', { p_asset: assetId, p_period_start: periodStart });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }

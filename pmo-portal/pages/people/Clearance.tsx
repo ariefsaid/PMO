@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { GateNotice, ListPage } from '@/src/components/ui';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { usePermission } from '@/src/auth/usePermission';
 import Clearance from '@/pages/admin/Clearance';
 

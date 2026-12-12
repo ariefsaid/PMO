@@ -1,3 +1,5 @@
+import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
+import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 /**
  * AC-W2-5-03: Hidden Documents file input has an accessible name.
  */
@@ -6,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { listState, mutations, fileUploadState, revisionState, repositoryState } = vi.hoisted(() => ({
   listState: { data: [], isPending: false, isError: false, refetch: vi.fn() },
@@ -33,6 +35,7 @@ const { listState, mutations, fileUploadState, revisionState, repositoryState } 
 }));
 
 vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
   useDocuments: () => listState,
   useDocumentMutations: () => mutations,
   useChildDocument: () => ({ data: null, isPending: false }),

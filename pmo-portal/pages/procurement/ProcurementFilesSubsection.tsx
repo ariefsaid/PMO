@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon, ConfirmDialog, useToast } from '@/src/components/ui';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useProcurementFiles } from '@/src/hooks/useProcurementFiles';
 import { FILE_INPUT_ACCEPT, VIEWABLE_EXTENSIONS } from '@/src/lib/fileConstants';
 import { procurementFileName, procurementFileTarget } from '@/src/components/documents/targets/procurement';

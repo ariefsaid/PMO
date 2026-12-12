@@ -17,7 +17,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import React from 'react';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { orgFeaturesState, api, toastSpy } = vi.hoisted(() => ({
   orgFeaturesState: {
@@ -84,6 +84,7 @@ vi.mock('@/src/components/ui', async (importOriginal) => {
     useToast: () => ({ toast: toastSpy.fn }),
   };
 });
+vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...await original<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast: toastSpy.fn }) }));
 
 import AdministrationFeatures from '../AdministrationFeatures';
 

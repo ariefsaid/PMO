@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { AccessDenied, Button, Card, ListState, PageHeader, SearchMini, SelectField, ViewToggle } from '@/src/components/ui';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '@/src/hooks/useTimesheetApproval';
@@ -36,6 +42,7 @@ import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
 import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
 import { matchesApprovalSearch } from './approvals/approvalSearch';
 
+import { SearchMini } from '@/src/components/templates/table';
 /** `lg` breakpoint — the two-pane triage activates here. */
 const TRIAGE_QUERY = '(min-width: 1024px)';
 
@@ -363,8 +370,8 @@ const ApprovalsPageBody: React.FC = () => {
 
   return (
     <ApprovalSearchProvider value={search}>
-    <div>
-      <PageHeader title={t('approvals.title', 'Approvals')} />
+    <ListPage title={t('approvals.title', 'Approvals')}>
+    <div className="min-w-0 p-3">
 
       {hasTabs && !allCaughtUp && (
         <div className="mb-4 min-w-0">
@@ -588,6 +595,7 @@ const ApprovalsPageBody: React.FC = () => {
       {hasTimesheetRole && <EmployeeLinkConfirmSection />}
       {canApproveTimesheets && <ReopenableApprovedSection hasPending={allPopulation.length > 0 || procPending || tsPending || (canApproveExpenses && expenseQuery.isPending) || invoices.isPending} />}
     </div>
+    </ListPage>
     </ApprovalSearchProvider>
   );
 };

@@ -13,7 +13,10 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListState, ProjectNameLink } from '@/src/components/ui';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ProcurementStatusPill } from '@/src/components/procurement/ProcurementStatusPill';
 import { trackProcurementDetailOpened } from '@/src/lib/analytics';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
@@ -25,7 +28,7 @@ import { formatCurrency, formatNumberExact } from '@/src/lib/format';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 const TERMINAL = new Set<string>(['Paid', 'Rejected', 'Cancelled']);
 

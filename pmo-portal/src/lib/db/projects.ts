@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
 import type { TaxTreatment } from './procurementLifecycle';
@@ -77,7 +77,7 @@ interface PostgrestErrorLike {
 
 /** Re-throws an `AppError` preserving the Postgres error `code` for `classifyMutationError`. */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code, error.details);
+  throw toAppError(error);
 }
 
 /**
@@ -240,8 +240,10 @@ export async function listProjects(
   return data;
 }
 
-/** The columns a project picker reads; no joins. */
-export type ProjectPickerOption = Pick<ProjectRow, 'id' | 'name' | 'short_name' | 'code' | 'status' | 'project_manager_id'>;
+/** The columns a project picker reads; no joins. Currency and tax basis serve the work-order create picker (#3350). */
+export type ProjectPickerOption = Pick<ProjectRow, 'id' | 'name' | 'short_name' | 'code' | 'status' | 'project_manager_id'
+  | 'currency' | 'tax_treatment' | 'tax_rate' | 'tax_base_numerator' | 'tax_base_denominator'>;
+const PROJECT_PICKER_COLUMNS = 'id,name,short_name,code,status,project_manager_id,currency,tax_treatment,tax_rate,tax_base_numerator,tax_base_denominator';
 
 /**
  * Picker read: the same rows as `listProjects()` (active partition, unarchived, ordered by `id`
@@ -251,7 +253,7 @@ export async function listProjectPickerOptions(): Promise<ProjectPickerOption[]>
   return fetchAllPages<ProjectPickerOption>((from, to) =>
     supabase
       .from('projects')
-      .select('id,name,short_name,code,status,project_manager_id')
+      .select(PROJECT_PICKER_COLUMNS)
       .in('status', ACTIVE_PROJECT_STATUSES)
       .is('archived_at', null)
       .order('id', { ascending: true })
@@ -282,13 +284,13 @@ export async function listProjectNumbers(ids: readonly string[]): Promise<Array<
     .select('id,pmo_project_number')
     .in('id', uniqueIds)
     .limit(uniqueIds.length);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data ?? []) as Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>;
 }
 
 export async function getProject(id: string): Promise<ProjectWithRefs | null> {
   const { data, error } = await supabase.from('projects').select(SELECT).eq('id', id).maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data as unknown as ProjectWithRefs) ?? null;
 }
 
@@ -373,7 +375,7 @@ export async function listProjectsByClient(clientId: string): Promise<ProjectWit
     .from('projects')
     .select(SELECT)
     .eq('client_id', clientId);
-  if (error) throw new Error(error.message);
+  if (error) throw toAppError(error);
   return (data ?? []) as unknown as ProjectWithRefs[];
 }
 

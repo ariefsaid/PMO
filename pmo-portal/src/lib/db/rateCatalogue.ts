@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 
 /**
  * Unit-rate catalogue DAL (#2520, migration 0955). Reads are RLS-scoped table selects; every write goes through a
@@ -24,7 +24,7 @@ export interface CatalogueItemInput {
   stages: { stage: string; weightPct: number }[];
 }
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 export async function listVariants(projectId: string): Promise<CatalogueVariant[]> {
   return fetchAllPages<CatalogueVariant>((from, to) =>

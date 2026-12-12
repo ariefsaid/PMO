@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
@@ -10,7 +10,7 @@ import type { TablesInsert } from '@/src/lib/supabase/database.types';
  */
 export interface IncidentTypeOption { id: string; label: string; archived_at: string | null }
 
-const fail = (error: { message: string; code?: string }): never => { throw new AppError(error.message, error.code); };
+const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
 /** Every type including archived ones (the Admin card restores from them); the form filters to live ones. */
 export async function listIncidentTypes(): Promise<IncidentTypeOption[]> {

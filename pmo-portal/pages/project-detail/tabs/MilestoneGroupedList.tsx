@@ -1,25 +1,46 @@
 /**
- * Grouped task list (XG03-005 / T-44, #2807): one table, one header row per section, the task outline under it.
- * Sections: each phase (sorted), each task group linked to it right after it (indented), the groups linked to no
- * phase, then Ungrouped; finished sections last. A task sits in the section of its top task, so a subtask always
- * follows its parent; subtasks indent to any depth and a parent folds its subtasks. A parent row shows its roll-up
- * (TaskList). Each section folds its finished top tasks behind "N done". Columns and the permission/mutation seam
- * arrive from TasksTab via `buildColumns` / `rowMenu` / `selection`: this module owns grouping and presentation.
+ * Grouped task list (XG03-005 / T-44, #2807): one ReUI data grid, one heading row per section, the task outline
+ * under it. Sections: each phase (sorted), each task group linked to it right after it (indented), the groups linked
+ * to no phase, then Ungrouped; finished sections last. A task sits in the section of its top task, so a subtask
+ * always follows its parent; subtasks indent to any depth and a parent folds its subtasks. A parent row shows its
+ * roll-up (TaskList). Each section folds its finished top tasks behind "N done". Columns and the permission/mutation
+ * seam arrive from TasksTab via `buildColumns` / `rowMenu` / `selection`: this module owns grouping and presentation.
  * Group by work order (#3192): one section per work order that has tasks (in the work-order list's order), then
- * "No work order"; each header shows the same done/open roll-up a task group does.
+ * "No work order"; each heading shows the same done/open roll-up a task group does.
+ *
+ * Built from library parts only: the ReUI DataGrid (a section heading is a full-width `th` row), shadcn Checkbox,
+ * Button and DropdownMenu, and the shared progress mark.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, Tooltip, ProgressBar, Button, Icon, type Column, type RowMenuItem, type DataTableSelection, type SortState } from '@/src/components/ui';
+import { useTable, type CellContext, type ColumnDef, type SortingState, type Updater } from '@tanstack/react-table';
+import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon } from 'lucide-react';
+import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
+import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
+import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
+import { Checkbox } from '@/src/components/shadcn/checkbox';
+import { Button } from '@/src/components/shadcn/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { TaskGroupRow, WithTaskGroup } from '@/src/lib/db/taskGroups';
 import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
-import { sortTableRows } from '@/src/components/ui/dataTableSort';
 import { groupProgress } from '@/src/lib/delivery/milestoneRollup';
 import type { TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
-import type { TaskTreeView } from './TaskList';
+import type { TaskColumn, TaskTreeView } from './TaskList';
+import { ProgressMark } from './TaskRollupCells';
+import { TaskRowStack } from '@/src/components/tasks/TaskRowStack';
+
+/** One entry of a row's ⋯ menu. */
+export interface TaskRowMenuItem { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
+/** The selection the grid shares with the bulk bar (ids survive across sections). */
+export interface TaskSelection {
+  selectedIds: ReadonlySet<string>;
+  onChange: (ids: Set<string>) => void;
+  rowLabel?: (task: TaskWithRefs) => string;
+}
+export interface TaskSort { key: string; dir: 'asc' | 'desc' }
 
 interface MilestoneGroupedListProps {
   milestones: MilestoneWithProgress[];
@@ -34,22 +55,23 @@ interface MilestoneGroupedListProps {
   /** Roll-up of every task with a live child, over the whole project. */
   rollups?: Map<string, TaskRollup>;
   today: string;
-  buildColumns: (tree: TaskTreeView) => Column<TaskWithRefs>[];
+  buildColumns: (tree: TaskTreeView) => TaskColumn[];
   canCreate: boolean;
-  rowMenu: (task: TaskWithRefs) => RowMenuItem[];
+  rowMenu: (task: TaskWithRefs) => TaskRowMenuItem[];
   hashTaskId: string | null;
-  selection: DataTableSelection<TaskWithRefs>;
+  selection: TaskSelection;
   onAddTask: (target: { milestoneId: string | null; taskGroupId: string | null }) => void;
   onActivate: (task: TaskWithRefs) => void;
-  /** #3278: the block's column chooser and sort, applied to this list's one table. */
+  /** #3278: the column chooser and the sort, applied to this list's one grid. */
   hiddenColumns?: ReadonlySet<string>;
-  sort?: SortState;
+  sort?: TaskSort;
   onSort?: (key: string) => void;
 }
 
 const EMPTY_ROLLUPS = new Map<string, TaskRollup>();
 const EMPTY_GROUPS: TaskGroupRow[] = [];
 const EMPTY_LABELS: ReadonlyMap<string, string> = new Map();
+const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
 const groupOf = (task: TaskWithRefs) => (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null;
 
 interface Section {
@@ -67,6 +89,117 @@ interface Section {
   completed: boolean;
 }
 
+type GridRow = { kind: 'section'; id: string; section: Section } | { kind: 'task'; id: string; task: TaskWithRefs };
+
+/** Phones get the name, the status and the actions; the rest of the row lives in the drawer. */
+function useIsPhone(): boolean {
+  const query = '(max-width: 767px)';
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const list = window.matchMedia(query);
+    const onChange = () => setPhone(list.matches);
+    list.addEventListener('change', onChange);
+    return () => list.removeEventListener('change', onChange);
+  }, []);
+  return phone;
+}
+
+/** Blank values sort last in both directions; otherwise numbers numerically and text naturally. */
+function sortRoots(roots: TaskWithRefs[], column: TaskColumn | undefined, dir: 'asc' | 'desc'): TaskWithRefs[] {
+  if (!column?.sortValue) return roots;
+  const sign = dir === 'desc' ? -1 : 1;
+  const blank = (v: unknown) => v == null || v === '';
+  return roots.map((task, index) => ({ task, index, value: column.sortValue!(task) })).sort((a, b) => {
+    if (blank(a.value) || blank(b.value)) return blank(a.value) === blank(b.value) ? a.index - b.index : blank(a.value) ? 1 : -1;
+    const cmp = typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value
+      : String(a.value).localeCompare(String(b.value), undefined, { numeric: true, sensitivity: 'base' });
+    return cmp * sign || a.index - b.index;
+  }).map(({ task }) => task);
+}
+
+const RowActions: React.FC<{ items: TaskRowMenuItem[]; label: string }> = ({ items, label }) => (
+  <span onClick={(event) => event.stopPropagation()}>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} className="max-md:size-11" />}>
+        <EllipsisIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-40">
+        {items.map((item) => <DropdownMenuItem key={item.label} disabled={item.disabled} variant={item.danger ? 'destructive' : 'default'} onClick={item.onClick}>{item.label}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </span>
+);
+
+/**
+ * What the cells read live. The data grid draws a cell renderer as a component, so a renderer that closed
+ * over this state would be a new component type on every change and remount its row (an open row menu
+ * closed under the pointer). The renderers below are module-level and read the state from here instead.
+ */
+interface GridLive {
+  taskIds: string[];
+  selectedIds: ReadonlySet<string>;
+  onSelect: (ids: Set<string>) => void;
+  rowLabel?: (task: TaskWithRefs) => string;
+  rowMenu: (task: TaskWithRefs) => TaskRowMenuItem[];
+  cellsByKey: ReadonlyMap<string, TaskColumn['cell']>;
+  /** On a phone: the cells of the other columns, drawn on a second line under the name. */
+  phoneDetail: TaskColumn['cell'][];
+  /** Where a task's name starts inside its cell on a phone (its tree level), so the second line lines up under it. */
+  phoneIndent: (task: TaskWithRefs) => number;
+  selectAllLabel: string;
+  rowActionsLabel: string;
+}
+const GridLiveContext = createContext<GridLive | null>(null);
+const useGridLive = () => useContext(GridLiveContext)!;
+
+const SelectAllHeader: React.FC = () => {
+  const { taskIds, selectedIds, onSelect, selectAllLabel } = useGridLive();
+  const all = taskIds.length > 0 && taskIds.every((id) => selectedIds.has(id));
+  return <Checkbox
+    aria-label={selectAllLabel}
+    checked={all}
+    indeterminate={!all && taskIds.some((id) => selectedIds.has(id))}
+    disabled={taskIds.length === 0}
+    onCheckedChange={(on) => onSelect(on ? new Set([...selectedIds, ...taskIds]) : new Set([...selectedIds].filter((id) => !taskIds.includes(id))))}
+  />;
+};
+
+const SelectCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row }) => {
+  const { selectedIds, onSelect, rowLabel } = useGridLive();
+  if (row.original.kind !== 'task') return null;
+  const { task } = row.original;
+  return <Checkbox
+    aria-label={rowLabel?.(task) ?? task.name}
+    checked={selectedIds.has(task.id)}
+    onClick={(e) => e.stopPropagation()}
+    className="max-md:after:-inset-3.5"
+    onCheckedChange={(on) => {
+      const next = new Set(selectedIds);
+      if (on) next.add(task.id); else next.delete(task.id);
+      onSelect(next);
+    }}
+  />;
+};
+
+const TaskCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row, column }) => {
+  const { cellsByKey, phoneDetail, phoneIndent } = useGridLive();
+  if (row.original.kind !== 'task') return null;
+  const { task } = row.original;
+  const own = cellsByKey.get(column.id)?.(task);
+  if (!phoneDetail.length || column.id !== 'name') return <>{own}</>;
+  return <TaskRowStack name={own} indent={phoneIndent(task)}>
+    {phoneDetail.map((cell, i) => <React.Fragment key={i}>{cell(task)}</React.Fragment>)}
+  </TaskRowStack>;
+};
+
+const ActionsCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row }) => {
+  const { rowMenu, rowActionsLabel } = useGridLive();
+  if (row.original.kind !== 'task') return null;
+  const items = rowMenu(row.original.task);
+  return items.length ? <RowActions items={items} label={rowActionsLabel} /> : null;
+};
+
 const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   milestones,
   taskGroups = EMPTY_GROUPS,
@@ -83,12 +216,21 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   selection,
   onAddTask,
   onActivate,
-  hiddenColumns,
+  hiddenColumns = EMPTY_HIDDEN,
   sort,
   onSort,
 }) => {
   const { t } = useTranslation('project');
+  const phone = useIsPhone();
   const [expandedDoneGroups, setExpandedDoneGroups] = useState<Set<string>>(() => new Set());
+  // A phase, group or work order folds from its own name, as it did on the shared table: the set holds the folded ones.
+  const [foldedSections, setFoldedSections] = useState<Set<string>>(() => new Set());
+  const toggleSection = useCallback((id: string) => setFoldedSections((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  }), []);
   // #2807: every parent starts open; the set holds the ones the person folded.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const onToggle = useCallback((id: string) => setCollapsed((cur) => {
@@ -170,8 +312,8 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     return [...all.filter((s) => !parentDone(s)), ...all.filter((s) => parentDone(s))];
   }, [byWorkOrder, keyOf, milestoneIds, outline.roots, rollups, sortedMilestones, sourceBySection, t, taskGroups, workOrderLabels]);
 
-  // A completion row is folded by default, but a direct hash link is an explicit
-  // request to locate that task. Expand only the target task's section in that case.
+  // A completion row is folded by default, but a direct link to a task is an explicit
+  // request to locate it: expand only the target task's section.
   useEffect(() => {
     if (!hashTaskId) return;
     const target = tasks.find((task) => task.id === hashTaskId);
@@ -181,21 +323,25 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     setExpandedDoneGroups((current) => current.has(section.id) ? current : new Set(current).add(section.id));
   }, [hashTaskId, outline, sections, tasks]);
 
-  const sectionById = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
-  const rows = useMemo(() => sections.flatMap((s) => [
-    ...s.openRoots,
-    ...(expandedDoneGroups.has(s.id) ? s.doneRoots : []),
-  ].flatMap((root) => outline.rowsUnder(root))), [expandedDoneGroups, outline, sections]);
-  const rowSection = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const s of sections) for (const r of s.roots) for (const x of outline.rowsUnder(r)) map.set(x.id, s.id);
-    return map;
-  }, [outline, sections]);
-  const columns = useMemo(
+  const taskColumns = useMemo(
     () => buildColumns({ depths: outline.depths, rollups, collapsed, onToggle }),
     [buildColumns, collapsed, onToggle, outline.depths, rollups],
   );
-  const groupOrder = useMemo(() => sections.map((s) => s.id), [sections]);
+
+  // #3278: a chosen column sort orders each section's top-level tasks; a subtask always follows its parent.
+  const rows = useMemo<GridRow[]>(() => {
+    const sortColumn = sort ? taskColumns.find((c) => (c.sortKey ?? c.key) === sort.key) : undefined;
+    return sections.flatMap((s) => {
+      const roots = foldedSections.has(s.id) ? [] : [...s.openRoots, ...(expandedDoneGroups.has(s.id) ? s.doneRoots : [])];
+      const ordered = sort ? sortRoots(roots, sortColumn, sort.dir) : roots;
+      return [
+        { kind: 'section' as const, id: `section:${s.id}`, section: s },
+        ...ordered.flatMap((root) => outline.rowsUnder(root)).map((task) => ({ kind: 'task' as const, id: task.id, task })),
+      ];
+    });
+  }, [expandedDoneGroups, foldedSections, outline, sections, sort, taskColumns]);
+  const taskCount = useMemo(() => rows.filter((r) => r.kind === 'task').length, [rows]);
+
   const toggleDone = (id: string) => setExpandedDoneGroups((current) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id);
@@ -203,9 +349,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     return next;
   });
 
-  const groupMeta = (sectionId: string) => {
-    const group = sectionById.get(sectionId);
-    if (!group) return null;
+  const sectionHeading = (group: Section) => {
     const expanded = expandedDoneGroups.has(group.id);
     const sectionTasks = sourceBySection.get(group.id) ?? [];
     const hasTasksOutsideFilters = group.roots.length === 0 && sectionTasks.length > 0;
@@ -221,7 +365,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     const lateDays = group.milestone?.target_date && group.milestone.target_date < today && group.milestone.effective_pct < 100
       ? daysLate(group.milestone.target_date, today)
       : null;
-    // A work order rolls up exactly as a task group does: its counted tasks, Done over all (the group-progress count, keyed by work order).
+    // A work order rolls up exactly as a task group does: its counted tasks, Done over all (keyed by work order).
     const progressId = group.group?.id ?? group.workOrderId;
     const gp = progressId ? groupProgress(progressId, sourceTasks.map((x) => ({
       id: x.id, status: x.status, milestone_id: x.milestone_id ?? null,
@@ -233,103 +377,151 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         ? t('projectDetail.tasks.noFilteredTasksInWorkOrder', 'No tasks in this work order match the current filters.')
         : t('projectDetail.tasks.noFilteredTasksInGroup', 'No tasks in this phase match the current filters.')
       : group.workOrderId ? null : !group.completed && group.roots.length === 0 ? t('projectDetail.tasks.noTasksInGroup', 'No tasks in this phase yet.') : null;
-    return <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1.5 py-2 font-normal max-sm:py-1">
-      {group.milestone && <Tooltip content={t(
-        'projectDetail.tasks.phaseProgressTooltip',
-        'Manual progress, or calculated from the phase\'s tasks.',
-      )}>
-        <span tabIndex={0} className="inline-flex min-w-0 max-w-full items-center">
-          <ProgressBar value={completionPct(group.milestone.effective_pct)} tone={group.milestone.effective_pct >= 100 ? 'success' : 'primary'} showValue compact className="max-w-full flex-wrap" aria-label={t('projectDetail.tasks.phaseProgress', 'Phase progress')} />
-        </span>
-      </Tooltip>}
-      {gp && gp.calculatedPct !== null && <Tooltip content={t('projectDetail.tasks.groupProgressTooltip', '{{done}} of {{total}} tasks in this group done.', { done: gp.doneCount, total: gp.taskCount })}>
-        <span tabIndex={0} className="inline-flex min-w-0 max-w-full items-center">
-          <ProgressBar value={Math.round(gp.calculatedPct)} tone={gp.calculatedPct >= 100 ? 'success' : 'primary'} showValue compact className="max-w-full flex-wrap" aria-label={t('projectDetail.tasks.groupProgress', 'Group progress')} />
-        </span>
-      </Tooltip>}
-      {dateRange && <Tooltip content={t('projectDetail.tasks.phaseDatesTooltip', 'Range from the earliest task start date to the latest task due date in the current task scope. Source: phase task records.')}>
-        <span tabIndex={0} className="text-sm tabular text-muted-foreground">{dateRange}</span>
-      </Tooltip>}
-      {group.milestone?.target_date && <Tooltip content={t('projectDetail.tasks.phaseTargetTooltip', 'Target date from the project phase record.')}>
-        <span tabIndex={0} className="text-sm tabular text-muted-foreground">{t('projectDetail.tasks.phaseTargetDate', 'Target {{date}}', { date: formatDay(group.milestone.target_date) })}</span>
-      </Tooltip>}
-      {lateDays !== null && <Tooltip content={t('projectDetail.tasks.phaseLateTooltip', 'Days past the phase target date, compared with today in the organization timezone. Source: milestone target date and organization day.')}>
-        <span tabIndex={0} className="text-sm font-medium text-destructive-text">{t('projectDetail.tasks.daysLateCount', '{{count}}d late', { count: lateDays })}</span>
-      </Tooltip>}
-      <Tooltip content={t('projectDetail.tasks.openCountTooltip', 'Count of visible tasks in this phase whose status is not Done. Source: current project task list and filters.')}>
-        <span tabIndex={0} className="text-sm text-muted-foreground">{t('projectDetail.tasks.openCount', '{{count}} open', { count: group.openRoots.length })}</span>
-      </Tooltip>
-      {group.doneRoots.length > 0 && <button
+    const addTask = canCreate && !group.workOrderId && <Button variant="ghost" size="xs" className="ms-auto md:order-last" onClick={(e) => {
+      e.stopPropagation();
+      onAddTask({ milestoneId: group.milestone?.id ?? null, taskGroupId: group.group?.id ?? null });
+    }}>
+      <PlusIcon aria-hidden />{t('projectDetail.tasks.addTask', 'Add task')}
+    </Button>;
+    return <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${group.nested ? 'ps-6' : ''}`}>
+      <button
         type="button"
-        aria-expanded={expanded}
-        onClick={() => toggleDone(group.id)}
-        className="touch-target inline-flex min-h-9 items-center gap-1 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-expanded={!foldedSections.has(group.id)}
+        onClick={(e) => { e.stopPropagation(); toggleSection(group.id); }}
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-sm text-start text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <Icon name="chev" className={`size-3.5 transition-transform${expanded ? ' rotate-90' : ''}`} />
+        {group.group && <FolderIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+        {group.label}
+      </button>
+      {addTask}
+      {/* On a phone the rest of the heading starts a second line; on a desktop it is one line with Add task last. */}
+      <span aria-hidden className="hidden max-md:block max-md:basis-full" />
+      {group.milestone && <ProgressMark
+        value={completionPct(group.milestone.effective_pct)}
+        label={t('projectDetail.tasks.phaseProgress', 'Phase progress')}
+        title={t('projectDetail.tasks.phaseProgressTooltip', 'Manual progress, or calculated from the phase\'s tasks.')}
+      />}
+      {gp && gp.calculatedPct !== null && <ProgressMark
+        value={Math.round(gp.calculatedPct)}
+        label={t('projectDetail.tasks.groupProgress', 'Group progress')}
+        title={t('projectDetail.tasks.groupProgressTooltip', '{{done}} of {{total}} tasks in this group done.', { done: gp.doneCount, total: gp.taskCount })}
+      />}
+      {dateRange && <span title={t('projectDetail.tasks.phaseDatesTooltip', 'Range from the earliest task start date to the latest task due date in the current task scope. Source: phase task records.')} className="text-xs max-md:hidden tabular-nums text-muted-foreground">{dateRange}</span>}
+      {group.milestone?.target_date && <span title={t('projectDetail.tasks.phaseTargetTooltip', 'Target date from the project phase record.')} className="text-xs max-md:hidden tabular-nums text-muted-foreground">
+        {t('projectDetail.tasks.phaseTargetDate', 'Target {{date}}', { date: formatDay(group.milestone.target_date) })}
+      </span>}
+      {lateDays !== null && <span title={t('projectDetail.tasks.phaseLateTooltip', 'Days past the phase target date, compared with today in the organization timezone. Source: milestone target date and organization day.')} className="text-xs font-medium text-destructive-text">
+        {t('projectDetail.tasks.daysLateCount', '{{count}}d late', { count: lateDays })}
+      </span>}
+      <span title={t('projectDetail.tasks.openCountTooltip', 'Count of visible tasks in this phase whose status is not Done. Source: current project task list and filters.')} className="text-xs text-muted-foreground">
+        {t('projectDetail.tasks.openCount', '{{count}} open', { count: group.openRoots.length })}
+      </span>
+      {group.doneRoots.length > 0 && <Button
+        variant="ghost"
+        size="xs"
+        aria-expanded={expanded}
+        onClick={(e) => { e.stopPropagation(); toggleDone(group.id); }}
+        className="font-normal text-muted-foreground"
+      >
+        <ChevronRightIcon aria-hidden className={expanded ? 'rotate-90 transition-transform' : 'transition-transform'} />
         {t('projectDetail.tasks.doneCount', '{{count}} done', { count: group.doneRoots.length })}
-      </button>}
-      {note && <span className="text-sm text-muted-foreground">{note}</span>}
-      {canCreate && !group.workOrderId && <Button variant="ghost" size="sm" className="ml-auto max-w-full" onClick={() => onAddTask({
-        milestoneId: group.milestone?.id ?? null,
-        taskGroupId: group.group?.id ?? null,
-      })}>
-        <Icon name="plus" />{t('projectDetail.tasks.addTask', 'Add task')}
       </Button>}
+      {note && <span className="text-xs text-muted-foreground">{note}</span>}
     </div>;
   };
 
-  // #3278: a chosen column sort orders each section's top-level tasks; a subtask always follows its
-  // parent, so the tree is never broken. Siblings keep the list's own order until a sort is chosen.
-  const orderedRows = useMemo(() => {
-    if (!sort) return rows;
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    const rootOf = (row: TaskWithRefs): string => {
-      let root = row;
-      const seen = new Set<string>();
-      while (root.parent_task_id && byId.has(root.parent_task_id) && !seen.has(root.id)) {
-        seen.add(root.id);
-        root = byId.get(root.parent_task_id)!;
-      }
-      return root.id;
-    };
-    const subtrees = new Map<string, TaskWithRefs[]>();
-    for (const row of rows) {
-      const key = rootOf(row);
-      subtrees.set(key, [...(subtrees.get(key) ?? []), row]);
-    }
-    const roots = sortTableRows([...subtrees.values()].map((subtree) => subtree[0]), columns, sort);
-    return roots.flatMap((root) => subtrees.get(root.id) ?? [root]);
-  }, [columns, rows, sort]);
+  const { selectedIds, onChange: onSelect, rowLabel } = selection;
+  const shownColumns = useMemo(
+    // A phone keeps one column, the name, and draws the rest on a second line under it.
+    () => taskColumns.filter((c) => !hiddenColumns.has(c.key) && (!phone || c.kind === 'primary')),
+    [hiddenColumns, phone, taskColumns],
+  );
+  const phoneDetail = useMemo(
+    () => (phone ? taskColumns.filter((c) => !hiddenColumns.has(c.key) && c.kind !== 'primary').map((c) => c.cell) : []),
+    [hiddenColumns, phone, taskColumns],
+  );
+  const live = useMemo<GridLive>(() => ({
+    taskIds: rows.flatMap((r) => (r.kind === 'task' ? [r.id] : [])),
+    selectedIds,
+    onSelect,
+    rowLabel,
+    rowMenu,
+    cellsByKey: new Map(shownColumns.map((c) => [c.sortKey ?? c.key, c.cell])),
+    phoneDetail,
+    // Mirrors the name cell (TaskList): 20px a level, plus the fold toggle or its spacer (24px - 4px + 6px gap).
+    phoneIndent: (task) => {
+      const depth = outline.depths.get(task.id) ?? 0;
+      return depth * 20 + (rollups.has(task.id) || depth > 0 ? 26 : 0);
+    },
+    selectAllLabel: t('projectDetail.tasks.selectAll', 'Select all tasks'),
+    rowActionsLabel: t('table.rowActions', 'Row actions'),
+  }), [onSelect, outline.depths, phoneDetail, rollups, rowLabel, rowMenu, rows, selectedIds, shownColumns, t]);
+  // The column structure only: headers and sizes. Every cell reads its live state from GridLiveContext.
+  const columnShape = shownColumns.map((c) => `${c.sortKey ?? c.key}:${c.header}:${c.size ?? ''}:${c.kind ?? ''}:${c.sortValue ? 1 : 0}`).join('|');
+  const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => [
+    {
+      id: 'select', size: phone ? 44 : 40, enableSorting: false, enableResizing: false,
+      meta: { headerTitle: t('projectDetail.tasks.selectAll', 'Select all tasks') },
+      header: SelectAllHeader,
+      cell: SelectCell,
+    },
+    ...shownColumns.map((c): ColumnDef<DataGridFeatures, GridRow> => ({
+      id: c.sortKey ?? c.key,
+      // A fixed-width grid shares its width in proportion to these sizes, so on a phone the name's size is
+      // the card's inner width (358 at 390) less the select and actions columns: the other two keep theirs.
+      size: phone ? 262 : c.size ?? 320,
+      enableSorting: !!onSort && !!c.sortValue,
+      enableResizing: false,
+      meta: { headerTitle: c.header, headerMenu: false, ...(c.kind === 'primary' ? { fillWidth: true } : {}) },
+      header: ({ column }) => <DataGridColumnHeader column={column} title={c.header} />,
+      cell: TaskCell,
+    })),
+    {
+      id: 'actions', size: phone ? 52 : 48, enableSorting: false, enableResizing: false,
+      meta: { headerTitle: t('table.rowActions', 'Row actions') },
+      header: () => <span className="sr-only">{t('table.rowActions', 'Row actions')}</span>,
+      cell: ActionsCell,
+    },
+  // Keyed on the shape so a data change never rebuilds (and remounts) the cells.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [columnShape, onSort, phone, t]);
 
-  return <DataTable<TaskWithRefs>
-    rows={orderedRows}
-    hiddenColumns={hiddenColumns}
-    sort={sort}
-    onSort={onSort}
-    columns={columns}
-    rowKey={(task) => task.id}
-    rowMenu={rowMenu}
-    selection={selection}
-    onActivate={onActivate}
-    rowLabel={(task) => t('projectDetail.tasks.openTask', 'Open task {{name}}', { name: task.name })}
-    accessibleName={t('projectDetail.tasks.listAriaLabel', 'Project tasks')}
-    tableId="project-detail-tasks"
-    groupBy={(task) => rowSection.get(task.id) ?? 'ungrouped'}
-    groupOrder={groupOrder}
-    groupLabel={(id) => {
-      const s = sectionById.get(id);
-      return <span className={`inline-flex items-center gap-1.5 break-words text-sm font-semibold text-foreground${s?.nested ? ' pl-7' : ''}`}>
-        {s?.group && <Icon name="folder" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
-        {s?.label ?? id}
-      </span>;
-    }}
-    groupHeader={(id) => groupMeta(id)}
-    groupHeaderSpan
-  />;
+  const sorting = useMemo<SortingState>(() => (sort ? [{ id: sort.key, desc: sort.dir === 'desc' }] : []), [sort]);
+  const onSortingChange = useCallback((updater: Updater<SortingState>) => {
+    const next = typeof updater === 'function' ? updater(sorting) : updater;
+    const id = next[0]?.id ?? sorting[0]?.id;
+    if (id) onSort?.(id);
+  }, [onSort, sorting]);
+
+  const table = useTable<DataGridFeatures, GridRow>({
+    features: dataGridFeatures,
+    data: rows,
+    columns,
+    getRowId: (r) => r.id,
+    manualSorting: true,
+    manualPagination: true,
+    state: { sorting, pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } },
+    onSortingChange,
+  });
+
+  return <GridLiveContext.Provider value={live}><DataGrid
+    table={table}
+    recordCount={taskCount}
+    tableLabel={t('projectDetail.tasks.listAriaLabel', 'Project tasks')}
+    emptyMessage={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
+    onRowClick={(r: GridRow) => { if (r.kind === 'task') onActivate(r.task); }}
+    renderFullWidthRow={(r: GridRow) => (r.kind === 'section' ? sectionHeading(r.section) : undefined)}
+    tableLayout={{ dense: true, headerBackground: true, headerBorder: true, rowBorder: true, width: 'fixed' }}
+    tableClassNames={{ fullWidthCell: 'bg-muted/40' }}
+  >
+    <div className="w-full overflow-x-auto">
+      <DataGridTable />
+    </div>
+  </DataGrid></GridLiveContext.Provider>;
 };
 
 /**
  * #2104 — memoised on its props. TasksTab hands it stable references (memoised task list, column factory, row
- * menu, selection and callbacks), so an unrelated re-render does not re-render the whole task table.
+ * menu, selection and callbacks), so an unrelated re-render does not re-render the whole task grid.
  */
 export default React.memo(MilestoneGroupedList);

@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import { cn } from '@/src/components/ui';
+import { cn } from '@/src/lib/ui/cn';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useIsTwoStep } from '@/src/hooks/useStockTransfers';
 

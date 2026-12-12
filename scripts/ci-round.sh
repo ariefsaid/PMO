@@ -1,45 +1,87 @@
 #!/usr/bin/env bash
-# ci-round.sh — the read-the-rules gate for pushes CI will test (owner, 2026-11-28: seven CI rounds on one PR).
-#   ack          print docs/ci-push-rules.md and stamp HEAD as read
+# ci-round.sh — the gate for every branch push and every pull request to dev.
 #   check <branch> <sha>   called by .githooks/pre-push; exit 1 refuses the push
+#   pr-check               called by .claude/hooks/pr-proof-gate.sh before `gh pr create`; exit 1 refuses
 #   --self-test
-# ponytail: the stamp proves the rules were printed to the pusher, not understood; the round cap is the hard stop.
+# A push needs a proof stamp for that exact commit, written only by scripts/prove.sh after every step
+# passed. The older gate stamped a commit when the rules page was printed; the page was printed three
+# times on one branch and each push still went out unproven (owner, 2026-12-07).
+# The stamp means the fast checks passed. CI is the full proof (owner, 10 Dec 2026); the round limit keeps
+# it to 2 or 3 rounds, with every red of a round fixed in one push (docs/burst.md).
 set -euo pipefail
 MAX_ROUNDS=3
 root="$(git rev-parse --show-toplevel)"
-stamps="$(git rev-parse --git-common-dir)/ci-rules-ack"
+stamps="$(git rev-parse --git-common-dir)/ci-proof"
 
-# decide <gated> <acked> <rounds> <owner_ok> → "ok" or the refusal reason
+# level_of <sha> → none | local | full
+level_of() { [ -f "$stamps/$1" ] && cut -d' ' -f1 "$stamps/$1" || echo none; }
+
+# decide <gated> <proof level> <rounds> <owner_ok> <other_open_branch> <has_pr> <sign-in file in a batch> → "ok" or the refusal reason
 decide() {
   [ "$1" = 1 ] || { echo ok; return; }
-  [ "$2" = 1 ] || { echo "read the rules first: scripts/ci-round.sh ack"; return; }
+  [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (the fast checks; it stamps the commit when all pass)"; return; }
+  # Sign-in and permission code ships alone, with a security review (CLAUDE.md). A scripted move once
+  # rewrote src/auth/ files on a batch branch unnoticed (#3478).
+  if [ -n "${7:-}" ] && [ -z "$4" ]; then
+    echo "this batch branch changes sign-in or permission code ($7): that ships alone, as its own PR with a security review. Move it out, or push with the owner's OK, CI_ROUND_OK=\"<their words>\""; return
+  fi
+  # Batching (owner, 2026-12-06): one branch open to dev at a time. A branch that is not yet a pull
+  # request may not be pushed while another one is open; its commits belong on that branch.
+  if [ -n "${5:-}" ] && [ -z "$4" ]; then
+    echo "a pull request to dev is already open from '$5': add these commits to that branch (docs/burst.md). A change that must ship alone needs the owner's OK, CI_ROUND_OK=\"<their words>\""; return
+  fi
   if [ "$3" -ge "$MAX_ROUNDS" ] && [ -z "$4" ]; then
     echo "$3 CI rounds already on this branch (limit $MAX_ROUNDS): the next needs the owner's OK, CI_ROUND_OK=\"<their words>\""; return
   fi
   echo ok
 }
 
+# gated_for <branch> → 1 unless the branch is a protected one (those take PRs, or docs-only pushes)
+# A `box/` branch exists only so the test box can fetch a worker's commits. It starts no CI (no pull
+# request, and pr-check refuses one), so it needs no stamp and does not count as a second open branch.
+gated_for() { case "$1" in dev|main|production|box/*) echo 0 ;; *) echo 1 ;; esac; }
+
 case "${1:-}" in
   --self-test)
     t() { [ "$(decide "$1" "$2" "$3" "$4")" = ok ] && r=ok || r=no; [ "$r" = "$5" ] || { echo "FAIL decide $*"; exit 1; }; }
-    t 0 0 9 "" ok; t 1 0 0 "" no; t 1 1 0 "" ok; t 1 1 2 "" ok; t 1 1 3 "" no; t 1 1 3 "go ahead" ok; t 1 0 3 "go ahead" no
+    t 0 none 9 "" ok; t 1 none 0 "" no; t 1 full 0 "" ok; t 1 local 0 "" ok; t 1 full 2 "" ok; t 1 full 3 "" no; t 1 full 3 "go ahead" ok; t 1 none 3 "go ahead" no
+    b() { [ "$(decide 1 full 0 "$1" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL batch $*"; exit 1; }; }
+    b "" "" ok; b "" batch/1206-chores no; b "ship it alone" batch/1206-chores ok; [ "$(decide 0 none 0 "" batch/x)" = ok ] || { echo "FAIL batch ungated"; exit 1; }
+    p() { [ "$(decide 1 "$1" 0 "" "" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL proof level $*"; exit 1; }; }
+    p fast 0 ok; p fast 1 ok; p none 1 no
+    a() { [ "$(decide 1 full 0 "$1" "" 0 "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL sign-in $*"; exit 1; }; }
+    a "" "" ok; a "" pmo-portal/src/auth/policy.ts no; a "ship it alone" pmo-portal/src/auth/policy.ts ok
+    g() { [ "$(gated_for "$1")" = "$2" ] || { echo "FAIL gated_for $*"; exit 1; }; }
+    g dev 0; g main 0; g production 0; g box/3417-race 0; g batch/1206-x 1; g fix/one-screen 1; g release/v1 1
     echo "ci-round self-test: ok" ;;
   ack)
-    cat "$root/docs/ci-push-rules.md"
-    mkdir -p "$stamps"; date -u +%FT%TZ > "$stamps/$(git rev-parse HEAD)"
-    echo; echo "ci-round: rules shown; $(git rev-parse --short HEAD) stamped." ;;
+    echo "ci-round: 'ack' is gone. A push needs a proof stamp: run scripts/prove.sh" >&2; exit 1 ;;
+  pr-check)
+    case "$(git rev-parse --abbrev-ref HEAD)" in box/*) echo "a box/ branch is for the test box only and takes no pull request: its commits join the batch branch (scripts/accept-work.sh)" >&2; exit 1 ;; esac
+    level="$(level_of "$(git rev-parse HEAD)")"
+    [ "$level" != none ] || { echo "$(git rev-parse --short HEAD) has no stamp: run scripts/prove.sh" >&2; exit 1; } ;;
   check)
     branch="$2"; sha="$3"
-    # Gated: integration branches by name, and any branch with an open pull request (CI runs on its pushes).
-    gated=0; rounds=0
-    case "$branch" in batch/*|land/*|release/*) gated=1 ;; esac
-    if command -v gh >/dev/null 2>&1; then
-      [ "$gated" = 1 ] || [ "$(gh pr list --head "$branch" --state open --json number -q length 2>/dev/null || echo 0)" = 0 ] || gated=1
-      [ "$gated" = 0 ] || rounds="$(gh run list --branch "$branch" --workflow ci.yml --event pull_request --limit 50 --json databaseId -q length 2>/dev/null || echo 0)"
+    # Gated: every branch except the protected ones. A branch pushed before its pull request exists
+    # used to reach its first CI round without the rules being shown.
+    gated="$(gated_for "$branch")"; rounds=0
+    if [ "$gated" = 1 ] && command -v gh >/dev/null 2>&1; then
+      rounds="$(gh run list --branch "$branch" --workflow ci.yml --event pull_request --limit 50 --json databaseId -q length 2>/dev/null || echo 0)"
     fi
-    acked=0; [ -f "$stamps/$sha" ] && acked=1
-    verdict="$(decide "$gated" "$acked" "$rounds" "${CI_ROUND_OK:-}")"
+    # Another human-opened pull request to dev, when this branch has none of its own yet. Bot branches
+    # (dependency bumps, the release pull request) are not batches. gh missing or failing: no refusal.
+    other=""; has_pr=0
+    if [ "$gated" = 1 ] && command -v gh >/dev/null 2>&1; then
+      [ "$(gh pr list --head "$branch" --base dev --state open --json number -q length 2>/dev/null || echo 0)" = 0 ] || has_pr=1
+    fi
+    if [ "$gated" = 1 ] && command -v gh >/dev/null 2>&1; then
+      other="$(gh pr list --base dev --state open --limit 100 --json headRefName,author \
+        -q "if any(.[]; .headRefName == \"$branch\") then \"\" else ([.[] | select(.author.is_bot | not) | select(.headRefName | startswith(\"release-please\") | not) | .headRefName] | first // \"\") end" 2>/dev/null || echo "")"
+    fi
+    auth=""
+    case "$branch" in batch/*) auth="$(git diff --name-only "origin/dev...$sha" -- pmo-portal/src/auth/ 2>/dev/null | head -1)" ;; esac
+    verdict="$(decide "$gated" "$(level_of "$sha")" "$rounds" "${CI_ROUND_OK:-}" "$other" "$has_pr" "$auth")"
     [ "$gated" = 0 ] || echo "$(date -u +%FT%TZ) $branch $sha rounds=$rounds ok='${CI_ROUND_OK:-}' -> $verdict" >> "${CI_ROUND_LOG:-$HOME/.ci-round.log}"
     [ "$verdict" = ok ] || { echo "pre-push refused ($branch): $verdict" >&2; exit 1; } ;;
-  *) echo "usage: scripts/ci-round.sh ack | check <branch> <sha> | --self-test" >&2; exit 2 ;;
+  *) echo "usage: scripts/ci-round.sh check <branch> <sha> | pr-check | --self-test" >&2; exit 2 ;;
 esac

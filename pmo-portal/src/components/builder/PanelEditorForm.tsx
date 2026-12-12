@@ -12,15 +12,9 @@
  */
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  EntityFormModal,
-  SelectField,
-  TextField,
-  FormGrid,
-  FormSection,
-  FieldError,
-  type SelectOption,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, FieldError } from '@/src/components/blocks/form';
+import { SelectField, TextField, type SelectOption } from '@/src/components/blocks/fields';
 import {
   ENTITY_WHITELIST,
   VALID_FILTER_OPS,

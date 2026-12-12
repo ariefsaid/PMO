@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ListState, SelectField } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useStockTransfers, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
 import { stockTransfersRepository as repo, type HandoverScope, type ProofTiming, type TransferMode } from '@/src/lib/repositories/stockTransfers';
@@ -39,6 +40,8 @@ export const TransferModeSettings: React.FC = () => {
         options={[{ value: 'before_posting', label: t('transferSettings.beforePosting') }, { value: 'may_follow', label: t('transferSettings.mayFollow') }]} helper={t('transferSettings.timingHelp')} />
       <SelectField label={t('transferSettings.scope')} value={settings.data.handoverScope} onChange={(v) => change.mutate(() => repo.settings.setScope(v as HandoverScope))}
         options={[{ value: 'transfers', label: t('transferSettings.scopeTransfers') }, { value: 'transfers_and_issues', label: t('transferSettings.scopeIssues') }]} helper={t('transferSettings.scopeHelp')} />
+      <SelectField label={t('transferSettings.receiptPhotos')} value={settings.data.receiptPhotosRequired ? 'required' : 'optional'} onChange={(v) => change.mutate(() => repo.settings.setReceiptPhotos(v === 'required'))}
+        options={[{ value: 'required', label: t('transferSettings.receiptPhotosRequired') }, { value: 'optional', label: t('transferSettings.receiptPhotosOptional') }]} helper={t('transferSettings.receiptPhotosHelp')} />
       {error && <p role="alert">{error}</p>}
     </div>
   );

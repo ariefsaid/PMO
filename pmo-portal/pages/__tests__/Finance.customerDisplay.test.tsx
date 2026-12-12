@@ -20,7 +20,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ExcelJS from 'exceljs';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { formatDateOnly } from '@/src/lib/format';

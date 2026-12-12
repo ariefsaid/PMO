@@ -1,27 +1,19 @@
 import { instantToZonedDatetimeLocal, zonedDatetimeLocalToInstant } from '@/src/lib/format';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  EntityFormModal,
-  TextField,
-  TextArea,
-  SelectField,
-  Combobox,
-  FormSection,
-  FormGrid,
-  useEntityForm,
-  type ComboboxOption,
-  Button,
-  Icon,
-} from '@/src/components/ui';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useAssigneeOptions, useIncidentEvidenceMutations } from '@/src/hooks/useIncidents';
 import { useIncidentTypes } from '@/src/hooks/useIncidentTypes';
 import { INCIDENT_FILE_ACCEPT, type IncidentRow, type IncidentSeverity, type IncidentInput } from '@/src/lib/db/incidents';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { severityLabel } from '@/src/lib/incidents/transitions';
 
 /** Severity values for the file/edit form (the `incident_severity` enum); labels come from `severityLabel`. */

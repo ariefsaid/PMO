@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type AuthContextValue, type Profile, type Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18n from '@/src/lib/i18n';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 

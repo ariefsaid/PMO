@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { NeedsItem, NeedsTone } from './useNeedsYou';
 
 interface NeedsYouListPropsBase {

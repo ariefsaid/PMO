@@ -1,6 +1,6 @@
 import { toStorageAppError } from '@/src/lib/storageError';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { assertMicrosoftReference, type MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import { issueMicrosoftDocument } from '@/src/lib/m365/graphClient';
@@ -52,7 +52,7 @@ interface PostgrestErrorLike {
  * (e.g. `42501` RLS-rejected) so the UI can classify the toast.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code, error.details);
+  throw toAppError(error);
 }
 
 /** Empty optional text → null (so a blank input never writes an empty string). */
@@ -64,6 +64,44 @@ const nullable = (v: string): string | null => {
 /** The category columns of a write: the reference when the caller has one, else the name for the server to resolve (FR-DCV-007/008). */
 const categoryColumns = (input: Pick<ProjectDocumentInput, 'category' | 'category_id'>) =>
   input.category_id ? { category_id: input.category_id } : { category: input.category.trim() };
+
+export interface DocumentRegisterPageOptions {
+  page: number;
+  pageSize: number;
+  search: string;
+  category: string;
+  status: string;
+  source: string;
+  sortKey: string;
+  sortDirection: 'asc' | 'desc';
+  grouped: boolean;
+  drawerId?: string | null;
+  categoryLabels?: Record<string, string>;
+  statusLabels?: Record<string, string>;
+  revisionLabel?: string;
+}
+
+export interface DocumentRegisterPage {
+  rows: ProjectDocumentRow[];
+  total: number;
+  registerTotal: number;
+  categories: string[];
+  folders: ProjectDocumentRow[];
+  lineage: ProjectDocumentRow[];
+  drawer: ProjectDocumentRow | null;
+  missing: number;
+  expired: number;
+}
+
+export async function listDocumentRegisterPage(projectId: string, options: DocumentRegisterPageOptions): Promise<DocumentRegisterPage> {
+  const { data, error } = await supabase.rpc('project_document_register_page', { p_project_id: projectId, p_options: { ...options } });
+  if (error) throwWrite(error);
+  if (!data) throw new AppError('Document register returned no result');
+  // The function returns jsonb: check the shape the screen relies on before trusting the interface above.
+  const page = data as unknown as DocumentRegisterPage;
+  if (!Array.isArray(page.rows) || typeof page.total !== 'number') throw new AppError('Document register returned an unexpected result');
+  return page;
+}
 
 /**
  * List the document register for a project (AC-DOC-001). org_id is NEVER sent — RLS
@@ -281,10 +319,10 @@ export async function transitionProjectDocument(id: string, status: DocStatus): 
       return;
     }
   }
-  const { error } = (await supabase.rpc('transition_document_status', {
+  const { error } = await supabase.rpc('transition_document_status', {
     p_doc_id: id,
     p_to: status,
-  })) as unknown as { data: null; error: PostgrestErrorLike | null };
+  });
   if (error) throwWrite(error);
 }
 
@@ -305,10 +343,10 @@ export async function deleteProjectDocument(id: string): Promise<void> {
 // ── Storage operations ──────────────────────────────────────────────────────
 
 import { buildStoragePath } from '@/src/lib/storageKey';
+import { signAttachmentUrl } from '@/src/lib/attachments';
 import {
   ALLOWED_FILE_TYPES,
   DENIED_EXTENSIONS,
-  SIGNED_URL_EXPIRY_SECONDS,
 } from '@/src/lib/fileConstants';
 
 const BUCKET = 'project-documents';
@@ -390,7 +428,7 @@ export async function cleanupStorageObject(filePath: string): Promise<void> {
 
 /**
  * Generate a signed URL for downloading/previewing a document file (FR-DOC-041).
- * Uses SIGNED_URL_EXPIRY_SECONDS (60 min). Returns the signed URL string.
+ * Uses the shared attachment expiry. Returns the signed URL string.
  *
  * When `opts.download` is set, the URL forces a browser download via
  * `Content-Disposition: attachment` (Supabase `download` option) — required
@@ -403,16 +441,7 @@ export async function getSignedDownloadUrl(
   filePath: string,
   opts?: { download?: boolean; expiresIn?: number },
 ): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .createSignedUrl(
-      filePath,
-      opts?.expiresIn ?? SIGNED_URL_EXPIRY_SECONDS,
-      opts?.download ? { download: filePath.split('/').pop() || 'file' } : undefined,
-    );
-  if (error) throw toStorageAppError(error);
-  if (!data?.signedUrl) throw new AppError('Could not generate download link');
-  return data.signedUrl;
+  return signAttachmentUrl(BUCKET, filePath, opts);
 }
 
 /**

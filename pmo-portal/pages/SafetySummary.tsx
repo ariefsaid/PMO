@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, DateField, ListState, PageHeader, SelectField } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Card } from '@/src/components/blocks/Card';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useSafetySummary, useSafetySummaryDetail } from '@/src/hooks/useSafetyDays';
+import { useSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { deriveSafetySummaryView, formatSafetyMinutes, toClientExport, type SafetyFigure, type SafetyFigureKey } from '@/src/lib/safetyDay';
 import { formatDay } from '@/src/lib/format';
@@ -42,6 +48,7 @@ const SafetySummary: React.FC = () => {
   const projects = useProjectPickerOptions();
   const monthDate = /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : null;
   const summary = useSafetySummary(project || null, monthDate);
+  const targets = useSafetyTargets();
   const detail = useSafetySummaryDetail(open ? DETAIL_KIND[open] ?? null : null, project || null, monthDate);
 
   if (enabled.isPending) return <ListState variant="loading" rows={4} />;
@@ -54,12 +61,14 @@ const SafetySummary: React.FC = () => {
   const hidden = figures.filter((f) => f.hidden);
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={t('summary.title', 'Safety summary')}
-        action={client
-          ? <Button variant="outline" onClick={() => window.print()}>{t('summary.print', 'Print')}</Button>
-          : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view">{t('summary.clientView', 'Client view')}</Button>} />
-      <p className="-mt-3 text-control text-muted-foreground">{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</p>
+    <ListPage
+      title={t('summary.title', 'Safety summary')}
+      primaryAction={client
+        ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
+        : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}
+      banner={<p className="text-control text-muted-foreground">{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</p>}
+    >
+    <div className="space-y-6 p-3">
       <div className="flex flex-wrap items-end gap-3 print:hidden">
         <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
         {!client && (
@@ -89,12 +98,16 @@ const SafetySummary: React.FC = () => {
                               onClick={() => setOpen(open === f.key ? null : f.key)}>{t('summary.showRows', 'Show the rows')}</button>
                           )}
                         </div>
+                        {targets.data?.[f.key] != null && <div className="text-control text-muted-foreground" data-testid={`safety-target-${f.key}`}>
+                          {t('summary.target', { defaultValue: 'Organisation target: {{value}}', value: f.unit === 'minutes' ? formatSafetyMinutes(targets.data[f.key]!) : String(targets.data[f.key]) })}
+                        </div>}
                       </div>
                     </Card>
                   </li>
                 );
               })}
             </ul>
+            {targets.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void targets.refetch()} />}
             {hidden.length > 0 && (
               <p className="text-control text-muted-foreground" data-testid="safety-hidden">
                 {hidden.map((f) => `${label(f)}: ${(f.reason === 'no locked or approved attendance in this month' ? t('summary.noAttendanceHours', 'no locked or approved attendance in this month') : f.reason === 'no locked or approved attendance to count from' ? t('summary.noAttendanceSafe', 'no locked or approved attendance to count from') : f.reason) ?? t('summary.hiddenDefault', 'cannot be computed for this period')}`).join(' · ')}
@@ -134,6 +147,7 @@ const SafetySummary: React.FC = () => {
           </>
         )}
     </div>
+    </ListPage>
   );
 };
 export default SafetySummary;

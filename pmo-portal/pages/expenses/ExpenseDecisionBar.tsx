@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, DecisionContextSummary, MobileDecisionBar, ReasonDialog, TextArea, TextField, useToast, type MobileDecisionAction } from '@/src/components/ui';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { DecisionContextSummary } from '@/src/components/blocks/DecisionContextSummary';
+import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useExpenseClaimMutations } from '@/src/hooks/useExpenseClaims';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -89,22 +95,22 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
       {actions.includes('submit') && (
         <Button variant="primary" disabled={transition.isPending || !!submitBlockedReason} aria-describedby={submitBlockedReason ? `${claim.id}-submit-reason` : undefined}
           onClick={() => void move('Submitted', t('expenses.toast.submitted', 'Submitted for approval'))}>
-          {t('expenses.actions.submit', 'Submit for approval')}
+          <Icon name="arrow-up" />{t('expenses.actions.submit', 'Submit for approval')}
         </Button>
       )}
       {showReopen && (
         <Button variant="primary" disabled={transition.isPending}
           onClick={() => void move('Draft', t('expenses.toast.reopened', 'Back to Draft'))}>
-          {t('expenses.actions.reopen', 'Edit and resubmit')}
+          <Icon name="pencil" />{t('expenses.actions.reopen', 'Edit and resubmit')}
         </Button>
       )}
-      {actions.includes('reject') && <Button variant="outline" onClick={() => openDialog('reject')}>{t('expenses.actions.reject', 'Reject')}</Button>}
-      {actions.includes('approve') && <Button variant="primary" onClick={() => openDialog('approve')}>{t('expenses.actions.approve', 'Approve')}</Button>}
-      {actions.includes('pay') && <Button variant="primary" onClick={() => openDialog('pay')}>{t('expenses.actions.pay', 'Mark paid')}</Button>}
+      {actions.includes('reject') && <Button variant="outline" onClick={() => openDialog('reject')}><Icon name="back" />{t('expenses.actions.reject', 'Reject')}</Button>}
+      {actions.includes('approve') && <Button variant="primary" onClick={() => openDialog('approve')}><Icon name="check" />{t('expenses.actions.approve', 'Approve')}</Button>}
+      {actions.includes('pay') && <Button variant="primary" onClick={() => openDialog('pay')}><Icon name="dollar" />{t('expenses.actions.pay', 'Mark paid')}</Button>}
       {actions.includes('recordReturn') && (
-        <Button variant="outline" onClick={() => openDialog('recordReturn')}>{t('expenses.actions.recordReturn', 'Record cash returned')}</Button>
+        <Button variant="outline" onClick={() => openDialog('recordReturn')}><Icon name="dollar" />{t('expenses.actions.recordReturn', 'Record cash returned')}</Button>
       )}
-      {actions.includes('cancel') && !cancelInMenu && <Button variant="ghost" onClick={() => openDialog('cancel')}>{cancelLabel}</Button>}
+      {actions.includes('cancel') && !cancelInMenu && <Button variant="ghost" onClick={() => openDialog('cancel')}><Icon name="x" />{cancelLabel}</Button>}
     </span>
     )}
     <MobileDecisionBar actions={barActions} label={identity}

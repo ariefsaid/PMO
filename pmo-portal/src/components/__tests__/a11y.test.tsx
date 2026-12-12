@@ -3,23 +3,18 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import {
-  ToastProvider,
-  ListPage,
-  ListState,
-  ConfirmDialog,
-  StatTiles,
-  Funnel,
-  LifecycleStepper,
-  StatusPill,
-  Badge,
-  DataTable,
-  Kanban,
-  KanbanColumn,
-  type Column,
-} from '@/src/components/ui';
-import { EntityFormModal } from '@/src/components/ui/EntityFormModal';
-import { TextField, SelectField, FormGrid } from '@/src/components/ui/FormFields';
+import { StatTiles } from '@/src/components/blocks/figures';
+import { Funnel } from '@/src/components/blocks/Funnel';
+import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
+import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { ToastProvider } from '@/src/components/blocks/Toast';
+import { StatusPill, Badge } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid } from '@/src/components/blocks/form';
+import { TextField, SelectField } from '@/src/components/blocks/fields';
 import { axeViolations } from './axe';
 
 /**
@@ -87,6 +82,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 
 import Companies from '@/pages/Companies';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 const companiesSeed = [
   { id: 'c1', name: 'Cascade Port Authority', type: 'Client', org_id: 'org-1', archived_at: null, created_at: '2026-01-01T00:00:00Z' },
   { id: 'c2', name: 'Steelforge Fabrication', type: 'Vendor', org_id: 'org-1', archived_at: null, created_at: '2026-02-01T00:00:00Z' },

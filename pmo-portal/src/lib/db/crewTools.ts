@@ -1,7 +1,8 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
+import { ATTACHMENT_URL_SECONDS, signAttachmentUrl } from '@/src/lib/attachments';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { ToolReportKind, ToolResolution } from '@/src/lib/crewToolQuantity';
@@ -45,6 +46,9 @@ export interface ToolReportRow {
   resolution: ToolResolution | null;
   task_id: string | null;
   assignee_id: string | null;
+  /** The replacement task the report opened: its name and status (#3101). Null when the task is gone. */
+  task_name: string | null;
+  task_status: string | null;
   reported_by: string | null;
   reported_on: string;
   due_on: string;
@@ -81,7 +85,7 @@ const toLineRow = (r: Tables<'crew_tool_line_summary'>): ToolLineRow => ({
 });
 
 function fail(error: { message: string; code?: string; details?: string } | null): void {
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Live lines of one crew with held, damaged, lost and usable quantities (one indexed read, FR-CTR-004). */
@@ -109,7 +113,7 @@ export async function listToolLines(crewId: string): Promise<ToolLineRow[]> {
 
 /** ⚑ ONE string literal, not `'…' + '…'`: the typed client reads a `string`-typed select as unknown columns, and the
  * embeds below would then be untyped (which is how three result casts used to hide this module from the typechecker). */
-const REPORT_COLUMNS = 'id, line_id, kind, qty, note, status, resolution, task_id, reported_by, reported_on, due_on, line:crew_tool_lines!crew_tool_reports_line_id_fkey!inner(name, crew_id), task:tasks!crew_tool_reports_task_id_fkey(assignee_id)';
+const REPORT_COLUMNS = 'id, line_id, kind, qty, note, status, resolution, task_id, reported_by, reported_on, due_on, line:crew_tool_lines!crew_tool_reports_line_id_fkey!inner(name, crew_id), task:tasks!crew_tool_reports_task_id_fkey(assignee_id, name, status)';
 
 /** The crew's open reports, oldest due first. */
 export async function listOpenToolReports(crewId: string): Promise<ToolReportRow[]> {
@@ -127,7 +131,7 @@ export async function listOpenToolReports(crewId: string): Promise<ToolReportRow
         ? data.map((r): ToolReportRow => ({
           id: r.id, line_id: r.line_id, line_name: r.line.name, crew_id: r.line.crew_id, kind: r.kind as ToolReportKind,
           qty: r.qty, note: r.note, status: r.status as ToolReportRow['status'], resolution: r.resolution as ToolResolution | null,
-          task_id: r.task_id, assignee_id: r.task?.assignee_id ?? null,
+          task_id: r.task_id, assignee_id: r.task?.assignee_id ?? null, task_name: r.task?.name ?? null, task_status: r.task?.status ?? null,
           reported_by: r.reported_by, reported_on: r.reported_on, due_on: r.due_on,
         }))
         : null,
@@ -153,9 +157,7 @@ export async function listReportPhotos(reportId: string): Promise<ToolPhotoRow[]
 
 /** A short-lived link to a private photo (the bucket is not public). */
 export async function toolPhotoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(CREW_TOOL_FILES_BUCKET).createSignedUrl(path, 300);
-  if (error) throw toStorageAppError(error);
-  return data.signedUrl;
+  return signAttachmentUrl(CREW_TOOL_FILES_BUCKET, path, { expiresIn: ATTACHMENT_URL_SECONDS.short });
 }
 
 export async function getToolSettings(): Promise<ToolSettings | null> {
@@ -167,6 +169,36 @@ export async function getToolSettings(): Promise<ToolSettings | null> {
 export async function setToolSettings(coordinatorId: string | null, dueDays: number): Promise<void> {
   const { error } = await supabase.rpc('set_crew_tool_settings', { p_coordinator: nullableArg(coordinatorId), p_due_days: dueDays });
   fail(error);
+}
+
+export interface KitItem { id: string; name: string; code: string | null; qty: number }
+export interface KitItemInput { name: string; code: string | null; qty: number }
+
+/** The organisation's standard kit, live items by name. */
+export async function listKitItems(): Promise<KitItem[]> {
+  const rows = await fetchAllRowsByKeyset<KitItem>(async (afterId, limit) => {
+    let q = supabase.from('org_tool_kit_items').select('id, name, code, qty').is('archived_at', null).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit);
+  });
+  return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+export async function addKitItem(input: KitItemInput): Promise<void> {
+  const { error } = await supabase.from('org_tool_kit_items').insert({ ...input });
+  fail(error);
+}
+
+export async function archiveKitItem(id: string): Promise<void> {
+  const { error } = await supabase.from('org_tool_kit_items').update({ archived_at: new Date().toISOString() }).eq('id', id);
+  fail(error);
+}
+
+/** Add the kit to a crew's register; returns how many lines were added (a tool the crew already holds is skipped). */
+export async function applyToolKit(crewId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('apply_tool_kit', { p_crew: crewId });
+  fail(error);
+  return data ?? 0;
 }
 
 export async function addToolLine(input: ToolLineInput): Promise<void> {

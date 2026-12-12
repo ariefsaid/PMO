@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, EntityFormModal, type ComboboxOption, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useLinkErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';

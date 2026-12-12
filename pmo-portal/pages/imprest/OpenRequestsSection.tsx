@@ -1,8 +1,10 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
+import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState } from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatCurrency } from '@/src/lib/format';
 import { CanWrite } from '@/src/auth/usePermission';
 import { useImprestOpenRequests } from '@/src/hooks/useImprest';
@@ -11,6 +13,7 @@ import { foldRequests, seedFromRequests, type OpenRequest, type PlanSeedLine } f
 import { FLOAT_OPEN_REQUESTS_ID, floatOpenRequestsCollection } from './imprestCollections';
 import { useEmbeddedList } from '../lists/useEmbeddedList';
 
+import { DataTable } from '@/src/components/templates/table';
 /**
  * Open purchase requests of this site's project, beside the monthly plan (cash-advance-estimate, FR-CAE-001..006): a read-only
  * suggestion of what is about to be bought, by purpose and work order. Nothing here writes; "Start the plan from these" only

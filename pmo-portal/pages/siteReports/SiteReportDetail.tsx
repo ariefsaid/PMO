@@ -1,13 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Button, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill,
-  TextArea, TextField, useToast, type MobileDecisionAction,
-} from '@/src/components/ui';
+import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -38,9 +46,35 @@ import { SiteReportStock } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type Dialog = 'return' | 'correct' | null;
 
+interface ProgressRow { key: string; code: string; name: string; quantity: string; unit: string; amount: string | null | undefined }
+type DsrReportDetailHours = { id: string; asset_name: string; quantity: number; unit: string };
+const NO_HIDDEN_COLUMNS: ReadonlySet<string> = new Set();
+
+/** "1 day", "2 days", "6.5 hours": the unit says the amount in plain words. */
+const equipmentUsed = (t: TFunction, quantity: number, unit: string): string =>
+  t(`equipment.quantity.${unit}`, { defaultValue: `${quantity} ${unit}`, count: quantity });
+
 const hours = (minutes: number | null) => (minutes === null ? '—' : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`);
+
+/**
+ * #3270: decorative glyph for a header decision button. Keyed on `decisionActions[].key`,
+ * the action's existing stable identity — never on the translated label. The label stays
+ * the accessible name.
+ */
+const decisionIcon = (key: string): IconName => {
+  switch (key) {
+    case 'save': return 'check';
+    case 'submit': return 'arrow-up';
+    case 'withdraw': return 'back';
+    case 'return': return 'back';
+    case 'validate': return 'check';
+    case 'correct': return 'pencil';
+    default: return 'chev';
+  }
+};
 
 /**
  * `/site-reports/:reportId` (#1522). Phone first: the day's sections in entry order, the decision bar in view.
@@ -56,7 +90,7 @@ const SiteReportDetail: React.FC = () => {
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this report")} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
-  return (<>{back}<SiteReportRecord detail={query.data} /></>);
+  return <SiteReportRecord detail={query.data} />;
 };
 
 const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
@@ -200,18 +234,70 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     ...(mayCorrect ? [{ key: 'correct', label: t('actions.correct', 'Correct'), variant: 'outline' as const, onSelect: () => { setDialogError(null); setDialog('correct'); } }] : []),
   ];
 
+  const progressRows: ProgressRow[] = form.progress.map((line, i) => {
+    const saved = detail.progress[i];
+    const rated = ratesReady && saved && saved.work_order_line_id === line.workOrderLineId ? lineRevenue.lines[i] : undefined;
+    const item = itemById.get(line.workOrderLineId);
+    const sectionName = line.sectionId ? (sections.data?.find((sec) => sec.sectionId === line.sectionId)?.name ?? t('progress.section', 'Section')) : null;
+    return {
+      key: String(i),
+      code: item?.item_code ?? '—',
+      name: `${item?.description ?? '—'}${line.subStage ? ` · ${line.subStage}` : ''}${sectionName ? ` · ${sectionName}` : ''}`,
+      quantity: line.quantity,
+      unit: saved?.unit ?? item?.unit ?? '',
+      amount: rated ? (rated.unrated ? null : money(rated.amount as string)) : undefined,
+    };
+  });
+  const progressColumns: Column<ProgressRow>[] = [
+    { key: 'code', header: t('progress.code', 'Code'), cell: (r) => r.code, exportValue: (r) => r.code },
+    { key: 'name', header: t('progress.name', 'Name'), cell: (r) => r.name, exportValue: (r) => r.name },
+    { key: 'quantity', header: t('progress.quantity', 'Quantity'), kind: 'number', cell: (r) => <span className="tabular-nums">{r.quantity}</span>, exportValue: (r) => r.quantity },
+    { key: 'unit', header: t('progress.unit', 'Unit'), cell: (r) => r.unit || '—', exportValue: (r) => r.unit },
+    ...(seeRevenue ? [{
+      key: 'amount', header: t('progress.amount', 'Amount'), kind: 'money' as const,
+      cell: (r: ProgressRow) => r.amount === undefined ? '—' : (
+        <span className="tabular-nums" data-testid="dsr-line-amount">
+          {r.amount === null ? <StatusPill variant="warn">{t('progress.noRate', 'No rate')}</StatusPill> : r.amount}
+        </span>
+      ),
+      exportValue: (r: ProgressRow) => r.amount ?? '',
+    }] : []),
+  ];
+  const timeFacts = [
+    { label: t('hours.workTime', 'Work time'), value: form.startTime && form.endTime ? `${form.startTime} – ${form.endTime}` : '—' },
+    { label: t('hours.total', 'Total'), value: hours(workingMinutes(form.startTime, form.endTime)) },
+    ...(form.idle.length > 0 ? [{
+      label: t('hours.idle', 'Idle time'),
+      value: form.idle.map((i) => `${t('hours.minutesShort', { defaultValue: '{{count}} min', count: Number(i.minutes) || 0 })} · ${(lookups.idle.data ?? []).find((o) => o.id === i.reasonId)?.label ?? '—'}`).join(', '),
+    }] : []),
+    {
+      label: t('hours.weather', 'Weather'),
+      value: [(lookups.weather.data ?? []).find((o) => o.id === form.weatherId)?.label ?? t('hours.pickWeather', 'Not recorded'), form.weatherNote].filter(Boolean).join(' · '),
+    },
+  ];
+  const equipmentColumns: Column<DsrReportDetailHours>[] = [
+    { key: 'asset', header: t('equipment.asset', 'Equipment'), cell: (e) => e.asset_name, exportValue: (e) => e.asset_name },
+    { key: 'used', header: t('equipment.used', 'Used'), kind: 'number', cell: (e) => <span className="tabular-nums">{equipmentUsed(t, e.quantity, e.unit)}</span>, exportValue: (e) => e.quantity },
+  ];
+
   const total = workingMinutes(form.startTime, form.endTime);
   const peopleHours = lookups.hours.data?.peopleHours ?? '0';
   const equipmentHours = lookups.hours.data?.equipment ?? [];
   const lastReturn = [...detail.events].reverse().find((e) => e.action === 'returned');
 
+  const recordName = detail.workOrder?.label ?? t('detail.title', 'Site report');
   return (
-    <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
-      <RecordHeader
+    <RecordShell
+      className="max-sm:pb-[var(--mobile-action-bar-height,0px)]"
+      trail={[{ label: t('title', 'Site reports'), href: '/site-reports' }, { label: recordName }]}
+      back={{ label: t('title', 'Site reports'), onBack: () => navigate('/site-reports'), testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      items={[]} value="" onChange={() => undefined}
+      ariaLabel={t('detail.sections', 'Report sections')} idBase="site-report"
+      header={<RecordHeader
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
-        name={detail.workOrder?.label ?? t('detail.title', 'Site report')}
+        name={recordName}
         status={<span data-testid="dsr-status" data-status={report.status}><StatusPill record="siteReport" state={report.status} /></span>}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -227,7 +313,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         actions={narrow ? undefined : (
           <div className="flex flex-wrap gap-2">
             {decisionActions.map((a) => (
-              <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}>{a.label}</Button>
+              <React.Fragment key={a.key}>
+                {/* The reason Validate is off sits beside it, where the eye already is. */}
+                {a.key === 'validate' && a.disabled && <span className="self-center text-sm text-muted-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</span>}
+                <Button variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>
+              </React.Fragment>
             ))}
           </div>
         )}
@@ -237,10 +327,10 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
         )}
         {editable && !hasPaperForm && <p className="text-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
-        {mayValidate && !hasPaperForm && <p className="text-foreground">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
+        {narrow && mayValidate && !hasPaperForm && <p className="text-foreground">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
         {report.superseded_at && <p className="text-foreground">{t('detail.superseded', 'Replaced by a correction')}</p>}
         {report.correction_reason && <p className="text-foreground">{t('detail.correction', { defaultValue: 'Correction: {{reason}}', reason: report.correction_reason })}</p>}
-      </RecordHeader>
+      </RecordHeader>}>
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
@@ -263,7 +353,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                 : t('progress.noItems', 'This work order has no items yet. Ask the project manager.')}
             </p>
           )}
-          {form.progress.length > 0 && <ul className="space-y-3">
+          {editable && form.progress.length > 0 && <ul className="space-y-3">
             {form.progress.map((line, i) => {
               const saved = detail.progress[i];
               const rated = ratesReady && saved && saved.work_order_line_id === line.workOrderLineId ? lineRevenue.lines[i] : undefined;
@@ -290,13 +380,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                         onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
                       <Button variant="ghost" onClick={() => update({ progress: form.progress.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>
                     </>
-                  ) : (
-                    <>
-                      <span className="text-foreground">{item ? `${item.item_code} · ${item.description}` : '—'}{line.subStage ? ` · ${line.subStage}` : ''}{line.sectionId ? ` · ${sections.data?.find(s => s.sectionId === line.sectionId)?.name ?? t('progress.section', 'Section')}` : ''}</span>
-                      <span className="tabular-nums text-foreground">{line.quantity} {saved?.unit ?? item?.unit ?? ''}</span>
-                    </>
-                  )}
-                  {seeRevenue && rated && (
+                  ) : null}
+                  {editable && seeRevenue && rated && (
                     <span className="tabular-nums text-foreground sm:text-right" data-testid="dsr-line-amount">
                       {rated.unrated ? <StatusPill variant="warn">{t('progress.noRate', 'No rate')}</StatusPill> : money(rated.amount as string)}
                     </span>
@@ -305,6 +390,19 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               );
             })}
           </ul>}
+          {!editable && form.progress.length > 0 && (
+            <DataTable
+              tableId="site-report-progress"
+              embedded
+              compactRows
+              sortable={false}
+              hiddenColumns={NO_HIDDEN_COLUMNS}
+              accessibleName={t('progress.title', 'Progress')}
+              rows={progressRows}
+              rowKey={(r) => r.key}
+              columns={progressColumns}
+            />
+          )}
           {editable && (
             <Button variant="outline" className="mt-3" onClick={() => update({ progress: [...form.progress, { workOrderLineId: '', subStage: '', quantity: '' }] })}>
               {t('progress.add', 'Add progress')}
@@ -314,6 +412,17 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
         <SiteReportWho form={form} editable={editable} onChange={update} />
 
+        {!editable && (
+          <RecordSection title={t('hours.summaryTitle', 'Work time and weather')} data-testid="dsr-time-weather">
+            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+              {timeFacts.map((f) => (
+                <div key={f.label} className="flex gap-2"><dt className="text-muted-foreground">{f.label}</dt><dd className="tabular-nums text-foreground">{f.value}</dd></div>
+              ))}
+            </dl>
+          </RecordSection>
+        )}
+
+        {editable && (<>
         <RecordSection title={t('hours.workTime', 'Work time')}>
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField label={t('hours.start', 'Start')} type="time" value={form.startTime} disabled={!editable} onChange={(v) => update({ startTime: v })} />
@@ -344,6 +453,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             <TextField label={t('hours.weatherNote', 'Weather note')} value={form.weatherNote} disabled={!editable} onChange={(v) => update({ weatherNote: v })} />
           </div>
         </RecordSection>
+        </>)}
 
         {(editable || form.consumables.length > 0) && <RecordSection title={t('consumables.title', 'Consumables used')}>
           {form.consumables.length > 0 && <ul className="space-y-3">
@@ -375,14 +485,17 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           {equipmentHours.length === 0 ? (
             <p className="text-muted-foreground">{t('equipment.none', 'No equipment usage on this work order and date')}</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {equipmentHours.map((e) => (
-                <li key={e.id} className="flex min-h-11 items-center justify-between gap-3 py-2">
-                  <span className="text-foreground">{e.asset_name}</span>
-                  <span className="tabular-nums text-foreground">{e.quantity} {t(`equipment.unit.${e.unit}`, e.unit)}</span>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              tableId="site-report-equipment"
+              embedded
+              compactRows
+              sortable={false}
+              hiddenColumns={NO_HIDDEN_COLUMNS}
+              accessibleName={t('equipment.title', 'Equipment hours')}
+              rows={equipmentHours}
+              rowKey={(e) => e.id}
+              columns={equipmentColumns}
+            />
           )}
           <p className="mt-3 text-foreground"><span className="text-muted-foreground">{t('people.title', 'People hours')}</span> <span className="tabular-nums">{peopleHours}</span></p>
         </RecordSection>
@@ -391,7 +504,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
         <SiteCheckpoints workOrderId={report.work_order_id} workDate={report.work_date} projectManagerId={project?.project_manager_id ?? null} canRecordDay />
 
-        <SiteReportPhotos report={report} photos={detail.photos} canWrite={report.author_id === userId || can('create', 'dailySiteReport', ctx)} />
+        <SiteReportPhotos report={report} photos={detail.photos} canWrite={report.author_id === userId || can('create', 'dailySiteReport', ctx)} currentUserId={userId} isAdmin={can('delete', 'dailySiteReport', ctx)} />
 
         <RecordSection title={t('note.title', 'Note')}>
           <TextArea label={t('note.title', 'Note')} hideLabel value={form.note} disabled={!editable} onChange={(v) => update({ note: v })} maxLength={2000} />
@@ -401,7 +514,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <ol className="space-y-1">
             {detail.events.map((e) => (
               <li key={e.id} className="text-foreground">
-                <span className="tabular-nums text-muted-foreground">{formatDay(e.at)}</span> {t(`history.${e.action}`, e.action)}{e.reason ? ` · ${e.reason}` : ''}
+                <span className="tabular-nums text-muted-foreground">{formatDay(e.at)}</span> {t(`history.${e.action}`, e.action)}{e.actor?.full_name ? ` · ${e.actor.full_name}` : ''}{e.reason ? ` · ${e.reason}` : ''}
               </li>
             ))}
           </ol>
@@ -441,7 +554,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           }
         })()}
       />
-    </div>
+    </RecordShell>
   );
 };
 

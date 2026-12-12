@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useDayCheckpoints } from '@/src/hooks/useSiteCheckpoints';
 import { checkpointFlag } from '@/src/lib/siteCheckpoints';
 import { checkpointToday } from '../siteReports/checkpointTime';

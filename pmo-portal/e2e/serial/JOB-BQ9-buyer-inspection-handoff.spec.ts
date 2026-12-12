@@ -24,7 +24,7 @@ test('JOB-BQ9 Buyer finds the quality managers purchase, orders it and sees the 
     }).select('id').single()).id;
     await buyer.login(page);
     await page.goto('/procurement');
-    await page.getByRole('tab', { name: /^All/ }).click();
+    await page.getByRole('combobox', { name: 'Procurement lists' }).selectOption('all');
     await page.getByText(`${run} ${purchase.code}`, { exact: true }).click();
     await recordOrderWithConfirm(page);
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Ordered');

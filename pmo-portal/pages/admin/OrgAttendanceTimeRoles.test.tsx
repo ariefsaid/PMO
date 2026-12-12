@@ -15,7 +15,7 @@ vi.mock('@/src/lib/repositories/attendanceSecondRecords', () => ({
   attendanceSecondRecordRepository: { timeRoles: () => Promise.resolve(h.roles), saveTimeRoles: (r: unknown) => h.save(r) },
 }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (key: string) => (key === 'quantity_surveyor' ? 'Measurement lead' : key) }));
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import OrgAttendanceTimeRoles from './OrgAttendanceTimeRoles';
 
 const view = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><OrgAttendanceTimeRoles /></ToastProvider></QueryClientProvider>);

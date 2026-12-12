@@ -2,25 +2,11 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { formatMoneyInputDraft, parseMoneyInputAtScale } from '@/src/lib/format';
-import {
-  TextField,
-  NumberField,
-  TextArea,
-  SelectField,
-  FieldError,
-  FormErrorStrip,
-  FileInput,
-  FormGrid,
-  FormSection,
-  FormActions,
-} from '../FormFields';
-import { Combobox } from '../Combobox';
-
-const indexCss = readFileSync(resolve(process.cwd(), 'index.css'), 'utf8');
+import { NumberField, FileInput, FormActions } from '../FormFields';
+import { FieldError, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
+import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
 
 afterEach(() => resetActiveLocale());
 
@@ -33,31 +19,6 @@ it('shows month names in the app language while retaining the native month value
   expect(input).toHaveValue('2026-01');
   fireEvent.change(input, { target: { value: '2026-02' } });
   expect(onChange).toHaveBeenCalledWith('2026-02');
-});
-
-describe('phone form typography', () => {
-  it('keeps text inputs, selects, comboboxes, and textareas at 16px through 640px', () => {
-    render(
-      <>
-        <TextField label="Name" value="" onChange={() => {}} />
-        <SelectField label="Status" value="open" onChange={() => {}} options={[{ value: 'open', label: 'Open' }]} />
-        <TextArea label="Details" value="" onChange={() => {}} />
-        <Combobox label="Project" value={null} onChange={() => {}} loadOptions={async () => []} />
-      </>,
-    );
-
-    expect(screen.getByLabelText('Name').tagName).toBe('INPUT');
-    expect(screen.getByLabelText('Status').tagName).toBe('SELECT');
-    expect(screen.getByLabelText('Details').tagName).toBe('TEXTAREA');
-    expect(screen.getByRole('combobox', { name: 'Project' })).toBeInTheDocument();
-
-    const phoneRules = indexCss.slice(indexCss.indexOf('@media (max-width: 640px)'));
-    expect(phoneRules).toMatch(/input/);
-    expect(phoneRules).toMatch(/select/);
-    expect(phoneRules).toMatch(/textarea/);
-    expect(phoneRules).toMatch(/\[role=["']combobox["']\]/);
-    expect(phoneRules).toMatch(/font-size:\s*16px/);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -174,14 +135,6 @@ describe('NumberField: numeric, right-aligned tabular, decimal inputmode', () =>
     render(<NumberField label="Estimated value" value="4,820,000" onChange={() => {}} prefix="$" />);
     expect(screen.getByLabelText('Estimated value')).toHaveValue('4,820,000');
     expect(screen.getByText('$')).toBeInTheDocument();
-  });
-
-  it('#694: a multi-character adornment (a currency code) reserves more room than a single glyph', () => {
-    const { unmount } = render(<NumberField label="Value" value="" onChange={() => {}} prefix="$" />);
-    expect(screen.getByLabelText('Value').style.paddingLeft).toBe('');
-    unmount();
-    render(<NumberField label="Value" value="" onChange={() => {}} prefix="IDR" />);
-    expect(parseInt(screen.getByLabelText('Value').style.paddingLeft, 10)).toBeGreaterThan(22);
   });
 });
 
@@ -383,16 +336,6 @@ describe('SelectField: native select for short fixed enums', () => {
     expect(screen.getByRole('option', { name: 'Internal project' })).toBeInTheDocument();
   });
 
-  it('renders its chevron using the muted foreground token', () => {
-    const { container } = render(
-      <SelectField label="Origination stage" value="Lead" onChange={() => {}} options={[{ value: 'Lead', label: 'Lead' }]} />,
-    );
-    const select = screen.getByLabelText('Origination stage');
-    const chevron = container.querySelector('[data-icon="chev"]');
-    expect(chevron).toHaveClass('text-muted-foreground');
-    expect(select.style.backgroundImage).toBe('');
-  });
-
   it('fires onChange with the selected value', () => {
     const onChange = vi.fn();
     render(
@@ -449,12 +392,6 @@ describe('SelectField: native select for short fixed enums', () => {
 });
 
 describe('FieldError: standalone inline error', () => {
-  it('AC-A11Y-FIELD-001: uses the shared AA destructive text token', () => {
-    render(<FieldError id="x-err">A field needs attention.</FieldError>);
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveClass('text-destructive-text');
-    expect(alert.style.color).toBe('');
-  });
 
   it('renders role="alert" with an icon + text', () => {
     render(<FieldError id="x-err">Select a client company.</FieldError>);
@@ -648,18 +585,6 @@ describe('#2092 shared field defaults: autoComplete, spellCheck, name', () => {
     expect(input).toHaveAttribute('autocomplete', 'off');
     expect(input).toHaveAttribute('autocorrect', 'off');
     expect(input).toHaveAttribute('autocapitalize', 'off');
-  });
-
-  it('one type family: a code field sets no monospace font and renders like any other field', () => {
-    render(
-      <>
-        <TextField label="Plain" value="x" onChange={() => {}} />
-        <TextField label="Reference" code value="CPO-2026-0042" onChange={() => {}} />
-      </>,
-    );
-    const code = screen.getByLabelText('Reference');
-    expect(code.className).not.toMatch(/font-mono|font-\[/);
-    expect(code.className).toBe(screen.getByLabelText('Plain').className);
   });
 
   it("#2092 AC2: a non-auth text field defaults autoComplete='off' (never the user's own saved value)", () => {

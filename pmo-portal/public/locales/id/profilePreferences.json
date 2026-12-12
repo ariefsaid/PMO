@@ -12,6 +12,13 @@
     "focused": "Fokus",
     "help": "Langsung diterapkan pada perangkat ini."
   },
+  "navLabel": "Di halaman ini",
+  "sections": {
+    "language": "Bahasa dan format",
+    "languageSub": "Cara aplikasi berbicara kepada Anda dan menampilkan angka serta waktu.",
+    "device": "Di perangkat ini",
+    "deviceSub": "Pengaturan ini tetap di perangkat ini."
+  },
   "noChanges": "Tidak ada perubahan untuk disimpan",
   "savedDetails": "Preferensi tersimpan",
   "deviceSave": "Disimpan di perangkat ini setelah Anda memilih Simpan."

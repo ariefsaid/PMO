@@ -1,8 +1,10 @@
-import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LateText, ListState, isMostUrgentLateRow } from '@/src/components/ui';
+import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
+import { LateText } from '@/src/components/blocks/LateText';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { formatCurrency, formatDay } from '@/src/lib/format';

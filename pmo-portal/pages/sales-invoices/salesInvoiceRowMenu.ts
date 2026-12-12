@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
 import { canAttributeInvoice } from '@/src/lib/invoiceProjectAssignment';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
-import type { RowMenuItem } from '@/src/components/ui';
 
+import type { RowMenuItem } from '@/src/components/templates/table';
 type MayFn = ReturnType<typeof import('@/src/auth/usePermission').usePermission>;
 
 export interface InvoiceRowMenuDeps {

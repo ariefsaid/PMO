@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, TextField } from '@/src/components/ui';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { formatDateTime } from '@/src/lib/format';
-import { FileInput } from '@/src/components/ui/FormFields';
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 
 export function StockDocumentAttachments({ orgId, documentId, canWrite, status }: { orgId: string; documentId: string; canWrite: boolean; status: string }) {

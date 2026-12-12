@@ -1,7 +1,7 @@
 import React from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ViewToggle } from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { usePermission } from '@/src/auth/usePermission';
 import { useFeature } from '@/src/auth/useFeature';
 import { WorkOrdersBoard } from './work-orders/WorkOrdersBoard';

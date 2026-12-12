@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ProjectDocumentLink } from '@/src/components/documents/targets/ProjectDocumentLink';
 import { statusLabel, statusVariantOf } from '@/src/lib/status/statusMap';
 import type { ClaimEvidenceRef } from '@/src/lib/db/progressBilling';

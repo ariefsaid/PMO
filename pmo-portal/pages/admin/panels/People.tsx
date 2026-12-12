@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsGroup, SettingsGroups } from '@/src/components/admin/SettingsGroup';
+import { SettingsGroups } from '@/src/components/admin/SettingsGroup';
+import { AdminSection, SettingSlot } from '../SettingSlot';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { SectionName } from '@/src/components/admin/SectionName';
 import { Link } from 'react-router';
@@ -21,10 +22,10 @@ export default function PeoplePanel({ label }: PanelProps) {
       </Link>
       <div className="mt-8">
         <SettingsGroups>
-          <SettingsGroup id="people-settings" title={t('administration:adminShell.settingsGroups.peopleSettings', 'Settings')}>
-            <OrgAttendanceTimeRoles />
-            <ModuleGate module="modulePeopleCrews"><OrgBuiltInRoles /></ModuleGate>
-          </SettingsGroup>
+          <AdminSection id="people-settings" title={t('administration:adminShell.settingsGroups.peopleSettings', 'Settings')}>
+            <SettingSlot><OrgAttendanceTimeRoles /></SettingSlot>
+            <ModuleGate module="modulePeopleCrews"><SettingSlot><OrgBuiltInRoles /></SettingSlot></ModuleGate>
+          </AdminSection>
         </SettingsGroups>
       </div>
     </div>

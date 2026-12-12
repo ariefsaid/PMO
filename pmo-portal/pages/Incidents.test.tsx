@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
 
@@ -347,8 +347,8 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     const critical = pillCls('Critical', 'Spill');
     // Medium = warn (amber label); Critical = destructive (red label); Low = quiet muted — all distinct.
     expect(medium.cls).toContain('text-warning-foreground');
-    expect(critical.style).toContain('--status-lost-text');
-    expect(low.cls).toContain('text-count-foreground');
+    expect(critical.cls).toContain('text-destructive-text');
+    expect(low.cls).toContain('text-secondary-foreground');
     expect(medium.cls).not.toEqual(critical.cls);
     expect(low.cls).not.toEqual(medium.cls);
     // Freed-Blue Status Rule (CW-2): neither severity NOR workflow status renders the

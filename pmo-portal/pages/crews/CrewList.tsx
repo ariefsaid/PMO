@@ -1,9 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Combobox, ConfirmDialog, DataTable, DateField, Drawer, EntityFormModal, FormGrid, Icon, ListState,
-  SelectField, TextField, useEntityForm, useToast, type Column, type ComboboxOption, type SubmitError,
-} from '@/src/components/ui';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, DateField, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
@@ -17,6 +22,7 @@ import { offerablePeople } from '@/src/lib/assignablePeople';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useCrewErrorText } from './crewErrors';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 interface RoleDraft { name: string; headcount: string }
 
 /** Create a crew with its standard roles (FR-CRW-001). */

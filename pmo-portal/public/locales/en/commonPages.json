@@ -292,7 +292,6 @@
       "title": "Couldn't load company"
     },
     "field": {
-      "primaryContact": "Primary contact",
       "clientNumberSegment": "Client number segment",
       "address": "Address",
       "taxNumber": "Tax number"
@@ -437,13 +436,7 @@
       "deleted": "Contact deleted",
       "updated": "Contact updated"
     },
-    "companiesUnavailable": "The company directory could not be loaded. Company names, filtering and export are unavailable.",
-    "pager": {
-      "label": "Pages",
-      "range": "{{from}}–{{to}} of {{total}}",
-      "prev": "Previous page",
-      "next": "Next page"
-    }
+    "companiesUnavailable": "The company directory could not be loaded. Company names, filtering and export are unavailable."
   },
   "contactDetail": {
     "accessDenied": {

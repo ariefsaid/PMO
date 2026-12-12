@@ -57,16 +57,25 @@ export const AgentRuntimeProvider: React.FC<AgentRuntimeProviderProps> = ({ chil
     // entry point exists in this codebase yet — every real call site opens unscoped.
     safeTrack(() => trackAgentPanelOpened(false));
   }, []);
+  const [pendingRunId, setPendingRunId] = useState<string | null>(null);
+  const openRun = useCallback((runId: string) => {
+    setPendingRunId(runId);
+    setPendingPrefill(null);
+    setOpen(true);
+    safeTrack(() => trackAgentPanelOpened(false));
+  }, []);
+  const clearPendingRun = useCallback(() => setPendingRunId(null), []);
   const clearPrefill = useCallback(() => setPendingPrefill(null), []);
   const closePanel = useCallback(() => {
     setOpen(false);
     setPendingPrefill(null);
+    setPendingRunId(null);
   }, []);
   const togglePanel = useCallback(() => setOpen((o) => !o), []);
 
   const ctxValue = useMemo(
-    () => ({ runtime, open, openPanel, closePanel, togglePanel, pendingPrefill, clearPrefill, edgeVersion }),
-    [runtime, open, openPanel, closePanel, togglePanel, pendingPrefill, clearPrefill, edgeVersion],
+    () => ({ runtime, open, openPanel, closePanel, togglePanel, pendingPrefill, clearPrefill, openRun, pendingRunId, clearPendingRun, edgeVersion }),
+    [runtime, open, openPanel, closePanel, togglePanel, pendingPrefill, clearPrefill, openRun, pendingRunId, clearPendingRun, edgeVersion],
   );
 
   return (

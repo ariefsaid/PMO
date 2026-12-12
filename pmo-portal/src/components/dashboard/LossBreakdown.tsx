@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { lostReasonLabel } from '@/src/lib/lostReasons';
 
 export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own card: no divider or top gap. */ bare?: boolean }> = ({ range, bare = false }) => {
@@ -41,7 +41,7 @@ export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own c
                     </span>
                   </div>
                   <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-secondary">
-                    <span className="block h-full rounded-full bg-primary" style={{ width: `${(total / max) * 100}%` }} />
+                    <span className="block h-full rounded-full bg-primary-text" style={{ width: `${(total / max) * 100}%` }} />
                   </span>
                 </li>
               );

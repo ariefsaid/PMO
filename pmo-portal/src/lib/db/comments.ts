@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
+import { AppError, toAppError } from '@/src/lib/appError';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type CommentEntityType = 'project' | 'task';
@@ -38,7 +38,7 @@ export async function listComments(
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CommentWithAuthor>>;
+    return query;
   });
   return rows.sort(
     (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
@@ -52,7 +52,7 @@ export async function createComment(input: CommentInput): Promise<void> {
     body: input.body.trim(),
     mentions: input.mentions,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** Soft delete (author only — RLS). A 0-row result means RLS refused it. */
@@ -62,6 +62,6 @@ export async function archiveComment(id: string): Promise<void> {
     .update({ archived_at: new Date().toISOString() })
     .eq('id', id)
     .select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data || data.length === 0) throw new AppError('Comment could not be deleted', '42501');
 }

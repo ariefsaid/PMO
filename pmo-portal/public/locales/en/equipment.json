@@ -26,6 +26,15 @@
     "backToList": "Back to assets",
     "code": "Code",
     "create": "Create asset",
+    "clientRef": "Client reference",
+    "clientPass": "Client pass",
+    "clientRefLine": "Client reference {{ref}}",
+    "pass": {
+      "not_required": "Not required",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
     "created": "Asset created",
     "delete": "Delete",
     "deleteBody": "{{name}} is removed for good. An asset with usage or costing cannot be deleted; archive it instead.",
@@ -72,7 +81,8 @@
     "edit": "Edit",
     "loggedIn": "Logged in",
     "inServiceSince": "In service since",
-    "lastUsageMonth": "Last recorded month"
+    "lastUsageMonth": "Last recorded month",
+    "sections": "Asset sections"
   },
   "availability": {
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
@@ -310,6 +320,8 @@
   "expiry": {
     "title": "Expiring documents",
     "subject": "Person / equipment",
+    "filterSubject": "Subject",
+    "filterEmpty": "No documents match this filter",
     "type": "Document",
     "detail": "Number / status",
     "expires": "Expires",
@@ -517,7 +529,8 @@
     "notFound": "This person was not found",
     "notFoundSub": "They may have been archived, or you may not have access.",
     "active": "Active",
-    "actions": "Person actions"
+    "actions": "Person actions",
+    "sections": "Person sections"
   },
   "vendorResponse": {
     "title": "Vendor response to breakdowns",

@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ checkIn: vi.fn(), record: vi.fn() }));
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { checkIn: h.checkIn } }));
 vi.mock('@/src/lib/repositories/crews', () => ({ attendanceRepository: { record: h.record } }));
+// #3238: the card reads the person's absence report for today. These tests are about the position, so nobody reported.
+vi.mock('@/src/hooks/useMyHome', () => ({ useMyAbsence: () => ({ data: null }) }));
 import { ClockInSection } from './ClockInSection';
 
 const base = { project_name: 'Site A', crew_id: 'c1', crew_name: 'Crew 1', my_worker_id: 'pw1', is_controller: false };

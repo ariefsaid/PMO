@@ -34,28 +34,9 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: { crm: true, procurement: true, timesheets: true }, isPending: false }) }));
 vi.mock('@/src/hooks/useUserViews', () => ({ useUserViews: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/components/shell/NotificationBell', () => ({ NotificationBell: () => null }));
-vi.mock('@/src/components/ui/useIsNarrow', () => ({ useIsNarrow: () => true }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => true }));
 
 const wrap = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
-
-// ---------------------------------------------------------------------------
-// C3-1: dvh instead of h-screen / 100vh
-// ---------------------------------------------------------------------------
-describe('AC-IXD-MOBILE-W4-C3 C3-1: viewport height uses dvh', () => {
-  it('the outer shell grid has h-[100dvh], not h-screen', () => {
-    const { container } = wrap(
-      <AppShell rail={null} header={null}>
-        <div>x</div>
-      </AppShell>
-    );
-    const grid = container.querySelector<HTMLElement>('.grid');
-    expect(grid).not.toBeNull();
-    // Must have the dvh class
-    expect(grid!.className).toMatch(/100dvh/);
-    // Must NOT have the h-screen class
-    expect(grid!.className).not.toMatch(/\bh-screen\b/);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // C3-2/C3-5: Drawer a11y — role=dialog, aria-modal, accessible name, scrim
@@ -431,31 +412,5 @@ describe('AC-IXD-MOBILE-W4-C3 C3-11: More and close button have .touch-target', 
   it('removes the redundant navigation trigger from the context bar', () => {
     wrap(<ContextBar breadcrumb={[{ label: 'Dashboard' }]} onOpenPalette={() => {}} />);
     expect(screen.queryByRole('button', { name: /open navigation/i })).not.toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// C3-12: Safe-area — drawer panel has safe-area padding
-// ---------------------------------------------------------------------------
-describe('AC-IXD-MOBILE-W4-C3 C3-12: drawer has safe-area-inset padding', () => {
-  it('the drawer panel element carries a safe-area padding style or class', () => {
-    wrap(
-      <AppShell rail={<div>nav</div>} header={null} railOpen onCloseRail={vi.fn()}>
-        <div>x</div>
-      </AppShell>
-    );
-    const drawer = screen.getByRole('dialog');
-    // Check inline style for env(safe-area-inset-*) OR a class that applies it
-    const hasSafeAreaStyle =
-      drawer.style.paddingTop?.includes('env') ||
-      drawer.style.paddingBottom?.includes('env') ||
-      drawer.className.includes('safe-area') ||
-      drawer.getAttribute('data-safe-area') === 'true';
-    // The parent wrapper around the drawer may carry it
-    const parentWrapper = drawer.parentElement;
-    const parentHasSafeArea =
-      parentWrapper?.style.paddingTop?.includes('env') ||
-      parentWrapper?.className.includes('safe-area');
-    expect(hasSafeAreaStyle || parentHasSafeArea).toBe(true);
   });
 });

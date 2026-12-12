@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { LifecycleStep } from '@/src/components/ui/LifecycleStepper';
+import type { LifecycleStep } from '@/src/components/blocks/LifecycleStepper';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 /** Draft → Submitted → Received by client → Paid, read from fields the row already carries (dates stay in the key facts and delivery block, not repeated here). Cancelled has no forward path. */

@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateField, EntityFormModal, FormGrid, ListState, SelectField, TextArea, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField, TextArea } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useLeaveMutations, useLeaveTypes } from '@/src/hooks/useLeave';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useLeaveErrorText } from '../crews/crewErrors';
 
@@ -17,10 +21,9 @@ function useRequestablePeople() {
     queryKey: ['leave-requestable', orgId],
     enabled: Boolean(orgId),
     queryFn: async (): Promise<Requestable[]> => {
-      const rpc = (supabase as unknown as { rpc: (f: string) => Promise<{ data: unknown; error: { message: string; code?: string } | null }> }).rpc;
-      const { data, error } = await rpc.call(supabase, 'leave_requestable_people');
-      if (error) throw new AppError(error.message, error.code);
-      return (data ?? []) as Requestable[];
+      const { data, error } = await supabase.rpc('leave_requestable_people');
+      if (error) throw toAppError(error);
+      return data ?? [];
     },
   });
 }

@@ -1,4 +1,4 @@
-import type { StatusVariant } from '@/src/components/ui';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import type { Tables } from '@/src/lib/supabase/database.types';
 

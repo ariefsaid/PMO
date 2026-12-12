@@ -20,6 +20,14 @@ vi.mock('@/src/components/ui', async (importOriginal) => {
   };
   return { ...actual, Button: ButtonWithVariant };
 });
+vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/ActionButton')>();
+  const ButtonWithVariant = (props: React.ComponentProps<typeof actual.Button>) => {
+    const buttonProps = { ...props, 'data-variant': props.variant ?? 'primary' } as React.ComponentProps<typeof actual.Button>;
+    return React.createElement(actual.Button, buttonProps);
+  };
+  return { ...actual, Button: ButtonWithVariant };
+});
 
 import { accountUnusableText } from '@/src/lib/integrations/erpSendRefusal';
 import { ConnectProposalReview } from './ConnectProposalReview';
@@ -708,18 +716,8 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     fireEvent.click(checkbox);
 
     await waitFor(() => expect(checkbox).toHaveAttribute('aria-checked', 'false'));
-    expect(checkbox).toHaveClass(
-      'border-input',
-      'bg-background',
-      'hover:bg-background',
-      'focus-visible:bg-background',
-      'focus-visible:outline',
-      'focus-visible:outline-2',
-      'focus-visible:outline-offset-2',
-      'focus-visible:outline-ring',
-      'transition-none',
-    );
-    expect(checkbox).not.toHaveClass('bg-primary');
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).not.toHaveAttribute('data-checked');
   });
 
   it('shows staging state with "Reading records from your connected system…" and polls', async () => {

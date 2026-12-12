@@ -1,7 +1,11 @@
 import { getActiveOrgTimezone } from "@/src/lib/locale/activeLocale";
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, DateField, RecordSection, SelectField, StatusPill, TextField, useToast } from '@/src/components/ui';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatInstantTime, zonedDatetimeLocalToInstant } from '@/src/lib/format';

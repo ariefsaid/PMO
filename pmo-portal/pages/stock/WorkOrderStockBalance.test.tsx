@@ -1,14 +1,33 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render as rtlRender, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render as rtlRender, screen, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { MemoryRouter } from 'react-router';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false }));
+const h = vi.hoisted(() => ({
+  client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
+  sources: [] as unknown[], keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
+}));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.wo }), useModuleOn: () => false }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayCreate }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: h.viewOnly ? 'Admin' : 'Engineer' }) }));
+vi.mock('@/src/hooks/useStock', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/hooks/useStock')>();
+  return {
+    ...actual,
+    useMyStockLocations: () => ({ keeps: () => h.keeper, keepsAny: h.keeper, isPending: false, isError: false, refetch: vi.fn() }),
+    useStockDocumentMutations: () => ({ create: { mutateAsync: h.create, isPending: false } }),
+  };
+});
 
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: QueryClientTestProvider });
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderStockBalance: () => ({ data: h.data, isLoading: h.isLoading, isError: h.isError, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useClientRequisitions', () => ({ useWorkOrderClientMaterial: () => ({ data: h.client, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({
+  useWorkOrderStockBalance: () => ({ data: h.data, isLoading: h.isLoading, isError: h.isError, refetch: vi.fn() }),
+  useWorkOrderReturnSources: () => ({ data: h.sources, isLoading: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: () => h.ownership, isOwnershipCacheSynced: () => h.synced, subscribeOwnershipCache: () => () => {} }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }) }));
 
@@ -57,6 +76,22 @@ describe('WorkOrderStockBalance', () => {
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
     expect(screen.getByText('siteWork.balance.empty')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('shows the uncollected client reservation for an item in its balance', () => {
+    h.data = [row()];
+    h.client = { lines: [{ id: 'line', requisitionId: 'req', itemId: 'i', itemName: 'Valve', unit: 'pc', requestedQuantity: '20', requisitionStatus: 'open' }], events: [{ lineId: 'line', kind: 'reserved', quantity: '12' }], pickups: [{ lineId: 'line', quantity: '5' }] };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('7')).toBeTruthy();
+    h.client = { lines: [], events: [], pickups: [] };
+  });
+
+  it('shows an outstanding item even before any stock reaches a location', () => {
+    h.data = [];
+    h.client = { lines: [{ id: 'line', requisitionId: 'req', itemId: 'i', itemName: 'Valve', unit: 'pc', requestedQuantity: '20', requisitionStatus: 'open' }], events: [{ lineId: 'line', kind: 'reserved', quantity: '12' }], pickups: [] };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('12')).toBeTruthy();
+    h.client = { lines: [], events: [], pickups: [] };
   });
 
   it('AC-SSW-011 shows the org\'s own tag name from data', () => {
@@ -112,5 +147,82 @@ describe('WorkOrderStockBalance', () => {
     render(<MemoryRouter><WorkOrderStockBalance workOrderId="wo1" currency="IDR" /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'workOrderTransfer.entry' })).toHaveAttribute('href', '/stock/work-order-transfer');
     h.wo = false; h.data = [];
+  });
+});
+
+describe('WorkOrderStockBalance return flow (#3105)', () => {
+  const issued = () => row({ issuedQty: '2', onSiteQty: '2' });
+  beforeEach(() => {
+    h.data = [issued()];
+    h.sources = [{ sourceLineId: 's1', itemId: 'i', warehouseId: 'w', remainingQty: '2' }];
+    h.keeper = true; h.mayCreate = true; h.viewOnly = false; h.ownership = 'pmo';
+    h.create = vi.fn(async () => 'doc1');
+  });
+
+  it('offers a keeper the return from the balance', () => {
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(screen.getByRole('button', { name: 'siteWork.balance.returnAction' })).toBeTruthy();
+  });
+
+  it('does not offer the return to someone who does not keep the location', () => {
+    h.keeper = false; h.mayCreate = false;
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(screen.queryByRole('button', { name: 'siteWork.balance.returnAction' })).toBeNull();
+  });
+
+  it('does not offer the return when nothing is still issued to the work order', () => {
+    h.data = [row({ issuedQty: '0', onSiteQty: '6' })];
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(screen.queryByRole('button', { name: 'siteWork.balance.returnAction' })).toBeNull();
+  });
+
+  it('does not offer the return while an ERP owns the inventory', () => {
+    h.ownership = 'external';
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(screen.queryByRole('button', { name: 'siteWork.balance.returnAction' })).toBeNull();
+  });
+
+  it('posts the return citing the issue line, then closes onto the refreshed balance', async () => {
+    const user = userEvent.setup();
+    rtlRender(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />, {
+      wrapper: ({ children }) => <QueryClientTestProvider><ToastProvider>{children}</ToastProvider></QueryClientTestProvider>,
+    });
+    await user.click(screen.getByRole('button', { name: 'siteWork.balance.returnAction' }));
+
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('siteWork.balance.returnQty', { exact: false }), '2');
+    await user.click(within(dialog).getByRole('button', { name: 'siteWork.balance.returnSubmit' }));
+
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(h.create.mock.calls[0][0]).toMatchObject({
+      post: true,
+      input: { kind: 'return', warehouseId: 'w', lines: [{ itemId: 'i', sourceLineId: 's1', quantity: '2' }] },
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('refuses a quantity above what the balance can give back, before posting', async () => {
+    const user = userEvent.setup();
+    rtlRender(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />, {
+      wrapper: ({ children }) => <QueryClientTestProvider><ToastProvider>{children}</ToastProvider></QueryClientTestProvider>,
+    });
+    await user.click(screen.getByRole('button', { name: 'siteWork.balance.returnAction' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('siteWork.balance.returnQty', { exact: false }), '5');
+    await user.click(within(dialog).getByRole('button', { name: 'siteWork.balance.returnSubmit' }));
+
+    await waitFor(() => expect(within(dialog).getByText('siteWork.balance.returnErrExceeds')).toBeTruthy());
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it('tells the keeper when no issue line can still be returned', async () => {
+    h.sources = [];
+    const user = userEvent.setup();
+    rtlRender(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />, {
+      wrapper: ({ children }) => <QueryClientTestProvider><ToastProvider>{children}</ToastProvider></QueryClientTestProvider>,
+    });
+    await user.click(screen.getByRole('button', { name: 'siteWork.balance.returnAction' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('siteWork.balance.returnNothing')).toBeTruthy();
   });
 });

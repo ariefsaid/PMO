@@ -104,7 +104,7 @@ vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useNavigate: () => navigate };
 });
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useToast: () => ({ toast: spies.toast }) };
 });
@@ -199,7 +199,8 @@ describe('ProcurementDetails — e-Faktur on the Files tab (the case ledger)', (
   it('AC-EFK-005 Finance records a vendor e-Faktur from the ledger and sees a success toast', async () => {
     const user = userEvent.setup();
     renderAt('/procurement/proc-001/files');
-    const row = screen.getByText('VI-2601100001').closest('tr');
+    // The timeline in the side column names the bill too; the ledger row is the one in a table.
+    const row = screen.getAllByText('VI-2601100001').map((el) => el.closest('tr')).find(Boolean) ?? null;
     if (!row) throw new Error('no ledger row for the supplier invoice');
     await user.click(within(row).getByRole('button', { name: 'Row actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Record e-Faktur' }));

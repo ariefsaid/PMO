@@ -20,7 +20,9 @@ import type {
   EventCalendarProposedUpdate,
   EventCalendarRangeInfo,
 } from '@/src/components/reui/event-calendar/event-calendar-types';
-import { Button, ConfirmDialog, ViewToggle } from '@/src/components/ui';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { getDateFnsLocale } from '@/src/lib/locale/activeLocale';
 import { formatDay } from '@/src/lib/format';
 import type { MilestoneDate } from '@/src/lib/db/milestones';

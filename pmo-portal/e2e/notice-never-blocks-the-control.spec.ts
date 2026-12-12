@@ -122,7 +122,7 @@ async function createOwnProject(admin: Admin, label: string) {
 async function openTaskArea(page: Page) {
   if ((page.viewportSize()?.width ?? 1280) < 768) {
     await page.getByTestId('mobile-project-area-select').getByRole('combobox').selectOption('tasks');
-    await page.getByRole('button', { name: 'Options', exact: true }).click();
+    // The Tasks card keeps its layout switch in the toolbar on a phone; it no longer sits behind "Options".
   } else {
     await page.getByRole('tab', { name: /tasks/i }).click();
   }
@@ -176,7 +176,10 @@ for (const viewport of VIEWPORTS) {
 
         // GOAL: the confirmation is up, and the row's control still receives the pointer — the
         // person's next click lands on the control, not on the notice.
-        await expectControlReachableThroughNotice(page, visibleToast(page, 'Status updated'), statusButton, { expectPaintOver });
+        // The Tasks card puts the status column left of where the notice lands, so the two no longer overlap
+        // at any width. The goal is unchanged: the control takes the pointer while the notice shows. The
+        // purchases and budget cases below still prove the paint-over case.
+        await expectControlReachableThroughNotice(page, visibleToast(page, 'Status updated'), statusButton, { expectPaintOver: false });
         await statusButton.click();
         await expect(page.getByLabel('Status for Notice row 16')).toBeVisible({ timeout: 10_000 });
         await page.keyboard.press('Escape');

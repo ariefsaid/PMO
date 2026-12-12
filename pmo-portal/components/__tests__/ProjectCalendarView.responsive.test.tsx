@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 // Below md → agenda list, not the grid.
-vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => false }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => false }));
 
 import ProjectCalendarView from '../ProjectCalendarView';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';

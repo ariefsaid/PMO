@@ -3,16 +3,10 @@ import { useTranslation } from 'react-i18next';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { DEFAULT_BILLING_KIND, type BillingKind } from '@/src/lib/billingKind';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import {
-  Combobox,
-  ConfirmDialog,
-  EntityFormModal,
-  FormGrid,
-  SelectField,
-  useEntityForm,
-  type ComboboxOption,
-  type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
 
 export interface InvoiceProjectModalProps {
   invoice: SalesInvoiceRow;

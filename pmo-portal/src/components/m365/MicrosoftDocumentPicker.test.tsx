@@ -325,6 +325,19 @@ describe('MicrosoftDocumentPicker locations', () => {
     expect(within(screen.getByRole('navigation', { name: 'Microsoft location' })).getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('m365 F10 breadcrumb: a folder button can shrink, so one unbroken name wraps inside the dialog', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChildren).mockImplementation(async (_d, folderId) => page(folderId === 'folder-1' ? [mk('inner', 'file', 'Inner.docx')] : ROOT));
+    renderPicker();
+    await openLibrary(user);
+    await user.click(screen.getByRole('button', { name: 'Browse Folder' }));
+    const nav = await screen.findByRole('navigation', { name: 'Microsoft location' });
+    for (const button of within(nav).getAllByRole('button')) {
+      // The library button is shrink-0; a flex item that cannot shrink runs past the dialog.
+      expect(button.className).not.toMatch(/(^|\s)shrink-0(\s|$)/);
+    }
+  });
+
   it('AC-M365DOC-054 folder: the selected row is marked by a visible label and aria-pressed, not by colour alone', async () => {
     const user = userEvent.setup();
     renderPicker();
@@ -335,18 +348,6 @@ describe('MicrosoftDocumentPicker locations', () => {
     expect(within(row).getByText('Selected')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Link this file Report.pdf' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Link this folder Folder' })).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  it('AC-M365DOC-054 geometry: browse and breadcrumb buttons may wrap a long name (the button base has no-wrap, so the override must win)', async () => {
-    const user = userEvent.setup();
-    renderPicker();
-    await openLibrary(user);
-    await user.click(screen.getByRole('button', { name: 'Browse Folder' }));
-    const nav = await screen.findByRole('navigation', { name: 'Microsoft location' });
-    for (const button of [screen.getByRole('button', { name: 'Browse Folder' }), ...within(nav).getAllByRole('button')]) {
-      expect(button).toHaveClass('whitespace-normal!', 'min-w-0');
-      expect(button.className).toContain('[overflow-wrap:anywhere]');
-    }
   });
 });
 
@@ -832,21 +833,6 @@ describe('#1020 Discover fixes', () => {
     expect(await screen.findByRole('link', { name: 'Buka Integrasi saya' })).toHaveAttribute('href', '/integrations');
   });
 
-  it('F10: a long unbroken name wraps inside its row, carries a title, and the Selected badge sits in the name block', async () => {
-    const user = userEvent.setup();
-    vi.mocked(listChildren).mockResolvedValue(page([mk('long', 'file', LONG), ...ROOT]));
-    renderPicker();
-    await openLibrary(user);
-    await user.click(screen.getByRole('button', { name: `Link this file ${LONG}` }));
-    const row = rendered()[0];
-    const nameEl = row.querySelector(`[title="${LONG}"]`) as HTMLElement;
-    expect(nameEl).not.toBeNull();
-    expect(nameEl.className).toContain('[overflow-wrap:anywhere]');
-    const badge = within(row).getByText('Selected');
-    expect(badge.parentElement).toBe(nameEl.parentElement);
-    expect(row.querySelector('button[aria-pressed]')?.className).toContain('shrink-0');
-  });
-
   it('F12: browse rows use the suggestions verbs; a folder name opens (chevron), the button links', async () => {
     const user = userEvent.setup();
     vi.mocked(listChildren).mockResolvedValue(page([mk('f1', 'folder', 'Folder'), mk('d1', 'file', 'Report.pdf')]));
@@ -868,17 +854,6 @@ describe('#1020 Discover fixes', () => {
     const crumb = await within(screen.getByRole('navigation', { name: 'Microsoft location' })).findByRole('button', { name: LONG });
     expect(crumb).toHaveAttribute('title', LONG);
     expect(crumb.className).toContain('[overflow-wrap:anywhere]');
-  });
-
-  it('F11: suggested folders stack Browse / Link under the name on narrow widths', async () => {
-    h.hook.defaultLibrary = LIBRARY;
-    vi.mocked(searchDrive).mockResolvedValue(page([mk('m1', 'folder', 'P-100 Alpha', { drive_id: 'drive-d', parent_path: '/drive/root:/Projects' })]));
-    renderPicker(PROJECT);
-    const row = (await screen.findByRole('button', { name: 'Link this folder P-100 Alpha' })).closest('li') as HTMLElement;
-    expect(row.className).toContain('flex-col');
-    const actions = screen.getByRole('button', { name: 'Browse P-100 Alpha' }).parentElement as HTMLElement;
-    expect(actions).toBe(screen.getByRole('button', { name: 'Link this folder P-100 Alpha' }).parentElement);
-    expect(actions.className).toContain('flex-wrap');
   });
 
   it('F17: the "Default library" line shows only at the default location, not after the user changes location', async () => {

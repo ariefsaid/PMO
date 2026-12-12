@@ -1,12 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { Icon } from '@/src/components/ui/icons';
-import { ListState } from '@/src/components/ui/ListState';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { lostReasonLabel } from '@/src/lib/lostReasons';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
+import { useFigureReport } from '@/src/components/blocks/figures';
 import { PROCUREMENT_STAGES, type ProcurementStage } from '@/src/lib/procurement/stage';
 import { formatMonthShort, formatTileMoney } from '@/src/lib/format';
 import { tileMoneyLines } from '@/src/components/dashboard/restructure/currencyOrder';
@@ -92,7 +92,7 @@ export const SalesOverviewCard: React.FC<{
                           className="grid min-h-11 grid-cols-[minmax(7rem,12.5rem)_minmax(0,1fr)] items-center gap-x-3 text-control text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                           <span className="min-w-0 break-words py-1 text-right leading-tight">{name}</span>
                           <span className="flex min-w-0 items-center gap-2">
-                            {state.complete && state.currencies.size === 1 && <span aria-hidden className="h-[18px] min-w-0.5 rounded-r bg-primary" style={{ width: `${Math.max(1, (stage.weighted_value / max) * 75)}%` }} />}
+                            {state.complete && state.currencies.size === 1 && <span aria-hidden className="h-[18px] min-w-0.5 rounded-r bg-primary-text" style={{ width: `${Math.max(1, (stage.weighted_value / max) * 75)}%` }} />}
                             <span className="shrink-0 font-semibold tabular">{value}</span>
                           </span>
                         </Link>

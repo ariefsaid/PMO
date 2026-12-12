@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProcurementTab from '../tabs/ProcurementTab';
 
 // Same mock set as ProcurementBlock.floor.test.tsx (the shared list harness) — the
@@ -136,9 +136,9 @@ describe('ProcurementTab floor', () => {
     ];
     renderTab();
 
-    expect(screen.getByRole('tab', { name: /Needs you/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /^All/ })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Not in a procurement/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Needs you/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^All/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Not in a procurement/ })).not.toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Procurement view' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search procurements' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument();

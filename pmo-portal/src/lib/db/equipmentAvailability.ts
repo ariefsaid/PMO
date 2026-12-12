@@ -1,18 +1,18 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 
 /**
  * Equipment availability DAL (#2526, migrations 0985-0986). Everything moves through RPCs; nothing here sends `org_id`,
- * an actor or a stamp. The RPC types are not yet in the generated `database.types.ts` (no local database in the session
- * that wrote this): `rpc` below is the one cast, to be dropped when the types are regenerated.
+ * an actor or a stamp. The RPC types are in the generated `database.types.ts`, but the rate and amount arguments go on the wire as
+ * exact decimal TEXT, which the generated `number` cannot state: `rpc` below is the one cast, for that reason.
  */
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 const rpc = (name: string, args?: Record<string, unknown>): Promise<RpcResult> =>
   (supabase.rpc as unknown as (n: string, a?: Record<string, unknown>) => Promise<RpcResult>)(name, args);
 const call = async (name: string, args?: Record<string, unknown>): Promise<unknown> => {
   const { data, error } = await rpc(name, args);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return data;
 };
 
@@ -29,13 +29,11 @@ export interface RentalTermInput {
 /** Latest recorded state per machine, including previous months. Each response is bounded and deterministically ordered. */
 export async function listLatestStatusDays(assetIds: string[], asOf: string): Promise<StatusDayRow[]> {
   if (!assetIds.length) return [];
-  type Query = { select: (c: string) => Query; in: (c: string, v: string[]) => Query; lte: (c: string, v: string) => Query; order: (c: string, o?: { ascending: boolean }) => Query; range: (from: number, to: number) => Promise<RpcResult> };
-  const client = supabase as unknown as { from: (t: string) => Query };
   const found = new Map<string, StatusDayRow>();
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await client.from('equipment_status_days').select('asset_id, status_date, status, note')
+    const { data, error } = await supabase.from('equipment_status_days').select('asset_id, status_date, status, note')
       .in('asset_id', assetIds).lte('status_date', asOf).order('status_date', { ascending: false }).order('asset_id').range(offset, offset + 999);
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const page = (data ?? []) as StatusDayRow[];
     for (const row of page) if (!found.has(row.asset_id)) found.set(row.asset_id, row);
     if (page.length < 1000 || found.size === assetIds.length) return [...found.values()];
@@ -63,7 +61,7 @@ export async function addProof(assetId: string, proofDate: string, fileName: str
 /** Uploads the file to the private bucket at the path the proof row returned (RLS: status roles only). */
 export async function uploadProof(path: string, file: File): Promise<void> {
   const { error } = await supabase.storage.from('equipment-proof').upload(path, file, { upsert: false });
-  if (error) throw new AppError(error.message);
+  if (error) throw toAppError(error);
 }
 export async function getMetrics(assetIds: string[], from: string, to: string, grain: 'day' | 'week' | 'month'): Promise<MetricsRow[]> {
   return ((await call('equipment_metrics', { p_asset_ids: assetIds, p_from: from, p_to: to, p_grain: grain })) ?? []) as MetricsRow[];
@@ -76,12 +74,10 @@ export async function setOwnership(assetId: string, ownership: 'owned' | 'rented
 }
 export interface RentalTermRow { id: string; vendor_id: string; rate: number; basis: 'hour' | 'day' | 'month'; currency: string; rented_from: string; rented_to: string | null }
 export async function listRentalTerms(assetId: string): Promise<RentalTermRow[]> {
-  type Query = { select: (columns: string) => Query; eq: (column: string, value: string) => Query; order: (column: string, options: { ascending: boolean }) => Query; range: (from: number, to: number) => Promise<RpcResult> };
-  const client = supabase as unknown as { from: (table: string) => Query };
   const rows: RentalTermRow[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await client.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to').eq('asset_id', assetId).order('rented_from', { ascending: false }).range(offset, offset + 999);
-    if (error) throw new AppError(error.message, error.code);
+    const { data, error } = await supabase.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to').eq('asset_id', assetId).order('rented_from', { ascending: false }).range(offset, offset + 999);
+    if (error) throw toAppError(error);
     const page = (data ?? []) as RentalTermRow[];
     rows.push(...page);
     if (page.length < 1000) return rows;
@@ -92,7 +88,7 @@ export async function saveRentalTerm(term: RentalTermInput): Promise<string> {
 }
 export async function endRentalTerm(termId: string, date: string): Promise<void> {
   const { error } = await supabase.rpc('end_equipment_rental_term', { p_id: termId, p_to: date });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 export async function changeRentalRate(assetId: string, effectiveOn: string, newRate: string): Promise<string> {
   return (await call('change_equipment_rental_rate', { p_asset: assetId, p_effective_on: effectiveOn, p_new_rate: newRate })) as string;
@@ -119,7 +115,7 @@ export async function rentalCheck(assetId: string, from: string, to: string, inv
 }
 export async function proofUrl(path: string): Promise<string> {
   const { data, error } = await supabase.storage.from('equipment-proof').createSignedUrl(path, 60);
-  if (error) throw new AppError(error.message);
+  if (error) throw toAppError(error);
   if (!data?.signedUrl) throw new AppError('Proof link is unavailable');
   return data.signedUrl;
 }

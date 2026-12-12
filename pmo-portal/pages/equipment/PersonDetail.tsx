@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordHeader, RecordSection, RecordStack, StatusPill, buttonClasses } from '@/src/components/ui';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePersonChecklist } from '@/src/hooks/useClearance';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';
@@ -32,14 +37,17 @@ const PersonDetail: React.FC = () => {
     sub={t('equipment:people.notFoundSub', 'They may have been archived, or you may not have access.')}
     action={{ label: t('equipment:expiry.title', 'Expiring documents'), onClick: () => navigate('/equipment/expiring') }} /></>;
   return (
-    <div>
-      {back}
-      {/* One header: name, the on-record state, the code; Mark as left is a record action in the menu. */}
-      <RecordHeader panelInset clampNameOnMobile actionsOnTitleRow name={q.data.name}
+    <RecordShell
+      trail={[{ label: t('equipment:people.title', 'People'), href: '/equipment/people' }, { label: q.data.name }]}
+      back={{ label: t('equipment:people.title', 'People'), onBack: () => navigate('/equipment/people') }}
+      items={[]} value="" onChange={() => undefined}
+      ariaLabel={t('equipment:people.sections', 'Person sections')} idBase="equipment-person"
+      /* One header: name, the on-record state, the code; Mark as left is a record action in the menu. */
+      header={<RecordHeader panelInset clampNameOnMobile actionsOnTitleRow name={q.data.name}
         status={<StatusPill variant="neutral">{t('equipment:people.active', 'Active')}</StatusPill>}
         meta={<span className="record-id">{q.data.code}</span>}
         menuItems={mayMarkLeft ? [{ key: 'left', label: t('administration:people.markLeft', 'Mark as left'), danger: true, onSelect: () => setLeaving(true) }] : undefined}
-        menuLabel={t('equipment:people.actions', 'Person actions')} />
+        menuLabel={t('equipment:people.actions', 'Person actions')} />}>
       <RecordStack>
       {/* Walk H2: the checklist read as an empty heading when it was a text link; it is a section with its progress and an Open action. */}
       {showClearance && (
@@ -56,7 +64,7 @@ const PersonDetail: React.FC = () => {
       <ExpiryDocumentsCard kind="person" subjectId={q.data.id} />
       </RecordStack>
       <MarkLeftDialog person={leaving ? q.data : null} onClose={() => setLeaving(false)} />
-    </div>
+    </RecordShell>
   );
 };
 export default PersonDetail;

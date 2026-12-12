@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, SelectField, TextField } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { ImportWizard } from '@/src/components/import';
 import { makeRateCatalogueImportDescriptor } from '@/src/lib/import';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';

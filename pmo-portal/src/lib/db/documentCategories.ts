@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Enums } from '@/src/lib/supabase/database.types';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
@@ -22,7 +22,7 @@ export interface DocumentCategory {
   hidden_job_roles?: string[];
 }
 
-function fail(error: { message: string; code?: string; details?: string }): never { throw new AppError(error.message, error.code, error.details); }
+function fail(error: { message: string; code?: string; details?: string }): never { throw toAppError(error); }
 
 export async function listDocumentCategories(): Promise<DocumentCategory[]> {
   // Both lists have no provable ceiling (an organisation adds categories and viewer roles), so both are paged rather

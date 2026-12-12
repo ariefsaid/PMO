@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DocumentCategory } from '@/src/lib/db/documentCategories';
 
 const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn() }));
@@ -117,5 +117,12 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     for (const box of within(card).getAllByRole('checkbox')) expect(box).toBeDisabled();
     expect(screen.queryByTestId('document-category-new')).not.toBeInTheDocument();
+  });
+
+  it('T2 #3478: renders the category list inside a SettingsSection', async () => {
+    const { container } = wrap();
+    await screen.findByTestId('document-category-c-inv');
+    expect(container.querySelector('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Document categories' })).toBeInTheDocument();
   });
 });

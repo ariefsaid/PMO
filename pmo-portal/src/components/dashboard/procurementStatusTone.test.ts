@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Constants } from '@/src/lib/supabase/database.types';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { procurementStatusTone } from './procurementStatusTone';
 
 const SERIES_VALUES = Object.values(chartTheme.series);

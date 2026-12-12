@@ -3,7 +3,7 @@ import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 vi.unmock('@/pages/project-detail/BoqDisciplinePicker'); // test/setup.ts stubs it for the contract-area suites
 const h = vi.hoisted(() => ({ on: true, allowed: true, mutate: vi.fn(), list: [{ id: 'civ', code: 'CIV', name: 'Civil' }] as Array<{ id: string; code: string; name: string }> }));

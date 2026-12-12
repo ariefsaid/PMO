@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button, Icon } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 
 export interface PrintActionBarProps {
   title: string;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsGroup, SettingsGroups } from '@/src/components/admin/SettingsGroup';
+import { SettingsGroups } from '@/src/components/admin/SettingsGroup';
+import { AdminSection, SettingSlot } from '../SettingSlot';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { SectionName } from '@/src/components/admin/SectionName';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
@@ -39,40 +40,42 @@ export default function AccountingPanel({ label }: PanelProps) {
       <SectionName name={label('accounting')} />
       <AccountingStatus />
       <SettingsGroups>
-        <SettingsGroup
+        <AdminSection
           id="accounting-tax"
           title={settingsGroupLabel(t, 'accounting-tax')}
           note={may('manage', 'orgAccounting') ? undefined : t('administration:admin.taxDefault.adminOnly', 'Only an Admin can change this.')}
         >
-          <OrgTaxDefault />
-          <OrgFiscalYearStart />
-          <OrgWithholdingAccount />
-          <OrgVendorTaxAccounts />
-          <OrgDownPaymentItem />
-        </SettingsGroup>
-        <SettingsGroup id="accounting-approvals" title={settingsGroupLabel(t, 'accounting-approvals')}>
-          <SpendApprovers />
-          <OrgProcurementGates />
-          <OrgThreeWayMatch />
-          <OrgClaimOverCap />
-          <div id="work-order-checklist" className="scroll-mt-4">
-            <OrgSwitchSetting setting="workOrderChecklist"
-              label={t('billingSteps:settings.workOrderChecklist.label', 'Edit issued work-order checklists')}
-              helper={t('billingSteps:settings.workOrderChecklist.helper', 'When on, billing-step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders.')} />
-          </div>
-        </SettingsGroup>
-        <SettingsGroup id="accounting-orders" title={settingsGroupLabel(t, 'accounting-orders')}>
-          <OrgHidePrices />
-          <ModuleGate module="modulePurchasingExtras"><OrderJobRolesSection /><PurchaseOrderSettingsSection /></ModuleGate>
-          <ModuleGate module="modulePurchasingExtras"><OrgPaymentChannels /></ModuleGate>
-          <ModuleGate module="modulePurchasingExtras"><OrgPurchaseLines /></ModuleGate>
-          <OrgOrderNeededBy />
-        </SettingsGroup>
-        <SettingsGroup id="accounting-posting" title={settingsGroupLabel(t, 'accounting-posting')}>
-          <StockIssueCostSettings />
-          <BudgetAccountMap />
-          <ExpenseAccountMap />
-        </SettingsGroup>
+          <SettingSlot><OrgTaxDefault /></SettingSlot>
+          <SettingSlot><OrgFiscalYearStart /></SettingSlot>
+          <SettingSlot><OrgWithholdingAccount /></SettingSlot>
+          <SettingSlot><OrgVendorTaxAccounts /></SettingSlot>
+          <SettingSlot><OrgDownPaymentItem /></SettingSlot>
+        </AdminSection>
+        <AdminSection id="accounting-approvals" title={settingsGroupLabel(t, 'accounting-approvals')}>
+          <SettingSlot><SpendApprovers /></SettingSlot>
+          <SettingSlot><OrgProcurementGates /></SettingSlot>
+          <SettingSlot><OrgThreeWayMatch /></SettingSlot>
+          <SettingSlot><OrgClaimOverCap /></SettingSlot>
+          <SettingSlot>
+            <div id="work-order-checklist" className="scroll-mt-4">
+              <OrgSwitchSetting setting="workOrderChecklist"
+                label={t('billingSteps:settings.workOrderChecklist.label', 'Edit issued work-order checklists')}
+                helper={t('billingSteps:settings.workOrderChecklist.helper', 'When on, billing-step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders.')} />
+            </div>
+          </SettingSlot>
+        </AdminSection>
+        <AdminSection id="accounting-orders" title={settingsGroupLabel(t, 'accounting-orders')}>
+          <SettingSlot><OrgHidePrices /></SettingSlot>
+          <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrderJobRolesSection /></SettingSlot><SettingSlot><PurchaseOrderSettingsSection /></SettingSlot></ModuleGate>
+          <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrgPaymentChannels /></SettingSlot></ModuleGate>
+          <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrgPurchaseLines /></SettingSlot></ModuleGate>
+          <SettingSlot><OrgOrderNeededBy /></SettingSlot>
+        </AdminSection>
+        <AdminSection id="accounting-posting" title={settingsGroupLabel(t, 'accounting-posting')}>
+          <SettingSlot><StockIssueCostSettings /></SettingSlot>
+          <SettingSlot><BudgetAccountMap /></SettingSlot>
+          <SettingSlot><ExpenseAccountMap /></SettingSlot>
+        </AdminSection>
       </SettingsGroups>
     </div>
   );

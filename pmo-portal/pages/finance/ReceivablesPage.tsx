@@ -1,9 +1,14 @@
 import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Icon, ListState, PageHeader, ViewToggle } from '@/src/components/ui';
-import { KPIRow, KPITile } from '@/src/components/ui/KPITile';
-import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
+import { KPITile } from '@/src/components/blocks/figures';
+import { ReceivablesTiles } from '@/pages/finance/receivables/ReceivablesLayout';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { figureCols, moneyTileProps } from '@/src/components/finance/moneyTile';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { useReceivablesPagePosition } from '@/src/hooks/useReceivablesPagePosition';
@@ -172,51 +177,49 @@ export default function ReceivablesPage() {
 
   return (
     <FigureScope>
-    <div className="flex min-w-0 flex-col">
-      <PageHeader
-        title={t('finance:receivables.title', 'Receivables')}
-        help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
-        helpSubject={t('finance:receivables.title', 'Receivables')}
-        className="order-1"
-        action={<div className="flex flex-wrap items-center gap-2">
-          <BillingBoardLink />
-          <BillingPlanLink />
-          {canCreateInvoice && <div data-testid="receivables-header-new-invoice"><Button type="button" variant={view === 'invoices' ? 'primary' : 'outline'} onClick={openNewInvoice}><Icon name="plus" />{t('finance:area.newInvoice', 'New invoice')}</Button></div>}
-          {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
-        </div>}
-      />
-
+    <ListPage
+      title={t('finance:receivables.title', 'Receivables')}
+      help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
+      helpSubject={t('finance:receivables.title', 'Receivables')}
+      primaryAction={<div className="flex flex-wrap items-center gap-2">
+        <BillingBoardLink />
+        <BillingPlanLink />
+        {canCreateInvoice && <div data-testid="receivables-header-new-invoice"><Button type="button" variant={view === 'invoices' ? 'primary' : 'outline'} onClick={openNewInvoice}><Icon name="plus" />{t('finance:area.newInvoice', 'New invoice')}</Button></div>}
+        {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
+      </div>}
+    >
+      <div className="flex min-w-0 flex-col p-3">
       <div className="order-2 mb-3"><FigureHiddenLine /></div>
 
       <div className={view === 'payments' ? 'order-6 min-w-0' : 'order-4 max-sm:order-5 min-w-0'}>
-        <KPIRow aria-label={t('finance:receivables.figures', 'Receivables figures')} className={`mb-5 ${figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}`}>
+        <ReceivablesTiles label={t('finance:receivables.figures', 'Receivables figures')} columns={figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}>
           <KPITile
-            icon="grid" tone="blue" label={t('finance:receivables.owed', 'Owed to you')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
+            icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Owed to you')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
             value={owedTile?.value ?? null} exactValue={owedTile?.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={owedTile || receivablesPending || receivablesError ? undefined : unknownReason(owedUnknown)} hiddenLink={seeInvoices}
             help={t('finance:receivables.owedHelp', 'Known outstanding balances on submitted and unpaid client invoices, including tax.')}
           />
           <KPITile
-            icon="grid" tone="red" label={t('finance:receivables.overdue', 'Overdue')} caption={receivablesPending || receivablesError || overduePercent == null ? undefined : t('finance:receivables.overduePercent', '{{percent}}% of owed', { percent: overduePercent })}
+            icon="alert" tone="red" label={t('finance:receivables.overdue', 'Overdue')} caption={receivablesPending || receivablesError || overduePercent == null ? undefined : t('finance:receivables.overduePercent', '{{percent}}% of owed', { percent: overduePercent })}
             value={overdueTile?.value ?? null} exactValue={overdueTile?.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={overdueTile || receivablesPending || receivablesError ? undefined : unknownReason(overdueUnknown)} hiddenLink={seeInvoices}
             help={t('finance:receivables.overdueHelp', 'Known overdue balances divided by known owed balances in the same currency. Invoice count includes invoices with an unknown balance.')}
           />
           <KPITile
-            icon="grid" tone="amber" label={t('finance:receivables.dueNext30', 'Due in next 30 days')}
+            icon="cal" tone="amber" label={t('finance:receivables.dueNext30', 'Due in next 30 days')}
             caption={!receivablesPending && !receivablesError && dueSoon[0] ? t('finance:receivables.nextDue', 'next due {{date}}', { date: formatDay(dueSoon[0].due) }) : undefined}
             value={receivablesPending || receivablesError ? null : dueSoonTile.value} exactValue={receivablesPending || receivablesError ? undefined : dueSoonTile.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={!receivablesPending && !receivablesError && dueSoonTile.value == null && dueSoonUnknown > 0 ? unknownReason(dueSoonUnknown) : undefined} hiddenLink={seeInvoices}
             help={t('finance:receivables.dueHelp', 'Open invoices with a due date from today through 30 days from today, using the invoice date, client terms, and ERP due date.')}
           />
           <KPITile
-            icon="grid" tone="green" label={t('finance:receivables.receivedThisMonth', 'Received this month')}
+            icon="inbox" tone="green" label={t('finance:receivables.receivedThisMonth', 'Received this month')}
             caption={!cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonthWithAmount', '{{delta}} vs last month ({{previous}})', { delta: cashDelta, previous: formatTileMoney((lastMonthCash.totals[cashComparisonCurrency] ?? 0) / 100, cashComparisonCurrency) }) : undefined}
             value={cashPending || cashError || thisMonthCash.unknown ? null : cashTile.value} exactValue={cashPending || cashError || thisMonthCash.unknown ? undefined : cashTile.exactValue} loading={cashPending} error={cashError}
             unavailableReason={!cashPending && !cashError && thisMonthCash.unknown ? t('finance:receivables.receiptUnknown', { defaultValue: '{{count}} receipt amounts unknown', count: thisMonthCash.unknown }) : undefined}
             help={t('finance:receivables.receivedHelp', 'Cash received on non-cancelled payments dated in this calendar month, compared with the previous calendar month.')}
           />
-        </KPIRow>
+        </ReceivablesTiles>
         {cashError && <ListState
           variant="error"
           title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
@@ -260,7 +263,8 @@ export default function ReceivablesPage() {
             : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}
         </div>
       </section>
-    </div>
+      </div>
+    </ListPage>
     </FigureScope>
   );
 }

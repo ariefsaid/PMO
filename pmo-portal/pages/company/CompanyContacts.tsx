@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useContactsByCompany } from '@/src/hooks/useContacts';
 
 /**
- * The company record's primary-contact fact (CROSS-68): the first contact, in the record header.
+ * The company record's primary-contact fact (CROSS-68): the first contact in the record header. Nobody chooses a primary contact, so the label is neutral.
  * The full list is the record's Contacts collection, on the shared list block (#3278).
  */
 
@@ -17,7 +17,7 @@ export const PrimaryContactField: React.FC<{ companyId: string }> = ({ companyId
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-control font-semibold text-muted-foreground">
-        {t('companyDetail.field.primaryContact', 'Primary contact')}
+        {t('crm:companyContactLabel', 'Contact')}
       </dt>
       <dd className="text-control text-foreground">
         <Link

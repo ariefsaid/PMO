@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EntityFormModal, FormGrid, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useSaveSectionPlan } from '@/src/hooks/useWorkOrderSections';
 import { PLAN_KINDS, planValueProblem, type PlanKind } from '@/src/lib/workOrderPlanVsActual';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';

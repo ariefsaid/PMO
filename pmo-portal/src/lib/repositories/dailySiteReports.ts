@@ -5,6 +5,7 @@ import type { DailySiteReportRepository } from './contracts/dailySiteReports';
 
 export const dailySiteReportRepository: DailySiteReportRepository = {
   list: dal.listReports,
+  countByStatus: dal.countReportsByStatus,
   get: dal.getReport,
   listIdleReasons: dal.listIdleReasons,
   listWeatherConditions: dal.listWeatherConditions,
@@ -30,5 +31,6 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   validateRoles: getDailyReportValidateRoles,
   setValidateRoles: setDailyReportValidateRoles,
   uploadPhoto: dal.uploadPhoto,
+  removePhoto: dal.removePaperFormPhoto,
   photoUrl: dal.photoUrl,
 };

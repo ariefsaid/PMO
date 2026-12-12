@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 
 const { roleState, operatorState, listState, mutations, panelMounts, pcmSwitchState } = vi.hoisted(() => ({
@@ -191,6 +191,8 @@ vi.mock('@/src/hooks/useOrgProjectNumberPattern', () => ({
   }),
   ORG_PROJECT_NUMBER_PATTERN_KEY: 'org-project-number-pattern',
 }));
+vi.mock('./YourPlan', () => ({ default: () => <div>Plan panel</div> }));
+vi.mock('./AdministrationTerminology', () => ({ default: () => <div>Terminology panel</div> }));
 vi.mock('./AdministrationExchangeRates', () => ({
   default: () => <div>Exchange rates panel</div>,
 }));
@@ -214,6 +216,7 @@ vi.mock('@/src/components/admin/AgentCostMetrics', () => ({
 
 import { AppRoutes } from '../App';
 import { warmAdministrationPanels } from './__tests__/warmPanels';
+import { ADMINISTRATION_SECTIONS } from '@/src/components/shell/navRegistry';
 
 // The Administration route is a lazy chunk whose cold jsdom evaluation costs seconds. A journey
 // that navigates into it (or deep-links a section) suspends on that import inside its wait
@@ -705,4 +708,52 @@ describe('TC-PC-19 Administration scheduled-reports route access', () => {
     renderShell('/administration/scheduled-reports', 'Project Manager', false, false, 'project_manager');
     expect(screen.getByText(/Administration is an Admin, Executive, or platform Operator area/)).toBeInTheDocument();
   });
+});
+
+// Literal baseline of the existing section navigation and route gates, captured before #2986's refactor.
+const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
+  { id: 'users', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'people', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
+  { id: 'document-types', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
+  { id: 'integrations', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'modules', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'accounting', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'projects', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'task-templates', nav: ['Admin'], gate: ['Admin', 'Executive'] },
+  { id: 'plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'credits', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'exchange-rates', nav: ['Admin', 'Finance'], gate: ['Admin', 'Finance'] },
+  { id: 'terminology', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'document-categories', nav: ['Admin'], gate: ['Admin'] },
+  { id: 'cost-attribution', nav: ['Admin', 'Executive', 'Finance'], gate: ['Admin', 'Executive', 'Finance'] },
+  { id: 'scheduled-reports', nav: ['Admin'], gate: ['Admin'] },
+  { id: 'usage', nav: [], gate: [] },
+  { id: 'features', nav: [], gate: [] },
+];
+const VIEWER_ROLES: Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'];
+
+describe('Administration section behavior for each viewer role (#2986)', () => {
+  it('covers every registered section', () => {
+    expect(SECTION_BEHAVIOUR.map(({ id }) => id).sort()).toEqual(ADMINISTRATION_SECTIONS.map(({ id }) => id).sort());
+  });
+  it.each(VIEWER_ROLES)('lists the existing sections for %s', async (role) => {
+    renderShell('/administration/people', role);
+    const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
+    const paths = within(nav).getAllByRole('link').map((link) => link.getAttribute('href'));
+    for (const { id, nav: roles } of SECTION_BEHAVIOUR) {
+      expect(paths.includes(`/administration/${id}`), `${id} for ${role}`).toBe(roles.includes(role));
+    }
+  });
+
+  it.each(SECTION_BEHAVIOUR.flatMap((entry) => VIEWER_ROLES.map((role) => [entry, role] as const)))(
+    '$id gate for %s', async ({ id, gate }, role) => {
+      renderShell(`/administration/${id}`, role);
+      if (gate.includes(role)) {
+        await screen.findByTestId(`administration-panel-${id}${id === 'document-categories' ? '-section' : ''}`);
+      } else {
+        await screen.findByText(/Administration is an Admin, Executive, or platform Operator area|Exchange rates are available|Document categories are managed|Scheduled reports are managed|Operator-only access/i);
+        expect(screen.queryByTestId(`administration-panel-${id}${id === 'document-categories' ? '-section' : ''}`)).not.toBeInTheDocument();
+      }
+    }, 10000,
+  );
 });

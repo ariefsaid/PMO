@@ -16,7 +16,7 @@
  */
 import React, { useEffect, useRef, useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useFocusTrap } from '@/src/hooks/useFocusTrap';
 import { useAssistantPanel, type TranscriptEntry, type TrailStep } from '@/src/hooks/useAssistantPanel';
 import { useAgentAttachments } from '@/src/hooks/useAgentAttachments';
@@ -24,6 +24,7 @@ import type { AgentThreadListItem } from '@/src/lib/db/agentThreads';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { repositories } from '@/src/lib/repositories';
 import type { AgentRunStatus } from '@/src/lib/agent/runtime/port';
+import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import { Chat } from './Chat';
 import { PromptBar } from './PromptBar';
 import { LoadingState } from './LoadingState';
@@ -185,6 +186,14 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
     hasPendingQuestion,
     openThread,
   } = useAssistantPanel();
+
+  const { pendingRunId, clearPendingRun } = useAgentRuntimeContext();
+  // A run requested from outside the panel (the bell) is resumed here, where the thread state lives.
+  useEffect(() => {
+    if (!pendingRunId) return;
+    void openThread(pendingRunId);
+    clearPendingRun?.();
+  }, [pendingRunId, openThread, clearPendingRun]);
 
   const isDesktop = useIsDesktop();
   const panelRef = useRef<HTMLElement>(null);

@@ -1,8 +1,10 @@
 import React from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useMaterialRequest, useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
+import { useWorkOrderMaterialCompletion } from '@/src/hooks/useStockSiteWork';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { formatDayYear } from '@/src/lib/format';
@@ -32,6 +34,9 @@ const DeliveryNotePrintPage: React.FC = () => {
   const orgName = useOrgName();
   const reqQuery = useMaterialRequest(requestId);
   const settingsQuery = useDeliveryNoteSettings();
+  // #3103: what is left of each item on this work order, from the one material completion read (the same figures as that screen).
+  const completion = useWorkOrderMaterialCompletion(reqQuery.data?.workOrderId);
+  const balanceOf = new Map((completion.data?.rows ?? []).map((r) => [r.itemId, r.balance]));
   // The work order, project, destination and item names come with the request in its one read.
   const req = reqQuery.data;
   const wo = req?.workOrder;
@@ -95,6 +100,7 @@ const DeliveryNotePrintPage: React.FC = () => {
       label: t('deliveryNote.project', 'Project'),
       value: project ? projectDisplayName(project) : '—',
     },
+    ...(req.manifestNumber ? [{ label: t('deliveryNote.manifestNumber', 'Manifest number'), value: req.manifestNumber }] : []),
     ...(destWarehouse
       ? [
           {
@@ -143,6 +149,16 @@ const DeliveryNotePrintPage: React.FC = () => {
       header: t('deliveryNote.unit', 'Unit'),
       width: '80px',
       render: (line) => <span className="text-muted-foreground">{line.unitCode ?? '—'}</span>,
+    },
+    {
+      key: 'balance',
+      header: t('deliveryNote.workOrderBalance', 'Work order balance'),
+      align: 'right',
+      width: '120px',
+      render: (line) => {
+        const b = balanceOf.get(line.itemId);
+        return <span className="tabular-nums" data-testid="delivery-note-balance">{b === undefined ? '—' : formatQuantity(b, getNumberLocale())}</span>;
+      },
     },
     {
       key: 'remarks',

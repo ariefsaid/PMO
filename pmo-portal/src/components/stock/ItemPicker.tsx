@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useStockItems } from '@/src/hooks/useStock';
 
 export interface ItemPickerProps {

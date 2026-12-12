@@ -5,7 +5,10 @@ import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAttendanceTimeRoles, useSaveAttendanceTimeRoles } from '@/src/hooks/useAttendanceSecondRecords';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
-import { Button, FieldError, ListState, useToast } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';
 import { RoleChecklist } from '@/src/components/admin/RoleChecklist';
 

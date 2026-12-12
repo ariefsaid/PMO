@@ -1,107 +1,105 @@
 ---
 name: ask-matt
-description: Ask which skill or flow fits your situation. A router over the skills in this repo. Project-upgraded override — the main flow here is PMO's per-issue loop, and in a Director session the Director drives it; this router serves humans and dispatched agents needing orientation.
+description: Ask which skill or flow fits your situation. A router over the skills in this repo.
 disable-model-invocation: true
 ---
 
-# Ask Matt (PMO edition)
+# Ask Matt
 
 You don't remember every skill, so ask.
 
-A **flow** is a path through the skills. In this repo most work travels **the per-issue loop**
-(CLAUDE.md "Operating model"), driven by the **Director** — the human owner does not schedule
-sessions or carry context between them; the Director dispatches each phase and the owner decides at
-checkpoints. Two on-ramps merge onto the loop. Everything else is standalone, or a vocabulary layer
-underneath.
+Before stating what a skill does or recommending a step be skipped, read that skill's SKILL.md: the summaries here are for orientation only.
 
-## Before you route: who decides, and who runs it
+A **flow** is a path through the skills. Most paths run along one **main flow**, and two **on-ramps** merge onto it. Everything else is standalone, or a vocabulary layer that runs underneath.
 
-**Three actors, not two** — owner · Director · factory (SSSF ADWs, `adws/`, `/sssf`). Upstream Matt
-skills model only *human* and *agent*, so they default every decision to the human. This repo does not.
+## The main flow: idea → ship
 
-**Escalate to the owner only when the question is** commercial (market, price, packaging, what a
-customer accepts) · irreversible and outside a signed milestone brief · a scope-versus-time trade that
-changes what ships · or a fact only the owner holds. **Everything else the Director decides**, says in
-a line with its reasoning, and proceeds — architecture, schema shape, library choice, test strategy,
-ticket structure, sequencing inside a signed scope. Record as **`OD-`** (owner-locked) or **`DD-`**
-(Director, revisitable any time) in `docs/decisions.md`.
+The route most work travels. You have an idea and want it built.
 
-**Then pick the executor** (`docs/factory-workflow.md` § Executor routing): a bounded code or FE slice
-→ **factory** (`adws/adw_simple_sdlc.py`, `--builder fe_builder --reviewer fe_reviewer` for UI);
-money-path / SoD / auth / token-custody and anything cross-cutting → **Director-dispatched**, never the
-factory; foggy or multi-issue → `/wayfinder` first. Inside a **signed milestone brief** the Director
-chains issues without per-issue owner pauses and the owner reviews at milestone boundaries. The
-Director still owns the binding gates: CI green on every PR (the full suite runs there, not on the
-shared Mac), mutation checks, rendered verification. The factory's green is an inner loop, not a phase gate.
+1. **`/grilling`** sharpens the idea by interview. When the idea uses a domain term or touches a past ruling it also calls `/domain-modeling`, which records what it learns in `docs/glossary.md` and `docs/adr/`.
+2. **Branch: can you settle every question in conversation?** If a question needs a runnable answer (state, business logic, a UI you have to see), detour through a prototype, bridged by **`/handoff`** in both directions (a prototype lives in its own directory, which is exactly what `/handoff` is for; see Phase boundaries):
+   - **`/handoff`** out, then open a fresh session against that file,
+   - **`/prototype`** to answer the question with throwaway code,
+   - **`/handoff`** back what you learned, and reference it from the original idea thread.
+3. **Branch: is this a multi-session build?**
+   - **Yes** → **`/to-spec`** (turn the thread into a spec), then **`/to-tickets`** to split it into tracer-bullet tickets, each declaring its **blocking edges**. Then work the tickets one of two ways:
+     - **`/implement`** per ticket, **`/clear`ing context between each one**. On a local tracker that's one file per ticket under `.scratch/<feature>/issues/`, worked blockers-first by hand; on a real tracker the edges become native blocking links, so any ticket whose blockers are done can be grabbed. Each ticket is self-contained, so the last one's context is disposable.
+     - **`/implement` with the spec** for the whole spec in one run (its whole-spec mode). It reads the tickets as a **task graph**, runs implementer subagents across the ready **frontier** in parallel, and lands everything on one **integration branch**. Reach for it when you'd rather orchestrate the build than drive each ticket yourself.
+   - **No** → **`/implement`** right here, in the same context window.
 
-**One page for all of it: [`docs/factory-workflow.md`](../../docs/factory-workflow.md).**
+   Either way, the code gets built by driving **`/tdd`** (one red-green slice at a time) and closes out with **`/code-review-and-quality`**, a review of the diff on five axes, with area files for security, performance and the rest. `/implement` runs both per ticket; in whole-spec mode its implementers each drive `/tdd`, and it runs one review over the integration branch. Reach for **`/tdd`** on its own when you just want to build a concrete behaviour test-first without a full spec, and **`/code-review-and-quality`** on its own whenever you want to review a branch or PR against a fixed point.
 
-## The main flow: the per-issue loop (idea → ship)
+   When the work goes up as a pull request, **`/pr`** shapes the body: the smallest visual that shows the change, before/after evidence that it works, and a one-way or two-way door call. It's model-invoked, so the agent reaches for it whenever it writes a PR.
 
-1. **Intake** — `/grill-with-docs` sharpens the issue against the domain docs (glossary at
-   `docs/glossary.md`, ADRs, `docs/decisions.md`). Owner answers land here, batched — this is the
-   owner's main hands-on moment.
-2. **Spec** — `feature-forge` (new behavior, interview workshop) / `spec-miner` (existing code,
-   reverse-engineering) / `/to-spec` (the thread already holds the requirements — synthesis, no
-   interview). All three emit `docs/specs/<feature>.spec.md` in EARS + `AC-###` form.
-3. **Design+Plan** — `eng-planner` (role agent) → `docs/plans/`, ADRs as needed.
-4. **Build** — per the executor routing above. **Factory** slices run `adws/adw_simple_sdlc.py`
-   (plan → build → gate-fix ×3 → cross-family review-revise ×2 → retest → commit → document); the
-   inner gate is typecheck + lint + vitest, plus pgTAP under one db-lock hold when the run touches
-   `supabase/`. **Director-dispatched** slices use `/implement` per task and `/tdd` at pre-agreed
-   seams, with fresh context per task (a worktree off `dev`). Nobody hand-clears context between
-   tickets — session boundaries do it. Role contracts (`.claude/agents/*.md`) are injected
-   mechanically into ADW prompts; don't re-instruct them per brief.
-5. **Review** — `/code-review` = the 3-axis battery (Spec, Quality, Security — always).
-6. **Discover** — rendered pass on UI changes (`docs/qa-portfolio.md`).
-7. **Cover/Accept** — each `AC-###` proven at its owning layer (ADR-0010).
-8. **Ship** — `release-engineer` (role agent): branch → PR to `dev`. Promotion `dev`→`main` is
-   gated by CI's automatic `verify` + `integration` run on that PR; `main`→production is owner-only.
+4. **`/retro`** closes the loop. After a build, and especially one that went sideways, it looks back over the session and suggests changes to the agent's **environment**, not the code: navigation pointers, automated checks, the coding standards `/code-review-and-quality` enforces, steering files, tooling. Mechanical mistakes become deterministic checks; judgement calls become coding standards. The next build then starts from a better environment.
 
-**Branch — does a question need a runnable answer** (state, business logic, a UI you must see)?
-Detour through **`/prototype`** (throwaway code, exempt from TDD), bridged by **`/handoff`** in both
-directions, then fold what you learned back into the issue thread.
+### Context hygiene
+
+Keep steps 1–3 in **one unbroken context window** (don't compact or clear until after `/to-tickets`) so the grilling, spec, and tickets all build on the same thinking. Each `/implement` then starts fresh, working from the ticket. Run `/retro` in the session it's looking back on, before you clear; after clearing, point it at that session's log instead.
+
+The limit on this is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone)**: the window (~150k tokens on state-of-the-art models) within which the model still reasons sharply. If a session approaches it before `/to-tickets`, don't push on degraded; `/compact` at the nearest phase boundary and carry on (see Phase boundaries).
 
 ## On-ramps
 
-- **`/wayfinder`** — the effort is **too big for one issue and wrapped in fog**. Charts a shared map
-  of **decision tickets** on GitHub issues (`wayfinder:map` label) and resolves them one at a time
-  until the way is clear; what exits wayfinder enters the loop as ordinary issues. Every ticket carries
-  a **resolver label** — `wayfinder:owner` · `wayfinder:director` · `wayfinder:factory` — set by the
-  decision-rights test above. A charting session that puts twenty questions to the owner has mis-sorted
-  its frontier. Frontier = any open ticket whose blockers are closed — a work queue, not a human's memory.
-  **Invocation is just `/wayfinder <map>`** — the skill queries the owner frontier across *all* maps and
-  decides for itself whether this is a grill session (drain every owner ticket) or a drive session (chain
-  director tickets). The owner should never have to say which kind it is, or name the sibling maps.
-- **`/triage`** — inbound issues get the five canonical labels (`docs/agents/triage-labels.md`)
-  before they enter the loop. **Public-repo rule applies to every label and comment** (CLAUDE.md
-  banner).
+A starting situation that generates work, then merges onto the main flow.
 
-- **`/sssf`** — operate the factory itself: create/run/update an ADW, manage the roster in
-  `sssf.config.yaml`, watch a run in the visualizer. ⚑ the trace DB is **worktree-local**
-  (`<worktree>/adws/adw_data/sssf.db`) — archive it **before** `git worktree remove`, or the run
-  record is lost. Run ADWs tmux-detached (they outlive the harness background cap).
+- **Bugs and requests piling up** → **`/triage`**. It moves issues through triage roles and produces agent-ready issues, which **`/implement`** later picks up.
+
+  Triage is only for issues **you didn't create**: bug reports, incoming feature requests, anything that arrives raw. Tickets that `/to-tickets` produced are already agent-ready, so **don't triage them**.
+
+- **Something's broken** → **`/diagnosing-bugs`**. For the hard ones: the bug that resists a first glance, the intermittent flake, the regression that crept in between two known-good states. It refuses to theorise until it has a **tight feedback loop** (one command that already goes red on *this* bug), then fixes with a regression test. Once the fix is in, run **`/retro`** in the same session to ask what would have prevented the bug; where the real finding is that there's no good seam to lock it down, that's a job for **the `/codebase-design` audit**.
+
+- **A huge, foggy effort: a greenfield project or a huge feature build, too big for one session** → **`/wayfinder`**, the most cognitively demanding flow here. When the way from here to the destination isn't visible yet, it charts a **shared map** of **decision tickets** on the issue tracker and resolves them one at a time, producing **decisions, not deliverables**, until the fog is pushed back and the way is clear. Where **`/grilling`** sharpens an idea you can hold in one session, wayfinder is for the idea you can't, and it's slower and denser, so save it for exactly that, never a well-scoped feature.
+
+  When the map clears, **it hands off, it doesn't build**: merge onto the main flow at **`/to-spec`**, which collapses the map's linked decisions into a buildable plan, then `/to-tickets` and `/implement` as usual. Looping the map straight into `/implement` skips that collapse and throws the linked detail away, so go straight to `/implement` only when the effort turned out genuinely small.
+
+## Codebase health
+
+Not feature work, just upkeep.
+
+- **The `/codebase-design` audit** (its `audit.md`, run only when the owner asks) runs whenever you have a spare moment to keep the codebase good for agents to operate in. It surfaces **deepening opportunities**; picking one _generates an idea_ you can take into the main flow at `/grilling`. It's the survey that finds the candidates; **`/codebase-design`** (below) is the bench you design the chosen one on.
+
+## Vocabulary underneath
+
+Two model-invoked references that run *beneath* the other skills, each the single source of truth for its vocabulary. Reach for them directly when the **words**, not the process, are the problem; or let the skills above pull them in.
+
+- **`/domain-modeling`**: sharpen the project's *domain* language: challenge a fuzzy term, resolve an overloaded word ("account" doing three jobs), record a hard-to-reverse decision as an ADR. It's the active discipline `/grilling` drives to keep `docs/glossary.md` a clean glossary.
+- **`/codebase-design`** is the deep-module vocabulary (module, interface, depth, seam, adapter, leverage, locality) for designing a module's *shape*: a lot of behaviour behind a small interface at a clean seam. `/tdd` and the `/codebase-design` audit both speak it.
+
+## Phase boundaries
+
+A **phase** is a chunk of work inside a session: the grilling, the implementation, the QA. At the **boundary** between two of them you have five options, and picking between them is the fuzziest decision in this whole map:
+
+- **Continue**: stay put. Costs nothing, loses nothing.
+- **`/clear`**: empty the window, when nothing here matters to what's next.
+- **`/handoff`** writes a portable markdown file. Narrow: only for a **new harness**, a **new directory**, a **colleague**, or forking a side task **mid-phase**. What it buys is portability.
+- **Subagent**: send a tightly-scoped task to its own window and get a report back.
+- **`/compact`** compresses this context and seeds a fresh session with it. The **default**, at the bottom of the tree rather than the first reach.
+
+Read [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md) for the ordered tree: the five questions, the reasoning behind each branch, and why the primary-source cost makes **Continue** the one to rule out first. Make the decision **at** a boundary; mid-phase, continue or split the rest into subagents.
 
 ## Standalone
 
-- **`/diagnosing-bugs`** — systematic root-cause work before any fix (Claude sessions may use
-  superpowers' systematic-debugging instead; same discipline).
-- **`/research`** — time-boxed reading with a written conclusion; feeds Intake or an ADR.
-- **`/resolving-merge-conflicts`**, **`/teach`**, **`/writing-for-agents`** — what they say.
-- **`/wizard`** — generate an interactive bash walkthrough for steps only a human can perform
-  (dashboards, credentials). **`/to-questionnaire`** — turn an unanswerable decision into a
-  questionnaire for someone else. **`/wait-what`** — re-pitch a message that didn't land.
-- **`/improve-codebase-architecture`** — standards-driven refactor proposals; lands as ordinary
-  issues, never as drive-by restructuring inside a feature branch.
+Off the main flow entirely.
 
-## The vocabulary layer
+- **`/grilling`** is the interview primitive itself: rounds, the frontier, facts are the agent's job and decisions are yours. `/triage`, `/wayfinder` and the `/codebase-design` audit all run it internally.
+- **`/prototype`** is a small, throwaway program that answers one design question: does this state model feel right, or what should this UI look like. Throwaway is a constraint on how the code is written, not a promise to destroy it: the answer folds into the real code, and the prototype itself is kept as a **primary source** on a `prototype/<name>` branch out of main, pointed at from the implementation issue. It's the detour in step 2 of the main flow, but reach for it any time a design question is hard to settle on paper.
+- **`/research`**: delegate reading legwork to a **background agent**: it investigates a question against **primary sources**, then leaves a cited Markdown file in the repo. Keep working while it reads. The file it produces is something to take *into* the main flow at `/grilling`, since research feeds the thinking rather than replacing it.
+- **`/to-questionnaire`** comes in when the thing blocking you isn't in your head or the codebase but in **someone else's**, and it writes them a questionnaire to fill in. It's the inverse of `/grilling`: instead of interviewing you about the subject, it interviews you about the **send** (who it's going to, what you need back) and aims the questions at the gap. What comes back is material for `/grilling` or `/to-spec`.
+- **`/wizard`** is for the steps only a **human** can take: provisioning infrastructure, setting up credentials or CI secrets, clicking through an unfamiliar third-party dashboard, running a one-off migration or cutover. It generates an interactive bash script that opens each URL, captures each value, and writes it into `.env` and GitHub secrets, so the procedure stops being something you re-explain to an agent every time. Model-invoked, so the agent reaches for it the moment it hits a wall only you can pass. If the agent could just do it itself, it should; this is for where a human is genuinely in the loop.
+- **`/wait-what`** is the corrective for a message that didn't land. Use it mid-conversation, inside any other skill, and the agent re-pitches what it just said with the context you were missing, in plain English, using the `docs/glossary.md` vocabulary. It works after the fact; `/grilling` is the upfront cure, because a shared language agreed early is what stops the jargon arriving at all.
+- **`/teach`**: learn a concept over multiple sessions, using the current directory as a stateful workspace.
+- **`/writing-for-agents`** is the reference for writing documents agents consume: skills, AGENTS.md, pointed-at docs.
 
-**`/domain-modeling`** maintains the glossary (`docs/glossary.md`) and flags ADR conflicts. Reached
-via `/grill-with-docs` — created lazily, never scaffolded upfront. Use the glossary's terms in issue
-titles, test names, and specs; drift to synonyms is a signal.
+## Precondition
 
-## Not in this router
+The issue tracker, the triage labels and the domain docs are described in `docs/agents/`.
 
-The design/UI skill family (impeccable, taste, ui-ux-pro-max, design-review…) is owned per
-CLAUDE.md's skill-ownership table; gstack's `/qa` `/cso` `/ship` own browser-QA/security/deploy.
-When two skills could own a concern, the CLAUDE.md table wins.
+## Also in this repo
+
+- **Getting work to `dev`**: every change, features included, rides a batch branch and is pushed once (`docs/burst.md`). `/pr` shapes the batch's pull request body.
+- **`/technical-writing`**: the standard for text a person reads: docs, PR bodies, issues. It carries the slop patterns and Simplified Technical English as side files.
+- **`/verification-skill`**: builds and maintains a scripted "drive the app and prove it" skill for this project.
+- **`/recall`**: rebuilds your recent working context on a topic from past sessions and the shared record. Model-invoked, so "catch me up on X" reaches it.
+- **`/arena`**: several candidates attempt one task in parallel; you pick a base and graft the best parts of the rest.
+- **Screens**: `/restructure` composes or recomposes a screen, with `impeccable`, `taste` and `stageshow`. `/friction-walk` walks the running app as a first-time person.

@@ -1,9 +1,13 @@
-import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
-import { Avatar } from '@/src/components/ui/Avatar';
+import { WithheldPrice } from '@/src/components/blocks/figures';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FigureHiddenLine, Icon, RecordSection, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/ui';
+import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
+import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
+import { FigureHiddenLine, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/blocks/figures';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Icon } from '@/src/components/blocks/Icon';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import type { LedgerRow } from '@/src/lib/db/procurementLedger';
@@ -300,13 +304,13 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   // The record's one hidden-figures line lives here, so any figure hidden on the record keeps this block.
   const anyHidden = shown.some((entry) => entry.hidden) || (figureScope?.hidden.length ?? 0) > 0;
   // No figure, no hidden figure and no budget line: no empty block.
-  if (!maySeePrices) return <section data-testid="procurement-money-summary" className="border-t border-border pt-3"><WithheldPrice /></section>;
+  if (!maySeePrices) return <section data-testid="procurement-money-summary" className="@container"><WithheldPrice /></section>;
   if (visible.length === 0 && !anyHidden && !budgetSignal && !isEngineer) return null;
   // When another panel (e.g. Budget impact) already owns the figures and only a hidden-figures line remains,
   // show that line directly without an empty "Money" heading above it.
   if (visible.length === 0 && !budgetSignal && !isEngineer && omitRequestedEqualTo != null) {
     return (
-      <section data-testid="procurement-money-summary" className="border-t border-border pt-3">
+      <section data-testid="procurement-money-summary" className="@container">
         <FigureHiddenLine compact className="text-control text-muted-foreground" />
       </section>
     );
@@ -314,11 +318,11 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
 
   // Header band content (after the stage track): label, budget line, figures, then the hidden-figures line it reports.
   return (
-    <section data-testid="procurement-money-summary" aria-labelledby="procurement-money-heading" className="border-t border-border pt-3">
+    <section data-testid="procurement-money-summary" aria-labelledby="procurement-money-heading" className="@container">
       <h2 id="procurement-money-heading" className="text-control font-semibold text-foreground">{t('money.title', { defaultValue: 'Money · {{currency}}, before tax', currency: procurement.currency })}</h2>
       {budgetSignal != null && budgetSignal !== false && <p className="mt-3 text-control font-normal text-muted-foreground">{budgetSignal}</p>}
       {visible.length > 0 && (
-          <div className="mt-3 flex flex-col gap-y-4 sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-8 sm:gap-y-4">
+          <div className="mt-3 flex flex-col gap-y-4 @md:flex-row @md:flex-wrap @md:items-end @md:gap-x-8 @md:gap-y-4">
             {visible.map(({ kind }) => {
               const figure = money[kind];
               const lead = kind === leadKind;
@@ -387,11 +391,13 @@ export interface ProcurementTimelineProps {
   onFullHistory: () => void;
   focusedRecordId?: string;
   workOrderLinks?: Record<string, { id: string; label: string }>;
+  /** `section` (default): a record section in the page body. `panel`: the activity panel in the side column. */
+  variant?: 'section' | 'panel';
 }
 
 const NO_PARENTS: readonly ProcurementFileParent[] = [];
 
-export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procurement, ledgerRows, linkedDocuments, isEngineer, canWriteFiles, canWriteRequestFiles = false, uploadedById, onFullHistory, focusedRecordId, workOrderLinks = {} }) => {
+export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procurement, ledgerRows, linkedDocuments, isEngineer, canWriteFiles, canWriteRequestFiles = false, uploadedById, onFullHistory, focusedRecordId, workOrderLinks = {}, variant = 'section' }) => {
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
   const [filter, setFilter] = useState<'all' | 'financial' | 'has-file'>('all');
@@ -459,82 +465,93 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
   const [filesWanted, setFilesWanted] = useState(Boolean(focusedRecordId));
   const filesBatch = useProcurementFilesBatch(procurement.id, filesWanted ? fileParents : NO_PARENTS);
 
+  const fullHistory = <button type="button" onClick={onFullHistory} className="shrink-0 text-sm font-medium text-primary-text underline underline-offset-2">{t('timeline.fullHistory', 'Full history')}</button>;
+  const filters = (
+    <div role="group" aria-label={t('timeline.filterLabel', 'Timeline filter')} className="mb-3 flex flex-wrap gap-1.5">
+      {(['all', 'financial', 'has-file'] as const).map((value) => {
+        const active = filter === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setFilter(value)}
+            className={[
+              'inline-flex h-7 items-center rounded-full border px-2.5 text-sm font-medium transition-colors',
+              'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              active
+                ? 'border-primary/30 bg-primary/10 text-[hsl(var(--nav-active-text))]'
+                : 'border-input bg-background text-muted-foreground hover:text-foreground',
+            ].join(' ')}
+          >
+            {value === 'all' ? t('timeline.all', 'All') : value === 'financial' ? t('timeline.financial', 'Financial') : t('timeline.hasFile', 'Has file')}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const rows = visible.length === 0 ? <p className="py-4 text-sm text-muted-foreground">{t('timeline.empty', 'No activity recorded yet.')}</p> : (
+    <ActivityTimeline>
+      {visible.map((entry) => (
+        <ActivityTimelineItem
+          key={entry.id}
+          id={entry.ledger ? `cost-${entry.ledger.recordId}` : undefined}
+          data-testid="procurement-timeline-row"
+          icon={<Icon name={entry.icon} />}
+          tone={entry.source === 'accounting-system' ? 'violet' : entry.approval ? 'success' : 'neutral'}
+        >
+          <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined} onToggle={(event) => { if (event.currentTarget.open) setFilesWanted(true); }}>
+            <summary className="block cursor-pointer list-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <span className="flex items-baseline justify-between gap-x-3">
+                <span className="min-w-0 text-sm font-medium">{entry.label}{entry.number ? <span className="ml-1 record-id text-foreground">{entry.number}</span> : null}</span>
+                {entry.amount != null && entry.currency && !isEngineer && maySeePrices && (
+                  <span className="whitespace-nowrap text-sm font-medium tabular-nums">{formatCurrency(Number(entry.amount), entry.currency)}</span>
+                )}
+              </span>
+              <span className="block text-support text-muted-foreground">{showDate(entry.date, t('timeline.dateMissing', 'Date not recorded'))}</span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                {entry.actor && <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <Avatar name={entry.actor} size="xs" decorative fallback="" />
+                  <span>{entry.actor}</span>
+                </span>}
+                {entry.facts?.map((fact) => <span key={fact}>{fact}</span>)}
+                {entry.note && <span>{entry.note}</span>}
+                {entry.source === 'accounting-system' && <span>{t('timeline.fromAccounting', 'from accounting system')}</span>}
+              </span>
+            </summary>
+            <div className="mt-2 border-l border-border pl-3 text-sm text-muted-foreground">
+              {entry.erp && <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-1"><dt>{t('details.supplier', 'Supplier')}</dt><dd>{entry.erp.supplier ?? '—'}</dd><dt>{t('timeline.status', 'Status')}</dt><dd>{entry.erp.erpStatus ?? '—'}</dd><dt>{t('timeline.dueDate', 'Due date')}</dt><dd>{showDate(entry.erp.dueDate, t('timeline.dateMissing', 'Date not recorded'))}{entry.overdueDays ? ` · ${t('timeline.overdue', { defaultValue: 'Overdue {{days}} days', days: entry.overdueDays })}` : ''}</dd></dl>}
+              {entry.ledger && <>
+                {workOrderLinks[entry.ledger.recordId] && <p>{t('timeline.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${workOrderLinks[entry.ledger.recordId].id}`}>{workOrderLinks[entry.ledger.recordId].label}</Link></p>}
+                {entry.ledger.groupRef && <p>{t('timeline.groupRef', 'Group ref')} · {entry.ledger.groupRef}</p>}
+                {(() => {
+                  const phase = phaseByType[entry.ledger.type];
+                  const canWrite = canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles);
+                  // The attach action stays mounted for a writer, as a closed entry offered it before the read cut; the reads wait for an open.
+                  if (!filesWanted && !canWrite) return null;
+                  const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
+                  return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} deferReads={!filesWanted} canWrite={canWrite} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
+                })()}
+              </>}
+            </div>
+          </details>
+        </ActivityTimelineItem>
+      ))}
+    </ActivityTimeline>
+  );
+
+  if (variant === 'panel') {
+    return (
+      <ActivityPanel data-testid="procurement-timeline" title={t('timeline.title', 'Timeline')} actions={fullHistory}>
+        {filters}
+        {rows}
+      </ActivityPanel>
+    );
+  }
   return (
-    <RecordSection
-      data-testid="procurement-timeline"
-      title={t('timeline.title', 'Timeline')}
-      actions={<button type="button" onClick={onFullHistory} className="shrink-0 text-sm font-medium text-primary-text underline underline-offset-2">{t('timeline.fullHistory', 'Full history')}</button>}
-    >
-        <div role="group" aria-label={t('timeline.filterLabel', 'Timeline filter')} className="mb-3 flex flex-wrap gap-1.5">
-          {(['all', 'financial', 'has-file'] as const).map((value) => {
-            const active = filter === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(value)}
-                className={[
-                  'inline-flex h-7 items-center rounded-full border px-[10px] text-sm font-medium transition-colors',
-                  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                  active
-                    ? 'border-primary/30 bg-primary/10 text-[hsl(var(--nav-active-text))]'
-                    : 'border-input bg-background text-muted-foreground hover:text-foreground',
-                ].join(' ')}
-              >
-                {value === 'all' ? t('timeline.all', 'All') : value === 'financial' ? t('timeline.financial', 'Financial') : t('timeline.hasFile', 'Has file')}
-              </button>
-            );
-          })}
-        </div>
-        {visible.length === 0 ? <p className="py-4 text-sm text-muted-foreground">{t('timeline.empty', 'No activity recorded yet.')}</p> : (
-          <ol className="divide-y divide-border/70">
-            {visible.map((entry) => (
-              <li key={entry.id} id={entry.ledger ? `cost-${entry.ledger.recordId}` : undefined} data-testid="procurement-timeline-row" className="py-2.5 first:pt-0 last:pb-0">
-                <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined} onToggle={(event) => { if (event.currentTarget.open) setFilesWanted(true); }}>
-                  <summary className="grid cursor-pointer list-none grid-cols-[20px_92px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring max-[640px]:grid-cols-[20px_minmax(0,1fr)_auto]">
-                    <span aria-hidden="true" className={`grid size-5 place-items-center rounded-full ${entry.source === 'accounting-system' ? 'bg-violet/10 text-status-violet-text' : entry.approval ? 'bg-success/10 text-success-text' : 'bg-secondary text-secondary-foreground'}`}>
-                      <Icon name={entry.icon} className="size-3.5" />
-                    </span>
-                    <span className="whitespace-nowrap text-sm text-muted-foreground max-[640px]:col-start-2 max-[640px]:row-start-1">{showDate(entry.date, t('timeline.dateMissing', 'Date not recorded'))}</span>
-                    <span className="min-w-0 max-[640px]:col-start-2">
-                      <span className="block text-sm font-medium">{entry.label}{entry.number ? <span className="ml-1 record-id text-foreground">{entry.number}</span> : null}</span>
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                        {entry.actor && <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          <Avatar name={entry.actor} size="xs" decorative fallback="" />
-                          <span>{entry.actor}</span>
-                        </span>}
-                        {entry.facts?.map((fact) => <span key={fact}>{fact}</span>)}
-                        {entry.note && <span>{entry.note}</span>}
-                        {entry.source === 'accounting-system' && <span>{t('timeline.fromAccounting', 'from accounting system')}</span>}
-                      </span>
-                    </span>
-                    {entry.amount != null && entry.currency && !isEngineer && maySeePrices && (
-                      <span className="text-right max-[640px]:col-start-3 max-[640px]:row-start-1">
-                        <span className="whitespace-nowrap text-sm font-medium tabular-nums">{formatCurrency(Number(entry.amount), entry.currency)}</span>
-                      </span>
-                    )}
-                  </summary>
-                  <div className="ml-[128px] mt-2 border-l border-border pl-3 text-sm text-muted-foreground max-[640px]:ml-8">
-                    {entry.erp && <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-1"><dt>{t('details.supplier', 'Supplier')}</dt><dd>{entry.erp.supplier ?? '—'}</dd><dt>{t('timeline.status', 'Status')}</dt><dd>{entry.erp.erpStatus ?? '—'}</dd><dt>{t('timeline.dueDate', 'Due date')}</dt><dd>{showDate(entry.erp.dueDate, t('timeline.dateMissing', 'Date not recorded'))}{entry.overdueDays ? ` · ${t('timeline.overdue', { defaultValue: 'Overdue {{days}} days', days: entry.overdueDays })}` : ''}</dd></dl>}
-                    {entry.ledger && <>
-                      {workOrderLinks[entry.ledger.recordId] && <p>{t('timeline.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${workOrderLinks[entry.ledger.recordId].id}`}>{workOrderLinks[entry.ledger.recordId].label}</Link></p>}
-                      {entry.ledger.groupRef && <p>{t('timeline.groupRef', 'Group ref')} · {entry.ledger.groupRef}</p>}
-                      {(() => {
-                        const phase = phaseByType[entry.ledger.type];
-                        const canWrite = canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles);
-                        // The attach action stays mounted for a writer, as a closed entry offered it before the read cut; the reads wait for an open.
-                        if (!filesWanted && !canWrite) return null;
-                        const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
-                        return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} deferReads={!filesWanted} canWrite={canWrite} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
-                      })()}
-                    </>}
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ol>
-        )}
+    <RecordSection data-testid="procurement-timeline" title={t('timeline.title', 'Timeline')} actions={fullHistory}>
+      {filters}
+      {rows}
     </RecordSection>
   );
 };

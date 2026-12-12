@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, Card, CardHead, DateField, EntityFormModal, FormGrid, ReadState, ReasonDialog, resolveReadState, SelectField, StatusPill, TextArea, useToast, type SubmitError,
-} from '@/src/components/ui';
+import { resolveReadState } from '@/src/lib/ui/readStateModel';
+import { ReadState } from '@/src/components/blocks/ReadState';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useCanEnterRelease, useMedicalReleaseMutations, useMedicalReleases, useReleasePeople } from '@/src/hooks/useMedicalRelease';

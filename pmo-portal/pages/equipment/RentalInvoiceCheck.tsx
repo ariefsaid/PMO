@@ -1,8 +1,13 @@
 import HourlyRentalCheck from './HourlyRentalCheck';
 import React, { useEffect, useState } from 'react';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, ListState, NumberField, RecordSection, SelectField, TextField, type Column } from '@/src/components/ui';
+import { NumberField } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useRentalCheck } from '@/src/hooks/useEquipmentAvailability';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -10,6 +15,7 @@ import { formatTableMoney, formatIsoDay, normalizeLocalizedDecimal } from '@/src
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import type { RentalCheckDay } from '@/src/lib/db/equipmentAvailability';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type Asset = { id: string; code: string; name: string };
 type Props = { assets: Asset[]; today: string; monthFrom: string; statusLabel: (status: EquipmentStatus) => string; canIncludeUnproven?: boolean };
 

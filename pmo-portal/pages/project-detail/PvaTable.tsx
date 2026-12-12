@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 
 /** One figure cell: its text, and whether it is words (muted) or an overspend (danger, the word "over" in the text). */
 export interface PvaCell { text: React.ReactNode; tone?: 'words' | 'over'; testId?: string }

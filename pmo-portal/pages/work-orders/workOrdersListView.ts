@@ -12,7 +12,7 @@
  */
 import type { TFunction } from 'i18next';
 import type { ListFilterDef, ListFilterValues } from '../lists/ListFilterChips';
-import type { ListSummaryConfig } from '@/src/components/ui/ListPageSummary';
+import type { ListSummaryConfig } from '@/src/components/templates/ListPageSummary';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { WorkOrderStatus } from '@/src/lib/db/workOrders';

@@ -2,23 +2,18 @@ import { IncidentTaskLink } from '@/components/IncidentTaskLink';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  RecordHeader,
-  RecordShell,
-  tabId,
-  tabPanelId,
-  Card,
-  CardHead,
-  CardPad,
-  Button,
-  StatusPill,
-  ListState,
-  ConfirmDialog,
-  RecordActionZone,
-  Icon,
-  ProjectNameLink,
-  useToast,
-} from '@/src/components/ui';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useToast } from '@/src/components/blocks/Toast';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { can } from '@/src/auth/policy';
@@ -215,7 +210,7 @@ const IncidentDetail: React.FC = () => {
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         name={incident.type}
-        iconColor="hsl(var(--primary))"
+        iconColor="hsl(var(--primary-text))"
         icon={<Icon name="alert" />}
         status={
           <span className="flex items-center gap-2" data-testid="incident-pills" data-status={incident.status}>
@@ -230,12 +225,12 @@ const IncidentDetail: React.FC = () => {
             <span className="flex items-center gap-2">
               {canEditRootCause && !incident.root_cause && !rootCauseOpen && (
                 <Button variant="outline" size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}>
-                  {t('rootCause.add', 'Record the root cause')}
+                  <Icon name="plus" />{t('rootCause.add', 'Record the root cause')}
                 </Button>
               )}
               {canEdit && (
                 <Button variant="outline" size="sm" data-testid="incident-edit" onClick={() => setEditOpen(true)}>
-                  {t('action.edit', 'Edit')}
+                  <Icon name="pencil" />{t('action.edit', 'Edit')}
                 </Button>
               )}
             </span>

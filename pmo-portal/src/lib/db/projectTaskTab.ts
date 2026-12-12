@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { PAGE_SCAN_SIZE } from '@/src/lib/pagedRead';
 import type { TaskWithRefs } from './tasks';
 import type { TaskGroupRow } from './taskGroups';
@@ -29,7 +29,7 @@ export async function listProjectTaskTab(projectId: string): Promise<ProjectTask
       .order('id', { referencedTable: 'orders', ascending: true })
       .range(from, from + PAGE_SCAN_SIZE - 1, { referencedTable: 'tasks' })
       .range(from, from + PAGE_SCAN_SIZE - 1, { referencedTable: 'orders' });
-    if (error) throw new AppError(error.message, error.code);
+    if (error) throw toAppError(error);
     const page = data?.[0];
     if (!page) break;
     const tasks = page.tasks ?? [];

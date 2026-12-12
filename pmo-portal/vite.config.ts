@@ -10,7 +10,8 @@ import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVer
 import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
 import { startupPreload } from './src/lib/build/startupPreload';
-import { vendorChunkFor } from './src/lib/build/vendorChunk';
+import { codeSplittingGroups } from './src/lib/build/vendorChunk';
+import { startupGraph } from './src/lib/build/startupGraph';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
 
 // ADR-0042 §4: inline the product version + the deployed commit sha at build
@@ -92,7 +93,7 @@ const NODE_LOGIC_INCLUDE = [
   'src/components/meetings/minutesTailwind.css.test.ts',
   'src/components/timesheets/employeeChoiceLabels.test.ts',
   'src/components/ui/__tests__/DataTable.tableIds.test.ts',
-  'src/components/ui/__tests__/checkboxBorderContrast.test.ts',
+  'src/components/blocks/__tests__/checkboxBorderContrast.test.ts',
   'src/components/ui/__tests__/destructiveTintContrast.test.ts',
   'components/*.test.ts',
   'components/__tests__/*.test.ts',
@@ -185,30 +186,32 @@ export default defineConfig({
         },
       }
     : {}),
-  plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
+  plugins: [startupGraph(), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
     '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
     '/': ['src/lib/repositories/expenseClaims.ts'],
     '/approvals': ['src/lib/repositories/expenseClaims.ts'],
   }), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, '.'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, '.') },
+      // Unit tests only: Node loads the date-fns ESM barrel as ~250 files, about 1.2 s per test file
+      // (measured 2026-12-07; 21 of 50 sampled files paid it). The CommonJS barrel loads in ~0.1 s
+      // and exports the same functions. The build is not affected: rollup tree-shakes the barrel.
+      ...(process.env.VITEST
+        ? [{ find: /^date-fns$/, replacement: path.resolve(__dirname, 'node_modules/date-fns/index.cjs') }]
+        : []),
+    ],
   },
   build: {
     // AC-PHO-011: 'hidden' writes maps without the sourceMappingURL comment; postbuild uploads then deletes them.
     sourcemap: isDeployBuild(process.env) ? 'hidden' : false,
     rollupOptions: {
       output: {
-        // Vite 8 (rolldown) only accepts the function form of manualChunks.
-        // Behaviour is identical to the previous object form: each dep maps to
-        // the same named chunk (long-lived browser cache for rarely-changed
-        // vendor bundles).
         // Delegated to a TESTED module (src/lib/build/vendorChunk.ts). It used to be an inline
         // closure here, which is how the react rule came to match the literal 'react-router-dom'
         // while the router's code actually lives in node_modules/react-router/ — silently dropping
         // the router out of vendor-react for the whole v7 era, with every test green.
-        manualChunks: vendorChunkFor,
+        codeSplitting: { groups: codeSplittingGroups() },
       },
     },
   },

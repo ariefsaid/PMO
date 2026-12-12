@@ -1,15 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWinRate, type WinRateRange } from '@/src/hooks/useDashboard';
-import { ViewToggle, type ViewOption } from '@/src/components/ui/ViewToggle';
-import { ListState } from '@/src/components/ui/ListState';
+import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
+import { ListState } from '@/src/components/blocks/ListState';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { toIso, parseLocalDate } from '@/src/lib/calendar/monthMatrix';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { Tooltip } from '@/src/components/ui/Tooltip';
-import { useFigureReport } from '@/src/components/ui/useFigureScope';
-import { Icon } from '@/src/components/ui/icons';
-import { cn } from '@/src/components/ui/cn';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { useFigureReport } from '@/src/components/blocks/figures';
+import { Icon } from '@/src/components/blocks/Icon';
+import { cn } from '@/src/lib/ui/cn';
 import {
   calculateBidRates,
   type BidCurrencyTotals,
@@ -102,7 +102,7 @@ const WinRateFigure: React.FC<{
           aria-valuemax={100}
           className="block h-1 overflow-hidden rounded-full bg-secondary"
         >
-          <span className="block h-full rounded-full bg-primary" style={{ width: `${figure.rate === null ? 0 : figure.rate * 100}%` }} />
+          <span className="block h-full rounded-full bg-primary-text" style={{ width: `${figure.rate === null ? 0 : figure.rate * 100}%` }} />
         </span>
       </div>
     );
@@ -130,7 +130,7 @@ const WinRateFigure: React.FC<{
           aria-valuemax={100}
           className="block h-3 min-w-12 flex-1 overflow-hidden rounded-full bg-secondary"
         >
-          <span className="block h-full rounded-full bg-primary" style={{ width: `${figure.rate === null ? 0 : figure.rate * 100}%` }} />
+          <span className="block h-full rounded-full bg-primary-text" style={{ width: `${figure.rate === null ? 0 : figure.rate * 100}%` }} />
         </span>
         {detail && <span className="min-w-0 break-words text-control text-muted-foreground">{detail}</span>}
       </div>

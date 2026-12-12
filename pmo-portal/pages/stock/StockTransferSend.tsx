@@ -2,18 +2,26 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, UnsavedChangesDialog, ConfirmDialog, FormActions, FormGrid, FormSection, ListState, PageHeader, SelectField, TextField, MobileActionBar, useToast } from '@/src/components/ui';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { FormActions } from '@/src/components/ui';
+import { PageHeader } from '@/src/components/templates/PageHeader';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervisedSites, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
-import { useTransferRefresh, useIsTwoStep } from '@/src/hooks/useStockTransfers';
+import { useTransferRefresh, useIsTwoStep, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
-import { receiverCandidates } from '@/src/lib/stockReceivers';
+import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
 
 interface LineState { key: number; itemId: string | null; quantity: string }
@@ -37,14 +45,16 @@ const StockTransferSend: React.FC = () => {
   const nextKey = useRef(2);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [receiver, setReceiver] = useState('');
+  // null = untouched: the destination's site supervisor is then the default receiver (#3103); '' = the person chose nobody.
+  const [receiver, setReceiver] = useState<string | null>(null);
+  const supervisor = useDestinationSupervisor(to);
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: null, quantity: '' }]);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingLeave, setPendingLeave] = useState<{leave: () => void; stay: () => void} | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = !saved && Boolean(from || to || receiver || note || lines.some((l) => l.itemId || l.quantity));
+  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || lines.some((l) => l.itemId || l.quantity));
   const guardLeave = useUnsavedChangesGuard({dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({leave, stay})});
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
@@ -66,8 +76,9 @@ const StockTransferSend: React.FC = () => {
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Who may be named: a keeper of the destination or a field account (the delivery addressed to me); never the sender.
   // 2886: a supervisor's send goes to the destination's keeper, so only a keeper may be named.
-  const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '')
-    .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly]);
+  const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '', supervisor.data)
+    .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
+  const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (!twoStep) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
@@ -109,7 +120,7 @@ const StockTransferSend: React.FC = () => {
     if (Object.keys(next).length > 0) return;
     setBusy(true); setError('');
     try {
-      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiver || null, note, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: normalizeDecimal(l.quantity) })) }, requestId.current);
+      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: normalizeDecimal(l.quantity) })) }, requestId.current);
       await refresh();
       toast(t('transfers.sentToast'), '', 'success');
       setSaved(true);
@@ -126,9 +137,9 @@ const StockTransferSend: React.FC = () => {
           <div className="space-y-4">
             <FormGrid>
               <SelectField label={t('form.fromWarehouse')} required value={from} onChange={setFrom} options={sources.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
-              <SelectField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(''); }} options={destinations.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
+              <SelectField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} options={destinations.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
             </FormGrid>
-            <SelectField label={t('transfers.receiver')} value={receiver} onChange={setReceiver} options={candidates.map((p) => ({ value: p.id, label: p.full_name ?? '' }))} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} />
+            <SelectField label={t('transfers.receiver')} value={receiverValue} onChange={setReceiver} options={candidates.map((p) => ({ value: p.id, label: p.full_name ?? '' }))} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} />
           </div>
         </FormSection>
         <FormSection legend={t('form.sections.lines')}>

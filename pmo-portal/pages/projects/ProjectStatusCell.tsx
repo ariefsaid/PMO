@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '@/src/components/ui';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
 /** The row's one status mark: lifecycle name and exception tone in the pill; lateness is one warning-coloured line beneath. */

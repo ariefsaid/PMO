@@ -1,18 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  DataTable,
-  StatusPill,
-  Button,
-  Icon,
-  Card,
-  CardPad,
-  DateField,
-  SelectField,
-  ListState,
-  type Column,
-} from '@/src/components/ui';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { CardPad } from '@/src/components/blocks/Card';
+import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import {
   useIssueClosingReport,
@@ -22,7 +17,9 @@ import { formatClosingDuration } from '@/src/lib/incidents/closingDuration';
 import type { IssueClosingTimeReportRow } from '@/src/lib/db/issueClosingReport';
 import EffectiveHoursPanel from './EffectiveHoursPanel';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
+import type { StatTile } from '@/src/components/blocks/figures';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
 type DatePreset = '30d' | '90d' | 'ytd' | 'all' | 'custom';
 
 function toIsoDate(d: Date): string {
@@ -179,24 +176,27 @@ export const ClosingTimeReport: React.FC = () => {
 
   if (isSettingsPending) {
     return (
-      <div className="p-4 sm:p-6" data-testid="closing-report-loading">
-        <ListState variant="loading" shape="table" rows={6} />
+      <div data-testid="closing-report-loading">
+        <ListPage title={t('closingReport.title', 'Issue closing-time report')}>
+          <ListState variant="loading" shape="table" rows={6} />
+        </ListPage>
       </div>
     );
   }
 
   if (isSettingsError) return <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void retrySettings()} />;
 
+  const backToRegister = (
+    <Button variant="ghost" size="sm" onClick={() => navigate('/incidents')} aria-label={t('closingReport.backToRegister', 'Back to register')}>
+      <Icon name="back" />
+      {t('closingReport.backToRegister', 'Back to register')}
+    </Button>
+  );
+
   if (!settings?.enabled) {
     return (
-      <div className="p-4 sm:p-6 space-y-4" data-testid="closing-report-disabled">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/incidents')}>
-            <Icon name="back" />
-            {t('closingReport.backToRegister', 'Back to register')}
-          </Button>
-        </div>
-        <Card>
+      <div data-testid="closing-report-disabled">
+        <ListPage title={t('closingReport.title', 'Issue closing-time report')} primaryAction={backToRegister}>
           <CardPad className="text-center py-10 space-y-3">
             <Icon name="reports" className="mx-auto h-10 w-10 text-muted-foreground" />
             <h2 className="text-base font-semibold">{t('closingReport.title', 'Issue closing-time report')}</h2>
@@ -209,31 +209,35 @@ export const ClosingTimeReport: React.FC = () => {
               </Button>
             </div>
           </CardPad>
-        </Card>
+        </ListPage>
       </div>
     );
   }
 
-  return (
-    <div className="p-4 sm:p-6 space-y-6" data-testid="closing-time-report">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Button variant="ghost" size="sm" onClick={() => navigate('/incidents')} aria-label={t('closingReport.backToRegister', 'Back to register')}>
-              <Icon name="back" />
-              {t('closingReport.backToRegister', 'Back to register')}
-            </Button>
-          </div>
-          <h1 className="text-page font-semibold tracking-tight text-foreground">
-            {t('closingReport.title', 'Issue closing-time report')}
-          </h1>
-        </div>
-      </div>
+  const summaryTiles: StatTile[] = [
+    { label: t('closingReport.cards.totalIssues', 'Total issues'), value: summary.totalIssues },
+    {
+      label: t('closingReport.cards.closedIssues', 'Closed issues'),
+      value: summary.closedIssues,
+      sub: `(${t('closingReport.cards.closedRate', '{{percent}}% of total', { percent: summary.closedPercent })})`,
+    },
+    { label: t('closingReport.cards.avgClosingTime', 'Avg time to close'), value: formatClosingDuration(summary.overallAvgHours, t) },
+    {
+      label: t('closingReport.cards.stalledIssues', 'Stalled issues'),
+      value: summary.overdueIssues,
+      sub: t('closingReport.cards.stalledSub', 'Overdue and open'),
+    },
+  ];
 
+  return (
+    <div className="space-y-6" data-testid="closing-time-report">
+      <ListPage
+        title={t('closingReport.title', 'Issue closing-time report')}
+        primaryAction={backToRegister}
+        summary={reportQuery.isPending || reportQuery.isError ? undefined : { tiles: summaryTiles, tilesTestId: 'closing-report-kpis' }}
+      >
       {/* Filter Toolbar */}
-      <Card>
-        <CardPad className="flex flex-wrap items-end gap-4 py-3">
+      <div className="flex flex-wrap items-end gap-4 border-b px-3 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-control font-medium text-muted-foreground mr-1">
               {t('closingReport.dateRange', 'Date range')}:
@@ -294,72 +298,14 @@ export const ClosingTimeReport: React.FC = () => {
               ]}
             />
           </div>
-        </CardPad>
-      </Card>
-
-      {/* Summary KPI Cards */}
-      {!reportQuery.isPending && !reportQuery.isError && <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-4" data-testid="closing-report-kpis">
-        <div className="bg-card">
-          <CardPad className="p-4 space-y-1">
-            <span className="text-control text-muted-foreground">
-              {t('closingReport.cards.totalIssues', 'Total issues')}
-            </span>
-            <div className="text-metric font-semibold text-foreground">
-              {summary.totalIssues}
-            </div>
-          </CardPad>
-        </div>
-
-        <div className="bg-card">
-          <CardPad className="p-4 space-y-1">
-            <span className="text-control text-muted-foreground">
-              {t('closingReport.cards.closedIssues', 'Closed issues')}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-metric font-semibold text-foreground">
-                {summary.closedIssues}
-              </span>
-              <span className="text-control text-muted-foreground">
-                ({t('closingReport.cards.closedRate', '{{percent}}% of total', { percent: summary.closedPercent })})
-              </span>
-            </div>
-          </CardPad>
-        </div>
-
-        <div className="bg-card">
-          <CardPad className="p-4 space-y-1">
-            <span className="text-control text-muted-foreground">
-              {t('closingReport.cards.avgClosingTime', 'Avg time to close')}
-            </span>
-            <div className="text-metric font-semibold text-foreground">
-              {formatClosingDuration(summary.overallAvgHours, t)}
-            </div>
-          </CardPad>
-        </div>
-
-        <div className="bg-card">
-          <CardPad className="p-4 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-control text-muted-foreground">
-                {t('closingReport.cards.stalledIssues', 'Stalled issues')}
-              </span>
-            </div>
-            <div className={`text-metric font-semibold ${summary.overdueIssues > 0 ? 'text-warning-foreground' : 'text-foreground'}`}>
-              {summary.overdueIssues}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('closingReport.cards.stalledSub', 'Overdue and open')}
-            </p>
-          </CardPad>
-        </div>
-      </div>}
+      </div>
 
       {/* Data Table */}
       {/* A query that never fires stays `pending` forever: only show the skeleton while a read is in flight. */}
       {reportQuery.isPending && reportQuery.fetchStatus !== 'idle' ? (
         <ListState variant="loading" shape="table" rows={5} columns={6} />
       ) : reportQuery.isPending ? (
-        <Card>
+        <div>
           <CardPad className="text-center py-10 space-y-2" data-testid="closing-report-not-loaded">
             <h3 className="text-base font-semibold">
               {t('closingReport.notLoaded.title', 'The report cannot be shown')}
@@ -368,7 +314,7 @@ export const ClosingTimeReport: React.FC = () => {
               {t('closingReport.notLoaded.sub', 'Your role cannot view this report. Ask an administrator for access.')}
             </p>
           </CardPad>
-        </Card>
+        </div>
       ) : reportQuery.isError ? (
         <ListState
           variant="error"
@@ -377,7 +323,7 @@ export const ClosingTimeReport: React.FC = () => {
           onRetry={() => reportQuery.refetch()}
         />
       ) : rows.length === 0 ? (
-        <Card>
+        <div>
           <CardPad className="text-center py-10 space-y-2">
             <Icon name="search" className="mx-auto h-8 w-8 text-muted-foreground" />
             <h3 className="text-base font-semibold">
@@ -387,7 +333,7 @@ export const ClosingTimeReport: React.FC = () => {
               {t('closingReport.empty.sub', 'Try expanding the date range or selecting another department grouping.')}
             </p>
           </CardPad>
-        </Card>
+        </div>
       ) : (
         <DataTable
           columns={columns}
@@ -396,6 +342,7 @@ export const ClosingTimeReport: React.FC = () => {
           tableId="closing-time-report-table"
         />
       )}
+      </ListPage>
 
       {/* Effective working hours of one work order per day, beside the closing time (same range, same gate) */}
       <EffectiveHoursPanel from={dateRange.from} to={dateRange.to} />

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { formatMonthYearShort, formatTileMoney } from '@/src/lib/format';
 
 const tile = (cents: number, currency: string) => formatTileMoney(cents / 100, currency) ?? '—';

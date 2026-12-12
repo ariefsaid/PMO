@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, SelectField, TextField } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { REPORT_KINDS, type ReportFrequency, type ReportKind, type ScheduledReportInput, type ReportRecipientOption } from '@/src/lib/db/scheduledReports';
 import { NOTIFY_ROLES } from '@/src/lib/db/documentExpiry';
 
@@ -34,8 +35,9 @@ export const ScheduledReportFields: React.FC<{
           />}
           <SelectField
             label={t('scheduled.frequency', 'Repeats')} value={draft.frequency}
-            onChange={(f) => setDraft({ ...draft, frequency: f as ReportFrequency, weekday: f === 'weekly' ? (draft.weekday ?? 1) : null })}
-            options={[{ value: 'daily', label: t('scheduled.daily', 'Daily') }, { value: 'weekly', label: t('scheduled.weekly', 'Weekly') }]}
+            onChange={(f) => setDraft({ ...draft, frequency: f as ReportFrequency, weekday: f === 'weekly' ? (draft.weekday ?? 1) : null,
+              ...(f === 'hourly' ? { intervalHours: draft.intervalHours ?? 2, endTime: draft.endTime ?? '17:00' } : {}) })}
+            options={[{ value: 'daily', label: t('scheduled.daily', 'Daily') }, { value: 'weekly', label: t('scheduled.weekly', 'Weekly') }, { value: 'hourly', label: t('scheduled.hourly', 'Every few hours') }]}
           />
           {draft.frequency === 'weekly' ? (
             <SelectField
@@ -44,7 +46,13 @@ export const ScheduledReportFields: React.FC<{
               options={WEEKDAYS.map((d) => ({ value: String(d), label: dayLabel[d] }))}
             />
           ) : null}
-          <TextField label={t('scheduled.time', 'Send time')} type="time" value={draft.sendTime} required onChange={(sendTime) => setDraft({ ...draft, sendTime })} />
+          {draft.frequency === 'hourly' && <SelectField label={t('scheduled.intervalHours', 'Every (hours)')}
+            value={String(draft.intervalHours ?? 2)} onChange={(value) => setDraft({ ...draft, intervalHours: Number(value) })}
+            options={Array.from({ length: 23 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />}
+          <TextField label={draft.frequency === 'hourly' ? t('scheduled.from', 'From') : t('scheduled.time', 'Send time')} type="time" value={draft.sendTime} required onChange={(sendTime) => setDraft({ ...draft, sendTime })} />
+          {draft.frequency === 'hourly' && <TextField label={t('scheduled.until', 'Until')} type="time" value={draft.endTime ?? ''} required onChange={(endTime) => setDraft({ ...draft, endTime })} />}
+          {draft.frequency === 'hourly' && draft.endTime && draft.sendTime && draft.endTime <= draft.sendTime
+            ? <p role="alert" className="text-control text-destructive-text">{t('scheduled.endAfterStart', 'The end must be later than the start.')}</p> : null}
           <fieldset>
             <legend className="text-control text-muted-foreground">{t('scheduled.roles', 'Send to these roles')}</legend>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">

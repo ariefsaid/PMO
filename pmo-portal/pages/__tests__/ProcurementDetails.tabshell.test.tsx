@@ -101,7 +101,7 @@ vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useNavigate: () => navigate };
 });
-vi.mock('@/src/components/ui', async (orig) => {
+vi.mock('@/src/components/blocks/Toast', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useToast: () => ({ toast: vi.fn() }) };
 });
@@ -203,8 +203,9 @@ describe('ProcurementDetails — tabbed record shell (Slice 1)', () => {
   it('defaults to the Overview tab when no :tab param is present', () => {
     renderAt('/procurement/proc-001');
     expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
-    // The Overview panel keeps the existing case timeline content.
-    expect(within(screen.getByRole('tabpanel')).getByRole('heading', { name: /Timeline/ })).toBeInTheDocument();
+    // The Overview panel holds the order details; the case timeline sits in the side column beside it.
+    expect(within(screen.getByRole('tabpanel')).getByRole('region', { name: 'Order details' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Timeline/ })).toBeInTheDocument();
   });
 
   it('an unknown :tab param falls back to Overview', () => {

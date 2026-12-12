@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import Procurement from './Procurement';
 
 // filter_applied / search_used / procurement_detail_opened (board 'card' path) —

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ListState, type Column, type SortState } from '@/src/components/ui';
+import { ListState } from '@/src/components/blocks/ListState';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import SalesKanbanBoard from '../../components/SalesKanbanBoard';
 import DraggableSalesBoard from './DraggableSalesBoard';
@@ -8,6 +8,7 @@ import type { PipelineView } from '@/src/hooks/usePipelineView';
 import { ATTENTION_THRESHOLD_DAYS, type OpenFunnelStage } from '../../components/salesPipeline';
 import type { DealScope } from './pipelineListModel';
 
+import { DataTable, type Column, type SortState } from '@/src/components/templates/table';
 export interface PipelineResultsProps {
   state: 'loading' | 'empty' | 'error' | undefined;
   view: PipelineView;

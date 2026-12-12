@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
 /**
@@ -109,7 +109,7 @@ export const DISCIPLINE_NAME_MAX = 120;
  */
 export async function createCostDiscipline(input: CostDisciplineInput): Promise<string> {
   const { data, error } = await supabase.from('cost_disciplines').insert({ code: input.code, name: input.name }).select('id').single();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const id = (data as { id?: unknown } | null)?.id;
   if (typeof id !== 'string' || id === '') throw new AppError('the server added the discipline but returned no id');
   return id;
@@ -118,7 +118,7 @@ export async function createCostDiscipline(input: CostDisciplineInput): Promise<
 /** An update RLS filtered out returns no row: say so, never a silent success. */
 async function updateDiscipline(id: string, patch: { code?: string; name?: string; archived_at?: string }): Promise<void> {
   const { data, error } = await supabase.from('cost_disciplines').update(patch).eq('id', id).select('id');
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!Array.isArray(data) || data.length === 0) throw new AppError('only an Admin can change the discipline list', '42501');
 }
 
@@ -143,7 +143,7 @@ export async function setCostAttribution(source: AttributionSource, ids: string[
     p_work_order_id: nullableArg(attribution.workOrderId),
     p_discipline_id: nullableArg(attribution.disciplineId),
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return Number(data ?? 0);
 }
 

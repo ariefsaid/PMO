@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const { tasksState } = vi.hoisted(() => ({
   tasksState: {
@@ -60,7 +60,7 @@ describe('screen rules: My Tasks hierarchy and overdue emphasis', () => {
     const waiting = screen.getByTestId('my-tasks-waiting-summary');
     expect(waiting).toHaveClass('bg-waiting-surface');
     expect(within(waiting).getByTestId('my-tasks-open-count')).toHaveClass('text-metric');
-    expect(within(waiting).getByTestId('my-tasks-overdue-count')).toHaveClass('bg-status-danger-surface');
+    expect(within(waiting).getByTestId('my-tasks-overdue-count')).toHaveClass('bg-destructive/10', 'text-destructive-text');
     expect(within(waiting).getByTestId('my-tasks-overdue-count')).toHaveTextContent('3');
 
     const overdueRows = screen.getAllByTestId(/^my-task-late-status-/);

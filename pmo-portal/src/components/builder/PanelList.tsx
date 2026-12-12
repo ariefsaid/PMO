@@ -4,7 +4,7 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import type { PanelSpec } from '@/src/lib/viewspec/types';
 
 export interface PanelListProps {

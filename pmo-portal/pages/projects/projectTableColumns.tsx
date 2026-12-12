@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router';
 import { INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
-import { CompanyNameLink, ProgressBar, TaxBasisLabel, type Column, type ProgressTone } from '@/src/components/ui';
+import { ProgressBar, TaxBasisLabel, type ProgressTone } from '@/src/components/blocks/figures';
+import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { withCurrencyColumn } from '@/src/components/export';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -15,6 +16,7 @@ import { projectIconColor } from '../../components/projects';
 import { ProjectStatusCell } from './ProjectStatusCell';
 import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 
+import { type Column } from '@/src/components/templates/table';
 interface ProjectTableColumnInputs {
   filtered: ProjectWithRefs[];
   availability?: Record<string, { hasBudget: boolean; hasBudgetUsed: boolean; hasDelivery: boolean; hasActual: boolean; restricted: boolean }>;

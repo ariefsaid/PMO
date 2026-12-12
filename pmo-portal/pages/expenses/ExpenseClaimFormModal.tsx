@@ -1,8 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button, EntityFormModal, FormGrid, FormSection, SelectField, TextField, useEntityForm, type SubmitError,
-} from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -17,7 +18,7 @@ import { AdvanceLoadNotice } from './AdvanceLoadNotice';
 import { ProjectLoadNotice } from './ProjectLoadNotice';
 import type { ProjectLoad } from './useProjectChoices';
 import type { OwnAdvanceOptions } from './useOwnAdvanceOptions';
-import { DateField } from '@/src/components/ui/DateField';
+import { DateField } from '@/src/components/blocks/fields';
 
 /** S-12 (RF-060): before a NEW draft exists, say plainly when it will not reach accounting. PMO-only capture
  *  stays available; this is display only — it never blocks, switches posting on, or re-queues older claims. */

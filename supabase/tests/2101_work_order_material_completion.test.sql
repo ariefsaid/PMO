@@ -153,6 +153,8 @@ update stock_documents set work_order_id = '26950000-0000-0000-0000-000000000401
   (current_setting('tst.ret')::uuid, current_setting('tst.xin_pipe')::uuid, current_setting('tst.xout_pipe')::uuid,
    current_setting('tst.xin_free')::uuid);
 -- The report's count arithmetic applies only to an attributed count; the product decision to attribute site counts to work orders remains open.
+-- The posted work-order move above queued its commit-time pair check (2969); run it now so the table can be altered.
+set constraints stock_document_wo_transfer_post_check immediate;
 alter table stock_documents disable trigger zz_cost_attribution_check;
 update stock_documents set work_order_id = '26950000-0000-0000-0000-000000000401' where id = current_setting('tst.count')::uuid;
 alter table stock_documents enable trigger zz_cost_attribution_check;

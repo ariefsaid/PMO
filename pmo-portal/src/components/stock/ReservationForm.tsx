@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateField, EntityFormModal, FormGrid, SelectField, TextField, useToast, type SubmitError } from '@/src/components/ui';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { useToast } from '@/src/components/blocks/Toast';
 import { useIssuableProjects } from '@/src/hooks/useStock';
 import { useProjectWorkOrdersForStock } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useReservationRefresh } from '@/src/hooks/useStockReservations';

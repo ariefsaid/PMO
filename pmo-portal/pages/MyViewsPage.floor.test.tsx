@@ -43,8 +43,8 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => mockUsePermiss
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' }, session: { access_token: 'jwt' } }),
 }));
-vi.mock('@/src/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/components/ui')>();
+vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/blocks/Toast')>();
   return { ...actual, useToast: () => ({ toast: mockToast }) };
 });
 vi.mock('@/src/hooks/useAIComposer', () => ({ useAIComposer: () => ({ compose: vi.fn(), status: 'idle', error: null }) }));

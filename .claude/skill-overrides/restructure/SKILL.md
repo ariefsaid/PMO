@@ -1,172 +1,103 @@
 ---
 name: restructure
-description: Use when composing or recomposing a PMO app screen, restructuring its information and actions, or responding to an owner's complaint about hierarchy, density or layout.
+description: Use when redesigning, composing or recomposing a PMO app screen, when the owner asks for a better look or names ReUI as the model, or complains about hierarchy, density or layout.
 ---
 
 # Restructure
 
-Compose the whole screen around the person's job, inside PMO's tokens, with the owner as judge.
-A calm screen is information-rich: reduce reading and competing marks while preserving useful facts and actions.
-Use “restructure” in design briefs so craft skills work inside the established visual world.
+Compose the whole screen around the person's job, from library parts, toward the owner's reference image, with the owner as judge.
+A calm screen is information-rich: less reading and fewer competing marks, with every useful fact
+and action still there.
 
-## Authority and scope
+## Steps
 
-- Keep `DESIGN.md` tokens and shared controls; compose blocks, grouping, order and weight afresh because a reshuffle does not decide hierarchy.
-- Apply `docs/ux/screen-rules.md` to screens; external examples supply craft and evidence, never a replacement identity.
-- Freeze the feature floor before any edit; simplification cannot silently remove a figure, capability or safeguard.
-- Treat new data, calculations, routes and shared-component changes as explicit scope decisions; a screenshot cannot authorize business logic.
-- Follow the signed brief, current executor routing and release ceiling in `CLAUDE.md`; this skill grants no push, merge or deployment permission.
+1. **Job.** Write one line: who arrives, what they need to do, how they know it is done. Quote the
+   owner's words beside it. Render the current screen in its busiest useful state and walk the job.
+   *Done when* the job line and the points where the walk stalled are written down.
+2. **Feature floor.** Before changing anything, list every figure, chart, filter, action, menu,
+   drawer and export on the screen with `keep / move / drop`. A moved item names its new home and a
+   working link to it. A drop needs the owner's words naming that item; "simplify" is not permission.
+   The old screen's behaviour tests are part of the list: name each one that a drop would turn red.
+   A list with a drop goes to the owner and stops there; a list of only keep and move does not stop.
+   *Done when* every item has a disposition and the owner has answered each drop.
+3. **Reference, then library.** Open the reference picture for this screen: the owner's own, or the
+   one for its screen type in the main checkout's `docs/private/references/` (`reui/index.md` maps
+   screen types to the approved pictures; the folders beside it hold older captures). With neither,
+   save one with `node scripts/screen-shot.mjs <url> <out.png> 1440x1300`, or ask. A paid ReUI
+   block is look-only: copy its look with the free parts. Write the **promise list**: every control
+   and region visible in the picture, top to bottom (title band, counts, search, filters, column
+   chooser, badges, row actions, rows per page, pager), each marked `build`, `have` or `skip` with
+   the reason for a skip. Then list what the screen has today that the picture lacks, each marked
+   `kept`, `moved` (name the one control that still reaches it) or `proposed drop`. A proposed drop
+   stays on the screen until the owner names it. Show the owner this list before building; a missing filter costs one line
+   here and a rebuild later. Save the picture and the list in the main checkout as
+   `docs/private/look-proof/<screen>/reference.png` and `promise.md`, and capture `before.png` now.
+   Copy the shape of a finished screen: Users (`pages/admin-users/UserDirectory.tsx`) or project
+   Tasks (`pages/project-detail/tabs/TasksGrid.tsx`): one card, title band, one toolbar row, grid,
+   footer. For each promise, name the library part that gives it
+   (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
+   *Done when* every promise has a library part, or is named as a gap for the owner.
+4. **Compose the whole screen once.** Read [references/compose.md](references/compose.md). Decide the
+   one question the screen answers, the dominant block that answers it, and one grid; then build it
+   in a new file from those library parts, wire the existing data and handlers into it, and delete
+   the hand-built parts it replaces. Card-by-card patches do not decide hierarchy, and restyling a
+   hand-built part is the standing mistake.
+   *Done when* the running screen answers the job, every floor item has its home, and
+   `npm run check:ui-library` passes.
+5. **Side by side.** Capture the screen with `node scripts/screen-shot.mjs <local url> <out.png>`
+   (signed in as a seed user; `--as <email>` for another role) and put it next to the reference.
+   Walk the promise list against the capture: every `build` line is on screen, and every `moved` line is reached through its named control. Write each visible difference (row height, spacing, weight, colour, missing control) and
+   close it. *Done when* the list is empty or each remaining line has a reason.
+6. **Phone and states.** Compose 390 separately around the phone job: task and evidence first,
+   summary figures below. Render 1440 and 390, both themes, both languages, the top role and a
+   restricted role, and the empty, loading, error and long-content states.
+   *Done when* each of those has been looked at, and any not looked at is named.
+7. **Polish and measure.** Read [references/craft.md](references/craft.md), then run
+   [references/checks.md](references/checks.md).
+   Then run the `impeccable` skill's audit on the finished screen and save its five scores and the
+   findings you leave open as `audit.md` beside the pictures. The gallery refuses a screen without it.
+   *Done when* each check is clean or its finding is explained.
+8. **Owner judges.** Save `after.png` (and `after-390.png`) beside the reference and run
+   `node scripts/screen-gallery.mjs <screen>`; it refuses a screen with no reference, before, after
+   or promise list. Give the owner the page it writes and the local URL, claiming only what is visible. Before showing, ask of the after picture: would a person see at a glance that it follows
+   the reference and differs from the before? If not, return to step 4. One review, one fix round; if the shape still fails, return to step 3.
+   *Done when* the owner accepts the rendered result and the floor.
 
-## Records and resumption
-
-- Use the named screen's child issue under #806; create a missing child before intake so each screen has a durable record.
-- Keep every grill round, recommendation, owner answer, approved brief, direction, pick and closing comment on the issue so a successor does not ask twice.
-- Keep screenshots, reference evidence, Preserve and gate tables in `docs/private/restructure/<screen>/`; public issues contain roles and jobs only.
-- Keep reference images, product names, URLs and comparisons private; tracked records say “competitor review” where needed because the repository is public.
-- Before compaction or handoff, record mode, issue, owner words, frozen floor, source commits, current render, gates, unresolved items and next executable step in the private record.
-- Resume by reading that record and the issue's full comments, then the actual code and render; a prior “passed” claim cannot prove a later commit.
-- Add one line to Lessons for an owner catch the method missed; a run produces records, not a competing spec or standards document.
-
-## Start from what exists
-
-Use an isolated Orca worktree at the Director's named base (default `origin/dev`); preserve existing work on takeover.
-Read the issue and all comments, `PRODUCT.md`, `DESIGN.md`, `docs/ux/screen-rules.md`, `docs/ux/UX-STANDARD.md`, and the route code.
-Read the area's earlier-work and owner-design-comments files under `docs/private/restructure/_reference/` when present; request missing evidence rather than inventing its contents.
-Run `bash scripts/prior-art.sh <screen-term>` before proposing work; reopen an earlier spec only when a binding decision or dependency points to it.
-Render the current busiest useful state and walk its controls; code and screenshots together establish what must survive.
-
-## Two entry modes
-
-| Entry | Required input | Completion criterion |
-|---|---|---|
-| **With the owner** | Business grill below | Owner approves the brief before composition |
-| **Director-run** | Existing owner direction or complaint, quoted verbatim in the brief | Director records scope and assumptions; the owner's words remain binding |
-
-Director-run skips the grill; it does not infer consent to drop a feature or bypass the owner's final rendered judgement.
-An ambiguity about business meaning, a drop or conflicting owner directions goes to the Director/owner before dependent edits.
-
-## Run in this order
-
-### 1. Job and job walk
-
-Write one line: who arrives, what they need to do, and the observable finish; quote the owner's words beside it.
-Walk from arrival to finish, recording pass/fail and visible evidence for each check:
-
-1. The first step leads the eye and its primary control is reachable; competing chrome must not conceal the job.
-2. Each decision has its evidence beside it; a person should not decide blind.
-3. Every fact and action the job needs exists; a clean frame cannot compensate for missing work.
-4. Labels, repeated values and totals agree; the screen must tell the truth.
-5. Each reachable state permits progress or explains the remedy; a failed request must not become a dead end.
-6. Text, contrast, keyboard and touch minimums hold; the intended person must be able to use it.
-
-For each failure, name who does what and gets which wrong outcome; a preference is recorded as judgement.
-**Done:** job, owner words, state/role inventory and six-check walk are in the brief.
-
-#### With the owner: grill the business
-
-Use `grilling`: rounds of 5–7 numbered questions, recommended answer first, about work rather than visual design.
-Before recommending a figure or action, check that the data and permission exist in shipped code.
-Cover role and situation, first five seconds, arrival path, frequency per area/role, phone job, what can move, primary action per state, restricted information, screenshot records and each floor decision.
-Grill every tab and area now so composition does not reopen business scope after the pick.
-Post each round's recommendations and answers on the issue as it finishes.
-**Done:** owner approves a brief of ≤25 lines covering who/why, lead per role, areas, floor decisions, primary actions and screenshot set; link the detailed floor separately.
-
-### 2. Feature floor = frozen Preserve list
-
-Write the list item by item **before changing anything**; include figures and their meaning, charts, filters, search, actions, menus, drawers, history, scope/consequence/optional cues, exports and analytics behaviour.
-Record `item | current home + evidence | keep / move / drop | after home + link | owner's exact words for a drop | proof`.
-Keep the domain, token system, real data, permissions and outside-of-screen boundary at the top; these prevent reference-driven drift.
-A moved item needs a working, discoverable link to its named home; if none exists, retain it lower on the screen.
-A drop needs the owner's explicit words naming that item; a word budget or “simplify” is not permission.
-**Done:** every existing item has a disposition; the before captures, source commit and floor are frozen together.
-
-### 3. References and moves
-
-Read [references/references-and-moves.md](references/references-and-moves.md) whole before choosing a direction.
-Evidence order: frozen feature floor (content) → the reference design system (pattern floor; private study in `docs/private/design-system/`) → stageshow product studies (structure, interaction) → owner images → public product pages for the rest.
-The reference design system is the FLOOR for tables, filter bars, forms, record headers, status, empty and error states, spacing and density: a PMO screen may not fall below what it does for the same pattern. Where taste or impeccable disagree with it on contrast, accessibility, fonts or icons, they win.
-Use the **SCREEN shelf**, `docs/private/references/<screen-kind>/`, for what an analogous screen's structure and interaction are; collect three references first when the kind has fewer than three verified images.
-Use the **CRAFT shelf**, the same stageshow examples, for how a part is built; PMO contents come from the floor, never from a study.
-Look at real images and renders, group structural directions, take ONE direction whole, and grade each claim: two products = precedent; one = example; none = “my opinion”.
-Write at most five moves, each with the screens showing its exact decision; a longer fix list on one screen returns to whole-screen composition.
-**Done:** chosen direction, rejected direction's reason, evidence grades and move table are saved; no claim relies on memory.
-
-### 4. Compose the whole screen once
-
-Read [references/compose.md](references/compose.md) and taste's `references/app-screens.md` whole now; its app run supplies composition, while PMO supplies tokens and business meaning.
-Write the one question, one data finding, dominant answer, all first-screen blocks, one grid with arithmetic, and the data-truth contract before building.
-Build the coherent composition in real code through an Orca `ui-implementer`; card-by-card patches cannot substitute for a whole-screen decision.
-When directions must be explored, build real isolated branches with the same floor and data, then let the owner pick one; use captured app renders for comparison.
-**Done:** the whole running screen answers the brief, every move is visible and every floor item has its after home.
-
-### 5. Craft pass
-
-Read impeccable's `reference/craft-floor.md` before any UI edit, then [references/craft.md](references/craft.md) whole; inspect grouping, aligned columns, insets, optical balance and type steps because parts must read as one design.
-Run the relevant CRAFT example and inspect its computed styles before borrowing a relation; adapt it through existing PMO primitives.
-**Done:** each visible craft fault has a measured correction or a defended relation, including the bottom and corners; `impeccable detect` on the touched `.tsx`/`.css` files is clean or each finding is named a false positive with its reason.
-
-### 6. States and phone are compositions
-
-Compose 390 separately around the phone job: task/list and evidence first, summary figures below or disclosed, every action reachable.
-Render 1440, 768 and 390; both themes and languages; top and restricted roles; busiest, new/empty, known-zero, unknown/partial, loading, error, permission and long-content states.
-Walk every tab, drawer, form, menu, retry and return path; keep typed work and focus because stills do not prove interaction.
-**Done:** a private route × role × state × width × theme × language matrix links each tested cell to a capture or journey result; untested cells are named, never marked passed.
-
-### 7. Gates and losses
-
-Read [references/gates.md](references/gates.md) whole and run its proof set; each gate names the failure it prevents and the limits of its measurement.
-Builders run targeted checks; the Director runs the full unit-containing `npm run verify:locked` once on the integration branch at batch end to catch losses outside touched files.
-Classify every red as stale look-pin, real loss to restore or evidenced flaky failure; restore behaviour before repairing an oracle and finish with no unresolved reds.
-**Done:** floor reconciliation, honest-data proofs, local gates, inspector output and the batch losses check identify the tested commit and have no unexplained failure.
-
-### 8. Director rendered judgement, then owner
-
-Read [references/judging.md](references/judging.md) whole, including its impeccable critique pass; the Director answers its critique questions against actual-size renders and thumbnails, not just before-shots or gate totals.
-Use one Director review and one fix round; if the whole shape still fails, stop patching and return the composition decision to the Director.
-At batch end, a blind fresh-eyes review is scored privately against a hidden list; authors' familiarity is not acceptance evidence.
-Show the owner the before/after image, screenshot set and local URL with a short report claiming only visible changes; the owner judges and clicks through.
-**Done:** the owner explicitly accepts the rendered result and the recorded floor; passing scripts alone never earns visual sign-off.
-
-## Who does what
-
-| Work | Executor |
-|---|---|
-| Whole-screen composition and rendered judgement | Design-grade model: Opus `ui-implementer` / `design-reviewer` |
-| Reference collection for a screen kind, before composition (open public product pages, save screenshots and index) | Cheap model; the composer chooses the direction |
-| Measured audits, class sweeps, test repair, copy and i18n | Cheapest model that can run the script and preserve its oracle |
-| Money, dates and permissions | Terra or above; use the applicable subsystem and review gates |
-
-A defect class found by eye gets an app-wide cheap read-only audit that day, then scoped repairs: fix the class, not the instance.
-The Director supplies the full brief and role contract to every fresh Orca worker; a measured audit cannot substitute for design judgement.
-
-## Ship and clean up
-
-Follow current `CLAUDE.md` branch, batching and CI gates after owner acceptance; this skill does not override them.
-Close the issue with evidence, the owner's pick and any explicit deferral; append Lessons before context is lost.
-Archive final captures and gate tables privately, stop only your exact dev-server PID, delete only the local seed rows you logged, then remove working images and branches/worktree through the normal cleanup.
-Keep Orca chat images because the conversation still renders them; verify cleanup rather than asserting it.
-**Done:** accepted work has landed within the authorized ceiling and no run-owned server, seed row or disposable workspace remains.
+## Boundaries
+- The look follows the owner's reference; `docs/ux/screen-rules.md` still governs what a screen
+  must contain.
+- New data, calculations or routes are scope questions for the owner; a screenshot cannot
+  authorize business logic.
+- Reference images, product names and comparisons stay in `docs/private/`; the repository is public.
 
 ## Gotchas
+- Run the screen's own tests before you change its frame: they name the headings, buttons and test
+  ids the screen must keep.
+- A screen built on `ListPage` gets phone layout, export and import, and tab and search wiring from
+  it. Until a library-built list template exists, copy the Users screen's card and keep those
+  behaviours working; say in your report which hand-built parts remain.
+- With few columns, give them fixed widths from the left. Two columns stretched over a full-width
+  card leave an empty middle.
+- The app scrolls in an inner pane: capture the first viewport and the whole pane.
+- A shared screen can fail for one role only; render the restricted role.
+- Log any seed rows you create for screenshots and delete exactly those; the local database is shared.
 
-- The app scrolls in an inner pane; capture both the first viewport and the complete pane so a “full-page” shot does not hide lower content.
-- Use an owned foreground server session and verify its URL before captures; a terminated server cannot prove the current code.
-- Render restricted roles as well as the top role; a shared screen can fail only on one branch.
-- Log screenshot seed rows before creating them; the local database is shared and cleanup must be exact.
+## Look decisions (owner, 7 Dec 2026)
+| Decision | What it means on a screen |
+|---|---|
+| Neutral greys, blue accent | Greys come from the library theme. Links, primary buttons and data marks stay blue. |
+| Light grey page behind white cards | The page background is `--surface-canvas`; a list sits in one white card on it. |
+| Badges may carry colour | A role or status badge uses the light tinted variants. This replaces the monochrome rule in ADR-0068 for badges only. |
+| ReUI is the reference | Free parts are installed; a paid block is copied by eye with the free parts. |
 
 ## Lessons
-
-- Fix tokens and basic controls, not the old page blocks; keeping “components” fixed once produced only a reshuffle.
-- Craft passes must judge the current render; an older pass cannot clear later side stripes or equal-weight figures.
-- Review intent as well as literal visibility; a prominent invitation to open hidden activity still interrupts the job.
-- Project-wide activity belongs on the overview, not repeated on every tab.
-- Right-size reviews; repeating a full reviewer battery for every small edit consumes time without deciding composition.
-- Batched grill questions work; one question per turn made business intake too slow.
-- Earlier runs combined options; the current run takes one direction whole and records a new owner direction explicitly.
-- Earlier static bake-offs replaced expensive in-app variants; the current run uses real branches when exploration is needed.
-- Grill every tab before the pick; staged discovery and serial rebuilding previously delayed the screen.
-- Stacked quieting rules once produced a plain table with fewer features; information and actionability are the floor.
-- Persist the whole grill on the issue; a chat-only answer disappears for the next Director.
-- A shrinking word count is useful only with a reconciled Preserve list; preserve meaning before trimming copy.
-- Compose the whole screen before polishing its cards; a better card can still leave an accidental dashboard.
-- Batch losses need the integration suite and blind review; touched tests and familiarity cover different things.
+- Keeping the old page blocks fixed produced a reshuffle; recompose blocks.
+- The first Users rebuild skipped the promise list and shipped without filters, a column chooser
+  and rows per page; the owner found all three in one look at the reference.
+- One night, twelve agents replaced what the shared parts are made of and edited no screen. Every
+  screen kept its layout and plain screens looked worse. No agent had opened a reference picture.
+- Six redesign rounds restyled the hand-built parts and none looked like the reference; the rounds
+  that worked started from a library part.
+- Stacked quieting rules once produced a plain table with fewer features; information is the floor.
+- A better card can still leave an accidental dashboard; compose the whole before polishing parts.
+- A full reviewer battery on every small edit spent time without deciding composition.

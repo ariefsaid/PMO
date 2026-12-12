@@ -12,7 +12,9 @@ import { safeTrack, trackBudgetActivated } from '@/src/lib/analytics';
 import type { OrgDraftBudget } from '@/src/lib/db/budgets';
 import { savedPlanMatchesDraft, type DistributionReadinessStatus } from '@/src/lib/budget/savedDistribution';
 import { draftTickState, type DraftTickState } from './draftTickState';
-import { Button, Checkbox, ConfirmDialog } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { Button } from '@/src/components/blocks/ActionButton';
 
 /** Readiness reads (an eligibility RPC and a live ERPNext precheck per draft) run for at most this many drafts at a time. */
 const CHECK_CAP = 10;

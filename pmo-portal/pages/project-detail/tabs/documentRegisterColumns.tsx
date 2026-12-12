@@ -3,16 +3,16 @@ import { DocumentTitleCell } from './DocumentDrawer';
 import { isMicrosoftFolder } from './documentUtils';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import type React from 'react';
-import type { Column } from '@/src/components/ui';
 
+import type { Column } from '@/src/components/templates/table';
 export interface DocumentRegisterColumnDeps {
   t: TFunction;
   documentsById: Map<string, ProjectDocumentRow>;
   childDocumentsByParentId: Map<string, ProjectDocumentRow[]>;
   setDrawerDoc: (doc: ProjectDocumentRow | null) => void;
   categoryName: (doc: ProjectDocumentRow) => string;
-  /** The visible (filtered) register — the File column appears only when a visible row can carry a file. */
-  filtered: ProjectDocumentRow[];
+  /** Whether a visible row can carry a file: the File column appears only then. */
+  hasFileColumn: boolean;
   cells: ReturnType<typeof import('./documentRegisterCells').createDocumentRegisterCells>;
   /** The shared Microsoft reference cell (owned by the tab, beside its verification batch). */
   microsoftCell: (doc: ProjectDocumentRow, compact?: boolean) => React.ReactNode;
@@ -20,8 +20,8 @@ export interface DocumentRegisterColumnDeps {
 
 /** The register's DataTable columns — verbatim from the tab, beside its cell renderers. */
 export function buildDocumentRegisterColumns(deps: DocumentRegisterColumnDeps): Column<ProjectDocumentRow>[] {
-  const { t, documentsById, childDocumentsByParentId, setDrawerDoc, categoryName, filtered, cells, microsoftCell } = deps;
-  const { statusCell, sourceCell, sourceName, ownerCell, ownerLabel, documentDateCell, documentHasFile, fileCell } = cells;
+  const { t, documentsById, childDocumentsByParentId, setDrawerDoc, categoryName, hasFileColumn, cells, microsoftCell } = deps;
+  const { statusCell, sourceCell, sourceName, ownerCell, ownerLabel, documentDateCell, fileCell } = cells;
   return [
     {
       key: 'title',
@@ -76,7 +76,7 @@ export function buildDocumentRegisterColumns(deps: DocumentRegisterColumnDeps): 
       cell: documentDateCell,
       exportValue: (doc) => doc.doc_date ?? '',
     },
-    ...(filtered.some(documentHasFile) ? [{
+    ...(hasFileColumn ? [{
       key: 'file',
       header: t('project:projectDetail.documents.column.file', 'File'),
       size: 220, minSize: 160, maxSize: 300,

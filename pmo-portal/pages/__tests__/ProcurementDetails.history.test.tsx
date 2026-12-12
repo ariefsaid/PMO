@@ -13,7 +13,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const detailState = {
   data: undefined as Record<string, unknown> | undefined,

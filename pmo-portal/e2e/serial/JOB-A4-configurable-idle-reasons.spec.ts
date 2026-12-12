@@ -101,8 +101,8 @@ test('JOB-A4 administrator adds a new idle reason, project administrator uses it
     await page.goto(`/site-reports/${reportId}`);
     await page.getByRole('button', { name: 'Validate' }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 20_000 });
-    await expect(page.getByLabel('Idle minutes')).toHaveValue('15');
-    await expect(page.getByLabel('Reason', { exact: true }).locator('option:checked')).toHaveText(reasonLabel);
+    // A validated report is read-only: the idle time reads as text, minutes then reason.
+    await expect(page.getByText(`15 min · ${reasonLabel}`, { exact: true })).toBeVisible();
   } finally {
     if (reportId) {
       const { data: dsrPhotos } = await svc.from('dsr_photos').select('file_path').eq('report_id', reportId);

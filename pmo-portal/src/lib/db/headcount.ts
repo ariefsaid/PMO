@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
 /**
@@ -34,18 +34,18 @@ export async function recordHeadcount(i: HeadcountInput): Promise<string> {
   const { data, error } = await supabase.rpc('record_headcount_day', {
     p_work_order_id: i.workOrderId, p_crew_id: i.crewId, p_work_date: i.workDate, p_class_id: i.classId, p_count: i.count,
   });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return String(data);
 }
 
 export async function approveHeadcount(id: string): Promise<void> {
   const { error } = await supabase.rpc('approve_headcount_day', { p_id: id });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 export async function clearHeadcount(id: string): Promise<void> {
   const { error } = await supabase.rpc('clear_headcount_day', { p_id: id });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /**
@@ -62,7 +62,7 @@ export async function listHeadcountEvidence(headcountIds: string[]): Promise<Hea
   if (headcountIds.length === 0) return [];
   const { data, error } = await supabase.from('headcount_day_documents').select(EVIDENCE_COLUMNS)
     .in('headcount_id', headcountIds).order('attached_at', { ascending: true }).order('id', { ascending: true }).limit(500);
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return (data ?? []).map((r) => ({
     id: r.id, headcountId: r.headcount_id, documentId: r.document_id,
     title: r.project_documents?.title ?? '', filePath: r.project_documents?.file_path ?? null,
@@ -72,19 +72,19 @@ export async function listHeadcountEvidence(headcountIds: string[]): Promise<Hea
 /** Cite an existing project document on the line. */
 export async function attachHeadcountDocument(headcountId: string, documentId: string): Promise<string> {
   const { data, error } = await supabase.rpc('attach_headcount_document', { p_headcount: headcountId, p_document: documentId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return String(data);
 }
 
 export async function detachHeadcountDocument(id: string): Promise<void> {
   const { error } = await supabase.rpc('detach_headcount_document', { p_id: id });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
 }
 
 /** The project of a work order (the document register the evidence is filed in). */
 export async function headcountProjectId(workOrderId: string): Promise<string> {
   const { data, error } = await supabase.from('work_orders').select('project_id').eq('id', workOrderId).maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   if (!data) throw new AppError('work order not found', 'P0002');
   return data.project_id;
 }

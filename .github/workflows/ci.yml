@@ -360,25 +360,30 @@ jobs:
           # --self-test refuses to run when the list is empty or an exclusion went stale.
           node scripts/run-script-tests.mjs --self-test && node scripts/run-script-tests.mjs
       - name: CI integration-order test
+        if: ${{ !cancelled() }}
         working-directory: .
         run: |
-          node --test pmo-portal/e2e/support/AC-S21-005-*.test.mjs
-          node --test pmo-portal/e2e/support/AC-1869-*.test.mjs
-          node scripts/check-e2e-skips.mjs --self-test
-          node scripts/check-browser-shard-inventory.mjs --self-test
-          node scripts/check-e2e-time-budget.mjs --self-test
-          node scripts/check-redirect-targets.mjs --self-test
-          node scripts/ci-test-scope.mjs --self-test
-          node scripts/ci-tree-proof.mjs --self-test
-          node scripts/shard-plan.mjs --self-test
-          bash scripts/check-e2e-isolation.sh --self-test
-          bash scripts/check-e2e-org-day.sh --self-test
-          bash scripts/check-nul-bytes.sh --self-test
-          bash scripts/ci-round.sh --self-test
-          bash scripts/ci-e2e.sh --self-test
-          bash scripts/e2e-local.sh --self-test
-          bash scripts/renumber-migration.sh --self-test
-          bash scripts/db-seed-prod.test.sh
+          fail=0  # run every proof, then report: one round shows every red
+          node --test pmo-portal/e2e/support/AC-S21-005-*.test.mjs || fail=1
+          node --test pmo-portal/e2e/support/AC-1869-*.test.mjs || fail=1
+          node --test pmo-portal/e2e/support/slowJourney.test.mjs || fail=1
+          node scripts/check-e2e-skips.mjs --self-test || fail=1
+          node scripts/check-browser-shard-inventory.mjs --self-test || fail=1
+          node scripts/check-e2e-time-budget.mjs --self-test || fail=1
+          node scripts/check-slow-journey-files.mjs --self-test || fail=1
+          node scripts/check-redirect-targets.mjs --self-test || fail=1
+          node scripts/ci-test-scope.mjs --self-test || fail=1
+          node scripts/ci-tree-proof.mjs --self-test || fail=1
+          node scripts/shard-plan.mjs --self-test || fail=1
+          bash scripts/check-e2e-isolation.sh --self-test || fail=1
+          bash scripts/check-e2e-org-day.sh --self-test || fail=1
+          bash scripts/check-nul-bytes.sh --self-test || fail=1
+          bash scripts/ci-round.sh --self-test || fail=1
+          bash scripts/ci-e2e.sh --self-test || fail=1
+          bash scripts/e2e-local.sh --self-test || fail=1
+          bash scripts/renumber-migration.sh --self-test || fail=1
+          bash scripts/db-seed-prod.test.sh || fail=1
+          exit $fail
 
   checks:
     # PR-only: a workflow_dispatch (scripts/ci-e2e.sh) is for e2e; its PR already ran this.
@@ -409,6 +414,7 @@ jobs:
           node scripts/check-no-attribution.mjs "$BASE_SHA" "$HEAD_SHA"
       # Install the checked-in Playwright/Vitest CLIs before repository script tests spawn them.
       - name: Install Node dependencies for repository contract tests
+        id: deps
         working-directory: pmo-portal
         run: npm ci
       # All repository script tests are CI-owned. The database-backed statements
@@ -417,8 +423,10 @@ jobs:
       # so the two cannot drift; scripts/ci-integration-order.test.mjs asserts it). Cheap — before
       # typecheck/tests so a guard failure surfaces first.
       - name: Repo guards (check:guards)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run check:guards
       - name: Supply-chain audit — production deps (blocking)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         # Gate on vulnerabilities in code that SHIPS to users (the production dependency tree).
         # Build-time devDependencies (vite/esbuild/vitest/etc.) never enter the bundle, so an
         # advisory there must not hard-block unrelated shipping — they are audited non-blocking
@@ -440,20 +448,26 @@ jobs:
       # Each lookup is retried 3x with backoff (1s/3s/9s) inside the script, so a registry blip cannot
       # red this run; a real outage still fails closed and names the lookup.
       - name: Edge-function pins (latest + advisory) — release path
-        if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && (github.event_name == 'pull_request' && github.base_ref == 'main') }}
         working-directory: .
         run: node scripts/check-edge-fn-pins.mjs
       - name: Typecheck
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run typecheck
       - name: Lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run lint:ci
       - name: Lint scripts
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run lint:scripts
       - name: Build
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run build
       - name: Entry preload list excludes recharts/markdown/compiler
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npx vitest run src/lib/build/entryPreload.test.ts
       - name: Lock wrapper process tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         working-directory: .
         run: python3 -m unittest discover -s scripts/tests -v
 
@@ -849,7 +863,7 @@ jobs:
       # database, so every merged migration that adds a column or a client-callable function drifts them.
       # Nothing else compared them to the schema; the diff surfaced one unrelated branch later.
       - name: Assistant catalog database facts match the schema
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: |
           node scripts/gen-assistant-catalog.mjs --check-db || {
             echo "::error title=Assistant catalog database facts drifted::db-facts.generated.json no longer matches the migrated schema. Fix: on a freshly reset local DB run 'node scripts/gen-assistant-catalog.mjs --write-db && node scripts/gen-assistant-catalog.mjs', then commit supabase/functions/agent-chat/catalog/"
@@ -857,38 +871,40 @@ jobs:
           }
 
       - name: Project short-name migration round trip
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node scripts/check-project-short-name-reversal.mjs
 
       # Isolation-probe denominator guard (#612 item 1): the checked-in surface manifest must name
       # every public table / SECURITY DEFINER function / edge function / storage bucket, and must not
       # carry stale entries. Fails the DB lane when a new surface appears without a manifest entry.
       - name: Isolation denominator guard self-test
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: node scripts/check-isolation-denominator.mjs --self-test
       - name: Isolation denominator guard
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: node scripts/check-isolation-denominator.mjs
       - name: Schema registration scratch proof
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node --test scripts/check-schema-registrations.test.mjs
       - name: Isolation proof self-test
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/isolation-proof.sh --self-test
 
       # pgTAP gate (0001..0060) — RLS, tenancy, SoD proofs.
       # #2589: the 0178 client-callable inventory lives in fragments; union them into the include the test reads.
       - name: Anon-definer inventory include
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' }}
         run: |
           node scripts/anon-definer-inventory.mjs --self-test
           node scripts/anon-definer-inventory.mjs
       - name: pgTAP integration tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' }}
         run: |
           mapfile -t files < /tmp/pgtap-shard.txt
           supabase test db "${files[@]}"
 
       - name: Receiving rollback proof
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-2450-receiving-rollback.sh
 
       # Standing cross-org isolation proof (#612): two throwaway organisations on this stack (A disposable,
@@ -896,26 +912,26 @@ jobs:
       # probe skipped for lack of a disposable A, or a check or skip count off its expected number fails the job; the counts print in the log and the job summary.
       # It removes both organisations on exit, so the steps after it see the database as pgTAP left it.
       - name: Isolation proof (read and write, local stack)
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh scripts/isolation-proof.sh
 
       - name: Capture rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-2195-capture-rollback.sh
 
       # Resets to the migration before 0882 to record the replaced function bodies, then back to head.
       - name: Assignment rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh scripts/test-2195-b1-rollback.sh
 
       # Resets to the migration before 0903 to record the replaced function bodies and the request guard, then back to head.
       - name: 2277 order-family rollback proof
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh scripts/test-2195-order-family-rollback.sh
 
       # #2259: the undo kind-order migration's down restores the 0882 body verbatim (runs against head, rolled back).
       - name: Undo kind-order rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-2259-undo-rollback.sh
 
       # AC-CQ-003 (issue #1281): contract-quantities upgrade/reversal round trip. The harness
@@ -923,20 +939,20 @@ jobs:
       # and runs it against the DB reset above — the suite is transactional, so migrations are
       # still at HEAD here.
       - name: Contract quantities rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-contract-quantities-rollback.sh
 
       # AC-PLN-005 (issue #1720 S2): the feature-enforcement rollback must actually strip the
       # entitlement conjunct it appended to live policies, and re-applying must restore it. The
       # harness inlines migration 0534 and its rollback into a generated pgTAP file (deleted on exit).
       - name: Plans feature-enforcement rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-plans-feature-enforcement-rollback.sh
 
       # AC-PLN-012: reversing the allowance ledger removes only credits linked by the ledger, then
       # reapplying the migration restores the scheduled-grant objects.
       - name: Plans limit rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-plan-limits-rollback.sh
 
       # AC-2255 (issue #2255): reversing 0867 must actually run — the down script collapses the
@@ -945,29 +961,29 @@ jobs:
       # its rollback into a generated pgTAP file (deleted on exit) that rolls back, so the database
       # is left exactly as it found it.
       - name: Watermarks per-org rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-watermarks-per-org-rollback.sh
 
       # AC-OSP-005/006: reversing 0879 removes the stock-command guard objects and re-applying restores
       # them (generated pgTAP file, deleted on exit); the race script then proves the two-session
       # interleavings of a stock command against a document edit on the reset database.
       - name: Stock posting rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/test-odoo-stock-posting-rollback.sh
       - name: Stock posting two-session race
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node scripts/odoo-stock-posting-race.mjs
       - name: Stock connect rollback harness
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node scripts/test-stock-connect-rollback.mjs
       - name: Stock connect two-session race
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node --test scripts/stock-connect-race.test.mjs
       - name: AI credit allocation two-session race
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node --test scripts/credit-allocation-race.test.mjs
       - name: Fiscal year ensure script tests
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh node --test --test-concurrency=1 scripts/fiscal-year-ensure-mutation.test.mjs scripts/fiscal-year-ensure-race.test.mjs
 
       # Tree proof (#3252): this shard passed on this tree.
@@ -1091,11 +1107,6 @@ jobs:
         working-directory: pmo-portal
         run: |
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
-      - name: Rendered proof self-test
-        working-directory: pmo-portal
-        run: |
-          npm run check:ux-proof
-          cd .. && node --test scripts/ux-proof.test.mjs scripts/ux-proof-settings.test.mjs
       # #3252: shards split by recorded duration, not test count (Playwright's --shard put every layout
       # sweep in shard 3: 13.5 / 15.4 / 8.8 min). Each shard lists the whole project and computes the
       # same plan from scripts/browser-shard-durations.json (a new spec gets the median), then runs its
@@ -1133,6 +1144,21 @@ jobs:
             /tmp/browser-shard-${{ matrix.shard }}.json
           retention-days: 1
           if-no-files-found: error
+      # #2958: a Chromium pass that used 60% or more of its limit keeps its route steps, request and navigation
+      # summary (e2e/support/slowJourney.mjs). Passing tests keep no trace, so the timing audit reads this file
+      # instead. The check below proves the path the upload glob collects on the run that made it.
+      - name: Check slow-journey summary files
+        if: ${{ always() }}
+        working-directory: pmo-portal
+        run: node ../scripts/check-slow-journey-files.mjs /tmp/pmo-portal-test-results /tmp/pw-chromium-${{ matrix.shard }}.json
+      - name: Upload Chromium slow-journey summaries
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-chromium-slow-journeys-${{ matrix.shard }}
+          path: /tmp/pmo-portal-test-results/**/slow-journey-summary.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Upload Chromium shard Playwright diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

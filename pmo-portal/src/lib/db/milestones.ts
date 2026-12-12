@@ -1,7 +1,7 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 
 export type MilestoneRow = Tables<'project_milestones'>;
@@ -63,7 +63,7 @@ interface PostgrestErrorLike {
 }
 
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /**

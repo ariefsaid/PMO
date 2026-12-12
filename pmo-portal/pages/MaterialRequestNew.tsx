@@ -2,16 +2,19 @@ import React, { useMemo, useState } from 'react';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, DateField, ListState, SelectField, TextArea, TextField, useToast } from '@/src/components/ui';
+import { Combobox, DateField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addDays } from '@/src/lib/reports/months';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
-import { useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
+import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
@@ -53,7 +56,10 @@ const MaterialRequestNewPage: React.FC = () => {
   const orgTz = useOrgFxContext().data?.timezone;
   const orgToday = useOrgToday(orgTz);
   const [pickedNeededBy, setNeededBy] = useState<string | null>(null);
-  const neededBy = pickedNeededBy ?? (orgTz ? addDays(orgToday, 1) : '');
+  // The earliest day is an organisation setting (0 = today); the form still starts on the next day when that is allowed.
+  const minLead = useMaterialRequestMinLead().data ?? 0;
+  const earliest = addDays(orgToday, minLead);
+  const neededBy = pickedNeededBy ?? (orgTz ? addDays(orgToday, Math.max(1, minLead)) : '');
   const [toWarehouseId, setToWarehouseId] = useState('');
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<FormLine[]>([newLine()]);
@@ -179,7 +185,7 @@ const MaterialRequestNewPage: React.FC = () => {
         {projectId && warehousesReady && locations.length === 0 && (
           <p role="status" className="text-control text-warning-foreground">{t('form.noDestination', 'This project has no site, yard or staging location yet. The stock keeper must add one before this can be delivered.')}</p>
         )}
-        <DateField label={t('form.neededBy', 'Needed by')} required value={neededBy} onChange={setNeededBy} min={orgTz ? orgToday : undefined} fullWidth
+        <DateField label={t('form.neededBy', 'Needed by')} required value={neededBy} onChange={setNeededBy} min={orgTz ? earliest : undefined} fullWidth
           error={touched && !neededBy ? t('form.neededByRequired', 'Choose the date you need it.') : undefined} />
 
         <fieldset className="space-y-3">

@@ -26,6 +26,15 @@
     "backToList": "Kembali ke aset",
     "code": "Kode",
     "create": "Buat aset",
+    "clientRef": "Referensi klien",
+    "clientPass": "Izin klien",
+    "clientRefLine": "Referensi klien {{ref}}",
+    "pass": {
+      "not_required": "Tidak diperlukan",
+      "pending": "Menunggu",
+      "approved": "Disetujui",
+      "rejected": "Ditolak"
+    },
     "created": "Aset dibuat",
     "delete": "Hapus",
     "deleteBody": "{{name}} dihapus permanen. Aset yang memiliki pemakaian atau penetapan biaya tidak dapat dihapus; arsipkan saja.",
@@ -72,7 +81,8 @@
     "edit": "Ubah",
     "loggedIn": "Dicatat dalam",
     "inServiceSince": "Beroperasi sejak",
-    "lastUsageMonth": "Bulan terakhir dicatat"
+    "lastUsageMonth": "Bulan terakhir dicatat",
+    "sections": "Bagian aset"
   },
   "availability": {
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",
@@ -323,6 +333,8 @@
       "unfit": "Tidak layak"
     },
     "subject": "Orang / peralatan",
+    "filterSubject": "Subjek",
+    "filterEmpty": "Tidak ada dokumen yang cocok dengan filter ini",
     "title": "Dokumen akan kedaluwarsa",
     "type": "Dokumen",
     "renew": "Catat perpanjangan",
@@ -517,7 +529,8 @@
     "notFound": "Orang ini tidak ditemukan",
     "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
     "active": "Aktif",
-    "actions": "Tindakan orang"
+    "actions": "Tindakan orang",
+    "sections": "Bagian personel"
   },
   "vendorResponse": {
     "title": "Respons vendor terhadap kerusakan",

@@ -1,6 +1,6 @@
 import { nonEmptyString, parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 
 /**
  * fix-waiting item 3 (FR-WAIT-006) — who ONE visible Submitted site report waits for, from the
@@ -58,6 +58,6 @@ export function parseDsrValidationRoute(data: unknown): DsrValidationRoute {
  */
 export async function getDsrValidationRoute(reportId: string): Promise<DsrValidationRoute> {
   const { data, error } = await supabase.rpc('get_dsr_validation_route', { p_report_id: reportId });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   return parseDsrValidationRoute(data);
 }

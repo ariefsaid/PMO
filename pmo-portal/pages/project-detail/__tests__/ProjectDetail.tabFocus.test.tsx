@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppShell } from '@/src/components/shell';
 import type { Role } from '@/src/auth/AuthContext';
 import React from 'react';
@@ -59,6 +59,8 @@ const projData = [
 
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: projData, isPending: false }),
+  // The work-order tab reads its project choices through the lighter picker read (#3350).
+  useProjectPickerOptions: () => ({ data: [], isPending: false, isLoading: false }),
   useProject: (id: string) => ({
     isPending: false,
     isError: false,

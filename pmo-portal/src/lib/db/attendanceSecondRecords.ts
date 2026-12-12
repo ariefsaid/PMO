@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 
 /**
@@ -45,7 +45,7 @@ export interface ReportDayWorker {
 export interface ReportDayHours { detail: boolean; mayEnter: boolean; mayDecide: boolean; workers: ReportDayWorker[] }
 export interface AttendanceTimeRoles { secondRecordRoles: string[]; deciderRoles: string[] }
 
-function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 const isObject = (v: Json | undefined): v is { [key: string]: Json | undefined } => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: Json | undefined): number | null => (typeof v === 'number' ? v : typeof v === 'string' && v !== '' ? Number(v) : null);

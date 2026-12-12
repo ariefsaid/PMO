@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, ConfirmDialog, TextField } from '@/src/components/ui';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { stockSiteWorkRepository, type StockTagRow } from '@/src/lib/repositories/stockSiteWork';

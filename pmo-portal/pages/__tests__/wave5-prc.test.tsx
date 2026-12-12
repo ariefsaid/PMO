@@ -118,7 +118,7 @@ import { PMDashboard } from '@/src/components/dashboard/PMDashboard';
 import { EngineerDashboard } from '@/src/components/dashboard/EngineerDashboard';
 import Projects from '../Projects';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const renderPMDashboard = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -354,7 +354,7 @@ describe('AC-IXD-DASH-W5-C2C — I3: at-risk rows convey budget utilization reas
     const rows = screen.getAllByRole('row');
     const atRiskRow = rows.find((r) => r.textContent?.includes('Burning Beta'));
     expect(atRiskRow).toBeDefined();
-    const pill = [...(atRiskRow?.querySelectorAll('span[class*="bg-status-"]') ?? [])]
+    const pill = [...(atRiskRow?.querySelectorAll('[data-slot="badge"]') ?? [])]
       .find((s) => (s.textContent ?? '').trim().length > 0);
     expect(pill).toBeDefined();
     expect(pill!.textContent!.trim().length).toBeGreaterThan(0);

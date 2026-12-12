@@ -13,7 +13,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -112,7 +112,8 @@ const renderPage = (section: 'users' | 'credits') =>
 describe('FR-L10N — embedded Users & Credits headings agree with the shell in Bahasa', () => {
   it('renders the Users embedded section heading as "Pengguna"', async () => {
     renderPage('users');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Pengguna' })).toBeInTheDocument();
+    // The users directory shows one title, the shell's h1 (no second embedded h2).
+    expect(await screen.findAllByRole('heading', { name: 'Pengguna' })).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Users' })).not.toBeInTheDocument();
   });
 

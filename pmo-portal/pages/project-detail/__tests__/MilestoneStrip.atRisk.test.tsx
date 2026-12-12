@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { ToastProvider } from '@/src/components/ui';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 
 const milestoneState = {
@@ -60,11 +60,11 @@ describe('MilestoneStrip at-risk state (AC-DEL-009)', () => {
 
     render$();
 
-    // "Late" renders in the phase-card pill and the desktop status-key legend; the card pill
-    // paints the state red (StatusPill "overdue" variant = danger surface).
+    // "Late" renders in the phase-card pill and the desktop status-key legend; the phase card
+    // shows it as a status badge (the label carries the state, not a colour class).
     const lateMarkers = screen.getAllByText('Late');
     expect(lateMarkers.length).toBeGreaterThan(0);
-    expect(lateMarkers.some((el) => el.closest('.bg-status-danger-surface'))).toBeTruthy();
+    expect(lateMarkers.some((el) => el.closest('[data-slot="badge"]'))).toBeTruthy();
     const target = screen.getByText('Target 01 May, 2024');
     expect(target).toBeInTheDocument();
     expect(target.className).toContain('text-warning-foreground');

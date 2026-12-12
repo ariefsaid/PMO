@@ -51,7 +51,7 @@ import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { addDays, format, getWeek } from "date-fns"
 
-import { cn } from "@/src/components/ui/cn"
+import { cn } from "@/src/components/shadcn/cn"
 import { ScrollArea, PlusIcon, Popover, PopoverContent, PopoverTrigger } from "./event-calendar-ui"
 
 // Layout-effect on the client (measure before paint, no flash), plain effect on

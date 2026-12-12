@@ -1,8 +1,9 @@
-import { Avatar } from '@/src/components/ui/Avatar';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import { Link, type Location } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Badge, StatusPill, TaxBasisLabel, type Column } from '@/src/components/ui';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { EfakturCell } from '@/src/components/EfakturCell';
 import { withCurrencyColumn } from '@/src/components/export';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
@@ -16,6 +17,7 @@ import { salesInvoiceStatusLabel } from './salesInvoiceListModel';
 import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
 import type { OdooOutcome as OdooOutcomeValue } from '@/src/lib/procurement/odooOutcome';
 
+import { type Column } from '@/src/components/templates/table';
 interface Props {
   t: ReturnType<typeof useTranslation>['t'];
   all: SalesInvoiceRow[];
@@ -191,7 +193,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       const overpaid = overpaidBy(inv);
       const paid = paidToDate(inv);
       // Unknown is not a dash in every row: a column unknown on every row is dropped, and the page says why once.
-      if (inv.erp_outstanding_amount == null && paid == null && overpaid == null) return null;
+      if (inv.erp_outstanding_amount == null && paid == null && overpaid == null) return <span className="text-muted-foreground">—</span>;
       return (
         <span className="flex w-full flex-col items-end gap-0.5 text-right">
           <span className="tabular text-control">

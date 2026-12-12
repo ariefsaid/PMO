@@ -1,8 +1,8 @@
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { fetchAllPages, mapBounded } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllPagesParallel, mapBounded } from '@/src/lib/pagedRead';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesUpdate, Enums } from '@/src/lib/supabase/database.types';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { dispatchTaskCommand } from '@/src/lib/adapterSeam/dispatchClient';
@@ -103,7 +103,7 @@ interface PostgrestErrorLike {
  * classify the toast via `classifyMutationError`.
  */
 function throwWrite(error: PostgrestErrorLike): never {
-  throw new AppError(error.message, error.code);
+  throw toAppError(error);
 }
 
 /** Joined select: the task + its assignee profile name + its outgoing dependency edges. */
@@ -127,10 +127,11 @@ export async function listTasks(
   projectId: string,
   opts: { workOrderId?: string | 'none' } = {},
 ): Promise<TaskWithRefs[]> {
-  const rows = await fetchAllPages((from, to) => {
+  // An exact count avoids an empty second request when the project has exactly one full page.
+  const rows = await fetchAllPagesParallel((from, to, withCount) => {
     let q = supabase
       .from('tasks')
-      .select(SELECT + ', task_group:task_groups!tasks_task_group_id_fkey(milestone_id, archived_at)')
+      .select(SELECT + ', task_group:task_groups!tasks_task_group_id_fkey(milestone_id, archived_at)', withCount ? { count: 'exact' } : undefined)
       .eq('project_id', projectId)
       .is('tombstoned_at', null);
     // #2531 FR-TWOP-003: filter by work order; 'none' lists the tasks linked to no work order.
@@ -243,7 +244,7 @@ export async function listCalendarTasks(
 ): Promise<CalendarTask[]> {
   // One request for the whole window (migration 2890), not one per 1,000 rows. Same rows, columns and order as the table read.
   const { data, error } = await supabase.rpc('calendar_tasks', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
-  if (error) throw new AppError(error.message, error.code);
+  if (error) throw toAppError(error);
   const rows = (data ?? []) as unknown as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
     assignee: { full_name: string } | null;
     project: { name: string; short_name?: string | null } | null;
@@ -483,6 +484,12 @@ export async function createTaskTree(
  * ADR-0056 / AC-CUA-001/030: routes through `dispatchTaskCommand('update', ...)` when the org's
  * `tasks` domain is externally-owned; fail-closed to the direct DAL below otherwise.
  */
+/** One all-or-nothing write for a task and its descendants (#2996). The database function runs as the caller, so RLS and the task triggers judge every row. */
+export async function moveTaskBranch(id: string, patch: Pick<TaskPatch, 'parent_task_id' | 'milestone_id' | 'task_group_id'>): Promise<void> {
+  const { error } = await supabase.rpc('move_task_branch', { p_task: id, p_patch: patch });
+  if (error) throwWrite(error);
+}
+
 export async function updateTask(id: string, patch: TaskPatch, projectId?: string): Promise<void> {
   if (routeTaskWrite(projectId) === 'external') {
     // parent_task_id (re-parent, or null = promote) and milestone_id ride along: the dispatch maps the

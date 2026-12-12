@@ -1,12 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { chartTheme } from '@/src/components/ui/chartTheme';
+import { chartTheme } from '@/src/components/blocks/figures';
 import { formatCurrency } from '@/src/lib/format';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
-import { cn } from '@/src/components/ui/cn';
+import { cn } from '@/src/lib/ui/cn';
 import type { AgeingBuckets, PayablesAgeingBuckets } from '@/src/lib/finance/financePosition';
 import { SplitBar, type SplitBarPart } from './SplitBar';
-import { FIGURE_LINE_CLASS } from '@/src/components/ui/FigureContent';
+import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
 type AgeingKind = 'receivables' | 'payables';
 type AgeingValues = Record<string, AgeingBuckets | PayablesAgeingBuckets>;
@@ -36,8 +36,8 @@ const BUCKET_COLORS: Record<BucketKey, string> = {
   noDueDate: chartTheme.series.neutral,
   d0_30: chartTheme.series.neutral,
   d1_30: chartTheme.series.primary,
-  d31_60: 'hsl(var(--primary) / 0.72)',
-  d61_90: 'hsl(var(--primary) / 0.48)',
+  d31_60: 'hsl(var(--primary-text) / 0.72)',
+  d61_90: 'hsl(var(--primary-text) / 0.48)',
   over90: chartTheme.series.destructive,
 };
 
@@ -78,11 +78,14 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLab
 
   return (
     <section aria-label={ariaLabel ?? title} className={cn('min-w-0', !flush && 'mb-5')}>
-      <h2 className="mb-2 text-[14px] font-semibold">{title}</h2>
+      {/* The heading and the unknown count share one line, so the table below starts higher. */}
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-[14px] font-semibold">{title}</h2>
+        {currencies.length > 0 && unknownTotal > 0 && <p className="text-control text-muted-foreground">{t('finance:area.ageingUnknownCount', { defaultValue: unknownTotal === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: unknownTotal })}</p>}
+      </div>
       {currencies.length === 0 && <p className="text-sm text-muted-foreground">{unknownTotal > 0
         ? t('finance:area.ageingUnknown', { defaultValue: unknownTotal === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: unknownTotal })
         : t('finance:area.ageingEmpty', 'No balances to group by age')}</p>}
-      {currencies.length > 0 && unknownTotal > 0 && <p className="mb-2 text-control text-muted-foreground">{t('finance:area.ageingUnknownCount', { defaultValue: unknownTotal === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: unknownTotal })}</p>}
       {currencies.map(([currency, buckets]) => {
         const amounts = bucketKeys.map((key) => amountFor(buckets, key));
         const total = amounts.reduce((sum, amount) => sum + Math.max(amount, 0), 0);
@@ -112,7 +115,7 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLab
               scaleMax={total}
               testId={`ageing-bar-${currency}`}
             />
-            <div data-testid={`ageing-legend-${currency}`} className={cn('mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-x-3 gap-y-2', flush && '-ml-4')}>
+            <div data-testid={`ageing-legend-${currency}`} className={cn('mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-3 gap-y-2', flush && '-ml-4')}>
               {bucketKeys.map((key, index) => {
                 const amount = amounts[index] ?? 0;
                 const unknown = unknownCounts[currency]?.[key] ?? 0;

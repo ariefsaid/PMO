@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -102,6 +102,8 @@ export interface RateLineRow {
   effective_from: string;
   effective_to: string | null;
   version: number;
+  /** The contract item's code and name, when the read may see the item. */
+  boq_items?: { item_code: string; description: string } | null;
 }
 
 export interface BackchargeRow {
@@ -124,7 +126,7 @@ export const CERTIFICATE_PAGE_SIZE = 50;
 
 interface RpcErrorLike { message: string; code?: string; details?: string | null }
 function throwRpc(error: RpcErrorLike): never {
-  throw new AppError(error.message, error.code, error.details ?? undefined);
+  throw toAppError(error);
 }
 
 const CERT_COLUMNS = 'id, po_id, procurement_id, project_id, work_order_id, vendor_company_id, currency, period_start, period_end, status, prepared_by, submitted_by, approved_by, gross, backcharge_total, net, invoice_id, bill_refusal, acceptance_id, returned_reason, cancel_reason, created_at';
@@ -235,11 +237,11 @@ export async function listOpenBackcharges(vendorId: string, projectId: string): 
 /** The rate card (FR-SPC-001/003): RLS decides which vendors a role sees. */
 export async function listRateLines(vendorId?: string): Promise<RateLineRow[]> {
   let query = supabase.from('subcontractor_rate_lines')
-    .select('id, vendor_company_id, boq_item_id, unit, rate, currency, effective_from, effective_to, version');
+    .select('id, vendor_company_id, boq_item_id, unit, rate, currency, effective_from, effective_to, version, boq_items(item_code, description)');
   if (vendorId) query = query.eq('vendor_company_id', vendorId);
   const { data, error } = await query.order('vendor_company_id').order('boq_item_id').order('version', { ascending: false }).limit(500);
   if (error) throwRpc(error);
-  return data ?? [];
+  return (data ?? []) as unknown as RateLineRow[];
 }
 
 export interface SetRateInput { vendorId: string; boqItemId: string; unit: string; rate: number; currency: string; effectiveFrom: string; effectiveTo?: string | null }

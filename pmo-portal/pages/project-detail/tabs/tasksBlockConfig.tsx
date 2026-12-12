@@ -1,15 +1,14 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
 import { ListFilterChips, type ListFilterDef } from '../../lists/ListFilterChips';
-import type {
-  ListColumnsConfig, ListGroupConfig, ListLayoutConfig, ListSearchConfig, ListShowingConfig, ListViewsConfig,
-} from '@/src/components/ui';
+import type { ListGroupConfig, ListLayoutConfig, ListSearchConfig, ListShowingConfig, ListViewsConfig } from '@/src/components/templates/ListPage';
 import {
   TASK_LAYOUT_ARIA_LABEL, taskFilterStateOfValues, taskFilterValues, taskGroupOptions,
   taskLayoutOptions, taskScopeOptions, type TaskListViewState,
 } from './tasksListView';
 import type { GroupMode, TaskScope, ViewMode } from './taskViewModel';
 
+import type { ListColumnsConfig } from '@/src/components/templates/table';
 /**
  * The project Tasks tab's toolbar, as the assembled list block's configuration (#3278).
  *

@@ -1,8 +1,13 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, RecordSection, TextField, useToast } from '@/src/components/ui';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { useToast } from '@/src/components/blocks/Toast';
+import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
+import { FormErrorStrip } from '@/src/components/blocks/form';
 import { materialRequestRepository as repo, parseUsageThresholds } from '@/src/lib/repositories/materialRequests';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import { useRefusalText } from './useMaterialRequestText';
@@ -36,15 +41,19 @@ export const UsageThresholdsEditor: React.FC = () => {
   const orderError = dirty && !parsed.ok && parsed.error === 'order' ? t('usage.invalidOrder', 'The second warning must be higher than the first.') : undefined;
   const pageSave = useSettingsSaveEntry({ dirty, invalid: unavailable || !parsed.ok, busy: saving, save });
   return (
-    <RecordSection title={t('usage.title', 'Usage warnings')} subline={t('usage.sub', "Warn when a work order's material use reaches these percentages of plan. Leave a field empty to switch that warning off. Warnings never block a request. The first warning also tells the work order's site engineer when installed material reaches it.")}>
-      {error && <FormErrorStrip>{error}</FormErrorStrip>}
-      {isError && <ListState variant="error" quiet title={t('usage.thresholdLoadError', 'Could not load usage warning thresholds.')} onRetry={reload} />}
-      {isPending && <ListState variant="loading" rows={1} />}
-      <div className="flex flex-wrap items-end gap-2">
-        <TextField disabled={unavailable || saving} label={t('usage.first', 'First warning (% of plan)')} inputMode="decimal" value={a} onChange={setFirst} error={rangeError} />
-        <TextField disabled={unavailable || saving} label={t('usage.second', 'Second warning (% of plan)')} inputMode="decimal" value={b} onChange={setSecond} error={rangeError ?? orderError} />
+    <SettingsSection title={t('usage.title', 'Usage warnings')} description={t('usage.sub', "Warn when a work order's material use reaches these percentages of plan. Leave a field empty to switch that warning off. Warnings never block a request. The first warning also tells the work order's site engineer when installed material reaches it.")}
+      notice={<>
+        {error && <FormErrorStrip>{error}</FormErrorStrip>}
+        {isError && <ListState variant="error" quiet title={t('usage.thresholdLoadError', 'Could not load usage warning thresholds.')} onRetry={reload} />}
+        {isPending && <ListState variant="loading" rows={1} />}
+      </>}>
+      <SettingRow label={t('usage.first', 'First warning (% of plan)')}>
+        <TextField disabled={unavailable || saving} label={t('usage.first', 'First warning (% of plan)')} hideLabel inputMode="decimal" value={a} onChange={setFirst} error={rangeError} />
+      </SettingRow>
+      <SettingRow label={t('usage.second', 'Second warning (% of plan)')}>
+        <TextField disabled={unavailable || saving} label={t('usage.second', 'Second warning (% of plan)')} hideLabel inputMode="decimal" value={b} onChange={setSecond} error={rangeError ?? orderError} />
         {!pageSave && <Button variant="primary" disabled={unavailable || !dirty || !parsed.ok} loading={saving} onClick={() => void save()}>{t('usage.save', 'Save warnings')}</Button>}
-      </div>
-    </RecordSection>
+      </SettingRow>
+    </SettingsSection>
   );
 };

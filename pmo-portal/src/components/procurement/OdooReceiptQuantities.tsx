@@ -5,7 +5,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
-import { FieldError, TextField } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
+import { TextField } from '@/src/components/blocks/fields';
 
 import type { ReceiptItem } from '@/src/lib/procurement/receiptQuantities';
 

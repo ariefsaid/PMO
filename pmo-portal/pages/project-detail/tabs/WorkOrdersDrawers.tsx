@@ -1,13 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import {
-  Button,
-  buttonClasses,
-  Drawer,
-  StatusPill,
-  Tooltip,
-} from '@/src/components/ui';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Drawer } from '@/src/components/templates/Drawer';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';

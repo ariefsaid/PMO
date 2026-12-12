@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardHead } from '@/src/components/ui/Card';
-import { cn } from '@/src/components/ui/cn';
-import { ListState } from '@/src/components/ui/ListState';
-import { StatusPill } from '@/src/components/ui/StatusPill';
+import { Card, CardHead } from '@/src/components/blocks/Card';
+import { cn } from '@/src/lib/ui/cn';
+import { ListState } from '@/src/components/blocks/ListState';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap';
 import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -17,10 +17,10 @@ import { bulletFor, overBudget, overdueTaskCount, type Bullet, type BulletTone }
 const PHONE_ROW = 'max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[160px]';
 const PHONE_ROW_LONG = 'max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[182px]';
 
-const FILL: Record<BulletTone, string> = { data: 'bg-primary', ahead: 'bg-warning', over: 'bg-destructive' };
+const FILL: Record<BulletTone, string> = { data: 'bg-primary-text', ahead: 'bg-warning', over: 'bg-destructive' };
 
 /** Budget track with the spent share filled and a tick at the share delivered. The words beside it carry the values. */
-const BulletBar: React.FC<{ bullet: Bullet | null }> = ({ bullet }) => (
+export const BulletBar: React.FC<{ bullet: Bullet | null }> = ({ bullet }) => (
   <span aria-hidden data-testid="health-bullet" data-tone={bullet?.tone} className={cn('relative block h-2 w-full rounded-full', bullet?.spent == null ? 'border border-dashed border-input' : 'bg-muted')}>
     {bullet?.spent != null && <span className={cn('absolute inset-y-0 left-0 rounded-full', FILL[bullet.tone])} style={{ width: `${Math.min(1, bullet.spent) * 100}%` }} />}
     {bullet?.delivered != null && <span data-testid="health-delivered-tick" className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: `${bullet.delivered * 100}%` }} />}
@@ -55,7 +55,7 @@ export const ProjectHealthCard: React.FC<{
             : rows.length === 0 ? <p className="pb-2 text-control text-muted-foreground">{t('home.noActiveProjects', 'No active projects.')}</p>
               : (
                 <ul className="divide-y divide-border">
-                  {rows.map((row, rowIndex) => {
+                  {rows.map((row) => {
                     const tasks = overdueTaskCount(row);
                     const wrong = [
                       tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -94,7 +94,7 @@ export const ProjectHealthCard: React.FC<{
                                   {index > 0 && ' '}
                                   <span className="whitespace-nowrap">
                                     {index > 0 && <span aria-hidden className="text-muted-foreground">·&nbsp;</span>}
-                                    <span className={fact.red && rowIndex === 0 ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
+                                    <span className={fact.red ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
                                   </span>
                                 </React.Fragment>
                               ))}

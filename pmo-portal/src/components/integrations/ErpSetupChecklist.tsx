@@ -4,16 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { externalDomainOwnershipKey } from '@/src/hooks/approvalsQueryKeys';
 import { repositories } from '@/src/lib/repositories';
-import {
-  Button,
-  EntityFormModal,
-  FormGrid,
-  ListState,
-  SelectField,
-  TextField,
-  type SubmitError,
-} from '@/src/components/ui';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
+import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useEntityForm } from '@/src/components/blocks/form';
 import { domainLabel } from './integrationLabels';
 import { EXPENSES_EMPLOYABLE } from '@/src/lib/adapterSeam/erpnext/expenseEnablement';
 import { COMPANY_DEFAULTS, fiscalYearOperatorTask, getErpSetupIncompleteness, missingAccountCategories, requiredBudgetCategories } from './erpSetupIncompleteness';

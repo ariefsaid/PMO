@@ -27,15 +27,15 @@ import { useTranslation } from 'react-i18next';
 import { useUserView } from '@/src/hooks/useUserViews';
 import { useAuth } from '@/src/auth/useAuth';
 import { BackBar } from '@/src/components/shell';
-import { Button } from '@/src/components/ui';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { compileCompositionSpec } from '@/src/lib/viewspec/compiler';
 import { PANEL_LOADING, usePanelQueries } from '@/src/hooks/usePanelQueries';
 import { MAX_PANELS_PER_VIEW, ValidationError } from '@/src/lib/viewspec/types';
 import type { CompiledPanel, CompositionSpec } from '@/src/lib/viewspec/types';
 import { ChartFrame } from '@/src/components/dashboard/ChartFrame';
 import { DashGrid, DashPageHead } from '@/src/components/dashboard/layout';
-import { ErrBanner } from '@/src/components/ui/ErrBanner';
-import { ListState } from '@/src/components/ui/ListState';
+import { ErrBanner } from '@/src/components/blocks/ErrBanner';
+import { ListState } from '@/src/components/blocks/ListState';
 import { HydratedPrimitive } from '@/src/components/dashboard/HydratedPrimitive';
 
 // ── Main component ────────────────────────────────────────────────────────────
