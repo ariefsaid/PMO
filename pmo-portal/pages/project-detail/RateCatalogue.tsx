@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { ImportWizard } from '@/src/components/import';
 import { makeRateCatalogueImportDescriptor } from '@/src/lib/import';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';
 import { repositories } from '@/src/lib/repositories';
 import type { CatalogueItem, CatalogueRate, CatalogueVariant } from '@/src/lib/db/rateCatalogue';
+
+interface RateRow { key: string; item: CatalogueItem; rate: CatalogueRate | null }
 
 export default function RateCatalogue({ projectId, currency, canWrite, onImportOpenChange }: { projectId: string; currency: string; canWrite: boolean; onImportOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation('project');
@@ -39,11 +42,28 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   if (state === 'loading') return <p role="status">{t('rateCatalogue.loading', 'Loading rates…')}</p>;
   if (state === 'error') return <div role="alert"><p>{t('rateCatalogue.loadError', 'Could not load rates')}</p><Button variant="outline" onClick={() => void load()}>{t('rateCatalogue.retry', 'Retry')}</Button></div>;
   const title = t('rateCatalogue.title', 'Rate catalogue');
-  const cell = 'px-4 py-3 align-baseline';
-  const narrowCell = '@max-[30rem]:flex @max-[30rem]:justify-between @max-[30rem]:gap-4 @max-[30rem]:p-0 @max-[30rem]:before:text-left @max-[30rem]:before:text-muted-foreground @max-[30rem]:before:content-[attr(data-label)]';
   const locationLabel = t('rateCatalogue.location', 'Location');
   const rateLabel = t('rateCatalogue.rate', 'Rate');
   const dateLabel = t('rateCatalogue.effective', 'Effective from');
+  const rows: RateRow[] = items.flatMap((item) => {
+    const itemRates = ratesByItem.get(item.id) ?? [];
+    return (itemRates.length ? itemRates : [null]).map((rate) => ({
+      key: rate ? `${item.id}-${rate.variant_id}-${rate.effective_from}` : item.id,
+      item,
+      rate,
+    }));
+  });
+  const columns: Column<RateRow>[] = [
+    {
+      key: 'item',
+      header: t('rateCatalogue.item', 'Item'),
+      cell: (row) => <span className="block min-w-0"><span className="block text-muted-foreground">{row.item.item_code}</span><span className="break-words">{row.item.description}</span></span>,
+      rowHeader: true,
+    },
+    { key: 'location', header: locationLabel, cell: (row) => <span className="min-w-0 break-words">{row.rate ? variantsById.get(row.rate.variant_id) : '—'}</span> },
+    { key: 'rate', header: rateLabel, kind: 'money', cell: (row) => (row.rate ? formatCurrency(row.rate.rate, currency, { precision: 'minor' }) : '—') },
+    { key: 'effective', header: dateLabel, cell: (row) => <span className="whitespace-nowrap">{row.rate ? formatDayYear(row.rate.effective_from) : '—'}</span> },
+  ];
   return <section className="min-w-0 space-y-4" aria-label={title}>
     {canWrite && <div className="flex justify-end"><Button variant="primary" onClick={() => { setImportOpen(true); onImportOpenChange?.(true); }} disabled={variants.length === 0}>{t('rateCatalogue.import', 'Import')}</Button></div>}
     {items.length === 0 ? (
@@ -51,36 +71,14 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
         {variants.length === 0 && canWrite ? t('rateCatalogue.noLocations', 'No locations yet. Add a location.') : t('rateCatalogue.empty', 'No catalogue items')}
       </p>
     ) : (
-      <div role="group" tabIndex={0} aria-label={title} className="@container relative overflow-x-auto rounded-lg border border-border focus-visible:outline-offset-[-2px]">
-        <table className="w-full text-control @max-[30rem]:block">
-          <thead className="border-b border-border text-left text-muted-foreground @max-[30rem]:sr-only">
-            <tr>
-              <th scope="col" className={`${cell} font-normal`}>{t('rateCatalogue.item', 'Item')}</th>
-              <th scope="col" className={`${cell} font-normal`}>{locationLabel}</th>
-              <th scope="col" className={`${cell} text-right font-normal`}>{rateLabel}</th>
-              <th scope="col" className={`${cell} font-normal`}>{dateLabel}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border @max-[30rem]:block">
-            {items.flatMap((item) => {
-              const itemRates = ratesByItem.get(item.id) ?? [];
-              return (itemRates.length ? itemRates : [null]).map((rate) => (
-                <tr className="@max-[30rem]:grid @max-[30rem]:gap-2 @max-[30rem]:p-4" key={rate ? `${item.id}-${rate.variant_id}-${rate.effective_from}` : item.id}>
-                  <th scope="row" className={`${cell} text-left font-normal @max-[30rem]:p-0`}>
-                    <span className="block text-muted-foreground">{item.item_code}</span>
-                    <span className="break-words">{item.description}</span>
-                  </th>
-                  <td data-label={locationLabel} className={`${cell} ${narrowCell} @max-[30rem]:text-right`}>
-                    <span className="min-w-0 break-words">{rate ? variantsById.get(rate.variant_id) : '—'}</span>
-                  </td>
-                  <td data-label={rateLabel} className={`${cell} ${narrowCell} text-right tabular-nums`}>{rate ? formatCurrency(rate.rate, currency, { precision: 'minor' }) : '—'}</td>
-                  <td data-label={dateLabel} className={`${cell} ${narrowCell} whitespace-nowrap @max-[30rem]:text-right`}>{rate ? formatDayYear(rate.effective_from) : '—'}</td>
-                </tr>
-              ));
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<RateRow>
+        sortable={false}
+        rows={rows}
+        columns={columns}
+        rowKey={(row) => row.key}
+        accessibleName={title}
+        tableId="project-rate-catalogue"
+      />
     )}
     {canWrite && <div className="space-y-4 border-t border-border pt-4">
       <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
