@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useLocation } from 'react-router';
 import type { FxRateRow, FxRatePage } from '@/src/lib/repositories/types';
 
 const h = vi.hoisted(() => ({
@@ -109,7 +110,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     const card = table.closest('[data-slot="card"]') as HTMLElement;
     expect(card).not.toBeNull();
     expect(within(card).getByTestId('fx-rates-range')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Next page' })).toBeInTheDocument();
   });
 
   it('names the exchange rates table', async () => {
@@ -135,27 +136,38 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(51);
     expect(h.list).toHaveBeenCalledWith(undefined);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(h.list).toHaveBeenCalledWith(rows[49].rate_date));
     expect(within(await screen.findByRole('table')).getAllByRole('row')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument());
     expect(h.list).toHaveBeenCalledWith(undefined);
+  });
+
+  it('stores the cursor and page in the address for a shared link', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Address() { return <span data-testid="address">{useLocation().search}</span>; }
+    render(<MemoryRouter><Address /><QueryClientProvider client={client}><ToastProvider><AdministrationExchangeRates /></ToastProvider></QueryClientProvider></MemoryRouter>);
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(h.list).toHaveBeenCalledWith(rows[49].rate_date));
+    expect(screen.getByTestId('address')).toHaveTextContent('page=2');
+    expect(screen.getByTestId('address')).toHaveTextContent(`fxCursor=${rows[49].rate_date}`);
   });
 
   it('C18 states its position in the history, not only a cursor behind Previous and Next', async () => {
     renderPage();
     await screen.findByRole('table');
     expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('1–50 of 51');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('51–51 of 51'));
   });
 
-  it('without a resolved total it states no position rather than a fabricated one', async () => {
+  it('derives the total when the first cursor page is complete', async () => {
     h.list.mockResolvedValueOnce({ rows: rows.slice(0, 5), nextCursor: null, total: null });
     renderPage();
     await screen.findByRole('table');
-    expect(screen.queryByTestId('fx-rates-range')).not.toBeInTheDocument();
+    expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('1–5 of 5');
   });
 
   it('AC-FX-007 connects Upload to preview and saves once with committed counts', async () => {
@@ -171,9 +183,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     await waitFor(() =>
       expect(h.upsert).toHaveBeenCalledWith([{ rate_date: '2026-10-12', rate: 16234.56 }]),
     );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      /Rates saved: 1 new, 0 changed, 0 unchanged/i,
-    );
+    expect((await screen.findAllByText(/Rates saved: 1 new, 0 changed, 0 unchanged/i)).some((node) => node.getAttribute('role') === 'status')).toBe(true);
     expect(screen.queryByRole('dialog', { name: 'Upload rates' })).not.toBeInTheDocument();
   });
 
@@ -210,9 +220,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save rates' }));
     await waitFor(() => expect(h.upsert).toHaveBeenCalledTimes(1));
     expect(h.upsert).toHaveBeenCalledWith([{ rate_date: '2026-10-12', rate: 17000 }]);
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      /Rates saved: 0 new, 1 changed, 0 unchanged/i,
-    );
+    expect((await screen.findAllByText(/Rates saved: 0 new, 1 changed, 0 unchanged/i)).some((node) => node.getAttribute('role') === 'status')).toBe(true);
   });
 
   it('AC-FX-009 treats an identical rate as unchanged without overwrite confirmation', async () => {
@@ -229,9 +237,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
       expect(h.upsert).toHaveBeenCalledWith([{ rate_date: '2026-10-12', rate: 17000 }]),
     );
     expect(screen.queryByText(/Replace the rate for/i)).not.toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      /Rates saved: 0 new, 0 changed, 1 unchanged/i,
-    );
+    expect((await screen.findAllByText(/Rates saved: 0 new, 0 changed, 1 unchanged/i)).some((node) => node.getAttribute('role') === 'status')).toBe(true);
   });
 
   it('AC-FX-009 preserves the entered date and rate after a failed write', async () => {
@@ -340,7 +346,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
     // an accounting record (before this, only the empty state said so).
     expect(summary).toHaveTextContent('Display equivalents only');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     const lastPage = await screen.findByTestId('fx-page-summary');
     expect(lastPage).toHaveTextContent('Dates from 11 Sep to 11 Sep: 1 with rates');
     expect(lastPage).not.toHaveTextContent('earlier rates on the next pages');
@@ -354,7 +360,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
     expect(summary).toHaveTextContent('3 with rates');
     expect(summary).toHaveTextContent(/No rate for 28 Oct, 30 Oct/);
     expect(screen.getByText('These gaps cover this page only; use the page controls to review other dates.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
   });
 
   it('C8b F4 claims no page-only qualifier when the whole history is loaded and no gap can be elsewhere', async () => {
@@ -373,7 +379,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
       : { rows: rows.slice(0, 50), nextCursor: rows[49].rate_date, total: null });
     renderPage();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     const summary = await screen.findByTestId('fx-page-summary');
     expect(summary).toHaveTextContent(/No rate for 30 Oct/);
     expect(screen.getByText('These gaps cover this page only; use the page controls to review other dates.')).toBeInTheDocument();

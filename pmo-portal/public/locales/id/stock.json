@@ -1,6 +1,8 @@
 {
   "nav": "Stok",
   "setup": {
+    "unitsCount": "{{count}} satuan",
+    "warehousesCount": "{{count}} gudang",
     "backToStock": "Kembali ke Stok",
     "odooDirectories": "Direktori Odoo",
     "title": "Pengaturan stok",
@@ -209,6 +211,7 @@
     "materials": "Bahan"
   },
   "onHand": {
+    "countLine": "{{count}} saldo persediaan",
     "atVendor": "Di vendor",
     "atVendorNamed": "Di {{name}}",
     "title": "Stok",
@@ -248,6 +251,7 @@
     "receiveGoods": "Terima barang"
   },
   "documents": {
+    "loadedCount": "{{count}} dokumen dimuat, masih ada lainnya",
     "title": "Dokumen",
     "newDocument": "Dokumen baru",
     "columns": {

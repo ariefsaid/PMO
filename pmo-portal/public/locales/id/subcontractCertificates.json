@@ -1,4 +1,5 @@
 {
+  "loadedCount": "{{count}} sertifikat dimuat, masih ada lainnya",
   "actions": {
     "acceptance": "Siapkan berita acara",
     "approve": "Setujui",

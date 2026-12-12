@@ -1,3 +1,5 @@
+import { parsePageParam } from '@/src/hooks/usePageParam';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { salesInvoiceColumns } from './sales-invoices/salesInvoiceColumns';
 import { SalesInvoiceDetail } from './sales-invoices/SalesInvoiceDetail';
 import { SalesInvoiceDialogs } from './sales-invoices/SalesInvoiceDialogs';
@@ -58,7 +60,6 @@ import { FLUSH_TOOLBAR } from '@/pages/finance/receivables/ReceivablesLayout';
 import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
 import {
-  DataTable,
   cycleSort,
   sortTableRows,
   useColumnVisibility,
@@ -109,6 +110,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const statusFilters = native ? NATIVE_STATUS_FILTERS : ERP_STATUS_FILTERS;
   const recordContext = useRecordContext('/sales-invoices', invoiceId);
   const [searchParams, setSearchParams] = useSearchParams();
+  const [queuePageSize, setQueuePageSize] = useState(50);
   // The client list names a customer filter and checks a create-for-project link; the create form reads its own.
   const customerOptionsQuery = useClientCompanyOptions(Boolean(searchParams.get('customer')) || (searchParams.get('create') === '1' && Boolean(searchParams.get('project'))));
   const projectOptionsQuery = useInvoiceProjectOptions();
@@ -682,12 +684,21 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     }
     return [...byLabel].map(([label, rows]) => ({ key: label, label, tone: 'grey' as const, rows, summary: groupBalance(label, rows) }));
   })();
+  const queueAllRows = queueGroups.flatMap((group) => group.rows);
+  const queuePage = Math.min(parsePageParam(searchParams.get('page') ?? ''), Math.max(1, Math.ceil(queueAllRows.length / queuePageSize)));
+  const queuePageIds = new Set(queueAllRows.slice((queuePage - 1) * queuePageSize, queuePage * queuePageSize).map((invoice) => invoice.id));
+  const queuePageGroups = queueGroups.map((group) => ({ ...group, rows: group.rows.filter((invoice) => queuePageIds.has(invoice.id)) }));
+  const setQueuePage = (next: number) => setSearchParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next > 1) updated.set('page', String(next)); else updated.delete('page');
+    return updated;
+  });
   const invoiceName = (inv: SalesInvoiceRow) => invoiceNumber(inv) ?? inv.customer_name ?? invoiceDisplayLabel(inv);
 
   return (
     <ListPage
       title={invoiceId ? t('shell.nav.invoiceRecord', 'Invoice record') : embedded ? t('finance:area.invoicesList', 'Invoices') : t('financeCopy.salesInvoices', "Sales Invoices")}
-      count={undefined}
+      count={!invoiceId && state === undefined ? sortedInvoices.length : undefined}
       total={undefined}
       headingLevel={embedded ? 2 : 1}
       banner={odooOffline ? <p role="status" className="mb-3 text-sm text-muted-foreground">{t('finance:odooOutcome.offlineAction', 'Odoo is unavailable. You can still view the last data PMO read; no new changes were sent from this screen.')}</p> : undefined}
@@ -738,6 +749,9 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       }}
       columnsConfig={{ ...columnVisibility.columnsConfig, pending: toolbarPending }}
       showing={{ shown: sortedInvoices.length, total: all.length }}
+      pagination={queueRows ? { page: queuePage, pageSize: queuePageSize, onPageChange: setQueuePage, onPageSizeChange: (size) => { setQueuePageSize(size); setQueuePage(1); } } : undefined}
+      paginationTotal={queueRows ? queueAllRows.length : undefined}
+      paginationShown={queueRows ? queuePageIds.size : undefined}
       bulkBar={bulkExportNode}
       exportImport={canExport ? {
         content: <ExportButton rows={sortedInvoices} columns={exportColumns} entity="Sales Invoices" />,
@@ -807,7 +821,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         <div data-testid="invoice-list-body" className="contents">
         {queueRows ? <InvoiceQueueGrid<SalesInvoiceRow>
           columns={queueColumns}
-          groups={queueGroups}
+          groups={queuePageGroups}
+          selectionRows={queueAllRows}
           rowId={(inv) => inv.id}
           rowName={invoiceName}
           onOpen={openInvoicePanel}

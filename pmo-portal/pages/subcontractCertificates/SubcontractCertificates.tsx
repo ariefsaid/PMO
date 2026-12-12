@@ -6,6 +6,8 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { parsePageParam } from '@/src/hooks/usePageParam';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -155,7 +157,6 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
   if (isError) return <ListState variant="error" title={t('subcontractCertificates:error', "Couldn't load certificates")} onRetry={() => void refetch()} />;
   // The read is 50 rows and `hasMore` with no exact total, so "Showing n of N" only speaks when
   // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
-  const completeOnOnePage = !hasMore;
   // The payable total of the certificates in hand, one line per currency (a total never mixes currencies).
   const totalByCurrency = new Map<string, number>();
   for (const r of rows) if (r.net !== null) totalByCurrency.set(r.currency, (totalByCurrency.get(r.currency) ?? 0) + r.net);
@@ -168,7 +169,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
       viewsConfig={{
         options: certificateViewOptions(t),
         value: status,
-        onChange: (next) => { onOffset(0); onStatus(next as CertificateStatus | ''); },
+        onChange: (next) => onStatus(next as CertificateStatus | ''),
         ariaLabel: t('subcontractCertificates:filter.status', 'Status'),
         semantics: 'toggle',
       }}
@@ -179,14 +180,13 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
         options: certificateGroupOptions(t),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={completeOnOnePage ? { shown: rows.length, total: rows.length } : undefined}
       mobileToolbarTestId="spc-certificates-mobile-toolbar"
       desktopToolbarTestId="spc-certificates-toolbar-row"
       mobileCountTestId="spc-certificates-mobile-count"
     >
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}
-          action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => { onOffset(0); onStatus(''); } }} />
+          action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />
       ) : rows.length === 0 ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:empty', 'No certificates yet')}
           action={canPrepare ? { label: t('subcontractCertificates:new', 'New certificate'), onClick: onNew } : { label: t('subcontractCertificates:openProcurement', 'Open subcontract purchase orders'), onClick: () => navigate('/procurement') }} sub={t('subcontractCertificates:prepareRemedy', 'Certificates are prepared from subcontract purchase orders by Finance or the project manager.')} />
@@ -199,16 +199,14 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
         <div className="mt-3 flex flex-col items-end gap-1 text-sm tabular-nums" data-testid="spc-totals">
           {totals.map(([currency, amount]) => (
             <p key={currency} className="m-0">
-              <span className="text-muted-foreground">{hasMore ? t('subcontractCertificates:totalPage', 'Total payable on this page') : t('subcontractCertificates:total', 'Total payable')}</span>{' '}
+              <span className="text-muted-foreground">{hasMore || offset > 0 ? t('subcontractCertificates:totalPage', 'Total payable on this page') : t('subcontractCertificates:total', 'Total payable')}</span>{' '}
               <strong>{formatCurrencyCents(amount, currency)}</strong>
             </p>
           ))}
         </div>
       )}
-      <div className="mt-3 flex gap-2">
-        {offset > 0 && <Button variant="outline" onClick={() => onOffset(Math.max(0, offset - 50))}>{t('subcontractCertificates:newer', 'Newer')}</Button>}
-        {hasMore && <Button variant="outline" onClick={() => onOffset(offset + 50)}>{t('subcontractCertificates:older', 'Older')}</Button>}
-      </div>
+      <WindowPaginationFooter page={Math.floor(offset / 50) + 1} pageSize={50} shown={rows.length} hasMore={hasMore}
+        onPageChange={(next) => onOffset((next - 1) * 50)} />
     </ListPage>
   );
 };
@@ -292,13 +290,14 @@ const SubcontractCertificatesPage: React.FC = () => {
 
   const canManageRates = may('manage', 'subcontractRate', { record: { viewOnly } });
   const canSeeRates = may('view', 'subcontractRate');
-  const { values, setFilter } = useUrlFilters(['view', 'status']);
+  const { values, setFilter, setFilters } = useUrlFilters(['view', 'status', 'page']);
   const view: View = values.view === 'rates' && canSeeRates ? 'rates' : 'certificates';
   const [dialog, setDialog] = useState<'certificate' | 'rate' | null>(null);
   // The certificates read lives at the page so the one Export & import menu and the tab's table
   // share it (#3284 phase B); the tab panel renders it. A status no longer offered falls back to ''.
   const status = (STATUSES as string[]).includes(values.status ?? '') ? (values.status as CertificateStatus) : '';
-  const [offset, setOffset] = useState(0);
+  const offset = (parsePageParam(values.page ?? '') - 1) * 50;
+  const setOffset = (next: number) => setFilter('page', next > 0 ? String(Math.floor(next / 50) + 1) : '');
   const certificatesQuery = useCertificates({ status, offset });
   const vendors = useVendorOptions();
   const vendorName = useMemo(() => new Map((vendors.data ?? []).map((v) => [v.value, v.label])), [vendors.data]);
@@ -310,7 +309,7 @@ const SubcontractCertificatesPage: React.FC = () => {
     isError: certificatesQuery.isError,
     refetch: () => void certificatesQuery.refetch(),
     status,
-    onStatus: (next) => { setOffset(0); setFilter('status', next); },
+    onStatus: (next) => setFilters({ status: next, page: '' }),
     offset,
     onOffset: setOffset,
     columns: certificateColumnsMemo,
@@ -328,6 +327,8 @@ const SubcontractCertificatesPage: React.FC = () => {
   return (
     <ListPage
       title={t('subcontractCertificates:title', 'Progress certificates')}
+      count={view === 'certificates' && certificatesQuery.data && !certificatesQuery.data.hasMore ? offset + certificatesQuery.data.rows.length : undefined}
+      countLine={view === 'certificates' && certificatesQuery.data?.hasMore ? t('subcontractCertificates:loadedCount', { count: certificatesQuery.data.rows.length, defaultValue: '{{count}} certificates loaded, more available' }) : undefined}
       sectionNavigation={tabs.length > 1 && <Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'certificates' ? '' : v)}
         ariaLabel={t('subcontractCertificates:tabsLabel', 'Certificate views')} idBase="spc" className="mb-4" />}
       primaryAction={primary}

@@ -24,6 +24,9 @@
     "usageOnly": "Usage recorded; no costing set"
   },
   "assets": {
+    "countLine_one": "{{count}} asset",
+    "countLine_other": "{{count}} assets",
+    "loadedCount": "{{count}} assets loaded, more available",
     "archive": "Archive",
     "archiveBody": "{{name}} leaves the pickers. Its past usage and costing stay.",
     "archiveConfirm": "Archive asset",
@@ -91,6 +94,7 @@
     "sections": "Asset sections"
   },
   "availability": {
+    "loadedCount": "{{count}} machines loaded, more available",
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
     "noProof": "No proof",
     "views": "Availability views",

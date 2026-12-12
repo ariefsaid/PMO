@@ -1,5 +1,6 @@
-import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import React, { useState } from 'react';
+import { UNSAFE_LocationContext, UNSAFE_NavigationContext } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { type SubmitError } from '@/src/components/blocks/form';
@@ -23,6 +24,7 @@ import FxRateForm from '@/src/components/fx/FxRateForm';
 import FxRateUpload from '@/src/components/fx/FxRateUpload';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 interface FormTarget {
   row?: FxRateRow;
   draft?: FxRateInput;
@@ -36,7 +38,20 @@ const AdministrationExchangeRates: React.FC = () => {
   const orgDay = useFxOrgDay(true);
   const { toast } = useToast();
   const mutations = useFxRateMutations();
-  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const location = React.useContext(UNSAFE_LocationContext)?.location;
+  const navigator = React.useContext(UNSAFE_NavigationContext)?.navigator;
+  const [localCursors, setLocalCursors] = useState<string[]>([]);
+  const cursorStack = location ? new URLSearchParams(location.search).getAll('fxCursor') : localCursors;
+  const setCursorStack = (update: React.SetStateAction<string[]>) => {
+    if (!location || !navigator) { setLocalCursors(update); return; }
+    const params = new URLSearchParams(location.search);
+    const current = params.getAll('fxCursor');
+    const next = typeof update === 'function' ? update(current) : update;
+    params.delete('fxCursor');
+    next.forEach((value) => params.append('fxCursor', value));
+    if (next.length) params.set('page', String(next.length + 1)); else params.delete('page');
+    navigator.push({ pathname: location.pathname, search: params.toString() ? `?${params}` : '', hash: location.hash }, location.state);
+  };
   const cursor = cursorStack.at(-1);
   const rates = useFxRates(cursor);
   // C13 (#1012, migration 0291): the rate trigger stamps `created_by` / `updated_by` / `updated_at`
@@ -224,6 +239,10 @@ const AdministrationExchangeRates: React.FC = () => {
           : t('fx.actionsUnavailableLoading', 'Wait for the organization currency to load before using these actions.')}
       </p>}
 
+      {rates.data && !rates.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{rates.data.total !== null
+        ? t('administration:fxListCountLine', { count: rates.data.total, defaultValue: '{{count}} exchange rates' })
+        : rates.data.nextCursor ? t('administration:fxListLoadedCount', { count: rates.data.rows.length, defaultValue: '{{count}} exchange rates loaded, more available' })
+          : t('administration:fxListCountLine', { count: cursorStack.length * FX_RATE_PAGE_SIZE + rates.data.rows.length, defaultValue: '{{count}} exchange rates' })}</span></AdministrationTitleAddon>}
       <ListPage title={t('admin.nav.exchangeRates', 'Exchange rates')} headingLevel={2} hideHeader>
         {orgDay.isPending ? (
           <ListState variant="loading" rows={1} testId="fx-org-day-loading" />
@@ -342,41 +361,12 @@ const AdministrationExchangeRates: React.FC = () => {
                 />
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 px-3 py-3">
-              {rates.data.total !== null && (
-                <span
-                  data-testid="fx-rates-range"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  className="tabular-nums text-control text-muted-foreground"
-                >
-                  {t('fx.pager.range', '{{from}}–{{to}} of {{total}}', {
-                    from: cursorStack.length * FX_RATE_PAGE_SIZE + 1,
-                    to: cursorStack.length * FX_RATE_PAGE_SIZE + rates.data.rows.length,
-                    total: rates.data.total,
-                  })}
-                </span>
-              )}
-              <span className="ml-auto flex gap-2">
-                <Button
-                  variant="outline"
-                  disabled={cursorStack.length === 0}
-                  onClick={() => setCursorStack((stack) => stack.slice(0, -1))}
-                >
-                  {t('fx.previous', 'Previous')}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!rates.data.nextCursor}
-                  onClick={() => {
-                    if (rates.data?.nextCursor)
-                      setCursorStack((stack) => [...stack, rates.data!.nextCursor!]);
-                  }}
-                >
-                  {t('fx.next', 'Next')}
-                </Button>
-              </span>
-            </div>
+            <WindowPaginationFooter page={cursorStack.length + 1} pageSize={FX_RATE_PAGE_SIZE} shown={rates.data.rows.length}
+              total={rates.data.total ?? undefined} hasMore={Boolean(rates.data.nextCursor)} sequential statusTestId="fx-rates-range"
+              onPageChange={(next) => {
+                if (next <= cursorStack.length + 1) setCursorStack((stack) => stack.slice(0, next - 1));
+                else if (rates.data?.nextCursor) setCursorStack((stack) => [...stack, rates.data!.nextCursor!]);
+              }} />
           </>
         )}
       </ListPage>

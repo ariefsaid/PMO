@@ -132,6 +132,7 @@
     "version": "Version {{n}}"
   },
   "list": {
+    "loadedCount": "{{count}} requests loaded, more available",
     "date": "Date",
     "author": "Author",
     "allProjects": "All projects",

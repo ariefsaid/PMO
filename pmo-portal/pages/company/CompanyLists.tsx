@@ -24,7 +24,7 @@ export const CompanyContactsList: React.FC<{
   const { t } = useTranslation();
   const title = t('companyDetail.contacts.title', 'Contacts');
   const rows = query.data ?? [];
-  const list = useEmbeddedList({ id: COMPANY_CONTACTS_ID, rows, exportEntity: title, ...companyContactsCollection(t) });
+  const list = useEmbeddedList({ known: !query.isPending && !query.isError, id: COMPANY_CONTACTS_ID, rows, exportEntity: title, ...companyContactsCollection(t) });
   return (
     <ListPage embedded title={title} primaryAction={primaryAction} headerSecondaryActions={headerSecondaryActions} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingLabel={t('companyDetail.contacts.loading', 'Loading…')} loadingAriaLabel={t('companyDetail.contacts.loadingLabel', 'Loading contacts')} loadingRole="status" />
@@ -40,7 +40,7 @@ export const CompanyProjectsList: React.FC<{ query: Read<ProjectWithRefs> }> = (
   const { t } = useTranslation();
   const title = t('companyDetail.relatedProjects.heading', 'Related projects');
   const rows = query.data ?? [];
-  const list = useEmbeddedList({ id: COMPANY_PROJECTS_ID, rows, exportEntity: title, ...companyProjectsCollection(t, rows) });
+  const list = useEmbeddedList({ known: !query.isPending && !query.isError, id: COMPANY_PROJECTS_ID, rows, exportEntity: title, ...companyProjectsCollection(t, rows) });
   return (
     <ListPage embedded title={title} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
@@ -54,7 +54,7 @@ export const CompanyProcurementList: React.FC<{ query: Read<ProcurementWithRefs>
   const { t } = useTranslation();
   const title = t('companyDetail.relatedProcurement.heading', 'Procurement');
   const rows = query.data ?? [];
-  const list = useEmbeddedList({ id: COMPANY_PROCUREMENT_ID, rows, exportEntity: title, ...companyProcurementCollection(t, rows) });
+  const list = useEmbeddedList({ known: !query.isPending && !query.isError, id: COMPANY_PROCUREMENT_ID, rows, exportEntity: title, ...companyProcurementCollection(t, rows) });
   return (
     <ListPage embedded title={title} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />

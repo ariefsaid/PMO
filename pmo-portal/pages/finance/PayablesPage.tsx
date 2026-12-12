@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { useNavigate } from 'react-router';
@@ -30,7 +31,6 @@ import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
 
 import {
-  DataTable,
   cycleSort,
   sortTableRows,
   useColumnVisibility,

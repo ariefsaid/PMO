@@ -1,4 +1,6 @@
 {
+  "budgetCategoryCount_one": "{{count}} kategori anggaran",
+  "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
     "waiting": {
       "nobody": "Saat ini tidak ada Keuangan atau Admin lain yang dapat menyetujui invoice ini.",
@@ -101,6 +103,8 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "invoiceCount": "{{count}} faktur",
+    "paymentCount": "{{count}} pembayaran diterima",
     "panelAmounts": "Jumlah",
     "panelDetails": "Rincian",
     "title": "Piutang",

@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { parsePageParam } from '@/src/hooks/usePageParam';
+import { useSearchParams } from 'react-router';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -43,14 +46,33 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   const canIncludeUnproven = may('approve', 'equipmentAvailability', writeCtx);
   const canConfigure = may('configure', 'equipmentAvailability', writeCtx);
   const assets = useEquipmentAssetPages();
-  const [assetPage, setAssetPage] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const requestedAssetPage = parsePageParam(params.get('page') ?? '') - 1;
+  const setAssetPage = (next: number) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next > 0) updated.set('page', String(next + 1)); else updated.delete('page');
+    return updated;
+  });
   const [dirty, setDirty] = useState(false);
   const pages = assets.data?.pages ?? [];
-  const rows = pages[assetPage]?.rows ?? [];
-  const nextPage = async () => {
-    if (assetPage + 1 < pages.length) { setAssetPage(assetPage + 1); setMetricAssets([]); return; }
-    const next = await assets.fetchNextPage();
-    if (next.data && next.data.pages.length > assetPage + 1) { setAssetPage(assetPage + 1); setMetricAssets([]); }
+  const loaded = pages.flatMap((page) => page.rows);
+  const assetPage = Math.min(requestedAssetPage, Math.max(0, Math.ceil(loaded.length / 50) - 1));
+  const rows = loaded.slice(assetPage * 50, (assetPage + 1) * 50);
+  const lastRequested = useRef('');
+  useEffect(() => {
+    const key = `${requestedAssetPage}:${loaded.length}`;
+    if (requestedAssetPage * 50 >= loaded.length && assets.hasNextPage && !assets.isFetchingNextPage && !dirty && lastRequested.current !== key) {
+      lastRequested.current = key;
+      void assets.fetchNextPage();
+    }
+  }, [requestedAssetPage, loaded.length, assets.hasNextPage, assets.isFetchingNextPage, assets.fetchNextPage, dirty]);
+  const goToPage = async (next: number) => {
+    const index = next - 1;
+    if (dirty || assets.isFetchingNextPage) return;
+    if (index * 50 < loaded.length) { setAssetPage(index); setMetricAssets([]); return; }
+    if (!assets.hasNextPage) return;
+    const result = await assets.fetchNextPage();
+    if (result.data && result.data.pages.flatMap((page) => page.rows).length > index * 50) { setAssetPage(index); setMetricAssets([]); }
   };
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -102,6 +124,8 @@ const EquipmentAvailabilityScreen: React.FC = () => {
 
   return (
     <ListPage title={t('equipment:availability.title', 'Availability')} help={help}
+      count={!assets.isPending && !assets.isError && !assets.hasNextPage ? loaded.length : undefined}
+      countLine={!assets.isPending && !assets.isError && assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : undefined}
       filters={canCheck ? <ViewToggle semantics="toggle" ariaLabel={t('equipment:availability.views', 'Availability views')} value={view} onChange={setView}
         options={[{ value: 'status', label: t('equipment:availability.statusHeading', 'Equipment status') }, { value: 'check', label: t('equipment:availability.checkHeading', 'Rental invoice check') }]} /> : undefined}>
       <RecordStack>
@@ -114,10 +138,9 @@ const EquipmentAvailabilityScreen: React.FC = () => {
       )}
       {statusView && !assets.isError && rows.length > 0 && <MachineStatusSection rows={rows} allowDate onDirtyChange={setDirty} onProblem={setProblem} />}
 
-      {(assetPage > 0 || assetPage + 1 < pages.length || assets.hasNextPage) && <div className="flex gap-2">
-        <Button variant="outline" disabled={assetPage === 0 || dirty} onClick={() => { setAssetPage(assetPage - 1); setMetricAssets([]); }}>{t('equipment:availability.previousPage', 'Previous equipment page')}</Button>
-        <Button variant="outline" disabled={(!assets.hasNextPage && assetPage + 1 >= pages.length) || dirty || assets.isFetchingNextPage} onClick={() => void nextPage()}>{t('equipment:availability.nextPage', 'Next equipment page')}</Button>
-      </div>}
+      {!assets.isPending && !assets.isError && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={50} shown={rows.length}
+        total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * 50 < loaded.length || Boolean(assets.hasNextPage)}
+        disabled={dirty || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)} />}
 
       {statusView && canMetrics && rows.length > 0 && (
         <RecordSection headingId="eav-metrics-h" title={t('equipment:availability.metricsHeading', 'This month')} flush

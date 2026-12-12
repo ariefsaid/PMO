@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
@@ -25,7 +26,6 @@ import { DateField } from '@/src/components/blocks/fields';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 import {
-  DataTable,
   cycleSort,
   sortTableRows,
   useColumnVisibility,

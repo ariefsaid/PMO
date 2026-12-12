@@ -1,3 +1,4 @@
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { EarnedAgainstContract, EarnedInvoicedTrend } from '@/src/components/reports/ReportCharts';
@@ -690,7 +691,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
               </Button>
             </div>
           )}
-          <DataTable
+          <AutoPagedDataTable
             rows={filteredRows}
             columns={columns}
             rowKey={(row) => row.key}

@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
-import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
@@ -19,7 +20,7 @@ import {
 import CostAttributionRuleForm from './CostAttributionRuleForm';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { type Column } from '@/src/components/templates/table';
 /**
  * Administration › Accounting setup › Cost attribution (#1271, AC-7). Rules place ledger cost that has no ERP
  * project onto projects, read-side only. Finance and Admin manage (`can('manage','costAttribution')` is UX only —
@@ -117,6 +118,7 @@ const CostAttribution: React.FC = () => {
 
   return (
     <section id="cost-attribution" tabIndex={-1} className="scroll-mt-4" aria-label={t('costAttribution:title', 'Cost attribution')}>
+      {rules.data && !rules.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{t('costAttribution:list.countLine', { count: data.length, defaultValue: '{{count}} cost attribution rules' })}</span></AdministrationTitleAddon>}
       <h2 className="sr-only">{t('costAttribution:title', 'Cost attribution')}</h2>
       {canManage && data.length > 0 && <AdministrationActions><Button onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button></AdministrationActions>}
       <ListPage title={t('costAttribution:title', 'Cost attribution')} headingLevel={2} hideHeader>

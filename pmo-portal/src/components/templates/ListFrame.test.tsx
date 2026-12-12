@@ -1,5 +1,8 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { MemoryRouter, useLocation } from 'react-router';
+import { AutoPagedDataTable } from './table/AutoPagedDataTable';
+import { PaginationFooter, WindowPaginationFooter } from './table/PaginationFooter';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -7,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { ListPage } from './ListPage';
 import { DataTable } from './table/DataTable';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
+import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 
 function viewport(desktop: boolean) {
   vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: desktop, media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
@@ -94,6 +98,11 @@ describe('list frame', () => {
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 contacts');
   });
 
+  it('names a count even when the title is a React element', () => {
+    render(<ListPage title={<span>Contacts</span>} count={16} />);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 contacts');
+  });
+
   it('can frame an empty list even without a toolbar', () => {
     render(<ListPage title="Stock" forceFrame><p>No stock yet</p></ListPage>);
     expect(screen.getByTestId('list-page-header')).toHaveClass('border-b');
@@ -106,6 +115,92 @@ describe('list frame', () => {
     expect(screen.getByText('01')).toBeInTheDocument();
     expect(screen.queryByText('51')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+  });
+
+  it('insets the section navigation with the framed header', () => {
+    render(<ListPage title="Stock" forceFrame sectionNavigation={<nav>Stock tabs</nav>} />);
+    expect(screen.getByRole('navigation').parentElement).toHaveClass('px-3');
+  });
+
+  it('pages a complete client list and keeps the page in the address', async () => {
+    viewport(true);
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1).padStart(2, '0') }));
+    function Address() { const location = useLocation(); return <span data-testid="address">{location.search}</span>; }
+    render(<MemoryRouter><ListPage title="Orders" showing={{ shown: 51, total: 51 }}><AutoPagedDataTable rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></ListPage><Address /></MemoryRouter>);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(screen.queryByText('51', { exact: true })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
+    expect(screen.getByTestId('address')).toHaveTextContent('page=2');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('can page a table outside the application router', async () => {
+    viewport(true);
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1) }));
+    render(<AutoPagedDataTable rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
+  });
+
+  it('keeps independent tables on their own address parameters', async () => {
+    viewport(true);
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1) }));
+    function Address() { const location = useLocation(); return <span data-testid="address">{location.search}</span>; }
+    render(<MemoryRouter><section aria-label="First"><AutoPagedDataTable pageKey="first" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></section><section aria-label="Second"><AutoPagedDataTable pageKey="second" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></section><Address /></MemoryRouter>);
+    await userEvent.click(within(screen.getByRole('region', { name: 'First' })).getByRole('button', { name: 'Next page' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('first=2');
+    expect(within(screen.getByRole('region', { name: 'Second' })).getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+  });
+
+  it('loads the next cursor before presenting it as a page', async () => {
+    viewport(true);
+    const load = vi.fn();
+    const rows = Array.from({ length: 50 }, (_, i) => ({ id: String(i + 1) }));
+    const { rerender } = render(<MemoryRouter><ListPage title="Orders" showing={{ shown: 50, total: 50 }}><AutoPagedDataTable rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} hasMore onLoadMore={load} /></ListPage></MemoryRouter>);
+    expect(screen.getByRole('status')).toHaveTextContent('50 loaded');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(load).toHaveBeenCalledTimes(1);
+    rerender(<MemoryRouter><ListPage title="Orders" showing={{ shown: 51, total: 51 }}><AutoPagedDataTable rows={[...rows, { id: '51' }]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></ListPage></MemoryRouter>);
+    expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
+  });
+
+  it('keeps the continuation reachable when no loaded rows match', async () => {
+    const load = vi.fn();
+    render(<MemoryRouter><AutoPagedDataTable rows={[] as { id: string }[]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} state="empty" hasMore onLoadMore={load} /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('pages embedded lists and suppresses their count until the read is known', async () => {
+    viewport(true);
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1) }));
+    function Example({ known, partial = false }: { known: boolean; partial?: boolean }) {
+      const list = useEmbeddedList({ id: 'embedded-test', rows, known, partial, exportEntity: 'Orders', search: r => r.id, columns: [{ key: 'id', header: 'ID', cell: r => r.id }] });
+      return <ListPage title="Orders" {...list.pageProps}><DataTable {...list.tableProps} rowKey={r => r.id} /></ListPage>;
+    }
+    const { rerender } = render(<MemoryRouter><Example known={false} /></MemoryRouter>);
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    rerender(<MemoryRouter><Example known /></MemoryRouter>);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('51 orders');
+    rerender(<MemoryRouter><Example known partial /></MemoryRouter>);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('51 orders loaded, more available');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
+  });
+
+  it('holds server paging controls while a read is in flight', () => {
+    render(<PaginationFooter total={100} shown={25} pagination={{ page: 1, pageSize: 25, onPageChange: vi.fn(), onPageSizeChange: vi.fn(), disabled: true, pageSizes: [10, 25, 50] }} />);
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeDisabled();
+    expect(screen.queryByRole('option', { name: '100' })).not.toBeInTheDocument();
+  });
+
+  it('does not invent a total for a server window with more pages', () => {
+    render(<WindowPaginationFooter page={2} pageSize={50} shown={50} hasMore onPageChange={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 51–100');
+    expect(screen.getByRole('status')).toHaveTextContent('50 loaded, more available');
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
   });
 
   it('keeps native overflow available without adding a separate slider', () => {

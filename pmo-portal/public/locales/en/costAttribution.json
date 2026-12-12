@@ -60,6 +60,7 @@
     "windowLegend": "Posting dates it applies to"
   },
   "list": {
+    "countLine": "{{count}} cost attribution rules",
     "account": "Account {{name}}",
     "actions": "Actions",
     "costCenter": "cost centre {{name}}",

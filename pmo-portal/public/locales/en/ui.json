@@ -37,6 +37,10 @@
     }
   },
   "listPage": {
+    "showingWindowMore": "Showing {{from}}–{{to}} · {{count}} loaded, more available",
+    "showingLoaded": "Showing {{from}}–{{to}} of {{total}} loaded",
+    "loadedEntityCount": "{{count}} {{entity}} loaded, more available",
+    "moreAvailable": "More entries are available",
     "groupBy": "Group by",
     "none": "None",
     "rowsPerPage": "Rows per page",

@@ -28,6 +28,7 @@
     "label": "Kelompokkan menurut"
   },
   "list": {
+    "loadedCount": "{{count}} rapat dimuat, masih ada lainnya",
     "loadMore": "Muat lebih banyak",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."
   },

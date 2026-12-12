@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,7 +42,7 @@ import type {
   StockUnitRow, StockWarehouseRow, StockUnitInput, StockWarehouseInput,
 } from '@/src/lib/db/stockMaster';
 
-import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { type Column, type RowMenuItem } from '@/src/components/templates/table';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };
@@ -185,6 +186,7 @@ const StockSetup: React.FC = () => {
     <ListPage sectionNavigation={<StockTabs />}
       title={t('setup.title')}
       count={state === undefined ? rows.length : undefined}
+      countLine={state === undefined ? t(tab === 'units' ? 'setup.unitsCount' : 'setup.warehousesCount', { count: rows.length, defaultValue: tab === 'units' ? '{{count}} units' : '{{count}} warehouses' }) : undefined}
       primaryAction={(
         <span className="flex items-center gap-2">
           <RecordMenu ariaLabel={t('ui:table.options', 'Options')} items={[

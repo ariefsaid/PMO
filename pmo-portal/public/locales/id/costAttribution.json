@@ -60,6 +60,7 @@
     "windowLegend": "Tanggal posting yang berlaku"
   },
   "list": {
+    "countLine": "{{count}} aturan atribusi biaya",
     "account": "Akun {{name}}",
     "actions": "Tindakan",
     "costCenter": "pusat biaya {{name}}",

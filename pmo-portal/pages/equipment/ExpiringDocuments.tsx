@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import type { ExpiringDocumentRow } from '@/src/lib/db/documentExpiry';
 import RecordRenewalAction from './RecordRenewalAction';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { type Column } from '@/src/components/templates/table';
 /** Loads the whole record of the expiring document, then opens the renew form on it. */
 const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }> = ({ row, onClose }) => {
   const { t } = useTranslation();

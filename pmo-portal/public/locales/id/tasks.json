@@ -116,6 +116,7 @@
     "label": "Isu sumber"
   },
   "templates": {
+    "countLine": "{{count}} templat tugas",
     "about": {
       "project": "Proyek",
       "work_order": "Perintah kerja",

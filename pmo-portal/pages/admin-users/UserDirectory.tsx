@@ -1,20 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { ListState } from '@/src/components/blocks/ListState';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import type { Tone } from '@/src/components/blocks/tone';
-import { ChevronLeftIcon, ChevronRightIcon, FunnelIcon, FunnelXIcon } from 'lucide-react';
+import { FunnelIcon, FunnelXIcon } from 'lucide-react';
 import { Badge } from '@/src/components/reui/badge';
 import { Button } from '@/src/components/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
 import { useTranslation } from 'react-i18next';
-import { formatNumberWhole } from '@/src/lib/format';
 import { scrollBehavior } from '@/src/lib/motion';
 import type { UserDirectoryRow, UserRole } from '@/src/lib/db/adminUsers';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
@@ -287,12 +286,6 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return items;
   };
 
-  const range = t('administration:admin.users.pager.range', '{{from}}–{{to}} of {{total}}', {
-    from: formatNumberWhole((page - 1) * pageSize + 1),
-    to: formatNumberWhole(Math.min(page * pageSize, total)),
-    total: formatNumberWhole(total),
-  });
-
   const filtersMenu = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <DropdownMenu>
@@ -420,21 +413,8 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
                 tableId="adminusers-table"
               />
             </div>
-            {total > 0 && (
-              <nav aria-label={t('administration:admin.users.pager.label', 'Pages')} className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                {onPageSizeChange ? <label className="flex items-center gap-2">
-                  {t('administration:admin.users.pager.rowsPerPage', 'Rows per page')}
-                  <NativeSelect size="sm" value={String(pageSize)} onChange={(e) => onPageSizeChange(Number(e.target.value))}>
-                    {[10, 25, 50].map((n) => <NativeSelectOption key={n} value={String(n)}>{n}</NativeSelectOption>)}
-                  </NativeSelect>
-                </label> : <span />}
-                <span className="flex items-center gap-1.5">
-                  <span data-testid="admin-users-range" aria-live="polite" aria-atomic="true" className="me-1.5">{range}</span>
-                  <Button variant="outline" size="icon-sm" disabled={page <= 1 || busy} onClick={() => onPageChange(page - 1)} aria-label={t('administration:admin.users.pager.prev', 'Previous page')}><ChevronLeftIcon aria-hidden /></Button>
-                  <Button variant="outline" size="icon-sm" disabled={page * pageSize >= total || busy} onClick={() => onPageChange(page + 1)} aria-label={t('administration:admin.users.pager.next', 'Next page')}><ChevronRightIcon aria-hidden /></Button>
-                </span>
-              </nav>
-            )}
+            <PaginationFooter total={total} shown={rows.length} pagination={{ page, pageSize, onPageChange,
+              onPageSizeChange, pageSizes: [10, 25, 50], disabled: busy, statusTestId: 'admin-users-range' }} />
           </>
         )}
     </ListPage>

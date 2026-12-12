@@ -223,6 +223,8 @@ const StockOnHand: React.FC = () => {
   return (
     <ListPage sectionNavigation={<StockTabs />}
       title={t('onHand.title')}
+      count={state === undefined || state === 'empty' ? total : undefined}
+      countLine={state === undefined || state === 'empty' ? t('onHand.countLine', { count: total, defaultValue: '{{count}} stock balances' }) : undefined}
       viewsConfig={{
         options: [
           { value: 'all', label: t('stock:block.all', 'All') },

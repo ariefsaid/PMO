@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useContext, useLayoutEffect, useState } from 'react';
+import { useOptionalPageParam } from '@/src/hooks/usePageParam';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
@@ -8,7 +11,8 @@ import type { PipelineView } from '@/src/hooks/usePipelineView';
 import { ATTENTION_THRESHOLD_DAYS, type OpenFunnelStage } from '../../components/salesPipeline';
 import type { DealScope } from './pipelineListModel';
 
-import { DataTable, type Column, type SortState } from '@/src/components/templates/table';
+import { type Column, type SortState } from '@/src/components/templates/table';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 export interface PipelineResultsProps {
   state: 'loading' | 'empty' | 'error' | undefined;
   view: PipelineView;
@@ -69,6 +73,15 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
   search,
 }) => {
   const { t } = useTranslation();
+  const [requestedPage, setPage] = useOptionalPageParam();
+  const [pageSize, setPageSize] = useState(50);
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const mobileRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const register = useContext(ListFooterContext)?.registerTableFooter;
+  const hasMobileFooter = view === 'kanban' && !isDesktop && state === undefined && filtered.length > 0;
+  useLayoutEffect(() => {
+    if (hasMobileFooter && register) return register();
+  }, [hasMobileFooter, register]);
 
   if (state === 'loading') {
     return (
@@ -215,13 +228,17 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
     }
 
     return (
-      <SalesKanbanBoard
-        projects={filtered}
-        onOpen={onOpen}
-        presentation="list"
-        selectedStatus={selectedStatus}
-        pendingTail={pendingTail}
-      />
+      <>
+        <SalesKanbanBoard
+          projects={mobileRows}
+          onOpen={onOpen}
+          presentation="list"
+          selectedStatus={selectedStatus}
+          pendingTail={pendingTail}
+        />
+        <PaginationFooter total={filtered.length} shown={mobileRows.length} pagination={{ page, pageSize, onPageChange: setPage,
+          onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} />
+      </>
     );
   }
 

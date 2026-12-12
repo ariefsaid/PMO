@@ -181,7 +181,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const state: 'loading' | 'empty' | 'error' | undefined =
     (ledger.isError && !ledger.isFetchNextPageError) || items.isError || warehouses.isError
       ? 'error'
-      : ledger.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+      : ledger.isPending ? 'loading' : rows.length === 0 && !ledger.hasNextPage ? 'empty' : undefined;
   const filtered = Boolean(itemId || warehouseId || from || to || documentId || (!fixedProject && projectId));
 
   const body = (
@@ -197,9 +197,12 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
           <DataTable<StockLedgerRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => String(r.seq)} tableId={embedded ? 'stock-ledger-embedded' : 'stock-ledger'} accessibleName={t('ledger.title')} embedded={embedded}
             groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`, r.kind) : r.warehouseCode)}
             groupHeaderSpan
+            state={rows.length === 0 ? 'empty' : undefined}
+            emptyTitle={t(filtered || search.trim() ? 'ledger.states.noMatch' : 'ledger.states.empty')}
+            emptySub={t(filtered || search.trim() ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')}
             total={rows.length}
             paginateRows
-            pagination={{ page, pageSize, pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
+            pagination={{ page, pageSize, allowEmpty: Boolean(ledger.hasNextPage), pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
               rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
               onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
             footerNote={ledger.hasNextPage ? t('ledger.moreAvailable', 'More entries are available') : undefined} />

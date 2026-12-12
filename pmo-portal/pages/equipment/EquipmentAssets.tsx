@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,7 @@ import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutation
 import { unitLabel } from './equipmentLabels';
 import { VendorResponseSummaryCard } from './VendorResponseSummary';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 type Pending = { kind: 'archive' | 'delete'; asset: EquipmentAssetRow } | null;
 
 /** Equipment → Assets: the thin asset reference (FR-EQU-020/022). Archive over delete (ADR-0018); Admin may delete an unused one. */
@@ -48,6 +49,7 @@ const EquipmentAssetsPage: React.FC = () => {
     .filter((a) => !unit || a.default_unit === unit)
     .filter((a) => !search.trim() || `${a.code} ${a.name} ${a.external_ref ?? ''} ${a.default_unit}`.toLowerCase().includes(search.trim().toLowerCase()));
   const total = exactTotal;
+  const matchingTotal = !ownership && !unit && !search.trim() ? total : !hasNextPage ? rows.length : undefined;
 
   const run = async () => {
     const p = pending;
@@ -88,7 +90,9 @@ const EquipmentAssetsPage: React.FC = () => {
   return (
     <ListPage
       title={t('equipment:assets.title', 'Assets')}
-      count={total}
+      count={!isPending && !isError ? matchingTotal : undefined}
+      countLine={!isPending && !isError && matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })
+        : !isPending && !isError && hasNextPage ? t('equipment:assets.loadedCount', { count: rows.length, defaultValue: '{{count}} assets loaded, more available' }) : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2">
           <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:assets.new', 'New asset')}</Button>

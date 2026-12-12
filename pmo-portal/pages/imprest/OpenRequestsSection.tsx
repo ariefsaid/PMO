@@ -34,7 +34,7 @@ export const OpenRequestsSection: React.FC<{ floatId: string; currency: string; 
       : null;
 
   const title = t('imprest:open.title', 'Open purchase requests');
-  const list = useEmbeddedList({ id: FLOAT_OPEN_REQUESTS_ID, rows: requests, exportEntity: title, defaultGroup: 'purpose', ...floatOpenRequestsCollection(t, requests, money) });
+  const list = useEmbeddedList({ known: !q.isPending && !q.isError && !q.data?.truncated, partial: Boolean(q.data?.truncated), id: FLOAT_OPEN_REQUESTS_ID, rows: requests, exportEntity: title, defaultGroup: 'purpose', ...floatOpenRequestsCollection(t, requests, money) });
 
   return (
     <div data-testid="open-requests">

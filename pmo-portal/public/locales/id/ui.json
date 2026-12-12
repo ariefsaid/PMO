@@ -37,6 +37,10 @@
     }
   },
   "listPage": {
+    "showingWindowMore": "Menampilkan {{from}}–{{to}} · {{count}} dimuat, masih ada lainnya",
+    "showingLoaded": "Menampilkan {{from}}–{{to}} dari {{total}} yang dimuat",
+    "loadedEntityCount": "{{count}} {{entity}} dimuat, masih ada lainnya",
+    "moreAvailable": "Ada entri lainnya",
     "groupBy": "Kelompokkan berdasarkan",
     "none": "Tidak ada",
     "rowsPerPage": "Baris per halaman",

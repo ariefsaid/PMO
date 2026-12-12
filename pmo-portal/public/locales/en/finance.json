@@ -1,4 +1,6 @@
 {
+  "budgetCategoryCount_one": "{{count}} budget category",
+  "budgetCategoryCount_other": "{{count}} budget categories",
   "invoice": {
     "waiting": {
       "nobody": "No other Finance or Admin can approve this invoice right now.",
@@ -101,6 +103,8 @@
     "clear": "Clear"
   },
   "receivables": {
+    "invoiceCount": "{{count}} invoices",
+    "paymentCount": "{{count}} payments received",
     "panelAmounts": "Amounts",
     "panelDetails": "Details",
     "title": "Receivables",

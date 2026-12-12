@@ -12,6 +12,7 @@ import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle'
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
+import { extractNodeText } from '@/src/components/templates/table/dataTableSort';
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
@@ -678,10 +679,10 @@ export const ListPage: React.FC<ListPageProps> = ({
           subtitleLine={headerSubtitle}
           action={headerAction}
           countAsLine
-          count={countLine ?? (count !== undefined && typeof title === 'string' ? `${count} ${title.toLocaleLowerCase()}` : count)}
+          count={countLine ?? (count !== undefined && extractNodeText(title) ? `${count} ${extractNodeText(title).toLocaleLowerCase()}` : undefined)}
         />
       )}
-      {sectionNavigation}
+      {sectionNavigation && <div className={hasListChrome ? "px-3" : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
         {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}

@@ -1,6 +1,9 @@
 {
   "asOf": "As of {{date}}",
   "table": {
+    "count_one": "{{count}} contract or work order",
+    "count_other": "{{count}} contracts and work orders",
+    "loadedCount": "{{count}} contracts and work orders loaded, more available",
     "scrollLabel": "{{currency}} contracts and work orders"
   },
   "attention": {

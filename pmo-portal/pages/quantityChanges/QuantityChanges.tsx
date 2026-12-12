@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { QCR_PAGE_SIZE } from '@/src/lib/db/quantityChanges';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -75,13 +77,11 @@ const QuantityChanges: React.FC = () => {
     setParams(next);
   };
 
-  // The read is one page with `hasMore` and no exact total, so "Showing n of N" only speaks when
-  // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
-  const completeOnOnePage = !list.isPending && !list.isError && !!list.data && !list.data.hasMore;
-
   return (
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
+      count={list.data && !list.data.hasMore ? page * QCR_PAGE_SIZE + list.data.rows.length : undefined}
+      countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
       primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
       exportImport={{
@@ -109,7 +109,6 @@ const QuantityChanges: React.FC = () => {
         options: quantityChangeGroupOptions(t),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={completeOnOnePage && list.data ? { shown: list.data.rows.length, total: list.data.rows.length } : undefined}
       mobileToolbarTestId="qcr-mobile-toolbar"
       desktopToolbarTestId="qcr-toolbar-row"
       mobileCountTestId="qcr-mobile-count"
@@ -217,12 +216,8 @@ const QuantityChanges: React.FC = () => {
                 groupBy={groupMode === 'none' ? undefined : (r) => quantityChangeGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
-            {(page > 0 || list.data.hasMore) && (
-              <nav className="mt-3 flex items-center justify-end gap-2" aria-label={t('quantityChanges:list.pages', 'Pages')}>
-                <Button variant="ghost" disabled={page === 0} onClick={() => setParam('page', String(page - 1))}>{t('quantityChanges:list.previous', 'Previous')}</Button>
-                <Button variant="ghost" disabled={!list.data.hasMore} onClick={() => setParam('page', String(page + 1))}>{t('quantityChanges:list.next', 'Next')}</Button>
-              </nav>
-            )}
+            <WindowPaginationFooter page={page + 1} pageSize={QCR_PAGE_SIZE} shown={list.data.rows.length}
+              hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />
           </>
         )}
       </RecordSection>

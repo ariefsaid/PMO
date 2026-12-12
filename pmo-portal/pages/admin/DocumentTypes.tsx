@@ -1,4 +1,5 @@
-import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -22,7 +23,7 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DEFAULT_NOTIFY_ROLES, NOTIFY_ROLES, parseWarningDays, type AdminDocumentTypeRow, type NotifyRole, type SubjectKind } from '@/src/lib/db/documentExpiry';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { type Column } from '@/src/components/templates/table';
 interface TypeFormValues { name: string; applies_to: SubjectKind; is_medical: boolean; notify_roles: NotifyRole[]; notify_person: boolean }
 
 const TypeForm: React.FC<{ type?: AdminDocumentTypeRow; onClose: () => void }> = ({ type, onClose }) => {
@@ -209,6 +210,7 @@ const DocumentTypes: React.FC = () => {
   const addButton = canManage ? <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('documentTypes.add', 'Add document type')}</Button> : undefined;
   return (
     <section id="document-types" tabIndex={-1} className="scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
+      {q.data && !q.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{t('documentTypes.countLine', { count: rows.length, defaultValue: '{{count}} document types' })}</span></AdministrationTitleAddon>}
       {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
       <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader>
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}

@@ -24,6 +24,9 @@
     "usageOnly": "Pemakaian tercatat; belum ada penetapan biaya"
   },
   "assets": {
+    "countLine_one": "{{count}} aset",
+    "countLine_other": "{{count}} aset",
+    "loadedCount": "{{count}} aset dimuat, masih ada lainnya",
     "archive": "Arsipkan",
     "archiveBody": "{{name}} keluar dari daftar pilihan. Pemakaian dan penetapan biaya sebelumnya tetap ada.",
     "archiveConfirm": "Arsipkan aset",
@@ -91,6 +94,7 @@
     "sections": "Bagian aset"
   },
   "availability": {
+    "loadedCount": "{{count}} mesin dimuat, masih ada lainnya",
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",
     "noProof": "Belum ada bukti",
     "views": "Tampilan ketersediaan",

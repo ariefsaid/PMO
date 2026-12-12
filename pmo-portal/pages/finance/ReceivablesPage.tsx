@@ -165,6 +165,9 @@ export default function ReceivablesPage() {
     <FigureScope>
     <ListPage
       title={t('finance:receivables.title', 'Receivables')}
+      countLine={(view === 'invoices' ? pagePosition.invoiceCount : pagePosition.paymentCount) == null ? undefined
+        : view === 'invoices' ? t('finance:receivables.invoiceCount', { count: pagePosition.invoiceCount, defaultValue: '{{count}} invoices' })
+          : t('finance:receivables.paymentCount', { count: pagePosition.paymentCount, defaultValue: '{{count}} payments received' })}
       sectionNavigation={<SectionNavigation ariaLabel={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} items={[
         { to: viewHref('invoices'), active: view === 'invoices', label: pagePosition.invoiceCount === null ? t('finance:area.invoicesList', 'Invoices') : `${t('finance:area.invoicesList', 'Invoices')} · ${pagePosition.invoiceCount}` },
         { to: viewHref('payments'), active: view === 'payments', label: pagePosition.paymentCount === null ? t('finance:area.paymentsList', 'Payments received') : `${t('finance:area.paymentsList', 'Payments received')} · ${pagePosition.paymentCount}` },

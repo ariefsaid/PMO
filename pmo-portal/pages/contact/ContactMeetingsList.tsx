@@ -12,7 +12,7 @@ import { DataTable } from '@/src/components/templates/table';
 export const ContactMeetingsList: React.FC<{ query: Pick<UseQueryResult<ContactMeetingRef[]>, 'data' | 'isPending' | 'isError' | 'refetch'> }> = ({ query }) => {
   const { t } = useTranslation();
   const title = t('crm:contactRecord.meetings.title', 'Meetings');
-  const list = useEmbeddedList({ id: CONTACT_MEETINGS_ID, rows: query.data ?? [], exportEntity: title, ...contactMeetingsCollection(t) });
+  const list = useEmbeddedList({ known: !query.isPending && !query.isError, id: CONTACT_MEETINGS_ID, rows: query.data ?? [], exportEntity: title, ...contactMeetingsCollection(t) });
   return (
     <ListPage
       embedded

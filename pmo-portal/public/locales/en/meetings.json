@@ -28,6 +28,7 @@
     "label": "Group by"
   },
   "list": {
+    "loadedCount": "{{count}} meetings loaded, more available",
     "loadMore": "Load more",
     "mayBeMissing": "Some matches may be missing. Search again to retry."
   },

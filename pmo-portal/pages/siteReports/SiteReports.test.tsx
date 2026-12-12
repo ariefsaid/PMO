@@ -78,7 +78,7 @@ describe('site reports list', () => {
     h.rows = [{ ...row('a', 'submitted'), work_date: '2026-03-01' }, row('b', 'draft')];
     renderAt();
     expect(screen.queryByTestId('dsr-queue')).toBeNull();
-    expect(screen.getByRole('button', { name: /Waiting to validate/ })).toHaveTextContent('3');
+    expect(screen.getByRole('option', { name: /Waiting to validate/ })).toHaveTextContent('3');
     expect(screen.getAllByTestId('dsr-waiting')).toHaveLength(1);
     expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
     expect(screen.getByTestId('dsr-waiting')).toHaveClass('text-destructive-text');
@@ -111,7 +111,7 @@ describe('site reports list', () => {
   it('shows Showing x of y from the status counts', () => {
     h.rows = [row('a', 'submitted')];
     renderAt('/site-reports?status=submitted');
-    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 3')).toBeInTheDocument();
   });
 
   // FR-RSD-003 (28 Nov ruling): the field role (Engineer) validates by default, so the Waiting to validate tab is theirs too.
@@ -136,7 +136,7 @@ describe('site reports list', () => {
     h.rows = [row('a', 'submitted')]; h.hasMore = true;
     renderAt('/site-reports?status=submitted');
     expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 0]);
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 1]);
     expect(screen.getByText('WO a')).toBeInTheDocument();
   });

@@ -97,6 +97,7 @@ const SalesPipeline: React.FC = () => {
     <FigureScope>
     <ListPage
       title={t('shell.nav.sales', 'Sales Pipeline')}
+      countLine={ready ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       primaryAction={<NewProjectButton m={m} />}
       banner={m.state === 'loading' && m.isDesktop ? (
