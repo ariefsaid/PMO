@@ -230,7 +230,6 @@
     "exportList": "Export",
     "receiptUnknown_one": "{{count}} receipt amount unknown",
     "receiptUnknown_other": "{{count}} receipt amounts unknown",
-    "vsLastMonthWithAmount": "{{delta}} vs last month ({{previous}})",
     "allocation": "Allocation",
     "unappliedOnly": "Has unapplied cash",
     "groupStatus": "Group: Status"

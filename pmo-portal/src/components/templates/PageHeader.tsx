@@ -60,9 +60,9 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   >
     <div className="flex min-w-0 items-center gap-2">
       {headingLevel === 2 ? (
-        <h2 className="text-sm font-semibold leading-5">{title}</h2>
+        <h2 className="text-section font-semibold">{title}</h2>
       ) : (
-        <h1 className="text-sm font-semibold leading-5">{title}</h1>
+        <h1 className="text-page font-semibold">{title}</h1>
       )}
       {count != null && count !== false && (
         <Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">

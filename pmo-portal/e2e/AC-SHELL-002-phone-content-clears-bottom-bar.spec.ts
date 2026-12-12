@@ -9,6 +9,8 @@ import { signIn, waitForFonts } from './helpers';
  */
 async function coveredText(page: Page): Promise<string[]> {
   await waitForFonts(page);
+  // Measure the settled page: a loading skeleton's hidden label can sit under the bar for a moment on a slow runner.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   return page.evaluate(() => {
     const bar = document.querySelector('[data-testid="phone-nav"]');
     const main = document.getElementById('main');

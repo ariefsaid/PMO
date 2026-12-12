@@ -334,7 +334,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     return () => { observer.disconnect(); mutations.disconnect(); };
   }, [listExists]);
 
-  const railFeatureShape = JSON.stringify(orgFeatures);
+  const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }) : [];
+  const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), [...collapsedGroups].sort(), functionKey, isOperator, holdsPersonDocuments]);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
@@ -357,7 +358,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     // page's first reads.
     const frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
-  }, [location.pathname, location.search, role, userViews?.length, safetyEnabled, leaveEnabled, clearanceEnabled, railFeatureShape, collapsedGroups, railActiveOverride, mayOrderPurchases, canViewStatements, hasEligibleTimesheets, functionKey]);
+  }, [location.pathname, location.search, itemKey, railActiveOverride]);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
@@ -367,7 +368,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     const observer = new ResizeObserver(updateCue);
     observer.observe(region);
     return () => observer.disconnect();
-  }, [role, userViews?.length, collapsedGroups, orgFeatures]);
+  }, [itemKey]);
   useEffect(() => {
     const onChange = () => setCollapsedGroups(readCollapsedGroups());
     const onStorage = (event: StorageEvent) => {
@@ -383,7 +384,6 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
   if (!role) return null;
 
-  const items = visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may });
   const currentGroup = items.find((item) =>
     item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to),
   )?.group;

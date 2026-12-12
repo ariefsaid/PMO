@@ -1,0 +1,60 @@
+import React, { useRef } from 'react';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { useUnwrappedColumnWidths } from '../useUnwrappedColumnWidths';
+
+const columns = [{ key: 'amount', unwrapped: true }];
+
+function MeasuredTable() {
+  const ref = useRef<HTMLDivElement>(null);
+  const widths = useUnwrappedColumnWidths(ref, columns, null, null);
+  return <>
+    <output data-testid="width">{widths.amount ?? 0}</output>
+    <div ref={ref}><table><tbody>
+      <tr><td style={{ padding: 0 }}>First</td></tr>
+      <tr><td style={{ padding: 0 }}>Second</td></tr>
+    </tbody></table></div>
+  </>;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('coalesces separate mutations before a frame into one measurement', async () => {
+  const frames = new Map<number, FrameRequestCallback>();
+  let nextFrame = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    const id = ++nextFrame;
+    frames.set(id, callback);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames.delete(id); });
+  const rects = vi.fn(() => [{ left: 0, right: 180, top: 0 }]);
+  vi.spyOn(document, 'createRange').mockImplementation(() => ({ selectNodeContents() {}, getClientRects: rects }) as unknown as Range);
+  const styles = vi.spyOn(window, 'getComputedStyle');
+  const { container, unmount } = render(<MeasuredTable />);
+  const flushFrame = () => {
+    const callbacks = [...frames.values()];
+    frames.clear();
+    callbacks.forEach((callback) => callback(0));
+  };
+  act(flushFrame);
+  rects.mockClear();
+  styles.mockClear();
+  const cell = container.querySelector('td')!;
+  for (const value of ['One', 'Two', 'Three']) {
+    await act(async () => { cell.textContent = value; await Promise.resolve(); });
+  }
+  expect(rects).not.toHaveBeenCalled();
+  expect(frames.size).toBe(1);
+  act(flushFrame);
+  expect(rects).toHaveBeenCalledTimes(2);
+  expect(styles).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('width')).toHaveTextContent('180');
+  await act(async () => { cell.textContent = 'Pending'; await Promise.resolve(); });
+  expect(frames.size).toBe(1);
+  unmount();
+  expect(frames.size).toBe(0);
+});

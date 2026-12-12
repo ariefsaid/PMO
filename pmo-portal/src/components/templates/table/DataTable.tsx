@@ -550,6 +550,7 @@ export function DataTable<Row>({
 
   return (
     <div ref={rootRef} className={cn(
+      'min-w-0',
       !embedded && 'rounded-b-lg border border-border bg-card',
       !embedded && 'overflow-hidden',
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',

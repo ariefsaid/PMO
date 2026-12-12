@@ -1,13 +1,13 @@
-// @e2e-isolation: self-isolated - unique item, location, BoQ line, work order and acceptance per run; the org-wide threshold is set for the
+// @e2e-isolation: serial — sets the organisation-wide issued-versus-progress threshold, and clearing it closes every open ahead alert in the org; unique item, location, BoQ line, work order and acceptance per run; the org-wide threshold is set for the
 // journey and cleared in `finally`; only a work order carrying a material allowance can warn, and only this run's does.
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { test, expect } from '@playwright/test';
-import { requireServiceRoleKey, signIn } from './helpers';
-import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
-import { makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
-import { orgToday } from './support/jobJourney';
-import { openWorkOrderArea } from './support/workOrderArea';
+import { requireServiceRoleKey, signIn } from '../helpers';
+import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
+import { makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, userClient } from '../support/stockFixture';
+import { orgToday } from '../support/jobJourney';
+import { openWorkOrderArea } from '../support/workOrderArea';
 
 test.setTimeout(180_000);
 
