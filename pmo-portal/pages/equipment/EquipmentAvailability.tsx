@@ -54,26 +54,27 @@ const EquipmentAvailabilityScreen: React.FC = () => {
     return updated;
   });
   const [dirty, setDirty] = useState(false);
+  const [pageSize, setPageSize] = useState(50);
   const pages = assets.data?.pages ?? [];
   const loaded = pages.flatMap((page) => page.rows);
-  const assetPage = Math.min(requestedAssetPage, Math.max(0, Math.ceil(loaded.length / 50) - 1));
-  const rows = loaded.slice(assetPage * 50, (assetPage + 1) * 50);
+  const assetPage = Math.min(requestedAssetPage, Math.max(0, Math.ceil(loaded.length / pageSize) - 1));
+  const rows = loaded.slice(assetPage * pageSize, (assetPage + 1) * pageSize);
   const lastRequested = useRef('');
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = assets;
   useEffect(() => {
-    const key = `${requestedAssetPage}:${loaded.length}`;
-    if (requestedAssetPage * 50 >= loaded.length && hasNextPage && !isFetchingNextPage && !dirty && lastRequested.current !== key) {
+    const key = `${requestedAssetPage}:${pageSize}:${loaded.length}`;
+    if ((requestedAssetPage + 1) * pageSize > loaded.length && hasNextPage && !isFetchingNextPage && !dirty && lastRequested.current !== key) {
       lastRequested.current = key;
       void fetchNextPage();
     }
-  }, [requestedAssetPage, loaded.length, hasNextPage, isFetchingNextPage, fetchNextPage, dirty]);
+  }, [requestedAssetPage, pageSize, loaded.length, hasNextPage, isFetchingNextPage, fetchNextPage, dirty]);
   const goToPage = async (next: number) => {
     const index = next - 1;
     if (dirty || assets.isFetchingNextPage) return;
-    if (index * 50 < loaded.length) { setAssetPage(index); setMetricAssets([]); return; }
+    if (index * pageSize < loaded.length) { setAssetPage(index); setMetricAssets([]); return; }
     if (!assets.hasNextPage) return;
     const result = await assets.fetchNextPage();
-    if (result.data && result.data.pages.flatMap((page) => page.rows).length > index * 50) { setAssetPage(index); setMetricAssets([]); }
+    if (result.data && result.data.pages.flatMap((page) => page.rows).length > index * pageSize) { setAssetPage(index); setMetricAssets([]); }
   };
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -139,9 +140,10 @@ const EquipmentAvailabilityScreen: React.FC = () => {
       )}
       {statusView && !assets.isError && rows.length > 0 && <MachineStatusSection rows={rows} allowDate externallyPaged onDirtyChange={setDirty} onProblem={setProblem} />}
 
-      {!assets.isPending && !assets.isError && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={50} shown={rows.length}
-        total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * 50 < loaded.length || Boolean(assets.hasNextPage)}
-        disabled={dirty || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)} />}
+      {!assets.isPending && !assets.isError && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={pageSize} shown={rows.length}
+        total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * pageSize < loaded.length || Boolean(assets.hasNextPage)}
+        disabled={dirty || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)}
+        onPageSizeChange={(size) => { setPageSize(size); setAssetPage(0); setMetricAssets([]); }} />}
 
       {statusView && canMetrics && rows.length > 0 && (
         <RecordSection headingId="eav-metrics-h" title={t('equipment:availability.metricsHeading', 'This month')} flush

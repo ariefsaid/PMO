@@ -77,6 +77,13 @@ describe('Equipment availability screen', () => {
     renderPage();
     expect(screen.getAllByText('Rows per page')).toHaveLength(1);
   });
+  it('lets the person change the page size of the equipment list', async () => {
+    h.assets = Array.from({ length: 12 }, (_, i) => asset(`a${i}`, `EQU-${i}`));
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '10');
+    expect(screen.getByText('Showing 1–10 of 12')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
+  });
   it('shows an escalated machine before the others', () => {
     h.flagRows = [{ asset_id: 'a3' }];
     renderPage();

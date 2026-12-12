@@ -18,6 +18,7 @@ describe('Finance route matching', () => {
     }
     expect(railParentForPath('/finance/billing-board')).not.toBe('/finance/receivables');
     expect(railParentForPath('/finance/billing-plan')).not.toBe('/finance/receivables');
+    expect(railParentForPath('/finance/opening-balances')).toBe('/finance');
   });
   it('uses Finance for the hub and Finance › area breadcrumbs', () => {
     expect(breadcrumbForPath('/finance')).toEqual([

@@ -254,6 +254,7 @@ const WorkInHand: React.FC = () => {
   const managedScope = isProjectManager ? <p className="text-control text-muted-foreground">{t('managedScope', 'These figures cover only projects assigned to you.')}</p> : null;
   const frame = (body: React.ReactNode, summary?: { tiles: StatTile[] }) => (
     <ListPage
+      forceFrame
       title={isProjectManager ? t('titleManaged', 'My work in hand') : t('title', 'Work in hand')}
       countLine={facts ? t(facts.truncated ? 'table.loadedCount' : 'table.count', {
         count: rows.filter((row) => row.state === 'figures').length,

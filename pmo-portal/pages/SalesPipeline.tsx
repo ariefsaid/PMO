@@ -96,7 +96,7 @@ const SalesPipeline: React.FC = () => {
   return (
     <FigureScope>
     <ListPage
-      dashboard
+      forceFrame
       title={t('shell.nav.sales', 'Sales Pipeline')}
       countLine={ready ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}

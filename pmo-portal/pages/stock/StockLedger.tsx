@@ -43,7 +43,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     // the day the stock actually moved. The posting day rides under it (muted, same size as the other
     // second lines) only when it is a different day; a same-day posting is said once, not twice.
     {
-      key: 'occurred', header: t('ledger.columns.occurred'), size: 106, minSize: 106, colClassName: 'md:whitespace-nowrap',
+      key: 'occurred', header: t('ledger.columns.occurred'), size: 100, minSize: 100, colClassName: 'md:whitespace-nowrap',
       cell: (r) => {
         const movedDay = formatDay(r.occurredOn);
         const postedDay = formatDay(r.postedAt);
@@ -63,7 +63,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     // Never on screen (`exportOnly`), still a column of the export: both dates travel to the spreadsheet.
     { key: 'when', header: t('ledger.columns.when'), exportOnly: true, cell: (r) => formatDay(r.postedAt), exportValue: (r) => r.postedAt },
     {
-      key: 'doc', header: t('ledger.columns.document'), rowHeader: true, size: 156, minSize: 156, colClassName: 'md:whitespace-nowrap',
+      key: 'doc', header: t('ledger.columns.document'), rowHeader: true, size: 145, minSize: 145, colClassName: 'md:whitespace-nowrap',
       // F9c ruling 4: the By column never fits beside Document below 1536, so there it leaves the table
       // (see the actor column) and the same fact becomes a muted third line under the kind — the reader
       // still learns who posted the movement, nothing is dropped.
@@ -80,7 +80,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       exportValue: (r) => r.documentNumber,
     },
     {
-      key: 'item', header: t('ledger.columns.item'), size: 160, minSize: 160, colClassName: 'md:whitespace-nowrap',
+      key: 'item', header: t('ledger.columns.item'), size: 145, minSize: 145, colClassName: 'md:whitespace-nowrap',
       // The item code stays intact on desktop; its column is wide enough for the seeded long codes.
       cell: (r) => (
         <div className="min-w-0">
@@ -91,23 +91,23 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       ),
       exportValue: (r) => r.itemCode,
     },
-    { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 136, minSize: 136, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
+    { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
     {
-      key: 'project', header: t('ledger.columns.project'), size: 136, minSize: 136, colClassName: 'hidden lg:table-cell',
+      key: 'project', header: t('ledger.columns.project'), size: 120, minSize: 120, maxSize: 160, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
       // The whole cell wraps long tokens instead of clipping (AC-STOCK-LAYOUT-004): a real work-item
-      // code can be longer than its fixed 136px column, so the code emergency-breaks inside the cell
+      // code can be longer than its column, so the code emergency-breaks inside the cell
       // (overflow-wrap:anywhere) rather than clipping with an ellipsis; names keep their space wrap.
       cell: (r) => (r.projectName ? (<div className="min-w-0"><span className="block [overflow-wrap:anywhere] whitespace-normal text-sm">{r.projectName}</span><CodeText code={r.boqItemCode ?? ''} testId="stock-ledger-boq-code" className="block whitespace-normal [overflow-wrap:anywhere] record-id" /></div>) : null),
       exportValue: (r) => r.projectName ?? '',
     },
     {
-      key: 'delta', header: t('ledger.columns.change'), align: 'num', size: 144, minSize: 144, colClassName: 'md:whitespace-nowrap',
+      key: 'delta', header: t('ledger.columns.change'), align: 'num', size: 120, minSize: 120, colClassName: 'md:whitespace-nowrap',
       // Keep the signed quantity and its unit together; the full-width flex line also applies the
       // numeric column's right alignment to the cell content, matching its header.
       cell: (r) => <span data-testid="stock-ledger-change" className={`flex w-full min-w-0 max-w-full flex-nowrap items-baseline justify-end gap-x-1 whitespace-nowrap tabular-nums ${Number(r.qtyAfter) < 0 ? 'text-destructive-text' : ''}`}><span className="whitespace-nowrap">{r.qtyDelta.startsWith('-') ? '' : '+'}{formatQuantity(r.qtyDelta, loc)}</span>{' '}<span className="whitespace-nowrap">{r.unitCode}</span></span>,
       exportValue: (r) => r.qtyDelta,
     },
-    { key: 'after', header: t('ledger.columns.balance'), align: 'num', size: 84, minSize: 84, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(r.qtyAfter, loc)}</span>, exportValue: (r) => r.qtyAfter },
+    { key: 'after', header: t('ledger.columns.balance'), align: 'num', size: 75, minSize: 75, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(r.qtyAfter, loc)}</span>, exportValue: (r) => r.qtyAfter },
   ];
   if (showCost) {
     cols.push(
@@ -115,8 +115,8 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       // reachable alongside full-width codes.
       // F9d: one line per figure (`whitespace-nowrap`) — a hyphen or the space after a currency code is
       // otherwise a place the line may break, and the reader gets a minus with no number under it.
-      { key: 'vdelta', header: t('ledger.columns.valueChange'), align: 'num', size: 122, minSize: 122, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueDelta, currency, loc)}</span>, exportValue: (r) => r.valueDelta ?? '' },
-      { key: 'vafter', header: t('ledger.columns.valueBalance'), align: 'num', size: 122, minSize: 122, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueAfter, currency, loc)}</span>, exportValue: (r) => r.valueAfter ?? '' },
+      { key: 'vdelta', header: t('ledger.columns.valueChange'), align: 'num', size: 110, minSize: 110, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueDelta, currency, loc)}</span>, exportValue: (r) => r.valueDelta ?? '' },
+      { key: 'vafter', header: t('ledger.columns.valueBalance'), align: 'num', size: 110, minSize: 110, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueAfter, currency, loc)}</span>, exportValue: (r) => r.valueAfter ?? '' },
     );
   }
   // F9c ruling 4: By shows on screen only from 2xl (1536px); below that its fact rides under Document.

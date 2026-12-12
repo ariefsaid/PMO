@@ -89,6 +89,13 @@ describe('ListPage shell', () => {
     expect(screen.getByTestId('list-body')).toBeInTheDocument();
   });
 
+  it('can inset a form body while keeping it in the page frame', () => {
+    render(<ListPage title="Move stock" forceFrame bodyClassName="p-3"><form aria-label="Move stock"><input aria-label="Quantity" /></form></ListPage>);
+    const body = screen.getByRole('form', { name: 'Move stock' });
+    expect(body.parentElement).toHaveClass('p-3');
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toContainElement(body);
+  });
+
   it('states "Showing {count} of {total}" once, in the footer, when count < total', () => {
     render(
       <ListPage

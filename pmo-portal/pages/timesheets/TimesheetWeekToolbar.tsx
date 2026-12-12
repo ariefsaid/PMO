@@ -72,9 +72,13 @@ export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover,
               to="/approvals?scope=timesheets"
               className="touch-target inline-flex h-8 items-center rounded-md px-2.5 text-control font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              {pendingCount !== null && pendingCount > 0
-                ? t('uxs28.nav.teamReviewAwaiting', 'Team review · {{n}} awaiting', { n: String(pendingCount) })
-                : t('uxs28.nav.teamReview', 'Team review')}
+              {canReview
+                ? pendingCount !== null && pendingCount > 0
+                  ? t('uxs28.nav.teamReviewAwaiting', 'Team review · {{n}} awaiting', { n: String(pendingCount) })
+                  : t('uxs28.nav.teamReview', 'Team review')
+                : pendingCount !== null && pendingCount > 0
+                  ? t('timesheets:approvalQueue.navLinkAwaiting', 'Timesheet approvals · {{n}} awaiting', { n: String(pendingCount) })
+                  : t('timesheets:approvalQueue.navLink', 'Timesheet approvals')}
             </Link>
           ) : (
             <Link

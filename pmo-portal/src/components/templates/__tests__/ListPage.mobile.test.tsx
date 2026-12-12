@@ -111,6 +111,7 @@ describe('ListPage mobile toolbar seam (AC-PRJUX-001 / AC-PRJUX-006)', () => {
     );
     const toolbar = screen.getByTestId('list-page-toolbar');
     expect(within(toolbar).getByTestId('slot-search')).toBeInTheDocument();
+    expect(within(toolbar).getByTestId('slot-search').parentElement).toHaveClass('basis-full');
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Filters' }));
     const filters = await screen.findByRole('dialog', { name: 'Filters' });
     expect(within(filters).getByTestId('slot-filters')).toBeInTheDocument();

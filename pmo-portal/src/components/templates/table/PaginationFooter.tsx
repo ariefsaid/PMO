@@ -86,13 +86,14 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
 };
 
 /** Footer for an offset window where the server may not provide an exact total. */
-export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, onPageChange, disabled, sequential, statusTestId }: {
+export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, onPageChange, onPageSizeChange, disabled, sequential, statusTestId }: {
   page: number;
   pageSize: number;
   shown: number;
   hasMore: boolean;
   total?: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
   disabled?: boolean;
   sequential?: boolean;
   statusTestId?: string;
@@ -100,7 +101,7 @@ export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, 
   const { t } = useTranslation('ui');
   const partial = hasMore && (total === undefined || total <= page * pageSize);
   const known = partial ? (page - 1) * pageSize + shown : total ?? (page - 1) * pageSize + shown;
-  return <PaginationFooter total={known} shown={shown} pagination={{ page, pageSize, onPageChange, disabled, statusTestId,
+  return <PaginationFooter total={known} shown={shown} pagination={{ page, pageSize, onPageChange, onPageSizeChange, disabled, statusTestId,
     pageCount: sequential ? page + (hasMore ? 1 : 0) : Math.max(page + (hasMore ? 1 : 0), total === undefined ? 1 : Math.ceil(total / pageSize)),
     rangeLabel: partial ? ({ from, to }) => t('listPage.showingWindowMore', {
       from, to, count: shown, defaultValue: 'Showing {{from}}–{{to}} · {{count}} loaded, more available',

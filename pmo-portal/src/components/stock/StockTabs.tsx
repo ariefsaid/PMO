@@ -36,6 +36,7 @@ export const StockTabs: React.FC = () => {
     { to: '/stock/at-risk', label: t('tabs.atRisk'), end: true },
     ...(may('create', 'stockItem') ? [{ to: '/stock/setup', label: t('tabs.setup'), end: true }] : []),
     ...(pathname === '/stock/opening' ? [{ to: '/stock/opening', label: t('opening.title'), end: true }] : []),
+    ...(pathname === '/stock/work-order-transfer' ? [{ to: '/stock/work-order-transfer', label: t('workOrderTransfer.title'), end: true }] : []),
   ];
   return (
     <SectionNavigation items={tabs} ariaLabel={t('tabs.label')}>

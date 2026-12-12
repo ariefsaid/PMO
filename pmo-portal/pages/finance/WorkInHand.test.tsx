@@ -221,6 +221,7 @@ describe('Work in hand screen', () => {
     state.loading = true;
     state.facts = undefined;
     renderPage();
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toHaveClass('bg-transparent');
     expect(screen.queryByTestId(/^wih-group-/)).toBeNull();
     expect(screen.queryByText('No contract is in work in hand')).toBeNull();
   });

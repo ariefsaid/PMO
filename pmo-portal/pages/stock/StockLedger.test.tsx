@@ -62,6 +62,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
+  it('leaves room for all desktop ledger columns in a 1440px page frame', () => {
+    const columns = buildLedgerColumns({ t: i18next.getFixedT('en', 'stock'), loc: 'en-US', currency: 'USD', showCost: true });
+    const visible = columns.filter((column) => !column.exportOnly && column.key !== 'actor');
+    expect(visible.reduce((width, column) => width + (column.minSize ?? 120), 0)).toBeLessThanOrEqual(1100);
+    expect(visible.map((column) => column.key)).toContain('vafter');
+  });
+  it('the project column sort cue changes the ordering state', async () => {
+    renderPage();
+    const header = await screen.findByRole('columnheader', { name: 'Project / work item' });
+    await userEvent.click(within(header).getByRole('button', { name: 'Project / work item' }));
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+  });
   it('AC-STK-001 shows the actor, project, work item and running balance of an issue', async () => {
     renderPage();
     expect(await findActorNames()).not.toHaveLength(0);

@@ -95,6 +95,7 @@ describe('ClosingTimeReport (AC-CTR-001 - AC-CTR-009)', () => {
     settingsState.isPending = true;
     renderComponent();
     expect(screen.getByTestId('closing-report-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toHaveClass('bg-transparent');
   });
 
   it('AC-SD-001: a report read that is not running never leaves a skeleton: says why, plainly', () => {
