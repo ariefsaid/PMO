@@ -1,4 +1,14 @@
 {
+  "recordFrame": {
+    "billing": "Termin penagihan untuk proyek ini.",
+    "attention": "Hal yang memerlukan keputusan atau tindak lanjut.",
+    "performance": "Kinerja proyek yang dicatat.",
+    "activity": "Catatan dan perubahan pada proyek ini.",
+    "tasks": "Tugas proyek yang ditugaskan kepada Anda.",
+    "money": "Posisi kontrak, penagihan, dan pembayaran.",
+    "budget": "Anggaran, komitmen, dan pengeluaran.",
+    "delivery": "Tahap proyek dan kemajuan pelaksanaan."
+  },
   "workOrderEligibility": {
     "checking": "Memeriksa kelayakan penerbitan…",
     "unavailable": "Kelayakan penerbitan tidak dapat diperiksa. Muat ulang halaman ini dan coba lagi."

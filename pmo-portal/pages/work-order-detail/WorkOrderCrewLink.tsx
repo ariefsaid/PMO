@@ -21,7 +21,7 @@ const WorkOrderCrewLinkBody: React.FC<{ workOrderId: string }> = ({ workOrderId 
     </Link>
   );
   return (
-    <RecordSection title={t('crewsToday.title', 'Crews today')} actions={open} data-testid="wo-crews-today">
+    <RecordSection title={t('crewsToday.title', 'Crews today')} subline={t('recordFrame.crews', 'People rostered to this work order today.')} actions={open} data-testid="wo-crews-today">
       {roster.isPending ? <ListState variant="loading" rows={2} />
         : roster.isError ? <ListState variant="error" title={t('crewsToday.loadError', "Couldn't load today's crews")} onRetry={() => void roster.refetch()} />
           : (roster.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('crewsToday.none', 'No crew rostered today')}</p>

@@ -1,4 +1,14 @@
 {
+  "recordFrame": {
+    "billing": "Billing milestones for this project.",
+    "attention": "Items that need a decision or follow-up.",
+    "performance": "The project’s recorded performance.",
+    "activity": "Notes and changes on this project.",
+    "tasks": "Tasks assigned to you on this project.",
+    "money": "Contract, billing and payment position.",
+    "budget": "Budget, commitments and spending.",
+    "delivery": "Project phases and delivery progress."
+  },
   "workOrderEligibility": {
     "checking": "Checking issue eligibility…",
     "unavailable": "Issue eligibility could not be checked. Refresh this page and try again."

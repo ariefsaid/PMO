@@ -1,4 +1,10 @@
 {
+  "recordFrame": {
+    "allocations": "Penggunaan dan biaya yang dialokasikan ke proyek.",
+    "costing": "Perhitungan biaya saat ini dan riwayatnya.",
+    "usage": "Pekerjaan dan penggunaan yang dicatat per bulan.",
+    "documents": "Dokumen dan tanggal kedaluwarsa untuk catatan ini."
+  },
   "allocations": {
     "amount": "Jumlah",
     "basis": "Dasar",

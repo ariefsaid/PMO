@@ -1,4 +1,10 @@
 {
+  "recordFrame": {
+    "allocations": "Usage and costs assigned to projects.",
+    "costing": "Current costing and its history.",
+    "usage": "Work and usage recorded by month.",
+    "documents": "Documents and expiry dates for this record."
+  },
   "allocations": {
     "amount": "Amount",
     "basis": "Basis",

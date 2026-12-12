@@ -160,6 +160,7 @@ const ExpenseClaimDetail: React.FC = () => {
         clampNameOnMobile
         mobileActionsPersistent
         name={claim.title}
+        recordNumber={claim.claim_number}
         status={
           <span data-testid="expense-status" data-status={claim.status}>
             <StatusPill record="expense" state={claim.status} />
@@ -167,7 +168,6 @@ const ExpenseClaimDetail: React.FC = () => {
         }
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {claim.claim_number && <span>{claim.claim_number}</span>}
             <span>{expenseKindLabel(claim.kind, t)}</span>
             <span>{claim.claimant?.full_name ?? '—'}</span>
             {claim.project_id ? (

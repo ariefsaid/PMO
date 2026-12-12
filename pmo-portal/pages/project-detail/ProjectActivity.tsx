@@ -99,7 +99,7 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
   const cardTitle = title ?? t('projectDetail.activity.title', 'Activity');
   return (
     <Card role="region" aria-label={cardTitle} className="min-w-0">
-      <CardHead>{cardTitle}</CardHead>
+      <CardHead subline={t('recordFrame.activity', 'Notes and changes on this project.')}>{cardTitle}</CardHead>
       <CardPad className="flex min-w-0 flex-col gap-4">{compactBody}</CardPad>
     </Card>
   );
@@ -113,15 +113,15 @@ export const MyOpenTasks: React.FC<{ projectId: string }> = ({ projectId }) => {
   const today = useOrgToday();
   const tasks = useTasks(projectId);
   const title = t('projectDetail.myTasks.title', 'My open tasks');
-  if (tasks.isPending) return <RecordSection headingId="pd-my-tasks" title={title}><ListState variant="loading" shape="table" rows={3} /></RecordSection>;
-  if (tasks.isError) return <RecordSection headingId="pd-my-tasks" title={title}><ListState variant="error" title={t('projectDetail.myTasks.error', "Couldn't load your tasks")} onRetry={() => void tasks.refetch()} /></RecordSection>;
+  if (tasks.isPending) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="loading" shape="table" rows={3} /></RecordSection>;
+  if (tasks.isError) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="error" title={t('projectDetail.myTasks.error', "Couldn't load your tasks")} onRetry={() => void tasks.refetch()} /></RecordSection>;
   const mine = (tasks.data ?? [])
     .filter((task) => task.assignee_id === currentUser?.id && task.status !== 'Done' && !task.archived_at)
     .sort((a, b) => (a.end_date ?? '9999').localeCompare(b.end_date ?? '9999'));
   const overdue = mine.filter((task) => task.end_date && task.end_date < today).length;
   const tasksHref = `/projects/${encodeURIComponent(projectId)}/tasks?scope=mine&status=open`;
   return (
-    <RecordSection headingId="pd-my-tasks" title={title} className="min-w-0" actions={<>
+    <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')} className="min-w-0" actions={<>
         <Tooltip content={t('projectDetail.myTasks.countTooltip', 'Open tasks assigned to you on this project.')}>
           <Link to={tasksHref} className="font-normal text-primary-text hover:underline">
             {t('projectDetail.myTasks.openCount', '{{count}} open tasks', { count: mine.length })}
@@ -158,7 +158,7 @@ export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean
   return (
     <>
       {/* A heading-only panel like every other block on the page: Activity, and its count as the way in. */}
-      <RecordSection title={label} actions={(
+      <RecordSection title={label} subline={t('recordFrame.activity', 'Notes and changes on this project.')} actions={(
         <Tooltip content={t('projectDetail.activity.countTooltip', 'Count of project comments. Open Activity to read comments and recorded changes.')}>
           <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
             aria-label={`${label} · ${t('projectDetail.activity.count', '{{count}} comments', { count })}`}

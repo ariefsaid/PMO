@@ -47,11 +47,16 @@ export const BlockAction: React.FC<{ onClick?: () => void; to?: string; children
 };
 
 /** Block chrome: heading, its unit/basis once, an optional action on the same baseline. */
-export const Block: React.FC<{ id: string; title: string; unit?: React.ReactNode; action?: React.ReactNode; fillRow?: boolean; children: React.ReactNode }> = ({ id, title, unit, action, fillRow = false, children }) => (
-  <RecordSection headingId={id} title={title} subline={unit} actions={action} className={cn('min-w-0', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
+export const Block: React.FC<{ id: string; title: string; unit?: React.ReactNode; action?: React.ReactNode; fillRow?: boolean; children: React.ReactNode }> = ({ id, title, unit, action, fillRow = false, children }) => {
+  const { t } = useTranslation('project');
+  const description = id === 'pd-money' ? t('recordFrame.money', 'Contract, billing and payment position.')
+    : id === 'pd-cost' ? t('recordFrame.budget', 'Budget, commitments and spending.')
+      : id === 'pd-delivery' ? t('recordFrame.delivery', 'Project phases and delivery progress.')
+        : t('recordFrame.billing', 'Billing milestones for this project.');
+  return <RecordSection headingId={id} title={title} subline={<>{description}{unit && <> · {unit}</>}</>} actions={action} className={cn('min-w-0', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
     {children}
-  </RecordSection>
-);
+  </RecordSection>;
+};
 
 const Headline: React.FC<{ tone?: 'danger'; tooltip?: string; children: React.ReactNode }> = ({ tone, tooltip, children }) => (
   <p className={cn('text-group font-semibold leading-tight tabular-nums', tone === 'danger' ? 'text-destructive-text' : 'text-foreground')}>

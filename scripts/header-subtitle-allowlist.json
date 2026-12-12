@@ -1,4 +1,7 @@
 {
+  "pages/work-order-detail/SiteReportsSection.tsx": {
+    "ListPage-description": 1
+  },
   "pages/activity/EditActivityModal.tsx": {
     "EntityFormModal-subtitle": 1
   },

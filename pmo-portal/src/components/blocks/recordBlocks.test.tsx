@@ -31,6 +31,13 @@ describe('record page blocks', () => {
     expect(items[1].querySelector('[data-timeline-dot]')).toHaveClass('bg-success');
   });
 
+  it('colours submitted and note timeline markers without changing their text', () => {
+    render(<ActivityTimeline aria-label="History"><ActivityTimelineItem icon={<i />} tone="warning">Submitted</ActivityTimelineItem><ActivityTimelineItem icon={<i />} tone="info">Note</ActivityTimelineItem></ActivityTimeline>);
+    const entries = within(screen.getByRole('list', { name: 'History' })).getAllByRole('listitem');
+    expect(entries[0].querySelector('[data-timeline-dot]')).toHaveClass('bg-warning');
+    expect(entries[1].querySelector('[data-timeline-dot]')).toHaveClass('bg-info');
+  });
+
   it('PanelCard hides itself when its content renders nothing', () => {
     const Nothing = () => null;
     const { container } = render(<PanelCard data-testid="empty"><Nothing /></PanelCard>);

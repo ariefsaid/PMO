@@ -1,4 +1,11 @@
 {
+  "recordFrame": {
+    "reports": "Laporan harian untuk perintah kerja ini.",
+    "responsible": "Penanggung jawab perintah kerja ini.",
+    "scope": "Baris kontrak yang dialokasikan dan kemajuan yang diterima.",
+    "curve": "Kemajuan yang direncanakan dan diterima dari waktu ke waktu.",
+    "crews": "Orang yang dijadwalkan untuk perintah kerja ini hari ini."
+  },
   "back": "$t(common:terms.clientWorkOrder)",
   "errorTitle": "$t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
   "notFound": "$t(common:terms.clientWorkOrder) tidak ditemukan",

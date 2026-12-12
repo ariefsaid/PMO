@@ -1,4 +1,13 @@
 {
+  "recordFrame": {
+    "eventCount_other": "{{count}} peristiwa",
+    "money": "Permintaan, pesanan, faktur, dan pembayaran.",
+    "details": "Pemohon, penyetuju, dan alokasi pembelian.",
+    "lines": "Barang, jumlah, dan nilai.",
+    "addLine": "Tambah baris",
+    "note": "Catatan",
+    "timeline": "Perubahan status dan dokumen yang dicatat."
+  },
   "status": {
     "waitingApproval": "Menunggu persetujuan",
     "invoicedNotPaid": "Sudah ditagih, belum dibayar",

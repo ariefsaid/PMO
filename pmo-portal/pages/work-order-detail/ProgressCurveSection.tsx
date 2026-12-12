@@ -13,7 +13,7 @@ import { buildWorkOrderProgressCurve } from '@/src/lib/workOrderProgressCurve';
 import type { WorkOrderAcceptanceWithLines, WorkOrderLineRow } from '@/src/lib/db/workOrderAcceptances';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
 import { formatSCurveAxisDate, evenAxisTicks } from '@/src/lib/delivery/sCurve';
-import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/shadcn/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/src/components/shadcn/card';
 
 interface Props {
   startDate: string | null;
@@ -71,7 +71,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
   return (
     <Card role="region" aria-label={title} data-testid="wo-progress-curve" className="min-w-0 gap-0 py-0">
       <CardHeader className="py-4">
-        <CardTitle>{title}</CardTitle>
+        <CardTitle>{title}</CardTitle><CardDescription>{t('recordFrame.curve', 'Planned and accepted progress over time.')}</CardDescription>
       </CardHeader>
       <CardContent className="pb-4">
       <ChartFrame

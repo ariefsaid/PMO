@@ -25,6 +25,12 @@ describe('record frame', () => {
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 
+  it('places the record number between the title and status', () => {
+    render(<RecordHeader name="Cable" recordNumber="PO-2041" status="Draft" />);
+    const heading = screen.getByRole('heading', { name: 'Cable' });
+    expect(heading.parentElement).toHaveTextContent('CablePO-2041Draft');
+  });
+
   it('keeps all phone actions behind one action trigger', async () => {
     viewport.desktop = false;
     const run = vi.fn();

@@ -1,4 +1,11 @@
 {
+  "recordFrame": {
+    "reports": "Daily reports for this work order.",
+    "responsible": "The person responsible for this work order.",
+    "scope": "Allocated contract lines and accepted progress.",
+    "curve": "Planned and accepted progress over time.",
+    "crews": "People rostered to this work order today."
+  },
   "back": "Work orders",
   "errorTitle": "Couldn't load this work order",
   "notFound": "Work order not found",

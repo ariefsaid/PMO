@@ -1,4 +1,10 @@
 {
+  "recordFrame": {
+    "lines": "Expense dates, descriptions and amounts.",
+    "receipts": "Files supporting this expense.",
+    "attribution": "Where this expense is assigned.",
+    "postings": "Accounting entries for this expense."
+  },
   "actions": {
     "cancelClaim": "Cancel claim",
     "clearFilters": "Clear filters",

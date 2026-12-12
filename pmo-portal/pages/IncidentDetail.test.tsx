@@ -43,6 +43,7 @@ vi.mock('@/src/hooks/useIncidentTypes', () => ({
   useIncidentTypes: () => ({ data: [{ id: 't1', label: 'Near Miss', archived_at: null }, { id: 't2', label: 'Spill', archived_at: null }] }),
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' } }) }));
@@ -130,6 +131,13 @@ describe('IncidentDetail — the reporter is told what happens next (walk fix JO
 });
 
 describe('IncidentDetail', () => {
+  it('places the permitted next action in the record header', async () => {
+    renderPage('Admin');
+    const action = within(screen.getByTestId('record-header')).getByTestId('incident-advance');
+    expect(action).toHaveTextContent(/start investigating/i);
+    await userEvent.click(action);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
   it('AC-INC-002: renders the record header with the incident type, severity + status pills, and its fields', () => {
     renderPage();
     const header = screen.getByTestId('record-header');
@@ -177,10 +185,10 @@ describe('IncidentDetail', () => {
     expect(bar.className).toContain('max-[1100px]:flex');
   });
 
-  it('AC-INC-002: Back returns to the Incidents list', async () => {
+  it('uses the top bar for navigation on a loaded record', () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /back to incidents/i }));
-    expect(screen.getByText('Incidents index')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /back to incidents/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-back-bar')).not.toBeVisible();
   });
 
   it('AC-INC-003: a manager can advance the workflow (Open → Investigating) from the detail page', async () => {

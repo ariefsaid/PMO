@@ -89,6 +89,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
     <ListPage
       embedded
       title={t('woSection.title', 'Site reports')}
+      description={t('workOrders:recordFrame.reports', 'Daily reports for this work order.')}
       count={rows.length}
       headerSecondaryActions={<Link to="/site-reports" className="text-control text-primary-text hover:underline">{t('woSection.open', 'Open reports')}</Link>}
       searchConfig={{

@@ -77,6 +77,7 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
   return (
     <RecordSection
       title={t('expenses.lines.title', 'Lines')}
+      subline={t('expenseClaims:recordFrame.lines', 'Expense dates, descriptions and amounts.')}
       flush={lines.length > 0 && !isPending && !isError}
       actions={
         editable && (
@@ -89,7 +90,7 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
       ) : isError ? (
         <p role="alert" className="text-sm text-destructive">{t('expenses.lines.error', "Couldn't load the lines.")}</p>
       ) : lines.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('expenses.lines.empty', 'No lines yet. Add one per receipt.')}</p>
+        <ListState variant="empty" quiet title={t('expenses.lines.empty', 'No lines yet. Add one per receipt.')} />
       ) : isNarrow ? (
         <ul data-testid="expense-lines-list" aria-label={t('expenses.lines.title', 'Lines')} className="divide-y divide-border border-t border-border">
           {lines.map((line) => {

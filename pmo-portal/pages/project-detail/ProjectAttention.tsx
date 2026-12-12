@@ -28,7 +28,7 @@ export const ProjectAttention: React.FC<{
   const hasPending = Boolean(isPending) && (pendingSources?.length ?? 0) > 0;
   const panel = (children: React.ReactNode, actions?: React.ReactNode, waiting = false) => (
     // Screen rules, Hierarchy: the block that waits on the person sits on the waiting tone's surface, the heaviest block at a glance.
-    <RecordSection data-testid="needs-attention" headingId="pd-attention" title={title} actions={actions} className={cn(className, waiting && 'bg-waiting-surface', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
+    <RecordSection data-testid="needs-attention" headingId="pd-attention" title={title} subline={t('recordFrame.attention', 'Items that need a decision or follow-up.')} actions={actions} className={cn(className, waiting && 'bg-waiting-surface', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
       {children}
     </RecordSection>
   );

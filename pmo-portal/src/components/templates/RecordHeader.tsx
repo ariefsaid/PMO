@@ -30,6 +30,8 @@ export interface RecordHeaderProps {
   iconColor?: string;
   /** The record's title (an h1; 24px on a page). */
   name: React.ReactNode;
+  /** Record number shown between the title and its status. */
+  recordNumber?: React.ReactNode;
   /** 2 when the page already carries its own h1 above (a record whose number is the page title). */
   headingLevel?: 1 | 2;
   /** Status pill, mandatory on every record. Use `<StatusPill record=... state=... />` so the colour comes from the shared map. */
@@ -95,6 +97,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   icon,
   iconColor,
   name,
+  recordNumber,
   headingLevel = 1,
   status,
   statusBelowMetaOnMobile = false,
@@ -190,6 +193,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               clampNameOnMobile && cn('max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7', !nameOpen && 'max-sm:line-clamp-2'),
               !isDrawer && 'sm:truncate',
             )}>{name}</Heading>
+            {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               'shrink-0 self-baseline',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',

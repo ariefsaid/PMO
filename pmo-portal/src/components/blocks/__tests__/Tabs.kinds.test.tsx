@@ -28,12 +28,12 @@ describe('shared tab kinds', () => {
     expect(screen.getByRole('link', { name: 'One' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('renders view switches as a separate segmented style and changes the view', async () => {
+  it('renders view switches as underlined tabs and changes the view', async () => {
     const onChange = vi.fn();
     render(<Tabs kind="view" items={items} value="one" onChange={onChange} ariaLabel="Views" idBase="views" />);
     const row = screen.getByRole('tablist', { name: 'Views' });
     expect(row).toHaveAttribute('data-tab-kind', 'view');
-    expect(row).toHaveAttribute('data-variant', 'default');
+    expect(row).toHaveAttribute('data-variant', 'line');
     await userEvent.click(screen.getByRole('tab', { name: 'Two' }));
     expect(onChange).toHaveBeenCalledWith('two');
   });
@@ -70,7 +70,7 @@ describe('shared tab kinds', () => {
     }
   });
 
-  it('keeps a section row above the list card and allows only one section row in the page', () => {
+  it('keeps one section row above the views inside the list card', () => {
     const { container } = render(<MemoryRouter initialEntries={['/one']}><main><ListPage title="Stock" sectionNavigation={
       <SectionNavigation ariaLabel="Sections" items={[{ to: '/one', label: 'One', end: true }]} />
     } viewsConfig={{ options: items, value: 'one', onChange: () => {}, ariaLabel: 'Views' }}><p>Rows</p></ListPage></main></MemoryRouter>);
@@ -78,7 +78,7 @@ describe('shared tab kinds', () => {
     const sections = main.querySelectorAll('[data-tab-kind="section"]');
     expect(sections).toHaveLength(1);
     expect(sections[0].compareDocumentPosition(screen.getByRole('tablist', { name: 'Views' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(sections[0].closest('[data-slot="card"]')).toBeNull();
+    expect(sections[0].closest('[data-slot="card"]')).toContainElement(screen.getByRole('tablist', { name: 'Views' }));
   });
 
   it('uses the section strip on a record', () => {

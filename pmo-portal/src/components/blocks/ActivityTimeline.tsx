@@ -9,7 +9,7 @@ export interface ActivityTimelineItemProps {
   /** The dot. Pass an icon; the block draws the circle. */
   icon: React.ReactNode;
   /** Highlight the dot: a step that means success, or a step from another system. */
-  tone?: 'neutral' | 'success' | 'violet';
+  tone?: 'neutral' | 'success' | 'warning' | 'info' | 'violet';
   children: React.ReactNode;
   'data-testid'?: string;
   id?: string;
@@ -18,12 +18,16 @@ export interface ActivityTimelineItemProps {
 const DOTS: Record<NonNullable<ActivityTimelineItemProps['tone']>, string> = {
   neutral: 'bg-muted-foreground',
   success: 'bg-success',
+  warning: 'bg-warning',
+  info: 'bg-info',
   violet: 'bg-violet',
 };
 
 const TONES: Record<NonNullable<ActivityTimelineItemProps['tone']>, string> = {
   neutral: 'bg-secondary text-secondary-foreground',
   success: 'bg-success/10 text-success-text',
+  warning: 'bg-warning/10 text-warning-foreground',
+  info: 'bg-info/10 text-info-foreground',
   violet: 'bg-violet/10 text-status-violet-text',
 };
 

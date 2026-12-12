@@ -16,6 +16,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { can } from '@/src/auth/policy';
 import { isLightAccount } from '@/src/auth/lightAccount';
@@ -53,6 +54,7 @@ const IncidentDetail: React.FC = () => {
   const { t: tStatus } = useTranslation('status');
   const { t } = useTranslation('incidents');
   const may = usePermission();
+  const desktop = useIsDesktop(640);
   const { toast } = useToast();
 
   const query = useIncident(incidentId);
@@ -222,12 +224,13 @@ const IncidentDetail: React.FC = () => {
             {overdue && <StatusPill variant="lost">{t('overdue', 'Overdue')}</StatusPill>}
           </span>
         }
+        primaryAction={desktop && showNextAction && next ? <RecordActionZone sticky={false}><Button variant="primary" size="sm" data-testid="incident-advance" onClick={() => setTransitionTo(next)}><Icon name="check" />{getTransitionCopy(t, next).menu}</Button></RecordActionZone> : undefined}
         meta={<span className="tabular">{t('reported', 'Reported {{date}}', { date: formatDay(incident.incident_date) })}</span>}
         actions={
           canEdit || (canEditRootCause && !incident.root_cause) ? (
             <span className="flex items-center gap-2">
               {canEditRootCause && !incident.root_cause && !rootCauseOpen && (
-                <Button variant="outline" size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}>
+                <Button variant={showNextAction ? "outline" : "primary"} size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}>
                   <Icon name="plus" />{t('rootCause.add', 'Record the root cause')}
                 </Button>
               )}
@@ -246,8 +249,8 @@ const IncidentDetail: React.FC = () => {
       ariaLabel={t('detail.tabs.label', 'Issue sections')}
       idBase="incident-detail"
       beforeTabs={(showNextAction || incident.status !== 'Closed') ? (
-        <RecordSection title={showNextAction ? t('action.next', 'Next action') : t('nextSteps.title', 'What happens next')} className="mb-[var(--space-panel-gap)]">
-      {showNextAction && next && (
+        <RecordSection subline={t('recordFrame.next', 'The next step and who can close this issue.')} title={showNextAction ? t('action.next', 'Next action') : t('nextSteps.title', 'What happens next')} className="mb-[var(--space-panel-gap)]">
+      {!desktop && showNextAction && next && (
         <RecordActionZone>
           <div className="flex">
             <Button
@@ -304,7 +307,7 @@ const IncidentDetail: React.FC = () => {
       {/* Body — the incident's fields (read-only; edit-in-modal). Shared Card primitives,
           DESIGN.md tokens (no raw hex). */}
       {knownTab === 'overview' && <Card variant="bare" className="mb-4">
-        <CardHead>{t('detail.section', 'Incident detail')}</CardHead>
+        <CardHead subline={t('recordFrame.details', 'Status, location and responsibility.')}>{t('detail.section', 'Incident detail')}</CardHead>
         <CardPad>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             <Field label={t('detail.type', 'Type')} value={incident.type} />
@@ -366,7 +369,7 @@ const IncidentDetail: React.FC = () => {
 
       {knownTab === 'overview' && (incident.root_cause || rootCauseOpen) && (
         <Card variant="bare" className="mb-4">
-          <CardHead>{t('rootCause.heading', 'Root cause')}</CardHead>
+          <CardHead subline={t('recordFrame.rootCause', 'The recorded cause of this issue.')}>{t('rootCause.heading', 'Root cause')}</CardHead>
           <CardPad>
             <IncidentRootCause
               value={incident.root_cause ?? null}
@@ -384,14 +387,14 @@ const IncidentDetail: React.FC = () => {
       )}
 
       {knownTab === 'photos' && <Card variant="bare" className="mb-4">
-        <CardHead>{t('detail.photos', 'Photos')}</CardHead>
+        <CardHead subline={t('recordFrame.photos', 'Evidence attached to this issue.')}>{t('detail.photos', 'Photos')}</CardHead>
         <CardPad>
           <IncidentEvidence incident={incident} files={files.data ?? []} canAdd={canAddEvidence && incident.status !== 'Closed'} />
         </CardPad>
       </Card>}
 
       {knownTab === 'overview' && <Card variant="bare">
-        <CardHead>{t('detail.description', 'Description')}</CardHead>
+        <CardHead subline={t('recordFrame.description', 'What was reported.')}>{t('detail.description', 'Description')}</CardHead>
         <CardPad>
           {incident.description ? (
             <p className="whitespace-pre-wrap text-control leading-relaxed">{incident.description}</p>

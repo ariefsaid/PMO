@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { formatCurrency } from '@/src/lib/format';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import { ProcurementOverview } from './ProcurementOverview';
+import userEvent from '@testing-library/user-event';
 
 vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => true }));
 
@@ -26,6 +27,15 @@ describe('ProcurementOverview', () => {
       const shared = formatCurrency(itemsNetTotal([{ quantity, rate }])!, 'USD');
       expect(screen.getByRole('row', { name: new RegExp(name) })).toHaveTextContent(shared);
     }
+  });
+  it('shows section descriptions and an add action for an editable empty purchase', async () => {
+    const openItems = vi.fn();
+    render(<ProcurementOverview p={{ ...detail, items: [] }} detailRows={[]} onAddLine={openItems} />);
+    expect(screen.getByText('Who asked, who approved and where it is booked.')).toBeInTheDocument();
+    const lines = screen.getByRole('region', { name: 'Line items' });
+    expect(within(lines).getByText('Items, quantities and amounts.')).toBeInTheDocument();
+    await userEvent.click(within(lines).getByRole('button', { name: 'Add line' }));
+    expect(openItems).toHaveBeenCalledOnce();
   });
   it('titles its two cards with h2 headings', () => {
     renderIt();
