@@ -1077,8 +1077,21 @@
     "role": "Role"
   },
   "terminology": {
+    "englishSingular": "English singular",
+    "englishPlural": "English plural",
+    "indonesianSingular": "Indonesian singular",
+    "indonesianPlural": "Indonesian plural",
+    "locations": {
+      "workOrders": "Shown in work order screens.",
+      "projects": "Shown in project screens.",
+      "stock": "Shown in material and stock screens.",
+      "purchasing": "Shown in purchasing and expense screens.",
+      "billing": "Shown in billing screens.",
+      "site": "Shown in site reporting screens.",
+      "people": "Shown in people and assignment screens."
+    },
     "default": "Default",
-    "intro": "Rename these terms to match how your organisation talks. The new wording replaces the default everywhere it is shown, in each language.",
+    "intro": "Rename terms across the portal in English and Indonesian.",
     "plural": "Plural",
     "reset": "Reset",
     "resetDone": "Back to the default wording",
@@ -1439,6 +1452,10 @@
       "plan": "Plan"
     },
     "settingsGroups": {
+      "numberingDescription": "Set project numbers and lists.",
+      "siteDescription": "Manage daily site report settings.",
+      "workOrdersDescription": "Manage work order settings.",
+      "issuesDescription": "Manage issue types and reporting.",
       "accountingTax": "Tax and fiscal year",
       "accountingApprovals": "Approvals and checks",
       "accountingOrders": "Purchase orders",

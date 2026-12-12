@@ -54,12 +54,12 @@ const OrgPerformanceIndicesCard: React.FC = () => {
 
   const title = t('performanceIndices.title', 'Cost and schedule performance');
   return (
-    <section id="org-performance-indices" tabIndex={-1} className="scroll-mt-4" aria-label={title}>
-      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+    <section id="org-performance-indices" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-label={title}>
+      <div><h2 className="text-base font-semibold tracking-tight">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {t('performanceIndices.description', 'Sets the limits the cost and schedule performance indices are read against on work orders.')}
-      </p>
-      <div className="mt-3 max-w-md">
+      </p></div>
+      <div className="max-w-md">
         {query.isError && query.data === undefined ? (
           <ListState variant="error" title={t('performanceIndices.loadError', "Couldn't load the performance settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (

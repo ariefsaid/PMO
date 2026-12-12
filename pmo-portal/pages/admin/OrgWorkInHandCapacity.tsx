@@ -59,7 +59,8 @@ const OrgWorkInHandCapacity: React.FC = () => {
   };
 
   return (
-    <section id="work-in-hand-capacity" tabIndex={-1} className="scroll-mt-4" aria-labelledby="work-in-hand-capacity-heading">
+    <section id="work-in-hand-capacity" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="work-in-hand-capacity-heading">
+      <div>
       <h2 id="work-in-hand-capacity-heading" className="text-group font-semibold tracking-[-0.01em]">
         {t('capacitySetting.title', 'Monthly work capacity')}
       </h2>
@@ -70,6 +71,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
           { currency: orgCurrency },
         )}
       </p>
+      </div><div className="min-w-0">
       {query.isError && query.data === undefined ? (
         <div className="mt-3">
           <ListState
@@ -110,7 +112,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
         {saved === null
           ? t('capacitySetting.empty', 'Not set: months of work in hand is not calculated until a monthly capacity is entered.')
           : t('capacitySetting.active', 'Months of work in hand divides {{currency}} work in hand by this monthly capacity.', { currency: orgCurrency })}
-      </p>
+      </p></div>
     </section>
   );
 };

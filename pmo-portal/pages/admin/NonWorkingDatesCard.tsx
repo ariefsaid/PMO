@@ -54,10 +54,11 @@ const NonWorkingDatesCard: React.FC = () => {
   };
 
   return (
-    <section id="non-working-dates" tabIndex={-1} className="scroll-mt-4" aria-labelledby="non-working-dates-heading">
+    <section id="non-working-dates" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="non-working-dates-heading">
+      <div>
       <h2 id="non-working-dates-heading" className="text-group font-semibold tracking-[-0.01em]">{t('nonWorking.title', 'Non-working dates')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('nonWorking.helper', 'Dates your organisation does not work, on top of the working days above. A month amount is spread over the other days. Dates you add now do not change targets already entered.')}</p>
-      <div className="mt-4 grid max-w-xl gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+      </div><div className="min-w-0"><div className="grid max-w-xl gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
         <DateField id="nwd-date" label={t('nonWorking.date', 'Date')} value={date} onChange={setDate} fullWidth
           error={tried && dateMissing ? t('nonWorking.dateRequired', 'Enter a date.') : undefined} />
         <TextField id="nwd-label" label={t('nonWorking.label', 'Label (optional)')} value={label} onChange={setLabel} maxLength={80} />
@@ -82,6 +83,7 @@ const NonWorkingDatesCard: React.FC = () => {
       <ConfirmDialog open={removing !== null} title={t('nonWorking.removeTitle', 'Remove non-working date')}
         description={t('nonWorking.removeBody', 'This date counts as a working day again. Targets already entered do not change.')}
         confirmLabel={t('nonWorking.remove', 'Remove')} loading={m.remove.isPending} onConfirm={() => void remove()} onCancel={() => setRemoving(null)} />
+      </div>
     </section>
   );
 };

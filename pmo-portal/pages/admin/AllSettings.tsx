@@ -1,4 +1,5 @@
 import React from 'react';
+import { AdministrationAllSettingsFrame } from '../Administration';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
@@ -58,7 +59,8 @@ export default function AllSettings() {
   const text = orgSettingText(t);
   const groups = orgSettingGroupLabels(t);
   return (
-    <SettingsPage
+    <AdministrationAllSettingsFrame><SettingsPage
+      showNavigation={false}
       title={t('allSettings.title', 'All settings')}
       navLabel={t('allSettings.navLabel', 'Settings sections')}
     >
@@ -78,6 +80,6 @@ export default function AllSettings() {
           );
         })
       )}
-    </SettingsPage>
+    </SettingsPage></AdministrationAllSettingsFrame>
   );
 }

@@ -45,12 +45,12 @@ export default function OrgProjectClassificationOptions() {
       toast(headline, detail, 'warning');
     }
   };
-  return <section aria-labelledby="org-project-classification-heading" className="space-y-4">
+  return <section aria-labelledby="org-project-classification-heading" className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
     <div>
       <h2 id="org-project-classification-heading" className="text-group font-semibold">{t('projectClassification.title', 'Classification')}</h2>
       <p className="mt-1 text-control text-muted-foreground">{t('projectClassification.setupHelp', 'Service lines and sectors on project forms. Removing one keeps it on existing projects.')}</p>
     </div>
-    {may('manage', 'orgProjectClassification') ? <>
+    <div className="min-w-0 space-y-4">{may('manage', 'orgProjectClassification') ? <>
       <FormGrid>
         <TextArea id="org-service-lines" label={t('projectClassification.serviceLines', 'Service lines')} value={values.serviceLines}
           onChange={(serviceLines) => setDraft({ ...values, serviceLines })} disabled={mutation.isPending} rows={6}
@@ -66,6 +66,6 @@ export default function OrgProjectClassificationOptions() {
         <div><dt className="text-muted-foreground">{t('projectClassification.sectors', 'Sectors')}</dt><dd className="break-words">{query.data.sectors.join(', ') || t('projectClassification.notSet', 'Not set')}</dd></div>
       </dl>
       <AdminOnlyNotice className="text-muted-foreground">{t('projectClassification.adminOnly', 'Only an Admin can change these options.')}</AdminOnlyNotice>
-    </>}
+    </>}</div>
   </section>;
 }

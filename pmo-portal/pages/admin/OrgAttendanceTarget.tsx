@@ -54,13 +54,15 @@ const OrgAttendanceTarget: React.FC = () => {
   };
 
   return (
-    <section id="attendance-target" tabIndex={-1} className="scroll-mt-4" aria-labelledby="attendance-target-heading">
+    <section id="attendance-target" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="attendance-target-heading">
+      <div>
       <h2 id="attendance-target-heading" className="text-group font-semibold tracking-[-0.01em]">
         {t('administration:admin.attendanceTarget.title', 'Attendance target')}
       </h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">
         {t('administration:admin.attendanceTarget.helper', 'The attendance rate each crew is measured against, as a percentage. Leave it empty to keep the attendance-rate view off.')}
       </p>
+      </div><div className="min-w-0">
       {query.isError && !query.data ? (
         <div className="mt-3">
           <ListState variant="error" title={t('administration:admin.attendanceTarget.loadError', "Couldn't load the target")} onRetry={() => void query.refetch()} />
@@ -92,7 +94,7 @@ const OrgAttendanceTarget: React.FC = () => {
         {saved === null
           ? t('administration:admin.attendanceTarget.off', 'Off: the attendance-rate view is not offered.')
           : t('administration:admin.attendanceTarget.on', 'Crews are measured against this target.')}
-      </p>
+      </p></div>
     </section>
   );
 };

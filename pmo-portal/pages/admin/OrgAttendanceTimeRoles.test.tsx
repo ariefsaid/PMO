@@ -23,6 +23,15 @@ const view = () => render(<QueryClientProvider client={new QueryClient({ default
 describe('time record roles setting', () => {
   beforeEach(() => { h.admin = true; h.roles = { secondRecordRoles: ['quantity_surveyor'], deciderRoles: [] }; h.save.mockClear(); });
 
+  it('places both role choices in the time records card and save in its footer', async () => {
+    view();
+    const card = await screen.findByRole('region', { name: 'Time records' });
+    const enter = await within(card).findByRole('group', { name: 'May enter a second record' });
+    expect(enter.closest('[data-slot="setting-row"]')).toBeInTheDocument();
+    expect(within(card).getByRole('group', { name: 'Decides which hours stand' }).closest('[data-slot="setting-row"]')).toBeInTheDocument();
+    expect(card.querySelector('[data-slot="settings-footer"]')).toContainElement(within(card).getByRole('button', { name: 'Save' }));
+  });
+
   it('shows the organisation\'s own name for a role and the saved choice', async () => {
     view();
     const enter = await screen.findByRole('group', { name: 'May enter a second record' });

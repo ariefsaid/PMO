@@ -1,7 +1,8 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import React, { Suspense, useContext, useLayoutEffect } from 'react';
+import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -11,7 +12,11 @@ import { cn } from '@/src/lib/ui/cn';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SectionNavigation } from '@/src/components/blocks/Tabs';
+import type { TFunction } from 'i18next';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { SETTINGS_GROUPS, settingsGroupLabel } from './admin/settingsGroups';
+import { ORG_SETTING_GROUPS } from '@/src/lib/orgSettingsCatalogue';
+import { orgSettingGroupLabels } from '@/src/lib/orgSettingsText';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
@@ -23,6 +28,15 @@ export type { AdministrationSection } from './admin/sectionLabels';
 /** The groups are shown in this order; section membership lives in the registry. */
 type NavGroup = Exclude<AdministrationNavGroup, 'platform'>;
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'setup', 'connections', 'plan'];
+
+const navGroupLabel = (t: TFunction, id: NavGroup): string => {
+  switch (id) {
+    case 'access': return t('administration:adminShell.navGroups.access', 'People and access');
+    case 'setup': return t('administration:adminShell.navGroups.setup', 'Setup');
+    case 'connections': return t('administration:adminShell.navGroups.connections', 'Connections');
+    case 'plan': return t('administration:adminShell.navGroups.plan', 'Plan');
+  }
+};
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {
   const prefix = '/administration/';
@@ -40,7 +54,7 @@ const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: 
   return (
     <PageHeader
       title={title ?? t('admin.nav.title', 'Administration')}
-      action={<div className="flex flex-wrap items-center gap-2"><div id="administration-page-actions" className="flex gap-2" /><SettingsSaveAction /></div>}
+      action={<div className="flex flex-wrap items-center gap-2"><div id="administration-page-actions" className="flex gap-2" /></div>}
       titleAddon={<span id="administration-title-addon" className="contents" />}
       help={section === 'accounting' ? <AccountingHelp /> : undefined}
       helpSubject={t('admin.nav.accounting', 'Accounting setup')}
@@ -48,8 +62,8 @@ const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: 
   );
 };
 
-const AdministrationNavigation: React.FC<{
-  section: AdministrationSection;
+export const AdministrationNavigation: React.FC<{
+  section: AdministrationSection | 'all-settings';
   sections: AdministrationSection[];
   isOperator: boolean;
   label: (id: AdministrationSection) => string;
@@ -58,34 +72,149 @@ const AdministrationNavigation: React.FC<{
   showAllSettingsLink?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
-  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : isOperatorSection(section) ? [section] : [];
+  const listed = section === 'all-settings' || sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
+  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : section !== 'all-settings' && isOperatorSection(section) ? [section] : [];
+  // Below the side-navigation width (768px) every section sits in one picker.
+  const narrow = !useIsDesktop();
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current; const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && active) nav.scrollTop = Math.max(0, active.offsetTop - nav.clientHeight / 2);
+  }, [section, narrow]);
+  const navigate = useNavigate();
   const ariaLabel = t('admin.nav.ariaLabel', 'Administration sections');
 
-  const ordered = NAV_GROUPS.flatMap((id) =>
-    ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id),
-  );
-  const items = [
-    ...ordered.map((id) => ({ to: `/administration/${id}`, label: label(id), active: section === id })),
-    ...(showAllSettings ? [{ to: '/administration/all-settings', label: t('allSettings.title', 'All settings'), active: false }] : []),
-    ...operatorListed.map((id) => ({ to: `/administration/${id}`, label: label(id), active: section === id })),
-  ];
+  if (narrow) {
+    // A phone shows every section in one control instead of a strip that scrolls out of sight.
+    return (
+      <nav aria-label={ariaLabel} data-tab-kind="section" className="mb-4 min-w-0">
+        <label htmlFor="administration-section-picker" className="mb-1 block text-control font-medium text-muted-foreground">{ariaLabel}</label>
+        <select id="administration-section-picker"
+          aria-label={ariaLabel}
+          value={section}
+          onChange={(event) => { const value = event.target.value; if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
+          className="h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold"
+        >
+          {[...listed, ...operatorListed].map((id) => (
+            <option key={id} value={id}>{label(id)}</option>
+          ))}
+          {showAllSettings && <option value="all-settings">{t('allSettings.title', 'All settings')}</option>}
+          {section === 'all-settings' && ORG_SETTING_GROUPS.map((group) => <option key={group} value={`#all-settings-${group}`}>{orgSettingGroupLabels(t)[group]}</option>)}
+        </select>
+      </nav>
+    );
+  }
 
-  return <SectionNavigation ariaLabel={ariaLabel} items={items} />;
+  // Wider screens: one list down the side, grouped by the job each section serves; the open section lists its own
+  // setting groups under it, so a setting is found by what it does without scrolling a long page (#1126).
+  const groups = NAV_GROUPS
+    .map((id) => ({ id, items: ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id) }))
+    .filter((g) => g.items.length > 0);
+  const subGroups = section === 'all-settings' ? [] : SETTINGS_GROUPS[section] ?? [];
+  const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
+  const item = (id: AdministrationSection) => (
+    <li key={id}>
+      <Link
+        to={`/administration/${id}`}
+        aria-current={section === id ? 'page' : undefined}
+        className={sideLinkClass(section === id)}
+        // Hover/focus starts the section's panel download, so the switch renders at once (#3243, same as Rail.tsx).
+        onPointerOver={() => void SECTION_PANELS[id].preload()}
+        onFocus={() => void SECTION_PANELS[id].preload()}
+      >
+        {label(id)}
+      </Link>
+      {section === id && subGroups.length > 0 && (
+        <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-border pl-2 ml-3">
+          {subGroups.map((g) => (
+            <li key={g}>
+              <a href={`#${g}`} className="flex min-h-8 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                {settingsGroupLabel(t, g)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+
+  return (
+    <nav aria-label={ariaLabel} data-tab-kind="section" ref={navRef} className="relative mb-4 min-w-0 md:mb-0 md:sticky md:top-0 md:self-start md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto md:overscroll-contain">
+      {groups.map((g) => (
+        <div key={g.id} className="mt-5 first:mt-0">
+          <p className={groupHeading}>{navGroupLabel(t, g.id)}</p>
+          <ul className="space-y-0.5">{g.items.map(item)}</ul>
+        </div>
+      ))}
+      {showAllSettings && (
+        <ul className="mt-3 border-t border-border pt-3">
+          <li><Link to="/administration/all-settings" aria-current={section === 'all-settings' ? 'page' : undefined} className={sideLinkClass(section === 'all-settings')}>{t('allSettings.title', 'All settings')}</Link>
+            {section === 'all-settings' && <ul className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2">{ORG_SETTING_GROUPS.map((group) => <li key={group}><a className="flex min-h-8 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent" href={`#all-settings-${group}`}>{orgSettingGroupLabels(t)[group]}</a></li>)}</ul>}
+          </li>
+        </ul>
+      )}
+      {operatorListed.length > 0 && (
+        <div className="mt-5">
+          <p className={groupHeading}>{t('admin.nav.platform', 'Platform')}</p>
+          <ul className="space-y-0.5">{operatorListed.map(item)}</ul>
+        </div>
+      )}
+    </nav>
+  );
 };
 
-/** The frame every Administration section shares: header, section strip, and the open section's content. */
+/** Side-navigation link: 32px row on desktop, the open section on the selected surface. */
+const sideLinkClass = (active: boolean) =>
+  cn(
+    'touch-target flex min-h-8 min-w-0 items-center rounded-md px-3 py-1 text-control leading-tight transition-colors',
+    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+    active ? 'bg-secondary font-semibold text-nav-active-text' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
+  );
+
+/** The frame every Administration section shares: the side navigation beside the section's content (#1126). */
 const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode; framedContent?: boolean }> = ({ nav, children, framedContent = false }) => {
   const { t } = useTranslation();
   const section = administrationSectionForPath(useLocation().pathname);
   const title = section ? buildSectionLabels(t)[section] : undefined;
-  return (
-    <div className="min-w-0">
-      <AdministrationHeader section={section} title={title} />
-      {nav}
-      <div className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}</div>
-    </div>
-  );
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    const findFooter = () => {
+      const footers = root.querySelectorAll<HTMLElement>('[data-settings-section] > [data-slot="settings-footer"]');
+      setFooter(footers.item(footers.length - 1));
+    };
+    findFooter();
+    const observer = new MutationObserver(findFooter);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [section]);
+  const save = <SettingsSaveAction />;
+  const content = <div className="min-w-0"><AdministrationHeader section={section} title={title} /><div ref={contentRef} className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</div></div>;
+  return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
+};
+
+export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
+  const may = usePermission();
+  const { currentUser } = useAuth();
+  const authCtx = useContext(AuthContext);
+  const { realRole, effectiveRole } = useEffectiveRole();
+  const isOperator = useOperatorMembership().isOperator;
+  const builtInRoleKey = currentUser?.built_in_role ?? authCtx?.currentUser?.built_in_role ?? null;
+  const viewOnly = realRole !== effectiveRole;
+  const pcmScheduledReportsEnabled = useOrgSwitch('pcmScheduledReports', builtInRoleKey === 'project_control_manager' && !viewOnly).data === true;
+  const access = {
+    isAdminViewer: may('view', 'user'), isFinance: realRole === 'Finance', isOperator,
+    canViewPeople: may('view', 'person'), canFx: may('view', 'fxRate'),
+    canManageCostAttribution: may('manage', 'costAttribution'),
+    canManageDocumentCategories: may('manage', 'documentCategory'),
+    canManageTaskTemplates: may('manage', 'taskTemplate'),
+    canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
+  };
+  const labels = buildSectionLabels(t);
+  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section="all-settings" sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
 };
 
 const OperatorMembershipPending: React.FC = () => {
@@ -238,7 +367,7 @@ const Administration: React.FC = () => {
           </LockedNotice>
         </AdministrationFrame>
       ) : (
-        <AdministrationFrame framedContent={section === 'people'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
           <SectionPanel
             section={section}
             label={label}

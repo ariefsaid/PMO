@@ -64,11 +64,12 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
     }
   };
 
-  return <section aria-label={title} data-testid={`wo-list-${kind}`} className="max-w-2xl space-y-3">
-    <div className="flex items-center justify-between gap-3">
+  return <section aria-label={title} data-testid={`wo-list-${kind}`} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
+    <div>
       <h3 className="text-base font-semibold">{title}</h3>
-      {rows.length > 0 && addButton}
     </div>
+    <div className="min-w-0 space-y-3">
+    {rows.length > 0 && addButton}
     {query.isError ? (
       <ListState variant="error" title={t('workOrders:lists.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />
     ) : !query.data ? (
@@ -103,6 +104,7 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
         </tbody>
       </table>
     )}
+    </div>
     {form && <EntryForm kind={kind} target={form} pending={save.isPending} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {
@@ -165,7 +167,9 @@ export default function WorkOrderLists() {
   const { t } = useTranslation(['workOrders']);
   return <div className="space-y-6">
     <p className="max-w-2xl text-sm text-muted-foreground">{t('workOrders:lists.hint', 'Your organisation’s own list. Work orders can name one; the work-order list can be grouped by it.')}</p>
-    <ListSection kind="area" />
-    <ListSection kind="group" />
+    <div className="divide-y divide-border">
+      <div className="py-3"><ListSection kind="area" /></div>
+      <div className="py-3"><ListSection kind="group" /></div>
+    </div>
   </div>;
 }

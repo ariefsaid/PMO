@@ -12,10 +12,10 @@ export function SettingSlot({ children }: { children: React.ReactNode }) {
 }
 
 /** An Administration group on the template: keeps the anchor id the page links to, and the section title and note. */
-export function AdminSection({ id, title, note, children }: { id: string; title: string; note?: string; children: React.ReactNode }) {
+export function AdminSection({ id, title, description, note, children }: { id: string; title: string; description?: string; note?: string; children: React.ReactNode }) {
   return (
     <div id={id} tabIndex={-1} data-settings-group className="scroll-mt-4 min-w-0 focus:outline-none">
-      <SettingsSection title={title} description={note}>{children}</SettingsSection>
+      <SettingsSection title={title} description={description ? <>{description}{note && <span className="block">{note}</span>}</> : note}>{children}</SettingsSection>
     </div>
   );
 }
