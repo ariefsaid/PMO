@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { useLabourClasses } from '@/src/hooks/useLabourCost';
 import type { LabourFigure } from '@/src/lib/workOrderPlanVsActual';
 
@@ -15,23 +16,18 @@ export const LabourByClass: React.FC<{ labour: readonly LabourFigure[]; currency
   const nameOf = (id: string | null) => (id === null
     ? t('labour.allClasses', 'Crew and head count, all classes')
     : classes.data?.find((c) => c.id === id)?.name ?? t('labour.unknownClass', 'Other class'));
+  const title = t('labour.title', 'Labour cost by class');
+  const columns: Column<LabourFigure>[] = [
+    { key: 'class', header: t('labour.class', 'Class'), rowHeader: true, cell: (l) => nameOf(l.classId) },
+    { key: 'hours', header: t('labour.hours', 'Hours'), align: 'num', keepWhenBlank: true, cell: (l) => <div>{l.hours === null ? '—' : formatNumberExact(l.hours)}</div> },
+    { key: 'cost', header: t('labour.cost', 'Cost'), align: 'num', cell: (l) => formatTableMoney(l.amount, currency) ?? l.amount },
+  ];
   return (
-    <div className="mt-4 overflow-x-auto" data-testid={testId}>
-      <table className="w-full text-control">
-        <caption className="py-1 text-left font-semibold">{t('labour.title', 'Labour cost by class')}</caption>
-        <thead><tr className="text-right text-muted-foreground">
-          <th scope="col" className="py-1 pr-4 text-left font-normal">{t('labour.class', 'Class')}</th>
-          <th scope="col" className="py-1 pr-4 font-normal">{t('labour.hours', 'Hours')}</th>
-          <th scope="col" className="py-1 font-normal">{t('labour.cost', 'Cost')}</th>
-        </tr></thead>
-        <tbody>{labour.map((l) => (
-          <tr key={l.classId ?? 'all'} className="border-t border-border" data-testid={`${testId}-${l.classId ?? 'all'}`}>
-            <th scope="row" className="py-1 pr-4 text-left font-normal">{nameOf(l.classId)}</th>
-            <td className="py-1 pr-4 text-right tabular-nums">{l.hours === null ? '—' : formatNumberExact(l.hours)}</td>
-            <td className="py-1 text-right tabular-nums">{formatTableMoney(l.amount, currency) ?? l.amount}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+    <div className="mt-4 min-w-0" data-testid={testId}>
+      <p className="py-1 font-semibold">{title}</p>
+      <DataTable embedded compactRows sortable={false} cardValuesEnd accessibleName={title}
+        rows={[...labour]} columns={columns} rowKey={(l) => l.classId ?? 'all'}
+        rowTestId={(l) => `${testId}-${l.classId ?? 'all'}`} />
       <p className="py-1 text-sm text-muted-foreground">{t('labour.note', 'Part of the direct cost above, from approved hours at each person\'s cost rate.')}</p>
     </div>
   );

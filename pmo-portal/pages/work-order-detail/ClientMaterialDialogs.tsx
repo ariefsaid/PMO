@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { DateField, NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatNumberExact } from '@/src/lib/format';
 import type { ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
@@ -139,7 +138,7 @@ export const SchedulePickupDialog: React.FC<{
 };
 
 const LineHeading: React.FC<{ line: ClientRequisitionLineRow; note: string }> = ({ line, note }) => (
-  <p className="mb-3 text-sm tabular-nums" data-testid="csr-dialog-line">{line.requisitionNumber} · {line.itemCode} · {line.itemName} ({line.unit}) — {note}</p>
+  <p className="mb-3 text-sm tabular-nums [overflow-wrap:anywhere]" data-testid="csr-dialog-line">{line.requisitionNumber} · {line.itemCode} · {line.itemName} ({line.unit}) — {note}</p>
 );
 
 export const ReservationDialog: React.FC<LineDialogProps & {
