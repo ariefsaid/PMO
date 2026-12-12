@@ -5,6 +5,7 @@ import i18nextTest from 'i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { DataTable, type Column, type SortState } from '../DataTable';
 import uiId from '../../../../../public/locales/id/ui.json';
+import { InvoiceQueueGrid } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
 interface Row { id: string; name: string; phase: string; amount: number }
 const rows: Row[] = [
@@ -78,6 +79,69 @@ describe('DataTable grid engine', () => {
     expect(screen.getByText('10 Jan 2027').closest('td')).toHaveClass('whitespace-nowrap');
     expect(screen.getByTestId('dt-table-branch')).toHaveClass('overflow-x-auto');
     expect(container.firstElementChild).toHaveClass('min-w-0');
+  });
+
+  it('keeps numeric and date columns at least their default widths when fitting a narrow scroller', () => {
+    desktop();
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe() { this.callback([], this as unknown as ResizeObserver); }
+      disconnect() {}
+      unobserve() {}
+    });
+    const fittedColumns: Column<Row>[] = [
+      { key: 'name', header: 'Project', cell: row => row.name, size: 200 },
+      { key: 'amount', header: 'Amount', kind: 'money', cell: () => 'IDR 184,500,000', size: 180 },
+      { key: 'date', header: 'Due date', kind: 'date', cell: () => '10 Jan 2027', size: 160 },
+    ];
+    render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={fittedColumns} rowKey={row => row.id} />);
+    expect(screen.getByRole('separator', { name: 'Resize Amount column' })).toHaveAttribute('aria-valuenow', '180');
+    expect(screen.getByRole('separator', { name: 'Resize Due date column' })).toHaveAttribute('aria-valuenow', '160');
+  });
+
+  it('expands a numeric column past its default width for a longer rendered figure', () => {
+    desktop();
+    vi.spyOn(document, 'createRange').mockImplementation(() => {
+      let text = '';
+      return {
+        selectNodeContents: (node: Node) => { text = node.textContent ?? ''; },
+        getClientRects: () => text === 'IDR 184,500,000,000,000'
+          ? [{ left: 0, right: 260, top: 0, width: 260 }]
+          : [],
+      } as unknown as Range;
+    });
+    const longColumns: Column<Row>[] = [
+      { key: 'name', header: 'Project', cell: row => row.name, size: 200 },
+      { key: 'amount', header: 'Amount', kind: 'money', cell: () => 'IDR 184,500,000,000,000', size: 140, maxSize: 200 },
+    ];
+    render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={longColumns} rowKey={row => row.id} />);
+    expect(Number(screen.getByRole('separator', { name: 'Resize Amount column' }).getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(260);
+  });
+
+  it('keeps the receivables queue wide enough for its unwrapped money values', () => {
+    vi.spyOn(document, 'createRange').mockImplementation(() => {
+      let text = '';
+      return {
+        selectNodeContents: (node: Node) => { text = node.textContent ?? ''; },
+        getClientRects: () => text === 'IDR 184,500,000' ? [{ left: 0, right: 160, top: 0, width: 160 }] : [],
+      } as unknown as Range;
+    });
+    render(<InvoiceQueueGrid<Row>
+      columns={[
+        { key: 'name', header: 'Client', cell: row => row.name, size: 200 },
+        { key: 'amount', header: 'Amount', align: 'num', cell: () => 'IDR 184,500,000', size: 112 },
+        { key: 'outstanding', header: 'Outstanding', align: 'num', cell: () => 'IDR 184,500,000', size: 112 },
+      ]}
+      groups={[{ key: 'all', label: '', tone: 'grey', rows: [rows[0]] }]}
+      rowId={row => row.id} rowName={row => row.name} onOpen={() => {}} openLabel={row => row.name}
+      selected={new Set()} onSelectedChange={() => {}} selectLabel={row => row.name}
+      nextStep={() => null} nextStepHeader="Next step" rowMenu={() => null} onSortChange={() => {}}
+    />);
+    const table = screen.getByRole('table');
+    expect(parseFloat(table.style.getPropertyValue('--col-amount-size'))).toBeGreaterThanOrEqual(160);
+    expect(parseFloat(table.style.getPropertyValue('--col-outstanding-size'))).toBeGreaterThanOrEqual(160);
+    expect(table.style.width).toContain('px');
   });
 
   it('renders the rows, opens a row by its button and by a row click', async () => {

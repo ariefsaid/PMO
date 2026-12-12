@@ -54,7 +54,7 @@ import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 
 import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
-import { FLUSH_TOOLBAR, GRID_BLEED } from '@/pages/finance/receivables/ReceivablesLayout';
+import { FLUSH_TOOLBAR } from '@/pages/finance/receivables/ReceivablesLayout';
 import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
 import {
@@ -654,6 +654,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
+      kind: column.kind,
       size: ({ client: 232, si_number: 158, status: 120, due_date: 100, delivery: 136, amount: 112, erp_outstanding_amount: 112 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'client'
@@ -819,7 +820,6 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           rowMenu={(inv) => { const items = rowMenu(inv); return items.length > 0 ? <MenuButton items={items} /> : null; }}
           sort={sort}
           onSortChange={setSort}
-          className={GRID_BLEED}
         /> : <DataTable<SalesInvoiceRow>
           rows={sortedInvoices}
           columns={displayColumns}
