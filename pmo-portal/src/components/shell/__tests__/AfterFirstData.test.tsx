@@ -24,13 +24,13 @@ import { ApprovalsNavCount } from '../ApprovalsNavCount';
 const auth = { currentUser: { id: 'user-1', org_id: 'org-1' }, role: 'Admin' } as unknown as AuthContextValue;
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-function mount(client: QueryClient) {
+function mount(client: QueryClient, content: React.ReactNode = <h1>Opening screen</h1>) {
   return render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={auth}>
         <ImpersonationProvider realRole="Admin" demoEligibility="eligible">
           <AfterFirstData>
-            <main><h1>Opening screen</h1></main>
+            <main>{content}</main>
             <ApprovalsNavCount />
             <ApprovalsNavCount badge />
           </AfterFirstData>
@@ -62,6 +62,15 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     mount(new QueryClient());
     expect(reads.started).toBe(0);
     await advance(400);
+    expect(reads.started).toBe(2);
+  });
+
+  it('waits for every loading status, even after a preceding status is ready', async () => {
+    mount(new QueryClient(), <><h1>Opening screen</h1><p role="status">Ready</p><p role="status">Items loading</p></>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    act(() => screen.getByText('Items loading').remove());
+    await advance(30);
     expect(reads.started).toBe(2);
   });
 
