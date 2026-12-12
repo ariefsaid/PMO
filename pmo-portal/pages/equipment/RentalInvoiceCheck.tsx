@@ -7,6 +7,7 @@ import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useRentalCheck } from '@/src/hooks/useEquipmentAvailability';
 import { repositories } from '@/src/lib/repositories';
@@ -66,14 +67,14 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
     <Button variant="primary" className="mt-3" disabled={!asset || !from || !to || check.isPending} onClick={() => void run(false)}>{t('equipment:availability.runCheck', 'Check invoice')}</Button>
     {check.data && <div className="mt-4" role="region" aria-label={t('equipment:availability.result', 'Check result')}>
       <dl className="grid max-w-md grid-cols-2 gap-x-6 gap-y-1">
-        <dt>{t('equipment:availability.rentalAmount', 'Rental amount')}</dt><dd className="text-right tabular-nums">{money(check.data.rental_amount, check.data.currency)}</dd>
-        <dt>{t('equipment:availability.deduction', 'Downtime deduction')}</dt><dd className="text-right tabular-nums">{money(check.data.deduction, check.data.currency)}</dd>
-        <dt>{t('equipment:availability.expected', 'Expected invoice')}</dt><dd className="text-right tabular-nums">{money(check.data.expected_amount, check.data.currency)}</dd>
+        <dt>{t('equipment:availability.rentalAmount', 'Rental amount')}</dt><dd className="text-right"><Figure>{money(check.data.rental_amount, check.data.currency)}</Figure></dd>
+        <dt>{t('equipment:availability.deduction', 'Downtime deduction')}</dt><dd className="text-right"><Figure>{money(check.data.deduction, check.data.currency)}</Figure></dd>
+        <dt>{t('equipment:availability.expected', 'Expected invoice')}</dt><dd className="text-right"><Figure>{money(check.data.expected_amount, check.data.currency)}</Figure></dd>
       </dl>
       {check.data.difference != null && (() => {
         const diff = Number(check.data.difference);
         const amount = money(check.data.difference.replace(/^-/, ''), check.data.currency);
-        return <p role="status" className="mt-3 text-group font-semibold">{diff > 0
+        return <p role="status" className="mt-3 text-control font-medium tabular-nums">{diff > 0
           ? t('equipment:availability.overBilled', 'Over-billed by {{amount}}', { amount })
           : diff < 0 ? t('equipment:availability.underBilled', 'Under-billed by {{amount}}', { amount })
             : t('equipment:availability.invoiceMatches', 'The invoice matches the expected amount')}</p>;

@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
-import { FigureHiddenLine, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/blocks/figures';
+import { Figure, FigureHiddenLine, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/blocks/figures';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Icon } from '@/src/components/blocks/Icon';
 import { formatCurrency, formatDay } from '@/src/lib/format';
@@ -165,7 +165,7 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{meta}</p>
-                {stageAmount != null && <p className="text-sm text-foreground tabular-nums">{formatCurrency(stageAmount, procurement.currency)}</p>}
+                {stageAmount != null && <p><Figure className="text-foreground">{formatCurrency(stageAmount, procurement.currency)}</Figure></p>}
               </li>
             );
           })}
@@ -298,9 +298,6 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
     reason: t('money.sourceMissing', '{{figure}} amount not recorded', { figure: t(`money.source.${entry.kind}`, moneySources[entry.kind]) }),
   })));
   const visible = shown.filter((entry) => !entry.hidden);
-  // One figure leads at the metric size: what is still owed, else the furthest document's amount (invoiced, ordered,
-  // requested); the rest stay at the group size so a row of five never reads as five equal headlines.
-  const leadKind = (['unpaid', 'invoiced', 'ordered', 'requested'] as const).find((kind) => visible.some((entry) => entry.kind === kind));
   // The record's one hidden-figures line lives here, so any figure hidden on the record keeps this block.
   const anyHidden = shown.some((entry) => entry.hidden) || (figureScope?.hidden.length ?? 0) > 0;
   // No figure, no hidden figure and no budget line: no empty block.
@@ -325,12 +322,13 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
           <div className="mt-3 flex flex-col gap-y-4 @md:flex-row @md:flex-wrap @md:items-end @md:gap-x-8 @md:gap-y-4">
             {visible.map(({ kind }) => {
               const figure = money[kind];
-              const lead = kind === leadKind;
               return (
                 <div key={kind}>
                   <p className="mb-1 text-control font-medium text-foreground">{t(`money.${kind}`, moneyLabels[kind])}</p>
-                  <p className={`${lead ? 'text-metric font-semibold' : 'text-group font-medium'} whitespace-nowrap text-foreground tabular-nums`}>
-                    {formatCurrency(figure.amount ?? 0, procurement.currency)}
+                  <p>
+                    <Figure className="whitespace-nowrap text-foreground">
+                      {formatCurrency(figure.amount ?? 0, procurement.currency)}
+                    </Figure>
                   </p>
                   {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
@@ -505,7 +503,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
               <span className="flex items-baseline justify-between gap-x-3">
                 <span className="min-w-0 text-sm font-medium">{entry.label}{entry.number ? <span className="ml-1 record-id text-foreground">{entry.number}</span> : null}</span>
                 {entry.amount != null && entry.currency && !isEngineer && maySeePrices && (
-                  <span className="whitespace-nowrap text-sm font-medium tabular-nums">{formatCurrency(Number(entry.amount), entry.currency)}</span>
+                  <Figure className="whitespace-nowrap">{formatCurrency(Number(entry.amount), entry.currency)}</Figure>
                 )}
               </span>
               <span className="block text-support text-muted-foreground">{showDate(entry.date, t('timeline.dateMissing', 'Date not recorded'))}</span>

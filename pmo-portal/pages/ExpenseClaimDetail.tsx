@@ -10,6 +10,7 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';
@@ -132,12 +133,12 @@ const ExpenseClaimDetail: React.FC = () => {
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
   const stats: PageStat[] = [
-    { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount" className="text-metric">{money(amount)}</span> },
+    { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount">{money(amount)}</span>, figure: true },
     ...(claim.kind === 'claim' && claim.status === 'Paid' ? [
-      { label: t('expenses.detail.advanceApplied', 'Advance applied'), value: money(paidSplit.applied) },
-      { label: t('expenses.detail.cashPaid', 'Cash paid'), value: money(paidSplit.cash) },
+      { label: t('expenses.detail.advanceApplied', 'Advance applied'), value: <Figure>{money(paidSplit.applied)}</Figure> },
+      { label: t('expenses.detail.cashPaid', 'Cash paid'), value: <Figure>{money(paidSplit.cash)}</Figure> },
     ] : []),
-    ...(claim.kind === 'advance' && claim.status === 'Paid' ? [{ label: t('expenses.detail.outstanding', 'Outstanding'), value: outstanding === null ? '—' : money(outstanding) }] : []),
+    ...(claim.kind === 'advance' && claim.status === 'Paid' ? [{ label: t('expenses.detail.outstanding', 'Outstanding'), value: outstanding === null ? '—' : <Figure>{money(outstanding)}</Figure> }] : []),
     ...(claim.payment_reference ? [{ label: t('expenses.detail.reference', 'Payment reference'), value: claim.payment_reference }] : []),
   ];
 

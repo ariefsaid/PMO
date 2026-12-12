@@ -5,7 +5,7 @@ import { DataTable, type Column } from '@/src/components/templates/table';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { chartTheme } from '@/src/components/blocks/figures';
+import { Figure, chartTheme } from '@/src/components/blocks/figures';
 import { axisTickStyle, tooltipContentStyle, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { useWorkOrderDailyTarget } from '@/src/hooks/useWorkOrderDailyTarget';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -92,7 +92,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const figure = (testId: string, label: string, value: React.ReactNode, caption?: React.ReactNode) => (
     <div key={testId} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1">
       <dt className="self-end text-muted-foreground">{label}</dt>
-      <dd className="self-start text-metric font-semibold tabular-nums [overflow-wrap:anywhere]" data-testid={testId}>{value}</dd>
+      <dd className="self-start [overflow-wrap:anywhere]" data-testid={testId}><Figure>{value}</Figure></dd>
       {caption}
     </div>
   );

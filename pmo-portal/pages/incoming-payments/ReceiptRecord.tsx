@@ -7,6 +7,7 @@ import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { Figure } from '@/src/components/blocks/figures';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
@@ -46,11 +47,11 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
     ...(unapplied === null ? [{ label: t('uxs06.unappliedCol', 'Not yet applied'), value: notReportedValue() }] : []),
   ];
   const facts: Array<{ label: string; testId?: string; value: React.ReactNode }> = [
-    ...(cashDiffers ? [{ label: t('financeCopy.cashReceived', 'Cash received'), value: money(receipt.received_amount!) }] : []),
+    ...(cashDiffers ? [{ label: t('financeCopy.cashReceived', 'Cash received'), value: <Figure>{money(receipt.received_amount!)}</Figure> }] : []),
     ...(withheldShown ? [{
       label: t('financeCopy.taxWithheld', 'Tax withheld'), testId: 'receipt-withheld',
       value: <>
-        {money(receipt.withheld_amount!)}
+        <Figure>{money(receipt.withheld_amount!)}</Figure>
         {slip && <span className="mt-0.5 block record-id">{slip}</span>}
       </>,
     }] : []),
@@ -60,7 +61,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         : receipt.withholding_article === 'pph4_2' ? t('finance:financeCopy.withholdingArticlePph42', 'PPh 4(2)')
         : t('finance:financeCopy.withholdingArticleNotStated', 'Not stated'),
     }] : []),
-    ...(unappliedShown ? [{ label: t('uxs06.unappliedCol', 'Not yet applied'), testId: 'receipt-unapplied', value: money(unapplied) }] : []),
+    ...(unappliedShown ? [{ label: t('uxs06.unappliedCol', 'Not yet applied'), testId: 'receipt-unapplied', value: <Figure>{money(unapplied)}</Figure> }] : []),
   ];
   const allocationColumns = useMemo<Column<ReceiptAllocation & { rowKey: string }>[]>(() => [
     { key: 'invoice', header: t('financeCopy.invoice', 'Invoice #'), kind: 'primary', cell: (allocation) => allocation.invoice_id
@@ -108,6 +109,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
           {
             label: t('finance:receipts.paymentTotal', 'Payment total'),
             value: receipt.amount != null ? money(receipt.amount) : notReportedValue(),
+            figure: receipt.amount != null,
           },
           ...missingHeaderFacts,
         ]}
@@ -117,7 +119,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         {facts.map((f) => (
           <div key={f.label}>
             <dt className="text-control text-muted-foreground">{f.label}</dt>
-            <dd data-testid={f.testId} className="tabular mt-0.5 text-[15px] font-medium">{f.value}</dd>
+            <dd data-testid={f.testId} className="mt-0.5 text-control">{f.value}</dd>
           </div>
         ))}
       </dl>

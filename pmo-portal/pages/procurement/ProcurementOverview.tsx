@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardDescription, CardHeader } from '@/src/components/shadcn/card';
+import { Figure } from '@/src/components/blocks/figures';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { formatCurrency, formatDay, formatNumber } from '@/src/lib/format';
@@ -35,7 +36,7 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
     { label: t('overview.created', 'Created'), value: day(p.created_at) ?? '—' },
     day(p.needed_by) ? { label: t('overview.neededBy', 'Needed by'), value: day(p.needed_by) } : null,
     rental ? { label: t('overview.rental', 'Rental period'), value: rental } : null,
-    maySeePrices ? { label: t('overview.value', 'Value'), value: <span className="tabular-nums">{formatCurrency(Number(p.total_value), p.currency)}</span> } : null,
+    maySeePrices ? { label: t('overview.value', 'Value'), value: <Figure>{formatCurrency(Number(p.total_value), p.currency)}</Figure> } : null,
     { label: t('overview.updated', 'Updated'), value: <time dateTime={p.updated_at}>{day(p.updated_at) ?? '—'}</time> },
   ];
   const extra = candidates.filter((row): row is DetailRow => row !== null);
@@ -81,8 +82,8 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
                     {item.description && <span className="block text-support text-muted-foreground">{item.description}</span>}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatNumber(Number(item.quantity))}</TableCell>
-                  {maySeePrices && <TableCell className="text-right tabular-nums">{item.rate == null ? '—' : formatCurrency(Number(item.rate), p.currency)}</TableCell>}
-                  {maySeePrices && <TableCell className="text-right tabular-nums">{lineAmount(item, p.currency)}</TableCell>}
+                  {maySeePrices && <TableCell className="text-right">{item.rate == null ? '—' : <Figure>{formatCurrency(Number(item.rate), p.currency)}</Figure>}</TableCell>}
+                  {maySeePrices && <TableCell className="text-right"><Figure>{lineAmount(item, p.currency)}</Figure></TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -91,9 +92,9 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
         {p.items.length > 0 && maySeePrices && (
           <div data-testid="procurement-overview-totals" className="flex justify-end border-t border-border px-4 py-3">
               <dl className="grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 text-sm">
-                {net != null && <><dt className="text-muted-foreground">{t('overview.subtotal', 'Line items total')}</dt><dd className="text-right tabular-nums">{formatCurrency(net, p.currency)}</dd></>}
+                {net != null && <><dt className="text-muted-foreground">{t('overview.subtotal', 'Line items total')}</dt><dd className="text-right"><Figure>{formatCurrency(net, p.currency)}</Figure></dd></>}
                 <dt className="font-semibold">{t('overview.total', 'Request total')}</dt>
-                <dd className="text-right text-group font-semibold tabular-nums">{formatCurrency(Number(p.total_value), p.currency)}</dd>
+                <dd className="text-right"><Figure>{formatCurrency(Number(p.total_value), p.currency)}</Figure></dd>
               </dl>
           </div>
         )}

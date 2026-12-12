@@ -235,7 +235,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
           {marginAmount !== null && (
             <div className="min-w-0">
               <dt className="text-sm text-muted-foreground">{t('projectDetail.money.grossMargin', 'Gross margin')}</dt>
-              <dd className={cn('mt-0.5 text-sm', marginAmount < 0 && '[&>span]:text-destructive-text')}>{explain(t('projectDetail.money.marginSource', 'Billed-work revenue less complete recorded spending in the same currency.'), whole(marginAmount))}</dd>
+              <dd className={cn('mt-0.5 text-sm', marginAmount < 0 && '[&>span]:text-destructive-text')}>{explain(t('projectDetail.money.marginSource', 'Billed-work revenue less complete recorded spending in the same currency.'), <Figure className={marginAmount < 0 ? 'text-destructive-text' : 'text-foreground'}>{whole(marginAmount)}</Figure>, 'text-foreground')}</dd>
             </div>
           )}
         </dl>
@@ -425,11 +425,11 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
                     aria-label={t('projectDetail.cost.openCategory', 'Open {{category}} in Budget', { category: label(r.category) })}
                     className={cn(BUDGET_GRID, 'w-full py-2.5 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
                     <span className="min-w-0 break-words font-normal text-foreground max-md:basis-full">{label(r.category)}</span>
-                    <span className={cn('whitespace-nowrap text-right tabular-nums max-md:text-left', over ? 'font-medium text-destructive-text' : 'text-muted-foreground')}>
+                    <Figure className={cn('whitespace-nowrap text-right max-md:text-left', over ? 'text-destructive-text' : 'text-muted-foreground')}>
                       {r.actual === null
                         ? whole(r.budget)
                         : t('projectDetail.cost.rowSpent', '{{spent}} of {{budget}}', { spent: whole(r.actual), budget: whole(r.budget) })}
-                    </span>
+                    </Figure>
                     <span className="flex min-w-0 items-center max-md:min-w-32 max-md:flex-1">
                       {pct === null && maxBudget > 0 && <span aria-hidden="true" data-testid="category-budget-bar" className="h-1.5 w-full rounded-full bg-secondary">
                         <span className="block h-full rounded-full bg-mark-neutral/60" style={{ width: `${Math.round((r.budget / maxBudget) * 100)}%` }} />
