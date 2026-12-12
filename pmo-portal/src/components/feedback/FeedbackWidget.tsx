@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { buildSurveyContext, showSurvey } from '@/src/lib/analytics';
 import { useSurveyId } from '@/src/hooks/useSurveyId';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 export const FEEDBACK_TRIGGER_ID = 'pmo-feedback-trigger';
 
@@ -16,7 +17,7 @@ export const FEEDBACK_TRIGGER_ID = 'pmo-feedback-trigger';
 export const FeedbackWidget: React.FC = () => {
   const { pathname } = useLocation();
   const { t } = useTranslation();
-  const id = useSurveyId('feedback');
+  const id = useSurveyId('feedback', useAfterFirstData());
   if (!id) return null;
   const label = t('shell.contextBar.feedback', 'Feedback');
   return (
