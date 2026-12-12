@@ -15,6 +15,8 @@ import { useLabourClasses } from '@/src/hooks/useLabourCost';
 import type { HeadcountLine } from '@/src/lib/repositories/headcount';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
+
 interface Props {
   crewId: string;
   fieldControllerId: string | null;
@@ -81,6 +83,33 @@ export const HeadCountSection: React.FC<Props> = ({ crewId, fieldControllerId, w
     try { await clear.mutateAsync(l.id); setClearing(null); } catch (err) { setClearing(null); setProblem(text(err)); }
   };
 
+  const columns: Column<HeadcountLine>[] = [
+    { key: 'class', header: t('headCount.class', 'Labour class'), kind: 'primary', rowHeader: true, cell: (l) => className(l.classId) },
+    { key: 'people', header: t('headCount.people', 'People'), kind: 'number', cell: (l) => l.headCount },
+    { key: 'state', header: t('headCount.state', 'Status'), cell: (l) => {
+      const files = (evidence.data ?? []).filter((f) => f.headcountId === l.id);
+      return (
+        <div className="space-y-1">
+          <div>{l.approvedAt ? t('headCount.approved', 'Approved') : t('headCount.waiting', 'Waiting for approval')}</div>
+          <HeadCountEvidence headcountId={l.id} workOrderId={workOrderId} files={files} canAttach={canRecord && !l.approvedAt && !viewOnly}
+            isPending={Boolean(evidence.isPending)} isFetching={Boolean(evidence.isFetching)} isError={Boolean(evidence.isError)}
+            onRetry={() => { void evidence.refetch(); }} />
+        </div>
+      );
+    } },
+    { key: 'actions', header: <span className="sr-only">{t('headCount.actions', 'Actions')}</span>, colClassName: 'text-right',
+      cell: (l) => {
+        const entrant = !!userId && l.recordedByIds.includes(userId);
+        return !l.approvedAt ? (
+          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+            {canApproveRole && entrant && <span className="text-control text-muted-foreground">{t('headCount.differentApprover', 'A different approver must approve this line.')}</span>}
+            {canApproveRole && <Button variant="primary" size="sm" disabled={entrant || viewOnly || evidenceUnresolved} onClick={() => void approveLine(l)}>{t('headCount.approve', 'Approve')}</Button>}
+            {canRecord && <Button variant="outline" size="sm" onClick={() => setClearing(l)}>{t('headCount.clear', 'Clear')}</Button>}
+          </div>
+        ) : null;
+      } },
+  ];
+
   return (
     <Card>
       <CardHead actions={<span className="text-sm text-muted-foreground" data-testid="headcount-named">{t('headCount.namedPresent', '{{n}} named present above', { n: namedPresent })}</span>}>
@@ -97,45 +126,10 @@ export const HeadCountSection: React.FC<Props> = ({ crewId, fieldControllerId, w
           <p className="mb-4 text-sm text-foreground">{t('headCount.emptyDay', 'No head count for this day')}</p>
         )}
         {lines.length > 0 && (
-          <table className="mb-4 w-full text-sm">
-            <thead><tr className="text-left text-muted-foreground">
-              <th scope="col" className="py-2 font-normal">{t('headCount.class', 'Labour class')}</th>
-              <th scope="col" className="w-28 py-2 font-normal">{t('headCount.people', 'People')}</th>
-              <th scope="col" className="py-2 font-normal">{t('headCount.state', 'Status')}</th>
-              <th scope="col" className="py-2 text-right font-normal"><span className="sr-only">{t('headCount.actions', 'Actions')}</span></th>
-            </tr></thead>
-            <tbody>
-              {lines.map((l) => {
-                const entrant = !!userId && l.recordedByIds.includes(userId);
-                const files = (evidence.data ?? []).filter((f) => f.headcountId === l.id);
-                return (
-                  <React.Fragment key={l.id}>
-                  <tr aria-label={className(l.classId)} className="border-t border-border align-top">
-                    <th scope="row" className="py-2 pr-2 text-left font-normal text-foreground">{className(l.classId)}</th>
-                    <td className="py-2 pr-2 tabular-nums">{l.headCount}</td>
-                    <td className="py-2 pr-2">{l.approvedAt ? t('headCount.approved', 'Approved') : t('headCount.waiting', 'Waiting for approval')}</td>
-                    <td className="py-2 text-right">
-                      {!l.approvedAt && (
-                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                          {canApproveRole && entrant && <span className="text-control text-muted-foreground">{t('headCount.differentApprover', 'A different approver must approve this line.')}</span>}
-                          {canApproveRole && <Button variant="primary" size="sm" disabled={entrant || viewOnly || evidenceUnresolved} onClick={() => void approveLine(l)}>{t('headCount.approve', 'Approve')}</Button>}
-                          {canRecord && <Button variant="outline" size="sm" onClick={() => setClearing(l)}>{t('headCount.clear', 'Clear')}</Button>}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan={4} className="pb-3">
-                      <HeadCountEvidence headcountId={l.id} workOrderId={workOrderId} files={files} canAttach={canRecord && !l.approvedAt && !viewOnly}
-                        isPending={Boolean(evidence.isPending)} isFetching={Boolean(evidence.isFetching)} isError={Boolean(evidence.isError)}
-                        onRetry={() => { void evidence.refetch(); }} />
-                    </td>
-                  </tr>
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="mb-4">
+            <DataTable<HeadcountLine> embedded sortable={false} rows={lines} columns={columns}
+              rowKey={(l) => l.id} rowTestId={(l) => `headcount-line-${l.id}`} tableId="headcount-day-table" />
+          </div>
         )}
         {canRecord ? (
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">

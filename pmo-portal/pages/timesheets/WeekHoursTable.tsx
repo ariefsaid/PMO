@@ -5,6 +5,8 @@ import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/Tim
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { formatNumberMax2 } from '@/src/lib/format';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
+
 const fmt = (h: number) => (h > 0 ? formatNumberMax2(h) : '');
 
 /** Project name, its code on its own line, and the work order under it. */
@@ -29,6 +31,27 @@ export const WeekHoursTable: React.FC<{ days: TimesheetDay[]; rows: TimesheetGri
   const weekTotal = dayTotals.reduce((a, b) => a + b, 0);
   const totalLabel = t('timesheets:weekHours.total', 'Total');
   const dailyTotalLabel = t('timesheets:weekHours.dailyTotal', 'Daily total');
+  const columns: Column<TimesheetGridRow>[] = [
+    { key: 'project', header: t('timesheets:weekHours.project', 'Project'), rowHeader: true, stickyLeft: true, size: 240, minSize: 160,
+      cell: (r) => <ProjectCell row={r} /> },
+    ...days.map((d, i) => ({
+      key: `day-${i}`,
+      header: <><span className="block">{d.label}</span><span className="block tabular-nums">{d.dateNum}</span></>,
+      kind: 'number' as const,
+      size: 40, minSize: 32, maxSize: 80, keepWhenBlank: true,
+      cell: (r: TimesheetGridRow) => (
+        <span aria-label={(r.hours[i] ?? 0) > 0 ? undefined : t('timesheets:weekHours.noHours', 'No hours')}>{fmt(r.hours[i] ?? 0)}</span>
+      ),
+    })),
+    { key: 'total', header: totalLabel, kind: 'number', size: 64, minSize: 56, keepWhenBlank: true,
+      cell: (r) => <span className="font-semibold">{formatNumberMax2(rowTotal(r))}</span> },
+  ];
+  const totalValues: Record<string, React.ReactNode> = {
+    project: dailyTotalLabel,
+    total: <span className="font-semibold">{formatNumberMax2(weekTotal)}</span>,
+  };
+  days.forEach((_, i) => { totalValues[`day-${i}`] = fmt(dayTotals[i] ?? 0); });
+  const totals = [{ key: 'daily-total', label: dailyTotalLabel, values: totalValues }];
 
   if (!isDesktop) {
     return (
@@ -59,47 +82,10 @@ export const WeekHoursTable: React.FC<{ days: TimesheetDay[]; rows: TimesheetGri
   }
 
   return (
-    <div role="region" aria-label={t('timesheets.title', 'Timesheets')} tabIndex={0} className="min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <table className="w-full min-w-[640px] table-fixed text-control" data-testid="week-hours-table">
-      <colgroup>
-        <col />
-        {days.map((_, i) => <col key={i} className="w-10" />)}
-        <col className="w-14" />
-      </colgroup>
-      <thead>
-        <tr className="border-b border-border text-muted-foreground">
-          <th scope="col" className="py-2 pr-2 text-left font-normal">{t('timesheets:weekHours.project', 'Project')}</th>
-          {days.map((d, i) => (
-            <th key={i} scope="col" className="py-2 text-right font-normal">
-              <span className="block">{d.label}</span>
-              <span className="block tabular-nums">{d.dateNum}</span>
-            </th>
-          ))}
-          <th scope="col" className="py-2 text-right font-normal">{totalLabel}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.id} className="border-b border-border align-top">
-            <th scope="row" className="py-2 pr-2 text-left font-normal"><ProjectCell row={r} /></th>
-            {days.map((_, i) => (
-              <td key={i} className="py-2 text-right tabular-nums text-foreground"
-                aria-label={(r.hours[i] ?? 0) > 0 ? undefined : t('timesheets:weekHours.noHours', 'No hours')}>
-                {fmt(r.hours[i] ?? 0)}
-              </td>
-            ))}
-            <td className="py-2 text-right font-semibold tabular-nums text-foreground">{formatNumberMax2(rowTotal(r))}</td>
-          </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row" className="py-2 pr-2 text-left font-semibold text-foreground">{dailyTotalLabel}</th>
-          {dayTotals.map((h, i) => <td key={i} className="py-2 text-right font-semibold tabular-nums text-foreground">{fmt(h)}</td>)}
-          <td className="py-2 text-right font-semibold tabular-nums text-foreground">{formatNumberMax2(weekTotal)}</td>
-        </tr>
-      </tfoot>
-    </table>
+    <div data-testid="week-hours-table">
+      <DataTable<TimesheetGridRow> embedded sortable={false} rows={rows} columns={columns} totals={totals}
+        rowKey={(r) => r.id} tableId="week-hours-table"
+        accessibleName={t('timesheets.title', 'Timesheets')} />
     </div>
   );
 };
