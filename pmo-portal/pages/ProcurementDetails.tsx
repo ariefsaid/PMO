@@ -30,6 +30,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useProcurementDetail, useProcurementMutations } from '@/src/hooks/useProcurementDetail';
+import { useSavedRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import { useProcurementCrudMutations } from '@/src/hooks/useProcurementCrud';
 import { useProcurementRecordMutations } from '@/src/hooks/useProcurementRecords';
 import { useErpOrphans } from '@/src/hooks/useErpPurchases';
@@ -199,6 +200,9 @@ const ProcurementDetails: React.FC = () => {
   const ownership = useDomainOwnershipMode('procurement', { orgBinding: tab === 'files' && may('void', 'procurementInvoice') });
   const itemEligibility = useProcurementItemEligibility(procurementId, ownership.mode === 'external');
   const detailQuery = useProcurementDetail(procurementId);
+  // A saved check is keyed by the route id, so it need not wait for the purchase's invoice list.
+  // The same query is consumed by RentalCheckHistory after the record becomes visible.
+  useSavedRentalChecks(undefined, may('transition', 'equipmentAvailability') ? procurementId : undefined);
   // An Ordered purchase is ASSIGNED to the people 1560 puts on the receipt list (an Admin, the actual requester while
   // their role may record a receipt, and this project's own PM) — not every Finance/Executive, not another project's
   // PM, and no light account (the receipt gate refuses a light caller). Only fetched while Ordered.

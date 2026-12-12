@@ -26,6 +26,11 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   };
 });
 const viewerOpen = vi.hoisted(() => vi.fn());
+const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
+vi.mock('./work-order-detail/SurveySection', () => ({ SurveySection: () => {
+  if (delayedSurvey.pending) throw delayedSurvey.wait;
+  return null;
+} }));
 vi.mock('@/src/components/documents/viewerContext', () => ({ useViewerOnDemand: () => ({ open: viewerOpen }) }));
 const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
   docs: null as unknown, issues: null as unknown, tasks: null as unknown, issuesOn: true, claimDocs: null as unknown, lines: null as unknown, money: null as unknown, links: null as unknown, discs: null as unknown, labels: null as unknown, project: null as unknown, canBilling: true, stock: false, pva: { data: undefined, isPending: true, isError: false, refetch: () => undefined } as unknown,
@@ -151,6 +156,7 @@ const openArea = async (name: RegExp) => {
 };
 
 beforeEach(async () => {
+  delayedSurvey.pending = false;
   await i18n.changeLanguage('en');
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   h.canBilling = true;
@@ -177,6 +183,22 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('shows billing figures while a later survey section is still loading', async () => {
+    delayedSurvey.pending = true;
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/work-orders/w1/billing']}>
+          <Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    try {
+      expect(await screen.findByTestId('billing-invoiced')).toHaveTextContent('10');
+    } finally {
+      delayedSurvey.pending = false;
+      view.unmount();
+    }
+  });
   it('joins lazy site-day settings to the record batch and skips them on Documents', async () => {
     const scope = await renderPage();
     expect(siteDaySettings.modules[0]).toBe(true);

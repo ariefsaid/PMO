@@ -72,8 +72,8 @@ describe('a purchase record opened on its Timeline', () => {
     expect(has(await open('Finance', 'timeline'), 'get_operational_waiting_route')).toBe(true);
   }, 60_000);
 
-  it('reads saved rental checks only for a purchase that has a supplier invoice', async () => {
-    expect(has(await open('Admin', 'timeline', { invoices: [] }), 'get_hourly_rental_checks')).toBe(false);
+  it('starts saved rental checks before the purchase reveals whether it has a supplier invoice', async () => {
+    expect(has(await open('Admin', 'timeline', { invoices: [] }), 'get_hourly_rental_checks')).toBe(true);
     expect(has(await open('Admin', 'timeline'), 'get_hourly_rental_checks')).toBe(true);
   }, 60_000);
 });

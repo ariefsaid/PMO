@@ -187,18 +187,18 @@ const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'ove
     case 'documents': return <DocumentsTab projectId={project.id} projectCode={project.code} onCountChange={onCountChange} />;
     case 'activity': return <ProjectActivity projectId={project.id} />;
     case 'contract': {
-      const workOrders = <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
+      const workOrders = <Suspended><div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
         <WorkOrdersTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
           focusWorkOrderId={new URLSearchParams(window.location.search).get('wo')}
           autoInvoiceWorkOrderId={new URLSearchParams(window.location.search).get('invoice') === '1' ? new URLSearchParams(window.location.search).get('wo') : null}
           projectManagerId={project.project_manager_id ?? null} showSettlementNote={false}
           projectName={project.name} projectStatus={project.status} showOrderList={false} />
-      </div>;
-      const timeAndMaterials = <BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
-        projectManagerId={project.project_manager_id ?? null} mode="contract-time-materials" />;
+      </div></Suspended>;
+      const timeAndMaterials = <Suspended><BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
+        projectManagerId={project.project_manager_id ?? null} mode="contract-time-materials" /></Suspended>;
       return (
-        <ContractCascade project={project} contractTools={<BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
-          projectManagerId={project.project_manager_id ?? null} mode="contract-tools" />}
+        <ContractCascade project={project} contractTools={<React.Suspense fallback={<ListState variant="loading" rows={1} />}><BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
+          projectManagerId={project.project_manager_id ?? null} mode="contract-tools" /></React.Suspense>}
           timeAndMaterials={timeAndMaterials}>
           {workOrders}
         </ContractCascade>
