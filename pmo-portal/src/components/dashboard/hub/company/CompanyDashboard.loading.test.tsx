@@ -41,6 +41,8 @@ const h = vi.hoisted(() => ({
   deliveryIds: [] as string[],
   checkInRequests: vi.fn(async () => []),
   checkIns: { status: 'success', count: 0 },
+  snapshotPending: false,
+  snapshotEnabled: false,
 }));
 const read = (name: string) => {
   const result = h.reads[name] ?? ok({});
@@ -50,9 +52,15 @@ const read = (name: string) => {
 vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
   const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
   const { useSupplierPayablesTotals } = await import("@/src/hooks/useProcurements");
-  return { useHomeNeedsSnapshot: () => {
+  return { useHomeNeedsSnapshot: (_role: unknown, _waitsOnly: boolean, enabled: boolean) => {
+    h.snapshotEnabled = enabled;
     const fixture = homeNeedsHookFixture(homeNeedsSnapshot());
     const states: Record<string, unknown> = { dashboard: read("dashboard"), salesInvoices: read("invoices"), supplierTotals: useSupplierPayablesTotals("2026-10-27") };
+    if (h.snapshotPending) return {
+      ...fixture,
+      read: () => ({ ...pending, data: undefined, isSuccess: false, fetchStatus: 'fetching', refetch: vi.fn() }),
+      waiting: { ...fixture.waiting, count: undefined, pendingKinds: ['procurement'], isPending: true },
+    };
     return { ...fixture, read: (key: string) => states[key] ?? fixture.read(key), waiting: useWaitingForYou() };
   } };
 });
@@ -185,7 +193,27 @@ beforeEach(() => {
   h.projectListEnabled = false;
   h.projectListPending = false;
   h.checkIns = { status: 'success', count: 0 };
+  h.snapshotPending = false;
+  h.snapshotEnabled = false;
   h.reads = { dashboard: ok(dash), pack: ok(pack), invoices: ok([invoice]), salesInvoices: ok([]), payments: ok([]), procurements: ok([]) };
+});
+
+it('does not start the waiting snapshot before the first dashboard read settles, even if the shell gate is open', () => {
+  h.reads.dashboard = pending;
+  renderAdmin();
+  expect(h.snapshotEnabled).toBe(false);
+});
+
+it('shows the admin company figures while the waiting snapshot is pending, then fills the waiting panel', () => {
+  h.snapshotPending = true;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>);
+  expect(tile('Contract on hand · excl. tax')).toHaveTextContent('$8M');
+  expect(screen.getByLabelText('Waits on you')).toHaveTextContent('Loading');
+  h.snapshotPending = false;
+  h.checkIns = { status: 'success', count: 1 };
+  view.rerender(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>);
+  expect(screen.getByLabelText('Waits on you')).toHaveTextContent(/check.in/i);
 });
 
 it('AC-MV-007 keeps the portfolio hidden and its dedicated reads disabled until the organisation opts in', () => {
