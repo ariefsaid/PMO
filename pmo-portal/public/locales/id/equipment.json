@@ -578,6 +578,7 @@
   },
   "home": {
     "countLine": "{{count}} mesin",
+    "countLine_one": "{{count}} mesin",
     "newEquipment": "Alat baru",
     "links": "Halaman peralatan",
     "hoursLog": "Catatan jam",

@@ -1,7 +1,8 @@
 {
   "asOf": "Per {{date}}",
   "table": {
-    "count": "{{count}} kontrak dan perintah kerja",
+    "count_one": "{{count}} kontrak dan perintah kerja",
+    "count_other": "{{count}} kontrak dan perintah kerja",
     "loadedCount": "{{count}} kontrak dan perintah kerja dimuat, masih ada lainnya",
     "scrollLabel": "Kontrak dan perintah kerja {{currency}}"
   },

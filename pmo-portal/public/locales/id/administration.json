@@ -1,5 +1,7 @@
 {
-  "allSettings": { "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya." },
+  "allSettings": {
+    "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya."
+  },
   "fxListCountLine": "{{count}} kurs",
   "fxListLoadedCount": "{{count}} kurs dimuat, masih ada lainnya",
   "integrationsPersonal": {
@@ -759,6 +761,7 @@
         "contains": "berisi"
       },
       "countLine": "{{count}} pengguna",
+      "countLine_one": "{{count}} pengguna",
       "filters": {
         "button": "Tambah filter",
         "allStatus": "Semua",
