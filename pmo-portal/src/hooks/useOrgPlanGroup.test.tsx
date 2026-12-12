@@ -60,6 +60,16 @@ afterEach(() => {
 });
 
 describe('useOrgPlanGroup — FR-PLN-016', () => {
+  it('defers the optional analytics plan read until it is enabled', async () => {
+    currentPlan.mockResolvedValue({ plan_id: 'starter', plan_name: 'Starter' });
+    function Gated({ enabled }: { enabled: boolean }) { useOrgPlanGroup(enabled); return null; }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrap = (enabled: boolean) => <QueryClientProvider client={client}><Gated enabled={enabled} /></QueryClientProvider>;
+    const view = render(wrap(false));
+    expect(currentPlan).not.toHaveBeenCalled();
+    view.rerender(wrap(true));
+    await waitFor(() => expect(currentPlan).toHaveBeenCalledTimes(1));
+  });
   it('ages the session plan instead of caching it forever', async () => {
     currentPlan.mockResolvedValue({ plan_id: 'starter', plan_name: 'Starter', seat_limit: 10, project_limit: 25, ai_monthly_messages: 300 });
     const { client } = renderProbe();

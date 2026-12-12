@@ -154,7 +154,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     .sort((a, b) => (overdueTaskCount(b) ?? -1) - (overdueTaskCount(a) ?? -1));
   // Project health (overview): every attention project, worst first; one delivery read covers both layouts.
   const healthRows = healthOrder(attention);
-  const healthDelivery = useProjectsDelivery(attention.map((row) => row.id));
+  const healthDelivery = useProjectsDelivery(afterFirstData ? attention.map((row) => row.id) : []);
   const deliveryQuery = healthDelivery;
   const offTrackCount = offTrackRows.length;
   // The server sends the top five by attention; when all five are off track there may be more.

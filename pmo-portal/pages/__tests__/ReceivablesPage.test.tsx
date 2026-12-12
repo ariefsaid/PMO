@@ -2,12 +2,15 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+const listMounts = vi.hoisted(() => vi.fn());
 
 const h = vi.hoisted(() => ({
   role: 'Finance' as 'Finance' | 'Executive',
@@ -52,7 +55,7 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string) => h.role !== 'Executive' || action === 'view',
 }));
-vi.mock('@/pages/SalesInvoices', () => ({ default: () => null }));
+vi.mock('@/pages/SalesInvoices', () => ({ default: () => { listMounts(); return null; } }));
 vi.mock('@/pages/IncomingPayments', () => ({ default: () => null }));
 
 import ReceivablesPage from '../finance/ReceivablesPage';
@@ -93,6 +96,7 @@ function renderPage(initialEntry = '/finance/receivables') {
 }
 
 beforeEach(async () => {
+  listMounts.mockClear();
   h.role = 'Finance';
   h.financePending = false;
   h.financeError = false;
@@ -120,6 +124,15 @@ beforeEach(async () => {
     payablesAgeing: {},
   };
   await financeTestI18n.changeLanguage('en');
+});
+
+it('defers the receivables invoice list section until first content', () => {
+  const client = new QueryClient();
+  const wrap = (ready: boolean) => <QueryClientProvider client={client}><FinanceI18nTestProvider><MemoryRouter initialEntries={['/finance/receivables']}><AfterFirstDataContext.Provider value={ready}><ReceivablesPage /></AfterFirstDataContext.Provider></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>;
+  const view = render(wrap(false));
+  expect(listMounts).not.toHaveBeenCalled();
+  view.rerender(wrap(true));
+  expect(listMounts).toHaveBeenCalled();
 });
 
 // A figure tile: its label sits in the head row, the tile root is the head's parent.
