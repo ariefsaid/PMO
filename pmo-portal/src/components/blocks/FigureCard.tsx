@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { DOT_TONE, FIGURE_TONE, type Tone } from './tone';
+import { Figure } from './figures/Figure';
 
 export interface FigureCardProps {
   /** The card name, beside its coloured dot. */
@@ -33,7 +34,7 @@ export const FigureCard: React.FC<FigureCardProps> = ({ label, tone = 'neutral',
           <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-label font-medium tabular-nums', FIGURE_TONE[tone])}>{count}</span>
         )}
       </span>
-      <span className="mt-1 block text-xl font-semibold leading-tight tabular-nums text-foreground">{value}</span>
+      <Figure tier="tile" className="mt-1 block text-foreground">{value}</Figure>
       {caption && <span className="mt-0.5 block text-label text-muted-foreground">{caption}</span>}
     </>
   );

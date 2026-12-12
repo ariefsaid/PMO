@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
@@ -18,6 +19,8 @@ export interface WorkInHandSummaryProps {
   /** Optional className on the outer card. */
   className?: string;
   testId?: string;
+  /** The containing page already shows these totals in its tile strip. */
+  showTotal?: boolean;
   /** False until the summary is near the screen: it shows its loading state and reads nothing (#3180). */
   enabled?: boolean;
 }
@@ -37,6 +40,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   showHeader = true,
   className,
   testId = 'work-in-hand-summary',
+  showTotal = true,
   enabled = true,
 }) => {
   const { t } = useTranslation('workInHand');
@@ -101,15 +105,14 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   return (
     <Card role="region" aria-label={title} data-testid={testId} className={className}>
       {showHeader && <CardHead level={2} actions={actions}>{title}</CardHead>}
-      <div className={`grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 ${showHeader ? '[&>:first-child]:pt-0 sm:[&>*]:pt-0' : ''}`}>
-        <div className="flex min-w-0 flex-col gap-1.5 px-[var(--panel-inset)] py-4" data-testid={`${testId}-value`}>
-          <div className="text-control font-medium text-foreground">
+      <div className={`grid divide-y divide-border ${showTotal ? 'sm:grid-cols-2 sm:divide-x sm:divide-y-0' : ''} ${showHeader ? '[&>:first-child]:pt-0 sm:[&>*]:pt-0' : ''}`}>
+        <div className={showTotal ? 'flex min-w-0 flex-col gap-1.5 px-[var(--panel-inset)] py-4' : 'hidden'} data-testid={`${testId}-value`}>
+          {showTotal && <><div className="text-control font-medium text-foreground">
             {t('sort.leftToBill', 'Left to bill')}
           </div>
-          <div className="text-metric font-semibold tracking-[-0.02em] tabular text-foreground">
-            {money(summary.orgLeftToBillCents, summary.orgCurrency)}
-          </div>
-          {summary.otherCurrencies.length > 0 && (
+          <Figure className="text-foreground">{money(summary.orgLeftToBillCents, summary.orgCurrency)}</Figure>
+          </>}
+          {showTotal && summary.otherCurrencies.length > 0 && (
             <div className="mt-auto text-control text-muted-foreground" data-testid={`${testId}-other-currencies`}>
               {t('summary.otherCurrencies', 'Other currencies (not included in months): {{amounts}}', {
                 amounts: otherCurrencyTexts.join(' · '),
@@ -130,7 +133,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
                 {t('summary.capacityBasis', 'Based on {{capacity}}/month', {
                   capacity: money(summary.capacityCents, summary.orgCurrency),
                 })}
-                {summary.otherCurrencies.length > 0 && (
+                {showTotal && summary.otherCurrencies.length > 0 && (
                   <>
                     {' · '}
                     {t('summary.excludedFromMonths', '{{currencies}} not included in months (no conversion)', {
@@ -159,6 +162,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
               </div>
             </>
           )}
+          {!showTotal && summary.otherCurrencies.length > 0 && <div className="text-control text-muted-foreground" data-testid={`${testId}-other-currencies`}>{t('summary.excludedFromMonths', '{{currencies}} not included in months (no conversion)', { currencies: otherCurrencyCodes })}</div>}
         </div>
       </div>
       {(summary.excludedIncompleteCount > 0 || query.facts.truncated) && (

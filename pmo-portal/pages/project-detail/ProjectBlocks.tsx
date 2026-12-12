@@ -10,7 +10,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
-import { FigureContent } from '@/src/components/blocks/figures';
+import { Figure, FigureContent, StatTiles } from '@/src/components/blocks/figures';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -202,23 +202,29 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
           under it, so each amount sits with its name (no label-to-amount gap across the panel). Tiles carry
           2–3 significant digits; the exact amount is the hover title and the screen-reader text. */}
       <div className="@container min-w-0">
-      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 @lg:grid-cols-4 @lg:gap-x-6" aria-label={t('projectDetail.money.cascadeLabel', 'Contract to payment')}>
-        {[...figures.filter((step) => step.key === 'contract' || step.key === 'spent'), ...figures.filter((step) => step.key !== 'contract' && step.key !== 'spent')].map((step) => {
+      <StatTiles columns={2} tiles={figures.filter((step) => step.key === 'contract' || step.key === 'spent').map((step) => ({
+        label: explain(step.source, step.label, 'text-foreground'),
+        value: tile(step.value),
+        valueTestId: step.key === 'contract' ? 'contract-value-amount' : undefined,
+        exactValue: whole(step.value),
+        sub: step.key === 'contract'
+          ? <FxEquivalent amount={step.value} currency={project.currency} date={project.contract_date} compact />
+          : pos.hasBudget && pos.budgetComparisonKnown && pos.budget !== null
+            ? t('projectDetail.money.ofBudget', 'of {{amount}} budget', { amount: tile(Number(pos.budget)) }) : undefined,
+      }))} />
+      <dl className="mt-4 grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 @lg:grid-cols-4 @lg:gap-x-6" aria-label={t('projectDetail.money.cascadeLabel', 'Contract to payment')}>
+        {figures.filter((step) => step.key !== 'contract' && step.key !== 'spent').map((step) => {
           // A share under a zero says nothing; known zeros keep their figure but lose the caption.
-          const pct = step.key === 'contract' || step.key === 'received' || step.key === 'spent' || step.value === 0 ? null : share(step.value);
-          const budgetCaption = step.key === 'spent' && pos.hasBudget && pos.budgetComparisonKnown && pos.budget !== null
-            ? t('projectDetail.money.ofBudget', 'of {{amount}} budget', { amount: tile(Number(pos.budget)) }) : null;
+          const pct = step.key === 'received' || step.value === 0 ? null : share(step.value);
           return (
             // relative: the exact amount's screen-reader copy (sr-only, absolutely placed) stays inside its tile.
-            <div key={step.key} data-testid={step.key === 'received' ? 'money-lead-cash' : undefined} className={cn("relative min-w-0", (step.key === 'contract' || step.key === 'spent') && '@lg:col-span-2')}>
+            <div key={step.key} data-testid={step.key === 'received' ? 'money-lead-cash' : undefined} className="relative min-w-0">
               <dt className="text-control font-medium text-foreground">{explain(step.source, step.label, 'text-foreground')}</dt>
-              <dd className={cn('mt-1 whitespace-nowrap font-semibold leading-tight tabular-nums', (step.key === 'contract' || step.key === 'spent') ? 'text-metric' : 'text-lg', step.value === 0 && step.key !== 'contract' ? 'text-muted-foreground' : 'text-foreground')} data-testid={step.key === 'contract' ? 'contract-value-amount' : undefined}>
-                <FigureContent value={tile(step.value)} exactValue={whole(step.value)} />
+              <dd className={cn('mt-1 whitespace-nowrap', step.value === 0 ? 'text-muted-foreground' : 'text-foreground')}>
+                <Figure><FigureContent value={tile(step.value)} exactValue={whole(step.value)} /></Figure>
               </dd>
               {pct !== null && <dd className="mt-1 text-control tabular-nums text-muted-foreground">{t('projectDetail.money.shareOfContract', '{{percent}}% of contract', { percent: pct })}</dd>}
               {step.key === 'paid' && cashReceived !== null && <dd data-testid="money-lead-cash" className="mt-1 text-control tabular-nums text-muted-foreground">{t('projectDetail.money.receivedCaption', 'Received {{amount}}', { amount: tile(cashReceived) })}</dd>}
-              {budgetCaption && <dd className="mt-1 text-control tabular-nums text-muted-foreground">{budgetCaption}</dd>}
-              {step.key === 'contract' && <dd className="mt-1"><FxEquivalent amount={step.value} currency={project.currency} date={project.contract_date} compact /></dd>}
             </div>
           );
         })}

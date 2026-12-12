@@ -104,6 +104,13 @@ beforeEach(() => {
 afterEach(() => resetActiveLocale());
 
 describe('ProjectBlocks floor', () => {
+  it('shows the contract as a lead tile instead of a table-sized panel value', async () => {
+    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
+    renderWithQueryClient(<MemoryRouter><MoneyBlock project={project} /></MemoryRouter>);
+    const amount = await screen.findByTestId('contract-value-amount');
+    expect(amount.querySelector('[data-figure-tier]')).toHaveAttribute('data-figure-tier', 'tile');
+  });
+
   it('floor: Match payments opens Receivables on the payments view', async () => {
     state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
     state.invoices = [{ id: 'inv-1', status: 'Submitted', invoice_date: '2026-10-01', erp_due_date: '2026-10-20', erp_payment_terms_days: 30, erp_outstanding_amount: 50, grand_total: '9999', currency: 'USD', amount: 250 }];

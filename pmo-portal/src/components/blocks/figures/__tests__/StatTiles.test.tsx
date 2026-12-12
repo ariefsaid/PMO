@@ -25,6 +25,12 @@ const tiles: StatTile[] = [
 ];
 
 describe('StatTiles', () => {
+  it('renders figures in a decision panel at table size', () => {
+    render(<StatTiles tiles={[{ label: 'Estimate', value: '$22,500' }]} figureTier="table" />);
+    expect(screen.getByText('$22,500')).toHaveAttribute('data-figure-tier', 'table');
+    expect(screen.getByText('$22,500')).toHaveClass('text-control');
+  });
+
   it('AC-RD-MONEY-001: short figure visible; exact amount is the title and screen-reader text', () => {
     render(<StatTiles tiles={[{ label: 'Contract', value: '$1.2M', exactValue: '$1,200,000' }]} />);
     const figure = screen.getByText('$1.2M');

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure, FIGURE_TIER_CLASS } from './figures/Figure';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 
@@ -132,12 +133,12 @@ export const Funnel: React.FC<FunnelProps> = ({ stages, selectedIndex, onSelect,
                   <span className="ml-auto text-control font-bold text-muted-foreground">{s.prob}</span>
                 )}
               </div>
-              <div data-funnel-stage-amount className={cn(compact ? 'text-group' : 'text-section', 'font-bold tracking-[-0.02em] tabular')}>
+              <div data-funnel-stage-amount data-figure-tier="table" className={cn('tabular-nums', FIGURE_TIER_CLASS.table)}>
                 {s.value}
               </div>
               {s.weighted && (
                 <div data-funnel-stage-weighted className="mt-2 text-control text-muted-foreground">
-                  {s.weighted}
+                  <Figure>{s.weighted}</Figure>
                 </div>
               )}
               {s.barPct !== undefined && (

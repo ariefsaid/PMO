@@ -2,6 +2,7 @@ import React from 'react';
 import { cn } from './cn';
 import { Card } from '@/src/components/shadcn/card';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
+import { Figure } from './Figure';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import { BAR_TONE, FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ICON_TONE } from './iconTone';
@@ -9,6 +10,9 @@ import { ICON_TONE } from './iconTone';
 export interface StatTile {
   label: React.ReactNode;
   value: React.ReactNode;
+  /** Optional identifiers for the whole tile and its value. */
+  testId?: string;
+  valueTestId?: string;
   /** Exact money value when the visible figure is compact. */
   exactValue?: string;
   /**
@@ -53,6 +57,8 @@ export interface StatTilesProps {
   wideFigures?: boolean;
   /** Labels on one line and figures on one line across each row, with equal row gaps (see the tile classes). */
   alignRows?: boolean;
+  /** Use table-sized figures for a breakdown inside a decision panel. */
+  figureTier?: 'tile' | 'table';
   /** Classes for the strip's frame: how the strip sits in ITS parent (a grid span, a margin). `className` styles the grid. */
   frameClassName?: string;
 }
@@ -101,8 +107,6 @@ const isWideFigure = (tile: StatTile, units = WIDE_FIGURE_UNITS) =>
   tile.unavailableReason == null
   && typeof tile.value === 'string'
   && tile.value.length - 0.5 * (tile.value.match(/[.,\s]/g)?.length ?? 0) > units;
-// alignRows draws narrow figures at the group size (1rem, not 1.875rem), so a figure is wide only past 1.875x the units.
-const GROUP_FIGURE_UNITS = WIDE_FIGURE_UNITS * 1.875;
 
 /**
  * Hairline-gap strip of stat tiles (the 1px `border` shows through as separators).
@@ -134,6 +138,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   variant = 'framed',
   wideFigures = false,
   alignRows = false,
+  figureTier = 'tile',
   frameClassName,
 }) => {
   const isUnknown = (tile: StatTile) => tile.unavailableReason != null || tile.value == null;
@@ -156,13 +161,13 @@ export const StatTiles: React.FC<StatTilesProps> = ({
       <div className={cn('@container min-w-0', frameClassName)}>
         <div data-testid="stat-tiles" className={cn('grid grid-cols-2 gap-3', columns >= 4 ? '@3xl:grid-cols-4' : columns === 3 ? '@xl:grid-cols-3' : '', className)}>
           {tiles.map((t, i) => (
-            <div key={i} data-testid="stat-tile" data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
+            <div key={i} data-testid={t.testId ?? 'stat-tile'} data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
               <div className="flex min-w-0 items-center gap-2">
                 {t.icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[t.highlight ?? 'neutral'])}>{t.icon}</span>}
                 <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
               </div>
-              <div className={cn(FIGURE_LINE_CLASS, 'text-page font-semibold', t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
-                <FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} />
+              <div data-testid={t.valueTestId} className={cn(FIGURE_LINE_CLASS, t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
+                <Figure tier={figureTier} className={t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground'}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
               </div>
               {t.sub && <div className="break-words text-label text-muted-foreground">{t.sub}</div>}
               {t.bar && (
@@ -184,7 +189,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   const rowSpan: boolean[] = [];
   let col = 0;
   tiles.forEach((t, i) => {
-    if (isWideFigure(t, alignRows ? GROUP_FIGURE_UNITS : WIDE_FIGURE_UNITS)) { if (col === 1) rowSpan[i - 1] = true; rowSpan[i] = true; col = 0; }
+    if (isWideFigure(t)) { if (col === 1) rowSpan[i - 1] = true; rowSpan[i] = true; col = 0; }
     else col = col === 0 ? 1 : 0;
   });
   if (col === 1) rowSpan[tiles.length - 1] = true;
@@ -221,7 +226,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         return (
           <div
             key={i}
-            data-testid="stat-tile"
+            data-testid={t.testId ?? 'stat-tile'}
             className={cn(
               isBare
                 ? 'py-1'
@@ -234,9 +239,9 @@ export const StatTiles: React.FC<StatTilesProps> = ({
           >
             <div className={cn('mb-0.5 text-label font-medium text-muted-foreground', alignRows && 'self-end')}>{t.label}</div>
             <div
+              data-testid={t.valueTestId}
               className={cn(
                 FIGURE_LINE_CLASS,
-                alignRows ? 'text-sm @md:text-lg font-semibold' : 'text-lg font-semibold',
                 !t.tone && 'text-foreground',
                 // AC-RAM-004 (#688): raw text-success failed color-contrast in dark theme —
                 // the same class of gap the 'neg' tone below was already fixed for. text-success-text
@@ -247,7 +252,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
                 t.tone === 'neg' && 'text-destructive-text',
               )}
             >
-              <FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} />
+              <Figure tier={figureTier} className={t.tone === 'pos' ? 'text-success-text' : t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground'}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
             </div>
             {t.sub && <div className="mt-0.5 break-words text-label text-muted-foreground">{t.sub}</div>}
           </div>

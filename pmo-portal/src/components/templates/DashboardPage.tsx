@@ -17,7 +17,7 @@ export interface DashboardPageProps {
   main?: React.ReactNode;
   /** The summary panel or short list, right of the main block from 1100px. */
   aside?: React.ReactNode;
-  /** On a phone the aside (what needs you) goes above the figures. */
+  /** Retained for callers; the figure strip comes first at every width. */
   asideFirst?: boolean;
   /** Full-width rows under the figures, in order. Use `DashboardPair` for two cards on one row. */
   children?: React.ReactNode;
@@ -47,7 +47,7 @@ function stripClass(count: number): string {
  * The screen passes the figures, the chart and the lists; it never sets a column or a breakpoint.
  */
 export const DashboardPage: React.FC<DashboardPageProps> = ({
-  header, summary, figuresLabel, tiles, main, aside, asideFirst, children, tilesRef, testId,
+  header, summary, figuresLabel, tiles, main, aside, children, tilesRef, testId,
 }) => {
   const shown = React.Children.toArray(tiles);
   const rows = React.Children.toArray(children);
@@ -59,14 +59,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       </div>
       <div data-testid={testId} className="grid grid-cols-1 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-12">
         {shown.length > 0 && (
-          <section ref={tilesRef} aria-label={figuresLabel} data-tiles={shown.length} className={cn(stripClass(shown.length), 'min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-1')}>
+          <section ref={tilesRef} aria-label={figuresLabel} data-tiles={shown.length} className={cn(stripClass(shown.length), 'min-[1100px]:col-span-12')}>
             {shown}
           </section>
         )}
-        {main != null && <div className={cn('min-w-0', aside != null ? 'min-[1100px]:col-span-8' : 'min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-2')}>{main}</div>}
-        {aside != null && <div className={cn('min-w-0', main != null ? 'min-[1100px]:col-span-4' : 'min-[1100px]:col-span-12', asideFirst && 'max-[1099px]:order-first')}>{aside}</div>}
+        {main != null && <div className={cn('min-w-0', aside != null ? 'min-[1100px]:col-span-8' : 'min-[1100px]:col-span-12')}>{main}</div>}
+        {aside != null && <div className={cn('min-w-0', main != null ? 'min-[1100px]:col-span-4' : 'min-[1100px]:col-span-12')}>{aside}</div>}
         {rows.map((row, index) => (
-          <div key={React.isValidElement(row) && row.key != null ? row.key : index} className={cn('min-w-0 min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-3')}>{row}</div>
+          <div key={React.isValidElement(row) && row.key != null ? row.key : index} className="min-w-0 min-[1100px]:col-span-12">{row}</div>
         ))}
       </div>
     </div>
