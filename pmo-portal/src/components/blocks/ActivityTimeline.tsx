@@ -15,6 +15,12 @@ export interface ActivityTimelineItemProps {
   id?: string;
 }
 
+const DOTS: Record<NonNullable<ActivityTimelineItemProps['tone']>, string> = {
+  neutral: 'bg-muted-foreground',
+  success: 'bg-success',
+  violet: 'bg-violet',
+};
+
 const TONES: Record<NonNullable<ActivityTimelineItemProps['tone']>, string> = {
   neutral: 'bg-secondary text-secondary-foreground',
   success: 'bg-success/10 text-success-text',
@@ -27,7 +33,7 @@ const TONES: Record<NonNullable<ActivityTimelineItemProps['tone']>, string> = {
  */
 export const ActivityTimelineItem: React.FC<ActivityTimelineItemProps> = ({ icon, tone = 'neutral', children, id, 'data-testid': testId }) => (
   <li id={id} data-testid={testId} className="relative grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 pb-4 before:absolute before:bottom-0 before:left-2.5 before:top-6 before:w-px before:bg-border last:pb-0 last:before:hidden">
-    <span aria-hidden="true" className={`grid size-5 place-items-center rounded-full [&_svg]:size-3 ${TONES[tone]}`}>{icon}</span>
+    <span aria-hidden="true" className={`relative grid size-5 place-items-center rounded-full [&_svg]:size-3 ${TONES[tone]}`}>{icon}<span data-timeline-dot className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-card ${DOTS[tone]}`} /></span>
     <div className="min-w-0">{children}</div>
   </li>
 );

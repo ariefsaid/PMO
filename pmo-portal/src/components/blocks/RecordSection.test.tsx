@@ -14,6 +14,12 @@ describe('RecordSection', () => {
     expect(screen.getByTestId('record-section-actions')).toContainElement(screen.getByRole('button', { name: 'Attach' }));
   });
 
+  it('shows the description beneath the heading as muted supporting text', () => {
+    render(<RecordSection title="Lines" subline="Received counts" actions={<button>Add</button>}>body</RecordSection>);
+    expect(screen.getByText('Received counts')).toHaveClass('text-sm', 'text-muted-foreground');
+    expect(screen.getByTestId('record-section-actions')).toContainElement(screen.getByRole('button', { name: 'Add' }));
+  });
+
   it('renders no action slot when none is given', () => {
     render(<RecordSection title="Plain">x</RecordSection>);
     expect(screen.queryByTestId('record-section-actions')).toBeNull();

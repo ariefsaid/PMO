@@ -28,6 +28,7 @@ describe('record page blocks', () => {
     );
     const items = within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual(['First', 'Second']);
+    expect(items[1].querySelector('[data-timeline-dot]')).toHaveClass('bg-success');
   });
 
   it('PanelCard hides itself when its content renders nothing', () => {

@@ -20,9 +20,9 @@ describe('record frame', () => {
     expect(screen.getByTestId('original-back')).not.toBeVisible();
   });
 
-  it('keeps a parent link if the top bar cannot yet name that parent', () => {
+  it('does not duplicate the page path below the top bar', () => {
     render(<MemoryRouter><RecordShell trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'WO-1' }]} header={<RecordHeader name="WO-1" status="Issued" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
-    expect(within(screen.getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Harbour' })).toHaveAttribute('href', '/projects/p1');
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 
   it('keeps all phone actions behind one action trigger', async () => {

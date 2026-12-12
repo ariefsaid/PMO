@@ -41,7 +41,7 @@ export interface ViewToggleProps<V extends string = string> {
 
 /**
  * Shared list/panel view switcher: delegates every caller to `Tabs kind="view"` so
- * every view row uses one consistent segmented look.
+ * every view row uses the shared underline look.
  */
 export function ViewToggle<V extends string = string>({
   options,

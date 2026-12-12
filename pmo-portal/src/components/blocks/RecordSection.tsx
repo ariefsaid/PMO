@@ -46,7 +46,7 @@ export const RecordSection: React.FC<RecordSectionProps> = ({ title, actions, fl
       {subline != null && subline !== false
         ? <div className="min-w-0 flex-[1_1_auto]">
             <h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>
-            <p className="mt-0.5 text-xs font-normal text-muted-foreground">{subline}</p>
+            <p className="mt-0.5 text-sm font-normal text-muted-foreground">{subline}</p>
           </div>
         : <h2 id={headingId} className="min-w-0 flex-[1_1_auto] text-section font-semibold text-foreground">{title}</h2>}
       {actions != null && actions !== false && <div data-testid="record-section-actions" className="flex flex-wrap items-baseline gap-2 sm:ml-auto sm:justify-end max-sm:has-[[data-actions-wide]]:w-full">{actions}</div>}

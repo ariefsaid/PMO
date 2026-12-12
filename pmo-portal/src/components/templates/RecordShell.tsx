@@ -182,8 +182,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
-      {!props.parentInBreadcrumb && <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />}
-      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={props.back.className}>
+      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn('sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
       {renderHeader(props.header, 'page')}

@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Tabs as LibraryTabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
-import { Badge } from '@/src/components/reui/badge';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { scrollBehavior } from '@/src/lib/motion';
@@ -32,11 +31,11 @@ export interface TabItem<V extends string = string> {
 }
 
 export interface TabsProps<V extends string = string> {
-  /** Route sections and list views have distinct, consistent appearances. */
+  /** Route sections and list views share the same underline appearance. */
   kind?: 'section' | 'view';
   /** Record pages: the heading sits inside the bordered record header, so the first label starts on that inset instead of the page edge. */
   insetFirstTab?: boolean | 'panel';
-  /** `line` (default): an underline under the active tab. `pill`: a segmented control, as on the record page template. */
+  /** Legacy appearance hint; every tab uses the underline appearance. */
   variant?: 'line' | 'pill';
   /** `'tabs'` (default) renders a tablist; `'toggle'` renders a group of pressed toggle buttons with the same view style. */
   semantics?: 'tabs' | 'toggle';
@@ -111,8 +110,8 @@ export function Tabs<V extends string = string>({
   showZeroCounts = true,
   showScrollCue = true,
 }: TabsProps<V>) {
-  const pill = kind ? kind === 'view' : variant === 'pill';
-  const isToggle = pill && semantics === 'toggle';
+  const isToggle = semantics === 'toggle';
+  const tabKind = kind ?? (variant === 'pill' ? 'view' : 'section');
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
   const revealActive = useRef<() => void>(() => {});
@@ -216,11 +215,11 @@ export function Tabs<V extends string = string>({
           ref={listRef}
           role="group"
           data-tab-kind="view"
-          data-variant="default"
+          data-variant="line"
           aria-label={ariaLabel}
           style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
           className={cn(
-            'inline-flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap items-center justify-start gap-0.5 whitespace-nowrap rounded-lg bg-secondary p-0.5 text-muted-foreground',
+            sectionTrackClass,
             'overflow-x-auto snap-x snap-mandatory',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
             className,
@@ -234,21 +233,21 @@ export function Tabs<V extends string = string>({
                 key={t.value}
                 type="button"
                 data-value={t.value}
-                aria-label={t.ariaLabel}
+                aria-label={t.ariaLabel ?? (showCount ? [t.label, t.count, t.detail].filter((part) => part != null && part !== '').join(' ') : undefined)}
                 aria-pressed={active}
                 data-testid={t.testId}
                 onClick={() => onChange(t.value)}
                 className={cn(
-                  'inline-flex h-full flex-none shrink-0 snap-start items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-0.5 text-sm whitespace-nowrap transition-all [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+                  'inline-flex h-full flex-none shrink-0 snap-start items-center justify-start gap-1.5 border-b-2 px-4 first:ps-0 first:pe-0 text-sm whitespace-nowrap transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
                   active
-                    ? 'bg-background font-medium text-foreground shadow-sm'
-                    : 'font-normal text-foreground/60 hover:text-foreground',
+                    ? 'border-foreground font-medium text-foreground'
+                    : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
                 )}
               >
                 {t.icon && <Icon name={t.icon} />}
                 <span className={cn('min-w-0 truncate', labelClassName)}>{t.label}</span>
                 {showCount && (
-                  <Badge variant="secondary" radius="full" className="ml-1.5 font-normal tabular-nums">{t.count}</Badge>
+                  <span className="ml-1.5 shrink-0 tabular text-support font-normal text-muted-foreground">{t.count}</span>
                 )}
                 {t.detail && <span className="ml-1.5 shrink-0 tabular text-control font-normal text-muted-foreground">{t.detail}</span>}
               </button>
@@ -263,20 +262,18 @@ export function Tabs<V extends string = string>({
 
   return (
     <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
-    <div className={cn('relative min-w-0', wrapperClassName ?? (pill ? 'mb-3' : 'mb-4'))}>
-    {showScrollCue && overflow.left && <TabScrollCue direction="left" surface={pill ? 'card' : 'canvas'} onClick={() => nudge(-1)} />}
+    <div className={cn('relative min-w-0', wrapperClassName ?? 'mb-4')}>
+    {showScrollCue && overflow.left && <TabScrollCue direction="left" surface="canvas" onClick={() => nudge(-1)} />}
     <TabsList
-      variant={pill ? 'default' : 'line'}
-      data-tab-kind={pill ? 'view' : 'section'}
+      variant="line"
+      data-tab-kind={tabKind}
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
       style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
-        pill
-          ? 'flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap bg-secondary group-data-[orientation=horizontal]/tabs:h-9'
-          : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
+        cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -294,15 +291,13 @@ export function Tabs<V extends string = string>({
             id={tabId(idBase, t.value)}
             data-value={t.value}
             data-testid={t.testId}
-            aria-label={t.ariaLabel ?? (showCount && t.countPresentation === 'inline'
+            aria-label={t.ariaLabel ?? (showCount
               ? [t.label, t.count, t.detail].filter((part) => part != null && part !== '').join(' ')
               : undefined)}
             aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
               // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
-              pill
-                ? 'h-full flex-none shrink-0 snap-start px-3 data-active:font-medium'
-                : cn(
+              cn(
                   'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start rounded-none border-0 px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0',
                   insetFirstTab === 'panel'
                     ? 'first:ps-[calc(var(--panel-inset)+1px)]'
@@ -314,14 +309,10 @@ export function Tabs<V extends string = string>({
           >
             {t.icon && <Icon name={t.icon} />}
             <span className={cn('min-w-0 truncate', labelClassName)}>{t.label}</span>
-            {showCount && (!pill || t.countPresentation === 'inline') && (
+            {showCount && (
               <span className="ml-1.5 shrink-0 tabular text-support font-normal text-muted-foreground">
                 {t.count}
               </span>
-            )}
-            {showCount && pill && t.countPresentation !== 'inline' && (
-              // The number is part of the tab's accessible name (a11y: count read in label, not color-only).
-              <Badge variant="secondary" radius="full" className="ml-1.5 font-normal tabular-nums">{t.count}</Badge>
             )}
             {t.detail && <span className="ml-1.5 shrink-0 tabular text-control font-normal text-muted-foreground">{t.detail}</span>}
           </TabsTrigger>
@@ -329,7 +320,7 @@ export function Tabs<V extends string = string>({
         return t.wrapperClassName ? <span key={t.value} className={t.wrapperClassName}>{trigger}</span> : trigger;
       })}
     </TabsList>
-    {showScrollCue && overflow.right && <TabScrollCue surface={pill ? 'card' : 'canvas'} onClick={() => nudge(1)} />}
+    {showScrollCue && overflow.right && <TabScrollCue surface="canvas" onClick={() => nudge(1)} />}
     </div>
     </LibraryTabs>
   );
