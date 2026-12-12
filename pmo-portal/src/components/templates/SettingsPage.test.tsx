@@ -41,10 +41,32 @@ describe('SettingsPage', () => {
     expect(section.querySelector('[data-slot=settings-footer]')).toContainElement(screen.getByRole('button', { name: 'Save changes' }));
   });
 
+  it('can retain an accessible section name without repeating the page heading', () => {
+    render(<SettingsSection title="Modules" hideTitle description="Module preferences"><SettingRow label="Name"><input aria-label="Name" /></SettingRow></SettingsSection>);
+    const section = screen.getByRole('region', { name: 'Modules' });
+    expect(within(section).getByRole('heading', { name: 'Modules' })).toHaveClass('sr-only');
+    expect(within(section).getByText('Module preferences')).toBeVisible();
+  });
+
   it('can use the enclosing navigation without rendering a second section list', () => {
     render(<SettingsPage title="All settings" navLabel="Sections" showNavigation={false}><SettingsSection title="Access"><SettingRow label="Name"><input aria-label="Name" /></SettingRow></SettingsSection></SettingsPage>);
     expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Access' })).toContainElement(screen.getByLabelText('Name'));
+  });
+
+  it('can keep section shortcuts above the card when the page already has side navigation', async () => {
+    render(<SettingsPage title="Setup" navLabel="Sections" navigationPosition="top"><SettingsSection title="Access"><SettingRow label="Name"><input aria-label="Name" /></SettingRow></SettingsSection></SettingsPage>);
+    const nav = screen.getByRole('navigation', { name: 'Sections' });
+    expect(await within(nav).findByRole('button', { name: 'Access' })).toBeInTheDocument();
+    expect(nav).not.toHaveClass('lg:flex-col');
+  });
+
+  it('places one shared read-only notice before the first section rows', async () => {
+    render(<SettingsPage title="Setup" navLabel="Sections" showNavigation={false} readOnlyNotice="Only an Admin can change this."><SettingsSection title="Access"><SettingRow label="Name"><input aria-label="Name" /></SettingRow></SettingsSection></SettingsPage>);
+    const section = screen.getByRole('region', { name: 'Access' });
+    const notice = await within(section).findByText('Only an Admin can change this.');
+    expect(notice.closest('[data-slot=settings-page-notice]')).toBeInTheDocument();
+    expect(section.querySelector('[data-slot=settings-page-notice]')?.nextElementSibling).toHaveAttribute('data-slot', 'settings-rows');
   });
 
   it('keeps the switch associated with its left-hand label and description', () => {
@@ -52,6 +74,7 @@ describe('SettingsPage', () => {
     const control = screen.getByRole('switch', { name: 'Revenue' });
     expect(control).toHaveAccessibleDescription('Show daily revenue.');
     expect(control).toHaveClass('md:col-start-2');
+    expect(control).toHaveClass('md:justify-self-start');
   });
 
   it('the nav drops a section that stops rendering', async () => {

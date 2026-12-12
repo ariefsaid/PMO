@@ -1,7 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
@@ -9,7 +8,6 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
@@ -147,16 +145,13 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 /** Admin screen for the monthly plan (#2700): the switch, the approval step, the self-approval setting and the category list. Other roles see it read-only. */
 const EquipmentPlanSettingsPage: React.FC = () => {
   const { t } = useTranslation('equipmentPlans');
-  const navigate = useNavigate();
   const canManage = usePermission()('manage', 'equipmentPlan');
   return (
     <SettingsPage
       title={t('settings.title', 'Monthly plan settings')}
       navLabel={t('settings.navLabel', 'On this page')}
-      back={<>
-        <BackBar label={t('settings.back', 'Monthly plan')} onBack={() => navigate('/equipment-plans')} />
-        {!canManage && <p className="mb-3 text-muted-foreground">{t('settings.adminOnly', 'Only an Admin can change the plan settings.')}</p>}
-      </>}
+      showNavigation={false}
+      readOnlyNotice={!canManage && t('settings.adminOnly', 'Only an Admin can change the plan settings.')}
       action={<SettingsSaveAction />}
     >
       <SwitchSection canManage={canManage} />

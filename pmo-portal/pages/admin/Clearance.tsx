@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -11,6 +11,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useDocumentTypes } from '@/src/hooks/useDocumentExpiry';
 import { CanWrite } from '@/src/auth/usePermission';
 import { usePeople } from '@/src/hooks/usePeople';
@@ -141,6 +142,8 @@ const ItemsSection: React.FC = () => {
 
 const PeopleSection: React.FC = () => {
   const { t } = useTranslation('administration');
+  const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
   const people = usePeople();
   const summary = useClearanceSummary();
   const due = useClearanceDue();
@@ -148,6 +151,15 @@ const PeopleSection: React.FC = () => {
   // One batch read from `person_clearance_due`: the database's own overdue answer per (person, item) (#2800).
   const overdueByPerson = useMemo(() => clearanceOverdueByPerson(due.data ?? []), [due.data]);
   const failed = people.isError || summary.isError || due.isError;
+  const total = people.data?.length ?? 0;
+  const requestedPage = Number(params.get('page'));
+  const page = Math.min(Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1), Math.max(1, Math.ceil(total / 50)));
+  const visiblePeople = (people.data ?? []).slice((page - 1) * 50, page * 50);
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(params);
+    if (nextPage === 1) next.delete('page'); else next.set('page', String(nextPage));
+    setParams(next);
+  };
   return (
     <RecordSection title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
       {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'Couldn’t load the people')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
@@ -155,13 +167,14 @@ const PeopleSection: React.FC = () => {
         : people.data.length === 0 ? (
           <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first; then their checklist appears here.')} />
         ) : (
+          <>
           <ul className="divide-y divide-border">
-            {people.data.map((p) => {
+            {visiblePeople.map((p) => {
               const s = byPerson.get(p.id);
               const overdue = overdueByPerson.get(p.id) ?? 0;
               return (
                 <li key={p.id}>
-                  <Link to={`/clearance/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-sm py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                  <Link to={`${pathname.startsWith('/administration/') ? '/administration/clearance' : '/clearance'}/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-sm py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                     <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="record-id">{p.code}</span></span>
                     <span className="flex items-center gap-2 text-control text-muted-foreground">
                       {s && s.required_count > 0 && <span>{t('clearance.people.progress', '{{done}} of {{total}} required', { done: s.satisfied_count, total: s.required_count })}</span>}
@@ -177,6 +190,8 @@ const PeopleSection: React.FC = () => {
               );
             })}
           </ul>
+          <PaginationFooter pagination={{ page, pageSize: 50, onPageChange: setPage }} total={total} shown={visiblePeople.length} />
+          </>
         )}
     </RecordSection>
   );

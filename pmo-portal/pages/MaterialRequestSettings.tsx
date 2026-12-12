@@ -1,7 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
@@ -11,7 +10,6 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
-import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { useAuth } from '@/src/auth/useAuth';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
@@ -334,12 +332,13 @@ const StandInEditor: React.FC = () => {
 /** Approval settings for material requests: the org chain and cut-off (the cut-off is shown to Admins only) and stand-ins (own, or Admin's). */
 const MaterialRequestSettingsPage: React.FC = () => {
   const { t } = useTranslation('materialRequests');
-  const navigate = useNavigate();
+  const canManage = usePermission()('manage', 'approvalChain');
   return (
     <SettingsPage
       title={t('settings.title', 'Material request settings')}
       navLabel={t('settings.navLabel', 'On this page')}
-      back={<BackBar label={t('form.back', 'Material requests')} onBack={() => navigate('/material-requests')} />}
+      navigationPosition="top"
+      readOnlyNotice={!canManage && t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}
       action={<SettingsSaveAction />}
     >
       <ChainEditor />

@@ -1,7 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { TextField } from '@/src/components/blocks/fields';
@@ -12,7 +11,6 @@ import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { useRefusalLine } from '@/src/lib/refusals';
-import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePurchaseTypeMutations, usePurchaseTypes, usePurchaseTypesEnabled } from '@/src/hooks/usePurchaseTypes';
@@ -102,16 +100,13 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 /** Admin screen for the organisation's purchase types (#2697): the list. Purchase types are on for everyone (#2746) and hidden with the Purchasing extras module. Other roles see it read-only. */
 const PurchaseTypeSettingsPage: React.FC = () => {
   const { t } = useTranslation('purchaseTypes');
-  const navigate = useNavigate();
   const canManage = usePermission()('manage', 'purchaseType');
   return (
     <SettingsPage
       title={t('settings.title', 'Purchase types')}
       navLabel={t('settings.navLabel', 'On this page')}
-      back={<>
-        <BackBar label={t('settings.back', 'Procurement')} onBack={() => navigate('/procurement')} />
-        {!canManage && <p className="mb-3 text-muted-foreground">{t('settings.adminOnly', 'Only an Admin can change purchase types.')}</p>}
-      </>}
+      showNavigation={false}
+      readOnlyNotice={!canManage && t('settings.adminOnly', 'Only an Admin can change purchase types.')}
       action={<SettingsSaveAction />}
     >
       <TypeList canManage={canManage} />

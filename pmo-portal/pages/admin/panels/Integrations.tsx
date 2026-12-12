@@ -21,8 +21,8 @@ export default function IntegrationsPanel(_props: PanelProps) {
           { value: 'integrations', label: t('admin.nav.integrations', 'Organization integrations') },
           { value: 'settings', label: t('administration:connections.settings', 'Organization settings') },
         ]} />
-        <div hidden={view !== 'integrations'}><SettingsSection title={t('admin.nav.integrations', 'Organization integrations')}><SettingSlot><IntegrationsView /></SettingSlot></SettingsSection></div>
-        <div hidden={view !== 'settings'}><SettingsSection title={t('administration:connections.settings', 'Organization settings')}><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><EmailNotificationsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></div>
+        <div hidden={view !== 'integrations'}><IntegrationsView /></div>
+        <div hidden={view !== 'settings'}><SettingsSection title={t('administration:connections.settings', 'Organization settings')} hideTitle><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><EmailNotificationsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></div>
       </div>
     </div>
   );
