@@ -10,6 +10,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourClasses: () => ({ data: [{ id: 'direct', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'guard', code: 'guard', name: 'Guard', archivedAt: null }] }),
 }));
 import { PlanVsActualSection } from './PlanVsActualSection';
+import { LabourByClass } from './LabourByClass';
 
 const wo = (id: string): PvaWorkOrder => ({ id, woNumber: 'WO-1', title: 'T', status: 'Issued', currency: 'IDR', revenue: '1000000.00', revenueComplete: true });
 let seq = 0;
@@ -25,6 +26,16 @@ const render1 = (lines: CostAmountLine[]) => {
 beforeEach(() => { setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); });
 
 describe('labour cost by class on the work-order page', () => {
+  it('keeps class, hours and cost together in phone cards', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<LabourByClass testId="labour" currency="IDR" labour={[{ classId: 'direct', hours: 2, amount: '125000.00' }, { classId: null, hours: null, amount: '100.00' }]} />);
+      expect(screen.getByTestId('labour-direct')).toHaveTextContent('Direct');
+      expect(screen.getByTestId('labour-direct')).toHaveTextContent('Hours');
+      expect(screen.getByTestId('labour-direct').textContent).toContain(formatTableMoney('125000.00', 'IDR'));
+      expect(screen.getByTestId('labour-all')).toHaveTextContent('—');
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('AC-LCM-019 shows each class with hours and cost, inside the direct cost', () => {
     render1([
       line({ source: 'timesheet_entry', labourClassId: 'direct', amount: '700000.00', quantity: 14, quantityUnit: 'hours', personId: 'u1' }),
