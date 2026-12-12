@@ -8,6 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 
 const state = vi.hoisted(() => ({
+  budgetUsed: { percent: null as number | null, approximate: false, value: null as string | null },
   budget: { data: 0, isPending: false, isError: false, refetch: vi.fn() },
   versions: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   activationPrecheck: {
@@ -69,6 +70,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => state.procurements }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => state.position }));
+vi.mock('@/src/hooks/useBudgetUsed', () => ({ useBudgetUsed: () => state.budgetUsed }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: state.binding, isPending: false }) }));
@@ -163,6 +165,7 @@ const renderPage = (initialEntries: string[] = ['/projects/p-1/budget']) => rend
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.budgetUsed = { percent: null, approximate: false, value: null };
   state.budget = { data: 0, isPending: false, isError: false, refetch: vi.fn() };
   state.versions = { data: [], isPending: false, isError: false, refetch: vi.fn() };
   state.activationPrecheck = {
@@ -188,6 +191,19 @@ beforeEach(() => {
 });
 
 describe('ProjectBudget Option A', () => {
+  it('shows the existing unbounded budget-used percentage beside spent when over budget', () => {
+    state.versions.data = [active() as unknown as BudgetVersionWithItems];
+    state.position.spent = 104;
+    state.position.ledgerBasis = 'pmo';
+    state.position.budgetComparisonKnown = true;
+    state.position.rows = [{ category: 'Labor', budget: 100, actual: 104 }];
+    state.budgetUsed = { percent: 104, approximate: false, value: '104%' };
+    renderPage();
+    const figures = screen.getByRole('region', { name: 'Budget figures' });
+    const spent = within(figures).getByText('Spent').closest('[data-testid="stat-tile"]')!;
+    expect(spent).toHaveTextContent('104% of budget');
+    expect(spent).not.toHaveTextContent('100% of budget');
+  });
   it('R2-P1b #12 labels the remaining figure as left after spend', () => {
     state.versions.data = [active() as unknown as BudgetVersionWithItems];
     state.position.rows = [{ category: 'Labor', budget: 100, actual: 35 }];

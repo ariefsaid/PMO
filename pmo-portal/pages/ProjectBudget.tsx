@@ -789,6 +789,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       captionLink: spendingSetupLink,
       help: withDetail(actualSource, totalSpent === null),
       share: shareOfBudget(totalSpent),
+      shareLine: usedPercentShown !== null && usedPercentShown > 100 && shareOfBudget(totalSpent) !== null
+        ? <><span className="font-medium text-foreground">{usedValue}</span> {t('projectDetail.budget.shareOfBudget', 'of budget')}</>
+        : undefined,
     },
     {
       key: 'committed', icon: ShoppingCartIcon, tone: 'amber', label: t('projectDetail.budget.committed', 'Committed'), ...tileAmount(totalCommitted),

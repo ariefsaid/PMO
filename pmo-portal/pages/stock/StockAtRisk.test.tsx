@@ -80,7 +80,9 @@ describe('StockAtRisk (#2694)', () => {
     expect(summary).toHaveTextContent(/1,250/);   // 500 + 750, summed on decimal strings
     expect(summary).toHaveTextContent('Stock value held');
     expect(summary).toHaveTextContent(/3,750/);   // 3,000 + 750
-    expect(screen.getByText('2 above cover')).toBeInTheDocument();
+    expect(screen.getByText('1 above cover')).toBeInTheDocument();
+    expect(screen.getByText('1 no cover recorded')).toBeInTheDocument();
+    expect(screen.getByText('The risk amount includes the whole stock value at locations with no cover recorded.')).toBeInTheDocument();
     expect(screen.getAllByText('2 locations').length).toBeGreaterThan(0);
   });
 
@@ -90,8 +92,32 @@ describe('StockAtRisk (#2694)', () => {
     const table = await screen.findByRole('table');
     const summary = screen.getByTestId('list-page-summary');
     expect(within(summary).getAllByText(/1\.39B/)).toHaveLength(1);
+    expect(screen.getByText('1 no cover recorded')).toBeInTheDocument();
+    expect(screen.queryByText(/above cover/)).not.toBeInTheDocument();
     const first = within(table).getByRole('row', { name: /SITE-A/ });
     expect(within(first).getAllByText(/1,386,026,377/)).toHaveLength(1);
+  });
+
+  it('explains missing cover in Indonesian without calling it above cover', async () => {
+    i18next.addResourceBundle('id', 'stock', stockId, true, true);
+    await i18next.changeLanguage('id');
+    try {
+      reports.atRisk.mockResolvedValue([row({ coverValue: null, atRisk: '3000.00' })]);
+      renderPage();
+      expect(await screen.findByText('1 tanpa perlindungan tercatat')).toBeInTheDocument();
+      expect(screen.getByText(stockId.atRisk.noCoverRiskBasis)).toBeInTheDocument();
+      expect(screen.queryByText(/di atas perlindungan/)).not.toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage('en');
+    }
+  });
+
+  it('counts an omitted cover value the same way as the table', async () => {
+    reports.atRisk.mockResolvedValue([row({ coverValue: undefined, atRisk: '3000.00' })]);
+    renderPage();
+    expect(await screen.findByText('1 no cover recorded')).toBeInTheDocument();
+    expect(screen.getByText('Not recorded')).toBeInTheDocument();
+    expect(screen.queryByText(/above cover/)).not.toBeInTheDocument();
   });
 
   it('AC-SAR-302 the money columns follow the DATA: absent when no row carries money keys', async () => {

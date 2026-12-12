@@ -793,8 +793,10 @@
       "held": "Total nilai stok",
       "atRisk": "Nilai berisiko",
       "exposed": "{{count}} di atas perlindungan",
-      "exposedOne": "1 di atas perlindungan"
+      "exposedOne": "1 di atas perlindungan",
+      "noCover": "{{count}} tanpa perlindungan tercatat"
     },
+    "noCoverRiskBasis": "Nilai berisiko mencakup seluruh nilai stok di lokasi yang perlindungannya belum dicatat.",
     "notRecorded": "Belum dicatat",
     "noGuardCover": "Stok tanpa penjagaan",
     "guardCovered": "Jaminan tercatat",

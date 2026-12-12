@@ -126,6 +126,7 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
 
 /** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
 const KPIRowContext = React.createContext<false | 'tile' | 'panel' | 'band'>(false);
+const StackCaptionsContext = React.createContext(false);
 /** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
 export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-1.5';
 
@@ -143,6 +144,8 @@ export interface KPIRowProps {
   band?: boolean;
   /** Give a standalone band its own outer frame. */
   framed?: boolean;
+  /** Place captions beneath band values rather than beside them. */
+  stackCaptions?: boolean;
 }
 
 /**
@@ -150,7 +153,7 @@ export interface KPIRowProps {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false, framed = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false, framed = false, stackCaptions = false }) => (
   <section
     aria-label={ariaLabel}
     tabIndex={band ? 0 : undefined}
@@ -160,7 +163,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
       className,
     )}
   >
-    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
+    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}><StackCaptionsContext.Provider value={stackCaptions}>{children}</StackCaptionsContext.Provider></KPIRowContext.Provider>
   </section>
 );
 
@@ -198,6 +201,7 @@ export function KPITile({
 }: KPITileProps) {
   const { t } = useTranslation();
   const row = React.useContext(KPIRowContext);
+  const stackCaptions = React.useContext(StackCaptionsContext);
   const inRow = row !== false;
   const caption = captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
@@ -277,7 +281,7 @@ export function KPITile({
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
-    ? <div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{footerContent}</div>
+    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{footerContent}</div>{stackCaptions && captionLine}</>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
