@@ -8,20 +8,24 @@ export type CentsByCurrency = Record<string, number | null>;
  * Figure-tile value for a multi-currency total: the home currency is the figure ("IDR 7.7B"), any other
  * currency sits on its own second line ("USD 5.3K"). Never "A · B" in one figure.
  */
-export function moneyTileProps(cents: CentsByCurrency, home: string): { value: React.ReactNode; exactValue?: string; unknown: boolean } {
+export function moneyTileProps(cents: CentsByCurrency, home: string): { value: React.ReactNode; exactValue?: string; primaryValue: string | null; primaryExact?: string; footerFacts: Array<{ label: string; value: React.ReactNode }>; unknown: boolean } {
   const entries = Object.entries(cents).map(([currency, amount]) => ({ currency, amount: amount === null ? null : amount / 100 }));
   const hasHome = entries.some((entry) => entry.currency === home && entry.amount !== null);
   const shownEntries = entries.filter((entry) => !hasHome || entry.currency === home || entry.amount !== 0);
   const { lines: [lead, ...others], unknown } = formatMoneyLines(shownEntries, home, 'tile', { prefixOtherCurrencies: false });
+  const exactLines = formatMoneyLines(shownEntries, home, 'table', { prefixOtherCurrencies: false }).lines;
   return {
     unknown,
+    primaryValue: lead ?? null,
+    primaryExact: exactLines[0],
+    footerFacts: others.map((line, index) => ({ label: '', value: <><span aria-hidden="true" title={exactLines[index + 1]}>{line}</span><span className="sr-only">{exactLines[index + 1]}</span></> })),
     value: lead === undefined ? null : (
       <>
         {lead}
         {others.map((line) => <span key={line} className="mt-1 block text-control font-medium text-muted-foreground">{line}</span>)}
       </>
     ),
-    exactValue: formatMoneyLines(shownEntries, home, 'table', { prefixOtherCurrencies: false }).lines.join('; ') || undefined,
+    exactValue: exactLines.join('; ') || undefined,
   };
 }
 

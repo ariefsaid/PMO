@@ -117,12 +117,12 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
                   aria-label={t('financeHub:hub.fix.overdue.openInvoice', { defaultValue: 'Open {{client}} invoice {{number}}', client, number: invoiceNumber(invoice) ?? '—' })}
                   className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <span className="min-w-0 break-words"><span className="font-normal">{client}</span><span className="record-id"> · {invoiceNumber(invoice) ?? '—'}</span></span>
-                  <LateText className="justify-self-end whitespace-nowrap" emphasis={isUrgent}>{partlyPaid
+                  <span className="min-w-0 break-words"><span className="font-normal">{client}</span><span className="record-id"> · {invoiceNumber(invoice) ?? '—'}</span>
+                  <LateText className="block" emphasis={isUrgent}>{partlyPaid
                         ? t('finance:receivables.statusPartlyPaidLate', { count: daysOverdue, n: String(daysOverdue), defaultValue_one: 'Partly paid · {{n}} day overdue', defaultValue_other: 'Partly paid · {{n}} days overdue' })
                         : t('status:age.overdue', { count: daysOverdue, n: String(daysOverdue), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}</LateText>
-                  <span className="min-w-0 break-words text-control text-muted-foreground">{project ? projectDisplayName(project) : t('financeHub:hub.fix.overdue.unknownProject', 'Project unavailable')} · {t('financeHub:hub.fix.overdue.due', { defaultValue: 'Due {{date}}', date: dueDate ? formatDay(dueDate) : '—' })}</span>
-                  <span className="min-w-0 text-right">
+                  <span className="block break-words text-control text-muted-foreground">{project ? projectDisplayName(project) : t('financeHub:hub.fix.overdue.unknownProject', 'Project unavailable')} · {t('financeHub:hub.fix.overdue.due', { defaultValue: 'Due {{date}}', date: dueDate ? formatDay(dueDate) : '—' })}</span></span>
+                  <span className="min-w-0 self-end text-right">
                     {/* C4: an unknown balance is left out here; the heading counts it once ("· 1 balance unknown"). */}
                     {outstanding != null && (
                       <Figure className="whitespace-nowrap text-foreground">{formatCurrency(outstanding / 100, invoice.currency)}</Figure>

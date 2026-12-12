@@ -28,7 +28,7 @@ export interface DashboardPageProps {
 
 /** One row of two equal cards from 900px; stacked below. */
 export const DashboardPair: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
-  <div className={cn('grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[900px]:grid-cols-2', className)}>{children}</div>
+  <div className={cn('grid min-w-0 items-stretch gap-[var(--space-panel-gap)] min-[900px]:grid-cols-2 min-[900px]:[&>*]:h-full', className)}>{children}</div>
 );
 
 /** Phone: two a line (an odd last tile takes the line). Wider: one line. Five tiles are three over two until 1280px. */
@@ -57,14 +57,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {header}
         {summary}
       </div>
-      <div data-testid={testId} className="grid grid-cols-1 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-12">
+      <div data-testid={testId} className="grid grid-cols-1 items-stretch gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-12">
         {shown.length > 0 && (
           <section ref={tilesRef} aria-label={figuresLabel} data-tiles={shown.length} className={cn(stripClass(shown.length), 'min-[1100px]:col-span-12')}>
             {shown}
           </section>
         )}
-        {main != null && <div className={cn('min-w-0', aside != null ? 'min-[1100px]:col-span-8' : 'min-[1100px]:col-span-12')}>{main}</div>}
-        {aside != null && <div className={cn('min-w-0', main != null ? 'min-[1100px]:col-span-4' : 'min-[1100px]:col-span-12')}>{aside}</div>}
+        {main != null && <div className={cn('min-w-0 min-[1100px]:[&>*]:h-full min-[1100px]:[&>*>[data-card-surface]]:h-full', aside != null ? 'min-[1100px]:col-span-8' : 'min-[1100px]:col-span-12')}>{main}</div>}
+        {aside != null && <div className={cn('min-w-0 min-[1100px]:[&>*]:h-full', main != null ? 'min-[1100px]:col-span-4' : 'min-[1100px]:col-span-12')}>{aside}</div>}
         {rows.map((row, index) => (
           <div key={React.isValidElement(row) && row.key != null ? row.key : index} className="min-w-0 min-[1100px]:col-span-12">{row}</div>
         ))}

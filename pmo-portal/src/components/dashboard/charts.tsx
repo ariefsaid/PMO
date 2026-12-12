@@ -296,6 +296,8 @@ export const StackedBar: React.FC<{ parts: Part[]; ariaLabel: string }> = ({ par
 export const ChartCard: React.FC<{
   title: string;
   actions?: React.ReactNode;
+  /** Retain the header and its actions even when there is no chart to draw. */
+  keepWhenUnknown?: boolean;
   /** Whether the chart has data to draw. Undefined while loading. */
   known?: boolean;
   hiddenReason?: string;
@@ -310,14 +312,14 @@ export const ChartCard: React.FC<{
   /** The filled body's silhouette, drawn while loading (default: a column chart). */
   skeleton?: SkeletonSpec;
   children: React.ReactNode;
-}> = ({ title, actions, known = true, hiddenReason, pending = false, error, className, testId, embedded = false, pendingHeight, skeleton, children }) => {
+}> = ({ title, actions, keepWhenUnknown = false, known = true, hiddenReason, pending = false, error, className, testId, embedded = false, pendingHeight, skeleton, children }) => {
   const hide = !pending && !error && !known;
   useFigureReport(hide && hiddenReason ? [{ label: title, reason: hiddenReason }] : []);
-  if (hide) return null;
+  if (hide && !keepWhenUnknown) return null;
   const shape: SkeletonSpec = { shape: 'chart', rows: 2, ...skeleton, minHeight: skeleton?.minHeight ?? pendingHeight };
   const loadingBody = <ListState variant="loading" shape={shape.shape} rows={shape.rows} minHeight={shape.minHeight} />;
   const errorBody = error ? <ListState variant="error" title={error.title} onRetry={error.retry} quiet /> : null;
-  const body = pending ? loadingBody : error ? errorBody : children;
+  const body = pending ? loadingBody : error ? errorBody : hide ? null : children;
   if (embedded) {
     return (
       <section className={`${className ?? ''} flex flex-col`} data-testid={testId} aria-label={title}>

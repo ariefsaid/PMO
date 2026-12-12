@@ -35,6 +35,8 @@ export interface KPITileProps {
   icon?: IconName;
   tone: KPITone;
   label: string;
+  /** Short context shown below the label. */
+  sublabel?: string;
   value: React.ReactNode;
   /** Full whole-unit amount metadata for compact money figures. */
   exactValue?: string;
@@ -66,12 +68,16 @@ export interface KPITileProps {
   nowrapLabel?: boolean;
   /** Screen-reader text read beside the caption (e.g. the rate's source date); not shown. */
   captionNote?: string;
-  /** Show the caption in full, wrapped, instead of one truncated line (a caption that states a fact). */
+  /** Retained for callers; footer captions now always wrap so facts remain visible. */
   captionWrap?: boolean;
   /** @deprecated Use `caption`. */
   vs?: string;
   /** Comparison shown beside the figure, coloured by direction. */
   delta?: KPIDelta;
+  /** Historical values and supporting facts, when supplied by the caller. */
+  trend?: number[];
+  trendLabel?: string;
+  facts?: Array<{ label: string; value: React.ReactNode }>;
   /** Use the tone's subtle surface. */
   tint?: boolean;
   /** Optional progress and its short caption for a tinted tile. */
@@ -94,7 +100,7 @@ export interface KPITileProps {
   className?: string;
 }
 
-/** The tile's one caption: a single truncated line, or (wrap) shown whole. */
+/** The tile's caption, including any screen-reader note and action. */
 const UNBREAKABLE = /(≈ IDR [\d.,]+ \([^)]*\)|≈ IDR [\d.,]+|\([^)]*\))/;
 const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; action?: { to: string; label: string } }> = ({ children, wrap, note, action }) => {
   const tail = (
@@ -141,8 +147,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
   <section
     aria-label={ariaLabel}
     className={cn(
-      'grid min-w-0 gap-px overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-border max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-      panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
+      'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       className,
     )}
   >
@@ -154,6 +159,7 @@ export function KPITile({
   icon,
   tone,
   label,
+  sublabel,
   value,
   exactValue,
   unavailableReason,
@@ -165,9 +171,11 @@ export function KPITile({
   caption: captionProp,
   nowrapLabel = false,
   captionNote,
-  captionWrap,
   vs,
   delta,
+  trend,
+  trendLabel,
+  facts,
   tint = false,
   progress,
   loading = false,
@@ -194,10 +202,9 @@ export function KPITile({
   const isLink = to != null;
   const rootClass = cn(
     'relative flex min-w-0 flex-col',
-    icon ? 'gap-1.5 py-3' : 'gap-1 py-2',
+    'h-full gap-2 rounded-xl border border-border p-3',
     tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
-    row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3',
-    !inRow && 'rounded-xl ring-1 ring-foreground/10',
+    row === 'panel' && 'px-4',
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
@@ -207,7 +214,7 @@ export function KPITile({
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', inRow && icon && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
+    <div className={cn('flex items-center gap-2', icon && 'min-h-8 items-start min-[900px]:min-h-10', row === 'panel' && 'min-[900px]:self-start')}>
       {icon && <span aria-hidden
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
@@ -216,7 +223,7 @@ export function KPITile({
       >
         <Icon name={icon} />
       </span>}
-      <span className={cn('text-label font-medium text-muted-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
+      <span className="min-w-0"><span className={cn('block text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -237,9 +244,9 @@ export function KPITile({
   ) : error ? null : (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <div className={cn(FIGURE_LINE_CLASS, negative ? 'text-destructive' : 'text-foreground')}>
-        <Figure tier="tile"><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>
+        <Figure tier="tile" className={negative ? 'text-destructive' : undefined}><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>
       </div>
-      {delta && !unknownRaw && <span className={cn('text-label', delta.dir === 'up' ? 'text-success-text' : delta.dir === 'down' ? 'text-destructive-text' : 'text-muted-foreground')}>{delta.text}</span>}
+      {delta && !unknownRaw && <span className={cn('rounded border border-border px-1.5 py-0.5 text-label', delta.dir === 'up' ? 'bg-hl-badge-positive text-success-text' : delta.dir === 'down' ? 'bg-hl-badge-danger text-destructive-text' : 'bg-muted text-muted-foreground')}>{delta.text}</span>}
     </div>
   );
   const progressLine = tint && progress && !loading && !error && !unknownRaw && (
@@ -248,8 +255,17 @@ export function KPITile({
       <span className="text-label text-muted-foreground">{progress.caption}</span>
     </div>
   );
-  const captionLine = caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
-  const valueLine = icon ? <>{figure}{captionLine}</> : <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">{figure}{captionLine}</div>;
+  const trendLine = trend && trend.length > 1 && trend.every(Number.isFinite) && !loading && !error && !unknownRaw ? (() => {
+    const min = Math.min(...trend);
+    const range = Math.max(...trend) - min || 1;
+    const points = trend.map((v, i) => `${(i / (trend.length - 1)) * 100},${18 - ((v - min) / range) * 16}`).join(' ');
+    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+  })() : null;
+  const valueLine = <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
+  const footer = ((caption && !error) || (facts && facts.length > 0)) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
+    {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
+    {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></div>}
+  </div>;
 
   // Linked tiles retain one full-surface navigation target. Presentation sits
   // outside the link so the help button is an independent, accessible control.
@@ -261,10 +277,10 @@ export function KPITile({
           aria-label={linkLabel ?? label}
           className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2')}
         />
-        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col pointer-events-none', icon ? 'gap-2.5' : 'gap-1', row === 'panel' && PANEL_TILE_LINES)}>
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-2 pointer-events-none">
           {head}
           {valueLine}
-          {progressLine}
+          {footer}
         </div>
       </div>
     );
@@ -275,7 +291,7 @@ export function KPITile({
       {head}
 
       {valueLine}
-      {progressLine}
+      {footer}
     </div>
   );
 }
@@ -284,13 +300,14 @@ export function KPITile({
  * A tile whose figure failed to load: its label, one line (warning icon, message, Retry) in the figure's place and
  * the caption line held, so the strip keeps its shape. The same message pattern as a failed panel.
  */
-export function KPITileError({ label, caption, onRetry, testId }: { label: string; caption?: string; onRetry: () => void; testId?: string }) {
+export function KPITileError({ label, sublabel, caption, onRetry, testId }: { label: string; sublabel?: string; caption?: string; onRetry: () => void; testId?: string }) {
   const { t } = useTranslation('dashboard');
   const row = React.useContext(KPIRowContext);
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
-    <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-1.5 bg-card py-3', row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3')}>
+    <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card py-3', row === 'panel' ? 'px-4' : 'px-3')}>
       <span className="break-words text-label font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
+      {sublabel && <span className="text-label text-muted-foreground">{sublabel}</span>}
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
       {caption !== undefined && <span aria-hidden className="mt-auto text-label text-muted-foreground">{caption || '\u00a0'}</span>}
     </div>
