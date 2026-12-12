@@ -5,7 +5,7 @@ import i18nextTest from 'i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { DataTable, type Column, type SortState } from '../DataTable';
 import uiId from '../../../../../public/locales/id/ui.json';
-import { InvoiceQueueGrid } from '@/pages/finance/receivables/InvoiceQueueGrid';
+import { InvoiceQueueGrid, QueueClientCell } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
 interface Row { id: string; name: string; phase: string; amount: number }
 const rows: Row[] = [
@@ -52,6 +52,10 @@ afterEach(async () => {
 });
 
 describe('DataTable grid engine', () => {
+  it('puts the project and owner together on the client’s second line', () => {
+    render(<QueueClientCell name="Northwind" project="Northwind Tower" manager="Alex" />);
+    expect(screen.getByText('Tower · Alex')).toHaveClass('text-muted-foreground');
+  });
   it.each(['grid', 'table'] as const)('aligns headers with numeric cells and keeps headers and dates on one line (%s)', (engine) => {
     desktop();
     const presentationColumns: Column<Row>[] = [
@@ -144,6 +148,21 @@ describe('DataTable grid engine', () => {
       expect(parseFloat(table.style.getPropertyValue('--col-outstanding-size'))).toBeGreaterThanOrEqual(160);
     });
     expect(table.style.width).toContain('px');
+  });
+
+  it('runs a queue row’s next action without also opening the row', async () => {
+    const open = vi.fn();
+    const action = vi.fn();
+    render(<InvoiceQueueGrid<Row>
+      columns={[{ key: 'name', header: 'Client', cell: row => row.name }]}
+      groups={[{ key: 'needs', label: 'Needs you', tone: 'amber', rows: [rows[0]] }]}
+      rowId={row => row.id} rowName={row => row.name} onOpen={open} openLabel={row => row.name}
+      selected={new Set()} onSelectedChange={() => {}} selectLabel={row => row.name}
+      nextStep={() => ({ label: 'Review', onClick: action })} nextStepHeader="Next step" rowMenu={() => null} onSortChange={() => {}}
+    />);
+    await userEvent.click(screen.getByRole('button', { name: 'Review: Synthetic tower' }));
+    expect(action).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('renders the rows, opens a row by its button and by a row click', async () => {

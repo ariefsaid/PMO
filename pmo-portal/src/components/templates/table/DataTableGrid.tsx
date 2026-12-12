@@ -395,7 +395,7 @@ export function DataTableGrid<Row>({
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
-        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_tbody_td]:h-[53px]',
+        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_tbody_tr:not([data-row-id^=group])>td]:h-[53px] [&_tbody_tr[data-row-id^=group]>td]:h-[41px]',
       )}>
         <DataGridTable />
       </div>

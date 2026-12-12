@@ -298,6 +298,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   const parentHref = isPipeline ? '/sales' : '/projects';
   return (
       <RecordShell<Area>
+        headerCard
         parentInBreadcrumb={canOpenBreadcrumbParent(parentHref, realRole)}
         trail={[
           { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: parentHref },

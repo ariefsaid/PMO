@@ -57,7 +57,7 @@ import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { FLUSH_TOOLBAR } from '@/pages/finance/receivables/ReceivablesLayout';
-import { InvoiceQueueGrid, QueueClientCell, QueueLateStatus, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
+import { InvoiceQueueGrid, QueueClientCell, QueueLateBadge, type QueueColumn, type QueueGroup } from '@/pages/finance/receivables/InvoiceQueueGrid';
 
 import {
   cycleSort,
@@ -630,20 +630,17 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
   // The desktop receivables grid: the same rows, cells and handlers, laid out on the library grid.
   const queueRows = queue && state === undefined && sortedInvoices.length > 0;
-  // A late invoice keeps its status badge and shows its late days as a second, short badge (the full phrase is its title).
+  // Keep the financial status and any accounting outcome in the status column.
   const queueStatusCell = (plain: (invoice: SalesInvoiceRow) => React.ReactNode) => (invoice: SalesInvoiceRow) => {
     const status = invoiceStatus(invoice);
     const days = clientInvoiceOverdueDays(invoice, organizationToday) ?? 0;
     if (status.variant !== 'overdue' || days <= 0) return plain(invoice);
     const baseStatus = invoice.status === 'Submitted' && !status.partlySettled ? 'Submitted' : 'Unpaid';
     return (
-      <QueueLateStatus
-        status={<StatusPill variant={salesInvoiceStatusVariant(baseStatus)}>{status.partlySettled ? t('finance:receivables.statusPartlyPaid', 'Partly paid') : baseStatus === 'Submitted' ? t('finance:receivables.statusSubmitted', 'Submitted') : t('finance:receivables.statusUnpaid', 'Unpaid')}</StatusPill>}
-        late={t('finance:receivables.lateShort', '{{n}}d late', { n: String(days) })}
-        lateFull={t('status:age.overdue', { count: days, n: String(days), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}
-      >
+      <span className="flex flex-wrap items-center gap-1">
+        <StatusPill variant={salesInvoiceStatusVariant(baseStatus)}>{status.partlySettled ? t('finance:receivables.statusPartlyPaid', 'Partly paid') : baseStatus === 'Submitted' ? t('finance:receivables.statusSubmitted', 'Submitted') : t('finance:receivables.statusUnpaid', 'Unpaid')}</StatusPill>
         {status.odooOutcome && status.odooOutcome.cls !== 'confirmed' && <OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact />}
-      </QueueLateStatus>
+      </span>
     );
   };
   const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'si_number', 'status', 'due_date', 'delivery', 'amount', 'erp_outstanding_amount'] as const)
@@ -657,11 +654,15 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       kind: column.kind,
-      size: ({ client: 232, si_number: 158, status: 120, due_date: 100, delivery: 136, amount: 112, erp_outstanding_amount: 112 } as Record<string, number>)[column.key],
+      size: ({ client: 200, si_number: 148, status: 100, due_date: 150, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
         : column.key === 'status' ? queueStatusCell(column.cell)
+        : column.key === 'due_date' ? (invoice: SalesInvoiceRow) => {
+          const days = clientInvoiceOverdueDays(invoice, organizationToday) ?? 0;
+          return <span className="inline-flex items-center gap-1">{column.cell(invoice)}{invoiceStatus(invoice).variant === 'overdue' && days > 0 && <QueueLateBadge late={t('finance:receivables.lateShort', '{{n}}d late', { n: String(days) })} lateFull={t('status:age.overdue', { count: days, n: String(days), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })} />}</span>;
+        }
         : column.cell,
     }));
   const queueGroups: QueueGroup<SalesInvoiceRow>[] = !queueRows ? [] : (() => {
@@ -830,7 +831,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           selected={localSelectedKeys}
           onSelectedChange={handleSelectionChange}
           selectLabel={(inv) => t('finance:table.selectRow', 'Select {{name}}', { name: invoiceName(inv) })}
-          nextStep={nextStepFor}
+          nextStep={(invoice) => nextStepFor(invoice) ?? { label: t('finance:receivables.reviewInvoice', 'Review invoice'), onClick: () => openInvoicePanel(invoice) }}
           nextStepHeader={t('finance:receivables.groupStep', 'Next step')}
           rowMenu={(inv) => { const items = rowMenu(inv); return items.length > 0 ? <MenuButton items={items} /> : null; }}
           sort={sort}

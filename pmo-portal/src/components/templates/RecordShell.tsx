@@ -7,6 +7,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { Drawer } from './Drawer';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
+import { Card } from '@/src/components/shadcn/card';
 
 export interface RecordTrailPart {
   label: string;
@@ -55,6 +56,8 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   mobileSelectorTestId?: string;
   tabListClassName?: string;
   tabsTestId?: string;
+  /** Join the record header and its section navigation in one surface. */
+  headerCard?: boolean;
   /** @deprecated The page template draws its own tab strip; kept so callers keep compiling. */
   tabsInsetFirstTab?: boolean | 'panel';
   /**
@@ -151,7 +154,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   }
 
   const items = props.items;
-  const hasSections = items.length >= 2;
+  const hasSections = items.length >= 2 || (props.headerCard === true && items.length === 1);
   const handleIntent = (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => props.onTabIntent?.(event);
 
   const navigation = (
@@ -185,8 +188,10 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn('sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
-      {renderHeader(props.header, 'page')}
-      {navigation}
+      {props.headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
+        {renderHeader(props.header, 'page')}
+        {hasSections && <div className="px-4">{navigation}</div>}
+      </Card> : <>{renderHeader(props.header, 'page')}{navigation}</>}
       {props.afterHeader}
       {sideColumn ? (
         // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.

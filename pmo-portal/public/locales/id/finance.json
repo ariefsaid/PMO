@@ -106,6 +106,7 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "reviewInvoice": "Tinjau invoice",
     "invoiceCount": "{{count}} tagihan",
     "paymentCount": "{{count}} pembayaran diterima",
     "panelAmounts": "Jumlah",

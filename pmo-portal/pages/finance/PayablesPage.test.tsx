@@ -169,6 +169,13 @@ afterEach(() => {
 });
 
 describe('Payables page', () => {
+  it('groups the queue by the next step and opens the purchase from its review button', async () => {
+    renderPage();
+    expect(screen.getByText('Needs you')).toBeInTheDocument();
+    expect(screen.getByText('North · Dana Wibowo')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review: Sinar Supplier' }));
+    expect(screen.getByText('PROCUREMENT RECORD')).toBeInTheDocument();
+  });
   it('B5: renders payable figures while an unrelated finance position read is pending', () => {
     state.financePending = true;
     renderPage();
@@ -392,8 +399,7 @@ describe('Payables page', () => {
     expect(screen.getAllByText(/62,400,000/).length).toBeGreaterThan(0);
     expect(screen.getByText('Sinar Supplier')).toBeInTheDocument();
     expect(screen.getByText('PR-104')).toBeInTheDocument();
-    expect(screen.getByText('North')).toBeInTheDocument();
-    expect(screen.getByText('DW')).toBeInTheDocument();
+    expect(screen.getByText('North · Dana Wibowo')).toBeInTheDocument();
     expect(screen.getAllByText(/100 days/)).toHaveLength(2);
     expect(screen.getByText('Oldest invoice age')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /Invoice age, by days/ })).toBeInTheDocument();
