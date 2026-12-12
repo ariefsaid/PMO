@@ -5,6 +5,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { ErpPurchasesSection } from '../ErpPurchasesSection';
 import { ErpJournalLinesSection } from '../ErpJournalLinesSection';
 import { ProcurementPage } from '../../Procurement';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 export interface ProcurementTabProps {
   projectId: string;
@@ -17,12 +18,13 @@ const ProcurementTab: React.FC<ProcurementTabProps> = ({ projectId, projectName,
   const { t } = useTranslation('project');
   const may = usePermission();
   const canSeeMoney = may('view', 'procurement');
+  const afterFirstData = useAfterFirstData();
 
 
   return (
     <div className="space-y-[var(--space-panel-gap)]">
       <ProcurementPage projectId={projectId} projectName={projectName} embedded onCountChange={onCountChange} />
-      {canSeeMoney && (
+      {afterFirstData && canSeeMoney && (
         <div>
           <ErpPurchasesSection
             projectId={projectId}
@@ -38,7 +40,7 @@ const ProcurementTab: React.FC<ProcurementTabProps> = ({ projectId, projectName,
           />
         </div>
       )}
-      {canSeeMoney && <ErpJournalLinesSection projectId={projectId} />}
+      {afterFirstData && canSeeMoney && <ErpJournalLinesSection projectId={projectId} />}
     </div>
   );
 };

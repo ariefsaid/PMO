@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   rows: [] as DashboardRow[],
@@ -13,10 +14,11 @@ const h = vi.hoisted(() => ({
   canBilling: false,
   lineEnabled: [] as boolean[],
   acceptanceEnabled: [] as boolean[],
+  billingEnabled: [] as boolean[],
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [] as Array<{ id: string; code: string; name: string; archived_at: null }>,
 }));
-vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_id: string, enabled: boolean) => { h.billingEnabled.push(enabled); return { data: [], isPending: false, isError: false }; } }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, lists: { areas: h.areas, groups: h.groups, liveAreas: h.areas.filter((entry) => !entry.archived_at), liveGroups: h.groups.filter((entry) => !entry.archived_at), hasLists: h.areas.length > 0 || h.groups.length > 0 }, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
@@ -61,9 +63,20 @@ beforeEach(() => {
   h.disciplines = [{ id: 'd-electrical', name: 'Electrical' }];
   h.lineEnabled.length = 0;
   h.acceptanceEnabled.length = 0;
+  h.billingEnabled.length = 0;
 });
 
 describe('project WorkOrdersBoard', () => {
+  it('waits for first content to read billing, or starts it when row actions open', async () => {
+    h.canBilling = true;
+    render(<MemoryRouter><AfterFirstDataContext.Provider value={false}>
+      <WorkOrdersBoard projectId="p1" projectCurrency="USD" projectManagerId="pm-1" />
+    </AfterFirstDataContext.Provider></MemoryRouter>);
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    expect(h.billingEnabled.at(-1)).toBe(false);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[0]);
+    await waitFor(() => expect(h.billingEnabled.at(-1)).toBe(true));
+  });
   it('keeps the selected SPK in the address and offers its import action', async () => {
     renderBoard('/projects/p1/orders?wo=wo-1');
     expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-1');

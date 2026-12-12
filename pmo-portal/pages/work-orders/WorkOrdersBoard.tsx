@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
@@ -102,7 +103,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const { rows, canBilling, costState, disciplines } = all;
   const lists = all.lists ?? EMPTY_WORK_ORDER_LISTS;
   const [actionsRequested, setActionsRequested] = useState(false);
-  const projectBilling = useWorkOrderBilling(projectId ?? '', Boolean(projectId && canBilling));
+  const afterFirstData = useAfterFirstData();
+  const projectBilling = useWorkOrderBilling(projectId ?? '', Boolean(projectId && canBilling && (afterFirstData || actionsRequested)));
   const projectBillingByOrder = useMemo(() => new Map((projectBilling.data ?? []).map((row) => [row.workOrderId, row] as const)), [projectBilling.data]);
   const projectOrders = useProjectWorkOrders(projectId ?? '', Boolean(projectId));
   const projectLines = useProjectWorkOrderLines(projectId ?? '', actionsRequested);

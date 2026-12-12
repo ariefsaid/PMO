@@ -7,6 +7,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const { master, reports, consumption } = vi.hoisted(() => ({ master: { listKeepers: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn() }, reports: { ledgerPage: vi.fn() }, consumption: { report: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports, consumption } } }));
@@ -33,6 +34,20 @@ beforeEach(() => {
 });
 
 describe('Project Materials tab', () => {
+  it('starts consumption before the movement ledger on a cold opening', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (ready: boolean) => <QueryClientProvider client={qc}><ToastProvider><MemoryRouter>
+      <AfterFirstDataContext.Provider value={ready}><MaterialsTab projectId="p1" /></AfterFirstDataContext.Provider>
+    </MemoryRouter></ToastProvider></QueryClientProvider>;
+    const view = render(page(false));
+    expect(await screen.findByText('No material issued to this project in these months')).toBeInTheDocument();
+    expect(consumption.report).toHaveBeenCalled();
+    expect(reports.ledgerPage).not.toHaveBeenCalled();
+    view.rerender(page(true));
+    expect(await screen.findByText('Nothing posted yet')).toBeInTheDocument();
+    expect(reports.ledgerPage).toHaveBeenCalled();
+  });
   it('T8 renders inside the list page template with the issue action in its header', async () => {
     master.listKeepers.mockResolvedValue([]);
     renderTab('Admin');
