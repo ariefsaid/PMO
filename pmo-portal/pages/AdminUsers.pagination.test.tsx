@@ -225,6 +225,7 @@ describe('directory server pagination', () => {
     expect(dataRowCount()).toBe(50);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
     expect(range()).toHaveTextContent('1–50 of 120');
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toHaveValue('50');
     // The first call is page 1 with the page size — no whole-list read.
     expect(h.state.pageCalls[0]).toMatchObject({ page: 1, pageSize: 50 });
   });

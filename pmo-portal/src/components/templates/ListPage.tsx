@@ -13,6 +13,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
+import { extractNodeText } from '@/src/components/templates/table/dataTableSort';
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
@@ -215,6 +216,9 @@ export interface ListPageProps {
   /** Page-specific phone toolbar layout refinements. */
   mobileToolbarClassName?: string;
 
+  /** Keep the list card when its current state has no toolbar or pager. */
+  forceFrame?: boolean;
+
   /** Embedded under a page that already names the list (a switch labels it): no second title, help or count chip. */
   hideHeader?: boolean;
 
@@ -289,6 +293,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   desktopToolbarClassName,
   mobileToolbarClassName,
   hideHeader = false,
+  forceFrame = false,
   banner,
   children,
   className,
@@ -657,7 +662,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const hasPager = Boolean(pagination && paginationTotal !== undefined);
   // The footer always reads "Showing x of y" when the counts are known; a pager already states its own range.
-  const showingFooterText = !hasPager && tableFooters === 0 ? showingText
+  const showingFooterText = !hasPager && tableFooters === 0 && (showing ? showing.shown > 0 : count !== 0) ? showingText
     ?? (count !== undefined && total !== undefined
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
       : null) : null;
@@ -665,10 +670,10 @@ export const ListPage: React.FC<ListPageProps> = ({
   // Cards and figures share the list frame; the summary renders their dividing strip.
   const summaryInCard = summary;
   const hasListChrome = Boolean(
-    description || (!dashboard && summaryInCard) || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
+    forceFrame || description || (!dashboard && summaryInCard) || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
     || bulkBar || showing || showingFooterText || hasPager,
   );
-  const headerCount = countLine ?? (total === undefined ? count : undefined);
+  const headerCount = countLine ?? (count !== undefined && extractNodeText(title) ? `${count} ${extractNodeText(title).toLocaleLowerCase()}` : undefined);
   const header = !hideHeader && (
     <PageHeader
       framed={!dashboard && hasListChrome}
@@ -680,6 +685,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       helpSubject={helpSubject}
       subtitleLine={dashboard ? <>{headerCount != null && <span data-testid="list-page-count" className="tabular-nums">{headerCount}</span>}{headerSubtitle}</> : headerSubtitle}
       action={headerAction}
+      countAsLine
       count={dashboard ? undefined : headerCount}
     />
   );
@@ -695,7 +701,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
-      {!dashboard && sectionNavigation}
+      {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
         {!dashboard && summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}

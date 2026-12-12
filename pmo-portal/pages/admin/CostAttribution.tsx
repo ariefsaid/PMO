@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
-import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -20,7 +21,7 @@ import {
 import CostAttributionRuleForm from './CostAttributionRuleForm';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { type Column } from '@/src/components/templates/table';
 import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 /**
@@ -120,6 +121,7 @@ const CostAttribution: React.FC = () => {
 
   return (
     <section id="cost-attribution" tabIndex={-1} className="scroll-mt-4" aria-label={t('costAttribution:title', 'Cost attribution')}>
+      {rules.data && !rules.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{t('costAttribution:list.countLine', { count: data.length, defaultValue: '{{count}} cost attribution rules' })}</span></AdministrationTitleAddon>}
       <h2 className="sr-only">{t('costAttribution:title', 'Cost attribution')}</h2>
       {canManage && data.length > 0 && <AdministrationActions><Button onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button></AdministrationActions>}
       <ListPage title={t('costAttribution:title', 'Cost attribution')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('costAttribution:empty.readOnly', 'Finance and Admin can add rules.')} {t('administration:labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</SettingsReadOnlyNotice>}>

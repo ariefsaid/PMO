@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useMemo, useState } from 'react';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { Link, useNavigate } from 'react-router';
@@ -17,7 +18,7 @@ import { formatDay } from '@/src/lib/format';
 import { limitReached, overLinesOnWorkOrder } from '@/src/lib/quantityChangeRules';
 import { RaiseQuantityChangeDialog } from '../quantityChanges/RaiseQuantityChangeDialog';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** The block keeps the columns chooser per person; a page rendered outside a session has no per-person key. */
 const useColumnViewerId = (): string | undefined => React.useContext(AuthContext)?.currentUser?.id;
 

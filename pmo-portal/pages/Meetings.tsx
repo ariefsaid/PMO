@@ -22,7 +22,8 @@ import type { MeetingListItem } from '@/src/lib/db/meetings';
 import { ListFilterChips } from './lists/ListFilterChips';
 import { meetingColumns, meetingFilterDefs, meetingGroupOf, meetingGroupOptions, meetingViewOptions } from './meetings/list/meetingListConfig';
 
-import { DataTable, type RowMenuItem } from '@/src/components/templates/table';
+import { type RowMenuItem } from '@/src/components/templates/table';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 /**
  * Meetings — the reverse-chronological list (#526, FR-MTG-028..030) on the assembled list block
  * (#3278, #3284 phase B): the block draws the header, the search, the view pills, the chips, the Group
@@ -193,7 +194,8 @@ const Meetings: React.FC = () => {
   return (
     <ListPage
       title={t('meetings.title', 'Meetings')}
-      count={data && !isPending && !isError && !isPlaceholderData ? rows.length : undefined}
+      count={data && !isPending && !isError && !isPlaceholderData && !isPartial ? (total ?? (!hasNextPage ? rows.length : undefined)) : undefined}
+      countLine={data && !isPartial && !isPlaceholderData && total === undefined && hasNextPage ? tMeetings('list.loadedCount', { count: rows.length, defaultValue: '{{count}} meetings loaded, more available' }) : undefined}
       total={((search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total) ?? '…'}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (
@@ -269,6 +271,7 @@ const Meetings: React.FC = () => {
           title={showArchived
             ? tMeetings('states.archivedEmptyTitle', 'No meetings to show')
             : t('meetings.states.emptyTitle', 'No meetings yet')}
+          sub={tMeetings('states.emptySub', 'Meetings appear here when scheduled.')}
           stateId="meetings-empty"
           role={realRole ?? undefined}
           action={canCreate ? { label: t('meetings.actions.new', 'New meeting'), onClick: () => openRecord('/meetings/new') } : undefined}
@@ -291,28 +294,14 @@ const Meetings: React.FC = () => {
           rowHref={(m) => `/meetings/${m.id}`}
           rowLabel={(m) => t('meetings.table.rowLabel', 'Open {{title}}', { title: m.title })}
           rowMenu={rowMenu}
-          hasMore={false}
+          hasMore={Boolean(hasNextPage) && !isPlaceholderData}
+          isLoadingMore={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
           state={rows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('meetings.table.emptyTitle', 'No meetings match')}
           emptyActionVariant="outline"
             emptyAction={{ label: t('meetings.table.clearFilters', 'Clear filters'), onClick: clear }}
           tableId="meetings"
-        />
-      )}
-
-      {state === undefined && !awaitingRows && hasNextPage && !isPlaceholderData && (
-        <ListState
-          variant="partial"
-          partialLayout="centeredAction"
-          className="border-t border-border/70 px-3 py-2.5"
-          title={total === undefined
-            ? t('projects:listPage.loadedMoreAvailable', { defaultValue: '{{count}} loaded, more available', count: rows.length })
-            : undefined}
-          action={{
-            label: t('list.loadMore', { ns: 'meetings', defaultValue: 'Load more' }),
-            onClick: () => void fetchNextPage(),
-            loading: isFetchingNextPage,
-          }}
         />
       )}
 

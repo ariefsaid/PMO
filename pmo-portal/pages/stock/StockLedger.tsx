@@ -1,10 +1,11 @@
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { parsePageParam } from '@/src/hooks/usePageParam';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
@@ -145,6 +146,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   });
   const loaded = useMemo(() => (ledger.data?.pages ?? []).flatMap((p) => p.rows), [ledger.data]);
   const [search, setSearch] = useState('');
+  const [pageSize, setPageSize] = useState(50);
   const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'warehouse'>('none');
   const rows = useMemo(() => {
@@ -152,6 +154,20 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
   }, [loaded, deferredSearch]);
   const total = ledger.data && !ledger.hasNextPage ? rows.length : undefined;
+  const loadedPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const requestedPage = parsePageParam(params.get('page') ?? '');
+  const page = Math.min(requestedPage, loadedPages);
+  const setPage = (next: number) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next > 1) updated.set('page', String(next)); else updated.delete('page');
+    return updated;
+  });
+  // A shared address can point past the first cursor page: follow cursors until it is available.
+  useEffect(() => {
+    if (requestedPage > loadedPages && ledger.hasNextPage && !ledger.isFetchingNextPage && !ledger.isFetchNextPageError) {
+      void ledger.fetchNextPage();
+    }
+  }, [requestedPage, loadedPages, ledger.hasNextPage, ledger.isFetchingNextPage, ledger.isFetchNextPageError, ledger.fetchNextPage]);
   const showCost = maySeePrices && rows.some((r) => r.valueDelta !== undefined);
 
   const columns: Column<StockLedgerRow>[] = useMemo(
@@ -165,7 +181,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const state: 'loading' | 'empty' | 'error' | undefined =
     (ledger.isError && !ledger.isFetchNextPageError) || items.isError || warehouses.isError
       ? 'error'
-      : ledger.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+      : ledger.isPending ? 'loading' : rows.length === 0 && !ledger.hasNextPage ? 'empty' : undefined;
   const filtered = Boolean(itemId || warehouseId || from || to || documentId || (!fixedProject && projectId));
 
   const body = (
@@ -181,11 +197,15 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
           <DataTable<StockLedgerRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => String(r.seq)} tableId={embedded ? 'stock-ledger-embedded' : 'stock-ledger'} accessibleName={t('ledger.title')} embedded={embedded}
             groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`, r.kind) : r.warehouseCode)}
             groupHeaderSpan
-            total={total}
-            hasMore={Boolean(ledger.hasNextPage)}
-            isLoadingMore={ledger.isFetchingNextPage}
-            onLoadMore={() => void ledger.fetchNextPage()}
-            loadMoreLabel={t('ledger.loadMore')} />
+            state={rows.length === 0 ? 'empty' : undefined}
+            emptyTitle={t(filtered || search.trim() ? 'ledger.states.noMatch' : 'ledger.states.empty')}
+            emptySub={t(filtered || search.trim() ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')}
+            total={rows.length}
+            paginateRows
+            pagination={{ page, pageSize, allowEmpty: Boolean(ledger.hasNextPage), pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
+              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
+              onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
+            footerNote={ledger.hasNextPage ? t('ledger.moreAvailable', 'More entries are available') : undefined} />
           {!ledger.hasNextPage && <p className="mt-3 text-center text-sm text-muted-foreground">{t('ledger.end', { count: total })}</p>}
           {ledger.isFetchNextPageError && (
             /* C1: a failed next page must not leave the trace looking complete. */
@@ -217,6 +237,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     <ListPage sectionNavigation={<StockTabs />}
       title={t('ledger.title')}
       count={total}
+      countLine={ledger.data ? t(ledger.hasNextPage ? 'ledger.countLoaded' : 'ledger.countLine', { count: rows.length,
+        defaultValue: ledger.hasNextPage ? '{{count}} ledger entries loaded' : '{{count}} ledger entries' }) : undefined}
       searchConfig={{
         value: search, onChange: setSearch,
         placeholder: t('ledger.columns.document'),
@@ -243,7 +265,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
       }}
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('ledger.title')} /> }}
-      showing={{ shown: rows.length, total: total ?? rows.length }}
+      showing={state === undefined ? { shown: rows.length, total: total ?? rows.length } : undefined}
     >
       {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
       {body}

@@ -98,6 +98,7 @@ const SalesPipeline: React.FC = () => {
     <ListPage
       dashboard
       title={t('shell.nav.sales', 'Sales Pipeline')}
+      countLine={ready ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       headerSubtitle={<FigureHiddenLine compact />}
       primaryAction={<NewProjectButton m={m} />}

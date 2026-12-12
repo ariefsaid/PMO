@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { cn } from '@/src/lib/ui/cn';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -70,14 +71,14 @@ function useTotalsTiles(groups: WipCurrencyGroup[], orgCurrency?: string): StatT
   });
 }
 
-interface WipEntry { row: WipRow; nested: boolean }
+interface WipEntry { row: WipRow; nested: boolean; parent?: string }
 
 /** Every contract and work order of one currency, in ranking order, with the work orders marked as nested. */
 function groupEntries(group: WipCurrencyGroup): WipEntry[] {
   const entries: WipEntry[] = [];
   for (const g of group.contracts) {
     entries.push({ row: g.contract, nested: false });
-    for (const w of g.workOrders) entries.push({ row: w, nested: true });
+    for (const w of g.workOrders) entries.push({ row: w, nested: true, parent: labelFor(g.contract) });
   }
   for (const w of group.unparentedWorkOrders) entries.push({ row: w, nested: false });
   return entries;
@@ -122,12 +123,12 @@ const GroupTable: React.FC<{ group: WipCurrencyGroup }> = ({ group }) => {
   const columns = React.useMemo<Column<WipEntry>[]>(() => [
     {
       key: 'item', header: t('col.item', 'Contract or work order'), kind: 'text', rowHeader: true,
-      cell: ({ row, nested }) => {
+      cell: ({ row, nested, parent }) => {
         const name = labelFor(row);
         return (
           <div className={cn(nested && 'pl-6')}>
             <Link to={linkFor(row)} className="text-primary-text underline-offset-4 hover:underline" aria-label={t('row.open', { name, defaultValue: 'Open {{name}}' })}>{name}</Link>
-            <div className="text-muted-foreground">{nested ? t('row.workOrder', 'Work order') : t(`status.${row.status}`, row.status)}</div>
+            <div className="text-muted-foreground">{nested ? `${t('row.workOrder', 'Work order')} · ${parent}` : t(`status.${row.status}`, row.status)}</div>
           </div>
         );
       },
@@ -173,7 +174,7 @@ const GroupTable: React.FC<{ group: WipCurrencyGroup }> = ({ group }) => {
 
   return (
     <div role="region" aria-label={t('table.scrollLabel', { currency: group.currency, defaultValue: '{{currency}} contracts and work orders' })} tabIndex={0} className="min-w-0 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" data-testid={`wih-table-${group.currency}`}>
-      <DataTable tableId="work-in-hand-2"
+      <AutoPagedDataTable tableId="work-in-hand-2" pageKey={`page-${group.currency}`}
         embedded
         rows={entries}
         columns={columns}
@@ -254,6 +255,11 @@ const WorkInHand: React.FC = () => {
   const frame = (body: React.ReactNode, summary?: { tiles: StatTile[] }) => (
     <ListPage
       title={isProjectManager ? t('titleManaged', 'My work in hand') : t('title', 'Work in hand')}
+      countLine={facts ? t(facts.truncated ? 'table.loadedCount' : 'table.count', {
+        count: rows.filter((row) => row.state === 'figures').length,
+        defaultValue_one: facts.truncated ? '{{count}} contract or work order loaded, more available' : '{{count}} contract or work order',
+        defaultValue_other: facts.truncated ? '{{count}} contracts and work orders loaded, more available' : '{{count}} contracts and work orders',
+      }) : undefined}
       help={<>
         <p>{t('help.leftToBill', 'Left to bill is the value not yet invoiced: the contract or work-order value less invoiced work, before tax. Draft and cancelled invoices do not count.')}</p>
         <p>{t('help.rate', 'Billing rate per month is invoiced work in the last 6 complete months, divided by the months since billing began (at most 6).')}</p>

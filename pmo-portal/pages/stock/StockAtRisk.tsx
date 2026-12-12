@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useMemo, useState } from 'react';
@@ -15,7 +16,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { StockAtRiskRow } from '@/src/lib/db/stockReports';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** True only for a figure that actually carries value; decimal strings, no negatives in this report. */
 const isNonZero = (v: string | undefined) => v !== undefined && /[1-9]/.test(v);
 
@@ -117,6 +118,7 @@ const StockAtRisk: React.FC = () => {
     <ListPage sectionNavigation={<StockTabs />}
       title={t('atRisk.title')}
       count={state === undefined ? rows.length : undefined}
+      countLine={state === undefined ? t('atRisk.count', { count: rows.length }) : undefined}
       viewsConfig={{
         options: [
           { value: 'all', label: t('stock:block.all', 'All') },

@@ -28,6 +28,7 @@
     "label": "Group by"
   },
   "list": {
+    "loadedCount": "{{count}} meetings loaded, more available",
     "loadMore": "Load more",
     "mayBeMissing": "Some matches may be missing. Search again to retry."
   },
@@ -40,6 +41,7 @@
     "retry": "Retry sharing"
   },
   "states": {
+    "emptySub": "Meetings appear here when scheduled.",
     "archivedEmptySub": "Meetings you archive will appear here until you restore them.",
     "archivedEmptyTitle": "No meetings to show"
   },

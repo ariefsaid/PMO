@@ -41,6 +41,7 @@ const CrewsPage: React.FC = () => {
     ? values.view as View
     : 'crews';
   const [creating, setCreating] = useState(false);
+  const [crewCount, setCrewCount] = useState<number | undefined>();
   const tabs = [
     { value: 'crews' as View, label: t('crews:tabs.crews', 'Crews') },
     { value: 'roster' as View, label: t('crews:tabs.roster', 'Roster') },
@@ -50,8 +51,9 @@ const CrewsPage: React.FC = () => {
     ...(rateOffered ? [{ value: 'rate' as View, label: t('crews:tabs.rate', 'Attendance rate') }] : []),
   ];
   return (
-    <ListPage
+    <ListPage forceFrame
       title={t('crews:title', 'Crews')}
+      countLine={view === 'crews' && crewCount !== undefined ? t('crews:countLine', { count: crewCount, defaultValue: '{{count}} crews' }) : undefined}
       sectionNavigation={<Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}
         ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4" />}
       primaryAction={(
@@ -63,7 +65,7 @@ const CrewsPage: React.FC = () => {
     >
       <CheckInRequests />
       <div id={tabPanelId('crews', view)} role="tabpanel" aria-labelledby={tabId('crews', view)}>
-        {view === 'crews' && <CrewList creating={creating} onCreate={() => setCreating(true)} onCloseCreate={() => setCreating(false)} />}
+        {view === 'crews' && <CrewList onCount={setCrewCount} creating={creating} onCreate={() => setCreating(true)} onCloseCreate={() => setCreating(false)} />}
         {view === 'crews' && <CrewLoans />}
         {view === 'roster' && <><WorkOrderRoster /><CheckInSettings /></>}
         {view === 'attendance' && <AttendanceTick />}

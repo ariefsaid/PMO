@@ -116,6 +116,7 @@
     "label": "Source issue"
   },
   "templates": {
+    "countLine": "{{count}} task templates",
     "about": {
       "project": "Project",
       "work_order": "Work order",

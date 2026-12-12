@@ -28,6 +28,7 @@ import {
 } from '@/src/components/shadcn/dropdown-menu';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { useOptionalPageParam } from '@/src/hooks/usePageParam';
 import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
@@ -212,6 +213,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   const [sorting, setSorting] = useState<SortingState>([]);
   const [expanded, setExpanded] = useState<ExpandedState>({});
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+  const [requestedPage, setPage] = useOptionalPageParam();
+  const [pageSize, setPageSize] = useState(50);
 
   const allRows = useMemo(() => rows ?? [], [rows]);
   // Chips come from the statuses the rows carry, in the order they first appear.
@@ -231,6 +234,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
     (activeFilter === null || row.status?.label === activeFilter) &&
     (needle === '' || row.name.toLowerCase().includes(needle) || row.lines.some((line) => line.description.toLowerCase().includes(needle))),
   ), [allRows, activeFilter, needle]);
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(shownRows.length / pageSize)));
+  const pageRows = shownRows.slice((page - 1) * pageSize, page * pageSize);
   const data = useMemo<GridRow[]>(() => shownRows.map((row) => ({
     ...row,
     kind: 'category' as const,
@@ -419,8 +424,9 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
     columns,
     getRowId: (row) => (row.kind === 'category' ? row.id : `line:${row.id}`),
     getSubRows: (row) => (row.kind === 'category' ? row.subRows : undefined),
-    manualPagination: true,
-    state: { sorting, expanded, columnVisibility: visibility },
+    manualPagination: false,
+    paginateExpandedRows: false,
+    state: { sorting, expanded, columnVisibility: visibility, pagination: { pageIndex: page - 1, pageSize } },
     onSortingChange: setSorting,
     onExpandedChange: setExpanded,
     onColumnVisibilityChange: setColumnVisibility,
@@ -523,7 +529,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   const phoneList = (
     <ul aria-label={tableName} className="flex flex-col divide-y divide-border border-y border-border">
       {shownRows.length === 0 && <li className="p-4 text-sm text-muted-foreground">{emptyMessage}</li>}
-      {shownRows.map((row) => (
+      {pageRows.map((row) => (
         <li key={row.id} className="flex flex-col gap-2 p-4">
           <div className="flex min-w-0 items-center gap-2">
             <RowCheck id={row.id} label={selectLabel(row.name)} />
@@ -566,7 +572,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   const grid = (
     <DataGrid
       table={table}
-      recordCount={data.length}
+      recordCount={pageRows.length}
       emptyMessage={emptyMessage}
       onRowClick={(row: GridRow) => { if (row.kind === 'category' && row.openable) openRow(row.id); }}
       i18n={{ labels: {
@@ -600,6 +606,10 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
       <ListPage
         embedded
         title={title}
+        countLine={view === 'actual' && rows !== null ? t('finance:budgetCategoryCount', { count: shownRows.length, defaultValue_one: '{{count}} budget category', defaultValue_other: '{{count}} budget categories' }) : undefined}
+        pagination={view === 'actual' && rows !== null ? { page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } } : undefined}
+        paginationTotal={view === 'actual' && rows !== null ? shownRows.length : undefined}
+        paginationShown={view === 'actual' && rows !== null ? pageRows.length : undefined}
         help={figureHelp}
         primaryAction={primaryAction ? <Button onClick={primaryAction.onClick}>{primaryAction.label}</Button> : undefined}
         summary={narrow ? undefined : figuresSummary}

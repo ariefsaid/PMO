@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
@@ -47,8 +48,7 @@ import {
   sortTableRows,
   useColumnVisibility,
   type SortState,
-  DataTable,
-  MenuButton,
+    MenuButton,
   type RowMenuItem,
 } from '@/src/components/templates/table';
 interface IncomingPaymentsProps {

@@ -149,10 +149,11 @@ describe('Equipment availability screen', () => {
   });
 
   it('lets a controller reach machines on the next page', async () => {
-    h.nextAssets = [asset('a4', 'EQU-4')];
+    h.assets = Array.from({ length: 50 }, (_, i) => asset(`a${i}`, `EQU-${i}`));
+    h.nextAssets = [asset('a51', 'EQU-51')];
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Next equipment page' }));
-    expect(screen.getByRole('combobox', { name: 'Status of EQU-4' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('combobox', { name: 'Status of EQU-51' })).toBeInTheDocument();
   });
 
   it('allows Finance to mark an asset owned', async () => {

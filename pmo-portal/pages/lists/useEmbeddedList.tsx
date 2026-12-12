@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOptionalPageParam } from '@/src/hooks/usePageParam';
 import type { ListPageProps } from '@/src/components/templates/ListPage';
 import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef } from './ListFilterChips';
@@ -29,18 +30,24 @@ export interface EmbeddedListSpec<Row> {
 const GROUP_NONE = 'none';
 
 export function useEmbeddedList<Row>({
-  id, rows, exportEntity, defaultGroup, search, filterDefs, matches, columns, group,
+  id, rows, exportEntity, defaultGroup, search, filterDefs, matches, columns, group, known = true, partial = false,
 }: EmbeddedListSpec<Row> & {
   /** Stable per-person, per-list identity for saved column choices and widths. */
   id: string;
   rows: readonly Row[];
   /** The sheet name for the export (the module's own noun). */
   exportEntity: string;
+  /** Whether the underlying read succeeded and its count is known. */
+  known?: boolean;
+  /** The bounded read may contain only part of the collection. */
+  partial?: boolean;
   /** Open on this dimension, otherwise none. */
   defaultGroup?: string;
 }) {
   const { t } = useTranslation();
   const [searchText, setSearchText] = useState('');
+  const [requestedPage, setPage] = useOptionalPageParam(`page-${id}`);
+  const [pageSize, setPageSize] = useState(50);
   const [values, setValues] = useState<Record<string, string>>({});
   const [groupValue, setGroupValue] = useState<string>(defaultGroup ?? GROUP_NONE);
   const visibility = useColumnVisibility(id, columns);
@@ -54,10 +61,12 @@ export function useEmbeddedList<Row>({
     });
   }, [rows, search, matches, searchText, values]);
 
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(narrowed.length / pageSize)));
   const groupNoneLabel = t('ui:listPage.groupNone', 'No group');
 
   const pageProps = {
-    count: rows.length,
+    count: known ? rows.length : undefined,
+    countLine: known && partial ? t('ui:listPage.loadedEntityCount', { count: rows.length, entity: exportEntity.toLocaleLowerCase(), defaultValue: '{{count}} {{entity}} loaded, more available' }) : undefined,
     searchConfig: {
       value: searchText,
       onChange: setSearchText,
@@ -89,6 +98,11 @@ export function useEmbeddedList<Row>({
 
   const tableProps = {
     rows: narrowed,
+    total: narrowed.length,
+    paginateRows: true,
+    pagination: { page, pageSize, onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); },
+      rangeLabel: partial ? (range: { from: string; to: string; total: string }) => t('ui:listPage.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined },
+    footerNote: partial ? t('ui:listPage.moreAvailable', 'More entries are available') : undefined,
     columns,
     hiddenColumns: visibility.hiddenColumns,
     tableId: id,

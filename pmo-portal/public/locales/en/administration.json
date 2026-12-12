@@ -1,5 +1,7 @@
 {
   "allSettings": { "readOnly": "View only. Open a setting to see who can change it." },
+  "fxListCountLine": "{{count}} exchange rates",
+  "fxListLoadedCount": "{{count}} exchange rates loaded, more available",
   "integrationsPersonal": {
     "navLabel": "On this page",
     "section": "Microsoft 365"
@@ -1150,6 +1152,7 @@
     "hiddenFromShort": "Hidden from"
   },
   "documentTypes": {
+    "countLine": "{{count}} document types",
     "title": "Document types",
     "daysTitle": "Expiry warning days",
     "add": "Add document type",

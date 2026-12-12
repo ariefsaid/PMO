@@ -37,6 +37,8 @@ export interface InvoiceQueueGridProps<Row> {
   columns: QueueColumn<Row>[];
   /** One group with an empty label draws no header row (the ungrouped list). */
   groups: QueueGroup<Row>[];
+  /** Full selection scope when only one page of groups is rendered. */
+  selectionRows?: Row[];
   rowId: (row: Row) => string;
   rowName: (row: Row) => string;
   onOpen: (row: Row) => void;
@@ -94,7 +96,7 @@ export function QueueLateStatus({ status, late, lateFull, children }: { status: 
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
 export function InvoiceQueueGrid<Row>({
-  columns, groups, rowId, rowName, onOpen, openLabel, selected, onSelectedChange, selectLabel,
+  columns, groups, selectionRows, rowId, rowName, onOpen, openLabel, selected, onSelectedChange, selectLabel,
   nextStep, nextStepHeader, rowMenu, sort, onSortChange, empty, className,
 }: InvoiceQueueGridProps<Row>) {
   const { t } = useTranslation();
@@ -103,7 +105,7 @@ export function InvoiceQueueGrid<Row>({
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
   const grouped = groups.some((group) => group.label !== '');
-  const allIds = useMemo(() => groups.flatMap((group) => group.rows.map(rowId)), [groups, rowId]);
+  const allIds = useMemo(() => selectionRows ? selectionRows.map(rowId) : groups.flatMap((group) => group.rows.map(rowId)), [groups, selectionRows, rowId]);
 
   const data = useMemo<Datum<Row>[]>(() => {
     const leaves = (rows: Row[]): Datum<Row>[] => rows.map((row) => ({ kind: 'row', id: rowId(row), row }));
@@ -268,7 +270,7 @@ export function InvoiceQueueGrid<Row>({
   return (
     <DataGrid
       table={table}
-      recordCount={allIds.length}
+      recordCount={groups.reduce((sum, group) => sum + group.rows.length, 0)}
       emptyMessage={empty}
       onRowClick={(datum: Datum<Row>) => { if (datum.kind === 'row') onOpen(datum.row); }}
       tableLayout={{ headerSticky: true, headerBackground: true, rowBorder: true, columnsPinnable: true, columnsResizable: true, width: 'fixed' }}

@@ -1,6 +1,8 @@
 {
   "nav": "Stock",
   "setup": {
+    "unitsCount": "{{count}} units",
+    "warehousesCount": "{{count}} warehouses",
     "backToStock": "Back to Stock",
     "odooDirectories": "Odoo directories",
     "title": "Stock setup",
@@ -209,6 +211,7 @@
     "materials": "Materials"
   },
   "onHand": {
+    "countLine": "{{count}} stock balances",
     "atVendor": "At vendor",
     "atVendorNamed": "At {{name}}",
     "title": "Stock",
@@ -248,6 +251,7 @@
     "receiveGoods": "Receive goods"
   },
   "documents": {
+    "loadedCount": "{{count}} documents loaded, more available",
     "title": "Documents",
     "newDocument": "New document",
     "columns": {
@@ -356,6 +360,10 @@
     "workOrder": "Work order"
   },
   "ledger": {
+    "countLoaded": "{{count}} ledger entries loaded",
+    "countLine": "{{count}} ledger entries",
+    "showingLoaded": "Showing {{from}}–{{to}} of {{total}} loaded",
+    "moreAvailable": "More entries are available",
     "title": "Ledger",
     "columns": {
       "when": "Posted",

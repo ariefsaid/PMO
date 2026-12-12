@@ -482,8 +482,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
-  const paged = !projectId && filteredRows.length > COMPANY_LIST_PAGE_SIZE;
-  const pageRows = useMemo(() => (paged ? filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE) : filteredRows), [paged, filteredRows, page]);
+  const pageRows = useMemo(() => filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE), [filteredRows, page]);
 
   const selectedRows = rows.filter((row) => selectedIds.has(row.id));
   const visibleIds = filteredRows.map((row) => row.id);
@@ -982,8 +981,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       <ProcurementList
         label={heading}
         rows={pageRows}
-        total={paged ? filteredRows.length : undefined}
-        pagination={paged ? { page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage } : undefined}
+        total={filteredRows.length}
+        pagination={{ page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage }}
         columns={columns}
         embedded={false}
         bareEmpty={!hasUnfilteredRows}

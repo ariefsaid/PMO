@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Card, CardHead } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -34,7 +34,8 @@ const LeaveRequestsPage: React.FC = () => {
   const settingsLink = isAdmin
     ? <Link className={buttonClasses('outline')} to="/leave?view=settings"><Icon name="admin" />{t('crews:leave.settings', 'Leave settings')}</Link> : null;
   return (
-    <ListPage title={t('crews:leave.title', 'Leave')}
+    <ListPage forceFrame title={t('crews:leave.title', 'Leave')}
+      countLine={enabled && !requests.isPending && !requests.isError ? t('crews:leave.countLine', { count: rows.length, defaultValue: '{{count}} leave requests' }) : undefined}
       primaryAction={(settingsLink || (enabled && canRequest)) ? (
         <span className="flex flex-wrap gap-2">
           {settingsLink}
@@ -43,9 +44,7 @@ const LeaveRequestsPage: React.FC = () => {
       ) : undefined}>
       {settings.isPending && <ListState variant="loading" rows={3} />}
       {!settings.isPending && !enabled && (
-        <p className="text-sm text-muted-foreground">
-          {t('crews:leave.off', 'Leave requests are turned off for your organisation. An Admin can turn them on under Modules.')}
-        </p>
+        <ListState variant="empty" icon="cal" title={t('crews:leave.off', 'Leave requests are turned off for your organisation. An Admin can turn them on under Modules.')} />
       )}
       {enabled && requests.isError && (
         <ListState variant="error" title={t('crews:leave.loadError', "Couldn't load leave requests")} onRetry={() => void requests.refetch()} retryLabel={t('crews:retry', 'Retry')} />
@@ -59,12 +58,13 @@ const LeaveRequestsPage: React.FC = () => {
               <LeaveRequestList rows={waiting} tableId="leave-waiting-table" decide />
             </Card>
           )}
-          <Card seam>
-            <CardHead>{t('crews:leave.mine', 'Requests')}</CardHead>
-            {mine.length === 0
-              ? <CardPad><p className="text-sm text-muted-foreground">{t('crews:leave.none', 'No leave requests yet.')}</p></CardPad>
-              : <LeaveRequestList rows={mine} tableId="leave-requests-table" />}
-          </Card>
+          {mine.length === 0 ? (
+            <section aria-label={t('crews:leave.mine', 'Requests')}>
+              <h2 className="px-6 pt-4 text-section font-semibold">{t('crews:leave.mine', 'Requests')}</h2>
+              <ListState variant="empty" icon="cal" title={t('crews:leave.none', 'No leave requests yet.')}
+                action={canRequest ? { label: t('crews:leave.request', 'Request leave'), onClick: () => setCreating(true) } : undefined} />
+            </section>
+          ) : <Card seam><CardHead>{t('crews:leave.mine', 'Requests')}</CardHead><LeaveRequestList rows={mine} tableId="leave-requests-table" /></Card>}
         </div>
       )}
       {creating && <LeaveRequestForm onClose={() => setCreating(false)} />}

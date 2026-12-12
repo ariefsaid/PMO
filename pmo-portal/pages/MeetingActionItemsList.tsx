@@ -15,7 +15,7 @@ export const MeetingActionItemsList: React.FC<{
 }> = ({ rows, query, primaryAction }) => {
   const { t } = useTranslation();
   const title = t('meetingDetail.actionItems.title', 'Action items');
-  const list = useEmbeddedList({ id: MEETING_ACTION_ITEMS_ID, rows, exportEntity: title, ...meetingActionItemsCollection(t) });
+  const list = useEmbeddedList({ known: !query.isPending && !query.isError, id: MEETING_ACTION_ITEMS_ID, rows, exportEntity: title, ...meetingActionItemsCollection(t) });
   return (
     <ListPage embedded title={title} primaryAction={primaryAction} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />

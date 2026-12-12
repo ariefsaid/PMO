@@ -1,5 +1,7 @@
 {
   "allSettings": { "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya." },
+  "fxListCountLine": "{{count}} kurs",
+  "fxListLoadedCount": "{{count}} kurs dimuat, masih ada lainnya",
   "integrationsPersonal": {
     "navLabel": "Di halaman ini",
     "section": "Microsoft 365"
@@ -1150,6 +1152,7 @@
     "hiddenFromShort": "Disembunyikan dari"
   },
   "documentTypes": {
+    "countLine": "{{count}} jenis dokumen",
     "title": "Jenis dokumen",
     "daysTitle": "Hari peringatan kedaluwarsa",
     "add": "Tambah jenis dokumen",

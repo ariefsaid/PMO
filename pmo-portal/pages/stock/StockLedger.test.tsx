@@ -264,15 +264,24 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     expect(await findActorNames()).not.toHaveLength(0);
   });
 
-  it('FR-STK-041 Load more follows the cursor and appends older entries', async () => {
+  it('FR-STK-041 the pager follows the cursor to older entries', async () => {
     reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(9)], nextBeforeSeq: 9 });
     reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(8, { documentNumber: 'ISS-8' })], nextBeforeSeq: null });
     renderPage();
     await screen.findByText('ISS-9');
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-8')).toBeInTheDocument();
     expect(reports.ledgerPage.mock.calls[1][0]).toMatchObject({ beforeSeq: 9 });
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
+  it('restores a linked page by following the cursor', async () => {
+    reports.ledgerPage.mockResolvedValueOnce({ rows: Array.from({ length: 100 }, (_, i) => entry(200 - i)), nextBeforeSeq: 101 });
+    reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(100)], nextBeforeSeq: null });
+    renderPage('/stock/ledger?page=3');
+    expect(await screen.findByText('ISS-100')).toBeInTheDocument();
+    expect(reports.ledgerPage.mock.calls[1][0]).toMatchObject({ beforeSeq: 101 });
+    expect(screen.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('C8 StockLedger.tsx:108 labels loaded rows as partial and uses the same total at the end', async () => {
@@ -281,11 +290,12 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     renderPage();
     await screen.findByText('ISS-9');
 
-    expect(screen.getByText('1 loaded, more available')).toBeInTheDocument();
+    expect(screen.getByText('More entries are available')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 1 loaded')).toBeInTheDocument();
     expect(screen.queryByText('Ledger 1')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-8')).toBeInTheDocument();
-    expect(screen.getAllByText('Showing 2 of 2').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Showing 1.2 of 2/).length).toBeGreaterThan(0);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('2');
   });
 
@@ -374,7 +384,7 @@ describe('FR-STK-041 floor: every control on the trace still works', () => {
     reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(8, { documentNumber: 'ISS-8' })], nextBeforeSeq: null });
     renderPage();
     await screen.findByText('ISS-9');
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText("Couldn't load more entries")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('ISS-8')).toBeInTheDocument();

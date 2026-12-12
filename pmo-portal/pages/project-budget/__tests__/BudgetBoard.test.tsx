@@ -53,6 +53,24 @@ describe('BudgetBoard', () => {
     }
   });
 
+  it('pages categories without dropping the full budget total', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => row({ id: `c${i}`, name: `Category ${String(i).padStart(2, '0')}` }));
+    render(<Harness rows={rows} />);
+    expect(within(table()).getByRole('row', { name: /Category 00/ })).toBeInTheDocument();
+    expect(within(table()).queryByRole('row', { name: /Category 50/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(within(table()).getByRole('row', { name: /Category 50/ })).toBeInTheDocument();
+    expect(within(table()).getByRole('row', { name: /Total/ })).toHaveTextContent('$200');
+  });
+
+  it('sorts all categories before taking the current page', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => row({ id: `c${50 - i}`, name: `Category ${String(50 - i).padStart(2, '0')}` }));
+    render(<Harness rows={rows} />);
+    await userEvent.click(within(table()).getByRole('button', { name: 'Category' }));
+    expect(within(table()).getByRole('row', { name: /Category 00/ })).toBeInTheDocument();
+    expect(within(table()).queryByRole('row', { name: /Category 50/ })).not.toBeInTheDocument();
+  });
+
   it('selects a category from its checkbox and shows the selection toolbar', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Labor' }));
@@ -98,9 +116,9 @@ describe('BudgetBoard', () => {
   it('does not report a view change when the view did not change', async () => {
     const onViewChange = vi.fn();
     render(<Harness onViewChange={onViewChange} />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Budget vs actual' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Budget view' }), 'actual');
     expect(onViewChange).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Budget view' }), 'forecast');
     expect(onViewChange).toHaveBeenCalledWith('forecast');
   });
 });

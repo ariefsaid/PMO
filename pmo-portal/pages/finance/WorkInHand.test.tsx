@@ -62,6 +62,17 @@ afterEach(cleanup);
 const rowOrder = () => screen.getAllByTestId(/^wih-row-/).map((r) => r.getAttribute('data-testid'));
 
 describe('Work in hand screen', () => {
+  it('pages currency rows and retains the contract context for work orders on later pages', async () => {
+    setData([
+      rated('c', 'Contract', '900000.00'),
+      ...Array.from({ length: 50 }, (_, i) => ({ ...rated(`w${i}`, `Order ${i}`, '500000.00'), kind: 'workOrder' as const, parentId: 'c' })),
+    ]);
+    renderPage();
+    expect(rowOrder()).toHaveLength(50);
+    await userEvent.click(screen.getByRole('button', { name: /next page/i }));
+    expect(rowOrder()).toHaveLength(1);
+    expect(screen.getByTestId(rowOrder()[0])).toHaveTextContent('Contract');
+  });
   it('lets a keyboard user focus the currency table to scroll through its figures', () => {
     setData([rated('c', 'Contract', '900000.00')]);
     renderPage();
@@ -92,6 +103,7 @@ describe('Work in hand screen', () => {
     renderPage();
     const header = screen.getByTestId('list-page-header');
     expect(header).toHaveTextContent('Work in hand');
+    expect(within(header).getByTestId('list-page-count')).toHaveTextContent('1 contract or work order');
     const page = header.parentElement as HTMLElement;
     expect(within(header).getByTestId('wih-as-of')).toBeInTheDocument();
     expect(within(screen.getByTestId('wih-capacity-summary')).getByText('No monthly capacity set')).toBeInTheDocument();
