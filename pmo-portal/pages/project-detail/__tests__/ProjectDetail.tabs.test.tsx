@@ -7,6 +7,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
+import { breadcrumbForPath } from '@/src/components/shell/routeMatch';
+import { useReturnNavigate } from '@/src/hooks/useListReturn';
+import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 const projectRows = [
@@ -121,7 +125,14 @@ vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => 
 
 import ProjectDetail from '../ProjectDetail';
 
-const renderAt = async (path: string, role = 'Project Manager', initialEntries = [path]) => {
+function ProjectTopBar() {
+  const location = useLocation();
+  const navigate = useReturnNavigate();
+  const parts = breadcrumbForPath(location.pathname, 'Innovate HQ', navigate, true, contextualListReturnNavigation(location.pathname, location.state));
+  return <header><Breadcrumb parts={parts} /></header>;
+}
+
+const renderAt = async (path: string, role = 'Project Manager', initialEntries = [path], waitForTabs = true) => {
   // AreaContent reads `window.location.search` for the work-order focus. Keep the browser URL and
   // MemoryRouter entry aligned so the test exercises the browser's real query-string behavior.
   window.history.replaceState({}, '', path);
@@ -129,6 +140,7 @@ const renderAt = async (path: string, role = 'Project Manager', initialEntries =
     <ImpersonationProvider realRole={role as never}>
       <MemoryRouter initialEntries={initialEntries}>
         <ToastProvider>
+          <ProjectTopBar />
           <Routes>
             <Route path="/projects" element={<ListLocation />} />
             <Route path="/projects/:projectId/:tab?" element={<ProjectDetail />} />
@@ -138,7 +150,7 @@ const renderAt = async (path: string, role = 'Project Manager', initialEntries =
       </MemoryRouter>
     </ImpersonationProvider>,
   );
-  await waitFor(() => expect(screen.getByRole('tablist', { name: /project sections/i })).toBeInTheDocument());
+  if (waitForTabs) await waitFor(() => expect(screen.getByRole('tablist', { name: /project sections/i })).toBeInTheDocument());
   return view;
 };
 
@@ -165,18 +177,31 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
       projectRows[0].status = previous;
     }
   });
-  it('builds the record trail from the project data and mounts its sections in the record shell', async () => {
+  it('shows the project path in the top bar and mounts sections without an in-page trail', async () => {
     await renderAt('/projects/p1');
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
+    const breadcrumb = screen.getByRole('navigation', { name: /breadcrumb/i });
+    expect(within(breadcrumb).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(breadcrumb).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+    expect(shell).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
     expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveAttribute('aria-labelledby', 'project-detail-tab-overview');
   });
 
-  it('AC-NAV-007 returns from a full project page through browser history to the filtered list', async () => {
-    await renderAt('/projects/p1', 'Project Manager', ['/projects?status=ongoing&q=Innovate', '/projects/p1']);
-    fireEvent.click(screen.getByRole('button', { name: /Back to Projects/i }));
+  it('uses the top-bar parent in place of a wide-screen Back to Projects button', async () => {
+    await renderAt('/projects/p1');
+    expect(screen.queryByRole('button', { name: /Back to Projects/i })).not.toBeInTheDocument();
+    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
+    expect(back).not.toBeVisible();
+    fireEvent.click(within(screen.getByRole('navigation', { name: /breadcrumb/i })).getByRole('link', { name: 'Projects' }));
+    await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects'));
+  });
+
+  it('keeps the phone back control on the project not-found state', async () => {
+    await renderAt('/projects/missing', 'Project Manager', ['/projects?status=ongoing&q=Innovate', '/projects/missing'], false);
+    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
+    expect(back.parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
+    fireEvent.click(back);
     await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects?status=ongoing&q=Innovate'));
   });
 
