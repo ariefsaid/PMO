@@ -56,12 +56,13 @@ vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
     h.snapshotEnabled = enabled;
     const fixture = homeNeedsHookFixture(homeNeedsSnapshot());
     const states: Record<string, unknown> = { dashboard: read("dashboard"), salesInvoices: read("invoices"), supplierTotals: useSupplierPayablesTotals("2026-10-27") };
+    const waiting = useWaitingForYou();
     if (h.snapshotPending) return {
       ...fixture,
       read: () => ({ ...pending, data: undefined, isSuccess: false, fetchStatus: 'fetching', refetch: vi.fn() }),
       waiting: { ...fixture.waiting, count: undefined, pendingKinds: ['procurement'], isPending: true },
     };
-    return { ...fixture, read: (key: string) => states[key] ?? fixture.read(key), waiting: useWaitingForYou() };
+    return { ...fixture, read: (key: string) => states[key] ?? fixture.read(key), waiting };
   } };
 });
 
