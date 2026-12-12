@@ -221,6 +221,7 @@ const JournalsPage: React.FC = () => {
           rowLabel={(r) => t('journals:list.rowLabel', 'Open {{memo}}', { memo: r.memo ?? r.ledger_name ?? '' })}
           state={rows.length === 0 ? 'empty' : undefined}
           emptyTitle={search.trim() ? t('journals:list.noMatch', 'No journals match this search') : t('journals:list.empty', 'No journals in these dates')}
+          emptySub={t('journals:list.emptySub', 'Journals appear here for the selected dates.')}
           emptyAction={canCreate && !search.trim() ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
           emptyActionVariant="outline"
           tableId="journals-table" />

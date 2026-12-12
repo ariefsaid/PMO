@@ -40,6 +40,7 @@
     "retry": "Retry sharing"
   },
   "states": {
+    "emptySub": "Meetings appear here when scheduled.",
     "archivedEmptySub": "Meetings you archive will appear here until you restore them.",
     "archivedEmptyTitle": "No meetings to show"
   },

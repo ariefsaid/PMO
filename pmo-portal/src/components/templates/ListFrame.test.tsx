@@ -78,6 +78,36 @@ describe('list frame', () => {
     expect(strip.compareDocumentPosition(screen.getByTestId('list-page-toolbar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('lets a normal grid grow with the page rather than limiting its height', () => {
+    viewport(true);
+    render(<DataTable engine="grid" rows={[{ id: '1' }]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} />);
+    expect(screen.getByTestId('dt-table-branch').style.maxHeight).toBe('');
+  });
+
+  it('does not put a count footer under an empty list', () => {
+    render(<ListPage title="Meetings" count={0} showing={{ shown: 0, total: 0 }}><p>No meetings yet</p></ListPage>);
+    expect(screen.queryByText('Showing 0 of 0')).not.toBeInTheDocument();
+  });
+
+  it('describes a numeric list count below the title', () => {
+    render(<ListPage title="Contacts" count={16} />);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 contacts');
+  });
+
+  it('can frame an empty list even without a toolbar', () => {
+    render(<ListPage title="Stock" forceFrame><p>No stock yet</p></ListPage>);
+    expect(screen.getByTestId('list-page-header')).toHaveClass('border-b');
+  });
+
+  it('paginates client rows after sorting and reports the visible range', async () => {
+    viewport(true);
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(51 - i).padStart(2, '0') }));
+    render(<DataTable engine="grid" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} defaultSort={{ key: 'id', dir: 'asc' }} total={51} paginateRows pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
+    expect(screen.getByText('01')).toBeInTheDocument();
+    expect(screen.queryByText('51')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+  });
+
   it('keeps native overflow available without adding a separate slider', () => {
     viewport(true);
     render(<DataTable engine="grid" rows={[{ id: '1' }]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} />);

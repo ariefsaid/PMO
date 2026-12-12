@@ -209,6 +209,9 @@ export interface ListPageProps {
   /** Page-specific phone toolbar layout refinements. */
   mobileToolbarClassName?: string;
 
+  /** Keep the list card when its current state has no toolbar or pager. */
+  forceFrame?: boolean;
+
   /** Embedded under a page that already names the list (a switch labels it): no second title, help or count chip. */
   hideHeader?: boolean;
 
@@ -281,6 +284,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   desktopToolbarClassName,
   mobileToolbarClassName,
   hideHeader = false,
+  forceFrame = false,
   banner,
   children,
   className,
@@ -643,7 +647,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const hasPager = Boolean(pagination && paginationTotal !== undefined);
   // The footer always reads "Showing x of y" when the counts are known; a pager already states its own range.
-  const showingFooterText = !hasPager && tableFooters === 0 ? showingText
+  const showingFooterText = !hasPager && tableFooters === 0 && (showing ? showing.shown > 0 : count !== 0) ? showingText
     ?? (count !== undefined && total !== undefined
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
       : null) : null;
@@ -651,7 +655,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   // Cards and figures share the list frame; the summary renders their dividing strip.
   const summaryInCard = summary;
   const hasListChrome = Boolean(
-    description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
+    forceFrame || description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
     || bulkBar || showing || showingFooterText || hasPager,
   );
 
@@ -673,7 +677,8 @@ export const ListPage: React.FC<ListPageProps> = ({
           helpSubject={helpSubject}
           subtitleLine={headerSubtitle}
           action={headerAction}
-          count={countLine ?? count}
+          countAsLine
+          count={countLine ?? (count !== undefined && typeof title === 'string' ? `${count} ${title.toLocaleLowerCase()}` : count)}
         />
       )}
       {sectionNavigation}

@@ -75,7 +75,7 @@ const StockTransfers: React.FC = () => {
 
   return (
     <div>
-      <ListPage sectionNavigation={<StockTabs />}
+      <ListPage forceFrame sectionNavigation={<StockTabs />}
         title={t('transfers.title')}
         count={twoStep ? rows.length : undefined}
         primaryAction={twoStep && realRole === effectiveRole ? <Link to="/stock/transfers/new"><Button variant="primary">{t('transfers.send')}</Button></Link> : undefined}
@@ -120,7 +120,7 @@ const StockTransfers: React.FC = () => {
         {!twoStep ? <ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} />
           : transfers.isPending ? <ListState variant="loading" rows={4} />
           : transfers.isError ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void transfers.refetch()} />
-          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} />
+          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} action={realRole === effectiveRole ? { label: t('transfers.send'), onClick: () => navigate('/stock/transfers/new') } : undefined} />
           : <DataTable<StockTransfer>
             rows={rows}
             columns={columns}

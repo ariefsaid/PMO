@@ -269,6 +269,7 @@ const Meetings: React.FC = () => {
           title={showArchived
             ? tMeetings('states.archivedEmptyTitle', 'No meetings to show')
             : t('meetings.states.emptyTitle', 'No meetings yet')}
+          sub={tMeetings('states.emptySub', 'Meetings appear here when scheduled.')}
           stateId="meetings-empty"
           role={realRole ?? undefined}
           action={canCreate ? { label: t('meetings.actions.new', 'New meeting'), onClick: () => openRecord('/meetings/new') } : undefined}

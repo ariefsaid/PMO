@@ -166,7 +166,7 @@ const StockOpeningHistory: React.FC = () => {
   ];
 
   return (
-    <ListPage sectionNavigation={<StockTabs />} title={t('stock:opening.title')}>
+    <ListPage forceFrame sectionNavigation={<StockTabs />} title={t('stock:opening.title')}>
       {!canLoad ? (
         <ListState variant="empty" icon="folder" title={t('stock:opening.notAdmin.title')} sub={t('stock:opening.notAdmin.sub')} />
       ) : loaded !== null ? (

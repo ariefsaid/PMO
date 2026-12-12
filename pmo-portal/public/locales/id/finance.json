@@ -1209,6 +1209,7 @@
     "columnTotal": "Total {{amount}}"
   },
   "billingPlan": {
+    "countLine": "{{count}} kandidat penagihan",
     "title": "Rencana penagihan",
     "entryLink": "Rencana penagihan",
     "statement": "Hanya kandidat. Tidak ada yang membuat klaim atau invoice dari sini.",

@@ -60,7 +60,7 @@ export interface DataTableGridProps<Row> {
   isLoading?: boolean;
   /** Shown in place of rows when there are none (the list's empty or error state). */
   emptyMessage?: React.ReactNode;
-  /** Bounds the grid's own scroll area so its header stays in view; defaults to the viewport less the shell. */
+  /** Optional height bound for a grid in a constrained surface. */
   maxHeight?: string;
 }
 
@@ -128,7 +128,7 @@ export function DataTableGrid<Row>({
   dense = false,
   isLoading = false,
   emptyMessage,
-  maxHeight = 'calc(100dvh - 22rem)',
+  maxHeight,
 }: DataTableGridProps<Row>) {
   const { t } = useTranslation();
   const gridI18n = useGridI18n();
@@ -391,8 +391,7 @@ export function DataTableGrid<Row>({
         width: 'fixed',
       }}
     >
-      {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
-          custom scroll area needs the Web Animations API and adds nothing the browser lacks here). */}
+      {/* Native horizontal overflow keeps wide tables reachable; normal lists grow with the page. */}
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).

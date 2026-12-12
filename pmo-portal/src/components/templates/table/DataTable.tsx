@@ -239,6 +239,8 @@ interface DataTablePropsBase<Row> {
   loadMoreLabel?: string;
   /** Numbered pages at the foot (needs `total`). When set, the "Load more" footer is replaced by the shared pager. */
   pagination?: PaginationState;
+  /** Slice the sorted client-side rows using the supplied page. */
+  paginateRows?: boolean;
   /** A qualifying note shown beside the page count. */
   footerNote?: React.ReactNode;
   /** Optional controlled multi-row selection. */
@@ -347,6 +349,7 @@ export function DataTable<Row>({
   loadMoreLabel,
   footerNote,
   pagination,
+  paginateRows = false,
   selection,
   onOverflowChange,
 }: DataTableProps<Row>) {
@@ -369,8 +372,11 @@ export function DataTable<Row>({
   const setSortExact = onSortChange
     ?? (isControlledSort ? (next: SortState | undefined) => { const key = next?.key ?? activeSort?.key; if (key) onSort?.(key); } : setInternalSort);
   const displayRows = useMemo(
-    () => (isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort)),
-    [isControlledSort, activeSort, rows, allColumns],
+    () => {
+      const sorted = isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort);
+      return paginateRows && pagination ? sorted.slice((pagination.page - 1) * pagination.pageSize, pagination.page * pagination.pageSize) : sorted;
+    },
+    [isControlledSort, activeSort, rows, allColumns, paginateRows, pagination],
   );
 
   const visibleColumns = useMemo(() => {
@@ -672,8 +678,8 @@ export function DataTable<Row>({
       {caveats.length > 0 && <p id={caveatId} className="border-t border-border/70 px-[var(--table-cell-inset)] py-2 text-control text-muted-foreground">
         {caveats.map((caveat, index) => <React.Fragment key={index}>{index > 0 && ' '}<span className="text-warning-foreground">*</span> {caveat.reason}{caveat.remedy && <> {caveat.remedy}</>}</React.Fragment>)}
       </p>}
-      {!frameHasPager && pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={rows.length} note={footerNote} />}
-      {(!frameHasPager || hasMore) && !pagination && (hasMore || total !== undefined) && (
+      {!frameHasPager && pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={displayRows.length} note={footerNote} />}
+      {(!frameHasPager || hasMore) && !pagination && (hasMore || (total !== undefined && total > 0)) && (
         <ListState
           variant="partial"
           partialLayout="centeredAction"

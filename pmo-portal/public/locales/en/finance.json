@@ -1209,6 +1209,7 @@
     "columnTotal": "{{amount}} total"
   },
   "billingPlan": {
+    "countLine": "{{count}} billing candidates",
     "title": "Billing plan",
     "entryLink": "Billing plan",
     "statement": "Candidates only. Nothing here raises a claim or an invoice.",

@@ -16,6 +16,8 @@ export interface PaginationState {
   onPageSizeChange?: (pageSize: number) => void;
   /** Pages on the server when the shown total is narrowed in the browser (a filter over one server page). */
   pageCount?: number;
+  /** Label a partial loaded total without implying the server has counted all rows. */
+  rangeLabel?: (range: { from: string; to: string; total: string }) => string;
 }
 
 /**
@@ -45,15 +47,14 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       <p role="status" className="text-xs text-muted-foreground tabular-nums">
-        {t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
+        {pagination.rangeLabel?.({ from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) }) ?? t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
       </p>
       {note && <span className="text-control text-muted-foreground">{note}</span>}
       {pageCount > 1 && (
         <nav aria-label={t('pagination.label', 'Pagination')} className="flex items-center sm:gap-1">
           <Button variant="ghost" size="sm" className={`${cell} ${page <= 1 ? dead : ''}`} disabled={page <= 1}
             aria-label={t('pagination.previousAria', 'Previous page')} onClick={() => onPageChange(page - 1)}>
-            <Icon name="chev" aria-hidden className="size-3.5 rotate-180 sm:hidden" />
-            <span className="hidden sm:inline">{t('pagination.previous', 'Previous')}</span>
+            <Icon name="chev" aria-hidden className="size-3.5 rotate-180" />
           </Button>
           {pageWindow(page, pageCount, wide ? 1 : 0).map((p, i) => p === 'gap'
             ? <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-muted-foreground">…</span>
@@ -66,8 +67,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
             ))}
           <Button variant="ghost" size="sm" className={`${cell} ${page >= pageCount ? dead : ''}`} disabled={page >= pageCount}
             aria-label={t('pagination.nextAria', 'Next page')} onClick={() => onPageChange(page + 1)}>
-            <span className="hidden sm:inline">{t('pagination.next', 'Next')}</span>
-            <Icon name="chev" aria-hidden className="size-3.5 sm:hidden" />
+            <Icon name="chev" aria-hidden className="size-3.5" />
           </Button>
         </nav>
       )}

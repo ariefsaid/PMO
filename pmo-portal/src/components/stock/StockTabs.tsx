@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useLocation } from 'react-router';
+import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { SectionNavigation, sectionLinkClass } from '@/src/components/blocks/Tabs';
@@ -22,7 +22,6 @@ const TransfersTab: React.FC = () => {
 export const StockTabs: React.FC = () => {
   const { t } = useTranslation('stock');
   const may = usePermission();
-  const { pathname } = useLocation();
   const auth = React.useContext(AuthContext);
   const hasProviders = Boolean(auth); // the Transfers tab reads the organisation's setting
   const tabs = [
@@ -36,7 +35,6 @@ export const StockTabs: React.FC = () => {
     { to: '/stock/at-risk', label: t('tabs.atRisk'), end: true },
     ...(may('create', 'stockItem') ? [{ to: '/stock/setup', label: t('tabs.setup'), end: true }] : []),
   ];
-  if (pathname === '/stock/opening' || pathname === '/stock/opening-history') return null;
   return (
     <SectionNavigation items={tabs} ariaLabel={t('tabs.label')}>
       {hasProviders && <TransfersTab />}

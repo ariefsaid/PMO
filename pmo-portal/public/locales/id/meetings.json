@@ -40,6 +40,7 @@
     "retry": "Coba lagi memuat berbagi"
   },
   "states": {
+    "emptySub": "Rapat yang dijadwalkan akan muncul di sini.",
     "archivedEmptySub": "Rapat yang Anda arsipkan akan muncul di sini sampai dipulihkan.",
     "archivedEmptyTitle": "Tidak ada rapat untuk ditampilkan"
   },

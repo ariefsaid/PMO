@@ -34,6 +34,13 @@ describe('the stock section strip', () => {
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['On hand', 'Materials', 'Documents', 'Ledger', 'Reorder', 'Usage standards', 'At risk']);
   });
 
+  it('keeps stock navigation on the opening stock screen', () => {
+    realRole = 'Admin';
+    renderStrip('/stock/opening');
+    expect(screen.getByRole('link', { name: 'Ledger' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'On hand' })).toBeInTheDocument();
+  });
+
   it('scrolls only the current section tab into view on mount and route change', async () => {
     realRole = 'Admin';
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});

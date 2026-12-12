@@ -1,4 +1,5 @@
 {
+  "countLine": "{{count}} kru",
   "linkedUser": "Pengguna terkait",
   "noLinkedUser": "Tanpa pengguna terkait",
   "saveBeforeSending": "Simpan kehadiran sebelum mengirim minggu ini.",
@@ -179,6 +180,7 @@
     "whoLends": "Hanya pengelola regu (administrator, eksekutif, manajer proyek) yang bisa meminjamkan pekerja. Hubungi salah satunya."
   },
   "leave": {
+    "countLine": "{{count}} permintaan cuti",
     "noTypesToChoose": "Belum ada jenis cuti. Admin menambahkannya di Pengaturan cuti.",
     "addType": "Tambah jenis",
     "adminOnly": "Hanya Admin yang dapat mengubah pengaturan cuti",

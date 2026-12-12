@@ -88,6 +88,17 @@ describe('BillingPlan', () => {
     expect(screen.queryByRole('button', { name: /claim|invoice|raise|bill/i })).toBeNull();
   });
 
+  it('pages accepted candidates without changing project-wide picks', () => {
+    setRows(Array.from({ length: 51 }, (_, index) => line({ key: `line-${index}`, value: 1, description: `Item ${index}` })));
+    renderPlan();
+    expect(screen.getAllByTestId('billing-plan-line')).toHaveLength(50);
+    fireEvent.click(screen.getByRole('button', { name: 'Pick all' }));
+    expect(screen.getByTestId('billing-plan-picked')).toHaveTextContent('51');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getAllByTestId('billing-plan-line')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Item 50/ })).toBeChecked();
+  });
+
   it('AC-MBP-011 a picked line that would pass the contract quantity warns but is never blocked', () => {
     setRows([line({ key: 'a', value: 7000, contractQuantity: 10 })]);
     renderPlan();
