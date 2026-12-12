@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { usePageAdminNotice } from '@/src/components/admin/AdminReadOnlyScope';
+import { usePageAdminNotice } from '@/src/components/admin/pageAdminNotice';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { SelectField } from '@/src/components/ui';

@@ -59,13 +59,14 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   const assetPage = Math.min(requestedAssetPage, Math.max(0, Math.ceil(loaded.length / 50) - 1));
   const rows = loaded.slice(assetPage * 50, (assetPage + 1) * 50);
   const lastRequested = useRef('');
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = assets;
   useEffect(() => {
     const key = `${requestedAssetPage}:${loaded.length}`;
-    if (requestedAssetPage * 50 >= loaded.length && assets.hasNextPage && !assets.isFetchingNextPage && !dirty && lastRequested.current !== key) {
+    if (requestedAssetPage * 50 >= loaded.length && hasNextPage && !isFetchingNextPage && !dirty && lastRequested.current !== key) {
       lastRequested.current = key;
-      void assets.fetchNextPage();
+      void fetchNextPage();
     }
-  }, [requestedAssetPage, loaded.length, assets.hasNextPage, assets.isFetchingNextPage, assets.fetchNextPage, dirty]);
+  }, [requestedAssetPage, loaded.length, hasNextPage, isFetchingNextPage, fetchNextPage, dirty]);
   const goToPage = async (next: number) => {
     const index = next - 1;
     if (dirty || assets.isFetchingNextPage) return;

@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 
-const PageHasAdminNotice = createContext(false);
+import { PageHasAdminNotice } from './pageAdminNotice';
 
 /** A settings page explains the shared restriction once before its controls. */
 export function AdminReadOnlyScope({ readOnly, renderNotice = true, children }: { readOnly: boolean; renderNotice?: boolean; children: React.ReactNode }) {
@@ -28,9 +28,6 @@ export function AdminReadOnlyScope({ readOnly, renderNotice = true, children }: 
   </PageHasAdminNotice.Provider>;
 }
 
-export function usePageAdminNotice() {
-  return useContext(PageHasAdminNotice);
-}
 
 /** Standalone settings retain their own notice; a page with the shared notice omits it. */
 export function AdminOnlyNotice({ as: Tag = 'p', children, ...props }: React.HTMLAttributes<HTMLElement> & { as?: 'p' | 'span' }) {

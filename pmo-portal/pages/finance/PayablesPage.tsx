@@ -194,7 +194,7 @@ const PayablesPage: React.FC = () => {
       cell: (row) => {
         const isLateAge = row.ageDays !== null && row.ageDays > 90;
         return agePending
-          ? <span aria-label={t('ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>
+          ? <span aria-label={t('ui:listState.loading', 'Loading…')} className="text-muted-foreground">…</span>
           : ageError
             ? <span title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} className="text-muted-foreground">—</span>
             : row.ageDays === null ? null : isLateAge
@@ -216,7 +216,7 @@ const PayablesPage: React.FC = () => {
     },
     {
       key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 120,
-      cell: (row) => <Button variant="outline" size="sm" aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); openProcurement(row.procurement.id); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</Button>,
+      cell: (row) => <Button variant="outline" size="sm" aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</Button>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
 
@@ -304,7 +304,7 @@ const PayablesPage: React.FC = () => {
     after: <div className="border-b">
       {ageingPending && <div className={AGEING_PANEL}><section aria-label={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} className="min-w-0">
         <h2 className="mb-2 text-[14px] font-semibold">{t('financeHub:hub.invoiceAge', 'Invoice age')}</h2>
-        <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
+        <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui:listState.loading', 'Loading…')} />
       </section></div>}
       {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={payablesPosition.retryAge} className="mb-5" />}
       {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}

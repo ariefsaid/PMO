@@ -440,7 +440,7 @@ export function breadcrumbForPath(
     return [
       { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
       ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
-      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []),
+      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []), // i18n-exempt: fallback label is replaced from i18nKey at render
     ];
   }
 
@@ -497,7 +497,7 @@ export function breadcrumbForPath(
   if (/^\/equipment\/assets\/[^/]+$/.test(pathname)) {
     return [
       { ...CHILD_PAGE_CRUMB['/equipment/assets'], href: '/equipment/assets', onClick: () => navigate?.('/equipment/assets') },
-      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []),
+      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []), // i18n-exempt: fallback label is replaced from i18nKey at render
     ];
   }
 

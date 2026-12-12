@@ -163,11 +163,12 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     return updated;
   });
   // A shared address can point past the first cursor page: follow cursors until it is available.
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = ledger;
   useEffect(() => {
-    if (requestedPage > loadedPages && ledger.hasNextPage && !ledger.isFetchingNextPage && !ledger.isFetchNextPageError) {
-      void ledger.fetchNextPage();
+    if (requestedPage > loadedPages && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
     }
-  }, [requestedPage, loadedPages, ledger.hasNextPage, ledger.isFetchingNextPage, ledger.isFetchNextPageError, ledger.fetchNextPage]);
+  }, [requestedPage, loadedPages, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
   const showCost = maySeePrices && rows.some((r) => r.valueDelta !== undefined);
 
   const columns: Column<StockLedgerRow>[] = useMemo(
