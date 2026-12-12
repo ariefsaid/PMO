@@ -13,6 +13,7 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -53,6 +54,15 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const [searchParams, setSearchParams] = useSearchParams();
   const openRecordId = searchParams.get('open');
   const openRecordType = searchParams.get('openType');
+  const afterFirstData = useAfterFirstData();
+  // Work-order links may request an action as soon as the tab opens.
+  const openWorkOrder = searchParams.has('wo') || searchParams.has('action') || searchParams.has('invoice') || Boolean(openRecordId && openRecordType?.startsWith('workOrder'));
+  const openBillingRecord = Boolean(openRecordId && openRecordType?.startsWith('billing'));
+  // Consuming a link must not unmount the panel and close its newly opened drawer.
+  const [workOrderStarted, setWorkOrderStarted] = React.useState(openWorkOrder);
+  const [billingStarted, setBillingStarted] = React.useState(openBillingRecord);
+  React.useEffect(() => { if (openWorkOrder) setWorkOrderStarted(true); }, [openWorkOrder]);
+  React.useEffect(() => { if (openBillingRecord) setBillingStarted(true); }, [openBillingRecord]);
   const may = usePermission();
   const { currentUser } = useAuth();
   const boq = useBoqItems(project.id);
@@ -368,9 +378,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         </section>
       )}
 
-      {canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
+      {afterFirstData && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
 
-      {!isCascadeError && children}
+      {(afterFirstData || openWorkOrder || workOrderStarted) && !isCascadeError && children}
 
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {
         const columns: Column<UnorderedLine>[] = [
@@ -416,7 +426,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         );
       })()}
 
-      {!isCascadeError && timeAndMaterials}
+      {(afterFirstData || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials}
 
       {!isCascadeError && selectedUnorderedLine && <Drawer open width="lg" title={selectedUnorderedLine.item.description}
         subtitle={`${selectedUnorderedLine.item.item_code} · ${selectedUnorderedLine.item.unit}`}

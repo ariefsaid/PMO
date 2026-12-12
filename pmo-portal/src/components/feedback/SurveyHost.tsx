@@ -4,6 +4,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useFeedbackSurveysEnabled } from '@/src/hooks/useFeedbackSurveys';
 import { useSurveyId } from '@/src/hooks/useSurveyId';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import {
   buildSurveyContext,
   canShowSurvey,
@@ -46,8 +47,9 @@ export const SurveyHost: React.FC = () => {
   const { pathname } = useLocation();
   // Read the in-flight save count at tick time. Optional context: the shell tests mount without a client.
   const queryClient = useContext(QueryClientContext);
+  const afterFirstData = useAfterFirstData();
   // A prompt never appears in the first week, so those users skip the survey lookups and the poll below.
-  const promptEligible = enabled && isPastFirstWeek(currentUser?.created_at, Date.now());
+  const promptEligible = afterFirstData && enabled && isPastFirstWeek(currentUser?.created_at, Date.now());
   const flowId = useSurveyId('firstFlow', promptEligible);
   const npsId = useSurveyId('nps', promptEligible);
 

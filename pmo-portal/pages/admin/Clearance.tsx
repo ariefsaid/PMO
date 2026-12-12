@@ -14,6 +14,7 @@ import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSectio
 import { useDocumentTypes } from '@/src/hooks/useDocumentExpiry';
 import { CanWrite } from '@/src/auth/usePermission';
 import { usePeople } from '@/src/hooks/usePeople';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import {
   useClearanceDue, useClearanceItemMutations, useClearanceItems, useClearanceSummary,
 } from '@/src/hooks/useClearance';
@@ -186,6 +187,7 @@ const PeopleSection: React.FC = () => {
 export default function Clearance() {
   const { t } = useTranslation('administration');
   const enabled = useOrgSwitch('clearance');
+  const afterFirstData = useAfterFirstData();
   if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'Couldn’t load this setting')} onRetry={() => void enabled.refetch()} />;
   if (enabled.isPending) return <ListState variant="loading" rows={3} />;
   if (!enabled.data) {
@@ -197,7 +199,7 @@ export default function Clearance() {
   return (
     <RecordStack className="min-w-0">
       <ItemsSection />
-      <PeopleSection />
+      {afterFirstData && <PeopleSection />}
     </RecordStack>
   );
 }

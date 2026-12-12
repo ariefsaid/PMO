@@ -69,7 +69,7 @@ import {
 import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { ShellSyncs, EligibleImpersonationProvider } from '@/src/components/shell/ShellSyncs';
+import { ShellSyncs, EligibleImpersonationProvider, AnalyticsPlanSync } from '@/src/components/shell/ShellSyncs';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { roleHasCapability } from '@/src/auth/builtInRoles';
 import { UserRole } from './types';
@@ -903,6 +903,7 @@ const Shell: React.FC = () => {
   return (
     <AfterFirstData>
     <ShellSyncs />
+    <AnalyticsPlanSync />
     <EligibleImpersonationProvider realRole={role}>
       <ToastProvider>
         {/* #2123: one tooltip delay group for the whole shell. 400ms of hover intent stops a
@@ -945,7 +946,7 @@ const Shell: React.FC = () => {
  */
 const ShellGate: React.FC = () => {
   const { currentUser } = useAuth();
-  return isLightAccount(currentUser) ? <LightShell /> : <Shell />;
+  return isLightAccount(currentUser) ? <AfterFirstData><AnalyticsPlanSync /><LightShell /></AfterFirstData> : <Shell />;
 };
 
 // ── Router (data router — enables router-level Back/Forward blocking) ──────

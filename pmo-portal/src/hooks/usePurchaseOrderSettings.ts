@@ -9,8 +9,9 @@ export const PO_SETTINGS_QUERY_KEY = 'purchase-order-settings';
 /**
  * Hook to read organisation-wide purchase order print settings (#2688).
  */
-export function usePurchaseOrderSettings() {
-  return useEnabledOffWhenModuleOff('modulePurchasingExtras', useOrgQuery([PO_SETTINGS_QUERY_KEY], () => repositories.procurement.purchaseOrderSettings()));
+export function usePurchaseOrderSettings(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled !== false;
+  return useEnabledOffWhenModuleOff('modulePurchasingExtras', useOrgQuery([PO_SETTINGS_QUERY_KEY], () => repositories.procurement.purchaseOrderSettings(), { enabled }), enabled);
 }
 
 /**

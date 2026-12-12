@@ -1,4 +1,5 @@
 import { ProjectStatementCatalogueContext, type ProjectStatementCatalogueValue } from './ProjectStatementCatalogueContext';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FinancialStatementsSection, type FinancialStatementsSectionState } from '@/src/components/financial-statements/FinancialStatementsSection';
@@ -216,6 +217,8 @@ const StandaloneProjectProfitLoss: React.FC<ProjectProfitLossSectionProps> = ({ 
 
 const ProjectProfitLossSection: React.FC<ProjectProfitLossSectionProps> = ({ projectId }) => {
   const shared = useContext(ProjectStatementCatalogueContext);
+  const afterFirstData = useAfterFirstData();
+  if (!afterFirstData) return null;
   return shared?.projectId === projectId
     ? <ProjectProfitLossWithReads {...shared} />
     : <StandaloneProjectProfitLoss projectId={projectId} />;

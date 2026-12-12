@@ -3,6 +3,7 @@ import { render, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import React from 'react';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   enabled: true,
@@ -13,9 +14,10 @@ const h = vi.hoisted(() => ({
   canShow: true,
   show: vi.fn(),
   flowCb: null as null | (() => void),
+  wanted: {} as Record<string, boolean>,
 }));
 vi.mock('@/src/hooks/useFeedbackSurveys', () => ({ useFeedbackSurveysEnabled: () => h.enabled }));
-vi.mock('@/src/hooks/useSurveyId', () => ({ useSurveyId: (k: string) => h.ids[k] ?? null }));
+vi.mock('@/src/hooks/useSurveyId', () => ({ useSurveyId: (k: string, wanted: boolean) => { h.wanted[k] = wanted; return wanted ? h.ids[k] ?? null : null; } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { created_at: h.createdAt } }) }));
 vi.mock('@/src/lib/analytics', () => ({
   surveysLive: () => h.live,
@@ -56,6 +58,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('AC-PHO-106 NPS for active users', () => {
+  it('defers prompted survey lookups until first content', () => {
+    const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}>{tree('/projects')}</AfterFirstDataContext.Provider>;
+    const view = render(wrap(false));
+    expect(h.wanted).toEqual({ firstFlow: false, nps: false });
+    view.rerender(wrap(true));
+    expect(h.wanted).toEqual({ firstFlow: true, nps: true });
+  });
   it('appears once, after a minute, for an active user past their first week at a calm moment', async () => {
     mount();
     await wait(30_000);

@@ -1,5 +1,5 @@
 /**
- * Speed map #3014 + #3043: the Approvals badge's read starts after the opening screen's data settled (or a ceiling), once for rail and
+ * Speed map #3014 + #3043: the Approvals badge's read starts after the opening screen's data settled, once for rail and
  * phone bar alike. Proof of gain without a trace: requests issued by the badge before the first data settles = 0, after = the same count read.
  */
 import React from 'react';
@@ -24,12 +24,13 @@ import { ApprovalsNavCount } from '../ApprovalsNavCount';
 const auth = { currentUser: { id: 'user-1', org_id: 'org-1' }, role: 'Admin' } as unknown as AuthContextValue;
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-function mount(client: QueryClient) {
+function mount(client: QueryClient, content: React.ReactNode = <h1>Opening screen</h1>) {
   return render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={auth}>
         <ImpersonationProvider realRole="Admin" demoEligibility="eligible">
           <AfterFirstData>
+            <main>{content}</main>
             <ApprovalsNavCount />
             <ApprovalsNavCount badge />
           </AfterFirstData>
@@ -52,7 +53,7 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(0);
     expect(screen.queryByText(/3 pending/)).not.toBeInTheDocument();
     release();
-    await advance(10);
+    await advance(30);
     expect(reads.started).toBe(2); // rail + phone bar mount together: one gate, the shared reads
     expect(screen.getAllByText(/3 pending/).length).toBe(2);
   });
@@ -64,14 +65,23 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
-  it('a screen that never goes quiet gets its badge at the ceiling', async () => {
+  it('waits for every loading status, even after a preceding status is ready', async () => {
+    mount(new QueryClient(), <><h1>Opening screen</h1><p role="status">Ready</p><p role="status">Items loading</p></>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    act(() => screen.getByText('Items loading').remove());
+    await advance(30);
+    expect(reads.started).toBe(2);
+  });
+
+  it('a screen that never goes quiet keeps the badge read deferred', async () => {
     const client = new QueryClient();
     void client.fetchQuery({ queryKey: ['never'], queryFn: () => new Promise<number>(() => undefined) });
     mount(client);
     await advance(3900);
     expect(reads.started).toBe(0);
     await advance(200);
-    expect(reads.started).toBe(2);
+    expect(reads.started).toBe(0);
   });
 
   it('a bare render (no gate provider) is unchanged: reads start at once', () => {

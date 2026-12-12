@@ -4,6 +4,13 @@ import { useDemoEligibility } from '@/src/hooks/useDemoEligibility';
 import { useOwnershipCacheSync } from '@/src/hooks/useOwnershipCacheSync';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAfterFirstData } from './afterFirstDataContext';
+import { useOrgPlanGroup } from '@/src/hooks/useOrgPlanGroup';
+
+/** Analytics metadata is optional chrome and must not compete with the opening route. */
+export const AnalyticsPlanSync: React.FC = () => {
+  useOrgPlanGroup(useAfterFirstData());
+  return null;
+};
 
 /**
  * ADR-0056: mount exactly once in the authenticated shell — seeds/clears the module-level

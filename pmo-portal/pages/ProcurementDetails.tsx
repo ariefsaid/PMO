@@ -1,4 +1,5 @@
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useStockItems } from '@/src/hooks/useStock';
 import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
@@ -191,6 +192,7 @@ const ProcurementDetails: React.FC = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const afterFirstData = useAfterFirstData();
   const { toast } = useToast();
   const bupotParams = new URLSearchParams(location.search);
   const bupotId = bupotParams.get('bupot');
@@ -214,7 +216,7 @@ const ProcurementDetails: React.FC = () => {
   const linkedDocs = linkedErpQuery.data ?? [];
   // The purchase rules explain a blocked first step in the Documents tab's ledger; no other tab shows them.
   const gates = useProcurementGates(tab === 'files').data;
-  const poSettingsQuery = usePurchaseOrderSettings();
+  const poSettingsQuery = usePurchaseOrderSettings({ enabled: tab === 'overview' });
   const mutations = useProcurementMutations(procurementId ?? '');
   const crud = useProcurementCrudMutations(procurementId ?? '');
   const recordMutations = useProcurementRecordMutations(procurementId ?? '');
@@ -1139,9 +1141,11 @@ const ProcurementDetails: React.FC = () => {
                 <Button variant="outline" size="sm" onClick={() => setVendorPickerOpen(false)}>{t('bupot.cancelSetVendor', 'Cancel')}</Button>
               </div>
             )}
-            {!isEngineer && <LinkedErpDocuments procurementId={p.id} />}
-            {!isEngineer && <AttachedJournalLines procurementId={p.id} projectId={p.project_id} />}
-            <ProcurementMicrosoftReferences procurementId={p.id} requestNumber={p.pr_number} createdAt={p.created_at} targets={attachTargets} />
+            {(afterFirstData || Boolean(location.hash)) && <>
+              {!isEngineer && <LinkedErpDocuments procurementId={p.id} />}
+              {!isEngineer && <AttachedJournalLines procurementId={p.id} projectId={p.project_id} />}
+              <ProcurementMicrosoftReferences procurementId={p.id} requestNumber={p.pr_number} createdAt={p.created_at} targets={attachTargets} />
+            </>}
           </RecordStack>
         )}
 

@@ -26,7 +26,7 @@ export { ORG_GROUP_TYPE } from '@/src/lib/analytics';
  * re-render does not re-send. Consent is enforced inside the analytics facade's client path (the same
  * guard as every other capture), so this hook never needs to know whether analytics is live.
  */
-export function useOrgPlanGroup(): void {
+export function useOrgPlanGroup(enabled = true): void {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id ?? null;
   // The plan read only feeds the consent-gated group call, so it is skipped when analytics is
@@ -38,7 +38,7 @@ export function useOrgPlanGroup(): void {
     // value the other could not read.
     queryKey: orgPlanGroupQueryKey(orgId),
     queryFn: () => repositories.orgFeature.currentPlan(),
-    enabled: Boolean(orgId) && analyticsLive,
+    enabled: enabled && Boolean(orgId) && analyticsLive,
     // Bounded freshness: a plan assigned from the Operator console in another session reaches this
     // tab within minutes; `invalidateFeatureState` still refreshes it immediately in the writer's own.
     ...SERVER_SESSION_QUERY_OPTIONS,
@@ -46,7 +46,7 @@ export function useOrgPlanGroup(): void {
   const planId = query.data?.plan_id ?? null;
 
   useEffect(() => {
-    if (!orgId || !planId) return;
+    if (!enabled || !orgId || !planId) return;
     trackOrgGroupPlan(orgId, planId);
-  }, [orgId, planId]);
+  }, [enabled, orgId, planId]);
 }
