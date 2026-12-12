@@ -3,7 +3,7 @@ import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/us
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Figure, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -616,11 +616,11 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
       <span data-testid="wo-billing-summary" aria-label={t('common:projectDetail.workOrders.billing.summaryTitle', 'Billing against work orders')} className="flex flex-wrap gap-x-4 gap-y-1">
         {billing.data.length > 1 && <span>
           <span className="text-muted-foreground">{t('common:projectDetail.workOrders.billing.stillToInvoice', 'Still to invoice')}</span>
-          <strong data-testid="wo-billing-total-still" className="ml-2 tabular-nums">{formatNumberWhole(billingTotals.stillToInvoice)}</strong>
+          <Figure data-testid="wo-billing-total-still" className="ml-2">{formatNumberWhole(billingTotals.stillToInvoice)}</Figure>
         </span>}
         {billingTotals.inDraft > 0 && <span>
           <span className="text-muted-foreground">{t('common:projectDetail.workOrders.billing.notSubmitted', 'Not yet submitted')}</span>{' '}
-          <strong data-testid="wo-billing-total-draft" className="ml-1 tabular-nums">{formatNumberWhole(billingTotals.inDraft)}</strong>
+          <Figure data-testid="wo-billing-total-draft" className="ml-1">{formatNumberWhole(billingTotals.inDraft)}</Figure>
         </span>}
       </span>
     </div>

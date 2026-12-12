@@ -4,6 +4,7 @@ import { RecordMenu, type RecordMenuItem } from './RecordMenu';
 import { cn } from '@/src/lib/ui/cn';
 import { Card } from '@/src/components/shadcn/card';
 import { Separator } from '@/src/components/shadcn/separator';
+import { Figure } from '@/src/components/blocks/figures';
 
 export type { RecordMenuItem };
 
@@ -11,6 +12,8 @@ export type { RecordMenuItem };
 export interface PageStat {
   label: string;
   value: React.ReactNode;
+  /** Render the value with the shared header-tier money figure part. */
+  figure?: boolean;
   /** The value in full, shown on hover where a long value is cut to one line (a plain-text value is its own title). */
   title?: string;
   /** When `compactStatsOnMobile` is set, facts marked secondary sit behind a tap on phone (<640px) so the active content starts above the fold. */
@@ -192,7 +195,17 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               <div key={i} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
                 {/* A name reads whole and wraps. */}
-                <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
+                {s.figure ? (
+                  <Figure
+                    tier="header"
+                    className="min-w-0 max-w-full self-start [overflow-wrap:anywhere]"
+                    title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}
+                  >
+                    {s.value}
+                  </Figure>
+                ) : (
+                  <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
+                )}
               </div>
             ))}
           </div>

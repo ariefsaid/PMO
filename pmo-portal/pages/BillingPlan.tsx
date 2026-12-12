@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Figure } from '@/src/components/blocks/figures';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -54,7 +55,7 @@ const LineRow: React.FC<{ c: PlanCandidate; picked: boolean; onToggle: () => voi
           <StatusPill variant="overdue" data-testid="billing-plan-over-limit">{t('billingPlan.overLimit', { count: limit, defaultValue_one: 'Over the {{count}}-day limit', defaultValue_other: 'Over the {{count}}-day limit' })}</StatusPill>
         )}
       </span>
-      <span className="col-start-2 tabular-nums text-control font-medium sm:col-start-auto sm:text-right">{formatCurrency(c.value, c.currency)}</span>
+      <Figure className="col-start-2 sm:col-start-auto sm:text-right">{formatCurrency(c.value, c.currency)}</Figure>
     </li>
   );
 };
@@ -153,18 +154,18 @@ const BillingPlan: React.FC = () => {
         <dl className="mt-2 grid grid-cols-1 gap-2 text-control sm:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">{t('billingPlan.target', 'Target')}</dt>
-            <dd data-testid="billing-plan-target" className="tabular-nums font-medium">
-              {target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set')}
+            <dd data-testid="billing-plan-target">
+              {target ? <Figure>{fmt(target.amount, target.currency)}</Figure> : t('billingPlan.noTarget', 'No target set')}
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">{t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount })}</dt>
-            <dd data-testid="billing-plan-picked" className="tabular-nums font-medium">{fmt(totals.counted, totals.countedCurrency)}</dd>
+            <dd data-testid="billing-plan-picked"><Figure>{fmt(totals.counted, totals.countedCurrency)}</Figure></dd>
           </div>
           <div>
             <dt className="text-muted-foreground">{totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target')}</dt>
-            <dd data-testid="billing-plan-remaining" className="tabular-nums font-medium">
-              {totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency)}
+            <dd data-testid="billing-plan-remaining">
+              {totals.remaining === null ? '—' : <Figure>{fmt(Math.abs(totals.remaining), totals.countedCurrency)}</Figure>}
             </dd>
           </div>
         </dl>

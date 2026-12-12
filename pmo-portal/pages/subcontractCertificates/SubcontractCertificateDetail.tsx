@@ -191,9 +191,9 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         status={<span data-testid="spc-status" data-status={c.status}><StatusPill variant={STATUS_VARIANT[c.status]}>{t(`subcontractCertificates:status.${c.status}`, STATUS_DEFAULT[c.status])}</StatusPill></span>}
         meta={project ? <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link> : undefined}
         stats={[
-          { label: t('subcontractCertificates:stat.gross', 'Certified work'), value: <span data-testid="spc-gross">{money(d.gross)}</span> },
-          { label: t('subcontractCertificates:stat.backcharge', 'Backcharges'), value: <span data-testid="spc-backcharge">{money(d.backcharge_total)}</span> },
-          { label: t('subcontractCertificates:stat.net', 'Payable'), value: <span data-testid="spc-net" className="text-metric">{money(d.net)}</span> },
+          { label: t('subcontractCertificates:stat.gross', 'Certified work'), value: <span data-testid="spc-gross">{money(d.gross)}</span>, figure: true },
+          { label: t('subcontractCertificates:stat.backcharge', 'Backcharges'), value: <span data-testid="spc-backcharge">{money(d.backcharge_total)}</span>, figure: true },
+          { label: t('subcontractCertificates:stat.net', 'Payable'), value: <span data-testid="spc-net">{money(d.net)}</span>, figure: true },
         ]}
         // One filled action for the state the certificate is in; the rest in the menu (screen rules: record pages).
         primaryAction={primaryAction}

@@ -1,4 +1,4 @@
-import { WithheldPrice } from '@/src/components/blocks/figures';
+import { Figure, WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
@@ -192,9 +192,9 @@ const PurchaseOrderPrintPage: React.FC = () => {
       align: 'right',
       width: '140px',
       render: (item) => (
-        <span className="tabular-nums font-mono text-sm">
+        <Figure className="font-mono">
           {!maySeePrices ? <WithheldPrice /> : item.rate == null ? t('purchaseOrderPrint.priceMissing', 'Price not recorded') : formatCurrency(Number(item.rate), currency)}
-        </span>
+        </Figure>
       ),
     },
     {
@@ -203,9 +203,9 @@ const PurchaseOrderPrintPage: React.FC = () => {
       align: 'right',
       width: '160px',
       render: (item) => (
-        <span className="tabular-nums font-mono text-sm font-semibold">
+        <Figure className="font-mono">
           {!maySeePrices ? <WithheldPrice /> : item.amount == null ? t('purchaseOrderPrint.priceMissing', 'Price not recorded') : formatCurrency(Number(item.amount), currency)}
-        </span>
+        </Figure>
       ),
     },
   ];
@@ -294,9 +294,9 @@ const PurchaseOrderPrintPage: React.FC = () => {
             <div className="w-full space-y-2 sm:w-72">
               <div className="flex items-center justify-between text-sm font-bold text-foreground">
                 <span>{t('purchaseOrderPrint.total', 'Order total')}:</span>
-                <span className="font-mono text-base tabular-nums">
+                <Figure className="font-mono">
                   {!maySeePrices ? <WithheldPrice /> : totalAmount == null ? t('purchaseOrderPrint.totalUnavailable', 'Total unavailable: some line amounts are missing') : formatCurrency(totalAmount, currency)}
-                </span>
+                </Figure>
               </div>
             </div>
           </div>

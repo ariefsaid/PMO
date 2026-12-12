@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Figure } from '@/src/components/blocks/figures';
 import { formatCurrency, formatNumber, formatShortMoney } from '@/src/lib/format';
 import { shownAmount, type CurrencyTotal } from '@/src/lib/procurement/listModel';
 
@@ -51,13 +52,13 @@ export const MoneyTotalLines: React.FC<MoneyTotalLinesProps> = ({ totals: allTot
       title={tooltip}
       aria-label={`${valueLabel}. ${tooltip}`}
       tabIndex={0}
-      className={`inline-flex flex-col items-start font-semibold tabular text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${lead ? 'text-[20px] leading-tight' : 'text-sm leading-snug'} ${className}`}
+      className={`inline-flex flex-col items-start text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
     >
       {empty ? (
-        <span>{zeroText}</span>
+        <Figure>{zeroText}</Figure>
       ) : (
         <>
-          {known.map((entry) => <span key={entry.total.currency}>{show(entry)}</span>)}
+          {known.map((entry) => <Figure key={entry.total.currency}>{show(entry)}</Figure>)}
           {partialLabel && <span className="text-sm font-normal text-muted-foreground">{partialLabel}</span>}
           {unknownLabel && <span className="text-sm font-normal text-muted-foreground">{unknownLabel}</span>}
         </>

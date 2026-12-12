@@ -155,4 +155,18 @@ describe('RecordHeader', () => {
     render(<RecordHeader icon={null} name="Project X" status="Active" />);
     expect(screen.queryByTestId('record-header-band')).not.toBeInTheDocument();
   });
+
+  it('renders money stats marked figure with the shared header figure tier', () => {
+    render(
+      <RecordHeader
+        icon={null}
+        name="Claim 1"
+        status="Submitted"
+        stats={[{ label: 'Amount', value: '$244.50', figure: true }]}
+      />,
+    );
+    const amount = screen.getByText('$244.50');
+    expect(amount).toHaveAttribute('data-figure-tier', 'header');
+    expect(amount).toHaveClass('text-group', 'font-semibold', 'tabular-nums');
+  });
 });
