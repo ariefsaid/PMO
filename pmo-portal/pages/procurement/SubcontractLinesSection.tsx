@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -152,81 +153,67 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
               </p>
             )}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-sm text-muted-foreground">
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">{t('subcontract.col.line', 'Line')}</th>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">{t('subcontract.col.unit', 'Unit')}</th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{t('subcontract.col.rate', 'Rate')}</th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{t('subcontract.col.po', 'PO qty')}</th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{t('subcontract.col.verified', 'Verified')}</th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{t('subcontract.col.billed', 'Billed')}</th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{t('subcontract.col.payable', 'Payable')}</th>
-                  <th scope="col" className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{t('subcontract.col.notOnPo', 'Verified, not on PO')}</th>
-                  <th scope="col" className="py-1.5 text-right font-semibold tabular tabular-nums">{t('subcontract.col.disputed', 'Disputed')}</th>
-                  {canRequestVariation && <th scope="col" className="py-1.5 pl-3 text-right font-semibold">{t('subcontract.variations.request', 'Variation')}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const days = r.verified_not_on_po > 0 && r.verified_at
-                    ? Math.max(0, Math.floor((now - new Date(r.verified_at).getTime()) / DAY_MS)) : null;
-                  return (
-                    <tr key={r.boq_item_id} className="border-b border-border/60 last:border-0">
-                      <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                        <span className="record-id font-semibold text-foreground">{r.item_code}</span>
-                        <span className="ml-2 text-muted-foreground">{r.description}</span>
-                      </th>
-                      <td className="py-1.5 pr-3">{r.unit}</td>
-                      <td className="py-1.5 pr-3 text-right tabular tabular-nums">{formatCurrency(r.rate, currency)}</td>
-                      <td className="py-1.5 pr-3 text-right tabular tabular-nums">{num(r.po_qty)}</td>
-                      <td className="py-1.5 pr-3 text-right tabular tabular-nums">{num(r.verified)}</td>
-                      <td className="py-1.5 pr-3 text-right tabular tabular-nums">{num(r.billed)}</td>
-                      <td className="py-1.5 pr-3 text-right font-semibold tabular tabular-nums">{num(r.payable)}</td>
-                      <td className="py-1.5 pr-3 text-right tabular tabular-nums">
-                        {num(r.verified_not_on_po)}
-                        {days !== null && (
-                          <span className="ml-2"><StatusPill variant="warn">
-                            {t('subcontract.lines.notOnPoAge', { count: days, defaultValue_one: 'verified, not on PO for {{count}} day', defaultValue_other: 'verified, not on PO for {{count}} days' })}
-                          </StatusPill></span>
-                        )}
-                      </td>
-                      <td className="py-1.5 text-right tabular tabular-nums">{num(r.disputed)}</td>
-                      {canRequestVariation && <td className="py-1.5 pl-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <Button variant="ghost" size="sm" onClick={() => setVariation({ row: r, origin: 'pre_work' })}>
-                            {t('subcontract.variations.preWorkAction', 'Pre-work')}
-                          </Button>
-                          {r.verified_not_on_po > 0 && <Button variant="outline" size="sm" onClick={() => setVariation({ row: r, origin: 'post_work' })}>
-                            {t('subcontract.variations.postWorkAction', 'Post-work')}
-                          </Button>}
-                        </div>
-                      </td>}
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="text-sm">
-                  <td colSpan={canRequestVariation ? 10 : 9} className="pt-2">
-                    <div className="flex flex-wrap justify-end gap-x-6 gap-y-1">
-                      <span>
-                        {t('subcontract.lines.billedTotal', 'Billed value')}{' '}
-                        <b data-testid="subcontract-billed-total" className="tabular tabular-nums">{billedKnown ? formatCurrency(billedTotal, currency) : dash}</b>
-                      </span>
-                      <span>
-                        {t('subcontract.lines.billLinesTotal', 'Bill lines total')}{' '}
-                        <b data-testid="subcontract-bill-lines-total" className="tabular tabular-nums">{billedKnown ? formatCurrency(billedTotal, currency) : dash}</b>
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
+        ) : (() => {
+          const columns: Column<SubcontractPoPositionRow>[] = [
+            {
+              key: 'line', header: t('subcontract.col.line', 'Line'), kind: 'primary', rowHeader: true, keepWhenBlank: true,
+              cell: (r) => <span><span className="record-id font-semibold text-foreground">{r.item_code}</span><span className="ml-2 text-muted-foreground">{r.description}</span></span>,
+            },
+            { key: 'unit', header: t('subcontract.col.unit', 'Unit'), keepWhenBlank: true, cell: (r) => r.unit },
+            { key: 'rate', header: t('subcontract.col.rate', 'Rate'), kind: 'money', align: 'num', keepWhenBlank: true, cell: (r) => formatCurrency(r.rate, currency) },
+            { key: 'po', header: t('subcontract.col.po', 'PO qty'), kind: 'number', align: 'num', keepWhenBlank: true, cell: (r) => num(r.po_qty) },
+            { key: 'verified', header: t('subcontract.col.verified', 'Verified'), kind: 'number', align: 'num', keepWhenBlank: true, cell: (r) => num(r.verified) },
+            { key: 'billed', header: t('subcontract.col.billed', 'Billed'), kind: 'number', align: 'num', keepWhenBlank: true, cell: (r) => num(r.billed) },
+            { key: 'payable', header: t('subcontract.col.payable', 'Payable'), kind: 'number', align: 'num', keepWhenBlank: true, cell: (r) => <span className="font-semibold">{num(r.payable)}</span> },
+            {
+              key: 'notOnPo', header: t('subcontract.col.notOnPo', 'Verified, not on PO'), kind: 'number', align: 'num', keepWhenBlank: true,
+              cell: (r) => {
+                const days = r.verified_not_on_po > 0 && r.verified_at
+                  ? Math.max(0, Math.floor((now - new Date(r.verified_at).getTime()) / DAY_MS)) : null;
+                return <>{num(r.verified_not_on_po)}{days !== null && (
+                  <span className="ml-2"><StatusPill variant="warn">
+                    {t('subcontract.lines.notOnPoAge', { count: days, defaultValue_one: 'verified, not on PO for {{count}} day', defaultValue_other: 'verified, not on PO for {{count}} days' })}
+                  </StatusPill></span>
+                )}</>;
+              },
+            },
+            { key: 'disputed', header: t('subcontract.col.disputed', 'Disputed'), kind: 'number', align: 'num', keepWhenBlank: true, cell: (r) => num(r.disputed) },
+            ...(canRequestVariation ? [{
+              key: 'variation', header: t('subcontract.variations.request', 'Variation'), kind: 'actions' as const, align: 'num' as const, keepWhenBlank: true,
+              cell: (r: SubcontractPoPositionRow) => (
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <Button variant="ghost" size="sm" onClick={() => setVariation({ row: r, origin: 'pre_work' })}>
+                    {t('subcontract.variations.preWorkAction', 'Pre-work')}
+                  </Button>
+                  {r.verified_not_on_po > 0 && <Button variant="outline" size="sm" onClick={() => setVariation({ row: r, origin: 'post_work' })}>
+                    {t('subcontract.variations.postWorkAction', 'Post-work')}
+                  </Button>}
+                </div>
+              ),
+            }] : []),
+          ];
+          return (
+            <DataTable<SubcontractPoPositionRow>
+              embedded
+              sortable={false}
+              rows={rows}
+              columns={columns}
+              rowKey={(r) => r.boq_item_id}
+              tableId="subcontract-lines"
+              accessibleName={t('subcontract.lines.title', 'Subcontract BoQ lines')}
+              totals={[
+                {
+                  key: 'billedTotal', label: t('subcontract.lines.billedTotal', 'Billed value'),
+                  values: { payable: <b data-testid="subcontract-billed-total" className="tabular tabular-nums">{billedKnown ? formatCurrency(billedTotal, currency) : dash}</b> },
+                },
+                {
+                  key: 'billLinesTotal', label: t('subcontract.lines.billLinesTotal', 'Bill lines total'),
+                  values: { payable: <b data-testid="subcontract-bill-lines-total" className="tabular tabular-nums">{billedKnown ? formatCurrency(billedTotal, currency) : dash}</b> },
+                },
+              ]}
+            />
+          );
+        })()}
 
         {exceptionRows.length > 0 && (
           <div data-testid="subcontract-cap-exceptions" role="status"
