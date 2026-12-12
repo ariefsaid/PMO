@@ -80,21 +80,21 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
     } catch (err) { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); }
   };
   return (
-    <RecordSection title={t('toolbox.title', 'Toolbox talk')} data-testid="safety-toolbox">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('toolbox.title', 'Toolbox talk')} data-testid="safety-toolbox">
       {detail.talks.length === 0 && <p className="text-muted-foreground">{t('toolbox.none', 'No toolbox talk recorded')}</p>}
       <ul className="divide-y divide-border">{detail.talks.map((x) => <TalkCard key={x.id} talk={x} detail={detail} roster={roster} editable={editable} seePeople={seePeople} />)}</ul>
       {editable && (
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void save(); }}>
+        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void save(); }}>
           <TextField label={t('toolbox.topic', 'Topic')} value={topic} onChange={setTopic} required />
           <TextField label={t('toolbox.presenter', 'Presenter')} value={presenter} onChange={setPresenter} required />
           <TextField label={t('toolbox.time', 'Held at')} type="time" value={time} onChange={setTime} required error={heldAt ? undefined : t("form.invalidWallTime", "This time does not exist in the organisation timezone")} />
           <TextField label={t('toolbox.visitor', 'Named visitor (optional)')} value={visitor} onChange={setVisitor} />
-          <fieldset className="sm:col-span-2">
+          <fieldset className="min-w-0 sm:col-span-2">
             <legend className="mb-1 font-medium">{t('toolbox.attendees', 'Attendees from the roster')}</legend>
             {roster.length === 0 && <p className="text-muted-foreground">{t('toolbox.noRoster', 'No one is rostered on this work order for this date')}</p>}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {roster.map((w) => (
-                <Checkbox key={w.worker_id} label={w.display_name} checked={picked.includes(w.worker_id)} onChange={(on) => setPicked((p) => (on ? [...p, w.worker_id] : p.filter((x) => x !== w.worker_id)))}>{w.display_name}</Checkbox>
+                <Checkbox key={w.worker_id} className="min-w-0 max-w-full [&>span:last-child]:min-w-0" label={w.display_name} checked={picked.includes(w.worker_id)} onChange={(on) => setPicked((p) => (on ? [...p, w.worker_id] : p.filter((x) => x !== w.worker_id)))}>{w.display_name}</Checkbox>
               ))}
             </div>
           </fieldset>
