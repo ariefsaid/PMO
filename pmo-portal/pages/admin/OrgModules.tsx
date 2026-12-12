@@ -27,12 +27,9 @@ export default function OrgModules() {
   );
   return (
     <div className="min-w-0 space-y-4">
-      <p className="max-w-prose text-control text-muted-foreground">
-        {t('admin.modules.intro', 'Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.')}
-      </p>
-      <SettingsSection title={t('admin.modules.title', 'Modules')}>
+      <SettingsSection title={t('admin.modules.title', 'Modules')} description={t('admin.modules.intro', 'Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.')}>
       {!canManage && <p className="px-4 pb-3 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</p>}
-      <SettingSlot><OrgSwitchSetting id="management-views" title={t('admin.modules.managementViews.label', 'Management views')} setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} controlPosition="end" showReadOnlyNotice={false} /></SettingSlot>
+      <SettingSlot><section id="management-views" tabIndex={-1} className="scroll-mt-4"><OrgSwitchSetting setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} controlPosition="end" showReadOnlyNotice={false} /></section></SettingSlot>
       {card('modulePeopleCrews', 'module-people-crews', t('admin.modules.peopleCrews.label', 'People and crews'),
         t('admin.modules.peopleCrews.helper', 'Built-in roles, the clearance checklist for site access, leave requests and crew loans.'))}
       {card('moduleSiteDay', 'module-site-day', t('admin.modules.siteDay.label', 'Site day'),

@@ -10,21 +10,24 @@ export interface SettingsSectionProps {
   /** A loading, error or empty message, between the title and the rows. */
   notice?: React.ReactNode;
   children?: React.ReactNode;
+  /** Actions belonging to this section. */
+  action?: React.ReactNode;
   className?: string;
 }
 
 /** A group of settings: a title and description on the page frame, then `SettingRow`s divided by a line in a white card. */
-export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, headingId: headingIdProp, description, notice, children, className }) => {
+export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, headingId: headingIdProp, description, notice, children, action, className }) => {
   const generatedId = React.useId();
   const headingId = headingIdProp ?? generatedId;
   return (
-    <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-card', className)}>
-      <div className="px-4 pb-3 pt-4">
+    <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-muted/40 p-1', className)}>
+      <div className="px-2 pb-3 pt-2">
         <h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>
         {description != null && description !== false && <p className="mt-0.5 max-w-prose text-control text-muted-foreground">{description}</p>}
       </div>
       {notice != null && notice !== false && <div className="flex flex-col gap-3 border-b border-border px-4 py-3 empty:hidden">{notice}</div>}
-      {children != null && children !== false && <div className="divide-y divide-border [&>[data-slot=setting-row]:first-child]:pt-0">{children}</div>}
+      {children != null && children !== false && <div data-slot="settings-rows" className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border">{children}</div>}
+      <div data-slot="settings-footer" className="flex justify-end gap-2 px-2 py-2 empty:hidden">{action}</div>
     </section>
   );
 };

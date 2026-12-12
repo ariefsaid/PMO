@@ -48,7 +48,7 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot>
             <OrgSwitchSetting setting="qsReportRevenue"
               label={t('siteReport:revenue.qsAccess', 'Quantity Surveyors see validated daily report revenue')}
-              helper={t('siteReport:revenue.qsAccessHelp', 'Shows frozen rates and amounts for one validated report. Other revenue and cost permissions stay unchanged.')} />
+              helper={t('siteReport:revenue.qsAccessHelp', 'Shows frozen rates and amounts for one validated report. Other revenue and cost permissions stay unchanged.')} controlPosition="end" />
           </SettingSlot>
           <SettingSlot><SiteCheckpointTemplate /></SettingSlot>
           <ModuleGate module="moduleSiteDay"><SettingSlot><SafetyLists /></SettingSlot></ModuleGate>

@@ -113,7 +113,8 @@ const OrgProjectNumberPattern: React.FC = () => {
   };
 
   return (
-    <section id="org-project-number-pattern" tabIndex={-1} className="scroll-mt-4" aria-label={t('admin.projectNumberPattern.title', 'Project number pattern')}>
+    <section id="org-project-number-pattern" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-2 md:gap-6" aria-label={t('admin.projectNumberPattern.title', 'Project number pattern')}>
+      <div>
       <h2 className="text-base font-semibold tracking-tight">
         {t('admin.projectNumberPattern.title', 'Project number pattern')}
       </h2>
@@ -126,7 +127,8 @@ const OrgProjectNumberPattern: React.FC = () => {
       <p className="mt-1 text-sm text-muted-foreground">
         {t('admin.projectNumberPattern.immutable', 'Applies to future proposals only.')}
       </p>
-      <div className="mt-3 max-w-md">
+      </div>
+      <div className="max-w-md">
         {loadFailed ? (
           <ListState
             variant="error"
