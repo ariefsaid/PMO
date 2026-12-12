@@ -427,7 +427,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
               </> : chosenProject ? <>
                 <p>{t('projectDetail.workOrderForm.setupMissing', 'Project tax is not configured. Ask Finance, an Executive or an Admin to set it up.')}</p>
                 <div className="flex flex-wrap items-center gap-x-3">
-                <a className="inline-flex min-h-11 items-center text-primary-text underline underline-offset-2" href={`/projects/${encodeURIComponent(chosenProject.value)}`} target="_blank" rel="noopener noreferrer">{t('projectDetail.workOrderForm.openTaxSetup', 'Open project tax setup (new tab)')}</a>
+                <a className="inline-flex min-h-11 items-center text-primary-text underline underline-offset-2" href={`/projects/${encodeURIComponent(chosenProject.value)}?edit=contract-value`} target="_blank" rel="noopener noreferrer">{t('projectDetail.workOrderForm.openTaxSetup', 'Open project tax setup (new tab)')}</a>
                 {project?.refresh && <button type="button" className="min-h-11 text-primary-text underline underline-offset-2 disabled:opacity-60" disabled={refreshingTax} onClick={() => { void refreshProjectTax(); }}>
                   {refreshingTax ? t('projectDetail.workOrderForm.refreshingTax', 'Refreshing project tax…') : t('projectDetail.workOrderForm.refreshTax', 'Refresh project tax')}
                 </button>}
