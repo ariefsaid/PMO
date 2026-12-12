@@ -521,6 +521,9 @@ select results_eq(
 
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select ok(exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e0'), 'legacy requester-absent purchase remains in the same client population');
+select is((select (e->'row'->>'total_value')::numeric from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e0'), 100::numeric,
+  'The requester-absent purchase retains its masked-view value in the home queue');
 select is(public.my_home_needs(null, true)->'sources', jsonb_build_object('approvals', public.my_home_needs()->'sources'->'approvals'), 'queue-only read preserves rows without other home sources');
 
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';

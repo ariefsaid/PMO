@@ -15,7 +15,7 @@
 -- Also: tenant isolation (org B's five overdue tasks never reach org A), and the security posture is unchanged
 -- (invoker, executable by authenticated, not by anon).
 begin;
-select plan(19);
+select plan(22);
 
 -- ── Orgs, users ─────────────────────────────────────────────────────────────────────────────────────────────────
 insert into organizations (id, name) values
@@ -250,6 +250,32 @@ select ok(
   and not has_function_privilege('anon', 'public.get_executive_dashboard()', 'EXECUTE'),
   'AC-1418-16b: executable by authenticated, not by anon (grants unchanged)'
 );
+
+-- A task can reach the same milestone directly and through a group. An archived group stops
+-- contributing, while a direct link continues to count independently of that group.
+insert into task_groups (id, org_id, project_id, name, milestone_id) values
+  ('07320000-0000-0000-0000-000000000301', '07320000-0000-0000-0000-000000000001',
+   '07320000-0000-0000-0000-0000000000d2', 'Rollup group', '07320000-0000-0000-0000-0000000000f3');
+insert into tasks (id, org_id, project_id, name, status, milestone_id, task_group_id) values
+  ('07320000-0000-0000-0000-000000000302', '07320000-0000-0000-0000-000000000001',
+   '07320000-0000-0000-0000-0000000000d2', 'Double-linked task', 'To Do',
+   '07320000-0000-0000-0000-0000000000f3', '07320000-0000-0000-0000-000000000301');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a1';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 2, 'A task linked both ways starts the milestone');
+reset role;
+update task_groups set archived_at = now() where id = '07320000-0000-0000-0000-000000000301';
+set local role authenticated;
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 2, 'A direct link counts when the group is archived');
+reset role;
+update tasks set milestone_id = null where id = '07320000-0000-0000-0000-000000000302';
+set local role authenticated;
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 1, 'An archived group alone does not start the milestone');
+reset role;
 
 select * from finish();
 rollback;
