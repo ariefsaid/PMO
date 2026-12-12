@@ -66,6 +66,7 @@ import { useProcurementBulkTransition, useProcurementDetail, useProcurementMutat
 import { getProcurementDetail, captureVendorInvoice } from '@/src/lib/db/procurementLifecycle';
 import { repositories } from '@/src/lib/repositories';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+import { retryUnlessRefused } from '@/src/lib/queryClient';
 
 // ---------------------------------------------------------------------------
 // Wrapper factory — each test gets a fresh QueryClient (mirrors useBudget.test.ts)
@@ -83,6 +84,22 @@ function makeWrapper() {
 
 describe('useProcurementDetail', () => {
   beforeEach(() => { vi.clearAllMocks(); actor.id = 'u1'; actor.role = 'Finance'; });
+
+  it('does not repeat a missing or inaccessible purchase read, but retries transient failures', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: retryUnlessRefused, retryDelay: 0 } } });
+    const Wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client: qc }, children);
+    vi.mocked(getProcurementDetail).mockRejectedValueOnce({ code: 'PGRST116' });
+    const denied = renderHook(() => useProcurementDetail('denied'), { wrapper: Wrapper });
+    await waitFor(() => expect(denied.result.current.isError).toBe(true));
+    expect(getProcurementDetail).toHaveBeenCalledTimes(1);
+    expect(denied.result.current.error).toMatchObject({ code: 'PGRST116' });
+
+    vi.mocked(getProcurementDetail).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const transient = renderHook(() => useProcurementDetail('transient'), { wrapper: Wrapper });
+    await waitFor(() => expect(transient.result.current.isSuccess).toBe(true));
+    expect(getProcurementDetail).toHaveBeenCalledTimes(3);
+  });
 
   it("AC-816 (hook): useProcurementDetail keys cache by ['procurement', orgId, id] and calls getProcurementDetail", async () => {
     const { Wrapper } = makeWrapper();

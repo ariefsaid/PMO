@@ -27,6 +27,7 @@ import { efakturRefusal } from '@/src/lib/efaktur';
 import { useStartRecordFolder } from '@/src/hooks/useStartRecordFolder';
 import { subcontractKeys } from '@/src/hooks/useSubcontract';
 import { procurementDetailKey, cachedProcurementProjectId, invalidateProcurementCase } from '@/src/hooks/procurementQueryKeys';
+import { retryUnlessRefused } from '@/src/lib/queryClient';
 
 // ---------------------------------------------------------------------------
 // Query key factory — org-scoped (mirrors useBudget pattern, AC-816)
@@ -50,6 +51,9 @@ export function useProcurementDetail(id: string | undefined, opts?: { lean?: boo
     queryKey: [...procurementDetailKey(orgId, id), currentUser?.id, currentUser?.role, ...(opts?.lean ? ['lean'] : [])],
     queryFn: () => (opts?.lean ? repositories.procurement.get(id!, { lean: true }) : repositories.procurement.get(id!)),
     enabled: Boolean(orgId && id),
+    // A single-row miss is the final not-found/no-access result, not a transient failure.
+    retry: (failureCount, error) => (error as { code?: unknown } | null)?.code !== 'PGRST116'
+      && retryUnlessRefused(failureCount, error),
   });
 }
 
