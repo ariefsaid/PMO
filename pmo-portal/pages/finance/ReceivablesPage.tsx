@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Tabs } from '@/src/components/blocks/Tabs';
-import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { SectionNavigation } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -87,11 +86,13 @@ export default function ReceivablesPage() {
   const { t } = useTranslation();
   const may = usePermission();
   const orgCurrency = useOrgCurrency();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const pagePosition = useReceivablesPagePosition();
   const { position, today, invoices, payments } = pagePosition;
   const { receivablesPending, receivablesError, cashPending, cashError } = pagePosition;
-  const view: ReceivablesView = searchParams.get('view') === 'payments' ? 'payments' : 'invoices';
+  const view: ReceivablesView = pathname.endsWith('/payments') || (pathname === '/finance/receivables' && searchParams.get('view') === 'payments') ? 'payments' : 'invoices';
   const canCreateInvoice = may('create', 'salesInvoice');
   const canCreatePayment = may('create', 'incomingPayment');
   const owed = useMemo(() => owedTotals(position), [position]);
@@ -140,36 +141,18 @@ export default function ReceivablesPage() {
   });
   const cashTile = moneyTileProps(today && !hasCurrentPayments ? { [orgCurrency]: 0 } : thisMonthCash.totals, orgCurrency);
 
-  const changeView = (nextView: ReceivablesView) => setSearchParams((current) => {
-    const next = new URLSearchParams(current);
-    if (nextView === 'invoices') next.delete('view');
-    else next.set('view', nextView);
-    next.delete('open');
-    return next;
-  }, { replace: true });
-  const openNewInvoice = () => setSearchParams((current) => {
-    const next = new URLSearchParams(current);
+  const viewHref = (nextView: ReceivablesView, update?: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(searchParams);
     next.delete('view');
     next.delete('open');
-    next.set('create', '1');
-    return next;
-  }, { replace: true });
-  const openNewPayment = () => setSearchParams((current) => {
-    const next = new URLSearchParams(current);
-    next.set('view', 'payments');
-    next.set('create', '1');
-    next.delete('open');
-    next.delete('invoice');
-    return next;
-  }, { replace: true });
-  const recordPayment = (invoice: SalesInvoiceRow) => setSearchParams((current) => {
-    const next = new URLSearchParams(current);
-    next.set('view', 'payments');
-    next.set('invoice', invoice.id);
-    next.set('create', '1');
-    next.delete('open');
-    return next;
-  }, { replace: true });
+    update?.(next);
+    const query = next.toString();
+    return `/finance/receivables/${nextView}${query ? `?${query}` : ''}`;
+  };
+  const changeView = (nextView: ReceivablesView) => navigate(viewHref(nextView), { replace: true });
+  const openNewInvoice = () => navigate(viewHref('invoices', (next) => next.set('create', '1')), { replace: true });
+  const openNewPayment = () => navigate(viewHref('payments', (next) => { next.set('create', '1'); next.delete('invoice'); }), { replace: true });
+  const recordPayment = (invoice: SalesInvoiceRow) => navigate(viewHref('payments', (next) => { next.set('invoice', invoice.id); next.set('create', '1'); }), { replace: true });
 
   // One short reason for a hidden figure: the count and the fact, nothing about the accounting system
   // (the page's help carries the why; the long sentence cost every hidden-figure state 6 words).
@@ -180,6 +163,10 @@ export default function ReceivablesPage() {
     <FigureScope>
     <ListPage
       title={t('finance:receivables.title', 'Receivables')}
+      sectionNavigation={<SectionNavigation ariaLabel={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} items={[
+        { to: viewHref('invoices'), active: view === 'invoices', label: pagePosition.invoiceCount === null ? t('finance:area.invoicesList', 'Invoices') : `${t('finance:area.invoicesList', 'Invoices')} · ${pagePosition.invoiceCount}` },
+        { to: viewHref('payments'), active: view === 'payments', label: pagePosition.paymentCount === null ? t('finance:area.paymentsList', 'Payments received') : `${t('finance:area.paymentsList', 'Payments received')} · ${pagePosition.paymentCount}` },
+      ]} />}
       help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
       helpSubject={t('finance:receivables.title', 'Receivables')}
       primaryAction={<div className="flex flex-wrap items-center gap-2">
@@ -247,20 +234,7 @@ export default function ReceivablesPage() {
 
       <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-3 min-w-0 sm:order-5">
         {/* ponytail: no outer card — the DataTable frame is the one container (no card inside a card). */}
-        <div className="mb-3">
-          <Tabs<ReceivablesView>
-            kind="section"
-            idBase="receivables-sections"
-            items={[
-              { value: 'invoices', label: pagePosition.invoiceCount === null ? t('finance:area.invoicesList', 'Invoices') : `${t('finance:area.invoicesList', 'Invoices')} · ${pagePosition.invoiceCount}` },
-              { value: 'payments', label: pagePosition.paymentCount === null ? t('finance:area.paymentsList', 'Payments received') : `${t('finance:area.paymentsList', 'Payments received')} · ${pagePosition.paymentCount}` },
-            ]}
-            value={view}
-            onChange={changeView}
-            ariaLabel={t('finance:area.viewInvoicesOrPayments', 'Receivables list')}
-          />
-        </div>
-        <div role="tabpanel" id={tabPanelId('receivables-sections', view)} aria-labelledby={tabId('receivables-sections', view)}>
+        <div>
           {view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />
             : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}

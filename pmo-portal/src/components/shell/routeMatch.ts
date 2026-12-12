@@ -135,6 +135,8 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   // #2681, #2682: the billing board and the billing plan are pages of the Receivables area, not rail modules.
   '/finance/billing-board': '/finance/receivables',
   '/finance/billing-plan': '/finance/receivables',
+  '/finance/receivables/invoices': '/finance/receivables',
+  '/finance/receivables/payments': '/finance/receivables',
   // 1124d-rolescreens: HR Officer read-only timesheet review list sits under Timesheets.
   '/timesheets/review': '/timesheets',
   // M8: Work in hand under Projects highlights Projects in the rail.
@@ -301,7 +303,9 @@ export function breadcrumbForPath(
         i18nKey: 'workInHand:title' },
     ];
   }
-  const financeArea = pathname.match(/^\/finance\/(receivables|payables|reports|statements)$/)?.[1];
+  const financeArea = /^\/finance\/receivables\/(invoices|payments)$/.test(pathname)
+    ? 'receivables'
+    : pathname.match(/^\/finance\/(receivables|payables|reports|statements)$/)?.[1];
   if (financeArea) {
     const labels: Record<string, string> = {
       receivables: 'Receivables',

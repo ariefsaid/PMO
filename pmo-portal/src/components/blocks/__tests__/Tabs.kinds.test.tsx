@@ -6,10 +6,18 @@ import { Tabs, SectionNavigation } from '../Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ViewToggle } from '../ViewToggle';
+import { duplicateSectionPage } from '@/test/sectionRowGuard';
 
 const items = [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }];
 
 describe('shared tab kinds', () => {
+  it('detects duplicate section rows in any page while ignoring dialogs', () => {
+    const page = document.createElement('main');
+    page.innerHTML = '<nav data-tab-kind="section"></nav><div role="dialog"><nav data-tab-kind="section"></nav></div>';
+    expect(duplicateSectionPage(page)).toBeNull();
+    page.insertAdjacentHTML('beforeend', '<div data-tab-kind="section"></div>');
+    expect(duplicateSectionPage(page)).toBe(page);
+  });
   it('renders section navigation as links in one non-wrapping scroll strip', () => {
     render(<MemoryRouter initialEntries={['/one']}><SectionNavigation ariaLabel="Sections" items={[
       { to: '/one', label: 'One', end: true }, { to: '/two', label: 'Two', end: true },
@@ -45,6 +53,23 @@ describe('shared tab kinds', () => {
     }
   });
 
+  it('shows a scroll cue for an overflowing list view on a phone', async () => {
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 200 });
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 500 });
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
+    try {
+      render(<ListPage title="Stock" viewsConfig={{ options: items, value: 'one', onChange: () => {}, ariaLabel: 'Views' }}><p>Rows</p></ListPage>);
+      expect(await screen.findByRole('button', { name: /scroll tabs right/i })).toBeVisible();
+      expect(screen.getByTestId('status-filter-scroll')).toHaveClass('scroll-fade-x');
+    } finally {
+      vi.unstubAllGlobals();
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client); else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+      if (scroll) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scroll); else Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
+    }
+  });
+
   it('keeps a section row above the list card and allows only one section row in the page', () => {
     const { container } = render(<MemoryRouter initialEntries={['/one']}><main><ListPage title="Stock" sectionNavigation={
       <SectionNavigation ariaLabel="Sections" items={[{ to: '/one', label: 'One', end: true }]} />
@@ -56,9 +81,9 @@ describe('shared tab kinds', () => {
     expect(sections[0].closest('[data-slot="card"]')).toBeNull();
   });
 
-  it('uses the section strip on a record even when the old phone selector was requested', () => {
+  it('uses the section strip on a record', () => {
     render(<MemoryRouter><RecordShell trail={[]} header={<h1>Record</h1>} items={items} value="one" onChange={() => {}}
-      ariaLabel="Record sections" idBase="record" mobileNavigation="select"><p>Record content</p></RecordShell></MemoryRouter>);
+      ariaLabel="Record sections" idBase="record"><p>Record content</p></RecordShell></MemoryRouter>);
     expect(screen.getByRole('tablist', { name: 'Record sections' })).toHaveAttribute('data-tab-kind', 'section');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });

@@ -48,7 +48,7 @@ describe('RecordShell', () => {
     expect(onChange).toHaveBeenCalledWith('documents');
   });
 
-  it('the phone area picker carries a tab\'s count after its label (#3282)', () => {
+  it('the phone section strip carries a tab\'s count after its label (#3282)', () => {
     render(
       <MemoryRouter>
         <RecordShell<'overview' | 'documents'>
@@ -59,7 +59,6 @@ describe('RecordShell', () => {
           onChange={() => {}}
           ariaLabel="Work order sections"
           idBase="wo"
-          mobileNavigation="select"
           mobileSelectorTestId="wo-area-select"
         >
           <p>Overview content</p>
@@ -67,9 +66,9 @@ describe('RecordShell', () => {
       </MemoryRouter>,
     );
 
-    const picker = within(screen.getByTestId('wo-area-select')).getByRole('combobox');
-    expect(within(picker).getByRole('option', { name: 'Documents 3' })).toBeInTheDocument();
-    expect(within(picker).getByRole('option', { name: 'Overview' })).toBeInTheDocument();
+    const strip = within(screen.getByTestId('wo-area-select')).getByRole('tablist');
+    expect(within(strip).getByRole('tab', { name: /Documents\s*3/ })).toBeInTheDocument();
+    expect(within(strip).getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
   });
 
   it('keeps single-section content but hides the tab bar', () => {

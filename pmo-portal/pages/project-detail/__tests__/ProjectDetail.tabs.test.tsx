@@ -207,15 +207,13 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeInTheDocument();
   });
 
-  it('keeps every project area reachable from the phone section picker without a sideways tab strip', async () => {
+  it('keeps project sections reachable from the scrollable phone strip', async () => {
     await renderAt('/projects/p1');
 
-    const picker = screen.getByRole('combobox', { name: 'Project sections' });
-    expect(picker.closest('[data-testid="mobile-project-area-select"]')).toHaveClass('md:hidden');
-    expect(screen.getByTestId('project-section-tabs')).toHaveClass('hidden', 'md:block');
-    expect(within(picker).getByRole('option', { name: 'Materials' })).toBeInTheDocument();
-
-    fireEvent.change(picker, { target: { value: 'budget' } });
+    const strip = within(screen.getByTestId('mobile-project-area-select')).getByRole('tablist', { name: 'Project sections' });
+    expect(strip).toHaveClass('overflow-x-auto', 'flex-nowrap');
+    expect(within(strip).getByRole('tab', { name: 'Materials' })).toBeInTheDocument();
+    fireEvent.click(within(strip).getByRole('tab', { name: 'Budget' }));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Budget', selected: true })).toBeInTheDocument());
   });
 

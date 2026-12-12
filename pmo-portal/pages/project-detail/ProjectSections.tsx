@@ -305,11 +305,9 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         onChange={setArea}
         ariaLabel={sectionsLabel}
         idBase="project-detail"
-        mobileNavigation="select"
         mobileSelectorTestId="mobile-project-area-select"
         tabsTestId="project-section-tabs"
         tabsInsetFirstTab="panel"
-        tabListClassName="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
         onTabIntent={preloadTab}
       >
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">

@@ -21,7 +21,8 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { ImportButton } from '@/src/components/import';
 import { makeStockLocationImportDescriptor } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { useOdooConnection } from '@/src/hooks/useOdoo';
 import { useProjectIdentity } from '@/src/hooks/useProjects';
 import {
@@ -63,6 +64,7 @@ function useErrorCopy() {
  */
 const StockSetup: React.FC = () => {
   const { t } = useTranslation('stock');
+  const navigate = useNavigate();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   // View-as shares the real login, so the server cannot tell it apart: the page must keep it read-only (FR-STK-064).
@@ -183,35 +185,22 @@ const StockSetup: React.FC = () => {
     <ListPage sectionNavigation={<StockTabs />}
       title={t('setup.title')}
       count={state === undefined ? rows.length : undefined}
-      primaryAction={canCreate && (
-        <>
-          {tab === 'warehouses' && <ImportButton entity="warehouse" descriptor={locationImport} onImported={() => void warehouses.refetch()} />}
-          <Button variant="primary" onClick={() => setForm({ tab, row: null })}>
+      primaryAction={(
+        <span className="flex items-center gap-2">
+          <RecordMenu ariaLabel={t('ui:table.options', 'Options')} items={[
+            { key: 'stock', label: t('setup.backToStock'), onSelect: () => navigate('/stock') },
+            { key: 'materials', label: t('setup.materialsLink', 'Materials list'), testId: 'stock-setup-materials-link', onSelect: () => navigate('/stock/materials') },
+            ...(may('manage', 'warehouse') ? [{ key: 'opening', label: t('setup.openingLink'), onSelect: () => navigate('/stock/opening') }] : []),
+            ...(odooConnected ? [{ key: 'directories', label: t('setup.odooDirectories'), onSelect: () => navigate('/master-data/product') }] : []),
+          ]} />
+          {canCreate && tab === 'warehouses' && <ImportButton entity="warehouse" descriptor={locationImport} onImported={() => void warehouses.refetch()} />}
+          {canCreate && <Button variant="primary" onClick={() => setForm({ tab, row: null })}>
             <Icon name="plus" />
             {newLabel}
-          </Button>
-        </>
+          </Button>}
+        </span>
       )}
     >
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <Link to="/stock" className="touch-target inline-flex min-h-9 items-center gap-1 rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <Icon name="back" className="size-4" aria-hidden="true" />{t('setup.backToStock')}
-        </Link>
-        {/* #3275: the item list moved out of setup; this is the way there from the settings. */}
-        <Link to="/stock/materials" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-testid="stock-setup-materials-link">
-          {t('setup.materialsLink', 'Materials list')}
-        </Link>
-        {may('manage', 'warehouse') && (
-          <Link to="/stock/opening" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {t('setup.openingLink')}
-          </Link>
-        )}
-        {odooConnected && (
-          <Link to="/master-data/product" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {t('setup.odooDirectories')}
-          </Link>
-        )}
-      </div>
       {canKeepers && ownership === 'external' && <p className="my-3 text-sm text-muted-foreground">{t('siteWork.tags.connectedUnavailable')}</p>}
       {((canKeepers || canThreshold) && tagsEnabled) && <div className="my-4 flex flex-wrap items-start gap-2" data-testid="stock-setup-settings">
         {canKeepers && tagsEnabled && <div className="has-[[aria-expanded=true]]:basis-full"><Button variant="outline" aria-expanded={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}>{t('siteWork.tags.manage')}</Button>

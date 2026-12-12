@@ -41,6 +41,23 @@ export interface TabsProps<V extends string = string> {
   className?: string;
 }
 
+const sectionTrackClass = 'flex h-11 min-w-0 flex-nowrap justify-start gap-0.5 overflow-x-auto whitespace-nowrap border-b border-border';
+
+/** One overflow cue for route sections and in-card views. */
+export function TabScrollCue({ direction = 'right', onClick, surface = 'canvas' }: {
+  direction?: 'left' | 'right'; onClick: () => void; surface?: 'canvas' | 'card';
+}) {
+  const { t } = useTranslation('common');
+  const left = direction === 'left';
+  return <button type="button" aria-label={left ? t('ui:tabs.scrollLeft', 'Scroll tabs left') : t('ui:tabs.scrollRight', 'Scroll tabs right')}
+    onClick={onClick}
+    className={cn('absolute top-0 z-10 flex size-11 items-center text-muted-foreground [&_svg]:size-4',
+      left ? 'left-0 justify-start bg-gradient-to-r pl-1' : 'right-0 justify-end bg-gradient-to-l pr-1',
+      surface === 'card' ? 'from-card via-card/90 to-transparent' : 'from-surface-canvas via-surface-canvas/90 to-transparent')}>
+    <span className={left ? 'rotate-180' : undefined}><Icon name="chev" /></span>
+  </button>;
+}
+
 /**
  * In-page tabs (`ptabs`) on Base UI Tabs: underlined active tab; arrow/Home/End roving focus with
  * activation on focus (WAI-ARIA automatic activation) comes from the library.
@@ -72,7 +89,6 @@ export function Tabs<V extends string = string>({
   kind,
 }: TabsProps<V>) {
   const pill = kind ? kind === 'view' : variant === 'pill';
-  const { t } = useTranslation('common');
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
   const revealActive = useRef<() => void>(() => {});
@@ -170,30 +186,20 @@ export function Tabs<V extends string = string>({
 
   return (
     <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
-    <div className="relative flex min-w-0 items-center gap-1">
-    {!pill && overflow.left && (
-      <button
-        type="button"
-        aria-label={t('ui:tabs.scrollLeft', 'Scroll tabs left')}
-        disabled={!overflow.left}
-        onClick={() => nudge(-1)}
-        className="mb-4 flex size-11 shrink-0 disabled:invisible items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:bg-surface-hover hover:text-foreground [&_svg]:size-4"
-      >
-        <span className="rotate-180"><Icon name="chev" /></span>
-      </button>
-    )}
+    <div className={cn('relative min-w-0', pill ? 'mb-3' : 'mb-4')}>
+    {overflow.left && <TabScrollCue direction="left" surface={pill ? 'card' : 'canvas'} onClick={() => nudge(-1)} />}
     <TabsList
       variant={pill ? 'default' : 'line'}
       data-tab-kind={pill ? 'view' : 'section'}
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
-      style={{ maskImage: edgeMask, scrollPaddingInline: 'var(--space-content-inset)' }}
+      style={{ maskImage: edgeMask, scrollPaddingInline: '44px' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
         pill
-          ? 'mb-3 flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap bg-secondary'
-          : 'mb-4 flex h-11 w-auto min-w-0 flex-1 flex-nowrap justify-start gap-0.5 whitespace-nowrap border-b border-border p-0',
+          ? 'flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap justify-start gap-0.5 whitespace-nowrap bg-secondary group-data-[orientation=horizontal]/tabs:h-9'
+          : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -217,7 +223,7 @@ export function Tabs<V extends string = string>({
               pill
                 ? 'h-full flex-none shrink-0 snap-start px-3 data-active:font-medium'
                 : cn(
-                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start rounded-none border-0 px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
+                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start rounded-none border-0 px-4 font-normal data-active:font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0',
                   insetFirstTab === 'panel'
                     ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                     : insetFirstTab
@@ -227,12 +233,12 @@ export function Tabs<V extends string = string>({
             )}
           >
             <span className="min-w-0 truncate">{t.label}</span>
-            {t.count != null && t.countPresentation === 'inline' && (
+            {t.count != null && (!pill || t.countPresentation === 'inline') && (
               <span className="ml-1.5 shrink-0 tabular text-support font-normal text-muted-foreground">
                 {t.count}
               </span>
             )}
-            {t.count != null && t.countPresentation !== 'inline' && (
+            {t.count != null && pill && t.countPresentation !== 'inline' && (
               // The number is part of the tab's accessible name (a11y: count read in label, not color-only).
               <Badge variant="secondary" radius="full" className="ml-1.5 font-normal tabular-nums">{t.count}</Badge>
             )}
@@ -241,24 +247,14 @@ export function Tabs<V extends string = string>({
         );
       })}
     </TabsList>
-    {!pill && overflow.right && (
-      <button
-        type="button"
-        aria-label={t('ui:tabs.scrollRight', 'Scroll tabs right')}
-        disabled={!overflow.right}
-        onClick={() => nudge(1)}
-        className="mb-4 flex size-11 shrink-0 disabled:invisible items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:bg-surface-hover hover:text-foreground [&_svg]:size-4"
-      >
-        <Icon name="chev" />
-      </button>
-    )}
+    {overflow.right && <TabScrollCue surface={pill ? 'card' : 'canvas'} onClick={() => nudge(1)} />}
     </div>
     </LibraryTabs>
   );
 }
 
 export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
-  'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
+  'inline-flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
   isActive ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
 );
 
@@ -269,7 +265,6 @@ export function SectionNavigation({ items, ariaLabel, children }: {
   children?: React.ReactNode;
 }) {
   const { pathname } = useLocation();
-  const { t } = useTranslation('common');
   const ref = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
@@ -289,17 +284,14 @@ export function SectionNavigation({ items, ariaLabel, children }: {
   return (
     <div className="relative mb-4 min-w-0">
       <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
-        className={cn('flex min-w-0 flex-nowrap gap-x-0.5 overflow-x-auto border-b border-border', more && 'scroll-fade-x')}>
+        style={{ scrollPaddingInline: '44px' }}
+        className={cn(sectionTrackClass, more && 'scroll-fade-x')}>
         {items.map((item) => item.active === undefined
           ? <NavLink key={item.to} to={item.to} end={item.end} className={sectionLinkClass}>{item.label}</NavLink>
           : <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{item.label}</Link>)}
         {children}
       </nav>
-      {more && <button type="button" aria-label={t('ui:tabs.scrollRight', 'Scroll tabs right')}
-        onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })}
-        className="absolute right-0 top-0 flex size-11 items-center justify-end bg-gradient-to-l from-surface-canvas via-surface-canvas/90 to-transparent pr-1 text-muted-foreground [&_svg]:size-4">
-        <Icon name="chev" />
-      </button>}
+      {more && <TabScrollCue onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
     </div>
   );
 }

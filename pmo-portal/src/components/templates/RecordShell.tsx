@@ -50,9 +50,6 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   ariaLabel: string;
   idBase: string;
   back?: { label: string; onBack: () => void; phoneOnly?: boolean; testId?: string; className?: string };
-  /** @deprecated All records use the shared scrollable section strip. */
-  mobileNavigation?: 'tabs' | 'select';
-  mobileSelectorClassName?: string;
   mobileSelectorTestId?: string;
   tabListClassName?: string;
   tabsTestId?: string;

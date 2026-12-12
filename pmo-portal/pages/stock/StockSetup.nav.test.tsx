@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -22,11 +23,13 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 
 import StockSetup from './StockSetup';
 
+const LocationProbe = () => <output data-testid="location">{useLocation().pathname}</output>;
+
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <MemoryRouter initialEntries={['/stock/setup']}><StockSetup /></MemoryRouter>
+        <MemoryRouter initialEntries={['/stock/setup']}><StockSetup /><LocationProbe /></MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -40,24 +43,27 @@ beforeEach(() => {
 });
 
 describe('Stock setup navigation (#2448)', () => {
-  it('offers a back link to Stock', async () => {
+  it('keeps the Stock and materials destinations in the header menu', async () => {
     odoo.getConnection.mockResolvedValue({ status: 'inactive', activated: false });
     renderPage();
-    const back = await screen.findByRole('link', { name: /back to stock/i });
-    expect(back).toHaveAttribute('href', '/stock');
+    await userEvent.click(await screen.findByRole('button', { name: /options/i }));
+    expect(screen.getByTestId('stock-setup-materials-link')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: /back to stock/i }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/stock');
   });
 
   it('links into the Odoo directories when Odoo is connected', async () => {
     odoo.getConnection.mockResolvedValue({ status: 'active', activated: true });
     renderPage();
-    const link = await screen.findByRole('link', { name: /odoo directories/i });
-    expect(link).toHaveAttribute('href', '/master-data/product');
+    await userEvent.click(await screen.findByRole('button', { name: /options/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /odoo directories/i }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/product');
   });
 
   it('hides the directories link when Odoo is not connected', async () => {
     odoo.getConnection.mockResolvedValue({ status: 'inactive', activated: false });
     renderPage();
-    await screen.findByRole('link', { name: /back to stock/i });
-    expect(screen.queryByRole('link', { name: /odoo directories/i })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: /options/i }));
+    expect(screen.queryByRole('menuitem', { name: /odoo directories/i })).toBeNull();
   });
 });

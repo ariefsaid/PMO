@@ -9,6 +9,8 @@ import { PageHeader } from './PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
+import { TabScrollCue } from '@/src/components/blocks/Tabs';
+import { scrollBehavior } from '@/src/lib/motion';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
@@ -212,6 +214,19 @@ export interface ListPageProps {
 /** Keeps the active pill scrolled into view in a horizontally scrollable mobile pill strip. */
 function ScrollSelectedIntoView({ value, className, children }: { value: string; className: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const scroller = ref.current;
+    if (!scroller) return;
+    const measure = () => setMore(scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1);
+    measure();
+    scroller.addEventListener('scroll', measure, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(scroller);
+    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure);
+    mutations?.observe(scroller, { childList: true, subtree: true, characterData: true });
+    return () => { scroller.removeEventListener('scroll', measure); observer?.disconnect(); mutations?.disconnect(); };
+  }, []);
   useEffect(() => {
     const scroller = ref.current;
     const selected = scroller?.querySelector<HTMLElement>('[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]');
@@ -222,8 +237,11 @@ function ScrollSelectedIntoView({ value, className, children }: { value: string;
     }
   }, [value]);
   return (
-    <div ref={ref} data-testid="status-filter-scroll" className={className}>
-      {children}
+    <div className="relative min-w-0 flex-1">
+      <div ref={ref} data-testid="status-filter-scroll" className={cn(className, more && 'scroll-fade-x')}>
+        {children}
+      </div>
+      {more && <TabScrollCue surface="card" onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
     </div>
   );
 }
@@ -521,7 +539,7 @@ export const ListPage: React.FC<ListPageProps> = ({
               <div className="flex min-w-0 items-start gap-2 border-b px-3">
                 <ScrollSelectedIntoView
                   value={viewsConfig.value}
-                  className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-fade-x [&_button]:whitespace-nowrap"
+                  className="flex min-w-0 items-center gap-2 overflow-x-auto [&_button]:whitespace-nowrap"
                 >
                   {renderViewPills()}
                   {viewsConfig.savedViewsSlot}

@@ -358,11 +358,9 @@ const WorkOrderDetail: React.FC = () => {
         onChange={setArea}
         ariaLabel={areasLabel}
         idBase="wo"
-        mobileNavigation="select"
         mobileSelectorTestId="wo-area-select"
         tabsTestId="wo-area-tabs"
         tabsInsetFirstTab="panel"
-        tabListClassName="mb-0! pr-8"
         onTabIntent={prefetchFromTab}
       >
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
