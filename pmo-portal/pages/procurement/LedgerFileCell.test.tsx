@@ -28,6 +28,18 @@ describe('document-preview AC-008 ledger attach shows the typed SharePoint recov
 });
 
 describe('ledger multi-file cell', () => {
+  it('shows the embedded files in its drawer without fetching the file list again', async () => {
+    render(
+      <ToastProvider>
+        <LedgerFileCell type="GR" recordId="gr-1" systemNumber="GR-1" fileHref="p/a.pdf" fileTitle="a.pdf" fileCount={2}
+          files={[{ id: 'f1', title: 'a.pdf', file_path: 'p/a.pdf', archived_at: null }, { id: 'f2', title: 'embedded.pdf', file_path: 'p/embedded.pdf', archived_at: null }]}
+          canWrite={false} procurementId="pr-1" uploadedById={null} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /2 files for GR-1/i }));
+    expect(await screen.findByText('embedded.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('b.pdf')).not.toBeInTheDocument();
+  });
   it('clicking "N files" opens a list of the record\'s files', async () => {
     render(
       <ToastProvider>
