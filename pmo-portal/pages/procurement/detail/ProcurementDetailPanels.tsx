@@ -329,7 +329,7 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
               return (
                 <div key={kind}>
                   <p className="mb-1 text-control font-medium text-foreground">{t(`money.${kind}`, moneyLabels[kind])}</p>
-                  <p className={`${lead ? 'text-metric font-semibold' : 'text-group font-medium'} whitespace-nowrap text-foreground tabular-nums`}>
+                  <p className="text-group font-medium whitespace-nowrap text-foreground tabular-nums">
                     {formatCurrency(figure.amount ?? 0, procurement.currency)}
                   </p>
                   {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}

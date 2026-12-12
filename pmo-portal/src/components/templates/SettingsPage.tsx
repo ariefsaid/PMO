@@ -23,6 +23,7 @@ interface Entry { el: HTMLElement; title: string }
 export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, back, action, children }) => {
   const body = React.useRef<HTMLDivElement>(null);
   const [entries, setEntries] = React.useState<Entry[]>([]);
+  const [active, setActive] = React.useState<string>('');
 
   React.useEffect(() => {
     const root = body.current;
@@ -38,19 +39,43 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
     return () => observer.disconnect();
   }, []);
 
+  React.useEffect(() => {
+    if (entries.length > 0 && !entries.some((e) => e.title === active)) {
+      setActive(entries[0].title);
+    }
+  }, [entries, active]);
+
   return (
     <div className="min-w-0">
       {back}
-      <h1 className="mb-4 text-group font-semibold text-foreground">{title}</h1>
+      <h1 className="mb-4 text-page font-semibold text-foreground">{title}</h1>
       <div className="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6">
-        <nav aria-label={navLabel} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-          {entries.map((e) => (
-            <Button key={e.title} type="button" variant="ghost" size="sm" className="shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground"
-              onClick={() => e.el.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-              {e.title}
-            </Button>
-          ))}
-        </nav>
+        <div className="relative min-w-0">
+          <nav aria-label={navLabel} className="flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0">
+            {entries.map((e) => {
+              const isActive = e.title === active;
+              return (
+                <Button
+                  key={e.title}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-current={isActive ? 'true' : undefined}
+                  className={isActive
+                    ? 'shrink-0 justify-start bg-secondary font-semibold text-nav-active-text hover:bg-secondary'
+                    : 'shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground'}
+                  onClick={() => {
+                    setActive(e.title);
+                    e.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  {e.title}
+                </Button>
+              );
+            })}
+          </nav>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent lg:hidden" />
+        </div>
         <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 sm:gap-6">
           {children}
           {action != null && <div className="flex justify-end rounded-lg bg-muted px-3 py-2 lg:sticky lg:bottom-0">{action}</div>}

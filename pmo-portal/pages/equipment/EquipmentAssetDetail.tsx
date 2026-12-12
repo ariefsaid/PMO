@@ -77,7 +77,7 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
       } },
     { key: 'amount', header: t('equipment:allocations.amount', 'Amount'), align: 'num',
       cell: (r) => r.amount == null ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums">{money(Number(r.amount), r.project_id)}</span> },
-    { key: 'why', kind: 'actions', sortable: false, header: <span className="sr-only">{t('equipment:allocations.how', 'Calculation')}</span>,
+    { key: 'why', kind: 'actions', sortable: false, align: 'num', size: 48, minSize: 48, maxSize: 48, header: <span className="sr-only">{t('equipment:allocations.how', 'Calculation')}</span>,
       cell: (r) => r.status === 'usage_only' ? null : (
         <Button variant="ghost" size="sm" aria-expanded={open.has(rowId(r))}
           aria-label={t('equipment:allocations.howLabel', 'Show how this was calculated for {{month}}', { month: formatMonthYear(fromIso(r.month)) })}

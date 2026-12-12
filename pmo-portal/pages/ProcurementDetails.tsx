@@ -855,7 +855,7 @@ const ProcurementDetails: React.FC = () => {
   const inspectionTab: ProcTab = tab === 'files' ? 'files' : 'overview';
   if (inspectionOnly) return <FigureScope>
     <RecordShell
-      parentInBreadcrumb={!p.project || !p.project_id}
+      parentInBreadcrumb
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
         {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
@@ -972,7 +972,7 @@ const ProcurementDetails: React.FC = () => {
     {/* The record frame (as on the project record): one header panel holding identity, status, the stage band, money,
         actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
     <RecordShell
-      parentInBreadcrumb={!p.project || !p.project_id}
+      parentInBreadcrumb
       trail={trail}
       header={procurementHeader}
       back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
