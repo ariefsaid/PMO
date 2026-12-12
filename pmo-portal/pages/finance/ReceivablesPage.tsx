@@ -188,7 +188,7 @@ export default function ReceivablesPage() {
         {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
       </div>}
     >
-      <div className="flex min-w-0 flex-col p-3">
+      <div className="flex min-w-0 flex-col">
       <div className="order-2 mb-3"><FigureHiddenLine /></div>
 
       <div className={view === 'payments' ? 'order-6 min-w-0' : 'order-4 max-sm:order-5 min-w-0'}>
@@ -214,7 +214,7 @@ export default function ReceivablesPage() {
           />
           <KPITile
             icon="inbox" tone="green" label={t('finance:receivables.receivedThisMonth', 'Received this month')}
-            caption={!cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonthWithAmount', '{{delta}} vs last month ({{previous}})', { delta: cashDelta, previous: formatTileMoney((lastMonthCash.totals[cashComparisonCurrency] ?? 0) / 100, cashComparisonCurrency) }) : undefined}
+            caption={!cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonth', '{{delta}} vs last month', { delta: cashDelta }) : undefined}
             value={cashPending || cashError || thisMonthCash.unknown ? null : cashTile.value} exactValue={cashPending || cashError || thisMonthCash.unknown ? undefined : cashTile.exactValue} loading={cashPending} error={cashError}
             unavailableReason={!cashPending && !cashError && thisMonthCash.unknown ? t('finance:receivables.receiptUnknown', { defaultValue: '{{count}} receipt amounts unknown', count: thisMonthCash.unknown }) : undefined}
             help={t('finance:receivables.receivedHelp', 'Cash received on non-cancelled payments dated in this calendar month, compared with the previous calendar month.')}

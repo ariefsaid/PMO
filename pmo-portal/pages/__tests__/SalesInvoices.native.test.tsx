@@ -400,7 +400,10 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'client');
     expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?view=invoices&group=client');
     expect(screen.getByRole('button', { name: /Acme Energy\s*2/ })).toBeInTheDocument();
-    expect(screen.getByText(/Open balance/)).toBeInTheDocument();
+    // The group's open balance reads like the page's tiles: whole units, never a cents amount.
+    const openBalance = screen.getByText(/Open balance/);
+    expect(openBalance).toHaveTextContent(/Open balance IDR\s*1M/);
+    expect(openBalance).not.toHaveTextContent('1,000,000.00');
   });
 
   it('shows the project manager avatar and name under the project in the invoice table', () => {
