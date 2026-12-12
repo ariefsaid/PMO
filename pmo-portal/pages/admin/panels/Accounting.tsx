@@ -1,5 +1,7 @@
 import React from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { SettingsGroups } from '@/src/components/admin/SettingsGroup';
 import { AdminSection, SettingSlot } from '../SettingSlot';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
@@ -36,6 +38,8 @@ import type { PanelProps } from './types';
 export default function AccountingPanel({ label }: PanelProps) {
   const { t } = useTranslation(['common', 'billingSteps']);
   const may = usePermission();
+  const afterFirstData = useAfterFirstData();
+  const { hash } = useLocation();
   return (
     <div data-testid="administration-panel-accounting" className="min-w-0">
       <SectionName name={label('accounting')} />
@@ -53,6 +57,7 @@ export default function AccountingPanel({ label }: PanelProps) {
           <SettingSlot split><OrgVendorTaxAccounts /></SettingSlot>
           <SettingSlot split><OrgDownPaymentItem /></SettingSlot>
         </AdminSection>
+        {(afterFirstData || Boolean(hash)) && <>
         <AdminSection id="accounting-approvals" title={settingsGroupLabel(t, 'accounting-approvals')}>
           <SettingSlot split><SpendApprovers /></SettingSlot>
           <SettingSlot split><OrgProcurementGates /></SettingSlot>
@@ -78,6 +83,7 @@ export default function AccountingPanel({ label }: PanelProps) {
           <SettingSlot><BudgetAccountMap /></SettingSlot>
           <SettingSlot><ExpenseAccountMap /></SettingSlot>
         </AdminSection>
+        </>}
       </SettingsGroups>
       </AdminReadOnlyScope>
     </div>

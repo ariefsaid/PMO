@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 // Each Administration panel body sits on the settings template: SettingsSection (data-settings-section) and SettingRow (data-slot=setting-row).
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
@@ -63,6 +64,22 @@ const props = { label: (id: string) => id, isOperator: false, orgId: 'o' } as un
 const inTemplate = (c: HTMLElement) => { expect(c.querySelector('[data-settings-section]')).not.toBeNull(); expect(c.querySelector('[data-slot="setting-row"]')).not.toBeNull(); };
 
 describe('administration sections render inside the settings template', () => {
+  it('loads the accounting header and tax settings before lower groups', () => {
+    const page = (ready: boolean) => <MemoryRouter><AfterFirstDataContext.Provider value={ready}><AccountingPanel {...props} /></AfterFirstDataContext.Provider></MemoryRouter>;
+    const view = render(page(false));
+    expect(screen.getByText('AccountingStatus')).toBeInTheDocument();
+    expect(screen.getByText('OrgTaxDefault')).toBeInTheDocument();
+    expect(screen.queryByText('SpendApprovers')).not.toBeInTheDocument();
+    expect(screen.queryByText('BudgetAccountMap')).not.toBeInTheDocument();
+    view.rerender(page(true));
+    expect(screen.getByText('SpendApprovers')).toBeInTheDocument();
+    expect(screen.getByText('BudgetAccountMap')).toBeInTheDocument();
+  });
+  it('opens a linked accounting setting immediately', () => {
+    render(<MemoryRouter initialEntries={['/administration/accounting#work-order-checklist']}><AfterFirstDataContext.Provider value={false}><AccountingPanel {...props} /></AfterFirstDataContext.Provider></MemoryRouter>);
+    expect(screen.getByText('SpendApprovers')).toBeInTheDocument();
+    expect(document.getElementById('work-order-checklist')).toBeInTheDocument();
+  });
   it('People', () => { const { container } = render(<MemoryRouter><PeoplePanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByTestId('administration-panel-people')).toBeInTheDocument(); });
   it('Accounting', () => { const { container } = render(<MemoryRouter><AccountingPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#accounting-tax')).not.toBeNull(); });
   it('Projects', () => { const { container } = render(<MemoryRouter><ProjectsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#projects-site')).not.toBeNull(); });

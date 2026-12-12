@@ -98,8 +98,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [readyRef, readyNear] = useNearViewport();
   const near = (seen: boolean) => !overview || seen;
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
-  const needs = useNeedsYou(role);
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead);
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
+  // The shell gate is sticky across navigation, so also wait for this Home's own first read.
+  const needs = useNeedsYou(role, afterFirstData && !figures.dashboardPending);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
@@ -119,7 +120,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const purchaseReads = finance && (near(readyNear) || figures.mayBeEmpty);
   const procurements = useProcurements({ homeReadyToPay: true, enabled: purchaseReads });
   const pipeline = useSalesPipeline({ enabled: near(salesNear) || figures.mayBeEmpty });
-  // The home snapshot already carries the budget review (the same database function): one read, never a second call of it.
+  // The later snapshot still supplies budget review to its dependent panels.
   const standaloneBudgetReview = useFinanceBudgetReview(!needs.sourceRead);
   const budgetReview = needs.sourceRead ? needs.sourceRead<BudgetReviewRow[]>('budgetReview') : standaloneBudgetReview;
   const orgCurrency = useOrgCurrency();
@@ -200,7 +201,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     || Boolean(figures.pipeline?.projects?.length);
   if (!figures.todayPending && !figures.periodPending && !figures.pipelinePending && !(finance && procurements.isPending) && !needs.isPending
     && !figures.dashboardError && !figures.periodError && !figures.pipelineError && !needs.isError && figures.isEmpty && !hasEvidence) {
-    return <div className="space-y-4"><h1 className="text-page font-bold">{t('dashboard:hub.company.title', 'Dashboard')}</h1><ListState variant="empty" icon="grid" title={t('dashboard:hub.company.emptyTitle', 'No company activity yet')} sub={t('dashboard:hub.company.emptySub', 'Projects, sales, billing, and purchasing will appear here as records are added.')} /></div>;
+    return <div className="space-y-4" data-first-content="ready"><h1 className="text-page font-bold">{t('dashboard:hub.company.title', 'Dashboard')}</h1><ListState variant="empty" icon="grid" title={t('dashboard:hub.company.emptyTitle', 'No company activity yet')} sub={t('dashboard:hub.company.emptySub', 'Projects, sales, billing, and purchasing will appear here as records are added.')} /></div>;
   }
 
   // "Waits on you": one row per kind, each a link to the fix.
@@ -523,7 +524,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       <FigureScope>
         <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-        <div data-company-role={role} data-home-layout="overview">
+        <div data-company-role={role} data-home-layout="overview" data-first-content={figures.dashboardPending ? 'pending' : 'ready'}>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
           <DashboardPage
             header={(
@@ -572,7 +573,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     <FigureScope>
       <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused">
+      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={figures.dashboardPending ? 'pending' : 'ready'}>
         {header}
         {waitsEl}
         {finance ? <>{overdueCard}{readyCard}</> : offTrackEl}

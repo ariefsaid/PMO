@@ -5,12 +5,14 @@
  * something does.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import type { Role } from '@/src/auth/AuthContext';
 import { ReadsHarness } from '@/test/readInventory';
 import { recordReads, type ReadCall } from '@/test/readCalls';
 import ProcurementDetails from './ProcurementDetails';
 vi.unmock('@/src/hooks/usePurchaseOrderSettings');
+vi.mock('./procurement/AttachedJournalLines', () => ({ AttachedJournalLines: () => <div data-testid="attached-journal-section" /> }));
 
 const rec = (id: string, extra: Record<string, unknown> = {}) => ({ id, procurement_id: 'proc-001', org_id: 'org-1', created_at: '2026-01-10T00:00:00Z', files: [], ...extra });
 const procurement = (over: Record<string, unknown> = {}) => ({
@@ -50,6 +52,17 @@ async function open(role: Role, tab: string, over: Record<string, unknown> = {},
 const has = (reads: string[], part: string) => reads.some((r) => r.includes(part));
 
 describe('purchase print settings ordering', () => {
+  it('loads the document ledger before the lower journal section', async () => {
+    recordReads((c) => c.name === 'rest/procurements' && c.single ? procurement() : undefined);
+    const page = (ready: boolean) => <ReadsHarness role="Admin" path="/procurement/proc-001/files" route="/procurement/:procurementId/:tab?">
+      <AfterFirstDataContext.Provider value={ready}><ProcurementDetails /></AfterFirstDataContext.Provider>
+    </ReadsHarness>;
+    const view = render(page(false));
+    expect(await screen.findByRole('heading', { name: 'Pipes' })).toBeInTheDocument();
+    expect(screen.queryByTestId('attached-journal-section')).not.toBeInTheDocument();
+    view.rerender(page(true));
+    expect(await screen.findByTestId('attached-journal-section')).toBeInTheDocument();
+  });
   it('reads purchase order print settings only where purchase order printing is shown', async () => {
     expect(has(await open('Admin', 'timeline'), 'purchase_order_settings')).toBe(true);
     expect(has(await open('Admin', 'files'), 'purchase_order_settings')).toBe(true);

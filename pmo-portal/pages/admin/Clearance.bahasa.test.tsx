@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+import { repositories } from '@/src/lib/repositories';
 
 vi.mock('@/src/lib/repositories/clearance', () => ({
   clearanceRepository: {
@@ -32,6 +34,19 @@ const wrap = (ui: React.ReactNode, path = '/') => render(
 );
 
 describe('Clearance in Bahasa', () => {
+  it('loads checklist items before the people section', async () => {
+    vi.mocked(repositories.people.list).mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (ready: boolean) => <BahasaProvider><QueryClientProvider client={client}><ToastProvider><MemoryRouter>
+      <AfterFirstDataContext.Provider value={ready}><Clearance /></AfterFirstDataContext.Provider>
+    </MemoryRouter></ToastProvider></QueryClientProvider></BahasaProvider>;
+    const view = render(page(false));
+    expect(await screen.findByText('Belum ada butir daftar periksa')).toBeInTheDocument();
+    expect(repositories.people.list).not.toHaveBeenCalled();
+    view.rerender(page(true));
+    expect(await screen.findByText('Belum ada orang di daftar')).toBeInTheDocument();
+    expect(repositories.people.list).toHaveBeenCalled();
+  });
   it('translates the section', async () => {
     wrap(<Clearance />);
     expect(await screen.findByText('Belum ada butir daftar periksa')).toBeInTheDocument();

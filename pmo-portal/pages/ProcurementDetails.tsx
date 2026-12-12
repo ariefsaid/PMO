@@ -1,4 +1,5 @@
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useStockItems } from '@/src/hooks/useStock';
 import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
@@ -191,6 +192,7 @@ const ProcurementDetails: React.FC = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const afterFirstData = useAfterFirstData();
   const { toast } = useToast();
   const bupotParams = new URLSearchParams(location.search);
   const bupotId = bupotParams.get('bupot');
@@ -213,7 +215,7 @@ const ProcurementDetails: React.FC = () => {
   const linkedErpQuery = useLinkedErpDocuments(procurementId);
   const linkedDocs = linkedErpQuery.data ?? [];
   // The purchase rules explain a blocked first step in the Documents tab's ledger; no other tab shows them.
-  const gates = useProcurementGates(tab === 'files').data;
+  const gates = useProcurementGates(tab === 'files' && afterFirstData).data;
   const poSettingsQuery = usePurchaseOrderSettings({ enabled: tab === 'overview' });
   const mutations = useProcurementMutations(procurementId ?? '');
   const crud = useProcurementCrudMutations(procurementId ?? '');
@@ -949,12 +951,12 @@ const ProcurementDetails: React.FC = () => {
   );
 
   // The side column: the budget impact and the money figures stacked, then the timeline. On a phone it falls under the body.
-  const moneySummary = <ProcurementMoneySummary procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} omitRequestedEqualTo={showsBudgetImpact ? Number(p.total_value) : undefined} budgetSignal={isEngineer || (requestStage && p.project_id) ? undefined : <ProcurementBudgetSignal
+  const moneySummary = <ProcurementMoneySummary procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} omitRequestedEqualTo={showsBudgetImpact ? Number(p.total_value) : undefined} budgetSignal={isEngineer || (requestStage && p.project_id) ? undefined : afterFirstData ? <ProcurementBudgetSignal
     projectId={p.project_id}
     totalValue={Number(p.total_value)}
     status={p.status}
     currency={p.currency}
-  />} />;
+  /> : <span className="text-sm font-normal text-muted-foreground">{t('procurementRecord:money.budgetLoading', 'Budget signal loading')}</span>} />;
   const evidenceColumn = budgetImpact || moneySummary ? (
     <div className="flex flex-col gap-4">
       {budgetImpact && <PanelCard data-testid="procurement-budget-impact">{budgetImpact}</PanelCard>}
@@ -1130,9 +1132,11 @@ const ProcurementDetails: React.FC = () => {
                 <Button variant="outline" size="sm" onClick={() => setVendorPickerOpen(false)}>{t('bupot.cancelSetVendor', 'Cancel')}</Button>
               </div>
             )}
-            {!isEngineer && <LinkedErpDocuments procurementId={p.id} />}
-            {!isEngineer && <AttachedJournalLines procurementId={p.id} projectId={p.project_id} />}
-            <ProcurementMicrosoftReferences procurementId={p.id} requestNumber={p.pr_number} createdAt={p.created_at} targets={attachTargets} />
+            {(afterFirstData || Boolean(location.hash)) && <>
+              {!isEngineer && <LinkedErpDocuments procurementId={p.id} />}
+              {!isEngineer && <AttachedJournalLines procurementId={p.id} projectId={p.project_id} />}
+              <ProcurementMicrosoftReferences procurementId={p.id} requestNumber={p.pr_number} createdAt={p.created_at} targets={attachTargets} />
+            </>}
           </RecordStack>
         )}
 

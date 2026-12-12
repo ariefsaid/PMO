@@ -142,6 +142,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home', 'waitingList'] },
     { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
     { path: '/projects/new', chunks: [ProjectNew], namespaces: ['projects'] },
+    { path: '/projects/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub'] },
     {
         path: '/projects/:projectId/orders',
         chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/orders'],
@@ -243,7 +244,6 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/finance/billing-plan', chunks: [BillingPlanPage], namespaces: ['finance', 'financeHub'] },
     { path: '/finance/payables', chunks: [PayablesPage], namespaces: ['finance', 'financeHub'] },
     { path: '/finance/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
-    { path: '/projects/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub'] },
     { path: '/finance/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub'] },
     { path: '/finance/opening-balances', chunks: [OpeningBalancesPage], namespaces: ['financeHub'] },
     { path: '/finance/statements', chunks: [FinancialStatementsPage], namespaces: ['finance'] },

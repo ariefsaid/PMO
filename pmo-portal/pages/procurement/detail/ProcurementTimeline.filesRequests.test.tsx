@@ -81,6 +81,27 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
       Object.fromEntries(parents.map((p) => [`${p.phase}:${p.parentId}`, p.parentId === 'rec-0' ? [fileRow('rec-0')] : []])));
   });
 
+  it('shows files embedded in the purchase without reading them again when an entry opens', async () => {
+    const purchase = { ...procurement,
+      purchase_requests: [{ id: 'rec-0', files: [fileRow('rec-0')] }],
+      rfqs: [{ id: 'rec-1', files: [] }], quotations: [{ id: 'rec-2', files: [] }],
+      purchase_orders: [{ id: 'rec-3', files: [] }, { id: 'rec-7', files: [] }],
+      receipts: [{ id: 'rec-4', files: [] }], invoices: [{ id: 'rec-5', files: [] }], payments: [{ id: 'rec-6', files: [] }],
+    } as unknown as ProcurementDetail;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider>
+          <ProcurementTimeline procurement={purchase} ledgerRows={rows} linkedDocuments={[]} isEngineer={false}
+            canWriteFiles={false} uploadedById={null} onFullHistory={vi.fn()} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(summaryOf(screen.getAllByTestId('procurement-timeline-row')[1]));
+    expect(await screen.findByText('spec-rec-0.pdf')).toBeInTheDocument();
+    expect(h.listForParents).not.toHaveBeenCalled();
+    expect(h.list).not.toHaveBeenCalled();
+  });
+
   it('AC-PERF-2106-2 a Timeline with every entry closed reads no files', async () => {
     renderTimeline();
     await screen.findByTestId('procurement-timeline');

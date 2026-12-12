@@ -10,6 +10,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { FinancialStatementCatalogue, FinancialStatementRead } from '@/src/lib/financialStatements';
 import { repositories } from '@/src/lib/repositories';
 import ProjectProfitLossSection from '../ProjectProfitLossSection';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 vi.mock('@/src/hooks/useOdooLedger', () => ({ useOdooLedgerMode: () => ({ odoo: false, error: false, pending: false, retry: vi.fn() }) }));
 
@@ -94,6 +95,21 @@ const projectGetSpy = vi.spyOn(repositories.project, 'get');
 const companyListSpy = vi.spyOn(repositories.company, 'list');
 
 afterEach(() => vi.clearAllMocks());
+
+it('starts the project statement after the opening content', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const page = (ready: boolean) => <QueryClientProvider client={client}><AuthContext.Provider value={authValue}>
+    <ImpersonationProvider realRole="Project Manager"><AfterFirstDataContext.Provider value={ready}>
+      <ProjectStatementCatalogueProvider projectId={projectId} enabled><ProjectProfitLossSection projectId={projectId} /></ProjectStatementCatalogueProvider>
+    </AfterFirstDataContext.Provider></ImpersonationProvider>
+  </AuthContext.Provider></QueryClientProvider>;
+  const view = render(page(false));
+  expect(catalogueSpy).not.toHaveBeenCalled();
+  expect(readSpy).not.toHaveBeenCalled();
+  view.rerender(page(true));
+  expect(await screen.findByText('101.00')).toBeInTheDocument();
+  expect(catalogueSpy).toHaveBeenCalledWith({ projectId });
+});
 
 describe('ProjectProfitLossSection host binding', () => {
   it('AC-009 support: PM overview reads exactly the restricted native project totals and renders only their six values', async () => {

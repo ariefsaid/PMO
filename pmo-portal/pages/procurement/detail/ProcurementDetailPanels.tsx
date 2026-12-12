@@ -23,7 +23,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { procurementMoney, type ProcurementMoneyKind } from '@/src/lib/procurement/procurementMoney';
 import { stageDates, stageForStatus, type StageKey } from '@/src/lib/procurement/stage';
 import { computeBudgetSignal } from '@/src/lib/procurement/computeBudgetSignal';
-import { ProcurementFilesSubsection } from '../ProcurementFilesSubsection';
+import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from '../ProcurementFilesSubsection';
 import { useProcurementFilesBatch } from '@/src/hooks/useProcurementFilesBatch';
 import { procurementFileParentKey, type ProcurementFileParent } from '@/src/lib/db/procurementFiles';
 import { recordStatusLabel } from '@/src/lib/procurement/recordStatusLabel';
@@ -457,12 +457,31 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
   }, [procurement.created_at, procurement.id, procurement.requested_by?.full_name, procurement.statusEvents, ledgerRows, linkedDocuments, isEngineer, maySeePrices, t]);
   const visible = entries.filter((entry) => filter === 'all'
     || (filter === 'financial' ? Boolean(entry.ledger?.financial || entry.erp) : (entry.ledger?.fileCount ?? 0) > 0));
-  // #2106: React mounts a closed <details>' children too, so a files read inside every entry fired one request per
-  // ledger record. The files of every record on the timeline are read together, once, up front; each entry's panel
-  // reads from that result, so an opened entry shows its files at once.
+  // The purchase already embeds its records' files. Reuse them in the timeline; only older callers
+  // that supplied records without an embedded list need the fallback batch when an entry opens.
+  const embeddedFiles = useMemo(() => {
+    const result = new Map<string, EmbeddedProcurementFile[]>();
+    const groups = [
+      ['purchase_request', procurement.purchase_requests], ['rfq', procurement.rfqs],
+      ['quotation', procurement.quotations], ['purchase_order', procurement.purchase_orders],
+      ['receipt', procurement.receipts], ['invoice', procurement.invoices], ['payment', procurement.payments],
+    ] as const;
+    for (const [phase, records] of groups) {
+      for (const record of records ?? []) {
+        const withFiles = record as typeof record & { files?: EmbeddedProcurementFile[] };
+        if (withFiles.files) result.set(procurementFileParentKey(phase, record.id), withFiles.files);
+      }
+    }
+    return result;
+  }, [procurement]);
   const fileParents = useMemo(
-    () => entries.flatMap((entry) => (entry.ledger ? [{ phase: phaseByType[entry.ledger.type], parentId: entry.ledger.recordId }] : [])),
-    [entries],
+    () => entries.flatMap((entry) => {
+      if (!entry.ledger) return [];
+      const phase = phaseByType[entry.ledger.type];
+      const parentId = entry.ledger.recordId;
+      return embeddedFiles.has(procurementFileParentKey(phase, parentId)) ? [] : [{ phase, parentId }];
+    }),
+    [entries, embeddedFiles],
   );
   // Closed entries read nothing: the files (and the upload destination their panel resolves) start when an entry first
   // opens — or at once when the page opened on a focused record, whose entry is already open.
@@ -533,7 +552,8 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
                   const canWrite = canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles);
                   // The attach action stays mounted for a writer, as a closed entry offered it before the read cut; the reads wait for an open.
                   if (!filesWanted && !canWrite) return null;
-                  const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
+                  const key = procurementFileParentKey(phase, entry.ledger.recordId);
+                  const files = embeddedFiles.get(key) ?? filesBatch.data?.[key];
                   return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} deferReads={!filesWanted} canWrite={canWrite} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
                 })()}
               </>}

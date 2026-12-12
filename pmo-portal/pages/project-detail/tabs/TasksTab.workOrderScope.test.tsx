@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { makeTestQueryClient } from '@/test/testQueryClient';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   tasks: [] as TaskWithRefs[],
@@ -13,6 +14,7 @@ const h = vi.hoisted(() => ({
   role: 'Project Manager' as string,
   userId: 'u-pm',
   canLinkWo: true,
+  profilesEnabled: undefined as boolean | undefined,
 }));
 
 vi.mock('@/src/hooks/useTasks', () => ({
@@ -39,7 +41,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
     addDependency: { mutateAsync: vi.fn(), isPending: false },
     removeDependency: { mutateAsync: vi.fn(), isPending: false },
   }),
-  useAssignableProfiles: () => ({
+  useAssignableProfiles: (options?: { enabled?: boolean }) => (h.profilesEnabled = options?.enabled, {
     data: [
       { id: 'u-pm', full_name: 'Budi PM', role: 'Project Manager' },
       { id: 'u-eng', full_name: 'Sari Eng', role: 'Engineer' },
@@ -122,6 +124,23 @@ describe('#3282 TasksTab workOrderId scope', () => {
       makeTask({ id: 't3', name: 'WO2 Hidden', work_order_id: 'w2', assignee_id: 'u-pm' }),
       makeTask({ id: 't4', name: 'No WO Hidden', work_order_id: null, assignee_id: 'u-pm' }),
     ];
+  });
+
+  it('loads assignee options after the task list, or immediately when a task form opens', async () => {
+    const qc = makeTestQueryClient();
+    const page = (ready: boolean) => <QueryClientProvider client={qc}><ToastProvider><MemoryRouter>
+      <AfterFirstDataContext.Provider value={ready}><TasksTab projectId="p1" workOrderId="w1" /></AfterFirstDataContext.Provider>
+    </MemoryRouter></ToastProvider></QueryClientProvider>;
+    const view = render(page(false));
+    expect(screen.getByText('WO1 Mine')).toBeInTheDocument();
+    expect(h.profilesEnabled).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: /New task/i }));
+    expect(h.profilesEnabled).toBe(true);
+    view.unmount();
+    const next = render(page(false));
+    expect(h.profilesEnabled).toBe(false);
+    next.rerender(page(true));
+    expect(h.profilesEnabled).toBe(true);
   });
 
   it('shows only tasks belonging to the scoped work order and offers no work-order filter', async () => {

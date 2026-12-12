@@ -376,7 +376,9 @@
     "cost": "Cost",
     "margin": "Margin",
     "pastTotal_one": "Total, {{count}} work order",
-    "pastTotal_other": "Total, {{count}} work orders"
+    "pastTotal_other": "Total, {{count}} work orders",
+    "noAccessTitle": "Opening balances",
+    "noAccessDescription": "Opening balances are available to Finance and Admin roles."
   },
   "setupWorkflows": {
     "title": "Setup workflows",
