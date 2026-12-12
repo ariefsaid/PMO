@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
-import { Icon } from '@/src/components/blocks/Icon';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/src/components/shadcn/dropdown-menu';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { BoardDnd, DraggableCard, DroppableColumn } from '@/src/components/kanban/BoardDnd';
@@ -128,9 +128,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
             dropState={dropState}
             count={col.length}
             emptyMessage={t('projectDetail.tasks.board.noTasks', 'No tasks')}
-            totals={<Tooltip content={t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}>
-              <button type="button" aria-label={t('projectDetail.tasks.board.countHelp', 'Explain status count')} className="inline-flex rounded-sm text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><Icon name="info" className="size-3.5" /></button>
-            </Tooltip>}
+            totals={<HelpPopover subject={s} ariaLabel={t('projectDetail.tasks.board.countHelp', 'Explain status count')}>{t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}</HelpPopover>}
           >
             {col.map((task) => <DraggableCard key={task.id} id={task.id} disabled={!canSetStatus(task)} moveState={moves.stateOf(task.id)}>
             <div onClick={() => onActivate(task)} className="min-w-0 cursor-pointer rounded-md border border-border bg-card px-3 py-2.5 hover:border-muted-foreground/35 hover:bg-accent/40">

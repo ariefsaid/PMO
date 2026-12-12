@@ -380,6 +380,7 @@ export function DataTableGrid<Row>({
       onRowClick={onActivate ? (datum: GridDatum<Row>) => {
         if (datum.kind === 'row' && accessibleRowLabel(datum.row) !== '') onActivate(datum.row);
       } : undefined}
+      canClickRow={(datum: GridDatum<Row>) => datum.kind === 'row' && accessibleRowLabel(datum.row) !== ''}
       getRowDomId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTarget?.(datum.row) : undefined)}
       tableLayout={{
         dense,

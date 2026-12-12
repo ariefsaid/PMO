@@ -7,6 +7,13 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
+  it('opens the figure explanation without following the tile link', async () => {
+    render(<MemoryRouter><KPITile label="Pipeline" value="$1" to="/projects" help="Weighted opportunities." /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: /help: pipeline/i }));
+    expect(await screen.findByText('Weighted opportunities.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/projects');
+  });
+
   it('shows the sublabel under the label and retains the footer fact', () => {
     const { container } = render(<KPITile icon="doc" tone="blue" label="Contract on hand" sublabel="excl. tax" value="$1M" caption="225 with a signed contract" />);
     const label = screen.getByText('Contract on hand');
@@ -204,9 +211,8 @@ describe('KPITile', () => {
       expect(link).toHaveFocus();
       await user.tab();
       expect(help).toHaveFocus();
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Items waiting on your decision');
-
       await user.keyboard('{Enter}');
+      expect(await screen.findByText('Items waiting on your decision')).toBeVisible();
       expect(screen.getByTestId('current-path')).toHaveTextContent('/');
       await user.click(help);
       expect(screen.getByTestId('current-path')).toHaveTextContent('/');

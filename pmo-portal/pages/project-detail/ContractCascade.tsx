@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router';
 import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
-import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { TextHelp as Tooltip } from '@/src/components/blocks/HelpPopover';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { CardHead, CardPad } from '@/src/components/blocks/Card';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
