@@ -115,6 +115,17 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
+  it('renders the claim header, overview tab and activity panel together', () => {
+    h.claim = { ...base, status: 'Submitted', submitted_at: '2026-11-01T10:00:00Z' };
+    as('eng', 'Engineer');
+    renderAt();
+
+    const header = screen.getByTestId('record-shell-header-card');
+    expect(within(header).getByRole('heading', { name: 'Site visit' })).toBeInTheDocument();
+    const tab = within(header).getByRole('tab', { name: 'Overview' });
+    expect(tab).toHaveAttribute('aria-controls', screen.getByRole('tabpanel', { name: 'Overview' }).id);
+    expect(within(screen.getByRole('region', { name: 'Activity' })).getByText('Submitted')).toBeInTheDocument();
+  });
   it('renders inside the record template with navigation in the top bar', () => {
     h.claim = base;
     as('eng', 'Engineer');
