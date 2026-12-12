@@ -299,14 +299,14 @@
     "standbyCounts": "siaga dihitung",
     "standbyHelper": "Tanpa tarif siaga, waktu siaga tetap dicatat tetapi tidak dikenai biaya.",
     "standbyRate": "Tarif siaga per satuan (opsional)",
-    "standbyRateLine": "Siaga {{rate}} per {{unit}}",
+    "standbyRateLine": "Siaga: {{rate}} per {{unit}}",
     "state": "Status",
     "title": "Penetapan biaya",
     "usageUnit": "Hitung pemakaian dalam",
     "version": "Versi",
     "voided": "Dibatalkan",
     "workRate": "Tarif kerja per satuan",
-    "workRateLine": "Kerja {{rate}} per {{unit}}",
+    "workRateLine": "Kerja: {{rate}} per {{unit}}",
     "effectiveFromHelp": "Bulan sebelumnya tetap memakai pengaturan saat itu."
   },
   "driver": {

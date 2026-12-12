@@ -3,6 +3,8 @@ import { cn } from '@/src/components/shadcn/cn';
 
 export interface SettingsSectionProps {
   title: React.ReactNode;
+  /** Optional stable id for the section heading (defaults to a generated id). */
+  headingId?: string;
   /** One muted line under the title. */
   description?: React.ReactNode;
   /** A loading, error or empty message, between the title and the rows. */
@@ -12,8 +14,9 @@ export interface SettingsSectionProps {
 }
 
 /** A group of settings: a title and description on the page frame, then `SettingRow`s divided by a line in a white card. */
-export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, notice, children, className }) => {
-  const headingId = React.useId();
+export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, headingId: headingIdProp, description, notice, children, className }) => {
+  const generatedId = React.useId();
+  const headingId = headingIdProp ?? generatedId;
   return (
     <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-card', className)}>
       <div className="px-4 pb-3 pt-4">

@@ -547,13 +547,10 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
   });
 
-  it('I7: the success render carries the record shell trail, ending on the project, and no second heading', async () => {
+  it('I7: the success render uses the shared record shell with navigation in the top bar and no second heading', async () => {
     await renderAt('/projects/p1');
     expect(screen.getByRole('heading', { name: 'Innovate Corp HQ Fit-Out' })).toBeInTheDocument();
-    // The record shell's trail (#3279) is the one wayfinding line: it ends on this project (aria-current) and
-    // names no other project; the heading is the only heading carrying the name.
-    const current = screen.getAllByText('Innovate Corp HQ Fit-Out').filter((el) => el.getAttribute('aria-current') === 'page');
-    expect(current).toHaveLength(1);
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { name: 'Innovate Corp HQ Fit-Out' })).toHaveLength(1);
   });
 
@@ -616,7 +613,7 @@ describe('ProjectDetail shell (decomposition)', () => {
       pathname: '/projects/p1',
       state: { pmoListReturn: { list: 'projects', path: '/projects?filter=Ongoing' } },
     });
-    await userEvent.click(screen.getByRole('button', { name: /Back to Projects/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Back to Projects/i, hidden: true }));
     expect(navigate).toHaveBeenCalledWith(
       '/projects?filter=Ongoing',
       expect.objectContaining({
@@ -625,23 +622,19 @@ describe('ProjectDetail shell (decomposition)', () => {
     );
   });
 
-  it('C-IMP-1 / #735: the loaded record renders the Back bar phone-only — visible up to 1100px (incl. 800px), hidden above', async () => {
-    // The 1100px rule matches every other record page: the bar is CSS-gated
-    // (`hidden max-[1100px]:flex`), not JS-gated on the 768px useIsDesktop split — so at
-    // 800px (>= 768, <= 1100) the bar is visible and the top-bar breadcrumb (hidden
-    // <= 1100px) is not the only way back. Above 1100px the class hides it (breadcrumb owns it).
-    desktopBox.value = true; // 800px is "desktop" by the 768px hook — the bar must still render
+  it('C-IMP-1 / #735: the loaded record keeps the Back bar mounted but hidden when the top bar owns the parent', async () => {
+    desktopBox.value = true;
     await renderAt('/projects/p1');
-    const back = screen.getByRole('button', { name: /Back to Projects/i });
+    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
     expect(back).toBeInTheDocument();
     expect(back.parentElement!.className).toContain('hidden');
     expect(back.parentElement!.className).toContain('max-[1100px]:flex');
   });
 
-  it('C-IMP-1 / #735: the loaded record also renders the phone-only Back bar below 768px', async () => {
+  it('C-IMP-1 / #735: the loaded record also keeps the phone-only Back bar mounted below 768px', async () => {
     desktopBox.value = false;
     await renderAt('/projects/p1');
-    const back = screen.getByRole('button', { name: /Back to Projects/i });
+    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
     expect(back.parentElement!.className).toContain('max-[1100px]:flex');
   });
 
