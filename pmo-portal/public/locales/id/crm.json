@@ -82,6 +82,10 @@
   },
   "companies": {
     "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} pemasok",
+    "countSummaryDetailed": "{{count}} perusahaan, {{clients}}, {{suppliers}}, {{internal}}",
+    "clientCount_other": "{{count}} klien",
+    "supplierCount_other": "{{count}} pemasok",
+    "internalCount_other": "{{count}} internal",
     "count_one": "{{count}} perusahaan",
     "count_other": "{{count}} perusahaan",
     "columns": {"contacts": "Kontak", "projects": "Proyek aktif", "reference": "Referensi", "address": "Alamat", "paymentTerms": "Syarat pembayaran", "days_one": "{{count}} hari", "days_other": "{{count}} hari"},

@@ -777,7 +777,7 @@
     }
   },
   "atRisk": {
-    "title": "Stock value cover",
+    "title": "At risk",
     "count": "{{count}} locations",
     "countOne": "1 location",
     "columns": {
@@ -793,8 +793,10 @@
       "held": "Stock value held",
       "atRisk": "Value at risk",
       "exposed": "{{count}} above cover",
-      "exposedOne": "1 above cover"
+      "exposedOne": "1 above cover",
+      "noCover": "{{count}} no cover recorded"
     },
+    "noCoverRiskBasis": "The risk amount includes the whole stock value at locations with no cover recorded.",
     "notRecorded": "Not recorded",
     "noGuardCover": "No guard cover",
     "guardCovered": "Cover recorded",

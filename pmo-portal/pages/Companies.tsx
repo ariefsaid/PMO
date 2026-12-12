@@ -340,7 +340,13 @@ const Companies: React.FC = () => {
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
       count={directory.data ? total : undefined}
       countLine={directory.data ? (secondaryReady && unfiltered && clientCount.data && supplierCount.data
-        ? t('crm:companies.countSummary', { count: total, clients: clientCount.data.total, suppliers: supplierCount.data.total, defaultValue: '{{count}} companies, {{clients}} clients, {{suppliers}} suppliers' })
+        ? t('crm:companies.countSummaryDetailed', {
+          count: total,
+          defaultValue: '{{count}} companies, {{clients}}, {{suppliers}}, {{internal}}',
+          clients: t('crm:companies.clientCount', { count: clientCount.data.total, defaultValue_one: '{{count}} client', defaultValue_other: '{{count}} clients' }),
+          suppliers: t('crm:companies.supplierCount', { count: supplierCount.data.total, defaultValue_one: '{{count}} supplier', defaultValue_other: '{{count}} suppliers' }),
+          internal: t('crm:companies.internalCount', { count: total - clientCount.data.total - supplierCount.data.total, defaultValue: '{{count}} internal' }),
+        })
         : t('crm:companies.count', { count: total, defaultValue_one: '{{count}} company', defaultValue_other: '{{count}} companies' })) : undefined}
       total={directory.data && !unfiltered ? directoryTotal : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.

@@ -8,6 +8,11 @@ export const LIST_BAND_CLASS = 'grid min-w-0 grid-flow-col auto-cols-[minmax(10r
 export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
 export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
+/** The same joined frame for custom figure cells that need richer content. */
+export function ListFigureBandFrame({ as: Element = 'div', className, children, ...props }: React.HTMLAttributes<HTMLElement> & { as?: 'div' | 'ol' }) {
+  return <Element data-figure-band-frame tabIndex={0} className={cn(LIST_BAND_CLASS, className)} {...props}>{children}</Element>;
+}
+
 export interface ListBandItem extends StatTile {
   key: React.Key;
   onClick?: () => void;
@@ -26,7 +31,7 @@ export function ListFigureBand({ items, className }: { items: ListBandItem[]; cl
   })), items.filter((item) => item.help && !unknown(item)).map((item) => ({ label: typeof item.label === 'string' ? item.label : '', text: item.help! })));
   const visible = inScope ? items.filter((item) => !unknown(item)) : items;
   if (!visible.length) return null;
-  return <div data-testid="list-figure-band" tabIndex={0} className={cn(LIST_BAND_CLASS, className)}>
+  return <ListFigureBandFrame data-testid="list-figure-band" className={className}>
     {visible.map((item) => {
       const content = <>
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
@@ -39,5 +44,5 @@ export function ListFigureBand({ items, className }: { items: ListBandItem[]; cl
       return item.onClick ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'overflow-x-auto hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
         : <div key={item.key} data-testid={item.testId} className={LIST_BAND_CELL_CLASS}>{content}</div>;
     })}
-  </div>;
+  </ListFigureBandFrame>;
 }

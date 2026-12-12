@@ -234,7 +234,7 @@ export default function ReceivablesPage() {
           testId="receivables-position-load-error"
           className="mb-5"
         />}
-        {!receivablesPending && !receivablesError && <AgeingStrip kind="receivables" values={position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={position.receivablesNoDueDateCounts} unknownTotal={unknownBalancesWithoutAge} />}
+        {!receivablesPending && !receivablesError && <AgeingStrip band kind="receivables" values={position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={position.receivablesNoDueDateCounts} unknownTotal={unknownBalancesWithoutAge} />}
         {!receivablesPending && !receivablesError && retentionHeld.length > 0 && <p className="-mt-3 mb-5 text-sm text-muted-foreground" data-testid="receivables-retention-held">
           {t('finance:receivables.retentionHeld', 'Retention held, not due until released: {{amount}}', { amount: retentionHeld.join(' · ') })}
         </p>}

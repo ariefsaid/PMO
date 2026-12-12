@@ -7,6 +7,21 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
+  it('can place a band caption below the value without losing the value or its action', () => {
+    render(<KPIRow band stackCaptions aria-label="Figures"><KPITile tone="blue" label="Earned" value="$12.4M" caption="This month $0" footerContent={<button>Details</button>} testId="earned" /></KPIRow>);
+    const tile = screen.getByTestId('earned');
+    const valueLine = tile.querySelector('[data-band-value-line]')!;
+    expect(valueLine).toContainElement(within(tile).getByText('$12.4M'));
+    expect(valueLine).not.toContainElement(within(tile).getByText('This month $0'));
+    expect(within(tile).getByRole('button', { name: 'Details' })).toBeInTheDocument();
+  });
+
+  it('keeps the coloured icon in a joined standalone figure strip', () => {
+    const { container } = render(<KPIRow band framed aria-label="Figures"><KPITile icon="dollar" tone="red" label="Margin" value="$1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('border');
+    expect(container.querySelector('span.grid')).toHaveClass('bg-hl-figure-danger-ink');
+  });
+
   it('shows the sublabel under the label and retains the footer fact', () => {
     const { container } = render(<KPITile icon="doc" tone="blue" label="Contract on hand" sublabel="excl. tax" value="$1M" caption="225 with a signed contract" />);
     const label = screen.getByText('Contract on hand');

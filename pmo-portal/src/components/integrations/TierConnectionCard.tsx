@@ -115,13 +115,15 @@ export const TierConnectionCard: React.FC<TierConnectionCardProps> = ({
         {setupIncomplete
           ? <StatusPill wrap variant="warn" className="min-w-0 max-w-full shrink">{t('uxs07.notReady', 'Not ready yet: {{count}} steps left', { count: missingSetupSteps.length })}</StatusPill>
           : tier === 'erpnext' && isConnected && !isConnectedButNotActivated && !canManageIntegrations
-          ? <StatusPill wrap variant="neutral" className="min-w-0 max-w-full shrink">{t('uxs07.setupAdminRequired', 'Ask an administrator to check setup')}</StatusPill>
+          ? <StatusPill wrap variant="won" className="min-w-0 max-w-full shrink">{t('integrations.organization.readiness.connected', 'Connected')}</StatusPill>
           : tier === 'erpnext' && isConnected && !isConnectedButNotActivated && !erpSetup
           ? <StatusPill wrap variant={erpSetupUnavailable ? 'warn' : 'neutral'} className="min-w-0 max-w-full shrink">{erpSetupUnavailable ? t('uxs07.setupUnavailable', 'Setup status unavailable') : t('uxs07.setupChecking', 'Checking setup')}</StatusPill>
           : tier === 'erpnext' && isConnected && !isConnectedButNotActivated && erpSetup
           ? <span className="text-control font-medium text-success-text">{t('uxs07.ready', 'Ready')}</span>
           : <StatusPill wrap variant={pillVariant} className="min-w-0 max-w-full shrink">{pillLabel}</StatusPill>}
       </div>
+
+      {tier === 'erpnext' && isConnected && !isConnectedButNotActivated && !canManageIntegrations && !setupIncomplete && <p className="mt-2 text-sm text-muted-foreground">{t('administration:integrations.setupStatusReadOnly', 'Setup status is not available to you. Ask an administrator to check setup.')}</p>}
 
       {setupIncomplete && (
         <div className="mt-3 flex flex-wrap items-center gap-3">

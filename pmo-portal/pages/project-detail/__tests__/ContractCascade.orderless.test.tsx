@@ -316,11 +316,13 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
   it('labels contract value and omits its self-comparison bar', () => {
     renderCascade();
     const cascade = within(screen.getByRole('list', { name: 'Contract' }));
+    expect(screen.getByRole('list', { name: 'Contract' })).toHaveAttribute('data-figure-band-frame');
     const figure = cascade.getByRole('listitem', { name: /Contract value · sum of contract lines IDR\s500,000/ });
 
     expect(within(figure).getByText('Contract value · sum of contract lines')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
+    expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('tabindex', '0');
     expect(within(figure).queryByRole('progressbar', { name: 'Contract' })).not.toBeInTheDocument();
   });
 
