@@ -7,6 +7,15 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
+  it('shows the sublabel under the label and retains the footer fact', () => {
+    const { container } = render(<KPITile icon="doc" tone="blue" label="Contract on hand" sublabel="excl. tax" value="$1M" caption="225 with a signed contract" />);
+    const label = screen.getByText('Contract on hand');
+    const sublabel = screen.getByText('excl. tax');
+    expect(sublabel.parentElement).toBe(label.parentElement);
+    expect(sublabel).toHaveClass('text-muted-foreground');
+    expect(container.querySelector('[data-kpi-footer]')).toHaveTextContent('225 with a signed contract');
+  });
+
   it('shows supplied comparison, trend and supporting facts without inventing them', () => {
     const { container, rerender } = render(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" caption="This month" delta={{ dir: 'up', text: '+5%' }} trend={[2, 4, 3]} facts={[{ label: 'Plan', value: '$90' }, { label: 'Last month', value: '$95' }]} />);
     expect(screen.getByText('This month')).toBeInTheDocument();

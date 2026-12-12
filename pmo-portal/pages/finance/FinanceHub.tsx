@@ -214,7 +214,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
     <Card role="region" aria-labelledby="finance-hub-ageings">
       <CardHead id="finance-hub-ageings">{t('financeHub:hub.ageing', 'Ageing')}</CardHead>
       <CardPad>
-        <div className="grid items-start gap-[var(--space-panel-gap)] min-[1280px]:grid-cols-2">
+        <div className="grid items-start gap-[var(--space-panel-gap)] min-[1600px]:grid-cols-2">
           <div>
             {receivablesError ? (
               <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
@@ -266,13 +266,13 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
             {waitingForYou}
             {attention}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {hasRevenue ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} />}>
               <FinanceRevenueTrend today={finance.today} enabled actions={billingLinks} />
             </React.Suspense> : billingLinks && <Card><CardHead actions={billingLinks}>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead></Card>}
+            {ageings}
           </div>
         </div>
-        {ageings}
         <SetupWorkflowSetting />
       </div>
     </div>

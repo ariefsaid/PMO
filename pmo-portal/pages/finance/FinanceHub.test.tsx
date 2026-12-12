@@ -375,7 +375,7 @@ describe('Finance hub', () => {
     // The trend is its own chunk (#3392): it arrives a tick after the figures, in the same place.
     const trend = await screen.findByTestId('finance-revenue-trend');
     const ageing = screen.getByRole('region', { name: 'Ageing' });
-    expect(ageing.parentElement).not.toBe(trend.parentElement);
+    expect(ageing.parentElement).toBe(trend.parentElement);
     expect(trend.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
@@ -388,9 +388,8 @@ describe('Finance hub', () => {
     expect(left).toContainElement(attention);
     expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(right).toContainElement(trend);
-    expect(right).not.toContainElement(ageing);
-    expect(firstRow.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(ageing.parentElement).not.toBe(trend.parentElement);
+    expect(right).toContainElement(ageing);
+    expect(ageing.parentElement).toBe(trend.parentElement);
     expect(attention).toHaveClass('gap-0');
     expect(within(trend).getByText('Invoiced, excl. tax')).toBeInTheDocument();
     expect(within(trend).getByText('Collected')).toBeInTheDocument();

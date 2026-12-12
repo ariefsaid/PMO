@@ -35,6 +35,8 @@ export interface KPITileProps {
   icon?: IconName;
   tone: KPITone;
   label: string;
+  /** Short context shown below the label. */
+  sublabel?: string;
   value: React.ReactNode;
   /** Full whole-unit amount metadata for compact money figures. */
   exactValue?: string;
@@ -157,6 +159,7 @@ export function KPITile({
   icon,
   tone,
   label,
+  sublabel,
   value,
   exactValue,
   unavailableReason,
@@ -220,7 +223,7 @@ export function KPITile({
       >
         <Icon name={icon} />
       </span>}
-      <span className={cn('min-w-0 text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
+      <span className="min-w-0"><span className={cn('block text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -297,13 +300,14 @@ export function KPITile({
  * A tile whose figure failed to load: its label, one line (warning icon, message, Retry) in the figure's place and
  * the caption line held, so the strip keeps its shape. The same message pattern as a failed panel.
  */
-export function KPITileError({ label, caption, onRetry, testId }: { label: string; caption?: string; onRetry: () => void; testId?: string }) {
+export function KPITileError({ label, sublabel, caption, onRetry, testId }: { label: string; sublabel?: string; caption?: string; onRetry: () => void; testId?: string }) {
   const { t } = useTranslation('dashboard');
   const row = React.useContext(KPIRowContext);
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
     <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card py-3', row === 'panel' ? 'px-4' : 'px-3')}>
       <span className="break-words text-label font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
+      {sublabel && <span className="text-label text-muted-foreground">{sublabel}</span>}
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
       {caption !== undefined && <span aria-hidden className="mt-auto text-label text-muted-foreground">{caption || '\u00a0'}</span>}
     </div>
