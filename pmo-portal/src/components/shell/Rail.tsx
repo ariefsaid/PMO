@@ -480,6 +480,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Finance: t('shell.rail.group.finance', 'Finance'),
     HR: t('administration:people.navGroup', 'HR'),
   };
+  const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration';
   const renderLabel = (item: NavItem) => {
     const label = navLabels[item.to] ?? item.text;
     if (item.to === '/approvals') {
@@ -500,6 +501,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     const isStageAware = railActiveOverride != null && STAGE_AWARE_PATHS.has(item.to);
     const isCompanyDirectoryLink = item.to === '/companies';
     const isEquipmentLink = item.to === '/equipment';
+    const routeOwner = railParentForPath(location.pathname);
     const onFinanceHover = item.to === '/finance' ? () => setFinanceHovered(true) : undefined;
     const onFinanceLeave = item.to === '/finance' ? () => setFinanceHovered(false) : undefined;
     const onFinanceFocus = item.to === '/finance' ? () => setFinanceFocused(true) : undefined;
@@ -509,7 +511,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       // A company record lives under Companies, so its page keeps Companies lit like its breadcrumb.
       // Assets is its own rail item under /equipment/assets (#3269): Equipment is current everywhere else under /equipment.
       const active = isEquipmentLink
-        ? pathInItem(location.pathname, '/equipment') && !pathInItem(location.pathname, '/equipment/assets')
+        ? routeOwner ? routeOwner === item.to : pathInItem(location.pathname, '/equipment') && !pathInItem(location.pathname, '/equipment/assets')
         : pathInItem(location.pathname, '/companies');
       return (
         <Link
@@ -553,7 +555,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
     // Child routes outside the parent's URL (e.g. /erp-purchases under Procurement)
     // use the parent decision for both the selected treatment and its accessible state.
-    if (railParentForPath(location.pathname) === item.to) {
+    if (routeOwner) {
+      const active = routeOwner === item.to;
       return (
         <Link
           key={item.to}
@@ -563,8 +566,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           onMouseLeave={onFinanceLeave}
           onFocus={onFinanceFocus}
           onBlur={onFinanceBlur}
-          aria-current="page"
-          className={cn(NAV_LINK_BASE, 'bg-nav-selected-surface font-semibold text-nav-active-text')}
+          aria-current={active ? 'page' : undefined}
+          className={cn(NAV_LINK_BASE, active ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover')}
         >
           <Icon name={item.icon} />
           {renderLabel(item)}
@@ -735,21 +738,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
       {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || isOperator) && (
         <div className="flex-shrink-0 border-t border-border p-2.5">
-          <NavLink
-            to={role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration'}
+          <Link
+            to={administrationPath}
             onClick={onNavigate}
-            className={({ isActive }: { isActive: boolean }) =>
-              cn(
-                NAV_LINK_BASE,
-                (isActive || location.pathname.startsWith('/master-data/'))
-                  ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
-                  : 'text-foreground hover:bg-surface-hover',
-              )
-            }
+            aria-current={railParentForPath(location.pathname) === '/administration' ? 'page' : undefined}
+            className={cn(NAV_LINK_BASE,
+              railParentForPath(location.pathname) === '/administration'
+                ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
+                : 'text-foreground hover:bg-surface-hover')}
           >
             <Icon name="admin" />
             <span>{t('shell.nav.administration', 'Administration')}</span>
-          </NavLink>
+          </Link>
         </div>
       )}
       {operatorAccessError && role !== UserRole.Executive && role !== UserRole.Admin && !isOperator && (

@@ -9,7 +9,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOperatorMembership } from '@/src/auth/useIsOperator';
 import { cn } from '@/src/lib/ui/cn';
-import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { TFunction } from 'i18next';
@@ -233,9 +233,10 @@ const OperatorMembershipPending: React.FC = () => {
 };
 
 /** A locked section retains the same single surface as an editable settings section. */
-const LockedNotice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <GateNotice variant="blocked" className="border-border bg-card p-4 text-foreground [&_svg]:text-muted-foreground">{children}</GateNotice>
-);
+const LockedNotice: React.FC<{ children: string }> = ({ children }) => {
+  const { t } = useTranslation();
+  return <div role="alert"><AccessDenied title={t('shell.nav.administration', 'Administration')} sub={children} backTo="/" /></div>;
+};
 
 /**
  * Brings a deep link's target into view. It sits INSIDE the Suspense boundary, so its layout effect runs

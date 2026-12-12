@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -39,7 +39,36 @@ describe('the stock section strip', () => {
     renderStrip('/stock/opening');
     expect(screen.getByRole('link', { name: 'Ledger' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'On hand' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: stockEn.opening.title })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Opening stock' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('offers a way back when the section strip is scrolled', async () => {
+    realRole = 'Admin';
+    renderStrip('/stock/setup');
+    const nav = screen.getByRole('navigation', { name: 'Stock sections' });
+    const scrollBy = vi.fn();
+    nav.scrollBy = scrollBy;
+    Object.defineProperty(nav, 'scrollLeft', { configurable: true, value: 100 });
+    fireEvent.scroll(nav);
+    await userEvent.click(screen.getByRole('button', { name: 'Scroll tabs left' }));
+    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: expect.any(Number) }));
+    expect(scrollBy.mock.calls[0][0].left).toBeLessThan(0);
+  });
+
+  it('covers a partial tab with the scroll cue instead of cutting its label', () => {
+    realRole = 'Admin';
+    renderStrip('/stock');
+    const nav = screen.getByRole('navigation', { name: 'Stock sections' });
+    Object.defineProperty(nav, 'clientWidth', { configurable: true, value: 300 });
+    Object.defineProperty(nav, 'scrollWidth', { configurable: true, value: 800 });
+    nav.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300 } as DOMRect);
+    const links = within(nav).getAllByRole('link');
+    links.forEach((link, index) => {
+      const left = [0, 100, 200, 270][index] ?? 340 + index * 80;
+      link.getBoundingClientRect = () => ({ left, right: left + (index === 2 ? 70 : 100), width: 100 } as DOMRect);
+    });
+    fireEvent.scroll(nav);
+    expect(screen.getByRole('button', { name: 'Scroll tabs right' })).toHaveStyle({ width: '100px' });
   });
 
   it('scrolls only the current section tab into view on mount and route change', async () => {
@@ -52,7 +81,7 @@ describe('the stock section strip', () => {
 
       expect(scrollIntoView).toHaveBeenCalledTimes(1);
       expect(scrollIntoView.mock.contexts).toEqual([setupTab]);
-      expect(scrollIntoView).toHaveBeenCalledWith({ inline: 'nearest', block: 'nearest' });
+      expect(scrollIntoView).toHaveBeenCalledWith({ inline: 'start', block: 'nearest' });
 
       await userEvent.click(documentsTab);
 

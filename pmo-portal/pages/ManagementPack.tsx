@@ -579,7 +579,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   return (
     <FigureScope>
     <ListPage
-      dashboard={!embedded}
+      forceFrame={!embedded}
       title={embedded
         ? t('finance:area.reportTitle', 'Revenue by project and month')
         : t('finance:area.reports', 'Reports')}

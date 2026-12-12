@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { ListPage } from '@/src/components/templates/ListPage';
+import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid } from '@/src/components/blocks/form';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
@@ -70,8 +71,10 @@ const StockWorkOrderTransfer: React.FC = () => {
   const offersPaper = settings.data?.handoverScope === 'transfers_and_issues';
   const paperRequired = offersPaper && settings.data?.proofTiming !== 'may_follow';
 
-  if (!enabled) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} /></div>;
-  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /></div>;
+  const frame = (body: React.ReactNode) => <ListPage forceFrame bodyClassName="p-3" sectionNavigation={<StockTabs />}
+    title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>}>{body}</ListPage>;
+  if (!enabled) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
+  if (realRole !== effectiveRole) return frame(<ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} />);
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
@@ -112,9 +115,8 @@ const StockWorkOrderTransfer: React.FC = () => {
     } catch (err) { setError(errorText(err)); setConfirm(false); } finally { setBusy(false); }
   };
 
-  return (
-    <div>
-      <PageHeader title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>} />
+  return frame(
+    <>
       <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (validate()) setConfirm(true); }} noValidate>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         <FormGrid>
@@ -164,7 +166,7 @@ const StockWorkOrderTransfer: React.FC = () => {
         onConfirm={() => void submit()}
         onCancel={() => { if (!busy) setConfirm(false); }}
       />
-    </div>
+    </>
   );
 };
 export default StockWorkOrderTransfer;

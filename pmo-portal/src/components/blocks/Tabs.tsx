@@ -60,19 +60,20 @@ export interface TabsProps<V extends string = string> {
   showScrollCue?: boolean;
 }
 
-const sectionTrackClass = 'flex h-11 min-w-0 flex-nowrap justify-start gap-0.5 overflow-x-auto whitespace-nowrap border-b border-border';
+const sectionTrackClass = 'flex h-11 min-w-0 snap-x snap-mandatory flex-nowrap justify-start gap-0.5 overflow-x-auto whitespace-nowrap border-b border-border [&>a]:snap-start';
 
 /** One overflow cue for route sections and in-card views. */
-export function TabScrollCue({ direction = 'right', onClick, surface = 'canvas' }: {
-  direction?: 'left' | 'right'; onClick: () => void; surface?: 'canvas' | 'card';
+export function TabScrollCue({ direction = 'right', onClick, surface = 'canvas', className, width }: {
+  direction?: 'left' | 'right'; onClick: () => void; surface?: 'canvas' | 'card'; className?: string; width?: number;
 }) {
   const { t } = useTranslation('common');
   const left = direction === 'left';
   return <button type="button" aria-label={left ? t('ui:tabs.scrollLeft', 'Scroll tabs left') : t('ui:tabs.scrollRight', 'Scroll tabs right')}
     onClick={onClick}
+    style={width === undefined ? undefined : { width }}
     className={cn('absolute top-0 z-10 flex size-11 items-center text-muted-foreground [&_svg]:size-4',
       left ? 'left-0 justify-start bg-gradient-to-r pl-1' : 'right-0 justify-end bg-gradient-to-l pr-1',
-      surface === 'card' ? 'from-card via-card/90 to-transparent' : 'from-surface-canvas via-surface-canvas/90 to-transparent')}>
+      surface === 'card' ? 'from-card via-card/90 to-transparent' : 'from-surface-canvas via-surface-canvas/90 to-transparent', className)}>
     <span className={left ? 'rotate-180' : undefined}><Icon name="chev" /></span>
   </button>;
 }
@@ -347,11 +348,31 @@ export function SectionNavigation({ items, ariaLabel, children }: {
   const { pathname } = useLocation();
   const ref = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
+  const [before, setBefore] = useState(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const [cueWidths, setCueWidths] = useState({ left: 44, right: 44 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
-    const reveal = () => el.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    const measure = () => {
+      const first = el.firstElementChild as HTMLElement | null;
+      const last = el.lastElementChild as HTMLElement | null;
+      const naturalWidth = first && last ? last.offsetLeft + last.offsetWidth - first.offsetLeft : 0;
+      const contentWidth = naturalWidth || el.scrollWidth;
+      setHasOverflow(contentWidth > el.clientWidth + 1);
+      setMore(el.scrollLeft + el.clientWidth < contentWidth - 1);
+      setBefore(el.scrollLeft > 2);
+      const track = el.getBoundingClientRect();
+      if (track.right > track.left) {
+        const bounds = Array.from(el.children, (child) => child.getBoundingClientRect());
+        const leftPartial = bounds.find((rect) => rect.left < track.left + 44 && rect.right > track.left + 44);
+        const rightPartial = bounds.find((rect) => rect.left < track.right - 44 && rect.right > track.right - 44);
+        const left = Math.max(44, Math.ceil((leftPartial?.right ?? track.left + 44) - track.left));
+        const right = Math.max(44, Math.ceil(track.right - (rightPartial?.left ?? track.right - 44)));
+        setCueWidths((current) => current.left === left && current.right === right ? current : { left, right });
+      }
+    };
+    const reveal = () => el.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ inline: 'start', block: 'nearest' });
     reveal();
     measure();
     el.addEventListener('scroll', measure, { passive: true });
@@ -361,17 +382,22 @@ export function SectionNavigation({ items, ariaLabel, children }: {
     childrenObserver?.observe(el, { childList: true });
     return () => { el.removeEventListener('scroll', measure); observer?.disconnect(); childrenObserver?.disconnect(); };
   }, [pathname, items.length]);
+  // The trailing snap space lets the final active label align at a word boundary.
+  useEffect(() => {
+    if (hasOverflow) ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ inline: 'start', block: 'nearest' });
+  }, [hasOverflow]);
   return (
     <div className="relative mb-4 min-w-0">
+      {before && <TabScrollCue direction="left" surface="card" className="bg-card bg-none" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
       <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
         style={{ scrollPaddingInline: '44px' }}
-        className={cn(sectionTrackClass, more && 'scroll-fade-x')}>
+        className={cn(sectionTrackClass, more && 'scroll-fade-x', hasOverflow && "after:w-[calc(100%-44px)] after:shrink-0 after:content-[''] sm:after:hidden")}>
         {items.map((item) => item.active === undefined
           ? <NavLink key={item.to} to={item.to} end={item.end} className={sectionLinkClass}>{item.label}</NavLink>
           : <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{item.label}</Link>)}
         {children}
       </nav>
-      {more && <TabScrollCue onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {more && <TabScrollCue surface="card" className="bg-card bg-none" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
     </div>
   );
 }

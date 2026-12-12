@@ -428,6 +428,12 @@ describe('Administration route-backed shell', () => {
     }
   });
 
+  it('offers a way back when access to exchange rates is denied', async () => {
+    renderShell('/administration/exchange-rates', 'Executive');
+    expect(await screen.findByText(/Exchange rates are available to Finance and Admin/)).toBeVisible();
+    expect(screen.getByRole('link', { name: /back to dashboard/i })).toHaveAttribute('href', '/');
+  });
+
   it('explains who can change the tax settings to a read-only viewer', async () => {
     renderShell('/administration/accounting', 'Executive');
     const taxSettings = await screen.findByRole('region', { name: 'Tax and fiscal year' });

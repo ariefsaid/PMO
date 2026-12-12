@@ -231,6 +231,8 @@ export interface ListPageProps {
   banner?: React.ReactNode;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
+  /** Optional inset for a non-table body, such as a form in the page frame. */
+  bodyClassName?: string;
   className?: string;
 }
 
@@ -302,6 +304,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   forceFrame = false,
   banner,
   children,
+  bodyClassName,
   className,
 }) => {
   const { t } = useTranslation(['common', 'ui']);
@@ -548,10 +551,10 @@ export const ListPage: React.FC<ListPageProps> = ({
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
             {hasControlRow && (
-              <Toolbar flat className="flex-nowrap items-center">
+              <Toolbar flat className="flex-wrap items-center">
                 {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills(viewsConfig.options.length > 3)}</div>}
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
+                  <div data-testid="list-page-mobile-search-row" className="order-first min-w-0 basis-full">
                     {renderSearchField('w-full min-w-0')}
                   </div>
                 )}
@@ -615,7 +618,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     if (phone) {
       return (
         <Toolbar flat data-testid="list-page-toolbar" className="flex items-center gap-2">
-          {search && <div className="min-w-0 flex-1">{search}</div>}
+          {search && <div className="min-w-0 basis-full">{search}</div>}
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
             {t('ui:filters', 'Filters')}
           </Button>
@@ -727,7 +730,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
-            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{children}</ListSummaryTargetContext.Provider>
+            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : children}</ListSummaryTargetContext.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 

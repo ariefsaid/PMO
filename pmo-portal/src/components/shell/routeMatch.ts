@@ -133,19 +133,20 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/stock/new/adjustment': '/stock',
   // #1519: the asset reference list is part of Equipment.
   '/equipment/assets': '/equipment',
-  '/equipment/expiring': '/equipment',
+  '/equipment/expiring': '/expiring-documents',
   '/equipment/availability': '/equipment',
   // #2700: the monthly equipment plan is reached from Procurement (its Back bar names it).
   '/equipment-plans': '/procurement',
-  '/equipment-plans/settings': '/procurement',
-  '/purchase-types/settings': '/procurement',
-  // #2681, #2682: the billing board and the billing plan are pages of the Receivables area, not rail modules.
-  '/finance/billing-board': '/finance/receivables',
-  '/finance/billing-plan': '/finance/receivables',
+  '/equipment-plans/settings': '/administration',
+  '/purchase-types/settings': '/administration',
+  '/material-requests/settings': '/administration',
+  // Billing board and billing plan have their own rail entries.
   '/finance/receivables/invoices': '/finance/receivables',
   '/finance/receivables/payments': '/finance/receivables',
+  '/finance/opening-balances': '/finance',
   // 1124d-rolescreens: HR Officer read-only timesheet review list sits under Timesheets.
   '/timesheets/review': '/timesheets',
+  '/site-reports/crews': '/site-reports',
   // M8: Work in hand under Projects highlights Projects in the rail.
   '/projects/work-in-hand': '/projects',
   // #2584: progress certificates are reached from Procurement and belong to it.
@@ -154,6 +155,8 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
 
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
+  if (pathname === '/administration' || pathname.startsWith('/administration/') || pathname.startsWith('/master-data/')) return '/administration';
+  if (pathname === '/equipment/assets' || pathname.startsWith('/equipment/assets/')) return '/equipment/assets';
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
   // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
   if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
@@ -166,6 +169,7 @@ export function railParentForPath(pathname: string): string | undefined {
 
 export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }> = {
   '/purchase-types/settings': { label: 'Purchase types', i18nKey: 'purchaseTypes:settings.title' }, // i18n-exempt: translated at render
+  '/material-requests/settings': { label: 'Material request settings', i18nKey: 'materialRequests:settings.title' }, // i18n-exempt: translated at render
   '/erp-purchases': { label: 'ERPNext documents not in a purchase', i18nKey: 'finance:erpLinks.orphansTitle' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/documents': { label: 'Documents', i18nKey: 'stock:tabs.documents' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/materials': { label: 'Materials', i18nKey: 'stock:tabs.materials' }, // i18n-exempt: fallback label is replaced from i18nKey at render
@@ -192,6 +196,7 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated at render
   '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated at render
   '/timesheets/review': { label: 'Timesheet review', i18nKey: 'timesheets:review.title' }, // i18n-exempt: translated at render
+  '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
   '/subcontract-certificates': { label: 'Progress certificates', i18nKey: 'subcontractCertificates:title' }, // i18n-exempt: translated at render
 };
@@ -286,6 +291,17 @@ export function breadcrumbForPath(
     return [{ label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
       i18nKey: 'financeHub:hub.title' }];
   }
+  const financeSpecialPages: Record<string, { label: string; i18nKey: string }> = {
+    '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' },
+    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' },
+    '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' },
+  };
+  if (financeSpecialPages[pathname]) {
+    return [
+      { label: 'Finance', i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+      financeSpecialPages[pathname],
+    ];
+  }
   const invoiceRecord = /^\/sales-invoices\/[^/]+$/.test(pathname);
   const paymentRecord = /^\/incoming-payments\/[^/]+$/.test(pathname);
   if (invoiceRecord || paymentRecord) {
@@ -348,6 +364,7 @@ export function breadcrumbForPath(
   const childCrumb = CHILD_PAGE_CRUMB[pathname];
   const childParent = MODULES.find((m) => m.path === RAIL_PARENT_FOR_PATH[pathname]);
   if (childCrumb && childParent) {
+    if (childParent.labelKey === childCrumb.i18nKey) return [childCrumb];
     return [
       {
         label: childParent.label,

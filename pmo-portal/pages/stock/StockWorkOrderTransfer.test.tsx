@@ -43,7 +43,7 @@ beforeEach(() => {
   h.settings = { handoverScope: 'transfers', proofTiming: 'before_posting' };
   h.post.mockResolvedValue('wot-1'); h.postWithProof.mockResolvedValue('wot-1');
 });
-const renderPage = () => render(<ToastProvider><MemoryRouter><StockWorkOrderTransfer /></MemoryRouter></ToastProvider>);
+const renderPage = () => render(<ToastProvider><MemoryRouter initialEntries={['/stock/work-order-transfer']}><StockWorkOrderTransfer /></MemoryRouter></ToastProvider>);
 
 const fill = async (qty: string) => {
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'Tower A');
@@ -55,6 +55,13 @@ const fill = async (qty: string) => {
 };
 
 describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
+  it('keeps the move form with its title and stock navigation in one page card', () => {
+    renderPage();
+    const header = screen.getByRole('heading', { level: 1, name: 'Move leftover between work orders' });
+    const frame = header.closest('[data-slot="card"]');
+    expect(frame).toContainElement(screen.getByRole('combobox', { name: /Project/ }));
+    expect(within(frame as HTMLElement).getByRole('link', { name: 'Move leftover between work orders' })).toHaveAttribute('aria-current', 'page');
+  });
   it('AC-WOT-019 while the setting is off the page shows that transfers are off, not a form', () => {
     h.enabled = false;
     renderPage();

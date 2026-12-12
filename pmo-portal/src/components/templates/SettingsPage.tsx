@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/src/components/shadcn/button';
+import { Card } from '@/src/components/shadcn/card';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { useSearchParams } from 'react-router';
 
@@ -78,7 +79,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
   };
 
   return (
-    <div className="min-w-0">
+    <Card className="min-w-0 gap-0 px-3 pb-4 pt-2.5">
       {back}
       <h1 className="mb-4 text-page font-semibold text-foreground">{title}</h1>
       <div className={tabbed && navigationPosition === 'side' ? 'grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6' : 'min-w-0'}>
@@ -123,6 +124,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
           {action != null && (footer ? createPortal(action, footer) : <div className="flex justify-end">{action}</div>)}
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

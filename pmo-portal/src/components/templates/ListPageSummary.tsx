@@ -29,7 +29,7 @@ export interface ListSummaryConfig {
   tilesTestId?: string;
   /** Position / KPI figures rendered alongside or below exceptions. */
   figures?: StatTile[];
-  /** Retained for callers; the band now scrolls as one row on narrow screens. */
+  /** Retained for callers; the band wraps into two columns on narrow screens. */
   collapsibleOnPhone?: boolean;
   summaryLabel?: string;
   /** Supporting content joined directly under the band. */
