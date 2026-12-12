@@ -132,6 +132,8 @@ describe('Receivables page', () => {
     expect(headers).toHaveLength(1);
     expect(headers[0]).toHaveTextContent('Receivables');
     expect(within(headers[0]).getByTestId('receivables-header-new-invoice')).toBeInTheDocument();
+    // The page body sits on the same gutter as its title band: no extra inset of its own.
+    expect(screen.getByRole('region', { name: 'Receivables figures' }).closest('.p-3')).toBeNull();
   });
 
   it('B6: keeps invoice figures visible while the payment read is pending', () => {
@@ -295,6 +297,9 @@ describe('Receivables page', () => {
     expect(tile('Overdue')).toHaveTextContent(/^Overdue.*IDR/);
     expect(tile('Overdue')).toHaveTextContent('10% of owed');
     expect(screen.queryByTestId('receivables-overdue-row')).toBeNull();
+    // One currency needs no name above the bar; its amounts already carry it.
+    const ageing = screen.getByRole('region', { name: /Client balances by age/ });
+    expect(within(ageing).queryByText('IDR')).toBeNull();
   });
 
   it('shows whole-unit money for upcoming invoices and puts another currency on its own second line', () => {
@@ -324,6 +329,10 @@ describe('Receivables page', () => {
     expect(dueOtherCurrency).toHaveClass('block');
     expect(dueOtherCurrency).not.toHaveTextContent('+');
     expect(tile('Overdue')).toHaveTextContent('10% of owed');
+    // A mixed-currency chart keeps the name above each bar, because the bars are told apart by it.
+    const ageing = screen.getByRole('region', { name: /Client balances by age/ });
+    expect(within(ageing).getByText('IDR')).toBeInTheDocument();
+    expect(within(ageing).getByText('USD')).toBeInTheDocument();
   });
 
   it('F5 withholds unknown receipt amounts and comparisons while preserving known zero', () => {
@@ -342,7 +351,10 @@ describe('Receivables page', () => {
     renderPage();
     const cash = tile('Received this month');
     expect(cash).toHaveTextContent(/IDR\s*100/);
-    expect(cash).toHaveTextContent(/\+IDR\s*60 vs last month/);
+    // The value already holds this month's amount: the caption names only the change.
+    const comparison = within(cash).getByText(/vs last month/);
+    expect(comparison).toHaveTextContent('+IDR 60 vs last month');
+    expect(comparison).not.toHaveTextContent('(');
     expect(cash).not.toHaveTextContent(/999/);
   });
 

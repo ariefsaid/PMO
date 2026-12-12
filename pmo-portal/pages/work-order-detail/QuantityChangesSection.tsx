@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -25,7 +26,7 @@ const useColumnViewerId = (): string | undefined => React.useContext(AuthContext
  * count beside the organisation limit, the doorway to raise one, and the requests themselves with
  * search, status filter, Group, Columns and Export. Rendered only for the roles that may read them.
  */
-export const QuantityChangesSection: React.FC<{ workOrderId: string; projectId: string; status: string }> = ({ workOrderId, projectId, status }) => {
+const QuantityChangesBody: React.FC<{ workOrderId: string; projectId: string; status: string }> = ({ workOrderId, projectId, status }) => {
   const { t } = useTranslation('quantityChanges');
   const navigate = useNavigate();
   const may = usePermission();
@@ -167,4 +168,9 @@ export const QuantityChangesSection: React.FC<{ workOrderId: string; projectId: 
     </ListPage>
     </div>
   );
+};
+
+export const QuantityChangesSection: React.FC<{ workOrderId: string; projectId: string; status: string }> = (props) => {
+  const ready = useAfterFirstData();
+  return ready ? <QuantityChangesBody {...props} /> : null;
 };

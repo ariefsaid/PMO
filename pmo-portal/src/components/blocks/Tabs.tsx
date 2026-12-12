@@ -73,6 +73,10 @@ export function Tabs<V extends string = string>({
   const stripWidth = useRef<number | null>(null);
   const revealActive = useRef<() => void>(() => {});
   const [overflow, setOverflow] = useState({ left: false, right: false });
+  // Base UI scrolls the initial composite item while registering it. Select after
+  // registration, leaving this strip's own targeted reveal to handle deep links.
+  const [registered, setRegistered] = useState(false);
+  useEffect(() => setRegistered(true), []);
 
   const syncOverflow = useCallback(() => {
     const list = listRef.current;
@@ -127,12 +131,13 @@ export function Tabs<V extends string = string>({
     list.scrollBy({ left: offset, behavior: scrollBehavior() });
   };
   useEffect(() => {
+    if (!registered) return;
     syncOverflow();
     const first = !mounted.current;
     mounted.current = true;
     if (first && value === items[0]?.value) return;
     revealActive.current();
-  }, [value, widths, syncOverflow]); // eslint-disable-line react-hooks/exhaustive-deps -- items only matter on first mount
+  }, [registered, value, widths, syncOverflow]); // eslint-disable-line react-hooks/exhaustive-deps -- items only matter on first mount
 
   const nudge = (dir: -1 | 1) => {
     const list = listRef.current;
@@ -160,7 +165,7 @@ export function Tabs<V extends string = string>({
         : undefined;
 
   return (
-    <LibraryTabs value={value} onValueChange={(next) => onChange(next as V)} className="contents">
+    <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
     <div className="relative flex min-w-0 items-center gap-1">
     {!pill && (overflow.left || overflow.right) && (
       <button

@@ -33,4 +33,9 @@ describe('PageHeader: title, the one primary action, at most one help control', 
     render(<PageHeader title="Projects" />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('sizes the page title from the page-title token, the same as a record page (#3490)', () => {
+    render(<PageHeader title="Work orders" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Work orders' })).toHaveClass('text-page');
+  });
 });

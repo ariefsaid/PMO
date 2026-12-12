@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
 
 const dash = {
@@ -140,6 +141,19 @@ const renderRole = (role: 'Executive' | 'Admin' | 'Finance', includeProbe = true
 const renderExec = () => renderRole('Executive');
 const renderAdmin = () => renderRole('Admin');
 const renderFinance = () => renderRole('Finance');
+
+/** #3490: the shell's after-first-data gate, set by hand; the layout chooses which deferred block the page draws. */
+const renderGated = (ready: boolean, layout: 'overview' | 'focused') => {
+  h.role = 'Executive';
+  localStorage.setItem('home-layout', layout);
+  return render(
+    <AfterFirstDataContext.Provider value={ready}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><ToastProvider><CompanyDashboard role="Executive" /></ToastProvider></MemoryRouter>
+      </QueryClientProvider>
+    </AfterFirstDataContext.Provider>,
+  );
+};
 function LocationProbe() {
   const location = useLocation();
   return <output data-testid="dashboard-location">{location.pathname}{location.search}</output>;
@@ -278,6 +292,44 @@ describe('company home states keep the filled structure', () => {
     renderExec();
     const health = screen.getByTestId('project-health');
     expect(health.querySelector('[data-skeleton-shape="rows"]')).not.toBeNull();
+  });
+});
+
+describe('#3490 the plan chart and the project health table wait for the first data', () => {
+  // The focused layout keeps the plan card inside Analysis, which draws its body only when opened.
+  const openAnalysis = async () => {
+    await userEvent.click(screen.getByText('Analysis'));
+    expect(screen.getByText('Plan vs actual')).toBeInTheDocument();
+  };
+
+  it('before the gate opens, the plan card holds its loading shape and the chart is not rendered', async () => {
+    renderGated(false, 'focused');
+    await openAnalysis();
+    const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('[data-card-surface="framed"]') as HTMLElement;
+    expect(within(plan).getByTestId('liststate-loading')).toBeInTheDocument();
+    // The same chart-shaped placeholder the card already uses while its read is pending.
+    expect(plan.querySelector('[data-skeleton-shape="chart"]')).not.toBeNull();
+    expect(screen.queryByText('No projects to compare yet')).toBeNull();
+  });
+
+  it('after the gate opens, the same card draws the plan chart', async () => {
+    renderGated(true, 'focused');
+    await openAnalysis();
+    expect(await screen.findByText('No projects to compare yet')).toBeInTheDocument();
+    const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('[data-card-surface="framed"]') as HTMLElement;
+    expect(within(plan).queryByTestId('liststate-loading')).toBeNull();
+  });
+
+  it('before the gate opens, project health holds its row placeholder and its table is not rendered', () => {
+    renderGated(false, 'overview');
+    const health = screen.getByTestId('project-health');
+    expect(health.querySelector('[data-skeleton-shape="rows"]')).not.toBeNull();
+    expect(within(health).queryByRole('link', { name: /River project/ })).toBeNull();
+  });
+
+  it('after the gate opens, project health draws its table', () => {
+    renderGated(true, 'overview');
+    expect(within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ })).toBeInTheDocument();
   });
 });
 

@@ -240,7 +240,9 @@ beforeEach(() => {
 describe('DocumentsTab — register rows (AC-DOC-001)', () => {
   it('T8 renders inside the list page template, with the drawer still available', () => {
     renderTab();
-    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Documents');
+    // The tab strip already names the tab: the register card carries the one title, not a second page header.
+    expect(screen.queryByTestId('list-page-header')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Document register' })).toBeInTheDocument();
     expect(screen.getByTestId('documents-register-assembly')).toBeInTheDocument();
   });
 

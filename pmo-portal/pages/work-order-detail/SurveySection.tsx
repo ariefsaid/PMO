@@ -1,4 +1,5 @@
 import React, { useContext, useMemo, useState } from 'react';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useAreaHelp } from './useAreaHelp';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
@@ -156,7 +157,8 @@ const SurveyBody: React.FC<SurveySectionProps> = ({ workOrderId, projectId, stat
 /** Renders nothing outside the auth and query providers (the page's own read-only tests mount it bare). */
 export const SurveySection: React.FC<SurveySectionProps> = (props) => {
   const auth = useContext(AuthContext);
-  if (!auth) return null;
+  const ready = useAfterFirstData();
+  if (!auth || !ready) return null;
   return <SurveyBody {...props} />;
 };
 

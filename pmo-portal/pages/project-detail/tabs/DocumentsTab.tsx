@@ -535,7 +535,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
   return (
     <>
-    <ListPage embedded title={t('projectDetail.documents.title', 'Documents')}>
+    <ListPage embedded hideHeader title={t('projectDetail.documents.title', 'Documents')}>
     <div className="min-w-0">
       {microsoftEntry && (
         <MicrosoftEntry code={projectCode} onClose={() => setMicrosoftEntry(null)} onSelect={onSelectReference} />
