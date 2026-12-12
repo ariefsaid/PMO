@@ -151,9 +151,10 @@ export interface KPIRowProps {
 export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false }) => (
   <section
     aria-label={ariaLabel}
+    tabIndex={band ? 0 : undefined}
     className={cn(
-      band ? cn(LIST_BAND_CLASS, 'grid-cols-none!') : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-      className,
+      band ? LIST_BAND_CLASS : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+      !band && className,
     )}
   >
     <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
@@ -232,7 +233,7 @@ export function KPITile({
       >
         <Icon name={icon} />
       </span>}
-      <span className="min-w-0"><span className={cn('block text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
+      <span className="min-w-0"><span className={cn('block', row === 'band' ? 'text-label font-normal text-muted-foreground' : 'text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -272,7 +273,7 @@ export function KPITile({
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
-    ? <div className="flex min-w-0 flex-col">{figure}{captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}</div>
+    ? <div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{footerContent}</div>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}

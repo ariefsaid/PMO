@@ -39,19 +39,19 @@ describe('list summary band', () => {
     expect(late.parentElement).toBe(ordered.parentElement);
     expect(ordered).toHaveTextContent('Ordered$1002 orders');
     expect(within(ordered).getByText('$100')).toHaveClass('text-xl');
-    expect(within(ordered).getByText('$100').parentElement).toHaveClass('flex-col');
+    expect(within(ordered).getByText('$100').parentElement).toHaveClass('items-baseline');
     await userEvent.click(late);
     expect(onClick).toHaveBeenCalledOnce();
   });
-  it('wraps figure cells on a phone without clipping the last value', () => {
+  it('keeps figure cells in one scrollable row on a phone', () => {
     render(<ListPageSummary summary={{ exceptions: [
       { key: 'one', label: 'One', value: 1 },
       { key: 'two', label: 'Two', value: 2 },
       { key: 'three', label: 'Three', value: 3 },
     ] }} />);
     const band = screen.getByTestId('list-figure-band');
-    expect(band).toHaveClass('grid-cols-2');
-    expect(band).toHaveClass('sm:grid-flow-col');
+    expect(band).toHaveClass('grid-flow-col');
+    expect(band).toHaveClass('overflow-x-auto');
     expect(within(band).getByText('Three')).toBeInTheDocument();
   });
 
@@ -62,12 +62,13 @@ describe('list summary band', () => {
   });
 
   it('retains the caption and progress context without a progress bar', () => {
-    render(<KPIRow band aria-label="Figures"><KPITile tone="blue" icon="grid" label="Owed" value="$90" caption="1 supplier" tint progress={{ value: 20, caption: '20% paid' }} /></KPIRow>);
+    render(<KPIRow band aria-label="Figures"><KPITile tone="blue" icon="grid" label="Owed" value="$90" caption="1 supplier" footerContent={<button>Show rows</button>} tint progress={{ value: 20, caption: '20% paid' }} /></KPIRow>);
     const band = screen.getByRole('region', { name: 'Figures' });
     expect(within(band).getByText('$90')).toHaveClass('text-xl');
-    expect(within(band).getByText('$90').parentElement).not.toBe(within(band).getByText('1 supplier').parentElement);
+    expect(within(band).getByText('1 supplier').closest('[data-band-value-line]')).toContainElement(within(band).getByText('$90'));
     expect(within(band).getByText('1 supplier')).toBeInTheDocument();
     expect(within(band).getByText('20% paid')).toBeInTheDocument();
+    expect(within(band).getByRole('button', { name: 'Show rows' })).toBeInTheDocument();
     expect(within(band).queryByRole('progressbar')).not.toBeInTheDocument();
   });
 

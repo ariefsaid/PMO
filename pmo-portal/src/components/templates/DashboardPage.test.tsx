@@ -38,6 +38,7 @@ describe('DashboardPage', () => {
       expect(within(strip).getByText(value)).toBeInTheDocument();
     }
     expect(strip).toHaveAttribute('data-tiles', '4');
+    expect(strip).toHaveClass('gap-4', '[&>[data-kpi-tile]]:min-h-[168px]');
   });
 
   it('draws no cell for a figure the role may not see, and the strip counts only what shows', () => {
