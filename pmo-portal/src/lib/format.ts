@@ -729,6 +729,17 @@ export function formatTileMoney(amount: number | string | null, currency: string
   }).format(value));
 }
 
+/** Compact list-band money never shows fractional units; exact amounts belong in the figure's help text. */
+export function formatBandMoney(amount: number | string | null, currency: string, opts: { code?: boolean } = {}): string | null {
+  const value = amount === null ? null : Number(amount);
+  if (value === null || !Number.isFinite(value)) return null;
+  if (value !== 0 && Math.abs(value) < 1) {
+    const unit = formatTileMoney(1, currency, opts);
+    return unit === null ? null : `${value < 0 ? '−' : ''}<${unit}`;
+  }
+  return formatTileMoney(value, currency, opts);
+}
+
 /** "IDR 1,467,628,320": the full amount in whole units, with currency; under one unit, its exact value. */
 export function formatTableMoney(amount: number | string | null, currency: string, opts: { code?: boolean } = {}): string | null {
   if (amount === null || !/^[A-Z]{3}$/.test(currency)) return null;
@@ -756,7 +767,7 @@ export function formatTableMoney(amount: number | string | null, currency: strin
 export function formatMoneyLines(
   totals: ReadonlyArray<{ currency: string; amount: number | null }>,
   homeCurrency: string,
-  kind: 'tile' | 'table',
+  kind: 'tile' | 'table' | 'band',
   options: { prefixOtherCurrencies?: boolean } = {},
 ): { lines: string[]; unknown: boolean } {
   const byCurrency = new Map<string, number>();
@@ -766,7 +777,7 @@ export function formatMoneyLines(
     byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + amount);
   }
   const ordered = [...byCurrency].sort(([a], [b]) => Number(b === homeCurrency) - Number(a === homeCurrency));
-  const render = kind === 'tile' ? formatTileMoney : formatTableMoney;
+  const render = kind === 'tile' ? formatTileMoney : kind === 'band' ? formatBandMoney : formatTableMoney;
   const lines = ordered.flatMap(([currency, amount]) => {
     const isHome = currency === homeCurrency;
     const text = render(amount, currency, { code: !isHome });

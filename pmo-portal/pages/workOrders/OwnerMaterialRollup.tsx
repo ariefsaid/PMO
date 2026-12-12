@@ -19,7 +19,7 @@ import { isDenied, locationLabel, pct } from '@/src/lib/ownerMaterialFormat';
  * locations with each location's step and a link to its stages. Nothing here is computed in the browser, and no
  * quantity is totalled across units (the rollup carries percentages only). One page request per page, paged by the address.
  */
-export const OwnerMaterialRollup: React.FC = () => {
+export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode }> = ({ sectionNavigation }) => {
   const { t } = useTranslation('ownerMaterial');
   const terms = useTerms();
   const [params, setParams] = useSearchParams();
@@ -132,7 +132,7 @@ export const OwnerMaterialRollup: React.FC = () => {
 
   return (
     <>
-      <PageHeader title={terms.clientWorkOrder} />
+      {sectionNavigation ? <div className="panel-card mb-4 overflow-hidden"><div className="px-3 pt-3"><PageHeader title={terms.clientWorkOrder} /></div>{sectionNavigation}</div> : <PageHeader title={terms.clientWorkOrder} />}
       {(choices.data?.length ?? 0) > 1 && (
         <div className="mb-4 w-full sm:w-72">
           <SelectField label={t('rollup.project', 'Project')} hideLabel value={projectId ?? ''} placeholder={t('rollup.chooseProjectShort', 'Choose a project')} data-testid="omr-project"

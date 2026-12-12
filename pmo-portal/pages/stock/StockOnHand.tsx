@@ -20,6 +20,7 @@ import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
 import { useBelowReorder, useMyStockLocations, useStockOnHand, useStockOnHandPage, useStockWarehouses } from '@/src/hooks/useStock';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { useStockCurrency } from '@/src/hooks/useStockCurrency';
+import { formatBandMoney } from '@/src/lib/format';
 import { formatQuantity, formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal } from '@/src/lib/refusals';
@@ -266,7 +267,7 @@ const StockOnHand: React.FC = () => {
       summary={state === undefined ? {
         summaryLabel: t('onHand.summary.label', 'Balances'),
         exceptions: [
-          ...(totalValue !== null ? [{ key: 'value', label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatStockValue(totalValue, currency, loc) }] : []),
+          ...(totalValue !== null ? [{ key: 'value', label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatBandMoney(totalValue, currency), exactValue: formatStockValue(totalValue, currency, loc) }] : []),
           { key: 'items', label: t('onHand.tiles.items'), value: itemCount },
           { key: 'warehouses', label: t('onHand.tiles.warehouses'), value: whCount },
           {

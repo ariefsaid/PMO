@@ -8,7 +8,9 @@ import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
-import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
+import type { ViewOption } from '@/src/components/blocks/ViewToggle';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Tabs as SegmentedTabs, TabsList as SegmentedList, TabsTrigger as SegmentedTrigger } from '@/src/components/shadcn/tabs';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
@@ -346,14 +348,20 @@ export const ListPage: React.FC<ListPageProps> = ({
     </MobileToolbarDisclosure>
   ) : null;
 
-  const layoutSwitch = layouts ? (
-    <ViewToggle
-      options={layouts.options}
-      value={layouts.value}
-      onChange={layouts.onChange}
-      ariaLabel={layouts.ariaLabel}
-    />
+  const renderLayoutSwitch = (closeOnChange = false) => layouts ? (
+    <SegmentedTabs value={layouts.value} onValueChange={(value) => {
+      if (value == null) return;
+      layouts.onChange(value);
+      if (closeOnChange) setOptionsOpen(false);
+    }}>
+      <SegmentedList aria-label={layouts.ariaLabel}>
+        {layouts.options.map((option) => <SegmentedTrigger key={option.value} value={option.value} aria-label={option.ariaLabel} data-testid={option.testId}>
+          {option.icon && <Icon name={option.icon} />}{option.label}{option.count != null && <span>{option.count}</span>}
+        </SegmentedTrigger>)}
+      </SegmentedList>
+    </SegmentedTabs>
   ) : null;
+  const layoutSwitch = renderLayoutSwitch();
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
   const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu);
@@ -428,7 +436,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             className="shrink-0 font-medium max-sm:max-w-24"
           >
             {viewsConfig.options.map((o) => (
-              <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[o.count === undefined || (!hideHeader && o.value === viewsConfig.value && o.count === count) ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
+              <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
             ))}
           </NativeSelect>
           {viewsConfig.savedViewsSlot}
@@ -490,16 +498,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
-                <ViewToggle
-                  className="flex-wrap"
-                  options={layouts.options}
-                  value={layouts.value}
-                  onChange={(v) => {
-                    layouts.onChange(v);
-                    setOptionsOpen(false);
-                  }}
-                  ariaLabel={layouts.ariaLabel}
-                />
+                {renderLayoutSwitch(true)}
               </div>
             )}
             {(headerSecondaryActions || exportImport || showColumns) && (

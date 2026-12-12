@@ -31,7 +31,7 @@ import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary
 import { readProjectExportData } from './projects/projectExportData';
 import { formatExactCents } from '@/src/lib/exactDecimal';
 import { overBudgetTotals } from './projects/overBudgetTotals';
-import { formatExactMoney } from '@/src/lib/format';
+import { formatBandMoney, formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 import {
@@ -293,7 +293,8 @@ const Projects: React.FC = () => {
 
   const overBudgetProjects = canViewMoney ? all.filter(isOverBudget) : [];
   const amountsOver = !moneyPending && !moneyError ? overBudgetTotals(overBudgetProjects, projectMoney) : null;
-  const overBudgetAmount = amountsOver ? t('projects:health.amountOver', { amount: [...amountsOver].map(([currency, cents]) => formatExactMoney(formatExactCents(cents), currency, getNumberLocale(), { trimZeroFraction: true }) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') }) : undefined;
+  const overBudgetExact = amountsOver ? [...amountsOver].map(([currency, cents]) => formatExactMoney(formatExactCents(cents), currency, getNumberLocale()) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') : undefined;
+  const overBudgetAmount = amountsOver ? t('projects:health.amountOver', { amount: [...amountsOver].map(([currency, cents]) => formatBandMoney(formatExactCents(cents), currency) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') }) : undefined;
 
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
@@ -304,7 +305,7 @@ const Projects: React.FC = () => {
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
       summaryFlush
-      summary={<ProjectsFinding health={health} filter={filter} t={t} overBudgetAmount={overBudgetAmount}
+      summary={<ProjectsFinding health={health} filter={filter} t={t} overBudgetAmount={overBudgetAmount} overBudgetExact={overBudgetExact}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
         label: t('projects:groupBy.label', 'Group by'),

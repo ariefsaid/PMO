@@ -20,13 +20,14 @@ export const ProjectsFinding: React.FC<{
   onFilter: (filter: StatusFilter) => void;
   t: TFunction;
   overBudgetAmount?: string;
-}> = ({ health, filter, onFilter, t, overBudgetAmount }) => {
-  const clauses: { key: StatusFilter; text: string; label: string; value: string | number; sub: string }[] = [];
+  overBudgetExact?: string;
+}> = ({ health, filter, onFilter, t, overBudgetAmount, overBudgetExact }) => {
+  const clauses: { key: StatusFilter; text: string; label: string; value: string | number; sub: React.ReactNode }[] = [];
   if (health.atRisk > 0) {
     clauses.push({ key: 'at-risk', label: t('projects:health.atRiskLabel', 'Budget at risk'), value: health.atRisk, sub: t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
   }
   if (health.overBudget > 0) {
-    clauses.push({ key: 'over-budget', label: t('projects:health.overBudgetFilter', 'Over budget'), value: health.overBudget, sub: overBudgetAmount ?? t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
+    clauses.push({ key: 'over-budget', label: t('projects:health.overBudgetFilter', 'Over budget'), value: health.overBudget, sub: overBudgetAmount ? <span title={overBudgetExact}>{overBudgetAmount}</span> : t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
   }
   if (health.late > 0) {
     clauses.push({ key: 'late', label: t('projects:health.lateFilter', 'Late'), value: health.late, sub: t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.late', '{{count}} late', { count: health.late }) });

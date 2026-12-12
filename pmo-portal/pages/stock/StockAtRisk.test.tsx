@@ -66,6 +66,16 @@ describe('StockAtRisk (#2694)', () => {
     expect(screen.getByText('2 locations')).toBeInTheDocument();
   });
 
+  it('shows a shared total once and does not repeat it for unrecorded cover', async () => {
+    reports.atRisk.mockResolvedValue([row({ stockValue: '1386026377.00', coverValue: null, atRisk: '1386026377.00' })]);
+    renderPage();
+    const table = await screen.findByRole('table');
+    const summary = screen.getByTestId('list-page-summary');
+    expect(within(summary).getAllByText(/1\.39B/)).toHaveLength(1);
+    const first = within(table).getByRole('row', { name: /SITE-A/ });
+    expect(within(first).getAllByText(/1,386,026,377/)).toHaveLength(1);
+  });
+
   it('AC-SAR-302 the money columns follow the DATA: absent when no row carries money keys', async () => {
     reports.atRisk.mockResolvedValue([{ warehouseId: 'w1', warehouseCode: 'SITE-A', warehouseName: 'Site A', warehouseKind: 'site', projectId: null, projectName: null }]);
     renderPage('Engineer');
