@@ -5,17 +5,13 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { DataTable, PaginationFooter, type Column } from '@/src/components/templates/table';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { useMaterialRollup, useOrderNumbers, useSectionStages } from '@/src/hooks/useOwnerMaterial';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { MATERIAL_PAGE_SIZE, type MaterialRollupRow } from '@/src/lib/repositories/ownerMaterial';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { isDenied, locationLabel, pct } from '@/src/lib/ownerMaterialFormat';
-
-const th = 'sticky top-0 z-10 bg-card px-[var(--table-cell-inset)] py-2 align-bottom text-control font-normal text-muted-foreground';
-const td = 'px-[var(--table-cell-inset)] py-2 align-top';
 
 /**
  * The Materials view of Work Orders (#3010): one row per work order of a project with the server's stage percentages
@@ -39,8 +35,75 @@ export const OwnerMaterialRollup: React.FC = () => {
   const numbers = useOrderNumbers((q.data?.rows ?? []).map((r) => r.workOrderId));
   const names = (r: MaterialRollupRow): OrderNames => orderNames(r, numbers.data?.find((n) => n.workOrderId === r.workOrderId));
   const open = params.get('open');
-  const wide = useIsDesktop();
+  // Only a work order on this page opens; an unknown id in the address reads nothing.
+  const expandedId = (q.data?.rows ?? []).some((r) => r.workOrderId === open) ? open : undefined;
+  const locations = useSectionStages(expandedId ?? undefined);
   const toggle = (id: string) => edit((n) => { if (open === id) n.delete('open'); else n.set('open', id); });
+
+  const note = (key: string, node: React.ReactNode): RollupTableRow => ({ key, order: node, sections: null, requested: null, setAside: null, received: null, issued: null, closing: null, step: null });
+  const rows: RollupTableRow[] = (q.data?.rows ?? []).flatMap((r) => {
+    const namesOf = names(r);
+    const list: RollupTableRow[] = [{
+      key: r.workOrderId,
+      order: (
+        <span className="block" data-testid={`omr-row-${r.workOrderId}`}>
+          <button type="button" onClick={() => toggle(r.workOrderId)} aria-expanded={expandedId === r.workOrderId} className="flex min-h-8 w-full items-start gap-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
+            aria-label={expandedId === r.workOrderId ? t('rollup.collapse', 'Hide locations of {{wo}}', { wo: namesOf.label }) : t('rollup.expand', 'Locations of {{wo}}', { wo: namesOf.label })}>
+            <Icon name="chev" aria-hidden className={`mt-1 size-3.5 shrink-0 ${expandedId === r.workOrderId ? 'rotate-90' : ''}`} />
+            <span className="min-w-0">
+              <Identity row={r} names={namesOf} />
+              <Unplaced n={r.unallocatedMovementCount} />
+              <Partial n={r.partialSectionCount} scope="order" />
+            </span>
+          </button>
+        </span>
+      ),
+      sections: <span data-testid="omr-sections">{r.sectionCount}</span>,
+      requested: <span data-testid="omr-requested">{pct(r.requestedPct)}</span>,
+      setAside: <span data-testid="omr-set-aside">{pct(r.setAsidePct)}</span>,
+      received: <span data-testid="omr-received">{pct(r.receivedPct)}</span>,
+      issued: <span data-testid="omr-issued">{pct(r.issuedPct)}</span>,
+      closing: <span data-testid="omr-closing">{pct(r.closingPct)}</span>,
+      step: <span data-testid="omr-step">{r.reconciliationStep ? `${r.reconciliationStep} · ${pct(r.reconciliationPct)}` : '—'}</span>,
+    }];
+    if (expandedId !== r.workOrderId) return list;
+    if (locations.isPending) list.push(note(`loading-${r.workOrderId}`, <ListState variant="loading" rows={2} />));
+    else if (locations.isError) list.push(note(`error-${r.workOrderId}`, <ListState variant="error" title={t('rollup.locationsError', "Couldn't load the locations")} onRetry={() => void locations.refetch()} />));
+    else if ((locations.data ?? []).length === 0) list.push(note(`empty-${r.workOrderId}`, <span className="text-control text-muted-foreground">{t('rollup.noLocations', 'No locations yet.')}</span>));
+    else for (const s of locations.data ?? []) {
+      list.push({
+        key: `location-${s.sectionId}`,
+        order: (
+          <span className="block pl-6" data-testid={`omr-location-${s.sectionId}`}>
+            <span className="block text-foreground">{locationLabel(s.code, s.name)}</span>
+            <Partial n={s.skippedSourceRows} scope="location" />
+            <Link to={`/work-orders/${r.workOrderId}/material?section=${s.sectionId}`} className="inline-flex min-h-8 items-center text-control text-primary-text hover:underline">
+              {t('rollup.openStages', 'Open stages')}
+            </Link>
+          </span>
+        ),
+        sections: <span data-testid="omr-loc-lines">{t('rollup.lines', { count: s.lineCount, defaultValue_one: '{{count}} line', defaultValue_other: '{{count}} lines' })}</span>,
+        requested: <span data-testid="omr-loc-requested">{pct(s.requestedPct)}</span>,
+        setAside: pct(s.setAsidePct),
+        received: <span data-testid="omr-loc-received">{pct(s.receivedPct)}</span>,
+        issued: pct(s.issuedPct),
+        closing: pct(s.closingPct),
+        step: <span data-testid="omr-location-step">{s.step ? `${s.step} · ${pct(s.stepPct)}` : t('notStarted', 'Not started')}</span>,
+      });
+    }
+    return list;
+  });
+
+  const columns: Column<RollupTableRow>[] = [
+    { key: 'workOrder', header: t('rollup.workOrder', 'Work order'), stickyLeft: true, size: 240, cell: (r) => r.order },
+    { key: 'sections', header: t('rollup.sections', 'Locations'), align: 'num', size: 96, keepWhenBlank: true, cell: (r) => r.sections },
+    { key: 'requested', header: t('col.requested', 'Requested'), align: 'num', size: 96, keepWhenBlank: true, cell: (r) => r.requested },
+    { key: 'setAside', header: t('col.setAside', 'Owner set-aside'), align: 'num', size: 112, keepWhenBlank: true, cell: (r) => r.setAside },
+    { key: 'received', header: t('col.received', 'Received'), align: 'num', size: 96, keepWhenBlank: true, cell: (r) => r.received },
+    { key: 'issued', header: t('col.issued', 'Issued'), align: 'num', size: 96, keepWhenBlank: true, cell: (r) => r.issued },
+    { key: 'closing', header: t('col.closing', 'Closing stock'), align: 'num', size: 112, keepWhenBlank: true, cell: (r) => r.closing },
+    { key: 'step', header: t('reconciliation', 'Material reconciliation'), size: 200, keepWhenBlank: true, cell: (r) => r.step },
+  ];
 
   let body: React.ReactNode;
   if (choices.isError) body = <ListState variant="error" title={t('rollup.error', "Couldn't load the material rollup")} onRetry={() => void choices.refetch()} />;
@@ -51,34 +114,15 @@ export const OwnerMaterialRollup: React.FC = () => {
   else if (q.data.total === 0) body = <p className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-empty">{t('rollup.empty', 'No work order of this project has material planned.')}</p>;
   else body = (
     <>
-      {!wide ? (
-        <ul className="divide-y divide-border/70" data-testid="omr-cards" aria-label={t('rollup.tableLabel', 'Material progress by work order')}>
-          {q.data.rows.map((r) => <RollupCard key={r.workOrderId} row={r} names={names(r)} expanded={open === r.workOrderId} onToggle={() => toggle(r.workOrderId)} />)}
-        </ul>
-      ) : (
-      <div className="max-h-[calc(100vh-14rem)] overflow-auto" tabIndex={0} role="region" aria-label={t('rollup.tableLabel', 'Material progress by work order')}>
-        <table className="w-full min-w-[880px] border-collapse text-left" data-testid="omr-table">
-          <thead>
-            <tr className="border-b border-border/70">
-              <th scope="col" className={`${th} left-0 z-20`}>{t('rollup.workOrder', 'Work order')}</th>
-              <th scope="col" className={`${th} text-right`}>{t('rollup.sections', 'Locations')}</th>
-              <th scope="col" className={`${th} text-right`}>{t('col.requested', 'Requested')}</th>
-              <th scope="col" className={`${th} text-right`}>{t('col.setAside', 'Owner set-aside')}</th>
-              <th scope="col" className={`${th} text-right`}>{t('col.received', 'Received')}</th>
-              <th scope="col" className={`${th} text-right`}>{t('col.issued', 'Issued')}</th>
-              <th scope="col" className={`${th} text-right`}>{t('col.closing', 'Closing stock')}</th>
-              <th scope="col" className={th}>{t('reconciliation', 'Material reconciliation')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.rows.map((r) => (
-              <RollupRow key={r.workOrderId} row={r} names={names(r)} expanded={open === r.workOrderId}
-                onToggle={() => toggle(r.workOrderId)} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      )}
+      <DataTable<RollupTableRow>
+        embedded
+        sortable={false}
+        rows={rows}
+        columns={columns}
+        rowKey={(r) => r.key}
+        tableId="owner-material-rollup"
+        accessibleName={t('rollup.tableLabel', 'Material progress by work order')}
+      />
       <PaginationFooter pagination={{ page, pageSize: MATERIAL_PAGE_SIZE, onPageChange: (p) => setPage(p) }} total={q.data.total} shown={q.data.rows.length} />
     </>
   );
@@ -96,6 +140,19 @@ export const OwnerMaterialRollup: React.FC = () => {
     </>
   );
 };
+
+/** One row of the rollup table: a work order, a location under it, or the note that says why neither is there. */
+interface RollupTableRow {
+  key: string;
+  order: React.ReactNode;
+  sections: React.ReactNode;
+  requested: React.ReactNode;
+  setAside: React.ReactNode;
+  received: React.ReactNode;
+  issued: React.ReactNode;
+  closing: React.ReactNode;
+  step: React.ReactNode;
+}
 
 interface OrderNames { label: string; ours: string | null }
 /** The owner's order number leads; our own number follows when it is a different one. Without the number read, the rollup's own. */
@@ -128,119 +185,3 @@ const Identity: React.FC<{ row: MaterialRollupRow; names: OrderNames }> = ({ row
     <span className="block text-control text-muted-foreground">{row.title}</span>
   </>
 );
-
-const RollupRow: React.FC<{ row: MaterialRollupRow; names: OrderNames; expanded: boolean; onToggle: () => void }> = ({ row, names, expanded, onToggle }) => {
-  const { t } = useTranslation('ownerMaterial');
-  const label = names.label;
-  const cell = `${td} text-right tabular-nums`;
-  return (
-    <>
-      <tr className="border-b border-border/70" data-testid={`omr-row-${row.workOrderId}`}>
-        <th scope="row" className={`${td} sticky left-0 bg-card text-left font-normal`}>
-          <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex min-h-8 w-full items-start gap-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label={expanded ? t('rollup.collapse', 'Hide locations of {{wo}}', { wo: label }) : t('rollup.expand', 'Locations of {{wo}}', { wo: label })}>
-            <Icon name="chev" aria-hidden className={`mt-1 size-3.5 shrink-0 ${expanded ? 'rotate-90' : ''}`} />
-            <span className="min-w-0">
-              <Identity row={row} names={names} />
-              <Unplaced n={row.unallocatedMovementCount} />
-              <Partial n={row.partialSectionCount} scope="order" />
-            </span>
-          </button>
-        </th>
-        <td className={cell} data-testid="omr-sections">{row.sectionCount}</td>
-        <td className={cell} data-testid="omr-requested">{pct(row.requestedPct)}</td>
-        <td className={cell} data-testid="omr-set-aside">{pct(row.setAsidePct)}</td>
-        <td className={cell} data-testid="omr-received">{pct(row.receivedPct)}</td>
-        <td className={cell} data-testid="omr-issued">{pct(row.issuedPct)}</td>
-        <td className={cell} data-testid="omr-closing">{pct(row.closingPct)}</td>
-        <td className={td} data-testid="omr-step">{row.reconciliationStep ? `${row.reconciliationStep} · ${pct(row.reconciliationPct)}` : '—'}</td>
-      </tr>
-      {expanded && <Locations workOrderId={row.workOrderId} />}
-    </>
-  );
-};
-
-/** The work order's locations as rows under it, in the same columns: each location's own server percentages and step. */
-const Locations: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
-  const { t } = useTranslation('ownerMaterial');
-  const sections = useSectionStages(workOrderId);
-  const note = (node: React.ReactNode) => <tr className="border-b border-border/70"><td colSpan={8} className="px-[var(--table-cell-inset)] py-2">{node}</td></tr>;
-  if (sections.isPending) return note(<ListState variant="loading" rows={2} />);
-  if (sections.isError) return note(<ListState variant="error" title={t('rollup.locationsError', "Couldn't load the locations")} onRetry={() => void sections.refetch()} />);
-  if (sections.data.length === 0) return note(<span className="text-control text-muted-foreground">{t('rollup.noLocations', 'No locations yet.')}</span>);
-  const cell = `${td} text-right tabular-nums`;
-  return (
-    <>
-      {sections.data.map((s) => (
-        <tr key={s.sectionId} className="border-b border-border/70" data-testid={`omr-location-${s.sectionId}`}>
-          <th scope="row" className={`${td} sticky left-0 bg-card text-left font-normal`}>
-            <span className="block pl-6 text-foreground">{locationLabel(s.code, s.name)}</span>
-            <span className="block pl-6"><Partial n={s.skippedSourceRows} scope="location" /></span>
-            <Link to={`/work-orders/${workOrderId}/material?section=${s.sectionId}`} className="inline-flex min-h-8 items-center pl-6 text-control text-primary-text hover:underline">
-              {t('rollup.openStages', 'Open stages')}
-            </Link>
-          </th>
-          <td className={cell} data-testid="omr-loc-lines">{t('rollup.lines', { count: s.lineCount, defaultValue_one: '{{count}} line', defaultValue_other: '{{count}} lines' })}</td>
-          <td className={cell} data-testid="omr-loc-requested">{pct(s.requestedPct)}</td>
-          <td className={cell}>{pct(s.setAsidePct)}</td>
-          <td className={cell} data-testid="omr-loc-received">{pct(s.receivedPct)}</td>
-          <td className={cell}>{pct(s.issuedPct)}</td>
-          <td className={cell}>{pct(s.closingPct)}</td>
-          <td className={td} data-testid="omr-location-step">{s.step ? `${s.step} · ${pct(s.stepPct)}` : t('notStarted', 'Not started')}</td>
-        </tr>
-      ))}
-    </>
-  );
-};
-
-type Stages = { requestedPct: string | null; setAsidePct: string | null; receivedPct: string | null; issuedPct: string | null; closingPct: string | null };
-const StageList: React.FC<{ s: Stages; step: string; testPrefix: string }> = ({ s, step, testPrefix }) => {
-  const { t } = useTranslation('ownerMaterial');
-  const items: [string, string, string][] = [
-    ['requested', t('col.requested', 'Requested'), pct(s.requestedPct)], ['set-aside', t('col.setAside', 'Owner set-aside'), pct(s.setAsidePct)],
-    ['received', t('col.received', 'Received'), pct(s.receivedPct)], ['issued', t('col.issued', 'Issued'), pct(s.issuedPct)],
-    ['closing', t('col.closing', 'Closing stock'), pct(s.closingPct)], ['step', t('reconciliation', 'Material reconciliation'), step],
-  ];
-  return (
-    <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-control">
-      {items.map(([k, label, v]) => <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-right tabular-nums" data-testid={`${testPrefix}${k}`}>{v}</dd></React.Fragment>)}
-    </dl>
-  );
-};
-
-/** Phone: one card per work order, its locations as nested cards; the same server figures as the table. */
-const RollupCard: React.FC<{ row: MaterialRollupRow; names: OrderNames; expanded: boolean; onToggle: () => void }> = ({ row, names, expanded, onToggle }) => {
-  const { t } = useTranslation('ownerMaterial');
-  const sections = useSectionStages(expanded ? row.workOrderId : undefined);
-  const label = names.label;
-  return (
-    <li className="px-[var(--panel-inset)] py-4" data-testid={`omr-row-${row.workOrderId}`}>
-      <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex min-h-11 w-full items-start gap-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
-        aria-label={expanded ? t('rollup.collapse', 'Hide locations of {{wo}}', { wo: label }) : t('rollup.expand', 'Locations of {{wo}}', { wo: label })}>
-        <Icon name="chev" aria-hidden className={`mt-1 size-3.5 shrink-0 ${expanded ? 'rotate-90' : ''}`} />
-        <span className="min-w-0">
-          <Identity row={row} names={names} />
-          <span className="block text-control text-muted-foreground">{t('rollup.sections', 'Locations')} {row.sectionCount}</span>
-          <Unplaced n={row.unallocatedMovementCount} />
-          <Partial n={row.partialSectionCount} scope="order" />
-        </span>
-      </button>
-      <StageList s={row} step={row.reconciliationStep ? `${row.reconciliationStep} · ${pct(row.reconciliationPct)}` : '—'} testPrefix="omr-" />
-      {expanded && (
-        <div className="mt-3 border-l border-border pl-4">
-          {sections.isPending && <ListState variant="loading" rows={2} />}
-          {sections.isError && <ListState variant="error" title={t('rollup.locationsError', "Couldn't load the locations")} onRetry={() => void sections.refetch()} />}
-          {sections.data?.length === 0 && <p className="text-control text-muted-foreground">{t('rollup.noLocations', 'No locations yet.')}</p>}
-          {sections.data?.map((s) => (
-            <div key={s.sectionId} className="py-3" data-testid={`omr-location-${s.sectionId}`}>
-              <p className="text-foreground">{locationLabel(s.code, s.name)}</p>
-              <Partial n={s.skippedSourceRows} scope="location" />
-              <Link to={`/work-orders/${row.workOrderId}/material?section=${s.sectionId}`} className="inline-flex min-h-11 items-center text-control text-primary-text hover:underline">{t('rollup.openStages', 'Open stages')}</Link>
-              <StageList s={s} step={s.step ? `${s.step} · ${pct(s.stepPct)}` : t('notStarted', 'Not started')} testPrefix="omr-loc-" />
-            </div>
-          ))}
-        </div>
-      )}
-    </li>
-  );
-};

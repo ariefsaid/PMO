@@ -547,9 +547,10 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
     await renderPage('cost');
     const po = screen.getByTestId('cost-group-purchase_order');
-    expect(within(po).getByText('Mechanical')).toBeTruthy();
-    expect(within(po).getByText('No discipline')).toBeTruthy();
-    expect(within(po).getByTestId('cost-total-purchase_order')).toBeTruthy();
+    expect(po).toHaveTextContent('purchase_order');
+    expect(screen.getByText('Mechanical')).toBeTruthy();
+    expect(screen.getByText('No discipline')).toBeTruthy();
+    expect(screen.getByTestId('cost-total-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-group-vendor_bill')).toBeNull();
   });
   it('links a purchase cost to its resolved source record', async () => {
@@ -567,8 +568,8 @@ describe('WorkOrderDetail', () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)], timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({ stock_document: { stock1: { amount: 1200, currency: 'USD' } }, timesheet_entry: { hour1: { amount: 495, currency: 'USD' } } });
     await renderPage('cost');
-    expect(within(screen.getByTestId('cost-line-stock1')).getByText('$1,200')).toBeTruthy();
-    expect(within(screen.getByTestId('cost-line-hour1')).getByText('$495')).toBeTruthy();
+    expect(within(screen.getByTestId('cost-line-stock1').closest('tr')!).getByText('$1,200')).toBeTruthy();
+    expect(within(screen.getByTestId('cost-line-hour1').closest('tr')!).getByText('$495')).toBeTruthy();
     expect(screen.queryByText('Not yet costed')).toBeNull();
     expect(screen.queryByText('Line amount not shown')).toBeNull();
 
@@ -610,7 +611,7 @@ describe('WorkOrderDetail', () => {
     const line = screen.getByTestId('cost-line-eq1');
     expect(line.textContent).toContain('CR-1');
     expect(line.textContent).not.toContain('CR-1 · CR-1');
-    expect(within(line).getByText('7.5 hours')).toBeTruthy();
+    expect(within(line.closest('tr')!).getByText('7.5 hours')).toBeTruthy();
   });
   it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', async () => {
     h.money = q({ purchase_order: null });

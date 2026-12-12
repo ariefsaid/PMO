@@ -203,12 +203,13 @@ describe('SectionsSection (#2576)', () => {
       { sectionId: null, itemId: 'i1', planQty: 10, requestedQty: 20, remainingQty: -10, workOrderPlanQty: 100, overAllocated: false },
     ] };
     await mount();
-    const a = screen.getByTestId('wo-material-A-i1');
+    const a = screen.getByTestId('wo-material-A-i1').closest('tr') as HTMLElement;
     expect(a.textContent).toContain('60');
     expect(a.textContent).toContain('40');
     expect(a.textContent).toContain('20');
-    expect(screen.getByTestId('wo-material-remainder-i1').textContent).toContain('-10');
-    expect(screen.getByTestId('wo-material-remainder-i1').textContent).toContain('Not in a section');
+    const unsectioned = screen.getByTestId('wo-material-remainder-i1').closest('tr') as HTMLElement;
+    expect(unsectioned.textContent).toContain('-10');
+    expect(unsectioned.textContent).toContain('Not in a section');
     expect(screen.queryByTestId('wo-material-over-allocated')).toBeNull();
   });
 

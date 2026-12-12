@@ -6,8 +6,7 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { DataTable, PaginationFooter, type Column } from '@/src/components/templates/table';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -16,10 +15,6 @@ import { MATERIAL_PAGE_SIZE, type MaterialLine } from '@/src/lib/repositories/ow
 import { formatDay } from '@/src/lib/format';
 import { categoryLabel, isDenied, locationLabel, pct, qty } from '@/src/lib/ownerMaterialFormat';
 import { useSubmitError } from './clientMaterialText';
-
-// Stage columns share what the item column leaves: their headings wrap, so all eight read at 1440 without a sideways scroll.
-const th = 'sticky top-0 z-10 bg-card px-3 py-2 align-bottom text-control font-normal text-muted-foreground';
-const td = 'px-3 py-2 align-top';
 
 interface Props { workOrderId: string }
 
@@ -130,7 +125,7 @@ const Moved: React.FC<{ moved: { in: string; out: string }; t: TFunction; stacke
   if (Number(moved.in) === 0 && Number(moved.out) === 0) return <>{qty('0')}</>;
   const a = t('transferIn', 'in {{n}}', { n: qty(moved.in) });
   const b = t('transferOut', 'out {{n}}', { n: qty(moved.out) });
-  return stacked ? <><div>{a}</div><div className="text-control text-muted-foreground">{b}</div></> : <>{a} · {b}</>;
+  return stacked ? <><span className="block">{a}</span><span className="block text-control text-muted-foreground">{b}</span></> : <>{a} · {b}</>;
 };
 
 /** The source's own words for one line (verbatim strings, never computed on): `key: value`, nested values flattened. */
@@ -153,66 +148,56 @@ const Evidence: React.FC<{ line: MaterialLine }> = ({ line }) => {
 };
 
 const ItemName: React.FC<{ l: MaterialLine; categories: readonly { code: string; name: string }[] }> = ({ l, categories }) => (
-  <>
-    <div className="font-medium text-foreground">{l.itemName}</div>
-    <div className="text-control text-muted-foreground">{[l.itemCode, l.unit, categoryLabel(l.categoryCode, categories)].filter(Boolean).join(' · ')}</div>
+  <span className="block min-w-0" data-testid={`om-row-${l.planId}`}>
+    <span className="block font-medium text-foreground">{l.itemName}</span>
+    <span className="block text-control text-muted-foreground">{[l.itemCode, l.unit, categoryLabel(l.categoryCode, categories)].filter(Boolean).join(' · ')}</span>
     <Evidence line={l} />
-  </>
+  </span>
 );
 
 const LinesTable: React.FC<{ rows: MaterialLine[]; categories: readonly { code: string; name: string }[]; asOf: string | null }> = ({ rows, categories, asOf }) => {
   const { t } = useTranslation('ownerMaterial');
-  const wide = useIsDesktop();
-  const heads = rows.length ? stageCells(rows[0], t) : [];
+  const heads: StageCell[] = rows.length ? stageCells(rows[0], t) : [];
+  const stageOf = (l: MaterialLine, key: string): StageCell => stageCells(l, t).find((c) => c.key === key) ?? { key, label: key, q: '' };
+  const columns: Column<MaterialLine>[] = [
+    {
+      key: 'item',
+      header: t('col.item', 'Item'),
+      stickyLeft: true,
+      size: 224,
+      cell: (l) => <ItemName l={l} categories={categories} />,
+    },
+    ...heads.map((head): Column<MaterialLine> => ({
+      key: head.key,
+      header: head.label,
+      align: 'num',
+      size: 96,
+      keepWhenBlank: true,
+      cell: (l) => {
+        const c = stageOf(l, head.key);
+        return (
+          <span className="block" data-testid={`om-${c.key}`}>
+            {c.moved ? <Moved moved={c.moved} t={t} stacked /> : <span className="block">{qty(c.q)}</span>}
+            {c.note && <span className="block text-control text-muted-foreground" data-testid={`om-${c.key}-note`}>{c.note}</span>}
+            {c.p !== undefined && <span className="block text-control text-muted-foreground">{pct(c.p)}{c.over && <Over />}</span>}
+          </span>
+        );
+      },
+    })),
+  ];
   return (
     <>
       {asOf && <p className="border-t border-border/70 px-[var(--panel-inset)] py-3 text-control text-muted-foreground" data-testid="om-as-of">{t('asOf', 'Loaded position as of {{date}}', { date: formatDay(asOf) })}</p>}
-      {wide ? (
-        <div className="max-h-[calc(100vh-10rem)] overflow-auto border-t border-border/70" tabIndex={0} role="region" aria-label={t('tableLabel', 'Material stages by item')}>
-          <table className="w-full min-w-[960px] border-collapse text-left" data-testid="om-table">
-            <thead>
-              <tr className="border-b border-border/70">
-                <th scope="col" className={`${th} left-0 z-20 w-56 px-[var(--table-cell-inset)]`}>{t('col.item', 'Item')}</th>
-                {heads.map((c) => <th key={c.key} scope="col" className={`${th} text-right`}>{c.label}</th>)}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {rows.map((l) => (
-                <tr key={l.planId} data-testid={`om-row-${l.planId}`}>
-                  <th scope="row" className={`${td} sticky left-0 w-56 bg-card px-[var(--table-cell-inset)] text-left font-normal`}><ItemName l={l} categories={categories} /></th>
-                  {stageCells(l, t).map((c) => (
-                    <td key={c.key} className={`${td} text-right tabular-nums`} data-testid={`om-${c.key}`}>
-                      {c.moved ? <Moved moved={c.moved} t={t} stacked /> : <div>{qty(c.q)}</div>}
-                      {c.note && <div className="text-control text-muted-foreground" data-testid={`om-${c.key}-note`}>{c.note}</div>}
-                      {c.p !== undefined && <div className="text-control text-muted-foreground">{pct(c.p)}{c.over && <Over />}</div>}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <ul className="divide-y divide-border/70 border-t border-border/70" data-testid="om-cards" aria-label={t('tableLabel', 'Material stages by item')}>
-          {rows.map((l) => (
-            <li key={l.planId} className="px-[var(--panel-inset)] py-4" data-testid={`om-row-${l.planId}`}>
-              <ItemName l={l} categories={categories} />
-              <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_3.5rem] gap-x-3 gap-y-2 text-control">
-                {stageCells(l, t).map((c) => (
-                  <React.Fragment key={c.key}>
-                    <dt className="text-muted-foreground">{c.label}{c.note && <span className="block" data-testid={`om-${c.key}-note`}>{c.note}</span>}</dt>
-                    {/* quantity and percentage keep their own columns, so every figure of the list ends on one edge */}
-                    <dd className="contents" data-testid={`om-${c.key}`}>
-                      <span className="text-right tabular-nums">{c.moved ? <Moved moved={c.moved} t={t} stacked={false} /> : qty(c.q)}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{c.p !== undefined ? pct(c.p) : ''}{c.over && <Over />}</span>
-                    </dd>
-                  </React.Fragment>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataTable<MaterialLine>
+        embedded
+        sortable={false}
+        rows={rows}
+        columns={columns}
+        rowKey={(l) => l.planId}
+        tableId="owner-material-stages"
+        accessibleName={t('tableLabel', 'Material stages by item')}
+        compactRows
+      />
     </>
   );
 };
