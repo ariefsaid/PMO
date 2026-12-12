@@ -11,7 +11,7 @@
  * Built from library parts only: the ReUI DataGrid (a section heading is a full-width `th` row), shadcn Checkbox,
  * Button and DropdownMenu, and the shared progress mark.
  */
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTable, type CellContext, type ColumnDef, type SortingState, type Updater } from '@tanstack/react-table';
 import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon } from 'lucide-react';
@@ -25,8 +25,7 @@ import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { TaskGroupRow, WithTaskGroup } from '@/src/lib/db/taskGroups';
 import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
-import { groupProgress } from '@/src/lib/delivery/milestoneRollup';
-import type { TaskRollup } from '@/src/lib/tasks/taskTree';
+import { countedTasks, type TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
 import type { TaskColumn, TaskTreeView } from './TaskList';
 import { ProgressMark } from './TaskRollupCells';
@@ -90,6 +89,80 @@ interface Section {
 }
 
 type GridRow = { kind: 'section'; id: string; section: Section } | { kind: 'task'; id: string; task: TaskWithRefs };
+type ListRow = Extract<GridRow, { kind: 'section' }> | TaskWithRefs;
+const isSectionRow = (row: ListRow): row is Extract<GridRow, { kind: 'section' }> => 'section' in row;
+
+/** Keep the table model as well as the DOM bounded to the scroll window. */
+function useRowWindow(rows: ListRow[]) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const sizes = useRef(new Map<string, number>());
+  const atBottom = useRef(false);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const enabled = rows.length > 60;
+  const offsets = useMemo(() => {
+    const result = [0];
+    for (const row of rows) result.push(result[result.length - 1] + (sizes.current.get(row.id) ?? 48));
+    return result;
+    // Measurements are stored in the ref; revision invalidates the offsets after they change.
+  }, [rows, revision]);
+  const height = viewport.current?.clientHeight || 640;
+  let start = 0;
+  let end = rows.length;
+  if (enabled) {
+    const top = Math.min(scrollTop, Math.max(0, offsets[rows.length] - height));
+    while (start < rows.length && offsets[start + 1] < top) start++;
+    end = start;
+    while (end < rows.length && offsets[end] < top + height) end++;
+    start = Math.max(0, start - 5);
+    end = Math.min(rows.length, end + 5);
+  }
+  const windowRows = useMemo(() => enabled ? rows.slice(start, end) : rows, [enabled, end, rows, start]);
+  // When measured phone rows are taller than estimated, keep a person who reached the end at the end.
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!enabled || !node || !atBottom.current) return;
+    node.scrollTop = node.scrollHeight;
+    setScrollTop(node.scrollTop);
+  }, [enabled, offsets]);
+  useEffect(() => {
+    const node = viewport.current;
+    if (!enabled || !node || typeof ResizeObserver === 'undefined') return;
+    let viewportHeight = node.clientHeight;
+    const observer = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        if (entry.target === node) {
+          if (node.clientHeight !== viewportHeight) {
+            viewportHeight = node.clientHeight;
+            changed = true;
+          }
+          continue;
+        }
+        const id = (entry.target as HTMLElement).dataset.rowId;
+        const size = entry.target.getBoundingClientRect().height;
+        if (id && size > 0 && Math.abs((sizes.current.get(id) ?? 48) - size) > 0.5) {
+          sizes.current.set(id, size);
+          changed = true;
+        }
+      }
+      if (changed) setRevision((n) => n + 1);
+    });
+    observer.observe(node);
+    node.querySelectorAll('tbody tr[data-row-id]').forEach((row) => observer.observe(row));
+    return () => observer.disconnect();
+  }, [enabled, windowRows]);
+  return {
+    viewport, enabled, rows: windowRows,
+    top: enabled ? offsets[start] : 0,
+    bottom: enabled ? offsets[rows.length] - offsets[end] : 0,
+    onScroll: (event: React.UIEvent<HTMLDivElement>) => {
+      const node = event.currentTarget;
+      atBottom.current = node.scrollHeight > node.clientHeight && node.scrollHeight - node.clientHeight - node.scrollTop <= 2;
+      setScrollTop(node.scrollTop);
+    },
+  };
+}
 
 /** Phones get the name, the status and the actions; the rest of the row lives in the drawer. */
 function useIsPhone(): boolean {
@@ -273,16 +346,31 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     const map = new Map<string, TaskWithRefs[]>();
     for (const task of sourceTasks) {
       const key = sourceKeyOf(task);
-      map.set(key, [...(map.get(key) ?? []), task]);
+      const group = map.get(key);
+      if (group) group.push(task); else map.set(key, [task]);
     }
     return map;
   }, [sourceKeyOf, sourceTasks]);
+  const progressByGroup = useMemo(() => {
+    const progress = new Map<string, { taskCount: number; doneCount: number }>();
+    if (!byWorkOrder && taskGroups.length === 0) return progress;
+    for (const task of countedTasks(sourceTasks)) {
+      const id = byWorkOrder ? task.work_order_id : groupOf(task);
+      if (!id) continue;
+      const counts = progress.get(id) ?? { taskCount: 0, doneCount: 0 };
+      counts.taskCount++;
+      if (task.status === 'Done') counts.doneCount++;
+      progress.set(id, counts);
+    }
+    return progress;
+  }, [byWorkOrder, sourceTasks, taskGroups.length]);
 
   const sections = useMemo(() => {
     const rootsBy = new Map<string, TaskWithRefs[]>();
     for (const root of outline.roots) {
       const key = keyOf(root);
-      rootsBy.set(key, [...(rootsBy.get(key) ?? []), root]);
+      const group = rootsBy.get(key);
+      if (group) group.push(root); else rootsBy.set(key, [root]);
     }
     const make = (id: string, label: string, milestone: MilestoneWithProgress | null, group: TaskGroupRow | null, nested: boolean, workOrderId?: string): Section => {
       const roots = rootsBy.get(id) ?? [];
@@ -329,18 +417,21 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   );
 
   // #3278: a chosen column sort orders each section's top-level tasks; a subtask always follows its parent.
-  const rows = useMemo<GridRow[]>(() => {
+  const rows = useMemo<ListRow[]>(() => {
     const sortColumn = sort ? taskColumns.find((c) => (c.sortKey ?? c.key) === sort.key) : undefined;
     return sections.flatMap((s) => {
       const roots = foldedSections.has(s.id) ? [] : [...s.openRoots, ...(expandedDoneGroups.has(s.id) ? s.doneRoots : [])];
       const ordered = sort ? sortRoots(roots, sortColumn, sort.dir) : roots;
       return [
         { kind: 'section' as const, id: `section:${s.id}`, section: s },
-        ...ordered.flatMap((root) => outline.rowsUnder(root)).map((task) => ({ kind: 'task' as const, id: task.id, task })),
+        ...ordered.flatMap((root) => outline.rowsUnder(root)),
       ];
     });
   }, [expandedDoneGroups, foldedSections, outline, sections, sort, taskColumns]);
-  const taskCount = useMemo(() => rows.filter((r) => r.kind === 'task').length, [rows]);
+  const taskCount = useMemo(() => rows.filter((r) => !isSectionRow(r)).length, [rows]);
+  const rowWindow = useRowWindow(rows);
+  const gridRows = useMemo<GridRow[]>(() => rowWindow.rows.map((row) =>
+    isSectionRow(row) ? row : { kind: 'task', id: row.id, task: row }), [rowWindow.rows]);
 
   const toggleDone = (id: string) => setExpandedDoneGroups((current) => {
     const next = new Set(current);
@@ -367,11 +458,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       : null;
     // A work order rolls up exactly as a task group does: its counted tasks, Done over all (keyed by work order).
     const progressId = group.group?.id ?? group.workOrderId;
-    const gp = progressId ? groupProgress(progressId, sourceTasks.map((x) => ({
-      id: x.id, status: x.status, milestone_id: x.milestone_id ?? null,
-      task_group_id: group.workOrderId ? x.work_order_id ?? null : groupOf(x),
-      parent_task_id: x.parent_task_id ?? null, archived_at: x.archived_at ?? null,
-    }))) : null;
+    const gp = progressId ? progressByGroup.get(progressId) : undefined;
     const note = hasTasksOutsideFilters
       ? group.workOrderId
         ? t('projectDetail.tasks.noFilteredTasksInWorkOrder', 'No tasks in this work order match the current filters.')
@@ -401,8 +488,8 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         label={t('projectDetail.tasks.phaseProgress', 'Phase progress')}
         title={t('projectDetail.tasks.phaseProgressTooltip', 'Manual progress, or calculated from the phase\'s tasks.')}
       />}
-      {gp && gp.calculatedPct !== null && <ProgressMark
-        value={Math.round(gp.calculatedPct)}
+      {gp && <ProgressMark
+        value={Math.round(100 * gp.doneCount / gp.taskCount)}
         label={t('projectDetail.tasks.groupProgress', 'Group progress')}
         title={t('projectDetail.tasks.groupProgressTooltip', '{{done}} of {{total}} tasks in this group done.', { done: gp.doneCount, total: gp.taskCount })}
       />}
@@ -441,7 +528,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     [hiddenColumns, phone, taskColumns],
   );
   const live = useMemo<GridLive>(() => ({
-    taskIds: rows.flatMap((r) => (r.kind === 'task' ? [r.id] : [])),
+    taskIds: rows.flatMap((r) => (isSectionRow(r) ? [] : [r.id])),
     selectedIds,
     onSelect,
     rowLabel,
@@ -495,12 +582,12 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
 
   const table = useTable<DataGridFeatures, GridRow>({
     features: dataGridFeatures,
-    data: rows,
+    data: gridRows,
     columns,
     getRowId: (r) => r.id,
     manualSorting: true,
     manualPagination: true,
-    state: { sorting, pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } },
+    state: { sorting, pagination: { pageIndex: 0, pageSize: Math.max(gridRows.length, 1) } },
     onSortingChange,
   });
 
@@ -511,11 +598,14 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     emptyMessage={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
     onRowClick={(r: GridRow) => { if (r.kind === 'task') onActivate(r.task); }}
     renderFullWidthRow={(r: GridRow) => (r.kind === 'section' ? sectionHeading(r.section) : undefined)}
-    tableLayout={{ dense: true, headerBackground: true, headerBorder: true, rowBorder: true, width: 'fixed' }}
+    tableLayout={{ dense: true, headerBackground: true, headerBorder: true, headerSticky: rowWindow.enabled, rowBorder: true, width: 'fixed' }}
     tableClassNames={{ fullWidthCell: 'bg-muted/40' }}
   >
-    <div className="w-full overflow-x-auto">
-      <DataGridTable />
+    <div ref={rowWindow.viewport} data-testid="task-grid-viewport" onScroll={rowWindow.onScroll}
+      role={rowWindow.enabled ? 'region' : undefined} tabIndex={rowWindow.enabled ? 0 : undefined}
+      aria-label={rowWindow.enabled ? t('projectDetail.tasks.listAriaLabel', 'Project tasks') : undefined}
+      className="w-full overflow-x-auto" style={rowWindow.enabled ? { maxHeight: 'max(20rem, calc(100dvh - 14rem))', overflowY: 'auto' } : undefined}>
+      <DataGridTable topSpacerHeight={rowWindow.top} bottomSpacerHeight={rowWindow.bottom} />
     </div>
   </DataGrid></GridLiveContext.Provider>;
 };
