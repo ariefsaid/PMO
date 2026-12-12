@@ -70,7 +70,7 @@ export const SalesOverviewCard: React.FC<{
             </div>
           )}
           {won && (
-            <button type="button" onClick={() => navigate(won.href ?? '/projects?filter=won')} className="col-start-2 min-h-11 min-w-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <button type="button" onClick={() => navigate(won.href ?? '/projects?filter=won')} className="min-h-11 min-w-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <span className="block text-control text-muted-foreground">{t('home.wonThisYear', 'Won')}{period ? ` · ${period}` : ''} · {won.count}</span>
               <Figure className="block">{wonValue.map((line) => <span key={line} data-currency-line className="block">{line}</span>)}</Figure>
             </button>
@@ -89,12 +89,9 @@ export const SalesOverviewCard: React.FC<{
                     return (
                       <li key={String(stage.status)}>
                         <Link to={`/sales?status=${encodeURIComponent(stage.status as string)}`} aria-label={value ? `${name}: ${value}` : name}
-                          className="grid min-h-11 grid-cols-[minmax(7rem,12.5rem)_minmax(0,1fr)] items-center gap-x-3 text-control text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                          <span className="min-w-0 break-words py-1 text-right leading-tight">{name}</span>
-                          <span className="flex min-w-0 items-center gap-2">
-                            {state.complete && state.currencies.size === 1 && <span aria-hidden className="h-[18px] min-w-0.5 rounded-r bg-primary-text" style={{ width: `${Math.max(1, (stage.weighted_value / max) * 75)}%` }} />}
-                            <Figure className="shrink-0">{value}</Figure>
-                          </span>
+                          className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border text-control text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                          <span className="min-w-0 break-words py-1 leading-tight">{name}{state.complete && state.currencies.size === 1 && <span aria-hidden className="mt-1 block h-1 rounded-full bg-primary-text" style={{ width: `${Math.max(1, (stage.weighted_value / max) * 100)}%` }} />}</span>
+                          <Figure className="text-right">{value}</Figure>
                         </Link>
                       </li>
                     );

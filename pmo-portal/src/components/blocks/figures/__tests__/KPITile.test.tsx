@@ -6,6 +6,18 @@ import { KPIRow, KPITile } from '../KPITile';
 
 describe('KPITile', () => {
 
+  it('shows supplied comparison, trend and supporting facts without inventing them', () => {
+    const { container, rerender } = render(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" caption="This month" delta={{ dir: 'up', text: '+5%' }} trend={[2, 4, 3]} facts={[{ label: 'Plan', value: '$90' }, { label: 'Last month', value: '$95' }]} />);
+    expect(screen.getByText('This month')).toBeInTheDocument();
+    expect(screen.getByText('+5%')).toBeInTheDocument();
+    expect(container.querySelector('polyline')).toHaveAttribute('points', '0,18 50,2 100,10');
+    expect(screen.getByText('$90')).toBeInTheDocument();
+    expect(screen.getByText('$95')).toBeInTheDocument();
+    rerender(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" />);
+    expect(container.querySelector('polyline')).toBeNull();
+    expect(screen.queryByText('$90')).not.toBeInTheDocument();
+  });
+
   it('AC-RD-MONEY-001: shows the short figure; the exact amount is the hover title and the screen-reader text, read once', () => {
     render(<KPITile icon="dollar" tone="blue" label="Pipeline" value="$1.2M" exactValue="$1,200,000" />);
     const figure = screen.getByText('$1.2M');

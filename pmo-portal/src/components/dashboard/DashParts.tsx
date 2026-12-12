@@ -62,20 +62,20 @@ export const WaitsOnYou: React.FC<{
   band?: boolean;
   /** Rows the loading and failed states hold, so the panel keeps its filled height (default 3). */
   skeletonRows?: number;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain: _plain = false, count, linkCount, band = false, skeletonRows = 3 }) => {
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3 }) => {
   const badge = count && count !== linkCount ? count : undefined;
   const { t } = useTranslation('dashboard');
   const held = band ? 1 : skeletonRows;
   // A band is one row wide on a desktop; on a phone its items stack, so the held state keeps that stacked height.
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
   return (
-    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', 'bg-waiting-surface', className)}>
+    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
         {/* Title and badge never break inside; on a narrow card the badge drops whole under the title. */}
         <span className="inline-flex flex-col items-start gap-y-1">
           <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
           {/* Every item waiting (each approval, each invoice in a row), so it says "in all"; the header link and the summary count approvals alone. */}
-          {badge ? <span data-testid="waits-count" className="inline-grid whitespace-nowrap min-w-6 place-items-start bg-waiting-surface align-middle text-control font-medium leading-6 text-warning-foreground tabular">{t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })}</span> : null}
+          {badge ? <span data-testid="waits-count" className="inline-grid whitespace-nowrap min-w-6 place-items-start align-middle text-control font-medium leading-6 text-warning-foreground tabular">{t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })}</span> : null}
         </span>
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">

@@ -176,7 +176,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   );
 
   const waitingForYou = (
-    <Card className="bg-surface-selected" role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
+    <Card className="h-full" role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
         {waiting.isError ? (
@@ -196,7 +196,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
     </Card>
   );
   const attention = (
-    <Card role="region" aria-labelledby="finance-hub-attention">
+    <Card className="h-full" role="region" aria-labelledby="finance-hub-attention">
       <CardHead id="finance-hub-attention">{realRole === 'Executive' ? t('financeHub:hub.fix.attention.executive', 'Waiting on Finance') : t('financeHub:hub.fix.attention.finance', 'Needs attention')}</CardHead>
       <CardPad>
         <FinanceAttention
@@ -234,6 +234,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
     <div className="min-w-0">
       <PageHeader
         title={t('financeHub:hub.title', 'Finance')}
+        titleAddon={<FigureHiddenLine />}
         help={<>
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}
@@ -244,7 +245,6 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
           </MobileActionBar>
         ) : undefined}
       />
-      <div className="mb-3"><FigureHiddenLine /></div>
       {/* ECA-5: Finance accepts invoice pairs here. Receivables is hidden while an ERP owns revenue, so this is the page Finance can always reach; self-hides when there is nothing to review. */}
       <InvoicePairReview orgId={currentUser?.org_id} />
       <BudgetDraftReview />
@@ -252,18 +252,18 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
         {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}
         {tiles}
         {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
-        <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
+        <div data-testid="finance-hub-first-row" className="grid min-w-0 gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[1100px]:[&>div]:contents min-[1100px]:[&>div:first-child>*]:col-start-1 min-[1100px]:[&>div:last-child>*]:col-start-2 min-[1100px]:[&>div>*:first-child]:row-start-1 min-[1100px]:[&>div>*:nth-child(2)]:row-start-2 min-[1100px]:[&>div>*]:h-full">
+          <div className="min-w-0 space-y-[var(--space-panel-gap)] min-[1100px]:space-y-0">
             {waitingForYou}
             {attention}
           </div>
-          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
+          <div className="min-w-0 space-y-[var(--space-panel-gap)] min-[1100px]:space-y-0">
             {(hasRevenue || (may('view', 'openingBalance') && setupWorkflows.enabled)) && <Card>
               <CardHead id="finance-hub-work">{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead>
               <CardPad className="-mt-1">
                 <nav aria-labelledby="finance-hub-work" className="flex flex-wrap gap-x-6">
                   {hasRevenue && <Link to="/finance/billing-board" data-testid="finance-hub-claims-board-link" className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.claimsBoard', 'Claims board: by step and age')}</Link>}
-                  {hasRevenue && <BillingPlanLink className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline" />}
+                  {hasRevenue && <BillingPlanLink showIcon={false} className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline" />}
                   {hasRevenue && <Link to="/finance/work-in-hand" className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.workInHand', 'Work in hand')}</Link>}
                   {may('view', 'openingBalance') && setupWorkflows.enabled && <Link to="/finance/opening-balances" data-testid="finance-hub-opening-balances-link" className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.openingBalances', 'Opening balances')}</Link>}
                 </nav>

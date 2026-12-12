@@ -848,6 +848,7 @@
     "pipelineChart": "Pipeline terbobot per tahap",
     "invoicedVsCollected": "Ditagihkan dan diterima · 12 bulan lengkap terakhir",
     "invoicedByMonth": "Ditagihkan · 12 bulan",
+    "collectedByMonth": "Diterima · 12 bulan lengkap terakhir",
     "chartInvoiced": "Ditagihkan, tanpa pajak",
     "chartCollected": "Diterima",
     "invoicedTrendGap": "Data penagihan belum lengkap; jumlah yang diterima tetap ditampilkan.",

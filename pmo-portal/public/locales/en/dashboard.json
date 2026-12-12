@@ -848,6 +848,7 @@
     "pipelineChart": "Weighted pipeline by stage",
     "invoicedVsCollected": "Invoiced and collected · last 12 completed months",
     "invoicedByMonth": "Invoiced · 12 months",
+    "collectedByMonth": "Collected · last 12 completed months",
     "chartInvoiced": "Invoiced, excl. tax",
     "chartCollected": "Collected",
     "invoicedTrendGap": "Invoiced is incomplete; collected amounts are shown.",
