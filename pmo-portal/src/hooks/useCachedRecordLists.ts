@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { hashKey, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import type { RecordLists } from '@/src/components/shell/routeMatch';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -36,8 +36,17 @@ function useCachedStates(keys: CachedKey[], enabledByOrg: boolean): CachedState[
     [cache],
   );
   const id = JSON.stringify([keys, enabledByOrg]);
+  // #3490: hash each key ONCE per key set. `getQueryState(key)` hashed the key on every render and every
+  // cache event (15 watched keys, finance receivables measured ~140 ms); the hash is the cache's own lookup
+  // key, so the snapshot reads the query straight from it. `id` is built from every key and the org flag, so
+  // the memo recomputes whenever any key changes.
+  const hashes = useMemo(
+    () => keys.map((key) => (key && enabledByOrg ? hashKey(key) : undefined)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `keys` is a fresh array each render; `id` carries every key
+    [id],
+  );
   return useSyncExternalStore(subscribe, () => {
-    const next = keys.map((key) => (key && enabledByOrg ? qc.getQueryState(key) : undefined));
+    const next: CachedState[] = hashes.map((hash) => (hash === undefined ? undefined : cache.get(hash)?.state));
     const prev = memo.current.get(id);
     if (prev && prev.every((state, i) => state === next[i])) return prev;
     memo.current.delete(id);
