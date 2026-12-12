@@ -12,8 +12,11 @@ export function useUnwrappedColumnWidths(
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    let frame: number | null = null;
     const measure = () => {
+      frame = null;
       const next: Record<string, number> = {};
+      const paddingByColumn = new Map<number, number>();
       for (const row of scroller.querySelectorAll('tbody tr')) {
         columns.forEach((column, index) => {
           if (!column.unwrapped) return;
@@ -32,8 +35,12 @@ export function useUnwrappedColumnWidths(
               lines.set(top, { left: Math.min(line?.left ?? rect.left, rect.left), right: Math.max(line?.right ?? rect.right, rect.right) });
             }
           }
-          const style = getComputedStyle(cell);
-          const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+          let padding = paddingByColumn.get(index);
+          if (padding === undefined) {
+            const style = getComputedStyle(cell);
+            padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+            paddingByColumn.set(index, padding);
+          }
           for (const line of lines.values()) {
             next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(line.right - line.left + padding));
           }
@@ -44,15 +51,19 @@ export function useUnwrappedColumnWidths(
         return keys.length === Object.keys(current).length && keys.every((key) => next[key] === current[key]) ? current : next;
       });
     };
-    measure();
-    const observer = new MutationObserver(measure);
-    observer.observe(scroller, { childList: true, characterData: true, subtree: true });
-    window.addEventListener('resize', measure);
-    document.fonts?.addEventListener('loadingdone', measure);
+    const scheduleMeasure = () => {
+      if (frame === null) frame = requestAnimationFrame(measure);
+    };
+    scheduleMeasure();
+    const observer = new MutationObserver(scheduleMeasure);
+    observer.observe(scroller, { childList: true, subtree: true });
+    window.addEventListener('resize', scheduleMeasure);
+    document.fonts?.addEventListener('loadingdone', scheduleMeasure);
     return () => {
       observer.disconnect();
-      window.removeEventListener('resize', measure);
-      document.fonts?.removeEventListener('loadingdone', measure);
+      window.removeEventListener('resize', scheduleMeasure);
+      document.fonts?.removeEventListener('loadingdone', scheduleMeasure);
+      if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [scrollerRef, columns, content, language, offset]);
   return widths;
