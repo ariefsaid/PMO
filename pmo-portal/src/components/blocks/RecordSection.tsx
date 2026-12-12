@@ -19,7 +19,7 @@ import { Card } from '@/src/components/shadcn/card';
  *   • children  none = a heading-only panel (heading + its action, nothing under it).
  *   • `flush`   content spans edge to edge (a table whose first column text is on the inset).
  *               Default: content is padded to the same inset as the heading.
- * Panels stack with the section gap (32px) via `RecordStack`; the heading sits 12–16px above its content.
+ * Panels stack with the section gap (32px) via `RecordStack`; the heading sits 16px above its content.
  */
 export interface RecordSectionProps {
   title: React.ReactNode;
@@ -42,7 +42,7 @@ export const RecordSection: React.FC<RecordSectionProps> = ({ title, actions, fl
   const hasBody = children != null && children !== false;
   return (
   <Card data-testid={testId} aria-labelledby={headingId} role="region" className={cn('gap-0 py-0 text-[length:inherit]', className)}>
-    <div className={cn('flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2 px-4 pt-3', hasBody ? 'pb-2' : 'pb-3')}>
+    <div className={cn('flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2 px-[var(--space-content-inset)] pt-[var(--space-content-inset)]', hasBody ? 'pb-[var(--space-group)]' : 'pb-[var(--space-content-inset)]')}>
       {subline != null && subline !== false
         ? <div className="min-w-0 flex-[1_1_auto]">
             <h2 id={headingId} className="text-sm font-semibold text-foreground">{title}</h2>
@@ -52,7 +52,7 @@ export const RecordSection: React.FC<RecordSectionProps> = ({ title, actions, fl
       {actions != null && actions !== false && <div data-testid="record-section-actions" className="flex flex-wrap items-baseline gap-2 sm:ml-auto sm:justify-end max-sm:has-[[data-actions-wide]]:w-full">{actions}</div>}
     </div>
     {hasBody && (
-      <div data-flush={flush ? 'true' : undefined} className={cn(flush ? 'p-0 [--table-edge-inset:1rem] [&_li[data-record-row]:first-child]:pt-1' : 'px-4 pb-3', bodyClassName)}>{children}</div>
+      <div data-flush={flush ? 'true' : undefined} className={cn(flush ? 'p-0 [--table-edge-inset:1rem] [&_li[data-record-row]:first-child]:pt-1' : 'px-[var(--space-content-inset)] pb-[var(--space-content-inset)]', bodyClassName)}>{children}</div>
     )}
   </Card>
   );
@@ -60,5 +60,5 @@ export const RecordSection: React.FC<RecordSectionProps> = ({ title, actions, fl
 
 /** The vertical rhythm of a record page: panels 32px apart (the section gap), nothing else between them. */
 export const RecordStack: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
-  <div className={cn('flex flex-col gap-3', className)}>{children}</div>
+  <div className={cn('flex flex-col gap-[var(--space-section)]', className)}>{children}</div>
 );
