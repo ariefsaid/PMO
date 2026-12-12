@@ -1,7 +1,7 @@
 import React from 'react';
 import ProjectClassificationFilters from '../../components/ProjectClassificationFilters';
 import { ExportButton } from '@/src/components/export';
-import { Figure, FigureHiddenLine, FigureScope, StatTiles, TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Figure, KPIRow, KPITile, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
@@ -115,19 +115,10 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
     </span>
   );
   return (
-    <FigureScope>
-      <section aria-label={t('sales:options.figuresLabel', 'Pipeline figures')} className="panel-card mb-4 p-[var(--panel-inset)]">
-        <StatTiles
-          variant="bare"
-          tiles={[
-            { label: t('sales:options.weightedForecast', 'Weighted forecast'), value: pf.weighted === null ? null : view(pf.weighted), exactValue: pf.weighted?.exact[0], unavailableReason: pf.weighted === null ? unavailable : undefined },
-            { label: t('sales:options.openValue', 'Open value'), value: pf.open === null ? null : view(pf.open), exactValue: pf.open?.exact[0], unavailableReason: pf.open === null ? unavailable : undefined,
-              sub: t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length }) },
-          ]}
-        />
-        <FigureHiddenLine className="mt-2 text-control text-muted-foreground" />
-      </section>
-    </FigureScope>
+    <KPIRow aria-label={t('sales:options.figuresLabel', 'Pipeline figures')} className="grid-cols-1 gap-3">
+      <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={pf.weighted === null ? null : view(pf.weighted)} exactValue={pf.weighted?.exact[0]} unavailableReason={pf.weighted === null ? unavailable : undefined} />
+      <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} value={pf.open === null ? null : view(pf.open)} exactValue={pf.open?.exact[0]} unavailableReason={pf.open === null ? unavailable : undefined} caption={t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length })} />
+    </KPIRow>
   );
 };
 

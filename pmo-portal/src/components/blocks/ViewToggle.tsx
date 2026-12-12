@@ -35,7 +35,7 @@ export interface ViewToggleProps<V extends string = string> {
    * - `'toggle'`: `role="group"` container + `aria-pressed` toggle buttons.
    */
   semantics?: 'tabs' | 'toggle';
-  /** @deprecated All view toggles now render through the shared `Tabs kind="view"` look. */
+  /** Choose the segmented switch or the underline used for section tabs. */
   variant?: 'segmented' | 'line';
 }
 
@@ -52,11 +52,13 @@ export function ViewToggle<V extends string = string>({
   labelClassName,
   showZeroCounts = false,
   semantics = 'tabs',
+  variant = 'line',
 }: ViewToggleProps<V>) {
   const idBase = useId();
   return (
     <Tabs<V>
       kind="view"
+      variant={variant === 'segmented' ? 'pill' : 'line'}
       semantics={semantics}
       items={options}
       value={value}

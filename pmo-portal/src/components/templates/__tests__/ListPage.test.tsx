@@ -4,6 +4,24 @@ import userEvent from '@testing-library/user-event';
 import { ListPage } from '../ListPage';
 
 describe('ListPage shell', () => {
+  it('puts a dashboard header and its figures above the list card', () => {
+    render(<ListPage dashboard title="Equipment" count={2} headerSubtitle="Today" primaryAction={<button>New</button>} summary={<div>Machine figures</div>} searchConfig={{ value: '', onChange: vi.fn(), ariaLabel: 'Search' }}><div>Machine rows</div></ListPage>);
+    const header = screen.getByTestId('list-page-header');
+    expect(within(header).getByText('Today')).toBeInTheDocument();
+    expect(within(header).getByText('2')).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'New' })).toBeInTheDocument();
+    expect(header.closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByText('Machine figures').closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByText('Machine rows').closest('[data-slot="card"]')).not.toBeNull();
+  });
+
+  it('keeps saved views beside the requested status tabs', async () => {
+    const onChange = vi.fn();
+    render(<ListPage title="Sales" viewsConfig={{ options: [{ value: 'open', label: 'Open' }, { value: 'lost', label: 'Lost' }], value: 'open', onChange, ariaLabel: 'Project scope', semantics: 'tabs', savedViewsSlot: <button>Save view</button> }} />);
+    expect(screen.getByRole('button', { name: 'Save view' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Lost' }));
+    expect(onChange).toHaveBeenCalledWith('lost');
+  });
   it('renders the canonical header row: title + count + right-aligned primary action', () => {
     render(
       <ListPage

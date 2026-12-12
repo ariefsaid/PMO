@@ -399,6 +399,7 @@ function TrialBalance({ pair, reportTitle, companyLabel, currency, presentation,
         <div className="flex flex-wrap items-start justify-end gap-2">
           <CollapseAll lines={lines} collapsed={collapsed} setCollapsed={setCollapsed} labels={labels} />
           <ViewToggle
+            variant="segmented"
           semantics="toggle"
           ariaLabel={labels.periodShown}
           value={shown}

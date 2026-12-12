@@ -186,6 +186,7 @@ const BillingBoard: React.FC = () => {
 
   return (
     <ListPage
+      dashboard
       title={t('billingBoard.title', 'Billing board')}
       count={query.isSuccess ? total : undefined}
       summary={query.isSuccess ? <KPIRow className="grid-cols-1 sm:grid-cols-3"><KPITile icon="invoices" tone="blue" label={t('billingBoard.claimCount', 'Claims')} value={total} testId="billing-claim-count" /></KPIRow> : undefined}

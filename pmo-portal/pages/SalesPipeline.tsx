@@ -96,6 +96,7 @@ const SalesPipeline: React.FC = () => {
   return (
     <FigureScope>
     <ListPage
+      dashboard
       title={t('shell.nav.sales', 'Sales Pipeline')}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       headerSubtitle={<FigureHiddenLine compact />}
@@ -123,6 +124,7 @@ const SalesPipeline: React.FC = () => {
         value: m.view,
         onChange: (value) => m.setView(value as 'kanban' | 'table'),
         ariaLabel: t('sales.viewToggleLabel', 'Pipeline view'),
+        variant: 'segmented',
       }}
       exportImport={m.state !== 'loading' ? { content: <SalesExport m={m} /> } : undefined}
       searchConfig={m.state !== 'loading' ? {
@@ -141,6 +143,7 @@ const SalesPipeline: React.FC = () => {
         ariaLabel: t('sales.scopeToggleLabel', 'Project scope'),
         semantics: 'tabs',
       } : undefined}
+      mobilePrimaryFilter={m.state !== 'loading' && !m.isDesktop && m.scope !== 'Lost' && m.scope !== 'Won' ? <PhoneStageSelect m={m} /> : undefined}
       filterBuilder={m.state !== 'loading' ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {m.hasClassification && <ListFilterChips
@@ -156,7 +159,6 @@ const SalesPipeline: React.FC = () => {
             }))}
             testId="sales-filters"
           />}
-          {!m.isDesktop && m.scope !== 'Lost' && m.scope !== 'Won' && <PhoneStageSelect m={m} />}
         </div>
       ) : undefined}
       groupConfig={m.state !== 'loading' && m.view === 'table' ? {

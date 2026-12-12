@@ -250,11 +250,14 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Revenue by project and month' })).toBeInTheDocument();
     expect(screen.queryByText(/Planned, recognised and invoiced revenue per project/)).not.toBeInTheDocument();
     const disclosure = screen.getByRole('button', { name: /Show monthly totals.*2 months/ });
-    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('management-pack-table-toolbar')).toContainElement(disclosure);
+    expect(disclosure).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('table', { name: 'Monthly totals' })).not.toBeInTheDocument();
     await userEvent.setup().click(disclosure);
-    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('table', { name: 'Monthly totals' })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Projects only' }));
+    expect(screen.queryByRole('table', { name: 'Monthly totals' })).not.toBeInTheDocument();
   });
 
   it('RF-035 / S02: selected-period, opening, and cumulative scopes are stated alongside the as-at heading', () => {

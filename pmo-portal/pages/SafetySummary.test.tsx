@@ -39,6 +39,7 @@ describe('SafetySummary', () => {
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h');
     expect(screen.getByTestId('safety-figure-safeMinutes')).toHaveTextContent('10 h');
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
+    expect(screen.getByTestId('safety-figures').compareDocumentPosition(screen.getByLabelText('Month')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps a long hour figure on one line and its rows action below the figure', () => {
