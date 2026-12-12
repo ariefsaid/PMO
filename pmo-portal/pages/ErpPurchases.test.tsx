@@ -4,19 +4,22 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 // The ERP orphan workspace moved into Procurement ("Not in a procurement" tab, Finance/Admin).
 // `/erp-purchases` is a legacy link that must land there; the workspace goals (list with project
 // and linking, honest empty / error / no-access states) are proven on the Procurement page.
-const { orphansMock, projectsMock, mayMock, roleState } = vi.hoisted(() => ({
+const { orphansMock, projectsMock, procurementsMock, linkedMock, mayMock, roleState } = vi.hoisted(() => ({
   orphansMock: vi.fn(),
   projectsMock: vi.fn(),
+  procurementsMock: vi.fn(),
+  linkedMock: vi.fn(),
   mayMock: vi.fn(),
   roleState: { role: 'Finance' as string },
 }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpOrphans: orphansMock,
-  useErpPurchases: () => ({ data: [], isPending: false, isError: false }),
+  useErpPurchases: linkedMock,
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: projectsMock, useProject: () => ({ data: null }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [] }), useVendorOptions: () => ({ data: [] }) }));
@@ -25,7 +28,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-f
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: roleState.role, realRole: roleState.role }) }));
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({
-  useProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useProcurements: procurementsMock,
   useProjectProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
 }));
 
@@ -58,6 +61,8 @@ beforeEach(() => {
   mayMock.mockReset().mockReturnValue(true);
   projectsMock.mockReset().mockReturnValue({ data: [{ id: 'p1', name: 'Tower Retrofit' }] });
   orphansMock.mockReset();
+  procurementsMock.mockReset().mockReturnValue({ data: [], isPending: false, isError: false, refetch: vi.fn() });
+  linkedMock.mockReset().mockReturnValue({ data: [], isPending: false, isError: false });
   sessionStorage.clear();
 });
 
@@ -76,6 +81,52 @@ describe('ErpPurchases legacy link', () => {
 });
 
 describe('Procurement "Not in a procurement" tab', () => {
+  it('opens the orphan list first and starts unrelated reads after its first data', () => {
+    const clientInstance = client();
+    orphansMock.mockReturnValue({ data: [row], isPending: false, isError: false });
+    const wrap = (ready: boolean) => (
+      <AfterFirstDataContext.Provider value={ready}>
+        <QueryClientProvider client={clientInstance}><ToastProvider><MemoryRouter initialEntries={['/procurement?tab=orphans']}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider>
+      </AfterFirstDataContext.Provider>
+    );
+    const view = render(wrap(false));
+    expect(orphansMock).toHaveBeenLastCalledWith(undefined, { enabled: true });
+    expect(procurementsMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+    expect(linkedMock).toHaveBeenLastCalledWith(undefined, { enabled: false });
+    expect(projectsMock).toHaveBeenLastCalledWith({ enabled: false });
+    expect(view.container.querySelector('[data-first-content="ready"]')).toBeInTheDocument();
+
+    view.rerender(wrap(true));
+    expect(procurementsMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }));
+    expect(linkedMock).toHaveBeenLastCalledWith(undefined, { enabled: true });
+    expect(projectsMock).toHaveBeenLastCalledWith({ enabled: true });
+    expect(screen.getAllByText('Tower Retrofit').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Link PUR-ORD-9' })).toBeInTheDocument();
+  });
+
+  it('shows the orphan empty state while the deferred procurement list is pending', () => {
+    procurementsMock.mockReturnValue({ data: undefined, isPending: true, isError: false, refetch: vi.fn() });
+    linkedMock.mockReturnValue({ data: undefined, isPending: true, isError: false });
+    orphansMock.mockReturnValue({ data: [], isPending: false, isError: false });
+    render(<AfterFirstDataContext.Provider value={false}><QueryClientProvider client={client()}><ToastProvider><MemoryRouter initialEntries={['/procurement?tab=orphans']}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>);
+    expect(screen.getByText('Every accounting-system document is in a procurement')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load procurements")).not.toBeInTheDocument();
+  });
+
+  it('opens the procurement list first for a role that cannot open the orphan tab', () => {
+    roleState.role = 'Executive';
+    orphansMock.mockReturnValue({ data: undefined, isPending: true, isError: false });
+    const clientInstance = client();
+    const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><QueryClientProvider client={clientInstance}><ToastProvider><MemoryRouter initialEntries={['/procurement?tab=orphans']}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>;
+    const view = render(wrap(false));
+    expect(procurementsMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }));
+    expect(linkedMock).toHaveBeenLastCalledWith(undefined, { enabled: false });
+    expect(orphansMock).toHaveBeenLastCalledWith(undefined, { enabled: false });
+    expect(view.container.querySelector('[data-first-content="ready"]')).toBeInTheDocument();
+    view.rerender(wrap(true));
+    expect(linkedMock).toHaveBeenLastCalledWith(undefined, { enabled: true });
+  });
+
   it('FR-PFE-041 lists the org\'s accounting-system documents not in a procurement, with their project, and offers linking', () => {
     orphansMock.mockReturnValue({ data: [row, { ...row, id: 'r2', name: 'PUR-ORD-10', projectIds: [] }], isPending: false, isError: false });
     renderOrphans();

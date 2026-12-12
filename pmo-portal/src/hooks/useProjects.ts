@@ -62,8 +62,9 @@ export function useProjects(opts?: { enabled?: boolean }) {
 
 /** One project by id (the detail route) — never loads the list. Org-scoped key (FR-QRY-002). */
 
-export function useProject(id: string | undefined) {
-  return useQuery(projectQuery(useAuth().currentUser?.org_id, id));
+export function useProject(id: string | undefined, enabled = true) {
+  const query = projectQuery(useAuth().currentUser?.org_id, id);
+  return useQuery({ ...query, enabled: query.enabled && enabled });
 }
 
 export { usePrefetchProject } from './usePrefetchProject';

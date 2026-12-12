@@ -46,6 +46,7 @@ interface Props {
   back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
+  openExternalActivity?: () => void;
 }
 
 type CountedArea = 'procurement' | 'tasks' | 'issues' | 'documents';
@@ -238,7 +239,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false, openExternalActivity }) => {
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
@@ -324,7 +325,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
             ? <ListState variant="loading" shape="detail" rows={6} className="min-h-80" testId="project-detail-panel-loading" />
             : panel === 'overview'
             ? <OverviewContent project={project} isPipeline={isPipeline} onOpen={setArea}
-                activity={isPipeline ? null : <ActivityFooter projectId={project.id} initialOpen={area === 'activity'} />} />
+                activity={isPipeline ? null : <ActivityFooter projectId={project.id} initialOpen={area === 'activity' && !openExternalActivity} openExternal={openExternalActivity} />} />
             : <AreaContent project={project} area={panel} onCountChange={onCountChange} />}
         </Suspended>
       </div>

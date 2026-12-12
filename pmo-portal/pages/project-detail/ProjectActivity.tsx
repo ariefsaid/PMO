@@ -18,12 +18,15 @@ import { useComments } from '@/src/hooks/useComments';
 import { useTasks } from '@/src/hooks/useTasks';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 type ActivityView = 'all' | 'comments' | 'changes';
 
 /** Activity = the project's conversation and its change history, two views of one job (UX NV3). */
-export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; title?: string; side?: boolean; onHistoryCount?: (count: number | null, hasMore: boolean) => void }> = ({ projectId, compact = false, title, side = false, onHistoryCount }) => {
+export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; title?: string; side?: boolean; deferSecondary?: boolean; referencesReady?: boolean; onHistoryCount?: (count: number | null, hasMore: boolean) => void }> = ({ projectId, compact = false, title, side = false, deferSecondary = false, referencesReady = true, onHistoryCount }) => {
   const { t } = useTranslation('project');
+  const afterFirstData = useAfterFirstData();
+  const showComments = !deferSecondary || afterFirstData;
   // The record-kind chips read their words from the same map the history uses (one name per state),
   // and those keys live in the default catalogue — the record tabs' own words.
   const { t: tCommon } = useTranslation();
@@ -69,9 +72,9 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
         ))}
       </div>
       {filter !== 'comments' && (
-        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters kind={kind} />
+        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters kind={kind} deferReferences={deferSecondary} referencesReady={referencesReady} />
       )}
-      {(filter === 'all' || filter === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle />}
+      {showComments && (filter === 'all' || filter === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle />}
 
     </>
   );
@@ -88,9 +91,9 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
         ]}
       />
       {(view === 'all' || view === 'changes') && (
-        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} />
+        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} deferReferences={deferSecondary} referencesReady={referencesReady} />
       )}
-      {(view === 'all' || view === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
+      {showComments && (view === 'all' || view === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
 
     </>
   );
@@ -156,7 +159,7 @@ export const MyOpenTasks: React.FC<{ projectId: string }> = ({ projectId }) => {
  * Activity on demand (owner, 2026-10-27): a quiet line at the foot of the Overview —
  * there when you need it, never competing with the work. It opens the conversation in a drawer.
  */
-export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean }> = ({ projectId, initialOpen = false }) => {
+export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean; openExternal?: () => void }> = ({ projectId, initialOpen = false, openExternal }) => {
   const { t } = useTranslation('project');
   const [open, setOpen] = useState(initialOpen);
   const orgId = useAuth().currentUser?.org_id;
@@ -171,7 +174,7 @@ export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean
       {/* A heading-only panel like every other block on the page: Activity, and its count as the way in. */}
       <RecordSection title={label} subline={t('recordFrame.activity', 'Notes and changes on this project.')} actions={(
         <Tooltip content={t('projectDetail.activity.countTooltip', 'Count of project comments. Open Activity to read comments and recorded changes.')}>
-          <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+          <button type="button" onClick={() => openExternal ? openExternal() : setOpen(true)} aria-haspopup="dialog"
             aria-label={`${label} · ${t('projectDetail.activity.count', '{{count}} comments', { count })}`}
             className="touch-target inline-flex items-center rounded-sm text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t('projectDetail.activity.count', '{{count}} comments', { count })}
@@ -182,5 +185,16 @@ export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean
         <ProjectActivity projectId={projectId} />
       </Drawer>
     </>
+  );
+};
+
+/** The Activity drawer: history first, the other reads once the page has its first data. */
+export const ProjectActivityDrawer: React.FC<{ open: boolean; projectId: string; onClose: () => void; referencesReady: boolean }> = ({ open, projectId, onClose, referencesReady }) => {
+  const { t } = useTranslation('project');
+  return (
+    <Drawer open={open} title={t('projectDetail.activity.title', 'Activity')} onClose={onClose}>
+      {/* Overview seeds several reference queries; wait for it before asking for the remaining names. */}
+      <ProjectActivity projectId={projectId} deferSecondary referencesReady={referencesReady} />
+    </Drawer>
   );
 };
