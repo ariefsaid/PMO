@@ -11,6 +11,7 @@ import idWaitingList from '../public/locales/id/waitingList.json';
 import enImprest from '../public/locales/en/imprest.json';
 import idImprest from '../public/locales/id/imprest.json';
 import idCommon from '../public/locales/id/common.json';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 i18next.addResourceBundle('en', 'waitingList', enWaitingList, true, true);
 i18next.addResourceBundle('id', 'waitingList', idWaitingList, true, true);
@@ -30,7 +31,7 @@ const h = vi.hoisted(() => ({
   m: {} as Record<string, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>,
 }));
 vi.mock('./imprest/RequesterRoutesScope', () => ({ RequesterRoutesScope: ({ children }: { children: ReactNode }) => <>{children}</> })); // proven by its own test
-vi.mock('./imprest/OpenRequestsSection', () => ({ OpenRequestsSection: () => null })); // proven by its own test
+vi.mock('./imprest/OpenRequestsSection', () => ({ OpenRequestsSection: () => <div data-testid="open-requests" /> })); // proven by its own test
 vi.mock('./imprest/FloatAmountSection', () => ({ FloatAmountSection: () => null })); // proven by its own test
 vi.mock('./imprest/CashAccountSection', () => ({ CashAccountSection: ({ account }: { account: string | null }) => <div data-testid="cash-account">{account ?? 'unset'}</div> }));
 vi.mock('@/src/hooks/useImprest', () => ({
@@ -93,6 +94,17 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.postings = ok({ rows: [], truncated: false });
     h.route = ok({ route_kind: 'finance_admin', approvers: [], action: 'approve' });
     h.m = { createPlan: mut(), savePlanLine: mut(), deletePlanLine: mut(), transitionPlan: mut(), requestReplenishment: mut(), transitionReplenishment: mut(), recordCount: mut() };
+  });
+
+  it('shows the cash position before loading the purchase suggestions', () => {
+    const page = (ready: boolean) => <MemoryRouter initialEntries={['/imprest/f1']}><ToastProvider><Routes>
+      <Route path="/imprest/:floatId" element={<AfterFirstDataContext.Provider value={ready}><ImprestFloatDetail /></AfterFirstDataContext.Provider>} />
+    </Routes></ToastProvider></MemoryRouter>;
+    const view = render(page(false));
+    expect(screen.getByTestId('figure-cash')).toBeInTheDocument();
+    expect(screen.queryByTestId('open-requests')).not.toBeInTheDocument();
+    view.rerender(page(true));
+    expect(screen.getByTestId('open-requests')).toBeInTheDocument();
   });
 
   it('#2109 the plan and change reads start from the route id while the float is still loading', () => {

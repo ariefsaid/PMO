@@ -36,6 +36,7 @@ import type { FloatReceiptRow } from './imprest/imprestCollections';
 import type { PlanSeedLine } from '@/src/lib/imprest/planSeed';
 import { FloatAmountSection } from './imprest/FloatAmountSection';
 import { CashAccountSection } from './imprest/CashAccountSection';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 type PlanLineUsage = { budget_category: string; planned: number; drawn: number; remaining: number;
@@ -63,6 +64,7 @@ const ImprestFloatDetail: React.FC = () => {
   const { toast } = useToast();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const afterFirstData = useAfterFirstData();
   const builtInRoleKey = useBuiltInRoleKey();
   const may = usePermission();
   const floats = useImprestFloat(floatId);
@@ -305,7 +307,7 @@ const ImprestFloatDetail: React.FC = () => {
         </RecordSection>
       )}
 
-      <OpenRequestsSection floatId={flt.id} currency={cur} onStartPlan={setPlanSeed} />
+      {afterFirstData && <OpenRequestsSection floatId={flt.id} currency={cur} onStartPlan={setPlanSeed} />}
 
       <PlansSection secondaryCreate={!!pos && floatActions.some((a) => a === 'requestReplenishment' || a === 'requestFunding' || a === 'recordCount')} floatId={flt.id} seed={planSeed} onSeedDone={() => setPlanSeed(null)} custodianId={flt.custodian_id} currency={cur} currentMonth={pos?.month ?? orgToday(new Date(), getActiveOrgTimezone()).slice(0, 7) + '-01'}
         usageEmpty={planLines.length === 0}

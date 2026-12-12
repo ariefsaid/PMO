@@ -89,12 +89,12 @@ export function useProjectsMilestoneDates(ids: string[], active = true) {
   });
 }
 
-export function useClientCompanies() {
-  return useCompanyOptions(undefined, 'Client');
+export function useClientCompanies(options?: { enabled?: boolean }) {
+  return useCompanyOptions(options, 'Client');
 }
 
-export function useProjectManagers() {
-  return useAssignableProfiles({ role: 'Project Manager' });
+export function useProjectManagers(options?: { enabled?: boolean }) {
+  return useAssignableProfiles({ role: 'Project Manager', enabled: options?.enabled });
 }
 
 export interface UpdateProjectHeaderArgs {

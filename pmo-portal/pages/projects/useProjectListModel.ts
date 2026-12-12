@@ -19,6 +19,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectManagerLabel, UNASSIGNED_PROJECT_MANAGER } from '@/src/lib/projects/projectManagerLabel';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectStatus as ProjectStatusEnum } from '../../types';
 
 export type StatusFilter = 'All' | 'My Projects' | 'Ongoing' | 'Completed' | 'at-risk'
@@ -66,11 +67,12 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
     [myTasks],
   );
   const { data, isPending, isError, refetch } = useProjects();
-  const clientCompaniesResult = useClientCompanies();
+  const afterFirstData = useAfterFirstData();
+  const clientCompaniesResult = useClientCompanies({ enabled: afterFirstData });
   // #758: the end-customer filter lists ALL the org's companies (not just Client-type), so it
   // uses the shared narrow company-options cache.
-  const companiesResult = useCompanyOptions();
-  const projectManagersResult = useProjectManagers();
+  const companiesResult = useCompanyOptions({ enabled: afterFirstData });
+  const projectManagersResult = useProjectManagers({ enabled: afterFirstData });
   // Stable array references so the option-list/import useMemos (which list them as deps)
   // don't recompute every render when a query is still resolving to `undefined`.
   const clientCompanies = useMemo(() => clientCompaniesResult.data ?? [], [clientCompaniesResult.data]);
