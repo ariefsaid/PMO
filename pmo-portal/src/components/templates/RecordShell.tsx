@@ -8,6 +8,7 @@ import { Drawer } from './Drawer';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
 import { Card } from '@/src/components/shadcn/card';
+import { tabId } from '@/src/lib/ui/tabIds';
 
 export interface RecordTrailPart {
   label: string;
@@ -154,7 +155,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   }
 
   const items = props.items;
-  const hasSections = items.length >= 2 || (props.headerCard === true && items.length === 1);
+  const hasSections = items.length >= 2;
   const handleIntent = (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => props.onTabIntent?.(event);
 
   const navigation = (
@@ -185,6 +186,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
+      {items.length === 1 && <span id={tabId(props.idBase, items[0].value)} hidden>{items[0].label}</span>}
       {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn('sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
