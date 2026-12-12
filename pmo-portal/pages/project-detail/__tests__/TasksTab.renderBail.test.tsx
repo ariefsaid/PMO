@@ -367,8 +367,9 @@ describe('#2104 tasks lane — stable props keep the memoised table quiet', () =
     // The columns are still rebuilt for each committed filter value, in the deferred commit.
     expect(probes.columnBuilds - colsBefore).toBe(keys.length);
     expect(input).toHaveValue(keys);
-    // The burst filtered to the subtasks only.
-    expect(screen.getByText('Subtask 3')).toBeInTheDocument();
+    // The burst filtered to the subtasks only. Over 60 rows the list draws only the rows in its
+    // scroll window, so the check is that subtasks show, not that one named subtask does.
+    expect(screen.getAllByText(/^Subtask \d+$/).length).toBeGreaterThan(0);
     expect(screen.queryByText('Task 3')).not.toBeInTheDocument();
   }, 40_000); // 300-task fixture: fixture cost, not assertion relief (see the first test).
 
