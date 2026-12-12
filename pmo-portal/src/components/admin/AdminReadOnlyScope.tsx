@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 
-import { PageHasAdminNotice } from './pageAdminNotice';
+import { PageHasAdminNotice, usePageAdminNotice } from './pageAdminNotice';
 
 /** A settings page explains the shared restriction once before its controls. */
 export function AdminReadOnlyScope({ readOnly, renderNotice = true, children }: { readOnly: boolean; renderNotice?: boolean; children: React.ReactNode }) {

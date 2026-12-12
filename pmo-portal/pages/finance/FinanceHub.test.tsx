@@ -340,7 +340,7 @@ describe('Finance hub', () => {
     const earned = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
     expect(within(earned).getByText('Done, not yet billed')).toBeInTheDocument();
     const areas = screen.getByRole('region', { name: 'Finance areas' });
-    expect(areas).toHaveClass('min-[900px]:grid-cols-3');
+    expect(areas).toHaveClass('min-[900px]:auto-cols-fr'); // the tiles fill the row evenly, like Home's
     expect(areas.children).toHaveLength(3);
   });
 
