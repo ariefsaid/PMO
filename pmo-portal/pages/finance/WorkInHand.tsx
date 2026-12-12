@@ -84,7 +84,7 @@ function groupEntries(group: WipCurrencyGroup): WipEntry[] {
 }
 
 const MonthColumns = (money: (cents: bigint, currency: string) => string, currency: string, monthLabel: string, billedLabel: string): Column<WipMonthCents>[] => [
-  { key: 'month', header: monthLabel, kind: 'text', cell: (m) => formatMonthYearShort(`${m.month}-01`) },
+  { key: 'month', header: monthLabel, kind: 'text', rowHeader: true, cell: (m) => formatMonthYearShort(`${m.month}-01`) },
   { key: 'billed', header: billedLabel, kind: 'money', cell: (m) => money(m.billedCents, currency) },
 ];
 
@@ -121,7 +121,7 @@ const GroupTable: React.FC<{ group: WipCurrencyGroup }> = ({ group }) => {
 
   const columns = React.useMemo<Column<WipEntry>[]>(() => [
     {
-      key: 'item', header: t('col.item', 'Contract or work order'), kind: 'text',
+      key: 'item', header: t('col.item', 'Contract or work order'), kind: 'text', rowHeader: true,
       cell: ({ row, nested }) => {
         const name = labelFor(row);
         return (

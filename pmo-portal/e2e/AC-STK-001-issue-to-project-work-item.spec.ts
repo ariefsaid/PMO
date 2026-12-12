@@ -57,7 +57,7 @@ test('AC-STK-001: a storekeeper issues 30 of 100 bags to a project work item and
   await expect(byMonth.getByRole('cell').nth(5), '30 net used').toHaveText(/^30\s+\S+$/);
   await expect(byMonth).toContainText('Tomas Beck');
   const against = page.getByRole('table', { name: 'Against allowance' }).getByRole('row').filter({ hasText: item.code }).filter({ hasText: work.item_code });
-  await expect(against.getByRole('cell').nth(2), 'the allowance is 100').toHaveText(/^100\s+\S+$/);
-  await expect(against.getByRole('cell').nth(3), '30 used to date').toHaveText(/^30\s+\S+$/);
+  await expect(against.getByRole('cell').nth(1), 'the allowance is 100').toHaveText(/^100\s+\S+$/);
+  await expect(against.getByRole('cell').nth(2), '30 used to date').toHaveText(/^30\s+\S+$/);
   await expect(against, 'within allowance: no flag').not.toContainText('Over allowance');
 });

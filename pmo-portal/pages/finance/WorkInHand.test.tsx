@@ -80,6 +80,13 @@ describe('Work in hand screen', () => {
     expect(screen.getByTestId('wih-as-of')).toHaveTextContent(/10 Dec/);
   });
 
+  it('names each row by its contract or work order, so a screen reader reads the figures against it', () => {
+    setData([rated('c-big', 'Big contract', '900000.00')]);
+    renderPage();
+    const row = screen.getByTestId('wih-row-c-big');
+    expect(within(row).getByRole('rowheader')).toHaveTextContent(/Big contract/);
+  });
+
   it('renders inside the list page template, with the figures as its summary tiles', () => {
     setData([rated('c', 'Contract', '900000.00')]);
     renderPage();
