@@ -19,3 +19,12 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(url, an
   global: { fetch: createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch)) },
 });
 supabase.auth.onAuthStateChange((event, session) => recoverySession.record(event, session));
+
+/** A read-only caller supplies the session credential explicitly instead of consulting shared storage. */
+export function createSessionReadClient(accessToken: string): SupabaseClient<Database> {
+  return createClient<Database>(url, anonKey, {
+    accessToken: async () => accessToken,
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch)) },
+  });
+}

@@ -7,6 +7,7 @@ import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
+import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
 
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
 
@@ -133,7 +134,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const gen = ++profileGenRef.current;
       setSession(s);
       if (s?.user) {
-        const result = await loadProfile(s.user.id);
+        const userId = s.user.id;
+        const path = window.location.pathname;
+        const isCurrent = () => active && gen === profileGenRef.current && identityRef.current === userId && sessionRef.current?.user.id === userId;
+        const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
+        const result = await loadProfile(userId);
         if (!active || gen !== profileGenRef.current) return;
         if (result.error) {
           setCurrentUser(null);
@@ -143,6 +148,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
           if (result.profile) syncRole(result.profile.role);
           if (result.boot) seedShellQueries(queryClient, result.boot);
+          if (isCurrent() && result.profile?.id === userId && result.profile.org_id && window.location.pathname === path) {
+            earlyRead?.(queryClient, result.profile.org_id);
+          }
           profileLoadedRef.current = true;
           setCurrentUser(result.profile);
           setProfileError(null);
