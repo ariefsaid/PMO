@@ -170,6 +170,8 @@
   "toolbox": {
     "addPhoto": "Tambah foto kehadiran",
     "attendeeCount": "{{count}} peserta",
+    "attendeeNeeded": "Minimal satu peserta wajib diisi untuk menyimpan pengarahan keselamatan.",
+    "attendeeRule": "Minimal satu peserta wajib diisi: centang nama pada daftar tugas atau sebutkan nama tamu.",
     "attendees": "Peserta dari daftar tugas",
     "noRoster": "Tidak ada yang ditugaskan pada $t(common:terms.clientWorkOrder) ini untuk tanggal ini",
     "none": "Belum ada pengarahan keselamatan",

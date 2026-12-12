@@ -269,6 +269,24 @@ describe('ToolboxPart', () => {
     view(<ToolboxPart detail={base} roster={[]} editable seePeople />);
     expect(screen.getByText('No one is rostered on this work order for this date')).toBeInTheDocument();
   });
+
+  it('F2 says at the attendee field why Save needs at least one attendee, with no roster and no visitor', () => {
+    view(<ToolboxPart detail={base} roster={[]} editable seePeople />);
+    // The rule is stated where attendees are picked, so "named visitor (optional)" does not read as
+    // "this talk may have nobody".
+    expect(screen.getByText('At least one attendee is required: tick a name on the roster or name a visitor.')).toBeInTheDocument();
+    const save = screen.getByTestId('safety-talk-save');
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('At least one attendee is required to save a toolbox talk.');
+  });
+
+  it('F2 stops saying an attendee is required once a roster name is ticked', async () => {
+    const user = userEvent.setup();
+    view(<ToolboxPart detail={base} roster={h.roster} editable seePeople />);
+    expect(screen.getByText('At least one attendee is required to save a toolbox talk.')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Budi' }));
+    expect(screen.queryByText('At least one attendee is required to save a toolbox talk.')).not.toBeInTheDocument();
+  });
 });
 
 describe('ChecklistPart', () => {

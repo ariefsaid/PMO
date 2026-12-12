@@ -1180,7 +1180,8 @@
       "form": {
         "partialSave": "Document details saved. The category could not be changed. Retry to finish the move."
       },
-      "savedWithoutFile": "The document was saved without its file. Click Add document again to retry the upload."
+      "savedWithoutFile": "The document was saved without its file. Click Add document again to retry the upload.",
+      "uploadFailedNothingAdded": "The file upload failed, so no document was added. Your details and file are still here: click Add document to try again."
     },
     "procurement": {
       "erpCard": {

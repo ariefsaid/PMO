@@ -731,8 +731,13 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             throw Object.assign(new Error('View-only session'), { code: '42501' });
           }
           // One INSERT carries the reference (no empty intermediate row).
-          // Q2 / #3487: not "added" until its file has landed; a refusal keeps the form open and a retry reuses the row.
-          if (!(await createWithFile(() => create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input), file))) return;
+          // Q2 / #3487 / F3: not "added" until its file has landed; a failure takes the entry away again
+          // (when the database allows it) and keeps the form open with the typed details for a retry.
+          if (!(await createWithFile(
+            () => create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input),
+            file,
+            (id) => remove.mutateAsync(id),
+          ))) return;
           toast(t('projectDetail.documents.toast.added', 'Document added'), input.title, 'success');
           setFormTarget(null);
         }}
