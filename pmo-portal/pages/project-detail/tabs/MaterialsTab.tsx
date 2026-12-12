@@ -9,6 +9,7 @@ import ConsumptionReport from './ConsumptionReport';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useMyStockLocations } from '@/src/hooks/useStock';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 /** Materials used by this project against its allowances (#1512 S5), then the trace of every movement (S3). */
 const MaterialsTab: React.FC<{ projectId: string }> = ({ projectId }) => {
@@ -16,6 +17,7 @@ const MaterialsTab: React.FC<{ projectId: string }> = ({ projectId }) => {
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const isKeeper = useMyStockLocations().keepsAny;
+  const afterFirstData = useAfterFirstData();
   const canIssue = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
   return (
     <ListPage
@@ -34,7 +36,7 @@ const MaterialsTab: React.FC<{ projectId: string }> = ({ projectId }) => {
         </section>
         <section aria-labelledby="materials-movements" className="flex min-w-0 flex-col gap-4">
           <h3 id="materials-movements" className="text-base font-semibold">{t('materials.movements')}</h3>
-          <StockLedger projectId={projectId} embedded />
+          {afterFirstData && <StockLedger projectId={projectId} embedded />}
         </section>
       </div>
     </ListPage>
