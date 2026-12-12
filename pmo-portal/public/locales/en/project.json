@@ -1179,7 +1179,8 @@
       "headingFolders": "Project folders",
       "form": {
         "partialSave": "Document details saved. The category could not be changed. Retry to finish the move."
-      }
+      },
+      "savedWithoutFile": "The document was saved without its file. Click Add document again to retry the upload."
     },
     "procurement": {
       "erpCard": {
@@ -1196,7 +1197,10 @@
         "taskGroup": "Task group",
         "noTaskGroup": "No group",
         "searchTaskGroups": "Search groups…",
-        "taskGroupNoun": "group"
+        "taskGroupNoun": "group",
+        "errors": {
+          "dueBeforeStart": "Due date must be on or after the start date."
+        }
       },
       "addTask": "Add task",
       "bulk": {
@@ -1526,7 +1530,8 @@
     "workOrderForm": {
       "area": "Area",
       "errors": {
-        "projectRequired": "Choose the project this work order belongs to"
+        "projectRequired": "Choose the project this work order belongs to",
+        "endBeforeStart": "End date must be on or after the start date."
       },
       "group": "Group",
       "noArea": "No area",

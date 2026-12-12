@@ -1179,7 +1179,8 @@
       "headingFolders": "Folder proyek",
       "form": {
         "partialSave": "Detail dokumen tersimpan. Kategori belum dapat diubah. Coba lagi untuk menyelesaikan pemindahan."
-      }
+      },
+      "savedWithoutFile": "Dokumen tersimpan tanpa berkasnya. Klik Tambah dokumen lagi untuk mengulang unggahan."
     },
     "procurement": {
       "erpCard": {
@@ -1196,7 +1197,10 @@
         "taskGroup": "Grup tugas",
         "noTaskGroup": "Tanpa grup",
         "searchTaskGroups": "Cari grup…",
-        "taskGroupNoun": "grup"
+        "taskGroupNoun": "grup",
+        "errors": {
+          "dueBeforeStart": "Tanggal jatuh tempo harus sama dengan atau setelah tanggal mulai."
+        }
       },
       "addTask": "Tambah tugas",
       "bulk": {
@@ -1526,7 +1530,8 @@
     "workOrderForm": {
       "area": "Wilayah",
       "errors": {
-        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada"
+        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada",
+        "endBeforeStart": "Tanggal selesai harus sama dengan atau setelah tanggal mulai."
       },
       "group": "Grup",
       "noArea": "Tanpa wilayah",

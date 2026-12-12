@@ -229,6 +229,39 @@ describe('TC-PA-13 WorkOrder DocumentsSection', () => {
     void container;
   });
 
+  it('#3487 with the destination unknown, Add document with a file creates nothing and says why', async () => {
+    state.destination = { kind: 'unknown' };
+    renderSection({ documents: [] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Title/), 'WO Site Sketch');
+    await user.upload(within(dialog).getByLabelText('File'), new File([new Uint8Array([37, 80, 68, 70])], 'plan.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    expect(await screen.findAllByText(/Could not tell where to store files yet/)).not.toHaveLength(0);
+    expect(state.createDoc).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#3487 after a failed upload, a retry uploads to the same entry and creates no second row', async () => {
+    state.featureM365 = false;
+    state.destination = { kind: 'private' };
+    state.prepareUpload.mockRejectedValueOnce(new Error('storage unreachable'));
+    renderSection({ documents: [] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Title/), 'WO Site Sketch');
+    await user.upload(within(dialog).getByLabelText('File'), new File([new Uint8Array([37, 80, 68, 70])], 'plan.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    expect(await screen.findAllByText(/saved without its file/)).not.toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledWith(DOC_ID, 'org-1/p/d/plan.pdf'));
+    expect(state.prepareUpload).toHaveBeenCalledTimes(2);
+    expect(state.prepareUpload).toHaveBeenLastCalledWith(DOC_ID, 'plan.pdf');
+    expect(state.createDoc).toHaveBeenCalledTimes(1);
+  });
+
   it('uses private storage unchanged when M365 default library is disconnected', async () => {
     state.featureM365 = false;
     state.destination = { kind: 'private' };

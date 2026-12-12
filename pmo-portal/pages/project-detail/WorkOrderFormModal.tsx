@@ -92,6 +92,10 @@ const validate = (
       'An inclusive order value already contains its tax, so the tax cannot be larger than the value itself',
     );
   }
+  // #3485: same rule as the database check on work_orders (end_date >= start_date when both are set).
+  if (v.startDate && v.endDate && v.endDate < v.startDate) {
+    errors.endDate = t('projectDetail.workOrderForm.errors.endBeforeStart', 'End date must be on or after the start date.');
+  }
   return errors;
 };
 
@@ -197,6 +201,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
     if (form.errors.taxTreatment)
       items.push({ fieldId: treatmentField.id, message: form.errors.taxTreatment });
     if (form.errors.taxAmount) items.push({ fieldId: taxField.id, message: form.errors.taxAmount });
+    if (form.errors.endDate) items.push({ fieldId: endField.id, message: form.errors.endDate });
     return items.length > 0 ? items : undefined;
   })();
 
@@ -349,6 +354,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
             value={endField.value}
             onChange={endField.onChange}
             onBlur={endField.onBlur}
+            error={endField.error}
           />
           {showAreas && (
             <SelectField

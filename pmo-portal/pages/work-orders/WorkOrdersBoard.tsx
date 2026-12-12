@@ -40,6 +40,7 @@ import {
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListFilterChips } from '../lists/ListFilterChips';
 
 import {
@@ -127,7 +128,16 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const projects = useMemo(() => workOrderProjects(rows), [rows]);
   const usedDisciplines = useMemo(() => workOrderDisciplines(rows, disciplines), [rows, disciplines]);
 
-  const viewOptions = workOrderViewOptions(t, ts, { costShown: costState === 'shown', projectMode: Boolean(projectId) });
+  const viewOptions = useMemo(
+    () => workOrderViewOptions(t, ts, { costShown: costState === 'shown', projectMode: Boolean(projectId) }),
+    [t, ts, costState, projectId],
+  );
+  // #3488: below the list block's wide toolbar (1280px) the status views are one dropdown with counts,
+  // as on the procurement list, so no view is cut off; the wide row stays as it was.
+  const wideViews = useIsDesktop(1280);
+  const viewMenuOptions = useMemo(() => wideViews ? viewOptions : viewOptions.map((o) => ({
+    ...o, count: applyWorkOrderListView(rows, { ...EMPTY_WORK_ORDER_LIST_VIEW, status: o.value }).length,
+  })), [wideViews, viewOptions, rows]);
   const filterDefs = workOrderFilterDefs(t, {
     projects,
     disciplines: usedDisciplines,
@@ -407,11 +417,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         </>,
       }}
       viewsConfig={{
-        options: viewOptions,
+        options: viewMenuOptions,
         value: values.status,
         onChange: (view) => setFilters({ status: view }),
         ariaLabel: t('all.filter.status', 'Filter by status'),
-        semantics: 'tabs',
+        semantics: wideViews ? 'tabs' : 'menu',
       }}
       searchConfig={{
         value: values.q,

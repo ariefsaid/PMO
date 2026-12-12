@@ -68,7 +68,7 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
     },
   });
 
-  const { fileInputRef, handleFileSelected, uploadNewFile, fileCell } = useDocumentFiles(
+  const { fileInputRef, handleFileSelected, createWithFile, resetCreate, fileCell } = useDocumentFiles(
     projectId,
     documents,
     canEditDoc,
@@ -103,9 +103,8 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
     doc.work_order_id === workOrderId && doc.source !== 'onedrive' ? fileCell(doc) : null;
 
   const handleCreate = async (input: ProjectDocumentInput, file?: File) => {
-    const created = await createDoc.mutateAsync(input);
-    // Q2: the dialog stays open with the refusal until the file has landed — a failed attach never reads as done.
-    if (file && !(await uploadNewFile(created.id, file))) return;
+    // Q2 / #3487: the dialog stays open with the refusal until the file has landed; a retry reuses the saved row.
+    if (!(await createWithFile(() => createDoc.mutateAsync(input), file))) return;
     setShowAdd(false);
   };
 
@@ -135,7 +134,7 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
       {showAdd && (
         <DocumentFormModal
           doc={null}
-          onClose={() => setShowAdd(false)}
+          onClose={() => { resetCreate(); setShowAdd(false); }}
           onCreate={handleCreate}
           onUpdate={async () => undefined}
           onError={handleCreateError}

@@ -185,8 +185,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const expiredCount = data?.expired ?? 0;
   const needsActionCount = missingCount + expiredCount;
   const relatedDocuments = useMemo(() => [...all, ...(data?.lineage ?? []), ...(data?.drawer ? [data.drawer] : [])], [all, data]);
-  const { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
+  const { fileInputRef, handleFileSelected, createWithFile, resetCreate, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
     useDocumentFiles(projectId, relatedDocuments, canEditDoc);
+  // #3487: a closed add form forgets the entry it saved without a file; the next form creates afresh.
+  useEffect(() => { if (!formTarget) resetCreate(); }, [formTarget, resetCreate]);
 
   const documentsById = useMemo(() => {
     const map = new Map<string, ProjectDocumentRow>();
@@ -729,10 +731,8 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             throw Object.assign(new Error('View-only session'), { code: '42501' });
           }
           // One INSERT carries the reference (no empty intermediate row).
-          const created = await create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input);
-          // Q2: the create is not "added" until its file has landed or been refused out loud — a failed
-          // attach keeps the form open with the refusal, it never reads as a success.
-          if (file && !(await uploadNewFile(created.id, file))) return;
+          // Q2 / #3487: not "added" until its file has landed; a refusal keeps the form open and a retry reuses the row.
+          if (!(await createWithFile(() => create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input), file))) return;
           toast(t('projectDetail.documents.toast.added', 'Document added'), input.title, 'success');
           setFormTarget(null);
         }}
