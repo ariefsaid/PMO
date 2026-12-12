@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -13,7 +14,7 @@ import { formatCurrency, formatNumberExact } from '@/src/lib/format';
 export const DoneNotClaimedSection: React.FC<{ projectId: string; workOrderId: string }> = ({ projectId, workOrderId }) => {
   const { t } = useTranslation('workOrders');
   // #3130 review M1: read only this work order (filtered in the database, before the read's bound).
-  const q = useBillingPlanCandidates(projectId, true, workOrderId);
+  const q = useBillingPlanCandidates(projectId, useAfterFirstData(), workOrderId);
   const title = t('billing.doneNotClaimed.title', 'Done, not yet claimed');
   const rows = (q.data?.rows ?? []).filter((c) => c.workOrderId === workOrderId);
   const currency = rows[0]?.currency ?? '';

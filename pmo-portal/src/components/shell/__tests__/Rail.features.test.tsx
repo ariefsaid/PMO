@@ -225,3 +225,18 @@ describe('AC-PLN-008 — rail gate matrix follows the resolved switches', () => 
     expect(screen.queryByRole('link', { name: /suppliers/i })).toBeNull();
   });
 });
+
+it('does not measure the rail again when an equivalent feature map arrives', () => {
+  orgFeaturesState.value = { crm: true };
+  const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get');
+  const view = render(<MemoryRouter><RailDrawerContext.Provider value><Rail onNavigate={() => {}} /></RailDrawerContext.Provider></MemoryRouter>);
+  const calls = height.mock.calls.length;
+  orgFeaturesState.value = { crm: true };
+  view.rerender(<MemoryRouter><RailDrawerContext.Provider value><Rail onNavigate={() => {}} /></RailDrawerContext.Provider></MemoryRouter>);
+  expect(height).toHaveBeenCalledTimes(calls);
+  orgFeaturesState.value = { crm: false };
+  view.rerender(<MemoryRouter><RailDrawerContext.Provider value><Rail onNavigate={() => {}} /></RailDrawerContext.Provider></MemoryRouter>);
+  expect(height.mock.calls.length).toBeGreaterThan(calls);
+  height.mockRestore();
+  orgFeaturesState.value = undefined;
+});
