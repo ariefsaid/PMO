@@ -1,0 +1,336 @@
+#!/usr/bin/env node
+/* global document, window, location -- page.evaluate bodies run in the browser */
+// Route sweep (#3018, issue 1129 speed round). LOCAL ONLY: drives a production build (vite build + vite preview)
+// against the local Supabase stack seeded with scripts/perf/large-org-seed.sql + large-org-field-seed.sql, and records for
+// every route a role can open: API reads started on open, peak reads in flight, time to first content, time to settled,
+// unthrottled and at 4x CPU + Fast 4G. Measurement only; it changes no app code.
+//
+//   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs probe   [--roles a,b] [--routes frag]
+//   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag] [--runs 3]
+//   node scripts/perf/route-sweep.mjs report            (writes the markdown tables from the recorded results)
+//
+// Env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (private directory OUTSIDE tracked files; default
+// docs/private/perf/route-sweep, git-ignored), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
+//
+// Definitions (kept identical across every route so the table is comparable):
+//  * read      = a fetch to the Supabase origin that is not /auth/v1 (table reads, rpc calls, edge functions, storage).
+//  * peak      = the most reads in flight at once, counted from navigation start until settled.
+//  * first content = first moment <main> shows a visible, non-sr-only h1 with no loading indicator inside <main>
+//                (aria-busy, animate-pulse, data-testid *loading*/*skeleton*, or a role=status reading "Loading"/"Memuat").
+//  * settled   = the last read finish or DOM childList change before 800 ms of quiet with no read in flight (capped at 30 s).
+//  * 4x        = CPU 4x + latency 165 ms, 1,012,500 B/s down, 168,750 B/s up (README's Fast 4G), HTTP cache disabled.
+import { routeSweepObserver } from './route-sweep-observer.mjs';
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+if (process.argv.length < 3 || process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`usage: node scripts/perf/route-sweep.mjs <command> [options]
+
+commands:
+  probe     check each role can open each route (needs a running local build and seeded stack)
+  measure   time each role-route pair, 1x and 4x CPU throttled (--runs N, default 3)
+  report    write table.md from recorded results
+  analyze   per-route cause summary for the slowest rows (--top N, default 15)
+
+options:
+  --roles a,b     subset of admin, executive, finance, pm, engineer, field
+  --routes frag   only routes whose path or label contains frag
+  --runs N        repetitions for measure
+  --top N         rows for analyze
+
+env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (default docs/private/perf/route-sweep, untracked),
+     PERF_DB_URL, PERF_PASSWORD (local seed only). probe and measure must run under scripts/with-db-lock.sh.`);
+  process.exit(0);
+}
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const { chromium } = createRequire(path.join(ROOT, 'pmo-portal/package.json'))('@playwright/test');
+
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+const flag = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
+const BASE = (process.env.PERF_URL ?? 'http://127.0.0.1:4173').replace(/\/$/u, '');
+const OUT = process.env.PERF_OUTPUT ?? path.join(ROOT, 'docs/private/perf/route-sweep');
+const PASSWORD = process.env.PERF_PASSWORD ?? 'Passw0rd!dev';
+const DB_URL = process.env.PERF_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const QUIET = Number(process.env.PERF_QUIET ?? 800);
+const VIEWPORT = process.env.PERF_PHONE === '1' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
+mkdirSync(OUT, { recursive: true });
+
+export const ROLES = {
+  admin: 'admin@acme.test',
+  executive: 'exec@acme.test',
+  finance: 'finance@acme.test',
+  pm: 'pm@acme.test',
+  engineer: 'engineer@acme.test',
+  field: 'lf-field_user-1@perf.test',
+};
+
+function sql(q) {
+  return execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim().split('\n')[0] ?? '';
+}
+export function resolveIds() {
+  const f = path.join(OUT, 'ids.json');
+  if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8'));
+  const ids = {
+    // the large-org project with the most work orders (30 field projects carry 10 each, 1,000 tasks each)
+    project: sql("select p.id from projects p join work_orders w on w.project_id=p.id group by p.id order by count(*) desc, p.id limit 1"),
+    seedProject: sql("select id from projects where code not like 'LG-%' and archived_at is null order by created_at limit 1"),
+    procurement: sql('select procurement_id from purchase_orders group by 1 order by count(*) desc, 1 limit 1'),
+    po: sql('select id from purchase_orders order by id limit 1'),
+    poProcurement: sql('select procurement_id from purchase_orders order by id limit 1'),
+    company: sql('select id from companies order by created_at, id limit 1'),
+    contact: sql('select id from contacts order by id limit 1'),
+    incident: sql('select id from incident_reports order by id limit 1'),
+    meeting: sql('select id from meetings order by id limit 1'),
+    claim: sql('select id from expense_claims order by id limit 1'),
+    mr: sql('select id from material_requests order by created_at, id limit 1'),
+    wo: sql('select id from work_orders order by id limit 1'),
+    safetyDay: sql('select id from safety_days order by id limit 1'),
+    imprest: sql('select id from imprest_floats order by id limit 1'),
+    asset: sql('select id from equipment_assets order by id limit 1'),
+    siteReport: sql('select id from daily_site_reports order by id limit 1'),
+    qcr: sql('select id from quantity_change_requests order by id limit 1'),
+    cert: sql('select id from subcontract_certificates order by id limit 1'),
+    person: sql('select id from people order by id limit 1'),
+    invoice: sql('select id from sales_invoices order by id limit 1'),
+    receipt: sql('select id from incoming_payments order by id limit 1'),
+    view: sql('select id from user_views order by id limit 1'),
+    stockDoc: sql("select id from stock_documents order by id limit 1"),
+    stockDocDraft: sql("select id from stock_documents where status='Draft' order by id limit 1"),
+    transfer: sql('select id from stock_transfers order by id limit 1'),
+    woTransfer: sql('select id from stock_wo_transfers order by id limit 1'),
+  };
+  writeFileSync(f, JSON.stringify(ids, null, 1));
+  return ids;
+}
+
+/** Every route a signed-in person can open (App.tsx appRouteConfig + preload rules). Legacy redirect-only paths
+ * (/home, /reports, /sales-invoices, /incoming-payments, /revenue-by-project, /financial-statements, /sales/:id) are
+ * left out: they measure their target. A detail route with no seed row is listed with id=null and is not measured. */
+export function buildRoutes(id) {
+  const R = [];
+  const add = (p, label = p, needs) => R.push({ path: p, label, missing: needs !== undefined && !needs });
+  for (const p of ['/', '/my', '/projects', '/projects/new', '/projects/work-in-hand', '/sales', '/procurement', '/procurement/new',
+    '/purchase-types/settings', '/equipment-plans', '/equipment-plans/settings', '/timesheets', '/timesheets/review', '/approvals',
+    '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
+    '/expenses', '/expenses/new', '/material-requests', '/material-requests/new', '/material-requests/settings', '/work-orders',
+    '/safety', '/imprest', '/equipment', '/equipment/assets', '/equipment/expiring', '/equipment/availability', '/site-reports',
+    '/site-reports/crews', '/quantity-changes', '/crews', '/leave', '/subcontract-certificates',
+    '/administration/users', '/administration/people', '/administration/clearance', '/administration/integrations',
+    '/administration/accounting', '/administration/projects', '/administration/credits', '/administration/exchange-rates',
+    '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
+    '/administration/modules', '/administration/plan', '/administration/document-types', '/administration/document-categories',
+    '/administration/scheduled-reports', '/administration/all-settings',
+    '/finance', '/finance/receivables', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
+    '/finance/work-in-hand', '/finance/opening-balances', '/finance/statements', '/journals', '/erp-purchases', '/integrations',
+    '/views', '/views/new', '/settings/profile',
+    '/master-data/product', '/master-data/warehouse', '/master-data/account',
+    '/stock', '/stock/setup', '/stock/documents', '/stock/ledger', '/stock/reorder', '/stock/transfers', '/stock/transfers/new',
+    '/stock/work-order-transfer', '/stock/usage-standards', '/stock/at-risk', '/stock/opening',
+    '/stock/new/receive', '/stock/new/issue', '/stock/new/return', '/stock/new/transfer',
+  ]) add(p);
+  const project = id.project;
+  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'contract', 'materials', 'documents', 'activity']) {
+    add(`/projects/${project}/${t}`, `/projects/:projectId/${t}`, project);
+  }
+  add(`/projects/${id.seedProject}/overview`, '/projects/:projectId/overview (seed demo project)', id.seedProject);
+  for (const t of ['', '/items', '/quotes', '/files', '/details']) add(`/procurement/${id.procurement}${t}`, `/procurement/:procurementId${t}`, id.procurement);
+  add(`/procurement/${id.poProcurement}/purchase-orders/${id.po}/print`, '/procurement/:procurementId/purchase-orders/:orderId/print', id.po);
+  const D = [
+    ['/companies/', id.company, ':companyId'], ['/contacts/', id.contact, ':contactId'], ['/incidents/', id.incident, ':incidentId'],
+    ['/meetings/', id.meeting, ':meetingId'], ['/expenses/', id.claim, ':claimId'], ['/material-requests/', id.mr, ':requestId'],
+    ['/work-orders/', id.wo, ':id'], ['/safety-days/', id.safetyDay, ':dayId'], ['/imprest/', id.imprest, ':floatId'],
+    ['/equipment/assets/', id.asset, ':assetId'], ['/site-reports/', id.siteReport, ':reportId'],
+    ['/quantity-changes/', id.qcr, ':requestId'], ['/subcontract-certificates/', id.cert, ':certificateId'],
+    ['/equipment/people/', id.person, ':personId'], ['/administration/clearance/', id.person, ':personId'],
+    ['/sales-invoices/', id.invoice, ':invoiceId'], ['/incoming-payments/', id.receipt, ':receiptId'],
+    ['/views/', id.view, ':viewId'], ['/stock/documents/', id.stockDoc, ':documentId'],
+    ['/stock/transfers/', id.transfer, ':transferId'], ['/stock/work-order-transfer/', id.woTransfer, ':transferId'],
+  ];
+  for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, v);
+  add(`/material-requests/${id.mr}/edit`, '/material-requests/:requestId/edit', id.mr);
+  add(`/material-requests/${id.mr}/delivery-note`, '/material-requests/:requestId/delivery-note', id.mr);
+  add(`/work-orders/${id.wo}/material-completion`, '/work-orders/:id/material-completion', id.wo);
+  add(`/views/${id.view}/edit`, '/views/:viewId/edit', id.view);
+  add(`/stock/documents/${id.stockDocDraft || 'NO-SEED-ROW'}/edit`, '/stock/documents/:documentId/edit', id.stockDocDraft);
+  return R;
+}
+
+// ---- in-page instrumentation -------------------------------------------------------------------------------------
+const INIT = routeSweepObserver();
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+const browser = ['probe', 'measure'].includes(cmd) ? await chromium.launch({ headless: true }) : null;
+const sessions = {};
+async function stateFor(role) {
+  const cur = sessions[role];
+  if (cur && Date.now() - cur.at < 20 * 60 * 1000) return cur.state;
+  const ctx = await browser.newContext({ viewport: VIEWPORT });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/login`);
+  await page.getByLabel(/email/i).fill(ROLES[role]);
+  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 60000 });
+  await page.waitForLoadState('networkidle').catch(() => {});
+  const state = await ctx.storageState();
+  await ctx.close();
+  sessions[role] = { at: Date.now(), state };
+  return state;
+}
+
+async function loadOnce(role, route, throttled) {
+  const state = await stateFor(role);
+  const ctx = await browser.newContext({ storageState: state, viewport: VIEWPORT, locale: 'en-US', timezoneId: 'UTC', serviceWorkers: 'block' });
+  try {
+    await ctx.addInitScript(INIT);
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttled ? 4 : 1 });
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: throttled ? 165 : 0, downloadThroughput: throttled ? 1012500 : -1, uploadThroughput: throttled ? 168750 : -1,
+    });
+    const t0 = Date.now();
+    await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch((e) => { throw e; });
+    let capped = false;
+    for (;;) {
+      await sleep(150);
+      if (Date.now() - t0 > 30000) { capped = true; break; }
+      const s = await page.evaluate(() => { const S = window.__sw; return { now: performance.now(), inflight: S.inflight, lastApi: S.lastApi, lastMut: S.lastMut }; }).catch(() => null);
+      if (!s) continue;
+      const last = Math.max(s.lastApi, s.lastMut);
+      if (s.inflight === 0 && s.now - last >= QUIET && s.now > 600) break;
+      if (Date.now() - t0 > 30000) { capped = true; break; }
+    }
+    if (page.isClosed()) throw new Error('page closed');
+    const d = await page.evaluate(() => {
+      const S = window.__sw;
+      const main = document.querySelector('main');
+      return {
+        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first, firstViewport: S.firstViewport },
+        path: location.pathname, text: (main?.innerText || document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200),
+        h1: document.querySelector('main h1:not(.sr-only)')?.textContent?.trim() ?? null,
+      };
+    });
+    const settled = Math.max(d.S.lastApi, d.S.lastMut);
+    const tally = {};
+    for (const r of d.S.reads) { const k = `${r.m} ${r.u.split('?')[0]}`; (tally[k] ??= { n: 0, ms: 0 }); tally[k].n++; tally[k].ms += (r.e ?? settled) - r.s; }
+    return {
+      readsBeforeViewport: d.S.firstViewport === null ? null : d.S.reads.filter((r) => r.s <= d.S.firstViewport).length,
+      firstViewport: d.S.firstViewport,
+      reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? 30000 : settled, capped,
+      path: d.path, h1: d.h1, text: d.text, tally,
+      timeline: d.S.reads.map((r) => [r.m === 'GET' ? '' : r.m[0], r.u.split('?')[0], Math.round(r.s), r.e == null ? null : Math.round(r.e), r.q]),
+    };
+  } finally { await ctx.close(); }
+}
+
+const selectRoles = () => (flag('roles', Object.keys(ROLES).join(',')).split(',').filter((r) => ROLES[r]));
+const selectRoutes = (all) => { const f = flag('routes'); return f ? all.filter((r) => r.path.includes(f) || r.label.includes(f)) : all; };
+const jl = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+const DENIED = /don'?t have access|may not have access|not found|limited to roles|can'?t be (edited|opened)|not authori[sz]ed|forbidden|access denied|tidak (memiliki|berwenang|ditemukan)/iu;
+const isDenied = (p) => p.redirected || DENIED.test(p.text);
+
+if (cmd === 'probe') {
+  const routes = buildRoutes(resolveIds());
+  const file = path.join(OUT, 'probe.jsonl');
+  const done = new Set(jl(file).map((r) => `${r.role}|${r.route}`));
+  for (const role of selectRoles()) for (const route of selectRoutes(routes)) {
+    if (route.missing || done.has(`${role}|${route.path}`)) continue;
+    try {
+      const r = await loadOnce(role, route.path, false);
+      const redirected = r.path !== route.path.split('?')[0];
+      const rec = { role, route: route.path, label: route.label, finalPath: r.path, redirected, denied: DENIED.test(r.text), h1: r.h1, text: r.text, reads: r.reads, settled: r.settled, capped: r.capped, first: r.first };
+      appendFileSync(file, JSON.stringify(rec) + '\n');
+      console.log(`${role.padEnd(9)} ${route.path.slice(0, 70).padEnd(70)} -> ${redirected ? r.path : 'ok'} reads=${r.reads} settled=${Math.round(r.settled)} ${rec.denied ? 'DENIED?' : ''}`);
+    } catch (e) { console.log(`${role} ${route.path} ERROR ${e.message.slice(0, 120)}`); }
+  }
+}
+
+if (cmd === 'measure') {
+  const runs = Number(flag('runs', 3));
+  const routes = buildRoutes(resolveIds());
+  const byPath = new Map(routes.map((r) => [r.path, r]));
+  const probe = jl(path.join(OUT, 'probe.jsonl'));
+  const openable = probe.filter((p) => !isDenied(p) && byPath.has(p.route));
+  const file = path.join(OUT, 'runs.jsonl');
+  const done = new Set(jl(file).map((r) => `${r.role}|${r.route}|${r.mode}|${r.run}`));
+  const want = new Set(selectRoles());
+  const rs = selectRoutes(routes).map((r) => r.path);
+  for (const p of openable.filter((x) => want.has(x.role) && rs.includes(x.route))) {
+    for (const mode of ['1x', '4x']) for (let run = 1; run <= runs; run++) {
+      if (done.has(`${p.role}|${p.route}|${mode}|${run}`)) continue;
+      try {
+        const r = await loadOnce(p.role, p.route, mode === '4x');
+        appendFileSync(file, JSON.stringify({ role: p.role, route: p.route, mode, run, ...r }) + '\n');
+      } catch (e) { console.log(`${p.role} ${p.route} ${mode}#${run} ERROR ${e.message.slice(0, 120)}`); }
+    }
+    console.log(`measured ${p.role} ${p.route}`);
+  }
+}
+
+if (cmd === 'report') {
+  const routes = buildRoutes(resolveIds());
+  const label = new Map(routes.map((r) => [r.path, r.label]));
+  const runs = jl(path.join(OUT, 'runs.jsonl'));
+  const groups = new Map();
+  for (const r of runs) { const k = `${r.role}|${r.route}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(r); }
+  const rows = [];
+  for (const [k, rs] of groups) {
+    const [role, route] = k.split('|');
+    const g = (mode, f) => median(rs.filter((x) => x.mode === mode).map(f));
+    rows.push({
+      role, route, label: label.get(route) ?? route,
+      reads: g('1x', (x) => x.reads), peak: g('1x', (x) => x.peak), reads4: g('4x', (x) => x.reads), peak4: g('4x', (x) => x.peak),
+      first1: g('1x', (x) => x.first), settled1: g('1x', (x) => x.settled), first4: g('4x', (x) => x.first), settled4: g('4x', (x) => x.settled),
+      n1: rs.filter((x) => x.mode === '1x').length, n4: rs.filter((x) => x.mode === '4x').length, capped: rs.some((x) => x.capped),
+      rs,
+    });
+  }
+  rows.sort((a, b) => (b.settled4 ?? 0) - (a.settled4 ?? 0));
+  writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify(rows));
+  const f = (v) => (v == null ? 'n/a' : String(Math.round(v)));
+  const out = ['| Route | Role | Reads (1x / 4x) | Peak in flight (1x / 4x) | First content ms (1x / 4x) | Settled ms (1x / 4x) |', '|---|---|---|---|---|---|'];
+  for (const r of rows) out.push(`| \`${r.label}\` | ${r.role} | ${f(r.reads)} / ${f(r.reads4)} | ${f(r.peak)} / ${f(r.peak4)} | ${f(r.first1)} / ${f(r.first4)} | ${f(r.settled1)} / ${f(r.settled4)}${r.capped ? ' (cap)' : ''} |`);
+  writeFileSync(path.join(OUT, 'table.md'), out.join('\n') + '\n');
+  console.log(`${rows.length} role-route rows -> ${path.join(OUT, 'table.md')}`);
+}
+
+if (cmd === 'analyze') {
+  // Per-route cause summary for the slowest rows: the median 4x run's reads, grouped by endpoint.
+  const rows = JSON.parse(readFileSync(path.join(OUT, 'rows.json'), 'utf8'));
+  const topN = Number(flag('top', 15));
+  const seen = new Set();
+  const out = [];
+  for (const row of rows) {
+    if (seen.has(row.route)) continue; // worst role per route
+    seen.add(row.route);
+    const runs4 = row.rs.filter((x) => x.mode === '4x').sort((a, b) => a.settled - b.settled);
+    const m = runs4[runs4.length >> 1];
+    if (!m) continue;
+    const tl = m.timeline.map(([k, u, s, e]) => ({ k, u, s, e: e ?? m.settled }));
+    const groups = {};
+    for (const r of tl) { const g = (groups[r.u] ??= { n: 0, ms: 0, first: r.s, last: r.e }); g.n++; g.ms += r.e - r.s; g.first = Math.min(g.first, r.s); g.last = Math.max(g.last, r.e); }
+    const ranked = Object.entries(groups).sort((a, b) => b[1].ms - a[1].ms).slice(0, 5).map(([u, g]) => `${u} x${g.n} (${Math.round(g.ms)} ms busy, ${Math.round(g.first)}-${Math.round(g.last)})`);
+    const dup = Object.entries(groups).filter(([, g]) => g.n > 1).sort((a, b) => b[1].n - a[1].n).slice(0, 4).map(([u, g]) => `${u} x${g.n}`);
+    const late = tl.filter((r) => m.first != null && r.s > m.first).length;
+    const lastRead = [...tl].sort((a, b) => b.e - a.e)[0];
+    // waterfall depth: longest chain where each read starts after the previous one finished
+    const byStart = [...tl].sort((a, b) => a.s - b.s);
+    const depth = []; let maxD = 0;
+    for (const r of byStart) { let d = 1; for (let i = 0; i < depth.length; i++) if (depth[i].e <= r.s) d = Math.max(d, depth[i].d + 1); depth.push({ e: r.e, d }); maxD = Math.max(maxD, d); }
+    out.push({ route: row.label, role: row.role, settled4: Math.round(row.settled4), first4: Math.round(row.first4 ?? -1), reads: m.reads, peak: m.peak, late, depth: maxD, lastRead: lastRead && `${lastRead.u} (${Math.round(lastRead.s)}-${Math.round(lastRead.e)})`, ranked, dup });
+    if (out.length >= topN) break;
+  }
+  console.log(JSON.stringify(out, null, 1));
+}
+if (browser) await browser.close();
