@@ -9,7 +9,6 @@ import { ProgressBar } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { Drawer } from '@/src/components/templates/Drawer';
 import { BackBar } from '@/src/components/shell';
 import { useProjectMutations, useProject } from '@/src/hooks/useProjects';
 import { projectStatusGroup } from '@/src/lib/db/projectTransitions';
@@ -37,7 +36,7 @@ import ProjectFormModal from '../../components/ProjectFormModal';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import { ProjectPerformancePrefetch } from './ProjectPerformance';
-import { ProjectActivity } from './ProjectActivity';
+import { ProjectActivityDrawer } from './ProjectActivity';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
@@ -229,10 +228,7 @@ const ProjectDetail: React.FC = () => {
 
   const activityDrawer = activityEntry ? (
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
-      <Drawer open={activityOpen} title={t('projectDetail.activity.title', 'Activity')} onClose={() => setActivityOpen(false)}>
-        {/* Overview seeds several reference queries; wait for it before asking for the remaining names. */}
-        <ProjectActivity projectId={projectId} deferSecondary referencesReady={afterFirstData && !overview.isLoading} />
-      </Drawer>
+      <ProjectActivityDrawer open={activityOpen} projectId={projectId} onClose={() => setActivityOpen(false)} referencesReady={afterFirstData && !overview.isLoading} />
     </ProjectMoneyScopeContext.Provider>
   ) : null;
   const loadingView = (

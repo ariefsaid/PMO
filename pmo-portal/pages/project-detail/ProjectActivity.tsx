@@ -176,3 +176,14 @@ export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean
     </>
   );
 };
+
+/** The Activity drawer: history first, the other reads once the page has its first data. */
+export const ProjectActivityDrawer: React.FC<{ open: boolean; projectId: string; onClose: () => void; referencesReady: boolean }> = ({ open, projectId, onClose, referencesReady }) => {
+  const { t } = useTranslation('project');
+  return (
+    <Drawer open={open} title={t('projectDetail.activity.title', 'Activity')} onClose={onClose}>
+      {/* Overview seeds several reference queries; wait for it before asking for the remaining names. */}
+      <ProjectActivity projectId={projectId} deferSecondary referencesReady={referencesReady} />
+    </Drawer>
+  );
+};
