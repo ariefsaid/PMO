@@ -554,6 +554,29 @@ delete from built_in_role_capabilities where role_key = 'project_manager' and ca
 insert into procurements (id, org_id, title, status, total_value, currency, requested_by_id) values
   ('28500000-0000-0000-0000-0000000000bc', '28500000-0000-0000-0000-00000000000b',
    'Other request', 'Requested', 250, 'USD', '28500000-0000-0000-0000-0000000000b2');
+-- Independent reference: the earlier composition read the display rows and the route inputs separately.
+create function pg_temp.previous_procurement_rows() returns table (key text, total_value text)
+language sql stable security invoker as $$
+  with ids as materialized (
+    select array_agg(p.id) as value from public.procurements p
+    where p.org_id = public.auth_org_id() and p.status = 'Requested'
+      and p.requested_by_id is distinct from auth.uid()
+  ), routes as materialized (
+    select r.* from ids cross join lateral public.get_procurement_approval_routes(ids.value) r
+    where cardinality(ids.value) > 0
+  ), wanted as materialized (
+    select p.id, p.total_value from public.procurements_masked p
+    where p.org_id = public.auth_org_id() and p.status = 'Requested'
+      and p.requested_by_id is distinct from auth.uid()
+  )
+  select 'procurement:' || w.id, w.total_value::text from wanted w
+  left join routes r on r.procurement_id = w.id
+  where r.route is null or r.route = 'flat'
+    or (r.route = 'admin' and (public.auth_role() = 'Admin' or exists (
+      select 1 from jsonb_array_elements(r.approvers) a where a->>'id' = auth.uid()::text)))
+    or (r.route in ('project', 'org') and exists (
+      select 1 from jsonb_array_elements(r.approvers) a where a->>'id' = auth.uid()::text));
+$$;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 select is(public.actor_may_see_prices_now(), false, 'The first caller has the expected presentation settings');
@@ -570,6 +593,11 @@ select results_eq(
   $expected$select 'procurement:' || p.id from public.procurements_masked p where p.status = 'Requested'
     and p.requested_by_id is distinct from auth.uid() order by 1$expected$,
   'Home matches the first caller source rows');
+select results_eq(
+  $actual$select e->>'key', e->'row'->>'total_value' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+    where e->>'kind' = 'procurement' order by 1$actual$,
+  $expected$select * from pg_temp.previous_procurement_rows() order by 1$expected$,
+  'Home matches the previous answer for the first caller');
 select ok(not exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
   where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000bc'), 'Home includes only the first caller organization');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b3","role":"authenticated"}';
@@ -585,12 +613,44 @@ select results_eq(
   $expected$select 'procurement:' || p.id from public.procurements_masked p where p.status = 'Requested'
     and p.requested_by_id is distinct from auth.uid() order by 1$expected$,
   'Home matches the second caller source rows');
+select results_eq(
+  $actual$select e->>'key', e->'row'->>'total_value' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+    where e->>'kind' = 'procurement' order by 1$actual$,
+  $expected$select * from pg_temp.previous_procurement_rows() order by 1$expected$,
+  'Home matches the previous answer for the second caller');
 select ok(not exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
   where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), 'Home includes only the second caller organization');
 reset role;
 select set_config('request.jwt.claims', '{}', true);
 update organizations set hide_prices_from_requesters = false
  where id in ('28500000-0000-0000-0000-00000000000b', '28500000-0000-0000-0000-00000000000c');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select is(public.actor_may_see_prices_now(), true, 'The first caller can read source values in this setting');
+select is((select (e->'row'->>'total_value')::numeric from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), 100::numeric,
+  'Home preserves the first caller source row and value in this setting');
+select results_eq(
+  $actual$select e->>'key', e->'row'->>'total_value' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+    where e->>'kind' = 'procurement' order by 1$actual$,
+  $expected$select * from pg_temp.previous_procurement_rows() order by 1$expected$,
+  'Home matches the previous answer for the first caller in this setting');
+select ok(not exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000bc'), 'The first caller retains its organization scope');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b3","role":"authenticated"}';
+select is(public.actor_may_see_prices_now(), true, 'The second caller can read source values in this setting');
+select is((select (e->'row'->>'total_value')::numeric from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000bc'), 250::numeric,
+  'Home preserves the second caller source row and value in this setting');
+select results_eq(
+  $actual$select e->>'key', e->'row'->>'total_value' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+    where e->>'kind' = 'procurement' order by 1$actual$,
+  $expected$select * from pg_temp.previous_procurement_rows() order by 1$expected$,
+  'Home matches the previous answer for the second caller in this setting');
+select ok(not exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), 'The second caller retains its organization scope');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
 update profiles set built_in_role = null
  where id in ('28500000-0000-0000-0000-0000000000b3', '28500000-0000-0000-0000-0000000000c3');
 insert into built_in_role_capabilities (role_key, capability) values ('project_manager', 'sees_prices');
