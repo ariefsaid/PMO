@@ -18,6 +18,7 @@
   "companyInUseToast": "{{name}} dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja agar jejak audit tetap terjaga.",
   "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit.",
   "companyRecord": {
+    "caption": "Perusahaan",
     "tabs": {
       "label": "Bagian perusahaan",
       "overview": "Ringkasan"

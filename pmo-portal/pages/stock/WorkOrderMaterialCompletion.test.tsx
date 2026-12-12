@@ -5,7 +5,7 @@ import React from 'react';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ withCost: false, empty: false, warnAhead: false }));
+const h = vi.hoisted(() => ({ withCost: false, empty: false, warnAhead: false, missing: false, completionError: false }));
 const completion = () => ({
   rows: h.empty ? [] : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3',
     ...(h.withCost ? { issuedValue: '40.0000', returnedValue: '8', balanceValue: '12.0000' } : {}) }],
@@ -17,15 +17,27 @@ const completion = () => ({
     : { thresholdPct: null, progressPct: null, items: [] },
 });
 vi.mock('@/src/hooks/useOrgName', () => ({ useOrgName: () => 'Acme' }));
-vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ isPending: false, isError: false, data: { id: 'wo1', wo_number: 'WO-7', title: 'Pump house', currency: 'IDR' }, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderMaterialCompletion: () => ({ isPending: false, isError: false, data: completion(), refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ isPending: false, isError: false, data: h.missing ? null : { id: 'wo1', wo_number: 'WO-7', title: 'Pump house', currency: 'IDR' }, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderMaterialCompletion: () => ({ isPending: false, isError: h.completionError, data: completion(), refetch: vi.fn() }) }));
 import WorkOrderMaterialCompletion from './WorkOrderMaterialCompletion';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { h.withCost = false; h.empty = false; h.warnAhead = false; });
-const renderPage = () => render(<MemoryRouter initialEntries={['/work-orders/wo1/material-completion']}><Routes><Route path="/work-orders/:id/material-completion" element={<WorkOrderMaterialCompletion />} /></Routes></MemoryRouter>);
+beforeEach(() => { h.withCost = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; });
+const renderPage = (id = '11111111-1111-4111-8111-111111111111') => render(<MemoryRouter initialEntries={[`/work-orders/${id}/material-completion`]}><Routes><Route path="/work-orders/:id/material-completion" element={<WorkOrderMaterialCompletion />} /></Routes></MemoryRouter>);
 
 describe('WorkOrderMaterialCompletion (1124d)', () => {
+  it('shows not found for an invalid work order id', () => {
+    renderPage('bad-id');
+    expect(screen.getByRole('region', { name: /not found/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /back/i })).toBeInTheDocument();
+  });
+  it('shows a single not-found state with a back action when the work order is missing even if the completion read fails', () => {
+    h.missing = true; h.completionError = true;
+    renderPage();
+    expect(screen.getByRole('region', { name: /not found/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /back/i })).toBeInTheDocument();
+    expect(screen.queryByText(/couldn.t load/i)).not.toBeInTheDocument();
+  });
   it('AC-WMC-001 lists each material with its issued, returned, moved, counted and balance figures, and totals per unit', () => {
     renderPage();
     expect(screen.getAllByText('Material completion').length).toBeGreaterThan(0);

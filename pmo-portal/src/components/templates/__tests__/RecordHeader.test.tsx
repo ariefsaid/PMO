@@ -5,6 +5,21 @@ import { RecordHeader } from '../RecordHeader';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('keeps the title and badges in one flexible identity row on a phone', () => {
+    render(<RecordHeader name="Pump" recordNumber="EQ-1" status={<span>Owned</span>} clampNameOnMobile statusNoShrinkOnMobile />);
+    const title = screen.getByRole('heading', { name: 'Pump' });
+    expect(title.parentElement).toContainElement(screen.getByText('Owned'));
+    expect(title.parentElement).not.toHaveClass('max-sm:flex-col');
+    expect(title).not.toHaveClass('max-sm:basis-full');
+    expect(screen.getByText('Owned').parentElement).toHaveClass('max-sm:shrink-0');
+  });
+  it('makes a clamped name keyboard accessible for expansion', async () => {
+    render(<RecordHeader name="A long asset name" status="Owned" clampNameOnMobile />);
+    const name = screen.getByRole('button', { name: 'A long asset name' });
+    expect(name).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(name);
+    expect(name).toHaveAttribute('aria-expanded', 'true');
+  });
   it('allows a long status to wrap without squeezing the record title', () => {
     render(<RecordHeader name="Invoice INV-1" status={<span>Waiting for a long list of approvers</span>} />);
     const status = screen.getByText('Waiting for a long list of approvers').parentElement;

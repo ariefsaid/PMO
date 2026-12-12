@@ -16,6 +16,8 @@ import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { useTranslation } from 'react-i18next';
 import { KPITile } from '@/src/components/blocks/figures';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { StatTiles } from '@/src/components/blocks/figures';
 import { Funnel } from '@/src/components/blocks/Funnel';
 import { ProgressBar, type ProgressTone } from '@/src/components/blocks/figures';
@@ -70,9 +72,11 @@ function categoryMetricCols(panel: CompiledPanel): { labelCol: string; valueCol:
 export function HydratedPrimitive({
   panel,
   data,
+  listFrame,
 }: {
   panel: CompiledPanel;
   data: unknown[];
+  listFrame?: { title: string; description?: string; action?: React.ReactNode };
 }): React.ReactElement | null {
   const { t } = useTranslation();
   const statusLabel = useProjectStatusLabel();
@@ -106,9 +110,10 @@ export function HydratedPrimitive({
       const columns: Column<Record<string, unknown>>[] =
         panel.compiledQuery.resolvedSelect.map((col) => ({
           key: col,
-          header: humaniseColumnHeader(col),
+          header: t(`viewBuilder:fieldLabels.${col}`, humaniseColumnHeader(col).replace(/^./, (letter) => letter.toUpperCase())),
           cell: (row) => formatPrimitiveCellValue(row[col]),
         }));
+      if (listFrame) return <SavedViewTable rows={rows} columns={columns} panelId={panel.id} {...listFrame} />;
       return (
         <DataTable
           rows={rows}
@@ -210,4 +215,24 @@ export function HydratedPrimitive({
         </pre>
       );
   }
+}
+
+function SavedViewTable({ rows, columns, panelId, title, description, action }: {
+  rows: Record<string, unknown>[];
+  columns: Column<Record<string, unknown>>[];
+  panelId: string;
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = React.useState('');
+  const query = search.trim().toLocaleLowerCase();
+  const filtered = query ? rows.filter((row) => columns.some((column) => String(row[column.key] ?? '').toLocaleLowerCase().includes(query))) : rows;
+  const label = t('viewBuilder:renderer.searchRows', 'Search results');
+  return <ListPage title={title} count={filtered.length} countLine={t('viewBuilder:renderer.resultCount', { count: filtered.length })} headerSubtitle={description} primaryAction={action}
+    searchConfig={{ value: search, onChange: setSearch, ariaLabel: label, placeholder: label }}>
+    <AutoPagedDataTable rows={filtered} columns={columns} rowKey={(row) => String(row.id ?? JSON.stringify(row))}
+      tableId={`dashboard-${panelId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-table`} />
+  </ListPage>;
 }

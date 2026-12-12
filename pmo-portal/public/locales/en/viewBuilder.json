@@ -63,6 +63,9 @@
     "errorClientValidation": "The composed view failed client-side validation. Try rephrasing."
   },
   "renderer": {
+    "searchRows": "Search results",
+    "resultCount_one": "{{count}} result",
+    "resultCount_other": "{{count}} results",
     "loadErrorTitle": "Could not load this view.",
     "loadErrorSub": "A network or server error occurred. Please try again.",
     "notFoundTitle": "This view was not found.",
@@ -86,6 +89,7 @@
     "contacts": "Contacts"
   },
   "fieldLabels": {
+    "code": "Code",
     "id": "Reference",
     "name": "Name",
     "status": "Stage"

@@ -190,9 +190,9 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       </div>}
       {props.headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
         {renderHeader(props.header, 'page')}
+        {props.afterHeader}
         {hasSections && <div className="px-4">{navigation}</div>}
-      </Card> : <>{renderHeader(props.header, 'page')}{navigation}</>}
-      {props.afterHeader}
+      </Card> : <>{renderHeader(props.header, 'page')}{props.afterHeader}{navigation}</>}
       {sideColumn ? (
         // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.
         <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:grid-rows-[auto_1fr] @3xl:items-start">

@@ -25,6 +25,7 @@
     "details": "Detail"
   },
   "details": {
+    "viewOverview": "Lihat ringkasan",
     "supplier": "Supplier",
     "budgetCategory": "Kategori anggaran",
     "accountingStatus": "Status sistem akuntansi",

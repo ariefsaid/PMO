@@ -326,6 +326,17 @@ describe('UserViewRenderer — data states (AC-VR-006..010)', () => {
     });
     expect(screen.getByText('Acme Corp')).toBeInTheDocument();
     expect(screen.getByText('Globex')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Companies');
+    expect(screen.getByRole('searchbox', { name: /search/i })).toBeInTheDocument();
+    expect(screen.getByText(/rows per page/i)).toBeInTheDocument();
+    const nameHeader = screen.getByRole('columnheader', { name: 'Name' });
+    await userEvent.click(within(nameHeader).getByRole('button'));
+    await userEvent.click(within(nameHeader).getByRole('button'));
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Globex');
+    await userEvent.type(screen.getByRole('searchbox', { name: /search/i }), 'Globex');
+    expect(screen.queryByText('Acme Corp')).not.toBeInTheDocument();
+    expect(screen.getByText('Globex')).toBeInTheDocument();
   });
 
   // ── Remaining primitives wired (category→metric hydration) ──────────────────

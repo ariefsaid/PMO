@@ -1,4 +1,5 @@
 {
+  "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "created": "Aset ditambahkan" },
   "recordFrame": {
     "allocations": "Penggunaan dan biaya yang dialokasikan ke proyek.",
     "costing": "Perhitungan biaya saat ini dan riwayatnya.",
@@ -24,6 +25,7 @@
     "usageOnly": "Pemakaian tercatat; belum ada penetapan biaya"
   },
   "assets": {
+    "overview": "Ringkasan",
     "countLine_one": "{{count}} aset",
     "countLine_other": "{{count}} aset",
     "loadedCount": "{{count}} aset dimuat, masih ada lainnya",

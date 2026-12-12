@@ -1,4 +1,5 @@
 {
+  "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "created": "Asset added" },
   "recordFrame": {
     "allocations": "Usage and costs assigned to projects.",
     "costing": "Current costing and its history.",
@@ -24,6 +25,7 @@
     "usageOnly": "Usage recorded; no costing set"
   },
   "assets": {
+    "overview": "Overview",
     "countLine_one": "{{count}} asset",
     "countLine_other": "{{count}} assets",
     "loadedCount": "{{count}} assets loaded, more available",
