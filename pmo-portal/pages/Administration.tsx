@@ -1,9 +1,7 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { Suspense, useContext, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { Navigate, useLocation } from 'react-router';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -17,7 +15,6 @@ import { SectionNavigation } from '@/src/components/blocks/Tabs';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
-import { SETTINGS_GROUPS, settingsGroupLabel } from './admin/settingsGroups';
 import { SECTION_PANELS } from './admin/panels';
 import { ADMINISTRATION_SECTIONS, administrationNavigationSections, canEnterAdministrationSection, type AdministrationNavGroup } from '@/src/components/shell/navRegistry';
 
@@ -26,15 +23,6 @@ export type { AdministrationSection } from './admin/sectionLabels';
 /** The groups are shown in this order; section membership lives in the registry. */
 type NavGroup = Exclude<AdministrationNavGroup, 'platform'>;
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'setup', 'connections', 'plan'];
-
-const navGroupLabel = (t: TFunction, id: NavGroup): string => {
-  switch (id) {
-    case 'access': return t('administration:adminShell.navGroups.access', 'People and access');
-    case 'setup': return t('administration:adminShell.navGroups.setup', 'Setup');
-    case 'connections': return t('administration:adminShell.navGroups.connections', 'Connections');
-    case 'plan': return t('administration:adminShell.navGroups.plan', 'Plan');
-  }
-};
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {
   const prefix = '/administration/';
