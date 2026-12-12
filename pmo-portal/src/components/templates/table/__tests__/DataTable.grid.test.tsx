@@ -51,6 +51,35 @@ afterEach(async () => {
 });
 
 describe('DataTable grid engine', () => {
+  it.each(['grid', 'table'] as const)('aligns headers with numeric cells and keeps headers and dates on one line (%s)', (engine) => {
+    desktop();
+    const presentationColumns: Column<Row>[] = [
+      { key: 'name', header: 'Project name', cell: row => row.name },
+      { key: 'money', header: 'Amount excl. tax', kind: 'money', cell: row => row.amount },
+      { key: 'number', header: 'Count total', kind: 'number', cell: row => row.amount },
+      { key: 'legacy', header: 'Legacy amount', align: 'num', cell: row => row.amount },
+      { key: 'center', header: 'Centered number', kind: 'number', align: 'center', cell: row => row.amount },
+      { key: 'date', header: 'Due date', kind: 'date', cell: () => '10 Jan 2027' },
+    ];
+    const { container } = render(<DataTable<Row> engine={engine} rows={[rows[0]]} columns={presentationColumns} rowKey={row => row.id} />);
+    for (const title of ['Amount excl. tax', 'Count total', 'Legacy amount']) {
+      const header = screen.getByRole('columnheader', { name: title });
+      expect(header).toHaveClass('text-right', 'whitespace-nowrap');
+      expect(header).not.toHaveClass('text-left');
+      const cell = within(screen.getAllByRole('row')[1]).getAllByRole('cell').find(item => (item as HTMLTableCellElement).cellIndex === (header as HTMLTableCellElement).cellIndex);
+      expect(cell).toHaveClass('text-right', 'whitespace-nowrap');
+      expect(cell).not.toHaveClass('whitespace-normal!');
+      if (engine === 'grid') expect(header).toHaveClass('[&>div]:justify-end');
+    }
+    expect(screen.getByRole('columnheader', { name: 'Centered number' })).toHaveClass('text-center');
+    const nameHeader = screen.getByRole('columnheader', { name: 'Project name' });
+    expect(nameHeader).toHaveClass('text-left', 'whitespace-nowrap');
+    if (engine === 'table') expect(within(nameHeader).getByText('Project name')).toHaveClass('whitespace-nowrap');
+    expect(screen.getByText('10 Jan 2027').closest('td')).toHaveClass('whitespace-nowrap');
+    expect(screen.getByTestId('dt-table-branch')).toHaveClass('overflow-x-auto');
+    expect(container.firstElementChild).toHaveClass('min-w-0');
+  });
+
   it('renders the rows, opens a row by its button and by a row click', async () => {
     desktop();
     const onActivate = vi.fn();
