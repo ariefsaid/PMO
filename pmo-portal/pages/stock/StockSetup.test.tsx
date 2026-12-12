@@ -220,6 +220,7 @@ describe('C13 the keepers fact reaches the writer, not only the reader', () => {
     master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'p1', org_id: 'org-1' }]);
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Table view' }));
     const table = await screen.findByRole('table', { name: 'Warehouses' });
     expect(within(table).getByRole('button', { name: /^Keepers ·/ })).toHaveTextContent(/Ayu Keeper/);
   });
@@ -348,6 +349,7 @@ describe("the location's recorded cover (#2694)", () => {
     master.listWarehouses.mockResolvedValue([whRow]);
     renderPage();
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Table view' }));
     const table = await screen.findByRole('table', { name: 'Warehouses' });
     await userEvent.click(within(within(table).getByRole('row', { name: /CENTRAL/ })).getByRole('button', { name: /row actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));

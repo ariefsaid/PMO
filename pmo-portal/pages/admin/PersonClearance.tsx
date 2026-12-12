@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -138,6 +138,7 @@ const BulkForm: React.FC<{ personId: string; itemIds: string[]; onClose: (saved:
 export default function PersonClearance() {
   const { t } = useTranslation('administration');
   const navigate = useNavigate();
+  const clearancePath = useLocation().pathname.startsWith('/administration/') ? '/administration/clearance' : '/clearance';
   const { personId = '' } = useParams();
   const { toast } = useToast();
   const enabled = useOrgSwitch('clearance');
@@ -181,7 +182,7 @@ export default function PersonClearance() {
     // band, and (rule 10) no tab bar while the checklist is the record's only section.
     <RecordShell
       parentInBreadcrumb
-      trail={[{ label: t('clearance.navLabel', 'Clearance'), href: '/clearance' }, { label: person.data.code || person.data.name }]}
+      trail={[{ label: t('clearance.navLabel', 'Clearance'), href: clearancePath }, { label: person.data.code || person.data.name }]}
       header={(
         <RecordHeader name={person.data.name}
           status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />
@@ -191,7 +192,7 @@ export default function PersonClearance() {
       onChange={() => undefined}
       ariaLabel={sectionLabel}
       idBase={`clearance-${personId}`}
-      back={{ label: t('clearance.navLabel', 'Clearance'), onBack: () => navigate('/clearance'), testId: 'clearance-back' }}
+      back={{ label: t('clearance.navLabel', 'Clearance'), onBack: () => navigate(clearancePath), testId: 'clearance-back' }}
     >
       <RecordSection title={sectionLabel} headingId="clearance-checklist-heading" className="mt-4">
         {checklist.isError || due.isError ? <ListState variant="error" title={t('clearance.person.loadError', 'Couldn’t load this checklist')} onRetry={() => { void checklist.refetch(); void due.refetch(); }} />

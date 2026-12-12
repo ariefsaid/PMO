@@ -63,7 +63,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
   const dirty = ROLE_NAME_LOCALES.some((l) => names[l] !== (current?.[l] ?? ''));
   const invalid = ROLE_NAME_LOCALES.some((l) => names[l].trim() !== '' && validateRoleName({ roleKey: role.key, locale: l, name: names[l] }) !== null);
   const hasOverride = ROLE_NAME_LOCALES.some((l) => current?.[l] !== undefined);
-  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync() } : null);
+  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => setNames({ en: current?.en ?? '', id: current?.id ?? '' }) } : null);
   return (
     <div role="listitem" className={renameRow('two-fields')} data-testid={`role-name-card-${role.key}`}>
       <div className="min-w-0 xl:pt-2">

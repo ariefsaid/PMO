@@ -1,4 +1,5 @@
 {
+  "allSettings": { "readOnly": "View only. Open a setting to see who can change it." },
   "integrationsPersonal": {
     "navLabel": "On this page",
     "section": "Microsoft 365"

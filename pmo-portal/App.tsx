@@ -31,7 +31,6 @@ import {
   Outlet,
   useLocation,
   useNavigate,
-  useParams,
   useRoutes,
   type RouteObject,
   type DataRouter,
@@ -282,11 +281,10 @@ const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   return <>{children}</>;
 };
 
-/** #3275: the old Administration clearance record address keeps its person id when it redirects to HR. */
-const ClearancePersonRedirect: React.FC = () => {
-  const { personId } = useParams();
-  return <Navigate to={personId ? `/clearance/${personId}` : '/clearance'} replace />;
-};
+const AdministrationSettingsFrame = React.lazy(() => import('./pages/Administration').then(({ AdministrationAllSettingsFrame }) => ({ default: AdministrationAllSettingsFrame })));
+const InAdministration: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <AdministrationSettingsFrame section={null}>{children}</AdministrationSettingsFrame>
+);
 
 export const FinanceLegacyRedirect: React.FC<{ to: string; paymentsView?: boolean }> = ({ to, paymentsView = false }) => {
   const location = useLocation();
@@ -382,10 +380,10 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/expenses/:claimId', element: <ExpenseClaimDetailPage /> },
   { path: '/material-requests', element: <MaterialRequestsPage /> },
   { path: '/material-requests/new', element: <MaterialRequestNewPage /> },
-  { path: '/material-requests/settings', element: <MaterialRequestSettingsPage /> },
-  { path: '/purchase-types/settings', element: gated('procurement', <PurchaseTypeSettingsPage />) },
+  { path: '/material-requests/settings', element: <InAdministration><MaterialRequestSettingsPage /></InAdministration> },
+  { path: '/purchase-types/settings', element: gated('procurement', <InAdministration><PurchaseTypeSettingsPage /></InAdministration>) },
   { path: '/equipment-plans', element: gated('procurement', <EquipmentPlansPage />) },
-  { path: '/equipment-plans/settings', element: gated('procurement', <EquipmentPlanSettingsPage />) },
+  { path: '/equipment-plans/settings', element: gated('procurement', <InAdministration><EquipmentPlanSettingsPage /></InAdministration>) },
   { path: '/material-requests/:requestId/edit', element: <MaterialRequestNewPage /> },
   { path: '/material-requests/:requestId/delivery-note', element: <DeliveryNotePrintPage /> },
   { path: '/material-requests/:requestId', element: <MaterialRequestDetailPage /> },
@@ -428,8 +426,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/administration/users', element: <AdministrationPage /> },
   { path: '/administration/people', element: <AdministrationPage /> },
   // #3275: Clearance lives under HR now; the Administration address keeps working.
-  { path: '/administration/clearance', element: <Navigate to="/clearance" replace /> },
-  { path: '/administration/clearance/:personId', element: <ClearancePersonRedirect /> },
+  { path: '/administration/clearance', element: <InAdministration><ClearancePage /></InAdministration> },
+  { path: '/administration/clearance/:personId', element: <InAdministration><PersonClearancePage /></InAdministration> },
   { path: '/administration/all-settings', element: <AllSettingsPage /> },
   { path: '/administration/integrations', element: <AdministrationPage /> },
   { path: '/administration/accounting', element: <AdministrationPage /> },
@@ -672,6 +670,14 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const breadcrumb = useMemo<BreadcrumbPart[]>(() => {
     if (pathname === '/settings/profile') {
       return [{ label: t('shell.nav.profileSettings', 'Profile & preferences') }];
+    }
+    if (pathname === '/administration/clearance' || pathname.startsWith('/administration/clearance/')) {
+      const detail = pathname !== '/administration/clearance';
+      return [
+        { label: t('admin.nav.title', 'Administration'), href: '/administration', onClick: () => breadcrumbNavigate('/administration') },
+        { label: t('administration:clearance.navLabel', 'Clearance'), ...(detail ? { href: '/administration/clearance', onClick: () => breadcrumbNavigate('/administration/clearance') } : {}) },
+        ...(detail ? [{ label: recordLabelForPath(pathname, cachedLists) ?? t('administration:clearance.person.heading', 'Cleared-for-site checklist') }] : []),
+      ];
     }
     const recordListPath = (location.state as { recordContext?: { listPath?: string } } | null)?.recordContext?.listPath;
     const invoiceRecordLabel = (location.state as { recordContext?: { recordLabel?: string } } | null)?.recordContext?.recordLabel;

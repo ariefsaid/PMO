@@ -19,7 +19,7 @@ export function SettingSwitch({ label, consequence, checked, onChange, disabled 
   return (
     <label className={`flex min-h-11 items-start gap-3 py-1.5 text-control ${controlPosition === 'end' ? 'max-w-none flex-row-reverse justify-between md:grid md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6' : 'max-w-xl'}`}>
       <Switch checked={checked} onChange={onChange} labelledBy={labelId} describedBy={consequence ? helperId : undefined}
-        disabled={disabled} className={controlPosition === 'end' ? 'mt-0.5 md:col-start-2 md:row-start-1 md:justify-self-end' : 'mt-0.5'} />
+        disabled={disabled} className={controlPosition === 'end' ? 'mt-0.5 md:col-start-2 md:row-start-1 md:justify-self-start' : 'mt-0.5'} />
       <span className={controlPosition === 'end' ? 'min-w-0 md:col-start-1 md:row-start-1' : 'min-w-0'}>
         <span id={labelId} className="block font-medium">{label}</span>
         {consequence && <span id={helperId} className="block text-muted-foreground">{consequence}</span>}

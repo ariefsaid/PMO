@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/src/components/shadcn/button';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 
 export interface SettingsPageProps {
   title: React.ReactNode;
@@ -10,9 +11,11 @@ export interface SettingsPageProps {
   back?: React.ReactNode;
   /** The one save place. It sits under the last section. */
   action?: React.ReactNode;
+  readOnlyNotice?: React.ReactNode;
   /** `SettingsSection`s. The section list is built from the ones that render. */
   children: React.ReactNode;
   showNavigation?: boolean;
+  navigationPosition?: 'side' | 'top';
 }
 
 interface Entry { el: HTMLElement; title: string }
@@ -22,7 +25,7 @@ interface Entry { el: HTMLElement; title: string }
  * and one save place under them. On a phone the section list is a row of buttons above the sections.
  * The list follows what renders, so a section hidden by permission is not listed.
  */
-export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, back, action, children, showNavigation = true }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, back, action, readOnlyNotice, children, showNavigation = true, navigationPosition = 'side' }) => {
   const body = React.useRef<HTMLDivElement>(null);
   const [entries, setEntries] = React.useState<Entry[]>([]);
   const [active, setActive] = React.useState<string>('');
@@ -48,14 +51,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
   }, [entries, active]);
 
   const footer = entries[entries.length - 1]?.el.querySelector<HTMLElement>('[data-slot="settings-footer"]');
+  const notice = entries[0]?.el.querySelector<HTMLElement>('[data-slot="settings-page-notice"]');
 
   return (
     <div className="min-w-0">
       {back}
       <h1 className="mb-4 text-page font-semibold text-foreground">{title}</h1>
-      <div className={showNavigation ? 'grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6' : 'min-w-0'}>
+      <div className={showNavigation && navigationPosition === 'side' ? 'grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6' : 'min-w-0'}>
         {showNavigation && <div className="relative min-w-0">
-          <nav aria-label={navLabel} className="flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0">
+          <nav aria-label={navLabel} className={navigationPosition === 'side' ? 'flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0' : 'mb-4 flex gap-1 overflow-x-auto'}>
             {entries.map((e) => {
               const isActive = e.title === active;
               return (
@@ -82,6 +86,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
         </div>}
         <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 sm:gap-6">
           {children}
+          {notice && readOnlyNotice && createPortal(<SettingsReadOnlyNotice className="border-b border-border px-4 py-3">{readOnlyNotice}</SettingsReadOnlyNotice>, notice)}
           {action != null && (footer ? createPortal(action, footer) : <div className="flex justify-end">{action}</div>)}
         </div>
       </div>

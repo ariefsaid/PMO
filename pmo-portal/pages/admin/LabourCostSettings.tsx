@@ -29,7 +29,7 @@ const BASES: RateBasis[] = ['hourly', 'daily', 'monthly'];
 
 type ClassForm = { mode: 'add' } | { mode: 'rename'; row: LabourClass };
 
-export default function LabourCostSettings() {
+export default function LabourCostSettings({ showReadOnlyNotice = true }: { showReadOnlyNotice?: boolean }) {
   const { t } = useTranslation('administration');
   const may = usePermission();
   const canView = may('view', 'labourCost');
@@ -66,7 +66,7 @@ export default function LabourCostSettings() {
       notice={<>
         {enabledQ.isError && loadError(enabledQ.refetch)}
         {!enabledQ.isError && enabledQ.data === undefined && <ListState variant="loading" rows={2} />}
-        {!canManage && <p className="text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
+        {!canManage && showReadOnlyNotice && <p className="text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
       </>}>
       {!enabledQ.isError && enabledQ.data !== undefined && <SettingRow label={t('labourCost.switchRow', 'Labour cost in money')}>
         <Checkbox checked={enabled} disabled={!canManage || m.setEnabled.isPending}

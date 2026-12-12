@@ -17,11 +17,22 @@ vi.mock('@/src/lib/repositories/attendanceSecondRecords', () => ({
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (key: string) => (key === 'quantity_surveyor' ? 'Measurement lead' : key) }));
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import OrgAttendanceTimeRoles from './OrgAttendanceTimeRoles';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
 const view = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><OrgAttendanceTimeRoles /></ToastProvider></QueryClientProvider>);
 
 describe('time record roles setting', () => {
   beforeEach(() => { h.admin = true; h.roles = { secondRecordRoles: ['quantity_surveyor'], deciderRoles: [] }; h.save.mockClear(); });
+
+  it('uses the page footer to reset or save changed roles', async () => {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider><OrgAttendanceTimeRoles /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+    const group = await screen.findByRole('group', { name: 'Decides which hours stand' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Choose roles' }));
+    await userEvent.click(within(group).getByRole('checkbox', { name: 'project_control_manager' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(h.save).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
 
   it('places both role choices in the time records card and save in its footer', async () => {
     view();

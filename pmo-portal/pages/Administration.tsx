@@ -63,7 +63,7 @@ const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: 
 };
 
 export const AdministrationNavigation: React.FC<{
-  section: AdministrationSection | 'all-settings';
+  section: AdministrationSection | 'all-settings' | null;
   sections: AdministrationSection[];
   isOperator: boolean;
   label: (id: AdministrationSection) => string;
@@ -72,8 +72,8 @@ export const AdministrationNavigation: React.FC<{
   showAllSettingsLink?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = section === 'all-settings' || sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
-  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : section !== 'all-settings' && isOperatorSection(section) ? [section] : [];
+  const listed = !section || section === 'all-settings' || sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
+  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : section && section !== 'all-settings' && isOperatorSection(section) ? [section] : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
   const navRef = useRef<HTMLElement>(null);
@@ -91,10 +91,11 @@ export const AdministrationNavigation: React.FC<{
         <label htmlFor="administration-section-picker" className="mb-1 block text-control font-medium text-muted-foreground">{ariaLabel}</label>
         <select id="administration-section-picker"
           aria-label={ariaLabel}
-          value={section}
+          value={section ?? ''}
           onChange={(event) => { const value = event.target.value; if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
           className="h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold"
         >
+          {!section && <option value="" disabled>{ariaLabel}</option>}
           {[...listed, ...operatorListed].map((id) => (
             <option key={id} value={id}>{label(id)}</option>
           ))}
@@ -110,7 +111,7 @@ export const AdministrationNavigation: React.FC<{
   const groups = NAV_GROUPS
     .map((id) => ({ id, items: ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id) }))
     .filter((g) => g.items.length > 0);
-  const subGroups = section === 'all-settings' ? [] : SETTINGS_GROUPS[section] ?? [];
+  const subGroups = !section || section === 'all-settings' ? [] : SETTINGS_GROUPS[section] ?? [];
   const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
   const item = (id: AdministrationSection) => (
     <li key={id}>
@@ -195,7 +196,7 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 
-export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNode; section?: AdministrationSection | 'all-settings' | null }> = ({ children, section = 'all-settings' }) => {
   const { t } = useTranslation();
   const may = usePermission();
   const { currentUser } = useAuth();
@@ -214,7 +215,7 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
     canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
   };
   const labels = buildSectionLabels(t);
-  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section="all-settings" sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
+  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
 };
 
 const OperatorMembershipPending: React.FC = () => {

@@ -38,6 +38,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 }));
 
 import OrgTaxDefault from './OrgTaxDefault';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
 const renderPanel = (role: Role = 'Admin') => {
   realRole = role;
@@ -58,6 +59,18 @@ beforeEach(() => {
 });
 
 describe('OrgTaxDefault — the org-wide pre-selection (OD-TAX-1, migration 0207)', () => {
+  it('stages the tax choice for the settings footer and resets without writing', async () => {
+    realRole = 'Admin';
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider><OrgTaxDefault /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+    await waitFor(() => expect(select().value).toBe('exclusive'));
+    await userEvent.selectOptions(select(), 'inclusive');
+    expect(setTaxDefault).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(select()).toHaveValue('exclusive');
+    await userEvent.selectOptions(select(), 'inclusive');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(setTaxDefault).toHaveBeenCalledWith('inclusive'));
+  });
   it('#548: an Admin sees the current default in an editable control', async () => {
     renderPanel('Admin');
     await waitFor(() => expect(select().value).toBe('exclusive'));

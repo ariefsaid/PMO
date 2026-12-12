@@ -56,6 +56,7 @@ export const EmailNotificationsSetting: React.FC = () => {
   const pageSave = useSettingsSaveEntry(canManage ? {
     dirty: Object.keys(draftEvents).length > 0 || draftLocale !== null,
     busy: eventMutation.isPending || localeMutation.isPending,
+    reset: () => { setDraftEvents({}); setDraftLocale(null); },
     save: async () => {
       for (const [event, draft] of Object.entries(draftEvents)) {
         await eventMutation.mutateAsync(draft);
