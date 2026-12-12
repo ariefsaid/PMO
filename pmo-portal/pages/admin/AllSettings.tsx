@@ -2,7 +2,8 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -57,27 +58,26 @@ export default function AllSettings() {
   const text = orgSettingText(t);
   const groups = orgSettingGroupLabels(t);
   return (
-    <div className="min-w-0">
-      <PageHeader title={t('allSettings.title', 'All settings')} />
+    <SettingsPage
+      title={t('allSettings.title', 'All settings')}
+      navLabel={t('allSettings.navLabel', 'Settings sections')}
+    >
       {!canView ? (
         <GateNotice variant="blocked">
           {t('admin.access.denied', "Administration is an Admin, Executive, or platform Operator area. You don't have access.")}
         </GateNotice>
       ) : (
-        <div className="space-y-8">
-          {ORG_SETTING_GROUPS.map((group: OrgSettingGroup) => {
-            const keys = orgSettingKeys.filter((k) => ORG_SETTINGS[k].group === group);
-            return (
-              <section key={group} aria-labelledby={`all-settings-${group}`}>
-                <h2 id={`all-settings-${group}`} className="text-group font-semibold">{groups[group]}</h2>
-                <ul className="mt-3 divide-y divide-border">
-                  {keys.map((k) => <Row key={k} settingKey={k} name={text[k].name} summary={text[k].summary} />)}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        ORG_SETTING_GROUPS.map((group: OrgSettingGroup) => {
+          const keys = orgSettingKeys.filter((k) => ORG_SETTINGS[k].group === group);
+          return (
+            <SettingsSection key={group} headingId={`all-settings-${group}`} title={groups[group]}>
+              <ul className="divide-y divide-border px-4">
+                {keys.map((k) => <Row key={k} settingKey={k} name={text[k].name} summary={text[k].summary} />)}
+              </ul>
+            </SettingsSection>
+          );
+        })
       )}
-    </div>
+    </SettingsPage>
   );
 }

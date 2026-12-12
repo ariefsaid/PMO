@@ -299,14 +299,14 @@
     "standbyCounts": "standby counts",
     "standbyHelper": "Without a standby rate, standby is recorded but charges nothing.",
     "standbyRate": "Standby rate per unit (optional)",
-    "standbyRateLine": "Standby {{rate}} per {{unit}}",
+    "standbyRateLine": "Standby: {{rate}} per {{unit}}",
     "state": "State",
     "title": "Costing",
     "usageUnit": "Count usage in",
     "version": "Version",
     "voided": "Voided",
     "workRate": "Work rate per unit",
-    "workRateLine": "Work {{rate}} per {{unit}}",
+    "workRateLine": "Work: {{rate}} per {{unit}}",
     "effectiveFromHelp": "Earlier months keep their current setting."
   },
   "driver": {

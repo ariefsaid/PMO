@@ -7,6 +7,7 @@ import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import type { TabItem } from '@/src/components/blocks/Tabs';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -292,10 +293,13 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     const next = tab.id.slice(prefix.length) as Area;
     preloadProjectTab(next);
   };
+  const { realRole } = useEffectiveRole();
+  const parentHref = isPipeline ? '/sales' : '/projects';
   return (
       <RecordShell<Area>
+        parentInBreadcrumb={canOpenBreadcrumbParent(parentHref, realRole)}
         trail={[
-          { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: isPipeline ? '/sales' : '/projects' },
+          { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: parentHref },
           { label: projectDisplayName(project) },
         ]}
         header={header}

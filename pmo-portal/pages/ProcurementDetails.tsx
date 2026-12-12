@@ -667,7 +667,7 @@ const ProcurementDetails: React.FC = () => {
   // aria-hidden '·' BEFORE it (never after), so a wrapped line can't end on a dot; below sm items stack.
   const meta = [
     p.code ? <span key="code" className="record-id">{p.code}</span> : null,
-    p.project?.name ? <ProjectNameLink key="proj" projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} /> : null,
+    p.project?.name ? <ProjectNameLink key="proj" projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} className="text-primary-text underline underline-offset-4" /> : null,
     !maySeePrices ? null : p.vendor?.name ? <CompanyNameLink key="supplier" companyId={p.vendor_id} name={p.vendor.name} /> : <span key="supplier-missing" className="inline-flex items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
       {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span>,
     p.requested_by?.full_name ? <span key="req" className="inline-flex items-center gap-1.5"><Avatar name={p.requested_by.full_name} decorative /><span>{t('procurementRecord:meta.raisedBy', 'Raised by')} {p.requested_by.full_name}</span></span> : null,
@@ -855,7 +855,7 @@ const ProcurementDetails: React.FC = () => {
   const inspectionTab: ProcTab = tab === 'files' ? 'files' : 'overview';
   if (inspectionOnly) return <FigureScope>
     <RecordShell
-      parentInBreadcrumb={!p.project || !p.project_id}
+      parentInBreadcrumb
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
         {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
@@ -972,7 +972,7 @@ const ProcurementDetails: React.FC = () => {
     {/* The record frame (as on the project record): one header panel holding identity, status, the stage band, money,
         actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
     <RecordShell
-      parentInBreadcrumb={!p.project || !p.project_id}
+      parentInBreadcrumb
       trail={trail}
       header={procurementHeader}
       back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}

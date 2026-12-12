@@ -6,6 +6,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { Button, TextField } from '@/src/components/ui';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { RenameHeader, RenameList } from './admin/RenameRows';
 import { renameRow } from './admin/renameRowClasses';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -101,24 +102,28 @@ const AdministrationRoleNames: React.FC = () => {
   const { t } = useTranslation();
   const { data, isLoading, isError, refetch } = useOrgRoleNames();
   return (
-    <section className="min-w-0 space-y-4" data-testid="administration-role-names">
-      <h2 className="sr-only">{t('administration:roleNames.title', 'Role names')}</h2>
-      <p className="text-control text-muted-foreground">
-        {t('administration:roleNames.intro', 'Rename the built-in roles to match your organisation. Only the displayed name changes; what each role can do stays the same.')}
-      </p>
-      {isLoading ? <ListState variant="loading" /> : null}
-      {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
-      {!isLoading && !isError
-        ? (
-          <RenameList label={t('administration:roleNames.title', 'Role names')}>
-            <RenameHeader layout="two-fields" first={t('administration:roleNames.role', 'Role')} columns={[LOCALE_NAME.en, LOCALE_NAME.id]} />
-            {BUILT_IN_ROLES.map((role) => (
-              <RoleNameCard key={role.key} role={role} current={{ en: data?.en?.[role.key], id: data?.id?.[role.key] }} />
-            ))}
-          </RenameList>
-        )
-        : null}
-    </section>
+    <div className="min-w-0" data-testid="administration-role-names">
+      <SettingsSection
+        title={t('administration:roleNames.title', 'Role names')}
+        description={t('administration:roleNames.intro', 'Rename the built-in roles to match your organisation. Only the displayed name changes; what each role can do stays the same.')}
+        notice={
+          isLoading ? <ListState variant="loading" />
+            : isError ? <ListState variant="error" onRetry={() => void refetch()} />
+              : undefined
+        }
+      >
+        {!isLoading && !isError
+          ? (
+            <RenameList label={t('administration:roleNames.title', 'Role names')}>
+              <RenameHeader layout="two-fields" first={t('administration:roleNames.role', 'Role')} columns={[LOCALE_NAME.en, LOCALE_NAME.id]} />
+              {BUILT_IN_ROLES.map((role) => (
+                <RoleNameCard key={role.key} role={role} current={{ en: data?.en?.[role.key], id: data?.id?.[role.key] }} />
+              ))}
+            </RenameList>
+          )
+          : null}
+      </SettingsSection>
+    </div>
   );
 };
 
