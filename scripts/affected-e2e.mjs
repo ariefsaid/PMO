@@ -25,24 +25,32 @@ function resolveImport(from, spec) {
   }
   return null;
 }
+// ponytail: parse each file once per process; every route's closure re-walks the shared shell, so without this select() parses the app once per route.
+const importsCache = new Map();
 function imports(file) {
+  if (importsCache.has(file)) return importsCache.get(file);
   const refs = [];
   walk(source(file), n => {
     if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) refs.push(n.moduleSpecifier.text);
     if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword && n.arguments[0] && ts.isStringLiteral(n.arguments[0])) refs.push(n.arguments[0].text);
   });
-  return [...new Set(refs.map(ref => resolveImport(file, ref)).filter(Boolean))];
+  const resolved = [...new Set(refs.map(ref => resolveImport(file, ref)).filter(Boolean))];
+  importsCache.set(file, resolved);
+  return resolved;
 }
 function appRoutes() {
   const file = path.join(app, 'App.tsx'), ast = source(file), moduleByName = new Map();
-  walk(ast, n => {
+  // #3392 moved the lazy route pages into routePreload.ts; read their names there too, and keep that
+  // file out of `shared`, or every route would depend on every page.
+  const preload = path.join(app, 'routePreload.ts');
+  for (const [from, tree] of [[file, ast], ...(fs.existsSync(preload) ? [[preload, source(preload)]] : [])]) walk(tree, n => {
     if (ts.isImportDeclaration(n) && n.importClause?.name && ts.isStringLiteral(n.moduleSpecifier)) {
-      const resolved = resolveImport(file, n.moduleSpecifier.text); if (resolved) moduleByName.set(n.importClause.name.text, resolved);
+      const resolved = resolveImport(from, n.moduleSpecifier.text); if (resolved) moduleByName.set(n.importClause.name.text, resolved);
     }
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
-      const text = n.initializer?.getText(ast) ?? '';
+      const text = n.initializer?.getText(tree) ?? '';
       const match = text.match(/import\(['"]([^'"]+)['"]\)/);
-      if (match) { const resolved = resolveImport(file, match[1]); if (resolved) moduleByName.set(n.name.text, resolved); }
+      if (match) { const resolved = resolveImport(from, match[1]); if (resolved) moduleByName.set(n.name.text, resolved); }
     }
   });
   let config;
@@ -56,7 +64,7 @@ function appRoutes() {
     const elem = props.get('element'); if (elem) walk(elem, n => { if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) { const tag = n.tagName.getText(ast).split('.')[0]; if (moduleByName.has(tag)) roots.add(moduleByName.get(tag)); } });
     routes.push({ path: routePath.text, roots: [...roots] });
   }
-  return { file, routes, shared: imports(file).filter(p => !p.includes(`${path.sep}pages${path.sep}`)) };
+  return { file, routes, shared: imports(file).filter(p => !p.includes(`${path.sep}pages${path.sep}`) && p !== preload) };
 }
 function closure(start) {
   const seen = new Set(), todo = [...start];
