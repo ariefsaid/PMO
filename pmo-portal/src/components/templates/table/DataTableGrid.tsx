@@ -21,6 +21,7 @@ import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
+import { useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
 import type { Column, SortState } from './DataTable';
 
 /**
@@ -178,9 +179,8 @@ export function DataTableGrid<Row>({
     onSortChange({ key: column?.sortKey ?? first.id, dir: first.desc ? 'desc' : 'asc' });
   };
 
-  // The hand-built table let the browser shrink columns toward their minimums so a list fits its
-  // scroller; fixed library widths do not. Until a person resizes, default widths shrink evenly
-  // toward each column's minimum to fit the scroller's measured width.
+  // Fit flexible columns to the scroller, retaining room for unwrapped figures and dates.
+  // When those columns need more space, the table scrolls within its card.
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState<number>();
   useEffect(() => {
@@ -190,15 +190,19 @@ export function DataTableGrid<Row>({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
+  const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
   const fittedSize = useMemo(() => {
-    const base = columns.map((col) => columnDefaultSize(col) ?? 190);
-    const min = columns.map((col, index) => Math.min(base[index], columnMinSize(col) ?? 120));
-    // 40 more for the selection checkbox column and the borders, so a full table never needs a sideways scroll.
+    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? 190, contentWidths[col.key] ?? 0));
+    const min = columns.map((col, index) => col.kind === 'date' || isNumericColumn(col)
+      ? base[index]
+      : Math.min(base[index], columnMinSize(col) ?? 120));
+    // Reserve room for the row menu and table chrome when fitting the flexible columns.
     const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
     const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));
-  }, [columns, rowMenu, available]);
+  }, [columns, rowMenu, available, contentWidths]);
 
   // Cached cells call the newest handler, not the one from the pass that painted them.
   const latest = useRef({ onActivate });
@@ -232,6 +236,8 @@ export function DataTableGrid<Row>({
       const title = col.label ?? spoken;
       const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
+      const minSize = Math.max(columnMinSize(col) ?? 120, contentWidths[col.key] ?? 0);
+      const maxSize = columnMaxSize(col);
       return {
         id: col.key,
         accessorFn: (datum) => datum,
@@ -239,8 +245,8 @@ export function DataTableGrid<Row>({
         enablePinning: colIndex === 0,
         enableResizing: true,
         size: fittedSize.get(col.key),
-        minSize: columnMinSize(col) ?? 120,
-        ...(columnMaxSize(col) !== undefined ? { maxSize: columnMaxSize(col) } : {}),
+        minSize,
+        ...(maxSize !== undefined ? { maxSize: Math.max(maxSize, minSize) } : {}),
         meta: {
           headerTitle: title,
           headerAriaLabel: spoken || title,
@@ -328,7 +334,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
+  }, [columns, fittedSize, contentWidths, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
