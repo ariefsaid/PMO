@@ -2,8 +2,9 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   boq: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
@@ -88,6 +89,63 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     h.orgDay = '2026-06-01';
     h.finances = { contract_invoiced: '12345.60', remaining_to_invoice: '487654.40', invoices: [orphanBucket] };
     h.drawdown = { data: { committed: 200_000, draft: 50_000, ceiling: 500_000, currency: 'IDR', basis: 'net' }, isPending: false, isError: false, refetch: vi.fn() };
+  });
+
+  it('loads the contract summary before the lower sections on a cold opening', () => {
+    const page = (ready: boolean) => <MemoryRouter><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={ready}>
+        <ContractCascade project={project} contractTools={<span>Contract tools</span>} timeAndMaterials={<span>Time and materials</span>}>
+          <span>Work order details</span>
+        </ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>;
+    const { rerender } = render(page(false));
+    expect(screen.getByText('Contract tools')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Contract' })).toBeInTheDocument();
+    expect(screen.queryByTestId('project-drawdown')).not.toBeInTheDocument();
+    expect(screen.queryByText('Work order details')).not.toBeInTheDocument();
+    expect(screen.queryByText('Time and materials')).not.toBeInTheDocument();
+    rerender(page(true));
+    expect(screen.getByTestId('project-drawdown')).toBeInTheDocument();
+    expect(screen.getByText('Work order details')).toBeInTheDocument();
+    expect(screen.getByText('Time and materials')).toBeInTheDocument();
+  });
+
+  it('opens a linked work order immediately while the first-content gate is closed', () => {
+    render(<MemoryRouter initialEntries={['/?wo=wo-1&action=delivery']}><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
+        <ContractCascade project={project}><span>Work order details</span></ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>);
+    expect(screen.getByText('Work order details')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['workOrder', 'Work order details'],
+    ['billingClaim', 'Time and materials'],
+  ])('opens a linked %s record while the first-content gate is closed', (type, expected) => {
+    render(<MemoryRouter initialEntries={[`/?open=record-1&openType=${type}`]}><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
+        <ContractCascade project={project} timeAndMaterials={<span>Time and materials</span>}><span>Work order details</span></ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>);
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it.each(['workOrder', 'billingClaim'])('keeps the linked %s section mounted when its link is consumed', async (type) => {
+    const LinkedSection = () => {
+      const [, setSearchParams] = useSearchParams();
+      return <button onClick={() => setSearchParams({})}>Consume record link</button>;
+    };
+    render(<MemoryRouter initialEntries={[`/?open=record-1&openType=${type}`]}><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
+        <ContractCascade project={project} timeAndMaterials={type === 'billingClaim' ? <LinkedSection /> : null}>
+          {type === 'workOrder' ? <LinkedSection /> : null}
+        </ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Consume record link' }));
+    expect(screen.getByRole('button', { name: 'Consume record link' })).toBeInTheDocument();
   });
 
   // Payments can land outside the ERP balance (project receipts), so a missing balance is unknown, never "all unpaid".
