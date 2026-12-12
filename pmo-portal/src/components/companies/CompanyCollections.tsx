@@ -50,11 +50,7 @@ export const CompanyCollections: React.FC<CompanyCollectionsProps> = ({ companyI
           {t('dashboard.uxs36CollectionsAmbiguous', 'This ERP customer is mapped to multiple companies. The aging amount is not assigned to this company.')}
         </p>
       ) : position.state === 'unavailable' ? (
-        <ListState
-          variant="empty"
-          icon="doc"
-          title={t('dashboard.uxs36CollectionsUnavailableTitle', 'Customer aging position unavailable')}
-        />
+        <p className="text-sm text-muted-foreground">{t('dashboard.uxs36CollectionsUnavailableTitle', 'Customer aging position unavailable')}</p>
       ) : (
         <AccountingSnapshotsSection
           showActuals={false}

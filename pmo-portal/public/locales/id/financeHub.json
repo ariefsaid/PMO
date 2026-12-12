@@ -128,6 +128,10 @@
         "payablesOldest": "Terlama {{days}} hari"
       },
       "payables": {
+        "nextStep": "Langkah berikutnya",
+        "groupStep": "Kelompokkan: Langkah berikutnya",
+        "review": "Tinjau",
+        "reviewSupplier": "Tinjau: {{supplier}}",
         "procurement": "Pengadaan",
         "supplierCount_one": "{{count}} supplier",
         "supplierCount_other": "{{count}} supplier",

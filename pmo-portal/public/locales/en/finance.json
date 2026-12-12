@@ -106,6 +106,7 @@
     "clear": "Clear"
   },
   "receivables": {
+    "reviewInvoice": "Review invoice",
     "invoiceCount": "{{count}} invoices",
     "paymentCount": "{{count}} payments received",
     "panelAmounts": "Amounts",

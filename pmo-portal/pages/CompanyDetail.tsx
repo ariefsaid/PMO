@@ -234,6 +234,8 @@ const CompanyDetail: React.FC = () => {
 
   return (
     <RecordShell
+      headerCard
+      sidePanel={knownTab === 'overview' ? <div className="pt-4 md:pt-6"><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
       parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
@@ -283,12 +285,6 @@ const CompanyDetail: React.FC = () => {
 
       {/* The customer's aging doorway belongs to the account, not to a collection of its own. */}
       {company.type === 'Client' && canViewSalesInvoices && <CompanyCollections companyId={company.id} />}
-      {/* T17: Account-level activity timeline — aggregated across all company contacts.
-          CD-4: pass the add-contact opener so the cold-start card can surface it. */}
-      <AccountActivityCard
-        companyId={company.id}
-        onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined}
-      />
 
         </>
       )}

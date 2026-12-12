@@ -69,28 +69,24 @@ const SELECT = '__select';
 const STEP = '__next-step';
 const MENU = '__row-menu';
 
-/** The client cell: the client's name, its project, then the project manager, each on its own line. */
+/** The customer and its project context share the compact two-line row. */
 export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
   const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
+  const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
-    <span className="flex min-w-0 flex-col">
-      <span className="min-w-0 break-words font-medium text-foreground">{name}</span>
-      {projectShort && <span className="min-w-0 break-words text-muted-foreground">{projectShort}</span>}
-      <span className="min-w-0 break-words text-muted-foreground">{manager}</span>
+    <span className="flex min-w-0 max-w-[14rem] flex-col">
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium text-foreground" title={name}>{name}</span>
+      {context && <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
   );
 }
 
-/** The status cell of a late invoice: the status badge, then the late days as a short red badge. */
-export function QueueLateStatus({ status, late, lateFull, children }: { status: React.ReactNode; late: string; lateFull: string; children?: React.ReactNode }) {
+/** A short late badge, with its full accessible wording. */
+export function QueueLateBadge({ late, lateFull }: { late: string; lateFull: string }) {
   return (
-    <span className="flex min-w-0 flex-col items-start gap-1">
-      {status}
       <span title={lateFull} className="inline-flex whitespace-nowrap rounded-md bg-destructive/10 px-1.5 text-xs font-medium leading-5 text-destructive-text">
         <span aria-hidden>{late}</span><span className="sr-only">{lateFull}</span>
       </span>
-      {children}
-    </span>
   );
 }
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
@@ -220,7 +216,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 136, minSize: 136,
+      size: 128, minSize: 128,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -258,7 +254,7 @@ export function InvoiceQueueGrid<Row>({
     getSubRows: (datum) => (datum.kind === 'group' ? datum.subRows : undefined),
     manualSorting: true,
     manualPagination: true,
-    state: { sorting, expanded, columnPinning: { start: [], end: [STEP, MENU] } },
+    state: { sorting, expanded, columnPinning: { start: [], end: [MENU] } },
     onSortingChange: (updater: Updater<SortingState>) => {
       const first = (typeof updater === 'function' ? updater(sorting) : updater)[0];
       if (!first) return onSortChange(undefined);
@@ -281,6 +277,7 @@ export function InvoiceQueueGrid<Row>({
         className={cn(
           'w-full overflow-auto border-t border-border',
           '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
+          '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-[53px] [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',
           className,

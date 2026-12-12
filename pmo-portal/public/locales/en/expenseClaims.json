@@ -69,6 +69,7 @@
       "paid": "Paid {{date}}",
       "joiner": " or "
     },
+    "activity": "Activity",
     "overview": "Overview",
     "sections": "Expense sections"
   },

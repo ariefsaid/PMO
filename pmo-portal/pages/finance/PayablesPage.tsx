@@ -28,6 +28,7 @@ import { usePayablesHoldStates, useThreeWayMatchOn } from '@/src/hooks/useThreeW
 import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/financePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
+import { QueueClientCell } from './receivables/InvoiceQueueGrid';
 
 import {
   cycleSort,
@@ -102,7 +103,7 @@ const PayablesPage: React.FC = () => {
   const query = search.trim().toLocaleLowerCase();
   const supplierFilter = values.supplier;
   const projectFilter = values.project;
-  const groupMode = values.group === 'supplier' || values.group === 'project' ? values.group : 'none';
+  const groupMode = values.group === 'supplier' || values.group === 'project' || values.group === 'none' ? values.group : 'step';
   const searchRows = useMemo(() => payablesPosition.payables.filter(({ procurement }) => {
     if (supplierFilter && (procurement.vendor_id ?? '') !== supplierFilter) return false;
     if (projectFilter && (procurement.project_id ?? '') !== projectFilter) return false;
@@ -137,22 +138,23 @@ const PayablesPage: React.FC = () => {
     {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
-      kind: 'primary',
-      size: 160,
+      kind: 'text',
+      size: 220,
       rowHeader: true,
-      cell: (row) => <span className="truncate font-semibold" title={row.procurement.vendor?.name ?? ''}>{row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')}</span>,
+      cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
     },
     {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 210,
-      cell: (row) => <div className="min-w-0"><div className="min-w-0 whitespace-normal break-words font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
+      size: 180,
+      cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
     {
       key: 'project',
+      defaultHidden: true,
       header: t('financeHub:hub.project', 'Project'),
       kind: 'text',
       size: 210,
@@ -167,7 +169,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 150,
+      size: 125,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -188,7 +190,7 @@ const PayablesPage: React.FC = () => {
       key: 'age',
       header: t('financeHub:hub.invoiceAge', 'Invoice age'),
       kind: 'status',
-      size: 130,
+      size: 110,
       cell: (row) => {
         const isLateAge = row.ageDays !== null && row.ageDays > 90;
         return agePending
@@ -207,12 +209,16 @@ const PayablesPage: React.FC = () => {
       header: t('financeHub:hub.amount', 'Amount'),
       kind: 'money',
       align: 'num',
-      size: 140,
+      size: 120,
       // Unknown is not zero and not a dash: the figure is left out and the table note says why, once.
       cell: (row) => row.amount === null ? null : formatTableMoney(row.amount / 100, row.procurement.currency),
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
-  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf]);
+    {
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 120,
+      cell: (row) => <Button variant="outline" size="sm" aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); openProcurement(row.procurement.id); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</Button>,
+    },
+  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
 
   const columnVisibility = useColumnVisibility('finance-payables', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
@@ -238,9 +244,11 @@ const PayablesPage: React.FC = () => {
       { key: 'project', label: t('financeHub:hub.project', 'Project'), kind: 'select', options: toOptions(projectsById) },
     ];
   }, [payablesPosition.payables, t]);
-  const groupBy = useMemo(() => groupMode === 'none' ? undefined : (row: PayableRow) => groupMode === 'supplier'
+  const groupBy = useMemo(() => groupMode === 'none' ? undefined : (row: PayableRow) => groupMode === 'step'
+    ? statusOf(row) === 'scheduled' ? t('finance:receivables.stepWaiting', 'Waiting') : t('finance:receivables.stepNeedsYou', 'Needs you')
+    : groupMode === 'supplier'
     ? row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')
-    : row.procurement.project ? projectDisplayName(row.procurement.project) : '—', [groupMode, t]);
+    : row.procurement.project ? projectDisplayName(row.procurement.project) : '—', [groupMode, statusOf, t]);
   const overdueFilterControl = (overdueFilter || (overdueCountAvailable && lateRows.length > 0)) ? <Button
     variant="outline"
     size="sm"
@@ -343,8 +351,9 @@ const PayablesPage: React.FC = () => {
       groupConfig={{
         label: t('financeHub:hub.group.label', 'Group by'),
         value: groupMode,
-        onChange: (next) => setFilter('group', next === 'none' ? '' : next),
+        onChange: (next) => setFilter('group', next === 'step' ? '' : next),
         options: [
+          { value: 'step', label: t('financeHub:hub.fix.payables.groupStep', 'Group by: Next step') },
           { value: 'none', label: t('financeHub:hub.group.none', 'Group by: None') },
           { value: 'supplier', label: t('financeHub:hub.group.supplier', 'Group by: Supplier') },
           { value: 'project', label: t('financeHub:hub.group.project', 'Group by: Project') },
