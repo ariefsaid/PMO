@@ -171,7 +171,7 @@ const OpeningBalances: React.FC = () => {
   const setupWorkflows = useSetupWorkflows();
   const query = useOpeningBalances(allowed && setupWorkflows.enabled && !setupWorkflows.isLoading && !setupWorkflows.isError);
 
-  if (!allowed) return <FinanceAccessDenied />;
+  if (!allowed) return <FinanceAccessDenied surface="openingBalances" />;
 
   const frame = (body: React.ReactNode) => (
     <ListPage

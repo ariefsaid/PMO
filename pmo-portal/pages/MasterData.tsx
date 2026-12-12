@@ -101,7 +101,8 @@ export default function MasterDataPage() {
 
   return (
     <ListPage
-      title={t('administration:odoo.master.title', 'Odoo directories')}
+      // With the tabs hidden (not connected), the title still names the directory the link opened.
+      title={showList ? t('administration:odoo.master.title', 'Odoo directories') : `${t('administration:odoo.master.title', 'Odoo directories')} · ${tabLabels[kind]}`}
       count={count}
       // The pager block under the list (#3478): one footer, padded like every list.
       pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
