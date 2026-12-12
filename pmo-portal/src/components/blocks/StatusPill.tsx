@@ -20,7 +20,7 @@ export type StatusVariant =
 /**
  * Status is conveyed through a light library badge: the tone picks the badge variant, whose text uses the
  * "*-text" colours. The label always carries the status meaning, including for people who do not
- * distinguish the colours; a small dot reinforces the status tone.
+ * distinguish the colours.
  */
 type PillTone = { variant: LibraryBadgeProps['variant']; className?: string };
 
@@ -87,7 +87,6 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
       title={typeof children === 'string' ? children : undefined}
       {...rest}
     >
-      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
       {/* Not `.truncate`: table cells rewrite that class to wrap. */}
       <span className={wrap ? 'min-w-0 break-words' : 'min-w-0 overflow-hidden text-ellipsis'}>{children}</span>
     </LibraryBadge>

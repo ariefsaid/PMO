@@ -442,7 +442,7 @@ const EquipmentUsagePage: React.FC = () => {
       count={tab === 'log' && !usageQ.isPending && !usageQ.isError && usageQ.data ? rowCount : undefined}
       filters={header}
     >
-      {canApproveTab && <Tabs kind="view" variant="pill" items={tabs} value={tab} onChange={setTab} ariaLabel={t('equipment:usage.tabsLabel', 'Equipment usage views')} idBase="equipment-usage" className="mb-3" />}
+      {canApproveTab && <Tabs kind="view" controlsPanel variant="pill" items={tabs} value={tab} onChange={setTab} ariaLabel={t('equipment:usage.tabsLabel', 'Equipment usage views')} idBase="equipment-usage" className="mb-3" />}
       {/* The machine reads (picker, row names) page through the register: say how many are loaded so
           a machine past the first page is never silently missing from the picker. */}
       {assetsQ.hasNextPage && <ListState variant="partial" className="mb-3"

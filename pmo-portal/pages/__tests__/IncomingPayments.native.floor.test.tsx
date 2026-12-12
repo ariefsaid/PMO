@@ -111,7 +111,7 @@ function renderReceivables(initialEntry = '/finance/receivables') {
     <FinanceI18nTestProvider>
       <ImpersonationProvider realRole="Finance">
         <MemoryRouter initialEntries={[initialEntry]}>
-          <ToastProvider><ReceivablesPage /><LocationProbe /></ToastProvider>
+          <ToastProvider><Routes><Route path="/finance/receivables/:view?" element={<ReceivablesPage />} /></Routes><LocationProbe /></ToastProvider>
         </MemoryRouter>
       </ImpersonationProvider>
     </FinanceI18nTestProvider>,
@@ -160,8 +160,8 @@ describe('Incoming payments floor controls', () => {
     h.payments.data = [receipt()];
     const user = userEvent.setup();
     renderReceivables();
-    await user.click(screen.getByRole('tab', { name: /Payments received/ }));
-    expect(screen.getByTestId('floor-location')).toHaveTextContent('/finance/receivables?view=payments');
+    await user.click(screen.getByRole('link', { name: /Payments received/ }));
+    expect(screen.getByTestId('floor-location')).toHaveTextContent('/finance/receivables/payments');
     expect(screen.getByText('RCV-2610070001')).toBeInTheDocument();
   });
 
@@ -237,7 +237,7 @@ describe('Incoming payments floor controls', () => {
     const user = userEvent.setup();
     renderReceivables('/finance/receivables?view=payments');
     await user.click(screen.getByRole('button', { name: 'New invoice' }));
-    expect(screen.getByTestId('floor-location')).toHaveTextContent('/finance/receivables?create=1');
+    expect(screen.getByTestId('floor-location')).toHaveTextContent('/finance/receivables/invoices?create=1');
   });
 
   it('floor: Receive payment opens the receipt form from Receivables', async () => {
@@ -245,7 +245,7 @@ describe('Incoming payments floor controls', () => {
     const user = userEvent.setup();
     renderReceivables();
     await user.click(screen.getByRole('button', { name: 'Receive payment' }));
-    expect(screen.getByTestId('floor-location')).toHaveTextContent('/finance/receivables?view=payments');
+    expect(screen.getByTestId('floor-location')).toHaveTextContent('/finance/receivables/payments');
     expect(await screen.findByRole('combobox', { name: 'Customer' })).toBeInTheDocument();
   });
 

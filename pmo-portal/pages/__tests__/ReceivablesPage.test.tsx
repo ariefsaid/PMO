@@ -137,7 +137,7 @@ it('defers the receivables invoice list section until first content', () => {
 });
 
 // A figure tile: its label sits in the head row, the tile root is the head's parent.
-const tile = (label: string) => screen.getByText(label).parentElement!.parentElement as HTMLElement;
+const tile = (label: string) => screen.getByText(label).closest('[data-kpi-tile]') as HTMLElement;
 
 describe('Receivables page', () => {
   it('T8 renders inside the list page template with one header and the actions in it', () => {

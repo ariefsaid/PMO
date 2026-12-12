@@ -1,5 +1,6 @@
 import React from 'react';
 import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -297,7 +298,7 @@ describe('Finance hub', () => {
     expect(row).not.toHaveTextContent(/balance unknown|—|IDR 0/);
   });
 
-  it('F1: names a wholly unknown balance and keeps a known unbilled zero as zero', () => {
+  it('F1: names a wholly unknown balance and keeps a known unbilled zero as zero', async () => {
     state.currency = 'USD';
     state.position = { ...positionFixture(), receivablesAgeing: {}, receivablesUnknownCount: 1, overdueUnknownCount: 1, overdue: [] };
     state.figures.data = {
@@ -307,7 +308,8 @@ describe('Finance hub', () => {
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
     expect(screen.queryByRole('link', { name: 'Open Receivables' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('invoice balances unknown');
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByText(/invoice balances unknown/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
     expect(screen.getByRole('region', { name: /Receivables/ })).toHaveTextContent('1 balance unknown');
     const unbilled = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
@@ -404,25 +406,28 @@ describe('Finance hub', () => {
     expect(screen.queryByRole('button', { name: /New invoice|Review|Record delivery|Apply|Open payables/ })).not.toBeInTheDocument();
   });
 
-  it('AC-1405-HUB-006: no statement catalogue states the reason once, shows no placeholder value, and does not spin', () => {
+  it('AC-1405-HUB-006: no statement catalogue states the reason once, shows no placeholder value, and does not spin', async () => {
     renderHub();
 
     // C4: "Not available yet" is never a value: the tile is hidden and ONE page line says why, once.
     expect(screen.queryByRole('link', { name: 'Open Statements' })).not.toBeInTheDocument();
     expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
-    expect(hidden).toHaveTextContent('1 figure hidden: accounting disconnected');
+    expect(hidden).toHaveTextContent('1 figure hidden');
+    await userEvent.click(within(hidden).getByRole('button', { name: 'Why' }));
     expect(screen.getAllByText(/accounting disconnected/)).toHaveLength(1);
   });
 
-  it('C4: with no statement yet, an Admin gets the link to where statements are set up', () => {
+  it('C4: with no statement yet, an Admin gets the link to where statements are set up', async () => {
     renderHub('Admin');
-    expect(within(screen.getByTestId('figures-hidden')).getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/administration/integrations');
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/administration/integrations');
   });
 
-  it('C4: with no statement yet, Finance gets no link to a setup page it cannot open', () => {
+  it('C4: with no statement yet, Finance gets no link to a setup page it cannot open', async () => {
     renderHub('Finance');
-    expect(within(screen.getByTestId('figures-hidden')).queryByRole('link', { name: 'Set up' })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.queryByRole('link', { name: 'Set up' })).not.toBeInTheDocument();
   });
 
   it('L12(b): the hub ageing counts a supplier invoice with an unknown balance in its age group', () => {

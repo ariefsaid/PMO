@@ -332,8 +332,8 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     try {
       renderAs('Project Manager', '/approvals?scope=procurement');
       const scope = screen.getByLabelText('Approvals scope');
-      await userEvent.selectOptions(scope, 'expense');
-      expect(scope).toHaveValue('expense');
+      await userEvent.click(within(scope).getByRole('tab', { name: /Expense claims/i }));
+      expect(within(scope).getByRole('tab', { name: /Expense claims/i })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByTestId('approval-location')).toHaveTextContent('/approvals?scope=expense');
     } finally {
       window.matchMedia = originalMatchMedia;

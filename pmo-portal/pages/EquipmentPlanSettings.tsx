@@ -150,7 +150,6 @@ const EquipmentPlanSettingsPage: React.FC = () => {
     <SettingsPage
       title={t('settings.title', 'Monthly plan settings')}
       navLabel={t('settings.navLabel', 'On this page')}
-      showNavigation={false}
       readOnlyNotice={!canManage && t('settings.adminOnly', 'Only an Admin can change the plan settings.')}
       action={<SettingsSaveAction />}
     >

@@ -294,6 +294,7 @@ const Meetings: React.FC = () => {
           rowHref={(m) => `/meetings/${m.id}`}
           rowLabel={(m) => t('meetings.table.rowLabel', 'Open {{title}}', { title: m.title })}
           rowMenu={rowMenu}
+          total={total}
           hasMore={Boolean(hasNextPage) && !isPlaceholderData}
           isLoadingMore={isFetchingNextPage}
           onLoadMore={() => void fetchNextPage()}

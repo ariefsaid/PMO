@@ -284,7 +284,7 @@ export function KPITile({
   // outside the link so the help button is an independent, accessible control.
   if (isLink) {
     return (
-      <div data-testid={testId} className={rootClass}>
+      <div data-kpi-tile data-testid={testId} className={rootClass}>
         <Link
           to={to}
           aria-label={linkLabel ?? label}
@@ -300,7 +300,7 @@ export function KPITile({
   }
 
   return (
-    <div data-testid={testId} className={rootClass}>
+    <div data-kpi-tile data-testid={testId} className={rootClass}>
       {head}
 
       {valueLine}

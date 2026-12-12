@@ -519,14 +519,14 @@ describe('TasksTab — inbound ClickUp change (AC-CUA-091)', () => {
     const demolition = { ...seed[1], id: 't9', name: 'Demolition', status: 'Done', dependencies: [] };
     listState.data = [demolition];
     const first = renderTab('Admin', 'admin-1');
-    await userEvent.click(screen.getByRole('tab', { name: /^board$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^board$/i }));
     expect(within(screen.getByTestId('task-col-Done')).getByText('Demolition')).toBeInTheDocument();
     first.unmount();
 
     // The signed webhook has been applied server-side: the read model now says In Progress.
     listState.data = [{ ...demolition, status: 'In Progress' }];
     renderTab('Admin', 'admin-1');
-    await userEvent.click(screen.getByRole('tab', { name: /^board$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^board$/i }));
     expect(within(screen.getByTestId('task-col-In Progress')).getByText('Demolition')).toBeInTheDocument();
   });
 });
@@ -554,13 +554,13 @@ describe('TasksTab — Mine / All list scope', () => {
   it('keeps Mine / All applied when the user switches between views', async () => {
     renderTab('Engineer', 'eng-1');
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /^board$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^board$/i }));
     expect(screen.getByRole('group', { name: 'Task scope' })).toBeInTheDocument();
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(screen.getByText('Mobilise crew')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /^list$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^list$/i }));
     expect(screen.getByRole('group', { name: 'Task scope' })).toBeInTheDocument();
     expect(screen.getByText('Mobilise crew')).toBeInTheDocument();
   });
@@ -578,14 +578,14 @@ describe('TasksTab — Mine / All list scope', () => {
     const firstRender = renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?keep=here', true);
     await user.click(screen.getByRole('button', { name: 'Mine' }));
     expect(screen.getByTestId('location-probe')).toHaveTextContent('?keep=here&scope=mine&view=list|REPLACE');
-    await user.click(screen.getByRole('tab', { name: /^Board$/i }));
+    await user.click(screen.getByRole('button', { name: /^Board$/i }));
     expect(screen.getByTestId('location-probe')).toHaveTextContent('?keep=here&scope=mine&view=board|REPLACE');
     firstRender.unmount();
 
     renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?scope=mine&view=board');
-    expect(screen.getByRole('tab', { name: /^Board$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /^Board$/i })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Mobilise crew')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /^List$/i }));
+    await user.click(screen.getByRole('button', { name: /^List$/i }));
     expect(screen.getByText('Mobilise crew')).toBeInTheDocument();
     expect(screen.queryByText('Survey the site')).not.toBeInTheDocument();
   });
@@ -594,7 +594,7 @@ describe('TasksTab — Mine / All list scope', () => {
     renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?status=To%20Do');
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /^Board$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Board$/i }));
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();
     // F6 moved the field onto the shared list-toolbar search (<input type="search">), whose
@@ -607,7 +607,7 @@ describe('TasksTab — Mine / All list scope', () => {
 
   it('AC-1402 keeps Comments reachable from a Board card menu', async () => {
     renderTab('Project Manager');
-    await userEvent.click(screen.getByRole('tab', { name: /^Board$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Board$/i }));
     await userEvent.click(screen.getAllByRole('button', { name: /Row actions/i })[0]);
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Comments' }));
     expect(await screen.findByRole('dialog', { name: 'Survey the site' })).toBeInTheDocument();

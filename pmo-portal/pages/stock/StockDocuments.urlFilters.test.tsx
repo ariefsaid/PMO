@@ -65,7 +65,7 @@ describe('R2 — stock document filters live in the URL', () => {
   it('a status in the URL filters the read, and its view pill is the selected one', async () => {
     renderPage('/stock/documents?status=Draft');
     await screen.findByText('ISS-1');
-    expect(screen.getByRole('tab', { name: 'Draft' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Views' })).toHaveValue('Draft');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?status=Draft');
     expect(documents.list.mock.calls.at(-1)?.[0]).toMatchObject({ status: 'Draft' });
   });

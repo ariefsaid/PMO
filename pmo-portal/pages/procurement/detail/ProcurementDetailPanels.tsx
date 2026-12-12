@@ -432,7 +432,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
       return {
         id: `status-${event.id}`, date: event.created_at, label: destination, note: event.notes,
         actor: joined.actor?.full_name ?? null, source: 'status', icon,
-        approval: event.to_status === 'Approved', statusBadge: destination, tone: timelineTone(String(event.to_status)),
+        approval: event.to_status === 'Approved', tone: timelineTone(String(event.to_status)),
       };
     });
     const recordEntries: TimelineEntry[] = ledgerRows

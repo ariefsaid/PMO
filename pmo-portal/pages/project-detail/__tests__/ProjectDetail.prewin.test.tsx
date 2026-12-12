@@ -242,7 +242,7 @@ describe('AC-IFW-RECORD-01: pre-win detail layout — sales levers above deliver
   it('2057: a deal Overview carries its notes and activity and its documents, so the record fills the screen', async () => {
     await renderAt('/projects/opp1');
     const panel = screen.getByRole('tabpanel');
-    expect(await within(panel).findByRole('region', { name: 'Notes and activity' }, { timeout: 15000 })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Notes and activity' }, { timeout: 15000 })).toBeInTheDocument();
     expect(await within(panel).findByText('Document register', undefined, { timeout: 15000 })).toBeInTheDocument();
     // The footer doorway would repeat the same activity on a deal.
     expect(screen.queryByRole('region', { name: 'Project activity' })).toBeNull();

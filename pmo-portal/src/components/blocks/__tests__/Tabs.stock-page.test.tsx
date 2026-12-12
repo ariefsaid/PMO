@@ -32,6 +32,6 @@ describe('Stock page section guard', () => {
     const { container } = render(<QueryClientProvider client={query}><ToastProvider><MemoryRouter initialEntries={['/stock']}><main><StockOnHand /></main></MemoryRouter></ToastProvider></QueryClientProvider>);
     await screen.findByRole('navigation');
     expect(container.querySelectorAll('main [data-tab-kind="section"]')).toHaveLength(1);
-    expect(container.querySelectorAll('main [data-tab-kind="view"]')).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Views' })).toBeInTheDocument();
   });
 });

@@ -61,8 +61,8 @@ describe('shared tab kinds', () => {
     vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
     try {
       render(<ListPage title="Stock" viewsConfig={{ options: items, value: 'one', onChange: () => {}, ariaLabel: 'Views' }}><p>Rows</p></ListPage>);
-      expect(await screen.findByRole('button', { name: /scroll tabs right/i })).toBeVisible();
-      expect(screen.getByTestId('status-filter-scroll')).toHaveClass('scroll-fade-x');
+      expect(screen.getByRole('combobox', { name: 'Views' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /scroll tabs right/i })).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
       if (client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client); else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
@@ -77,8 +77,8 @@ describe('shared tab kinds', () => {
     const main = container.querySelector('main')!;
     const sections = main.querySelectorAll('[data-tab-kind="section"]');
     expect(sections).toHaveLength(1);
-    expect(sections[0].compareDocumentPosition(screen.getByRole('tablist', { name: 'Views' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(sections[0].closest('[data-slot="card"]')).toContainElement(screen.getByRole('tablist', { name: 'Views' }));
+    expect(sections[0].compareDocumentPosition(screen.getByRole('combobox', { name: 'Views' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sections[0].closest('[data-slot="card"]')).toContainElement(screen.getByRole('combobox', { name: 'Views' }));
   });
 
   it('uses the section strip on a record', () => {

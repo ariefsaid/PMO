@@ -59,7 +59,7 @@ describe('ListPage template', () => {
     renderPage({ summary: { cards: [{ ...cards[0], onClick: onNeeds, active: true }, cards[1]] } });
     const needs = screen.getByTestId('card-needs');
     expect(within(needs).getByText('$289K')).toBeInTheDocument();
-    expect(within(needs).getByText('3 orders')).toBeInTheDocument();
+    expect(needs).toHaveTextContent('3 orders');
     expect(needs).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(needs);
     expect(onNeeds).toHaveBeenCalledTimes(1);

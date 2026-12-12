@@ -32,7 +32,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompaniesPage: (input: { type: string; search: string; page: number; pageSize: number }) => {
-    h.lastInput = input;
+    if (input.pageSize !== 1) h.lastInput = input;
     const q = input.search.trim().toLowerCase();
     const matching = h.directory.filter((company) =>
       (input.type === 'All' || company.type === input.type)
@@ -47,6 +47,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
       refetch: h.refetch,
     };
   },
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: null, isPending: false, isError: false }),
   useCompaniesExportAll: () => ({ mutateAsync: h.exportAll, isPending: false }),
   useCompanyMutations: () => ({

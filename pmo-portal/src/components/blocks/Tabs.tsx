@@ -33,6 +33,8 @@ export interface TabItem<V extends string = string> {
 export interface TabsProps<V extends string = string> {
   /** Route sections and list views share the same underline appearance. */
   kind?: 'section' | 'view';
+  /** The selected view owns a matching tabpanel, not just a presentation change. */
+  controlsPanel?: boolean;
   /** Record pages: the heading sits inside the bordered record header, so the first label starts on that inset instead of the page edge. */
   insetFirstTab?: boolean | 'panel';
   /** Section tabs use a line; a view switch may use a segmented pill. */
@@ -106,6 +108,7 @@ export function Tabs<V extends string = string>({
   insetFirstTab = false,
   variant = 'line',
   kind,
+  controlsPanel,
   semantics = 'tabs',
   showZeroCounts = true,
   showScrollCue = true,
@@ -239,7 +242,7 @@ export function Tabs<V extends string = string>({
                 data-testid={t.testId}
                 onClick={() => onChange(t.value)}
                 className={cn(
-                  'inline-flex h-full flex-none shrink-0 snap-start items-center justify-start gap-1.5 px-4 text-sm whitespace-nowrap transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+                  'touch-target inline-flex h-full flex-none shrink-0 snap-start items-center justify-start gap-1.5 px-4 text-sm whitespace-nowrap transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
                   segmented ? (active ? 'rounded-md bg-background font-medium text-foreground shadow-sm' : 'rounded-md text-muted-foreground hover:text-foreground') : active
                     ? 'border-foreground font-medium text-foreground'
                     : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
@@ -296,11 +299,11 @@ export function Tabs<V extends string = string>({
             aria-label={t.ariaLabel ?? (showCount
               ? [t.label, t.count, t.detail].filter((part) => part != null && part !== '').join(' ')
               : undefined)}
-            aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
+            aria-controls={(controlsPanel ?? tabKind === 'section') && active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
               // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
               cn(
-                  'h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start border-0 px-4 font-normal data-active:font-medium',
+                  'touch-target h-full max-w-[calc(100%-2*var(--space-content-inset))] flex-none shrink-0 snap-start justify-start border-0 px-4 font-normal data-active:font-medium',
                   !segmented && 'rounded-none group-data-[orientation=horizontal]/tabs:after:bottom-0',
                   !segmented && (insetFirstTab === 'panel'
                     ? 'first:ps-[calc(var(--panel-inset)+1px)]'

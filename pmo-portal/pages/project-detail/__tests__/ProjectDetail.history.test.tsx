@@ -103,6 +103,7 @@ vi.mock('@/src/hooks/useMilestones', () => ({
 vi.mock('@/src/hooks/useComments', () => ({
   useComments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock('@/src/components/comments/CommentComposer', () => ({ CommentComposer: () => null }));
 
 // The header's details panel carries the sales-history disclosure (#design-1115); the stub renders it open.
 vi.mock('../ProjectDetailHeader', () => ({ default: ({ menuContent }: { menuContent?: React.ReactNode }) => <div>Header{menuContent}</div>, hasFinanceView: () => true }));

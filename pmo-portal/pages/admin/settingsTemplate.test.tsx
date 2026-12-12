@@ -23,7 +23,7 @@ vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingR
 vi.mock('./NonWorkingDatesCard', () => ({ default: () => <p>NonWorkingDatesCard</p> }));
 vi.mock('./OrderJobRolesSection', () => ({ default: () => <p>OrderJobRolesSection</p> }));
 vi.mock('./OrgAttendanceTarget', () => ({ default: () => <p>OrgAttendanceTarget</p> }));
-vi.mock('./OrgAttendanceTimeRoles', () => ({ default: () => <p>OrgAttendanceTimeRoles</p> }));
+vi.mock('./OrgAttendanceTimeRoles', () => ({ default: () => <section data-settings-section><div data-slot="setting-row">OrgAttendanceTimeRoles</div></section> }));
 vi.mock('./OrgBuiltInRoles', () => ({ default: () => <p>OrgBuiltInRoles</p> }));
 vi.mock('./OrgClaimOverCap', () => ({ default: () => <p>OrgClaimOverCap</p> }));
 vi.mock('./OrgDownPaymentItem', () => ({ default: () => <p>OrgDownPaymentItem</p> }));

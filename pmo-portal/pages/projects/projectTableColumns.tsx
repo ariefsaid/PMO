@@ -41,7 +41,7 @@ interface ProjectTableColumnInputs {
 
 export function projectTableColumns({ filtered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney,
   moneyPending, moneyError, canViewMoney, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
-  onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
+  viewerId, onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
   // An internal project has no customer contract: its Contract cell is absent (—), never a figure.
   const contractAbsent = (p: ProjectWithRefs) => INTERNAL_STATUSES.includes(p.status as string) || p.contract_value == null;
   const hasDeliveryData = deliveryPending || deliveryError || filtered.some((project) => availability?.[project.id]?.hasDelivery ?? (deliverySummary?.[project.id]?.deliveryPct != null));
@@ -388,13 +388,17 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     : column.key === 'contract' && sharedBasis
       ? { ...column, header: t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis }) }
       : column), 'contract', (r) => r.currency);
+  const pmIsViewer = viewerId != null && filtered.length > 0 && filtered.every((p) => p.project_manager_id === viewerId);
   const pmOf = (p: ProjectWithRefs) => projectManagerLabel({
     managerId: p.project_manager_id,
     fullName: p.pm?.full_name,
     unassignedLabel: t('projects.unassigned', 'Unassigned'),
     unnamedUserLabel: t('projects.unnamedUser', 'Unnamed user'),
   });
-  const keptColumns = visibleColumns;
+  const onlyManagerId = filtered.length > 1 && filtered[0].project_manager_id != null && filtered.every((p) => p.project_manager_id === filtered[0].project_manager_id)
+    ? filtered[0].project_manager_id : null;
+  const sharedManager = !pmIsViewer && onlyManagerId != null ? pmOf(filtered[0]) : null;
+  const keptColumns = pmIsViewer || sharedManager ? visibleColumns.filter((column) => column.key !== 'pm') : visibleColumns;
   // The project name takes the spare width: its preferred size is what the 1440 content track
   // (1120px beside the row menu, inside the table's border) leaves after the other columns, never below its minimum.
   // The status column keeps room for two lines while leaving the row menu inside the 1440 card.
@@ -454,7 +458,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     );
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
-        <div>{t('projects.columns.pm', 'PM')}: {pmOf(p)}</div>
+        {!pmIsViewer && !sharedManager && <div>{t('projects.columns.pm', 'PM')}: {pmOf(p)}</div>}
         <div>{cellOf('status', p)}</div>
         {(progress !== null || budgetUsed !== null) && (
           <div className="flex flex-col gap-1">
@@ -472,6 +476,6 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       </div>
     );
   };
-  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, mobileCardTitle, mobileCardDetails };
+  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails };
 
 }

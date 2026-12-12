@@ -394,10 +394,11 @@ describe('useBudgetPasteRows', () => {
 
   it('rejects an amount whose number conversion is non-finite before writing', async () => {
     const RealNumber = Number;
-    const invalidNumber = Object.assign((() => Infinity) as unknown as NumberConstructor, {
-      isFinite: RealNumber.isFinite,
-      isSafeInteger: RealNumber.isSafeInteger,
-    });
+    // Preserve Number's static methods for jsdom and the global section observer.
+    const invalidNumber = Object.setPrototypeOf(
+      ((value: unknown) => value === rows[0].amount ? Infinity : RealNumber(value)) as NumberConstructor,
+      RealNumber,
+    );
     vi.stubGlobal('Number', invalidNumber);
     const { result } = setup();
 

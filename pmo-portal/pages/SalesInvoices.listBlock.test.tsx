@@ -120,7 +120,7 @@ describe('a Billing Officer runs the invoices list', () => {
 
     await userEvent.clear(screen.getByLabelText('Search sales invoices'));
     await waitFor(() => expect(screen.getAllByText('Northwind').length).toBeGreaterThan(0));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'Unpaid');
+    await userEvent.click(screen.getByRole('tab', { name: 'Unpaid' }));
     await waitFor(() => expect(screen.queryAllByText('Northwind')).toHaveLength(0));
     expect(screen.getAllByText('Acme Energy').length).toBeGreaterThan(0);
   });

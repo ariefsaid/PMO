@@ -14,8 +14,12 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { paints, tableProbe, typeKeystrokes } from '@/test/dataTableProbe';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 
-vi.mock('@/src/components/templates/table', async (importOriginal) =>
-  (await import('@/test/dataTableProbe')).probeUiModule(await importOriginal<typeof import('@/src/components/templates/table')>()));
+vi.mock('@/src/components/templates/table/AutoPagedDataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/AutoPagedDataTable')>();
+  const { probeUiModule } = await import('@/test/dataTableProbe');
+  const probe = probeUiModule({ DataTable: actual.AutoPagedDataTable } as typeof import('@/src/components/templates/table'));
+  return { ...actual, AutoPagedDataTable: probe.DataTable };
+});
 
 // The block is the unit under test. Without a work order it renders alone, so the upload and folder
 // slot (and its hooks) is not loaded.

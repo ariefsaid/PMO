@@ -371,12 +371,15 @@ export function DataTable<Row>({
 
   const setSortExact = onSortChange
     ?? (isControlledSort ? (next: SortState | undefined) => { const key = next?.key ?? activeSort?.key; if (key) onSort?.(key); } : setInternalSort);
+  const paginationPage = pagination?.page;
+  const paginationSize = pagination?.pageSize;
   const displayRows = useMemo(
     () => {
       const sorted = isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort);
-      return paginateRows && pagination ? sorted.slice((pagination.page - 1) * pagination.pageSize, pagination.page * pagination.pageSize) : sorted;
+      return paginateRows && paginationPage !== undefined && paginationSize !== undefined
+        ? sorted.slice((paginationPage - 1) * paginationSize, paginationPage * paginationSize) : sorted;
     },
-    [isControlledSort, activeSort, rows, allColumns, paginateRows, pagination],
+    [isControlledSort, activeSort, rows, allColumns, paginateRows, paginationPage, paginationSize],
   );
 
   const visibleColumns = useMemo(() => {

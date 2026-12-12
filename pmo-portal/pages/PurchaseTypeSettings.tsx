@@ -105,7 +105,6 @@ const PurchaseTypeSettingsPage: React.FC = () => {
     <SettingsPage
       title={t('settings.title', 'Purchase types')}
       navLabel={t('settings.navLabel', 'On this page')}
-      showNavigation={false}
       readOnlyNotice={!canManage && t('settings.adminOnly', 'Only an Admin can change purchase types.')}
       action={<SettingsSaveAction />}
     >

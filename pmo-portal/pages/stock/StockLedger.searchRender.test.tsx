@@ -66,7 +66,7 @@ describe('StockLedger — typing in the search (#2478)', () => {
     );
     const input = screen.getByRole('searchbox');
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
-    expect(screen.getAllByText('Cement 50kg')).toHaveLength(30);
+    expect(screen.getAllByText('Cement 50kg')).toHaveLength(25);
 
     const typed = await typeKeystrokes(input, 'Sand');
 

@@ -103,7 +103,7 @@ describe('quantity change request record', () => {
     const shell = screen.getByTestId('record-shell');
     expect(shell).toContainElement(screen.getByTestId('qcr-status'));
     expect(shell).toContainElement(screen.getByTestId('qcr-lines'));
-    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 
   it('AC-QCR-023 shows the exact value change (1,100 - 1,000 at 50,000 = 5,000,000.00)', () => {

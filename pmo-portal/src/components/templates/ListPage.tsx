@@ -9,7 +9,6 @@ import { PageHeader } from './PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
-import { Icon } from '@/src/components/blocks/Icon';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
@@ -30,6 +29,7 @@ export interface ListLayoutConfig<L extends string = string> {
   onChange(layout: L): void;
   ariaLabel: string;
   variant?: 'segmented' | 'line';
+  semantics?: 'tabs' | 'toggle';
 }
 
 export interface ListSearchConfig {
@@ -365,7 +365,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       value={layouts.value}
       onChange={layouts.onChange}
       ariaLabel={layouts.ariaLabel}
-      variant={layouts.variant}
+      variant={layouts.variant ?? 'segmented'}
+      semantics={layouts.semantics}
     />
   ) : null;
 
@@ -433,10 +434,10 @@ export const ListPage: React.FC<ListPageProps> = ({
       );
     }
     if (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle') {
-      return <div data-testid="status-filter-scroll" className="inline-flex min-w-0 items-center gap-2"><ViewToggle options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange} ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} />{viewsConfig.savedViewsSlot}</div>;
+      return <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2"><ViewToggle options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange} ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} />{viewsConfig.savedViewsSlot}</div>;
     }
     return (
-      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 items-center gap-2">
+      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2">
           <NativeSelect
             aria-label={viewsConfig.ariaLabel}
             size="sm"
@@ -516,7 +517,8 @@ export const ListPage: React.FC<ListPageProps> = ({
                     setOptionsOpen(false);
                   }}
                   ariaLabel={layouts.ariaLabel}
-                  variant={layouts.variant}
+                  variant={layouts.variant ?? 'segmented'}
+                  semantics={layouts.semantics}
                 />
               </div>
             )}
@@ -662,7 +664,8 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const hasPager = Boolean(pagination && paginationTotal !== undefined);
   // The footer always reads "Showing x of y" when the counts are known; a pager already states its own range.
-  const showingFooterText = !hasPager && tableFooters === 0 && (showing ? showing.shown > 0 : count !== 0) ? showingText
+  const distinctShowingTotal = hasPager && showing && showing.total !== paginationTotal;
+  const showingFooterText = (!hasPager || distinctShowingTotal) && (tableFooters === 0 || Boolean(showing && showing.shown !== showing.total) || (count !== undefined && total !== undefined && count !== total)) && (showing ? showing.shown > 0 : count !== 0) ? showingText
     ?? (count !== undefined && total !== undefined
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
       : null) : null;

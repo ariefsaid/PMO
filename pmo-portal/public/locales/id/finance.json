@@ -106,7 +106,7 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
-    "invoiceCount": "{{count}} faktur",
+    "invoiceCount": "{{count}} tagihan",
     "paymentCount": "{{count}} pembayaran diterima",
     "panelAmounts": "Jumlah",
     "panelDetails": "Rincian",

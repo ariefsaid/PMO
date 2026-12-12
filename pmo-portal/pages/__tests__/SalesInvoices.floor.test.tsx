@@ -1,3 +1,4 @@
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -332,13 +333,14 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     const user = userEvent.setup();
     renderPage('/finance/receivables?view=invoices', true);
 
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     await user.click(screen.getByRole('button', { name: 'Overdue only' }));
     expect(screen.getByTestId('location')).toHaveTextContent('overdue=true');
     expect(rowFor('INV-A')).toBeInTheDocument();
     expect(screen.queryByText(/INV-B/)).not.toBeInTheDocument();
 
     // On a phone Group by sits one tap away, in Options.
-    await user.click(screen.getByRole('button', { name: 'Options' }));
+    if (!screen.queryByRole('combobox', { name: 'Group by' })) await user.click(screen.getByRole('button', { name: 'Options' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'client');
     expect(screen.getByTestId('location')).toHaveTextContent('group=client');
   });

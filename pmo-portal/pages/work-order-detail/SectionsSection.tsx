@@ -102,10 +102,10 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   if ((rollPhase.status === 'empty' || (rollPhase.status === 'ready' && !rollPhase.refreshError && sections.length === 0)) && !canAdd) return null;
 
   const title = terms.sections;
-  if (rollPhase.status === 'loading') return <RecordSection title={title} subline={t('recordFrame.sections', 'Sections, readiness and progress for this work order.')} data-testid="wo-page-sections"><ListState variant="loading" rows={3} /></RecordSection>;
+  if (rollPhase.status === 'loading') return <RecordSection title={title} subline={t('recordFrame.sections', { ...vars, defaultValue: '{{sections}}, readiness and progress for this work order.' })} data-testid="wo-page-sections"><ListState variant="loading" rows={3} /></RecordSection>;
   if (rollPhase.status === 'error') {
     return (
-      <RecordSection title={title} subline={t('recordFrame.sections', 'Sections, readiness and progress for this work order.')} data-testid="wo-page-sections">
+      <RecordSection title={title} subline={t('recordFrame.sections', { ...vars, defaultValue: '{{sections}}, readiness and progress for this work order.' })} data-testid="wo-page-sections">
         <ListState variant="error" title={t('loadError', "Couldn't load {{sections}}", vars)} retryLabel={t('retry', 'Try again')} onRetry={rollPhase.onRetry} />
       </RecordSection>
     );
@@ -147,7 +147,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   };
 
   return (
-    <RecordSection title={title} subline={t('recordFrame.sections', 'Sections, readiness and progress for this work order.')} data-testid="wo-page-sections"
+    <RecordSection title={title} subline={t('recordFrame.sections', { ...vars, defaultValue: '{{sections}}, readiness and progress for this work order.' })} data-testid="wo-page-sections"
       actions={<>
         {hasArchived && <Button variant="ghost" size="sm" onClick={() => setShowArchived((v) => !v)}>{showArchived ? t('hideArchived', 'Hide archived') : t('showArchived', 'Show archived')}</Button>}
         {canAdd && <Button variant="outline" size="sm" onClick={() => setEditing('new')}>{t('add', 'Add {{section}}', vars)}</Button>}

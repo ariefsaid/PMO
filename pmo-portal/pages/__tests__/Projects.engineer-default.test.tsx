@@ -214,6 +214,7 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({ matches: !mobile, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })));
     clientsState.isError = true;
     const { rerender } = renderAsPM();
+    if (mobile) fireEvent.click(screen.getByRole('button', { name: /^Options/i }));
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(clientsState.refetch).toHaveBeenCalledOnce();
     clientsState.isError = false;

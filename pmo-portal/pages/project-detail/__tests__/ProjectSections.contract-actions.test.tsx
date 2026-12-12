@@ -61,6 +61,7 @@ vi.mock('../ProjectActivity', () => ({
   ActivityFooter: () => null,
   MyOpenTasks: () => null,
   ProjectActivity: () => null,
+  ProjectSideActivity: () => null,
 }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));

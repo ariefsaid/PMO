@@ -381,8 +381,8 @@ describe('the inbox lists the decisions the database says are waiting', () => {
       renderPage('all', false);
       const select = screen.getByLabelText('Approvals scope');
       expect(select).toBeInTheDocument();
-      expect(within(select).getByRole('option', { name: 'All pending' })).toBeInTheDocument();
-      expect(within(select).getByRole('option', { name: 'Leave requests' })).toBeInTheDocument();
+      expect(within(select).getByRole('tab', { name: 'All pending' })).toBeInTheDocument();
+      expect(within(select).getByRole('tab', { name: 'Leave requests' })).toBeInTheDocument();
       expect(within(select).queryByText(/· \d+/)).toBeNull();
     });
 

@@ -482,6 +482,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
+  const paged = filteredRows.length > COMPANY_LIST_PAGE_SIZE;
   const pageRows = useMemo(() => filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE), [filteredRows, page]);
 
   const selectedRows = rows.filter((row) => selectedIds.has(row.id));

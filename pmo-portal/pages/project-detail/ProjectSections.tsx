@@ -315,7 +315,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         tabsTestId="project-section-tabs"
         tabsInsetFirstTab="panel"
         onTabIntent={preloadTab}
-        sidePanel={<>{activityProject === project.id && <ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} />}</>}
+        sidePanel={<>{activityProject === project.id && <WhenNearViewport minHeight={0}><ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} /></WhenNearViewport>}</>}
       >
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">
         <Suspended>

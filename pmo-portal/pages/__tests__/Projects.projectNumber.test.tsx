@@ -109,6 +109,7 @@ describe('AC-CODE-003 active Projects identities', () => {
     renderProjects('/projects?view=table');
     await user.type(screen.getByPlaceholderText(/Search projects/i), 'PMO-26-7711');
 
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     const clearAll = await screen.findByRole('button', { name: 'Clear all' });
     expect(clearAll).toHaveClass('text-primary-text');
     expect(clearAll).not.toHaveClass('text-primary');

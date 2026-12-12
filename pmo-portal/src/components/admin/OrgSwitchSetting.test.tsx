@@ -23,7 +23,7 @@ describe('OrgSwitchSetting (#2746)', () => {
   beforeEach(() => { canManage = true; state.data = false; mutate.mockReset(); mutateAsync.mockClear(); mutation.isError = false; mutation.error = null; });
 
   it('stages a page switch until Save and discards it on Reset', async () => {
-    render(<SettingsSaveProvider><OrgSwitchSetting setting="stockWoTransfers" label="Transfer stock to work orders" deferSave /><SettingsSaveAction /></SettingsSaveProvider>);
+    render(<SettingsSaveProvider><OrgSwitchSetting setting="stockWoTransfers" label="Transfer stock to work orders" helper="Helper text" deferSave /><SettingsSaveAction /></SettingsSaveProvider>);
     const sw = screen.getByRole('switch', { name: 'Transfer stock to work orders' });
     await userEvent.click(sw);
     expect(mutate).not.toHaveBeenCalled();

@@ -23,7 +23,7 @@ import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useAllCrewMembers } from '@/src/hooks/useCrews';
 import { usePeople } from '@/src/hooks/usePeople';
-import { formatCalendarDayInTimeZone } from '@/src/lib/format';
+import { formatCalendarDayInTimeZone, formatNumberWhole } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';

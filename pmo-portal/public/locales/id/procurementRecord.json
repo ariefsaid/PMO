@@ -1,7 +1,7 @@
 {
   "recordFrame": {
     "eventCount_other": "{{count}} peristiwa",
-    "money": "Permintaan, pesanan, faktur, dan pembayaran.",
+    "money": "Permintaan, pesanan, tagihan, dan pembayaran.",
     "details": "Pemohon, penyetuju, dan alokasi pembelian.",
     "lines": "Barang, jumlah, dan nilai.",
     "addLine": "Tambah baris",

@@ -148,7 +148,7 @@ describe('AC-MOB-VT: Projects view toggle remains reachable below md', () => {
     // nor any per-option wrapper carries `hidden`.
     const toggleParent = viewToggle.parentElement;
     expect(toggleParent).not.toBeNull();
-    expect(toggleParent!.className).not.toContain('hidden');
+    expect(toggleParent).not.toHaveClass('hidden');
 
     const tableTab = Array.from(viewToggle.querySelectorAll('[role="tab"]')).find(
       (el) => el.textContent?.trim() === 'Table',
@@ -158,7 +158,7 @@ describe('AC-MOB-VT: Projects view toggle remains reachable below md', () => {
     // No hidden wrapper between the Table button and the tablist either.
     const wrapperEl = tableTab!.parentElement;
     expect(wrapperEl).not.toBeNull();
-    expect(wrapperEl!.className).not.toContain('hidden');
+    expect(wrapperEl).not.toHaveClass('hidden');
   });
 
   it('Projects: the status-filter tablist wrapper does NOT carry hidden (A-MIN-1 negative)', () => {
@@ -175,7 +175,7 @@ describe('AC-MOB-VT: Projects view toggle remains reachable below md', () => {
     // #715: a phone user must be able to leave the last-used view, so neither the tablist's
     // wrapper nor any ancestor up to the page carries `hidden`.
     for (let el: HTMLElement | null = viewToggle; el && el !== document.body; el = el.parentElement) {
-      expect(el.className, `${el.tagName} must not hide the toggle`).not.toMatch(/(^|\s|:)hidden(\s|$)/);
+      expect(el, `${el.tagName} must not hide the toggle`).not.toHaveClass('hidden');
     }
     const tabs = Array.from(viewToggle.querySelectorAll<HTMLElement>('[role="tab"]'));
     expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Table', 'Grouped', 'Board']);

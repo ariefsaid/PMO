@@ -102,7 +102,7 @@ afterEach(() => {
 });
 
 const switchToBoard = async () => {
-  await userEvent.click(await screen.findByRole('tab', { name: /^board$/i }));
+  await userEvent.click(await screen.findByRole('button', { name: /^board$/i }));
 };
 
 // The board has no status dropdown: the card menu's "Move to" item is the keyboard path to the same write.

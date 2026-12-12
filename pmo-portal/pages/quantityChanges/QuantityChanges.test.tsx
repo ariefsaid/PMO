@@ -245,7 +245,7 @@ describe('QuantityChanges hub', () => {
     const user = userEvent.setup();
     view();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'approved');
+    await user.click(screen.getByRole('button', { name: /^Approved/i }));
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
   });
 

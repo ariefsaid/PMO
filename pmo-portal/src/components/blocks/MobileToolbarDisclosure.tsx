@@ -142,6 +142,10 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       // A portalled dialog and its scrim own pointer events until their close callback
       // completes. Unmounting the disclosure first would unmount the dialog too.
       if (hasActiveDialog()) return;
+      // Menus and popovers opened by controls in this panel render in portals.
+      // Keep the panel mounted until the portalled action has handled the click.
+      if (target instanceof Element && target.closest('[data-slot=dropdown-menu-content], [data-slot=popover-content], [data-slot=select-content]')
+        && panelRef.current?.querySelector('[aria-expanded="true"]')) return;
       // A sibling disclosure owns this click. Closing here would move its trigger
       // before click fires, so the pointer could miss the intended control.
       if (target instanceof Element && target.closest('[data-mobile-toolbar-disclosure-trigger]')) return;

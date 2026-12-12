@@ -279,9 +279,8 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
   });
 
   it('C9 the phone Back bar opens the Site cash list', async () => {
-    const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Back to Site cash' }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByText('Site cash list')).toBeInTheDocument();
   });
 

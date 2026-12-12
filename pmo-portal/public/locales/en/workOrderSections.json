@@ -1,6 +1,6 @@
 {
   "recordFrame": {
-    "sections": "Sections, readiness and progress for this work order."
+    "sections": "{{sections}}, readiness and progress for this work order."
   },
   "add": "Add {{section}}",
   "addTitle": "Add {{section}}",

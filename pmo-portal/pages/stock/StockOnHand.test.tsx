@@ -246,7 +246,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     renderPage();
     await screen.findByText('CEM');
     expect(screen.getByText('CAB')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     expect(screen.getByText('CAB')).toBeInTheDocument();
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
   });
@@ -255,7 +255,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reorder.worklist.mockResolvedValue([{ itemId: 'i9', itemCode: 'NEW', itemName: 'Never stocked', unitCode: 'm', warehouseId: 'w1', warehouseCode: 'SITE-A', qtyOnHand: '0', reorderLevel: '10', reorderQuantity: null }]);
     renderPage();
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     expect(await screen.findByText('NEW')).toBeInTheDocument();
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
   });
@@ -266,7 +266,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([]);            // no balance rows: both lines are the synthetic worklist copy
     reorder.worklist.mockResolvedValue([tagged, plain]);
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     expect(await screen.findByText('NEW')).toBeInTheDocument();
     expect(screen.getByText('PLN')).toBeInTheDocument();
     // Both lines are the synthetic worklist copy; only the configured one carries the tag, as data.
@@ -285,7 +285,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     renderPage('Engineer');
     await screen.findByText('CEM');
     expect(screen.queryByRole('button', { name: /^Request purchase/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /below reorder level/i }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     expect(await screen.findByRole('button', { name: 'Request purchase for CEM' })).toBeInTheDocument();
   });
 
@@ -294,7 +294,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([{ ...row, valueOnHand: '3500.00', avgCost: '50.0000' }]);
     renderRouted('Admin');
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByRole('tab', { name: /below reorder level/i }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     await userEvent.click(await screen.findByRole('button', { name: 'Request purchase for CEM' }));
     expect(new URL((await screen.findByTestId('loc')).textContent!, 'http://x').searchParams.get('lineRate')).toBe('50.0000');
   });
@@ -308,7 +308,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
   it('FR-STK-040 with nothing below its level the filter says so instead of showing every balance', async () => {
     renderPage();
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
     expect(screen.getByText('Nothing matches')).toBeInTheDocument();
   });
@@ -348,7 +348,7 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     renderPage();
     await screen.findByText('CEM');
     // #3285: the block owns the count; the page no longer composes it into the title.
-    expect(screen.getAllByText('Showing 2 of 2').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2');
   });
 
   it('a search that narrows the list says how many of how many, with the noun', async () => {
@@ -367,8 +367,9 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     })));
     renderPage();
     const cards = await screen.findByTestId('dt-card-branch');
-    expect(screen.getByRole('tab', { name: 'Below reorder level' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Show zero balances' })).toBeInTheDocument();
+    expect(within(screen.getByRole('combobox', { name: 'Views' })).getByRole('option', { name: 'Below reorder level' })).toBeInTheDocument();
+    expect(within(screen.getByRole('combobox', { name: 'Views' })).getByRole('option', { name: 'Show zero balances' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Options/ }));
     expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Search items')).toBeInTheDocument();
 

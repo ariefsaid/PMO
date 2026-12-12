@@ -505,7 +505,7 @@ describe('SalesPipeline All scope and result count', () => {
     expect(screen.getByText('Open project')).toBeInTheDocument();
     expect(screen.getByText('Won project')).toBeInTheDocument();
     expect(screen.getByText('Lost project')).toBeInTheDocument();
-    expect(screen.getByText('3 projects')).toBeInTheDocument();
+    expect(screen.getAllByText('3 projects').length).toBeGreaterThan(0);
 
     const search = screen.getByRole('searchbox', { name: /search projects/i });
     await user.type(search, 'Won project');

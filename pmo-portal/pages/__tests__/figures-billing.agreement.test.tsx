@@ -71,7 +71,7 @@ describe('S02 billed-work figure agreement on real screens', () => {
     renderFigureAgreementRoute(reportRoute);
     const reportFigures = await screen.findByRole('region', { name: 'Report figures' });
     await waitFor(() => expect(reportFigures.textContent).toMatch(/Invoiced in period\s*\$110/u));
-    const reportAmount = within(reportFigures).getByText('Invoiced in period').parentElement?.parentElement?.textContent?.match(/\$[\d,.]+/u)?.[0];
+    const reportAmount = within(reportFigures).getByText('Invoiced in period').closest('[data-kpi-tile]')?.textContent?.match(/\$[\d,.]+/u)?.[0];
 
     expect(homeAmount).toBe('$110');
     expect(reportAmount).toBe(homeAmount);

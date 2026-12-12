@@ -48,6 +48,7 @@ it.each([true, false])('UIP-004 Projects keeps classification in its one filter 
   page('/projects?view=table&serviceLine=Engineering&sector=Energy');
   const user = userEvent.setup();
   expect(screen.queryByRole('button', { name: /^Classification/ })).not.toBeInTheDocument();
+  if (!desktop) await user.click(screen.getByRole('button', { name: /^Options/i }));
   const chips = screen.getByRole('toolbar', { name: /active filters/i });
   expect(within(chips).getByRole('button', { name: 'Service line filter options' })).toBeVisible();
   expect(within(chips).getByRole('button', { name: 'Sector filter options' })).toBeVisible();

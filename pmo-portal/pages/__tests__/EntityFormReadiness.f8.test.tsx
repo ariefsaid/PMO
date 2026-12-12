@@ -55,6 +55,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
     isError: companiesState.isError,
     refetch: companiesState.refetch,
   }),
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: companiesState.data.length }),
   useCompaniesExportAll: () => ({ mutateAsync: vi.fn().mockResolvedValue([]), isPending: false }),
   useCompanyMutations: () => ({

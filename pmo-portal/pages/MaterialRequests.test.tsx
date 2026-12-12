@@ -171,7 +171,7 @@ describe('material requests list', () => {
     const user = userEvent.setup();
     renderPage('/material-requests?view=all');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'Project');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'project');
 
     expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
   });

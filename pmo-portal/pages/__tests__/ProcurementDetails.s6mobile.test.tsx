@@ -299,7 +299,7 @@ describe('AC-S6-3 (C-IMP-1): BackBar present in success render DOM for mobile ba
     // return state (the same fallback shape as AC-NAV-007's Projects/Procurement equivalents).
     navigate.mockClear();
     renderPage();
-    const backBtn = screen.getByRole('button', { name: /Back to Procurement/i });
+    const backBtn = screen.getByTestId('mobile-back-bar').querySelector('button')!;
     backBtn.click();
     expect(navigate).toHaveBeenCalledWith('/procurement', { state: {} });
   });
@@ -376,13 +376,14 @@ describe('AC-S20-001: one decision area on phone', () => {
     detailState.error = null;
     mockEffectiveRole = 'Engineer';
     mockIsDesktop = false;
+    mockIsNarrow = true;
   });
 
   it('AC-S20-001: a Draft request has one Submit control in the header actions and no legacy mobile bar', () => {
     detailState.data = { ...draftByAlice };
     renderPage();
-    const actions = screen.getByTestId('record-header-actions');
-    expect(within(actions).getAllByRole('button', { name: /submit for approval/i })).toHaveLength(1);
+    const bar = document.querySelector('[data-mobile-action-bar]')!;
+    expect(within(bar as HTMLElement).getAllByText(/submit for approval/i)).toHaveLength(1);
     expect(screen.queryByTestId('mobile-sticky-action')).toBeNull();
   });
 
@@ -409,7 +410,8 @@ describe('B4: one filled main action per screen, wherever it is started', () => 
     mockIsNarrow = true;
     detailState.data = { ...draftByAlice };
     renderPage();
-    expect(screen.getAllByRole('button', { name: /submit for approval/i })).toHaveLength(1);
+    const bar = document.querySelector('[data-mobile-action-bar]')!;
+    expect(within(bar as HTMLElement).getAllByText(/submit for approval/i)).toHaveLength(1);
     expect(screen.getByTestId('record-header')).not.toContainElement(screen.getByRole('button', { name: /submit for approval/i }));
   });
 

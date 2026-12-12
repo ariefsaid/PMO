@@ -61,8 +61,7 @@ const LeaveRequestsPage: React.FC = () => {
           {mine.length === 0 ? (
             <section aria-label={t('crews:leave.mine', 'Requests')}>
               <h2 className="px-6 pt-4 text-section font-semibold">{t('crews:leave.mine', 'Requests')}</h2>
-              <ListState variant="empty" icon="cal" title={t('crews:leave.none', 'No leave requests yet.')}
-                action={canRequest ? { label: t('crews:leave.request', 'Request leave'), onClick: () => setCreating(true) } : undefined} />
+              <ListState variant="empty" icon="cal" title={t('crews:leave.none', 'No leave requests yet.')} />
             </section>
           ) : <Card seam><CardHead>{t('crews:leave.mine', 'Requests')}</CardHead><LeaveRequestList rows={mine} tableId="leave-requests-table" /></Card>}
         </div>

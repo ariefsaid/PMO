@@ -166,6 +166,7 @@ describe('Finance hub floor controls', () => {
       statement: { unpublished: true, periodStart: null, netProfit: null, currency: null },
     };
     renderHub();
+    fireEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     fireEvent.click(screen.getByRole('link', { name: 'Open reports' }));
     expect(route()).toBe('/finance/reports');
   });
@@ -179,6 +180,7 @@ describe('Finance hub floor controls', () => {
   it('floor: See invoices opens the receivables list for hidden balances', () => {
     state.position = { ...positionFixture(), receivablesAgeing: {}, receivablesUnknownCount: 1 };
     render(<MemoryRouter><FinanceHub /><CurrentLocation /></MemoryRouter>);
+    fireEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     fireEvent.click(screen.getByRole('link', { name: 'See invoices' }));
     expect(route()).toBe('/finance/receivables');
   });
@@ -192,6 +194,7 @@ describe('Finance hub floor controls', () => {
   it('floor: See payables opens the payables list for hidden balances', () => {
     state.position = { ...positionFixture(), payablesTotals: {} };
     render(<MemoryRouter><FinanceHub /><CurrentLocation /></MemoryRouter>);
+    fireEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     fireEvent.click(screen.getByRole('link', { name: 'See payables' }));
     expect(route()).toBe('/finance/payables');
   });
@@ -199,6 +202,7 @@ describe('Finance hub floor controls', () => {
   it('floor: accounting Set up opens integration administration', () => {
     state.role = 'Admin';
     renderHub('Admin');
+    fireEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     fireEvent.click(screen.getByRole('link', { name: 'Set up' }));
     expect(route()).toBe('/administration/integrations');
   });

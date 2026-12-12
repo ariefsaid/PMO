@@ -134,7 +134,7 @@ const TasksGrid: React.FC<TasksGridProps> = ({
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <ViewToggle semantics="toggle" value={view} onChange={onView} ariaLabel={t('projectDetail.tasks.viewAriaLabel', 'Task view')}
+              <ViewToggle semantics="toggle" variant="segmented" value={view} onChange={onView} ariaLabel={t('projectDetail.tasks.viewAriaLabel', 'Task view')}
                 options={[
                   { value: 'list', label: t('projectDetail.tasks.view.list', 'List') },
                   { value: 'board', label: t('projectDetail.tasks.view.board', 'Board') },

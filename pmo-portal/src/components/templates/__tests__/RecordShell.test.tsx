@@ -16,7 +16,7 @@ function LocationText() {
 }
 
 describe('RecordShell', () => {
-  it('renders the data trail and only renders addressed section tabs when there are at least two', () => {
+  it('keeps the path in the top bar and renders addressed section tabs', () => {
     const onChange = vi.fn();
     render(
       <MemoryRouter initialEntries={['/projects/project-1/budget']}>
@@ -37,9 +37,7 @@ describe('RecordShell', () => {
       </MemoryRouter>,
     );
 
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByText('Northwind Platform')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Project sections' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Documents\s*0/ })).toBeInTheDocument();
     expect(screen.getByText('Overview content')).toBeInTheDocument();

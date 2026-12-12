@@ -17,7 +17,7 @@ describe('locked administration page', () => {
     viewport.desktop = true;
     render(<MemoryRouter initialEntries={['/administration/exchange-rates']}><Administration /></MemoryRouter>);
     const navigation = screen.getByRole('navigation', { name: 'Administration sections' });
-    expect(within(navigation).getByRole('link', { name: 'Exchange rates' })).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).queryByRole('link', { name: 'Exchange rates' })).not.toBeInTheDocument();
     expect(within(navigation).getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/administration/all-settings');
     expect(screen.getByText('Exchange rates are available to Finance and Admin.')).toBeInTheDocument();
   });
@@ -26,9 +26,10 @@ describe('locked administration page', () => {
     viewport.desktop = false;
     render(<MemoryRouter initialEntries={['/administration/exchange-rates']}><Administration /></MemoryRouter>);
     const picker = screen.getByRole('combobox', { name: 'Administration sections' });
-    expect(picker).toHaveValue('exchange-rates');
+    expect(picker).toHaveValue('');
+    expect(within(picker).queryByRole('option', { name: 'Exchange rates' })).not.toBeInTheDocument();
     expect(within(picker).getByRole('option', { name: 'All settings' })).toHaveValue('all-settings');
-    expect(screen.getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/administration/all-settings');
+    expect(screen.queryByRole('link', { name: 'All settings' })).not.toBeInTheDocument();
     viewport.desktop = true;
   });
 });

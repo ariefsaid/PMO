@@ -387,7 +387,7 @@ export const ListState: React.FC<ListStateProps> = ({
   // empty
   if (quiet) {
     return (
-      <div className={cn('flex min-w-0 flex-col items-start gap-1 py-2 text-left', className)}>
+      <div data-testid={testId} className={cn('flex min-w-0 flex-col items-start gap-1 py-2 text-left', className)}>
         {title && <div className="text-control text-foreground">{title}</div>}
         {sub && <div className="max-w-[60ch] text-control text-muted-foreground">{sub}</div>}
         {action && (
@@ -401,6 +401,7 @@ export const ListState: React.FC<ListStateProps> = ({
 
   return (
     <div
+      data-testid={testId}
       className={cn(
         'flex flex-col items-start justify-start gap-3 px-6 py-6 text-left',
         className

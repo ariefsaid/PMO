@@ -112,9 +112,9 @@ describe('Finance blocks', () => {
     const row = screen.getByRole('link', { name: /Northstar Client.*INV-104/ });
     const late = screen.getByText('Partly paid · 104 days overdue');
     expect(late).toHaveClass('text-destructive-text');
-    expect(late.parentElement).toBe(row);
+    expect(row).toContainElement(late);
     const amount = screen.getByText('IDR 625,000');
-    expect(amount).toHaveClass('text-metric', 'font-semibold', 'tabular');
+    expect(amount).toHaveAttribute('data-figure-tier', 'table');
     expect(row).toHaveClass('grid-cols-[minmax(0,1fr)_auto]');
     expect(screen.getByText(/of IDR/)).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Alex Rivera' })).toBeNull();

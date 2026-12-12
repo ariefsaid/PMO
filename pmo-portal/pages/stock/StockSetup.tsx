@@ -219,6 +219,7 @@ const StockSetup: React.FC = () => {
       <div className="flex flex-col items-stretch border-b border-border px-3 py-2 sm:flex-row sm:items-center">
         <Tabs<Tab>
           kind="view"
+          controlsPanel
           className="mb-0 max-w-full"
           idBase="stock-setup"
           ariaLabel={t('setup.tabsLabel')}

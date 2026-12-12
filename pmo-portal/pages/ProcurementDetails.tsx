@@ -909,11 +909,11 @@ const ProcurementDetails: React.FC = () => {
       // Each later item carries its dot before it in a fixed 16px slot; the row is shifted left by one slot inside a
       // clipping wrapper, so the dot that starts a wrapped line falls outside it and no line begins with "·".
       meta={meta.length ? <span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">{meta.map((part, i) => <span key={part.key} className={i === 0 ? 'sm:whitespace-nowrap sm:pl-4' : 'sm:whitespace-nowrap'}>{i > 0 && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}</span></span> : undefined}
-      actions={<>
-        {!isNarrow && poPrintEnabled && primaryPo && <span data-testid="procurement-po-print"><span data-testid="print-purchase-order"><Button variant={mainAction ? "outline" : "primary"} size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button></span></span>}
-        {!isNarrow && followUp}
-        {!isNarrow ? <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} /> : null}
-      </>}
+      actions={!isNarrow ? <>
+        {poPrintEnabled && primaryPo && <span data-testid="procurement-po-print"><span data-testid="print-purchase-order"><Button variant={mainAction ? "outline" : "primary"} size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button></span></span>}
+        {followUp}
+        <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} />
+      </> : undefined}
       // B4: below 640px the phone action bar owns the one filled main action and the menu.
       // Approval evidence and the optional note remain in the decision band.
       primaryAction={mainAction && !isNarrow ? (

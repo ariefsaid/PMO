@@ -71,7 +71,7 @@ describe('Work in hand screen', () => {
     expect(rowOrder()).toHaveLength(50);
     await userEvent.click(screen.getByRole('button', { name: /next page/i }));
     expect(rowOrder()).toHaveLength(1);
-    expect(screen.getByTestId(rowOrder()[0])).toHaveTextContent('Contract');
+    expect(screen.getAllByTestId(/^wih-row-/)[0]).toHaveTextContent('Contract');
   });
   it('lets a keyboard user focus the currency table to scroll through its figures', () => {
     setData([rated('c', 'Contract', '900000.00')]);

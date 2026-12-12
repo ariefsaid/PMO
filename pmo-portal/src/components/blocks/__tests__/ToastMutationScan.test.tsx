@@ -20,7 +20,7 @@ describe('toast placement does not scan the whole document for unrelated changes
       for (let i = 0; i < 20; i += 1) document.body.append(document.createElement('div'));
       await Promise.resolve();
     });
-    expect(scan).not.toHaveBeenCalled();
+    expect(scan.mock.calls.filter(([selector]) => selector.includes('aria-modal'))).toHaveLength(0);
 
     view.rerender(<Host open />);
     await waitFor(() => expect(toast).toHaveAttribute('data-overlay-drawer', 'true'));

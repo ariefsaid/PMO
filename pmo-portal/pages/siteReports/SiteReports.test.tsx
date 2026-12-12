@@ -78,7 +78,7 @@ describe('site reports list', () => {
     h.rows = [{ ...row('a', 'submitted'), work_date: '2026-03-01' }, row('b', 'draft')];
     renderAt();
     expect(screen.queryByTestId('dsr-queue')).toBeNull();
-    expect(screen.getByRole('option', { name: /Waiting to validate/ })).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /Waiting to validate/ })).toHaveTextContent('3');
     expect(screen.getAllByTestId('dsr-waiting')).toHaveLength(1);
     expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
     expect(screen.getByTestId('dsr-waiting')).toHaveClass('text-destructive-text');

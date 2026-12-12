@@ -17,8 +17,12 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { paints, tableProbe, typeKeystrokes } from '@/test/dataTableProbe';
 import stockEn from '@/public/locales/en/stock.json';
 
-vi.mock('@/src/components/templates/table', async (importOriginal) =>
-  (await import('@/test/dataTableProbe')).probeUiModule(await importOriginal<typeof import('@/src/components/templates/table')>()));
+vi.mock('@/src/components/templates/table/AutoPagedDataTable', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/table/AutoPagedDataTable')>();
+  const { probeUiModule } = await import('@/test/dataTableProbe');
+  const probe = probeUiModule({ DataTable: actual.AutoPagedDataTable } as typeof import('@/src/components/templates/table'));
+  return { ...actual, AutoPagedDataTable: probe.DataTable };
+});
 
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test (mirrors StockAtRisk.test.tsx). ──
 const { reports } = vi.hoisted(() => ({ reports: { atRisk: vi.fn() } }));
@@ -51,7 +55,7 @@ describe('StockAtRisk — typing in the search (#2478)', () => {
     render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><StockAtRisk /></MemoryRouter></ToastProvider></QueryClientProvider>);
     const input = screen.getByRole('searchbox');
     expect(await screen.findByText('SITE-1')).toBeInTheDocument();
-    expect(screen.getAllByText('North yard')).toHaveLength(30);
+    expect(screen.getAllByText('North yard')).toHaveLength(25);
 
     const typed = await typeKeystrokes(input, 'South');
 

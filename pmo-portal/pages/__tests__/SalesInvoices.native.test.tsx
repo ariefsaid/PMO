@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -1102,9 +1103,9 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     const row = screen.getByTestId('list-page-mobile-search-row');
     expect(within(row).getByRole('searchbox', { name: 'Search sales invoices' })).toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Filter by status' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
-    // Group by is a secondary control: on a phone it is one tap away, in Options.
+    // Filters and group by are one tap away in Options on a phone.
     await user.click(screen.getByRole('button', { name: 'Options' }));
+    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
   });
 

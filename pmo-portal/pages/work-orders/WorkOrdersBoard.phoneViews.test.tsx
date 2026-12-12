@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
 const row = (id: string, status: DashboardRow['status']): DashboardRow => ({
@@ -46,7 +47,7 @@ const LocationProbe = () => {
 describe('SPK status views on a phone', () => {
   it('shows every view in one dropdown with its count, and picking Cancelled writes status=Cancelled', async () => {
     h.rows = [row('wo-1', 'Draft'), row('wo-2', 'Issued'), row('wo-3', 'Cancelled')];
-    render(<MemoryRouter initialEntries={['/work-orders']}><LocationProbe /><WorkOrdersBoard /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/work-orders']}><ToastProvider><LocationProbe /><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
     const views = screen.getByRole('combobox', { name: 'Filter by status' });
     expect(screen.queryByRole('tab', { name: 'Cancelled' })).not.toBeInTheDocument();
     expect(views).toHaveDisplayValue('All 3');

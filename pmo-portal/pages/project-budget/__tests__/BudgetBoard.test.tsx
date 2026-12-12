@@ -116,9 +116,9 @@ describe('BudgetBoard', () => {
   it('does not report a view change when the view did not change', async () => {
     const onViewChange = vi.fn();
     render(<Harness onViewChange={onViewChange} />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Budget view' }), 'actual');
+    await userEvent.click(screen.getByRole('tab', { name: /actual/i }));
     expect(onViewChange).not.toHaveBeenCalled();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Budget view' }), 'forecast');
+    await userEvent.click(screen.getByRole('tab', { name: /forecast/i }));
     expect(onViewChange).toHaveBeenCalledWith('forecast');
   });
 });

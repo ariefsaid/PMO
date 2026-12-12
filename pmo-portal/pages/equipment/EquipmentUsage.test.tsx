@@ -282,6 +282,8 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     renderPage('Project Manager');
     expect(screen.getByRole('tablist', { name: 'Equipment usage views' })).toHaveAttribute('data-variant', 'default');
     await user.click(screen.getByRole('tab', { name: 'Approvals' }));
+    const approvalTab = screen.getByRole('tab', { name: 'Approvals' });
+    expect(document.getElementById(approvalTab.getAttribute('aria-controls') ?? '')).toHaveAttribute('aria-labelledby', approvalTab.id);
     await user.click(screen.getByRole('button', { name: 'Approve week' }));
     const dialog = await screen.findByRole('dialog', { name: 'Approve equipment usage week?' });
     expect(dialog).toHaveTextContent(/Loader 1/);

@@ -43,7 +43,7 @@ const renderPage = (entry = '/imprest') => render(
 
 // The list opens grouped by project (the block's Group control); one row per float is read ungrouped.
 const ungroup = async (user: ReturnType<typeof userEvent.setup>) =>
-  user.selectOptions(await screen.findByRole('combobox', { name: 'Group by' }), 'No grouping');
+  user.selectOptions(await screen.findByRole('combobox', { name: 'Group by' }), 'none');
 
 beforeEach(() => {
   h.listFloats.mockReset().mockImplementation(async (page?: number) =>

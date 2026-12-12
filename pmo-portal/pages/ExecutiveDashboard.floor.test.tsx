@@ -178,7 +178,7 @@ beforeEach(() => {
     payables: { count: 0, notDue: [], overdue: [], overdueCount: 0, unknownBalances: 0, oldestDays: null },
     receivablesPending: false, receivablesError: false, payablesPending: false, payablesError: false,
     leftToBillByProject: [], collectedPending: false,
-    invoicedTrend: null, trendPending: false, trendError: false, trendInvoicedByMonth: [], collectedByMonth: [],
+    invoicedTrend: null, trendPending: false, trendError: false, trendInvoicedByMonth: [], collectedByMonth: new Map(),
   };
 });
 

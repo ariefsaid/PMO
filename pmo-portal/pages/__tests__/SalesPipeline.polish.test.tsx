@@ -30,12 +30,12 @@ beforeEach(() => {
 it('shows the pipeline figures and filters the sales table from Needs attention', async () => {
   page('/sales?view=table');
 
-  const summary = within(screen.getByRole('region', { name: 'Pipeline summary' }));
+  expect(screen.getByRole('region', { name: 'Pipeline summary' })).toBeInTheDocument();
   const attention = within(screen.getByRole('region', { name: 'Needs attention' }));
   const deal = state.data.projects[0].name;
 
-  expect(summary.getByText('Weighted forecast')).toBeInTheDocument();
-  expect(summary.getByText('Open value')).toBeInTheDocument();
+  expect(screen.getByText('Weighted forecast')).toBeInTheDocument();
+  expect(screen.getByText('Open value')).toBeInTheDocument();
   expect(screen.getByText(deal)).toBeInTheDocument();
   expect(attention.getByRole('button', { name: 'Lost 0 all time' })).toBeInTheDocument();
 

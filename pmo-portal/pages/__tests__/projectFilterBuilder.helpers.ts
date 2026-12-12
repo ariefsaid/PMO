@@ -15,6 +15,9 @@ async function builderOption(name: string | RegExp, timeout?: number) {
 export async function addBuilderFilter(
   user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp; value?: string | RegExp | (string | RegExp)[] } = {},
 ) {
+  if (!screen.queryByRole('button', { name: /^add filter$/i })) {
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
+  }
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
   await user.click(await builderOption(field));
   // A field with one condition (the shared list chips) skips the condition step.

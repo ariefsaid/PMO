@@ -122,6 +122,7 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     expect(screen.queryByRole('button', { name: /^Classification/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Add filter$/ })).toHaveLength(1);
     expect(screen.queryByLabelText('Filter by service line')).not.toBeInTheDocument();
+    if (!screen.queryByRole('button', { name: /^Add filter$/ })) await userEvent.click(screen.getByRole('button', { name: /^Options/i }));
     await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
     expect(await screen.findByRole('option', { name: 'Service line' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Customer' })).toBeInTheDocument();
@@ -175,6 +176,7 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     })));
     clientsState.data = []; companiesState.data = [];
     renderPage();
+    if (!screen.queryByRole('button', { name: /^Add filter$/ })) await userEvent.click(screen.getByRole('button', { name: /^Options/i }));
     await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'Customer' }));
     expect(screen.queryByText('No options available')).not.toBeInTheDocument();
@@ -193,6 +195,7 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     })));
     clientsState.isError = true; clientsState.isSuccess = false;
     renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /^Options/i }));
     const panel = screen.getByTestId('project-filter-builder');
     expect(within(panel).getByRole('alert')).toHaveTextContent("Couldn't load options");
     expect(within(panel).getByRole('button', { name: 'Retry' })).toBeInTheDocument();

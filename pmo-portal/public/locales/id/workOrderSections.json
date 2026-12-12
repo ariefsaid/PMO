@@ -1,6 +1,6 @@
 {
   "recordFrame": {
-    "sections": "Bagian, kesiapan, dan kemajuan perintah kerja ini."
+    "sections": "{{sections}}, kesiapan, dan kemajuan perintah kerja ini."
   },
   "add": "Tambah {{section}}",
   "addTitle": "Tambah {{section}}",

@@ -296,7 +296,7 @@ describe('Payables page', () => {
 
     expect(screen.getByRole('heading', { name: 'Payables', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search payables' })).toBeInTheDocument();
-    expect(screen.getAllByTestId('kpi-skeleton')).toHaveLength(1);
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent(/To pay suppliers.*Loading/);
     expect(screen.getByText('100 days')).toBeInTheDocument();
     expect(screen.queryByText(/IDR\s*0\b/)).not.toBeInTheDocument();
   });
@@ -580,7 +580,7 @@ describe('Payables page', () => {
 
     expect(within(screen.getByRole('row', { name: /SunVolt Modules/ })).getByText('$62,000')).toBeInTheDocument();
     expect(screen.queryByText(/balances? unknown/)).not.toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /Total · USD/ })).toHaveTextContent('$62,000');
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent('$62,000');
   });
 
   it('L12(b): ageing places each invoice by its real age; an old invoice with an unknown balance is counted over 90 days, not in 0–30', () => {

@@ -21,7 +21,7 @@ describe('ViewToggle (segmented control)', () => {
     const active = screen.getByRole('tab', { name: 'Board' });
     expect(active).toHaveAttribute('aria-selected', 'true');
     expect(active.className).toContain('bg-background');
-    expect(active.className).toContain('font-semibold');
+    expect(active.className).toContain('font-medium');
   });
 
   it('keeps compact labels in the accessible name when they are visually hidden', () => {
@@ -59,7 +59,7 @@ describe('ViewToggle (segmented control)', () => {
     );
     const count = screen.getByText('4');
     expect(count).toBeInTheDocument();
-    expect(count).toHaveAttribute('data-slot', 'badge');
+    expect(count.closest('[role=tab]')).toHaveAccessibleName('Queue 4');
   });
 
   it('wrapperClassName wraps the option button without adding display to the button (A-MIN-1 clsx-safe hide)', () => {
@@ -100,7 +100,7 @@ describe('ViewToggle (segmented control)', () => {
   it('AC-NBR-030: the line variant overrides the library tab height with a same-variant class, so it matches its 32px loading skeleton', () => {
     render(<ViewToggle variant="line" options={opts} value="table" onChange={() => {}} ariaLabel="View" />);
     const list = screen.getByRole('tablist', { name: 'View' });
-    expect(list.className).toContain('group-data-[orientation=horizontal]/tabs:h-8');
-    expect(list.className).not.toContain('group-data-[orientation=horizontal]/tabs:h-10');
+    expect(list.className).toContain('group-data-[orientation=horizontal]/tabs:h-11');
+    expect(list.className).not.toContain('group-data-[orientation=horizontal]/tabs:h-8');
   });
 });

@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, within } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -368,7 +368,7 @@ describe('AC-IXD-PROC-W5-1 (b): exactly one primary button per stage (One-Blue R
   it('AC-IXD-PROC-W5-1b: at Requested stage (Finance, not requester) exactly ONE primary (Approve)', () => {
     detailState.data = { ...base, status: 'Requested', requested_by_id: 'u-other' };
     renderPage();
-    const decisionPrimaries = within(screen.getByTestId('procurement-decision')).getAllByRole('button').filter((button) => button.className.includes('bg-primary'));
+    const decisionPrimaries = primaries();
     expect(decisionPrimaries).toHaveLength(1);
     expect(decisionPrimaries[0]).toHaveAccessibleName(/^approve$/i);
   });

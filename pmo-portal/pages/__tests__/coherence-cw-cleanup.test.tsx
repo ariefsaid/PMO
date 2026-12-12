@@ -261,8 +261,8 @@ describe('AC-S20-001: one evidence-first decision area', () => {
   it('AC-S20-001: the approver has exactly one Approve action in the header and no mirrored desktop CTA', () => {
     renderPage();
     // Scoped to the header: the phone-only fixed bar (sm:hidden) carries the same verb in the DOM.
-    const decision = screen.getByTestId('procurement-decision');
-    expect(within(decision).getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
     expect(screen.queryByTestId('mobile-sticky-action')).toBeNull();
   });

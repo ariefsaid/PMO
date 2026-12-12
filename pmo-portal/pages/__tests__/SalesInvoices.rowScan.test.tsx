@@ -142,8 +142,11 @@ describe('#2103 receivables row status does not scan every payment per invoice',
 
   it('still shows a receipt awaiting the ERP, matched through the payment index', () => {
     renderPage();
-    // Every seeded invoice has a committed receipt the invoice read has not caught up with.
-    expect(screen.getAllByText('Receipt sent, awaiting Odoo').length).toBe(COUNT);
+    // Every seeded invoice has a committed receipt, across all four numbered pages.
+    for (let page = 0; page < 4; page += 1) {
+      expect(screen.getAllByText('Receipt sent, awaiting Odoo')).toHaveLength(50);
+      if (page < 3) fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    }
   });
 
   it('matches a receipt to its invoice through the allocation, not only the pointer', () => {

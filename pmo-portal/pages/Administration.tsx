@@ -72,7 +72,7 @@ export const AdministrationNavigation: React.FC<{
   showAllSettingsLink?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = !section || section === 'all-settings' || sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
+  const listed = sections;
   const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : section && section !== 'all-settings' && isOperatorSection(section) ? [section] : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
@@ -91,11 +91,11 @@ export const AdministrationNavigation: React.FC<{
         <label htmlFor="administration-section-picker" className="mb-1 block text-control font-medium text-muted-foreground">{ariaLabel}</label>
         <select id="administration-section-picker"
           aria-label={ariaLabel}
-          value={section ?? ''}
+          value={section && (section === 'all-settings' ? showAllSettings : [...listed, ...operatorListed].includes(section)) ? section : ''}
           onChange={(event) => { const value = event.target.value; if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
           className="h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold"
         >
-          {!section && <option value="" disabled>{ariaLabel}</option>}
+          <option value="" disabled>{ariaLabel}</option>
           {[...listed, ...operatorListed].map((id) => (
             <option key={id} value={id}>{label(id)}</option>
           ))}

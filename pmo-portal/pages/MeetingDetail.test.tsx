@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -409,7 +409,7 @@ describe('MeetingDetail — unsaved minutes navigation guard', () => {
     await screen.findByTestId('stub-editor', {}, { timeout: 10_000 });
     await userEvent.click(screen.getByTestId('stub-type'));
 
-    await userEvent.click(screen.getByRole('button', { name: /back to meetings/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     expect(screen.queryByTestId('meetings-index-probe')).not.toBeInTheDocument();
 
@@ -1073,7 +1073,7 @@ describe('AC-PLC-005/006 (#684): Edit "When" prefill and submit follow the PROFI
 describe('MeetingDetail — list-return context (AC-LRC-008)', () => {
   it('AC-LRC-010: a direct/copied link (no captured context) Back returns to the bare Meetings index', async () => {
     renderRouted('/meetings/m1', 'Admin');
-    await userEvent.click(screen.getByRole('button', { name: /back to meetings/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByTestId('meetings-index-probe')).toHaveTextContent('Meetings index');
     expect(screen.getByTestId('meetings-index-probe').textContent).toBe('Meetings index');
   });
@@ -1091,7 +1091,7 @@ describe('MeetingDetail — list-return context (AC-LRC-008)', () => {
       },
       'Admin',
     );
-    await userEvent.click(screen.getByRole('button', { name: /back to meetings/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByTestId('meetings-index-probe')).toHaveTextContent(
       'Meetings index?project=33333333-3333-4333-8333-333333333333',
     );
