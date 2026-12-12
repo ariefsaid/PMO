@@ -8,6 +8,12 @@ import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import type { QueryClient } from '@tanstack/react-query';
 import { projectBudgetPositionsQuery, projectOverviewQuery } from './projectRouteQueries';
+import { recordHistoryQuery } from './recordHistoryQuery';
+
+export function preloadProjectActivity(client: QueryClient, orgId: string, projectId: string): void {
+  if (!orgId || !projectId) return;
+  void client.prefetchInfiniteQuery(recordHistoryQuery(orgId, 'project', projectId, true));
+}
 
 /** Navigation uses the hooks' query factories and resolved real-role policy. */
 export function preloadProjectHeader(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {

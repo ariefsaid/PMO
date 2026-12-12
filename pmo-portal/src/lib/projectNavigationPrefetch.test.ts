@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-const reads = vi.hoisted(() => ({ project: vi.fn(), overview: vi.fn(), positions: vi.fn(), tasks: vi.fn() }));
+const reads = vi.hoisted(() => ({ project: vi.fn(), overview: vi.fn(), positions: vi.fn(), tasks: vi.fn(), history: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   project: { getWithRefs: reads.project }, projectOverview: { read: reads.overview },
-  projectMoney: { budgetPositions: reads.positions }, task: { list: reads.tasks },
+  projectMoney: { budgetPositions: reads.positions }, task: { list: reads.tasks }, recordHistory: { list: reads.history },
 } }));
 import { setHidePricesActive, setPricesHidden } from './priceReadPath';
-import { preloadProjectOverview, preloadProjectHeader } from './routeData';
+import { preloadProjectOverview, preloadProjectHeader, preloadProjectActivity } from './routeData';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -16,6 +16,21 @@ beforeEach(() => {
   reads.overview.mockResolvedValue({ milestones: [], finances: { marker: 'overview' } });
   reads.positions.mockResolvedValue({});
   reads.tasks.mockResolvedValue([]);
+  reads.history.mockResolvedValue({ events: [], nextCursor: null });
+});
+
+it('starts only the project history when opening Activity and reuses the first page', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 45_000, retry: false } } });
+  preloadProjectActivity(client, 'org', 'p');
+  expect(reads.history).toHaveBeenCalledOnce();
+  expect(reads.history).toHaveBeenCalledWith({ entityType: 'project', entityId: 'p', includeChildren: true, entityTypes: null, cursor: null });
+  expect(reads.project).not.toHaveBeenCalled();
+  expect(reads.overview).not.toHaveBeenCalled();
+  expect(reads.positions).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(client.getQueryData(['record-history', 'org', 'project', 'p', true, null])).toBeDefined());
+  preloadProjectActivity(client, 'org', 'p');
+  expect(reads.history).toHaveBeenCalledOnce();
+  client.clear();
 });
 
 it('starts independent authorized reads before the page mounts and seeds the leaf cache', async () => {

@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
 import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber, formatRelativeTime } from '@/src/lib/format';
 import { fieldLabels, filterLabels, filteredEmptyLabels, kindLabels, projectCodeLabel } from './historyLabels';
@@ -22,6 +23,8 @@ import { useHistoryEnumLabel } from './useHistoryEnumLabel';
 const HISTORY_BEGINS = new Date(2026, 9, 1);
 
 interface RecordHistoryProps {
+  deferReferences?: boolean;
+  referencesReady?: boolean;
   entityType: string;
   entityId: string;
   /** Roll up child-record events (project only: children are filed under the project). */
@@ -269,8 +272,9 @@ function companyIdsOf(events: HistoryEvent[]): string[] {
  * record's own RLS (the RPC); the FE filters nothing on its behalf and sends no org_id.
  */
 export const RecordHistory: React.FC<RecordHistoryProps> = ({
-  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind,
+  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, deferReferences = false, referencesReady = true,
 }) => {
+  const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
   const [ownKind, setOwnKind] = useState('all');
   const kindKey = controlledKind ?? ownKind;
@@ -311,7 +315,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     return present.size;
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
-  const { refs, roles, nameLookupFailed } = useHistoryRefs({ entityType, entityId, enabled: true, companyIds, recordIdsByType });
+  const { refs, roles, nameLookupFailed } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIds, recordIdsByType });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
 

@@ -8,6 +8,11 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+
+const activityReads = vi.hoisted(() => ({ history: vi.fn(), project: vi.fn(), overview: vi.fn(), budget: vi.fn() }));
+vi.mock('@/src/hooks/useRecordHistory', () => ({ useRecordHistory: activityReads.history }));
+vi.mock('@/src/hooks/useProjectBudgetPositions', () => ({ useProjectBudgetPositions: activityReads.budget }));
 
 /**
  * The stage-entries read the sales-history disclosure serves. AC-PERF-002 (plan 1b) asserts the
@@ -64,9 +69,12 @@ const project = {
   client_id: null, project_manager_id: null, client: null, pm: null, code: 'P-1',
 } as never;
 
-vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
+vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: activityReads.overview }));
 vi.mock('@/src/hooks/useProjects', () => ({
-  useProject: (id: string) => ({ data: id === 'p1' ? project : null, isPending: false, isError: false, refetch: vi.fn() }),
+  useProject: (id: string, enabled = true) => {
+    activityReads.project(id, enabled);
+    return { data: enabled && id === 'p1' ? project : null, isPending: !enabled, isError: false, refetch: vi.fn() };
+  },
   useProjectMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false }, updateHeader: { mutateAsync: vi.fn(), isPending: false },
     archive: { mutateAsync: vi.fn(), isPending: false }, remove: { mutateAsync: vi.fn(), isPending: false },
@@ -159,7 +167,12 @@ const renderAt = async (path: string) => {
   return view;
 };
 
-beforeEach(() => window.history.replaceState({}, '', '/'));
+beforeEach(() => {
+  window.history.replaceState({}, '', '/');
+  activityReads.history.mockReturnValue({ isPending: false });
+  activityReads.overview.mockReturnValue({ isLoading: false });
+  activityReads.budget.mockReturnValue({});
+});
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 const signedIn = {
@@ -215,6 +228,31 @@ describe('Sales-history disclosure defers its read to opening (AC-PERF-002, plan
 });
 
 describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
+  it('starts Activity history before the project and overview reads, then releases them after first data', async () => {
+    activityReads.history.mockReturnValue({ isPending: true });
+    const page = (ready: boolean) => (
+      <AfterFirstDataContext.Provider value={ready}>
+        <ImpersonationProvider realRole="Project Manager"><MemoryRouter initialEntries={['/projects/p1/activity']}>
+          <ToastProvider><Routes><Route path="/projects/:projectId/:tab?" element={<ProjectDetail />} /></Routes></ToastProvider>
+        </MemoryRouter></ImpersonationProvider>
+      </AfterFirstDataContext.Provider>
+    );
+    const view = render(page(false));
+    expect(activityReads.history).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'p1', includeChildren: true, enabled: true }));
+    expect(activityReads.project).toHaveBeenLastCalledWith('p1', false);
+    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', false);
+    expect(activityReads.budget).toHaveBeenLastCalledWith([]);
+    expect(document.querySelector('[data-first-content="pending"]')).not.toBeNull();
+    expect(within(screen.getByRole('dialog', { name: 'Activity' })).getByTestId('record-history')).toBeInTheDocument();
+    activityReads.history.mockReturnValue({ isPending: false });
+    view.rerender(page(false));
+    expect(document.querySelector('[data-first-content="ready"]')).not.toBeNull();
+    view.rerender(page(true));
+    await screen.findByRole('dialog', { name: 'Activity' });
+    expect(activityReads.project).toHaveBeenLastCalledWith('p1', true);
+    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', true);
+    expect(activityReads.budget).toHaveBeenLastCalledWith(['p1']);
+  });
   it('opens Overview with the Activity drawer for the activity address', async () => {
     await renderAt('/projects/p1/activity');
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'));

@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { repositories } from '@/src/lib/repositories';
 import type { HistoryCursor, HistoryPage } from '@/src/lib/repositories/types';
 import { useAuth } from '@/src/auth/useAuth';
+import { recordHistoryQuery } from '@/src/lib/recordHistoryQuery';
 
 export interface UseRecordHistoryArgs {
   entityType: string;
@@ -22,13 +22,7 @@ export function useRecordHistory({
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useInfiniteQuery<HistoryPage, Error, { pages: HistoryPage[] }, unknown[], HistoryCursor | null>({
-    queryKey: ['record-history', orgId, entityType, entityId, includeChildren, entityTypes],
-    initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      repositories.recordHistory.list({
-        entityType, entityId, includeChildren, entityTypes, cursor: pageParam,
-      }),
-    getNextPageParam: (last) => last.nextCursor,
+    ...recordHistoryQuery(orgId, entityType, entityId, includeChildren, entityTypes),
     enabled: Boolean(orgId && entityId) && enabled,
   });
 }

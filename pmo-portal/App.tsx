@@ -42,7 +42,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
-import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
+import { preloadProjectActivity, preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
 import { DEFAULT_NS } from '@/src/lib/i18n';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
@@ -126,10 +126,10 @@ interface PreloadRule {
   data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
 }
 
-/** Tabs share the header reads; Overview summaries belong to Overview and its activity deep link. */
+/** Activity opens with history; other tabs start their shared header reads. */
 const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId, tab }, { client, orgId, overviewAccess }) => {
   if (!projectId) return;
-  if (tab === 'activity' || tab === 'history') preloadProjectOverview(client, orgId, projectId, overviewAccess);
+  if (tab === 'activity' || tab === 'history') preloadProjectActivity(client, orgId, projectId);
   else preloadProjectHeader(client, orgId, projectId, overviewAccess);
 };
 
