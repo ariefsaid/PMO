@@ -98,9 +98,12 @@ export default function WorkOrderCloseoutTemplate() {
     }
   };
 
-  return <section aria-label={title} className="space-y-4">
+  return <section aria-label={title} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
+    <div>
     <h3 className="text-group font-semibold">{title}</h3>
     <p className="text-sm text-muted-foreground">{t('admin.help', 'The items every work order must complete, in order, before it can be closed. Each item needs an attached document. Work orders already issued keep the list they were issued with.')}</p>
+    </div>
+    <div className="min-w-0 space-y-4">
     {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('admin.empty', 'No items. Work orders issued now close without a checklist.')}</p>}
     <ol className="space-y-3">
       {rows.map((row, index) => <li key={row.key}>
@@ -141,5 +144,6 @@ export default function WorkOrderCloseoutTemplate() {
           {rows.length >= MAX_ITEMS && <span className="text-sm text-muted-foreground">{t('admin.limit', 'At most 20 items.')}</span>}
         </div>
       : <AdminOnlyNotice className="text-sm text-muted-foreground">{t('admin.readOnlyNote', 'Only an Admin can change the checklist.')}</AdminOnlyNotice>}
+    </div>
   </section>;
 }

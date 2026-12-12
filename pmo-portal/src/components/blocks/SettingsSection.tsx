@@ -21,7 +21,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, heading
   const headingId = headingIdProp ?? generatedId;
   return (
     <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-muted/40 p-1', className)}>
-      <div className="px-2 pb-3 pt-2">
+      <div data-slot="settings-header" className="rounded-md bg-muted/70 px-2 pb-3 pt-2">
         <h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>
         {description != null && description !== false && <p className="mt-0.5 max-w-prose text-control text-muted-foreground">{description}</p>}
       </div>

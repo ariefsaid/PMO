@@ -36,13 +36,13 @@ export default function ProjectsPanel({ label }: PanelProps) {
       <SectionName name={label('projects')} />
       <AdminReadOnlyScope readOnly={readOnly} renderNotice={false}>
       <SettingsGroups>
-        <AdminSection id="projects-numbering" title={settingsGroupLabel(t, 'projects-numbering')} note={readOnly ? t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.') : undefined}>
+        <AdminSection id="projects-numbering" title={settingsGroupLabel(t, 'projects-numbering')} description={t('administration:adminShell.settingsGroups.numberingDescription', 'Set project numbers and lists.')} note={readOnly ? t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.') : undefined}>
           <SettingSlot><OrgProjectNumberPattern /></SettingSlot>
           <SettingSlot><OrgProjectClassificationOptions /></SettingSlot>
           <SettingSlot><OrgStageNames /></SettingSlot>
           <SettingSlot><CostDisciplines /></SettingSlot>
         </AdminSection>
-        <AdminSection id="projects-site" title={settingsGroupLabel(t, 'projects-site')}>
+        <AdminSection id="projects-site" title={settingsGroupLabel(t, 'projects-site')} description={t('administration:adminShell.settingsGroups.siteDescription', 'Manage daily site report settings.')}>
           <SettingSlot><SiteReportLists /></SettingSlot>
           <SettingSlot><DailyReportValidateRoles /></SettingSlot>
           <SettingSlot>
@@ -56,13 +56,13 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot><OrgAttendanceTarget /></SettingSlot>
           <ModuleGate module="moduleSiteDay"><SettingSlot><OrgPerformanceIndices /></SettingSlot></ModuleGate>
         </AdminSection>
-        <AdminSection id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')}>
+        <AdminSection id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')} description={t('administration:adminShell.settingsGroups.workOrdersDescription', 'Manage work order settings.')}>
           <SettingSlot><WorkOrderLists /></SettingSlot>
           <SettingSlot><WorkOrderCloseoutTemplate /></SettingSlot>
           <ModuleGate module="moduleBillingExtras"><SettingSlot><RevenuePlanSettings /></SettingSlot></ModuleGate>
           <SettingSlot><OrgWorkInHandCapacity /></SettingSlot>
         </AdminSection>
-        <AdminSection id="projects-issues" title={settingsGroupLabel(t, 'projects-issues')}>
+        <AdminSection id="projects-issues" title={settingsGroupLabel(t, 'projects-issues')} description={t('administration:adminShell.settingsGroups.issuesDescription', 'Manage issue types and reporting.')}>
           <SettingSlot><OrgIssueTypes /></SettingSlot>
           <SettingSlot><IssueClosingReportSettings /></SettingSlot>
         </AdminSection>

@@ -45,7 +45,7 @@ export default function OrgProjectClassificationOptions() {
       toast(headline, detail, 'warning');
     }
   };
-  return <section aria-labelledby="org-project-classification-heading" className="grid gap-3 md:grid-cols-2 md:gap-6">
+  return <section aria-labelledby="org-project-classification-heading" className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
     <div>
       <h2 id="org-project-classification-heading" className="text-group font-semibold">{t('projectClassification.title', 'Classification')}</h2>
       <p className="mt-1 text-control text-muted-foreground">{t('projectClassification.setupHelp', 'Service lines and sectors on project forms. Removing one keeps it on existing projects.')}</p>

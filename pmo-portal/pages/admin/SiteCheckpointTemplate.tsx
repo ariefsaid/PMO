@@ -64,12 +64,13 @@ const SiteCheckpointTemplate: React.FC = () => {
   };
 
   return (
-    <section id="site-checkpoints" tabIndex={-1} className="scroll-mt-4" aria-labelledby="site-checkpoints-heading">
+    <section id="site-checkpoints" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="site-checkpoints-heading">
+      <div>
       <h2 id="site-checkpoints-heading" className="text-group font-semibold tracking-[-0.01em]">{t('admin.siteCheckpoints.title', 'Day checkpoints')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">
         {t('admin.siteCheckpoints.helper', 'The checkpoints of a working day, with the time each is due. The field controller records each with a photo; a late one reminds the reporter and flags the work order. With no checkpoints, nothing is created or reminded.')}
       </p>
-      <div className="mt-4 space-y-3">
+      </div><div className="min-w-0 space-y-3">
         {error && <FieldError id="site-checkpoints-error">{error}</FieldError>}
         {query.isError && !query.data ? (
           <ListState variant="error" title={t('admin.siteCheckpoints.loadError', "Couldn't load the checkpoints")} onRetry={() => void query.refetch()} />

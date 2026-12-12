@@ -1077,8 +1077,21 @@
     "role": "Peran"
   },
   "terminology": {
+    "englishSingular": "Inggris tunggal",
+    "englishPlural": "Inggris jamak",
+    "indonesianSingular": "Indonesia tunggal",
+    "indonesianPlural": "Indonesia jamak",
+    "locations": {
+      "workOrders": "Ditampilkan di layar perintah kerja.",
+      "projects": "Ditampilkan di layar proyek.",
+      "stock": "Ditampilkan di layar material dan stok.",
+      "purchasing": "Ditampilkan di layar pembelian dan pengeluaran.",
+      "billing": "Ditampilkan di layar penagihan.",
+      "site": "Ditampilkan di layar laporan lapangan.",
+      "people": "Ditampilkan di layar orang dan penugasan."
+    },
     "default": "Bawaan",
-    "intro": "Ganti istilah ini sesuai bahasa organisasi Anda. Kata baru menggantikan kata bawaan di semua tempat, untuk setiap bahasa.",
+    "intro": "Ganti istilah di seluruh portal dalam bahasa Inggris dan Indonesia.",
     "plural": "Jamak",
     "reset": "Atur ulang",
     "resetDone": "Kembali ke kata bawaan",
@@ -1439,6 +1452,10 @@
       "plan": "Paket"
     },
     "settingsGroups": {
+      "numberingDescription": "Atur nomor dan daftar proyek.",
+      "siteDescription": "Kelola pengaturan laporan harian lapangan.",
+      "workOrdersDescription": "Kelola pengaturan perintah kerja.",
+      "issuesDescription": "Kelola jenis masalah dan pelaporan.",
       "accountingTax": "Pajak dan tahun buku",
       "accountingApprovals": "Persetujuan dan pemeriksaan",
       "accountingOrders": "Pesanan pembelian",

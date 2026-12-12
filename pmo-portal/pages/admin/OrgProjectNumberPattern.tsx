@@ -113,7 +113,7 @@ const OrgProjectNumberPattern: React.FC = () => {
   };
 
   return (
-    <section id="org-project-number-pattern" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-2 md:gap-6" aria-label={t('admin.projectNumberPattern.title', 'Project number pattern')}>
+    <section id="org-project-number-pattern" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-label={t('admin.projectNumberPattern.title', 'Project number pattern')}>
       <div>
       <h2 className="text-base font-semibold tracking-tight">
         {t('admin.projectNumberPattern.title', 'Project number pattern')}
