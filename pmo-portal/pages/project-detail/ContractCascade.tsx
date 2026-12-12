@@ -9,6 +9,7 @@ import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { CardHead, CardPad } from '@/src/components/blocks/Card';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -242,28 +243,16 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       )}
       {/* Preserve the tools subtree while the summary siblings are inserted as cascade reads settle. */}
       {(isCascadeError || showSummary || contractTools) && (
-        <section
-          key="contract-summary-tools"
-          aria-labelledby={showSummary ? 'pd-cascade' : undefined}
-          className="panel-card min-w-0"
-        >
-          {/* Always rendered once the section is: the contract tools live in this header and must not remount
-              (losing typed work) as the cascade reads go from pending to settled or failed. */}
-          <CardHead
-            key="contract-summary-heading"
-            id="pd-cascade"
-            // The heading stays plain text (its accessible name is the title alone); the percentage
-            // basis sits behind the card's one help affordance instead of wrapping the title word.
-            // The figures carry the currency, so the heading needs no currency line.
-            actions={<>
+        <section key="contract-summary-tools">
+        <RecordSection
+          headingId="pd-cascade"
+          className="min-w-0"
+          title={t('projectDetail.cascade.title', 'Contract')}
+          actions={<>
               {showSummary && <HelpPopover subject={t('projectDetail.cascade.title', 'Contract')}>
                 {t('projectDetail.cascade.percentOfContractSource', 'Computed as this stage value divided by the contract value.')}
               </HelpPopover>}
-            </>}
-          >
-            {t('projectDetail.cascade.title', 'Contract')}
-          </CardHead>
-          <CardPad key="contract-summary-body" className="pt-0">
+            </>}>
           {contractTools && <div className="mb-4 min-w-0">{contractTools}</div>}
           {isCascadeError && <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
@@ -375,7 +364,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             </p>
           )}
           </React.Fragment>}
-          </CardPad>
+        </RecordSection>
         </section>
       )}
 

@@ -34,6 +34,14 @@ beforeEach(() => {
 });
 
 describe('Project Materials tab', () => {
+  it('puts consumption, movements and the issue action in one record section', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderTab('Admin');
+    const region = await screen.findByRole('region', { name: 'Materials' });
+    expect(region).toContainElement(screen.getByRole('heading', { name: 'Consumption' }));
+    expect(region).toContainElement(screen.getByRole('heading', { name: 'Movements' }));
+    expect(region).toContainElement(screen.getByRole('link', { name: /Issue material/ }));
+  });
   it('starts consumption before the movement ledger on a cold opening', async () => {
     master.listKeepers.mockResolvedValue([]);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

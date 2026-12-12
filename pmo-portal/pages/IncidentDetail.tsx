@@ -9,7 +9,6 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -304,11 +303,8 @@ const IncidentDetail: React.FC = () => {
         </div>
       )}
 
-      {/* Body — the incident's fields (read-only; edit-in-modal). Shared Card primitives,
-          DESIGN.md tokens (no raw hex). */}
-      {knownTab === 'overview' && <Card variant="bare" className="mb-4">
-        <CardHead subline={t('recordFrame.details', 'Status, location and responsibility.')}>{t('detail.section', 'Incident detail')}</CardHead>
-        <CardPad>
+      {/* Body — the incident's fields (read-only; edit-in-modal). */}
+      {knownTab === 'overview' && <RecordSection className="mb-4" title={t('detail.section', 'Incident detail')} subline={t('recordFrame.details', 'Status, location and responsibility.')}>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             <Field label={t('detail.type', 'Type')} value={incident.type} />
             <Field label={t('col.date', 'Date')} value={formatDay(incident.incident_date)} />
@@ -350,8 +346,7 @@ const IncidentDetail: React.FC = () => {
               />
             )}
           </dl>
-        </CardPad>
-      </Card>}
+      </RecordSection>}
 
       {/* The issue's tasks are a collection on the shared list block (#3278): the block is the section. */}
       {knownTab === 'tasks' && (showTaskList || canAddTask) && (
@@ -368,9 +363,7 @@ const IncidentDetail: React.FC = () => {
       )}
 
       {knownTab === 'overview' && (incident.root_cause || rootCauseOpen) && (
-        <Card variant="bare" className="mb-4">
-          <CardHead subline={t('recordFrame.rootCause', 'The recorded cause of this issue.')}>{t('rootCause.heading', 'Root cause')}</CardHead>
-          <CardPad>
+        <RecordSection className="mb-4" title={t('rootCause.heading', 'Root cause')} subline={t('recordFrame.rootCause', 'The recorded cause of this issue.')}>
             <IncidentRootCause
               value={incident.root_cause ?? null}
               canEdit={canEditRootCause}
@@ -382,27 +375,20 @@ const IncidentDetail: React.FC = () => {
               }}
               onError={onMutationError}
             />
-          </CardPad>
-        </Card>
+        </RecordSection>
       )}
 
-      {knownTab === 'photos' && <Card variant="bare" className="mb-4">
-        <CardHead subline={t('recordFrame.photos', 'Evidence attached to this issue.')}>{t('detail.photos', 'Photos')}</CardHead>
-        <CardPad>
+      {knownTab === 'photos' && <RecordSection className="mb-4" title={t('detail.photos', 'Photos')} subline={t('recordFrame.photos', 'Evidence attached to this issue.')}>
           <IncidentEvidence incident={incident} files={files.data ?? []} canAdd={canAddEvidence && incident.status !== 'Closed'} />
-        </CardPad>
-      </Card>}
+      </RecordSection>}
 
-      {knownTab === 'overview' && <Card variant="bare">
-        <CardHead subline={t('recordFrame.description', 'What was reported.')}>{t('detail.description', 'Description')}</CardHead>
-        <CardPad>
+      {knownTab === 'overview' && <RecordSection title={t('detail.description', 'Description')} subline={t('recordFrame.description', 'What was reported.')}>
           {incident.description ? (
             <p className="whitespace-pre-wrap text-control leading-relaxed">{incident.description}</p>
           ) : (
             <p className="text-control text-muted-foreground">{t('detail.noDescription', 'No description was recorded.')}</p>
           )}
-        </CardPad>
-      </Card>}
+      </RecordSection>}
       </div>
 
       {/* Edit modal (managers only) — reuses the shared File/Edit form. */}

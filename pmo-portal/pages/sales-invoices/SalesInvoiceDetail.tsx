@@ -12,6 +12,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { RecordActivity } from '@/src/components/blocks/RecordActivity';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { invoiceTimelineSteps } from './invoiceTimeline';
 import { usePermission } from '@/src/auth/usePermission';
@@ -156,6 +157,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
               onChange={() => {}}
               ariaLabel={t('finance:record.invoiceSections', 'Invoice sections')}
               idBase="sales-invoice"
+              sidePanel={<RecordActivity key={viewTarget.id} title={t('finance:record.activity', 'Activity')} entityType="sales_invoice" entityId={viewTarget.id} />}
               header={<RecordHeader
               panelInset
               className={cn(viewTargetNumber && '[&_h1]:whitespace-normal [&_h1]:overflow-visible [&_h1]:text-clip')}

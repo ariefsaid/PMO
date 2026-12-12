@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Figure } from '@/src/components/blocks/figures';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -84,6 +87,11 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
   const title = odoo && !number
     ? t('finance:receipts.incomingPaymentUnnumbered', 'Incoming payment, not numbered yet')
     : t('finance:receipts.incomingPaymentTitle', 'Incoming payment {{number}}', { number: number ?? receipt.id });
+  const invoicesLink = receipt.customer_id ? (
+    <Link to={`/finance/receivables?view=invoices&customer=${encodeURIComponent(receipt.customer_id)}`} className={buttonClasses('outline', 'sm')}>
+      {t('uxs06.openClientInvoices', "Open client's invoices")}
+    </Link>
+  ) : null;
 
   return (
     <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
@@ -115,33 +123,19 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         ]}
       />}
       >
-      <dl className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      <RecordSection title={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')} actions={allocations && allocations.length > 0 ? invoicesLink : undefined}>
+      {facts.length > 0 && <dl className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
         {facts.map((f) => (
           <div key={f.label}>
             <dt className="text-control text-muted-foreground">{f.label}</dt>
             <dd data-testid={f.testId} className="mt-0.5 text-control">{f.value}</dd>
           </div>
         ))}
-      </dl>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-heading font-semibold">{t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')}</h2>
-        {receipt.customer_id && (
-          <Link
-            to={`/finance/receivables?view=invoices&customer=${encodeURIComponent(receipt.customer_id)}`}
-            className="touch-target touch-target-overlay inline-flex items-center rounded-sm text-control text-primary-text hover:underline focus-visible:underline"
-          >
-            {t('uxs06.openClientInvoices', "Open client's invoices")}
-          </Link>
-        )}
-      </div>
+      </dl>}
       {allocations === null ? (
-        <p className="text-sm text-muted-foreground">
-          {t('uxs06.coverageUnknown', 'The accounting system has not reported which invoices this receipt settled.')}
-        </p>
+        <RecordEmptyState title={t('finance:receipts.allocationsUnavailable', 'Allocation details unavailable')} description={t('uxs06.coverageUnknown', 'The accounting system has not reported which invoices this receipt settled.')} action={invoicesLink} />
       ) : allocations.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('uxs06.onAccount', 'This receipt is not applied to any invoice. The cash is held on account.')}
-        </p>
+        <RecordEmptyState title={t('finance:receipts.noAllocations', 'No invoices allocated')} description={t('uxs06.onAccount', 'This receipt is not applied to any invoice. The cash is held on account.')} action={invoicesLink} />
       ) : (
         <DataTable
           rows={allocations.map((allocation, index) => ({ ...allocation, rowKey: `${allocation.invoice_number}-${index}` }))}
@@ -151,6 +145,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
           accessibleName={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')}
         />
       )}
+      </RecordSection>
       </RecordShell>
     </main>
   );

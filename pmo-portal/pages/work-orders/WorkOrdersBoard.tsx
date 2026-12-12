@@ -161,11 +161,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     if (!billing) return null;
     const milestone = deriveBillingMilestoneStatus(row.status, billing);
     return <Tooltip content={ts('project:projectDetail.billingMilestones.statusSource', "Source: this work order's invoices and drafts (Contract & billing).")}>
-      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0}>
-        <StatusPill record="billingMilestone" state={milestone.status}>
-          {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : undefined}
-        </StatusPill>
-        {milestone.overInvoiced && <StatusPill record="billingMilestone" state="overInvoiced" />}
+      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0} className="text-control text-muted-foreground">
+        {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : statusLabel('billingMilestone', milestone.status, ts)}
+        {milestone.overInvoiced && <> · {statusLabel('billingMilestone', 'overInvoiced', ts)}</>}
       </span>
     </Tooltip>;
   }, [canBilling, projectBillingByOrder, projectId, ts]);
@@ -195,7 +193,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), exportValue: (r) => r.wo_number ?? '' },
     ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
-    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-col items-start gap-1">
+    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
       {billingMilestonePill(r)}
     </div>,

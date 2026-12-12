@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RecordMenu, type RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { listReturnNavigation } from '@/src/lib/listReturnContext';
@@ -62,6 +63,7 @@ const DealBand: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
   if (!d.isDesktop) {
     return (
       <>
+        <RecordSection title={t('sales:options.decisionBand', 'Where this stands')}>
         <div className="mb-4 space-y-3">
           {!d.canTransition ? (
             <p className="line-clamp-1 text-sm text-muted-foreground">{t('projectDetail.pipeline.readOnlyShort', 'Project manager manages this pipeline.')}</p>
@@ -92,13 +94,14 @@ const DealBand: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
             {backLink}
           </div>}
         </details>
+        </RecordSection>
         <DealDialogs d={d} />
       </>
     );
   }
   return (
     <>
-      <section aria-label={t('sales:options.decisionBand', 'Where this stands')} className="panel-card grid gap-6 p-[var(--panel-inset)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <RecordSection title={t('sales:options.decisionBand', 'Where this stands')} bodyClassName="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="min-w-0 space-y-4">
           <div className="flex items-center gap-2">
             <span className="text-control font-medium text-muted-foreground">{t('projectDetail.pipeline.currentStage', 'Current stage')}</span>
@@ -108,7 +111,7 @@ const DealBand: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
           {backLink}
         </div>
         <div className="min-w-0 space-y-4">{figures}{journey}<History projectId={project.id} /></div>
-      </section>
+      </RecordSection>
       <DealDialogs d={d} />
     </>
   );

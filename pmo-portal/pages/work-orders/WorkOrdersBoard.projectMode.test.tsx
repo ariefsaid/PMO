@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -15,10 +15,11 @@ const h = vi.hoisted(() => ({
   lineEnabled: [] as boolean[],
   acceptanceEnabled: [] as boolean[],
   billingEnabled: [] as boolean[],
+  billing: [] as Array<Record<string, unknown>>,
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [] as Array<{ id: string; code: string; name: string; archived_at: null }>,
 }));
-vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_id: string, enabled: boolean) => { h.billingEnabled.push(enabled); return { data: [], isPending: false, isError: false }; } }));
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_id: string, enabled: boolean) => { h.billingEnabled.push(enabled); return { data: h.billing, isPending: false, isError: false }; } }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, lists: { areas: h.areas, groups: h.groups, liveAreas: h.areas.filter((entry) => !entry.archived_at), liveGroups: h.groups.filter((entry) => !entry.archived_at), hasLists: h.areas.length > 0 || h.groups.length > 0 }, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
@@ -59,6 +60,7 @@ beforeEach(() => {
   ];
   h.acceptances = [];
   h.canBilling = false;
+  h.billing = [];
   h.groups = [];
   h.disciplines = [{ id: 'd-electrical', name: 'Electrical' }];
   h.lineEnabled.length = 0;
@@ -67,6 +69,16 @@ beforeEach(() => {
 });
 
 describe('project WorkOrdersBoard', () => {
+  it('shows the order status as one badge while retaining the billing milestone as text', () => {
+    h.canBilling = true;
+    h.billing = [{ workOrderId: 'wo-1', projectId: 'p1', status: 'Issued', currency: 'USD', orderNet: 100, invoiced: 0, pending: 0, paid: 0, remaining: 100, figuresComplete: true, lineCount: 1, unpaidCount: 0 }];
+    renderBoard();
+    const row = screen.getByText('Bridge work').closest('tr')!;
+    const billing = within(row).getByTestId('billing-milestone-wo-1');
+    expect(billing).toHaveTextContent('Planned');
+    expect(billing.querySelector('[data-slot="badge"]')).toBeNull();
+    expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+  });
   it('waits for first content to read billing, or starts it when row actions open', async () => {
     h.canBilling = true;
     render(<MemoryRouter><AfterFirstDataContext.Provider value={false}>

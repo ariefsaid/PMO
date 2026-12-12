@@ -7,8 +7,10 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { RecordActivity } from '@/src/components/blocks/RecordActivity';
 import { ListState } from '@/src/components/blocks/ListState';
 import { CommentsSection } from '@/src/components/comments/CommentsSection';
+import { CommentComposer } from '@/src/components/comments/CommentComposer';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { KIND_FILTERS } from '@/src/components/history/historyFields';
 import { filterLabels } from '@/src/components/history/historyLabels';
@@ -20,7 +22,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 type ActivityView = 'all' | 'comments' | 'changes';
 
 /** Activity = the project's conversation and its change history, two views of one job (UX NV3). */
-export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; title?: string }> = ({ projectId, compact = false, title }) => {
+export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; title?: string; side?: boolean; onHistoryCount?: (count: number | null, hasMore: boolean) => void }> = ({ projectId, compact = false, title, side = false, onHistoryCount }) => {
   const { t } = useTranslation('project');
   // The record-kind chips read their words from the same map the history uses (one name per state),
   // and those keys live in the default catalogue — the record tabs' own words.
@@ -86,9 +88,9 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
         ]}
       />
       {(view === 'all' || view === 'changes') && (
-        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} />
+        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} />
       )}
-      {(view === 'all' || view === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle />}
+      {(view === 'all' || view === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
 
     </>
   );
@@ -97,12 +99,21 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
   // IS the title and the named region the record page (and its journey) reaches for.
   if (!compact) return <div className="flex min-w-0 flex-col gap-4">{drawerBody}</div>;
   const cardTitle = title ?? t('projectDetail.activity.title', 'Activity');
+  if (side) return <div className="flex min-w-0 flex-col gap-4">{compactBody}</div>;
   return (
     <Card role="region" aria-label={cardTitle} className="min-w-0">
       <CardHead subline={t('recordFrame.activity', 'Notes and changes on this project.')}>{cardTitle}</CardHead>
       <CardPad className="flex min-w-0 flex-col gap-4">{compactBody}</CardPad>
     </Card>
   );
+};
+
+/** Reuses the project's existing conversation and change history in the record side column. */
+export const ProjectSideActivity: React.FC<{ projectId: string; title?: string }> = ({ projectId, title }) => {
+  const { t } = useTranslation('project');
+  return <RecordActivity title={title ?? t('projectDetail.activity.title', 'Activity')} description={t('recordFrame.activity', 'Notes and changes on this project.')} entityType="project" entityId={projectId} includeChildren footer={<div className="w-full"><CommentComposer key={projectId} entityType="project" entityId={projectId} /></div>}>
+    {(onCountChange) => <ProjectActivity projectId={projectId} compact side onHistoryCount={onCountChange} />}
+  </RecordActivity>;
 };
 
 /** The signed-in person's open tasks on this project — the engineer's overview lead. */

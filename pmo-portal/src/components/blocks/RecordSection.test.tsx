@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('keeps an optional section badge beside its title without changing the region name', () => {
+    render(<RecordSection title="Lines" badge={<span>4 lines</span>}>body</RecordSection>);
+    const region = screen.getByRole('region', { name: 'Lines' });
+    expect(region).toContainElement(screen.getByText('4 lines'));
+    expect(screen.getByRole('heading', { name: 'Lines' })).not.toHaveTextContent('4 lines');
+  });
   it('shows its title as an h2 heading', () => {
     render(<RecordSection title="Lines">body</RecordSection>);
     expect(screen.getByRole('heading', { level: 2, name: 'Lines' })).toBeInTheDocument();
