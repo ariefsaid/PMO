@@ -73,6 +73,11 @@ vi.mock('./work-order-detail/ConsumablePlanSection', () => ({
 vi.mock('./stock/WorkOrderStockBalance', () => ({ WorkOrderStockBalance: (p: { workOrderId: string; currency: string }) => <div data-testid="wo-stock-stub">{`${p.workOrderId}|${p.currency}`}</div> }));
 vi.mock('./work-order-detail/InspectionsSection', () => ({ InspectionsSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="inspections-section">{workOrderId}</div> }));
 vi.mock('./work-order-detail/ResponsiblePersonSection', () => ({ ResponsiblePersonSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="responsible-person-stub">{workOrderId}</div> }));
+// #3490: the strip's position is what this page owns; the safety panel has its own test (SafetySection.test.tsx).
+vi.mock('./work-order-detail/SafetySection', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./work-order-detail/SafetySection')>(),
+  SafetyTodayLink: () => <div data-testid="safety-today-strip" />,
+}));
 const listModuleLoads = vi.hoisted(() => [] as string[]);
 vi.mock('./project-detail/tabs/TasksTab', () => { listModuleLoads.push('tasks'); return ({ default: (p: { projectId: string; workOrderId?: string }) => <div data-testid="wo-tasks-tab-stub">{`${p.projectId}|${p.workOrderId ?? ''}`}</div> }); });
 vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); return ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }); });
@@ -390,6 +395,25 @@ describe('WorkOrderDetail', () => {
     expect(within(trail).getByText('WO-0007')).toBeInTheDocument();
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
+  });
+  it('#3490 keeps the page help control on the title row and out of the open area', async () => {
+    await renderPage('cost');
+    const help = await screen.findByRole('button', { name: 'About Cost and plan' });
+    // The action zone is the end of the title row, inside the record header.
+    expect(screen.getByTestId('record-header-actions')).toContainElement(help);
+    expect(screen.getByTestId('record-header')).toContainElement(help);
+    expect(screen.getByTestId('wo-area-cost')).not.toContainElement(help);
+  });
+  it('#3490 places the safety strip above the tab bar, outside both the tabs and the open area', async () => {
+    await renderPage();
+    const strip = screen.getByTestId('safety-today-strip');
+    const tabs = screen.getByTestId('wo-area-tabs');
+    expect(tabs).not.toContainElement(strip);
+    expect(screen.getByTestId('wo-area-scope')).not.toContainElement(strip);
+    // Tabs follow the strip in the page order: the strip sits between the header and the section navigation.
+    expect(strip.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The band closes with the standard section gap, so it never sits flush on the tab bar.
+    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-section)]');
   });
   it('#3282 places ResponsiblePersonSection in the Scope tab', async () => {
     await renderPage();
