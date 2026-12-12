@@ -1,5 +1,6 @@
 import React from 'react';
-import { Figure, StatTiles } from '@/src/components/blocks/figures';
+import { Figure } from '@/src/components/blocks/figures';
+import { ListFigureBandFrame, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -256,7 +257,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {contractTools && <div className="mb-4 min-w-0">{contractTools}</div>}
           {isCascadeError && <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
-          <ol className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-3" aria-label={t('projectDetail.cascade.title', 'Contract')}>
+          <ListFigureBandFrame as="ol" className="rounded-md border border-border" aria-label={t('projectDetail.cascade.title', 'Contract')}>
             <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
               <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={percent(ordered)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
@@ -275,7 +276,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
               caption={invoiceRows.length === 0 || settlement?.gross == null ? undefined : t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: tableMoney(settlement.gross), interpolation: { escapeValue: false } })}
               detail={t('projectDetail.cascade.source.paid', 'Source: invoice amount including tax, less the accounting balance outstanding.')}
             />}
-          </ol>
+          </ListFigureBandFrame>
           {canViewMoney && !projectFinances.isPending && settlementReading !== null && settlement === null && <p role="status" data-testid="contract-mixed-currency" className="mt-1 text-sm text-muted-foreground">{contractInvoiceFigure.amount === null ? t('projectDetail.cascade.mixedCurrencyNote', 'Invoiced and paid are left out because the invoices are not all in the project currency') : t('projectDetail.cascade.mixedCurrencyNotePaid', 'Paid is left out because the invoices are not all in the project currency')}</p>}
           {(hasCustomerOrders || (overdue ?? 0) > 0 || overdueUnknown) && <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {hasCustomerOrders && (billableAmountUnavailable ? (
@@ -450,26 +451,21 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
 };
 
 const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string; lead?: boolean }> = ({ label, value, percentage, caption, detail, lead = false }) => {
-  if (lead) return (
-    <li aria-label={`${label} ${value}${caption ? ` ${caption}` : ''}`} className="min-w-0">
-      <StatTiles columns={1} tiles={[{ label: <Tooltip content={detail}><span className="cursor-help">{label}</span></Tooltip>, value, sub: caption }]} />
-    </li>
-  );
   return (
-    <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className="min-w-0">
+    <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className={LIST_BAND_CELL_CLASS}>
       <div className="block">
         <Tooltip content={detail}>
-          <span className="block w-fit cursor-help text-sm text-muted-foreground">{label}</span>
+          <span tabIndex={0} className="block w-fit cursor-help text-sm text-muted-foreground">{label}</span>
         </Tooltip>
       </div>
-      <div className="mt-1 block">
-        <Tooltip content={detail}><Figure className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
+      <div className="block">
+        <Tooltip content={detail}><Figure tabIndex={0} tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
       </div>
-      {percentage != null && percentage >= 0 && <span className="mt-2 block w-full max-w-36">
+      {percentage != null && percentage >= 0 && <span className="block w-full max-w-36">
         <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />
       </span>}
-      {percentage != null && percentage < 0 && <span className="mt-2 block text-sm tabular-nums text-muted-foreground">{percentage}%</span>}
-      {caption && <span className="mt-3 block text-sm text-muted-foreground">{caption}</span>}
+      {percentage != null && percentage < 0 && <span className="block text-sm tabular-nums text-muted-foreground">{percentage}%</span>}
+      {caption && <span className="block text-sm text-muted-foreground">{caption}</span>}
     </li>
   );
 };

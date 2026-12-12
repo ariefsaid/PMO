@@ -141,6 +141,8 @@ export interface KPIRowProps {
   panelInset?: boolean;
   /** Compact figure band joined to a list. */
   band?: boolean;
+  /** Give a standalone band its own outer frame. */
+  framed?: boolean;
 }
 
 /**
@@ -148,13 +150,14 @@ export interface KPIRowProps {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false, framed = false }) => (
   <section
     aria-label={ariaLabel}
     tabIndex={band ? 0 : undefined}
     className={cn(
       band ? LIST_BAND_CLASS : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-      !band && className,
+      band && framed && 'rounded-lg border border-border',
+      className,
     )}
   >
     <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
@@ -209,7 +212,7 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    row === 'band' ? LIST_BAND_CELL_CLASS : cn(
+    row === 'band' ? cn(LIST_BAND_CELL_CLASS, icon && 'pl-12') : cn(
       'relative flex min-w-0 flex-col',
       'h-full gap-2 rounded-xl border border-border p-3',
       tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
@@ -225,9 +228,10 @@ export function KPITile({
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
     <div className={cn('flex items-center gap-2', icon && row !== 'band' && 'min-h-8 items-start min-[900px]:min-h-10', row === 'panel' && 'min-[900px]:self-start')}>
-      {icon && row !== 'band' && <span aria-hidden
+      {icon && <span aria-hidden
         className={cn(
-          'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
+          'grid shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
+          row === 'band' ? 'absolute left-3 top-1/2 size-7 -translate-y-1/2' : 'size-8',
           ICON_TONE[TONE_ROLE[tone]]
         )}
       >

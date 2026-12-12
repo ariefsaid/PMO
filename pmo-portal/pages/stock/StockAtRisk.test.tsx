@@ -8,6 +8,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
+import stockId from '@/public/locales/id/stock.json';
 
 const { reports } = vi.hoisted(() => ({ reports: { atRisk: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { reports } } }));
@@ -40,6 +41,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('StockAtRisk (#2694)', () => {
+  it('uses the same name for the page and its stock tab', async () => {
+    expect(stockId.atRisk.title).toBe(stockId.tabs.atRisk);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'At risk' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'At risk' })).toBeInTheDocument();
+  });
+
   it('AC-SAR-301 the report leads with the exposed location and shows held value, cover and at risk beside it', async () => {
     renderPage();
     const table = await screen.findByRole('table');

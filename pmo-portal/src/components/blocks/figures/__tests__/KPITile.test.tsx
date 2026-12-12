@@ -7,6 +7,12 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
+  it('keeps the coloured icon in a joined standalone figure strip', () => {
+    const { container } = render(<KPIRow band framed aria-label="Figures"><KPITile icon="dollar" tone="red" label="Margin" value="$1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('border');
+    expect(container.querySelector('span.grid')).toHaveClass('bg-hl-figure-danger-ink');
+  });
+
   it('shows the sublabel under the label and retains the footer fact', () => {
     const { container } = render(<KPITile icon="doc" tone="blue" label="Contract on hand" sublabel="excl. tax" value="$1M" caption="225 with a signed contract" />);
     const label = screen.getByText('Contract on hand');

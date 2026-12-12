@@ -6,6 +6,7 @@ import { PaginationFooter } from '@/src/components/templates/table/PaginationFoo
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -174,24 +175,11 @@ const BillingPlan: React.FC = () => {
           </div>
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
-        <dl className="mt-2 grid grid-cols-1 gap-2 text-control sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">{t('billingPlan.target', 'Target')}</dt>
-            <dd data-testid="billing-plan-target">
-              {target ? <Figure>{fmt(target.amount, target.currency)}</Figure> : t('billingPlan.noTarget', 'No target set')}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount })}</dt>
-            <dd data-testid="billing-plan-picked"><Figure>{fmt(totals.counted, totals.countedCurrency)}</Figure></dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target')}</dt>
-            <dd data-testid="billing-plan-remaining">
-              {totals.remaining === null ? '—' : <Figure>{fmt(Math.abs(totals.remaining), totals.countedCurrency)}</Figure>}
-            </dd>
-          </div>
-        </dl>
+        <ListFigureBand className="mt-2 rounded-md border border-border" items={[
+          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set'), valueTestId: 'billing-plan-target' },
+          { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), value: fmt(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
+          { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), value: totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency), valueTestId: 'billing-plan-remaining' },
+        ]} />
         {overCount > 0 && (
           <p data-testid="billing-plan-over-count" className="mt-2 text-control text-muted-foreground">
             {t('billingPlan.overCount', { count: overCount, defaultValue_one: '{{count}} line is over the day limit', defaultValue_other: '{{count}} lines are over the day limit' })}

@@ -777,7 +777,7 @@
     }
   },
   "atRisk": {
-    "title": "Stock value cover",
+    "title": "At risk",
     "count": "{{count}} locations",
     "countOne": "1 location",
     "columns": {

@@ -189,7 +189,7 @@ const BillingBoard: React.FC = () => {
       dashboard
       title={t('billingBoard.title', 'Billing board')}
       count={query.isSuccess ? total : undefined}
-      summary={query.isSuccess ? <KPIRow className="grid-cols-1 sm:grid-cols-3"><KPITile icon="invoices" tone="blue" label={t('billingBoard.claimCount', 'Claims')} value={total} testId="billing-claim-count" /></KPIRow> : undefined}
+      summary={query.isSuccess ? <KPIRow band framed><KPITile icon="invoices" tone="blue" label={t('billingBoard.claimCount', 'Claims')} value={total} testId="billing-claim-count" /></KPIRow> : undefined}
       headerSecondaryActions={<BillingPlanLink />}
       banner={query.isSuccess && query.data.truncated ? (
         <p role="status" data-testid="billing-board-truncated" className="mb-3 text-control text-muted-foreground">

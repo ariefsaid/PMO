@@ -593,11 +593,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       <div className="flex min-w-0 flex-col">
       <div className="order-2 mt-6 md:order-1 md:mt-0">
       {isPending && !pack ? (
-        <KPIRow aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="mb-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
+        <KPIRow band framed aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="mb-3">
           {figureSpecs.map((spec) => <KPITile key={spec.key} loading tone="blue" icon="grid" label={spec.label} value="" />)}
         </KPIRow>
       ) : showFigures && homeMonth && (
-        <KPIRow aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="mb-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
+        <KPIRow band framed aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="mb-3">
           {figureSpecs.map((spec) => {
             const tile = tileFor(spec);
             return (

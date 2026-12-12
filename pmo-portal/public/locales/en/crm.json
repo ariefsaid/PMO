@@ -82,6 +82,13 @@
   },
   "companies": {
     "countSummary": "{{count}} companies, {{clients}} clients, {{suppliers}} suppliers",
+    "countSummaryDetailed": "{{count}} companies, {{clients}}, {{suppliers}}, {{internal}}",
+    "clientCount_one": "{{count}} client",
+    "clientCount_other": "{{count}} clients",
+    "supplierCount_one": "{{count}} supplier",
+    "supplierCount_other": "{{count}} suppliers",
+    "internalCount_one": "{{count}} internal",
+    "internalCount_other": "{{count}} internal",
     "count_one": "{{count}} company",
     "count_other": "{{count}} companies",
     "columns": {"contacts": "Contacts", "projects": "Active projects", "reference": "Reference", "address": "Address", "paymentTerms": "Payment terms", "days_one": "{{count}} day", "days_other": "{{count}} days"},

@@ -162,6 +162,12 @@ describe('ERP setup checklist', () => {
     expect(screen.queryByRole('button',{name:'Choose information to keep updated'})).not.toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Review work and billing settings'})).not.toBeInTheDocument();
   });
+  it('distinguishes a connection from setup that a read-only viewer cannot verify', async () => {
+    wrapWithRole('Engineer', <IntegrationsView />);
+    const card = document.querySelector('[data-tier="erpnext"]') as HTMLElement;
+    expect(within(card).getByText('Connected')).toBeInTheDocument();
+    expect(within(card).getByText('Setup status is not available to you. Ask an administrator to check setup.')).toBeInTheDocument();
+  });
 })
 
 describe('ERP domain setup actions', () => {

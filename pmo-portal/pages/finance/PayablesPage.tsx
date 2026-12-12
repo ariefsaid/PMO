@@ -307,7 +307,7 @@ const PayablesPage: React.FC = () => {
         <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
       </section></div>}
       {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={payablesPosition.retryAge} className="mb-5" />}
-      {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
+      {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip band kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
     </div>,
   };
 

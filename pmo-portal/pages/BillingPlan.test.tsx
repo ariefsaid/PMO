@@ -57,6 +57,14 @@ const renderPlan = () => render(<MemoryRouter><BillingPlan /></MemoryRouter>);
 const settings: PlanSettings = { monthlyTarget: 10000, targetCurrency: 'IDR', reminderOn: false, monthTargets: [] };
 
 describe('BillingPlan', () => {
+  it('keeps the three monthly figures together in the shared strip', () => {
+    renderPlan();
+    const strip = within(screen.getByTestId('billing-plan-summary')).getByTestId('list-figure-band');
+    expect(within(strip).getByTestId('billing-plan-target')).toBeInTheDocument();
+    expect(within(strip).getByTestId('billing-plan-picked')).toBeInTheDocument();
+    expect(within(strip).getByTestId('billing-plan-remaining')).toBeInTheDocument();
+  });
+
   it('T8 renders inside the list page template, with the settings action in its header', () => {
     setRows([line({ key: 'a', value: 7000 })]);
     renderPlan();

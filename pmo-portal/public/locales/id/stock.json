@@ -777,7 +777,7 @@
     }
   },
   "atRisk": {
-    "title": "Perlindungan nilai stok",
+    "title": "Risiko",
     "count": "{{count}} lokasi",
     "countOne": "1 lokasi",
     "columns": {
