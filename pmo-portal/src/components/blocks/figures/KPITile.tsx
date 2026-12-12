@@ -172,6 +172,7 @@ export function KPITile({
   help,
   helpLabel,
   caption: captionProp,
+  captionWrap,
   nowrapLabel = false,
   captionNote,
   vs,
