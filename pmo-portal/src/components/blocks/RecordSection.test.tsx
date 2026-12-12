@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RecordSection } from './RecordSection';
+import { RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
   it('shows its title as an h2 heading', () => {
@@ -17,5 +17,45 @@ describe('RecordSection', () => {
   it('renders no action slot when none is given', () => {
     render(<RecordSection title="Plain">x</RecordSection>);
     expect(screen.queryByTestId('record-section-actions')).toBeNull();
+  });
+});
+
+describe('RecordSection spacing', () => {
+  const headingRow = () => screen.getByRole('heading', { level: 2 }).parentElement!;
+
+  it('pads the heading and the body on the card inset', () => {
+    render(<RecordSection title="Lines">body</RecordSection>);
+    expect(headingRow()).toHaveClass('px-[var(--space-content-inset)]', 'pt-[var(--space-content-inset)]');
+    expect(screen.getByText('body')).toHaveClass(
+      'px-[var(--space-content-inset)]',
+      'pb-[var(--space-content-inset)]',
+    );
+  });
+
+  it('leaves the 16px heading gap above the body', () => {
+    render(<RecordSection title="Lines">body</RecordSection>);
+    expect(headingRow()).toHaveClass('pb-[var(--space-group)]');
+  });
+
+  it('pads a heading-only panel on the inset top and bottom', () => {
+    render(<RecordSection title="Plain" />);
+    expect(headingRow()).toHaveClass(
+      'pt-[var(--space-content-inset)]',
+      'pb-[var(--space-content-inset)]',
+    );
+    expect(headingRow()).not.toHaveClass('pb-[var(--space-group)]');
+  });
+});
+
+describe('RecordStack', () => {
+  it('separates its panels by the section gap', () => {
+    const { container } = render(
+      <RecordStack>
+        <RecordSection title="A" />
+        <RecordSection title="B" />
+      </RecordStack>,
+    );
+    expect(container.firstElementChild).toHaveClass('gap-[var(--space-section)]');
+    expect(container.firstElementChild).not.toHaveClass('gap-3');
   });
 });
