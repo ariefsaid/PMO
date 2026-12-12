@@ -583,7 +583,7 @@ export function DataTable<Row>({
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}
-      {isDesktop && useGrid ? (
+      {state === 'empty' ? listStateNode : isDesktop && useGrid ? (
         <DataTableGrid
           // The grid reads its open groups when it mounts; a new set of groups mounts it afresh.
           key={groupBy ? `groups:${[...new Set(displayRows.map(groupBy))].join('|')}` : 'flat'}

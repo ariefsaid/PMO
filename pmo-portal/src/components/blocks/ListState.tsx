@@ -403,7 +403,7 @@ export const ListState: React.FC<ListStateProps> = ({
     <div
       data-testid={testId}
       className={cn(
-        'flex flex-col items-start justify-start gap-3 px-6 py-6 text-left',
+        'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
         className
       )}
     >

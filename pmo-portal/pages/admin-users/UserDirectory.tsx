@@ -23,7 +23,7 @@ import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useAllCrewMembers } from '@/src/hooks/useCrews';
 import { usePeople } from '@/src/hooks/usePeople';
-import { formatCalendarDayInTimeZone, formatNumberWhole } from '@/src/lib/format';
+import { formatCalendarDayInTimeZone } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
@@ -294,7 +294,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-          <FunnelIcon aria-hidden />{t('administration:admin.users.filters.button', 'Filters')}
+          <FunnelIcon aria-hidden />{t('administration:admin.users.filters.button', 'Add filter')}
           {filterCount > 0 && <Badge variant="secondary" radius="full" className="tabular-nums">{filterCount}</Badge>}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-auto min-w-52">
@@ -322,7 +322,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
 
   return (
     <div className="min-w-0">
-    {embedded && state === undefined && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{formatNumberWhole(total)}</Badge></AdministrationTitleAddon>}
+    {embedded && state === undefined && <AdministrationTitleAddon><span data-testid="list-page-count" className="text-muted-foreground tabular-nums">{t('administration:admin.users.countLine', { count: total, defaultValue: '{{count}} users' })}</span></AdministrationTitleAddon>}
     {embedded && actions && <AdministrationActions>{actions}</AdministrationActions>}
     <ListPage
       title={title ?? t('admin.users.allUsers', 'All users')}

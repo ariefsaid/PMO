@@ -41,6 +41,11 @@ afterEach(() => {
 });
 
 describe('Assembled ListPage block', () => {
+  it('places an embedded list export menu in its parent header', () => {
+    render(<ListPage title="Receivables" embeddedExportToHeader><ListPage title="Invoices" hideHeader exportImport={{ content: <button>Export invoices</button> }} /></ListPage>);
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: 'Export & import' })).toBeInTheDocument();
+  });
+
   it('reserves disabled search, view, filter, group and columns slots while their config is pending', () => {
     render(
       <ListPage

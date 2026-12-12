@@ -758,8 +758,9 @@
       "search": {
         "contains": "contains"
       },
+      "countLine": "{{count}} users",
       "filters": {
-        "button": "Filters",
+        "button": "Add filter",
         "allStatus": "All",
         "clear": "Clear"
       },

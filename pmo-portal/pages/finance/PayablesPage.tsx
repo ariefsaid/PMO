@@ -332,13 +332,13 @@ const PayablesPage: React.FC = () => {
       }}
       activeFilterCount={overdueFilter ? 1 : 0}
       filterBuilder={<div className="flex min-w-0 flex-wrap items-center gap-2">
-        {overdueFilterControl}
         <ListFilterChips
           defs={filterDefs}
           values={{ status: statusFilter ?? '', supplier: supplierFilter, project: projectFilter }}
           onChange={(next) => setFilters({ status: next.status ?? '', supplier: next.supplier ?? '', project: next.project ?? '' })}
           testId="payables-filters"
         />
+        {overdueFilterControl}
       </div>}
       groupConfig={{
         label: t('financeHub:hub.group.label', 'Group by'),

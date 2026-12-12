@@ -758,8 +758,9 @@
       "search": {
         "contains": "berisi"
       },
+      "countLine": "{{count}} pengguna",
       "filters": {
-        "button": "Filter",
+        "button": "Tambah filter",
         "allStatus": "Semua",
         "clear": "Hapus"
       },

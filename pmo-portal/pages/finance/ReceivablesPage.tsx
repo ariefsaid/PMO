@@ -164,6 +164,8 @@ export default function ReceivablesPage() {
   return (
     <FigureScope>
     <ListPage
+      forceFrame
+      embeddedExportToHeader
       title={t('finance:receivables.title', 'Receivables')}
       countLine={(view === 'invoices' ? pagePosition.invoiceCount : pagePosition.paymentCount) == null ? undefined
         : view === 'invoices' ? t('finance:receivables.invoiceCount', { count: pagePosition.invoiceCount, defaultValue: '{{count}} invoices' })
@@ -181,7 +183,7 @@ export default function ReceivablesPage() {
         {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
       </div>}
     >
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex min-w-0 flex-col">
       <div className="order-2 empty:hidden"><FigureHiddenLine /></div>
 
       <div className="order-4 min-w-0">

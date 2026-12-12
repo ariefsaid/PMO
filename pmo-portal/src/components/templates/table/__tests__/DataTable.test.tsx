@@ -22,6 +22,19 @@ const columns: Column<Row>[] = [
 ];
 
 describe('DataTable', () => {
+  it('keeps the pagination footer on an empty page', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" total={0} pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0–0 of 0');
+  });
+
+  it('hides column headers and centres the empty state while retaining its action', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" emptyTitle="No records yet" emptyAction={{ label: "New record", onClick: vi.fn() }} />);
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
+    expect(screen.getByText('No records yet').parentElement).toHaveClass('items-center');
+    expect(screen.getByRole('button', { name: 'New record' })).toBeInTheDocument();
+  });
+
   it('C8 shared table footer shows the true total and loads the rest of a partial list', async () => {
     const onLoadMore = vi.fn();
     render(

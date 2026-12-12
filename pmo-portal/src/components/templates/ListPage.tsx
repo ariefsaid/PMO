@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -22,6 +23,8 @@ import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 
 export type { ListSummaryConfig, ListSummaryFigure };
+
+const EmbeddedExportTarget = React.createContext<HTMLElement | null>(null);
 
 export interface ListLayoutConfig<L extends string = string> {
   options: ViewOption<L>[];
@@ -152,6 +155,8 @@ export interface ListPageProps {
   layouts?: ListLayoutConfig<string>;
   /** Single Export & import menu in the header (icon + label per #3270) on desktop, Options on narrow. */
   exportImport?: ListExportImportConfig;
+  /** Allow an embedded list to place its export control in this header. */
+  embeddedExportToHeader?: boolean;
   /** Optional secondary header controls (e.g. Work in hand link, Add group menu) before Export & import. */
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
@@ -260,6 +265,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   sectionNavigation,
   layouts,
   exportImport,
+  embeddedExportToHeader = false,
   headerSecondaryActions,
   summary,
   summaryPortal = false,
@@ -303,6 +309,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [tableFooters, setTableFooters] = useState(0);
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
+  const parentExportTarget = React.useContext(EmbeddedExportTarget);
+  const [exportTarget, setExportTarget] = useState<HTMLElement | null>(null);
   const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
   const reportFilterCount = React.useCallback((id: string, count: number | null) => {
     setFilterCounts((previous) => {
@@ -320,7 +328,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
 
   const isAssembled = Boolean(
-    layouts || exportImport || headerSecondaryActions || summary
+    layouts || exportImport || embeddedExportToHeader || headerSecondaryActions || summary
     || searchConfig || viewsConfig || filterBuilder || filterBuilderPending || groupConfig || columnsConfig || showing,
   );
 
@@ -371,7 +379,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   ) : null;
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
-  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu);
+  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader);
   // The wrapper stays whether or not the controls exist yet: when the Export & import menu appears
   // (after the first read), the primary action must keep its place in the tree, or a click that is
   // already under way lands on a button that has just been replaced.
@@ -380,6 +388,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       {hasDesktopHeaderControls && (
         <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
           {headerSecondaryActions}
+          {embeddedExportToHeader && <span ref={setExportTarget} />}
           {!hideHeader && exportImportMenu}
         </span>
       )}
@@ -392,7 +401,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   // --- Assembled toolbar (desktop & narrow) ---
   const hasAssembledToolbar = Boolean(
     searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns
-    || (isWideAssembled && (layoutSwitch || (hideHeader && exportImportMenu)))
+    || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
   );
 
@@ -556,7 +565,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && exportImportMenu),
+      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
@@ -574,8 +583,8 @@ export const ListPage: React.FC<ListPageProps> = ({
               )}
               {renderGroupControl()}
               {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
-              {/* An embedded list hides its header, so its Export & import menu lives in the toolbar. */}
-              {hideHeader && exportImportMenu}
+              {/* An embedded list without a parent header target keeps its export menu here. */}
+              {hideHeader && !parentExportTarget && exportImportMenu}
               {layoutSwitch && <div className="ms-auto shrink-0">{layoutSwitch}</div>}
             </div>
           </Toolbar>
@@ -695,6 +704,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   return (
     <div className={cnMerge('min-w-0', className)}>
+      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
       {dashboard && header}
       {dashboard && sectionNavigation}
       {dashboard && summaryInCard && <div className="mb-4">{React.isValidElement(summaryInCard) ? summaryInCard : <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}</div>}
@@ -716,7 +726,9 @@ export const ListPage: React.FC<ListPageProps> = ({
         {bulkBar}
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager, registerTableFooter }}>
-          <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{children}</ListSummaryTargetContext.Provider>
+          <EmbeddedExportTarget.Provider value={exportTarget}>
+            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{children}</ListSummaryTargetContext.Provider>
+          </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 
         {showingFooterText && (
