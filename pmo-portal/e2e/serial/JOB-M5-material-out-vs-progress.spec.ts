@@ -1,16 +1,16 @@
-// @e2e-isolation: self-isolated — owns its Project Manager login, contract, work order, contract line, material allowance, acceptance, item and yard; sets the organisation's issued-versus-progress threshold for the run and clears it in finally.
-import { managedProject } from "./support/managedProject";
+// @e2e-isolation: serial — sets the organisation-wide issued-versus-progress threshold, and clearing it closes every open ahead alert in the org; owns its Project Manager login, contract, work order, contract line, material allowance, acceptance, item and yard; sets the organisation's issued-versus-progress threshold for the run and clears it in finally.
+import { managedProject } from "../support/managedProject";
 // JOB-M5 (acceptance 01-management, TC-M-05): material out matches progress. A work order with 80% of its material issued
 // and 40% progress: the Project Manager opens the project's Work orders tab, opens the work order's stock, and the issued
 // share is shown against the progress share with a warning. (The acceptance script names "Work orders → [Work order] →
 // Material"; the shipped screen is the work order card's stock section on the project's Work orders tab, walk M5.)
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { need, ok, ORG_ID, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { orgToday } from './support/jobJourney';
-import { roleJobUser } from './support/roleJobUser';
-import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
-import { openWorkOrderArea } from './support/workOrderArea';
+import { need, ok, ORG_ID, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { orgToday } from '../support/jobJourney';
+import { roleJobUser } from '../support/roleJobUser';
+import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
+import { openWorkOrderArea } from '../support/workOrderArea';
 
 test.setTimeout(180_000);
 
