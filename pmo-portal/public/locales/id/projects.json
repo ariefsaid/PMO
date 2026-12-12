@@ -44,10 +44,10 @@
   },
   "groupBy": {
     "label": "Kelompokkan menurut",
-    "none": "Kelompok: Tidak ada",
-    "status": "Kelompok: Status",
-    "pm": "Kelompok: PM",
-    "client": "Kelompok: Klien",
+    "none": "Kelompokkan menurut: Tidak ada",
+    "status": "Kelompokkan menurut: Status",
+    "pm": "Kelompokkan menurut: PM",
+    "client": "Kelompokkan menurut: Klien",
     "noClient": "Tanpa klien"
   },
   "budgetUsedHelp": "Pengeluaran sebagai bagian dari anggaran, sebelum pajak",
@@ -136,6 +136,7 @@
     "inactive": "Nonaktif"
   },
   "health": {
+    "atRiskLabel": "Anggaran berisiko",
     "atRisk": "{{count}} dari {{total}} anggarannya berisiko",
     "overBudget": "{{count}} melebihi anggaran",
     "late": "{{count}} terlambat",

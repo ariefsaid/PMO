@@ -362,9 +362,9 @@ const Companies: React.FC = () => {
         value: groupMode,
         onChange: (next) => extraFilters.setFilter('group', next === 'none' ? '' : next, { replace: true }),
         options: [
-          { value: 'none', label: t('crm:companies.group.none', 'Group: None') },
-          { value: 'type', label: t('crm:companies.group.type', 'Group: Type') },
-          { value: 'risk', label: t('crm:companies.group.risk', 'Group: Supply risk') },
+          { value: 'none', label: t('crm:companies.group.none', 'Group by: None') },
+          { value: 'type', label: t('crm:companies.group.type', 'Group by: Type') },
+          { value: 'risk', label: t('crm:companies.group.risk', 'Group by: Supply risk') },
         ],
       } : undefined}
       columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
@@ -431,6 +431,7 @@ const Companies: React.FC = () => {
           <DataTable<CompanyListRow>
             mobileCardTitle={(c) => <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><span className="min-w-0 [&_.truncate]:whitespace-normal">{columns[0].cell(c)}</span>{columns[1].cell(c)}</span>}
             mobileCardDetails={() => null}
+            cardMenuCorner
             rows={pageRows}
             columns={columns}
             hiddenColumns={columnVisibility.hiddenColumns}

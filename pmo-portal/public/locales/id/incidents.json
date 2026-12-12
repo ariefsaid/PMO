@@ -1,4 +1,10 @@
 {
+  "group": {
+    "none": "Kelompokkan menurut: Tidak ada",
+    "status": "Kelompokkan menurut: Status",
+    "severity": "Kelompokkan menurut: Keparahan",
+    "assignee": "Kelompokkan menurut: Penanggung jawab"
+  },
   "title": "Insiden",
   "file": "Laporkan insiden",
   "edit": "Ubah insiden",

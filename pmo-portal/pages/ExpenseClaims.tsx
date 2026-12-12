@@ -157,7 +157,7 @@ const ExpenseClaims: React.FC = () => {
         label: t('ui:listPage.groupBy', 'Group by'),
         value: groupBy,
         onChange: (value) => setGroupBy(value as typeof groupBy),
-        options: groupOptions,
+        options: groupOptions.map((option) => ({ ...option, label: `${t('ui:listPage.groupBy', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}

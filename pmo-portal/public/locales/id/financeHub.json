@@ -207,9 +207,9 @@
     "openingBalances": "Saldo awal",
     "group": {
       "label": "Kelompokkan",
-      "none": "Kelompok: Tanpa",
-      "supplier": "Kelompok: Pemasok",
-      "project": "Kelompok: Proyek"
+      "none": "Kelompokkan menurut: Tanpa",
+      "supplier": "Kelompokkan menurut: Pemasok",
+      "project": "Kelompokkan menurut: Proyek"
     }
   },
   "nav": {

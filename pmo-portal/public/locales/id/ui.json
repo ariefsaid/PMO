@@ -8,6 +8,7 @@
     "scrollRight": "Gulir tab ke kanan"
   },
   "table": {
+    "scrollHorizontally": "Gulir tabel",
     "columns": "Kolom",
     "resetColumns": "Setel ulang kolom",
     "group": "Kelompokkan",

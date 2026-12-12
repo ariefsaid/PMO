@@ -295,7 +295,8 @@ const Projects: React.FC = () => {
       count={all.length}
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
-      banner={<ProjectsFinding health={health} filter={filter} t={t}
+      summaryFlush
+      summary={<ProjectsFinding health={health} filter={filter} t={t}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
         label: t('projects:groupBy.label', 'Group by'),
@@ -303,10 +304,10 @@ const Projects: React.FC = () => {
         onChange: (next) => setGroupByMode(next as ProjectGroupBy),
         hidden: view !== 'table',
         options: [
-          { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
-          { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
-          { value: 'pm', label: t('projects:groupBy.pm', 'Group: PM') },
-          { value: 'client', label: t('projects:groupBy.client', 'Group: Client') },
+          { value: 'none', label: t('projects:groupBy.none', 'Group by: None') },
+          { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
+          { value: 'pm', label: t('projects:groupBy.pm', 'Group by: PM') },
+          { value: 'client', label: t('projects:groupBy.client', 'Group by: Client') },
         ],
       }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}

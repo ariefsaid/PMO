@@ -75,7 +75,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
   // conditional spread — so the surrounding array literal keeps its contextual `Column` typing.
   const contractColumn: Column<ProjectWithRefs> | null = canViewMoney ? {
     key: 'contract',
-    label: t('projects.columns.contract', 'Contract'),
+    label: sharedBasis ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis }) : t('projects.columns.contract', 'Contract'),
     header: sharedBasis
       ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis })
       : t('projects.columns.contract', 'Contract'),

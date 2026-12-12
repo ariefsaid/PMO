@@ -38,7 +38,8 @@ export interface ListSummaryConfig {
 export const ListPageSummary: React.FC<{
   summary: ListSummaryConfig | React.ReactNode;
   embedded?: boolean;
-}> = ({ summary, embedded = false }) => {
+  flush?: boolean;
+}> = ({ summary, embedded = false, flush = false }) => {
   const { t } = useTranslation('ui');
   const isDesktop = useIsDesktop();
 
@@ -46,7 +47,7 @@ export const ListPageSummary: React.FC<{
 
   if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary || 'tiles' in summary)) {
     return (
-      <div data-testid="list-page-summary" className="border-b px-3 py-2.5 empty:hidden">
+      <div data-testid="list-page-summary" className={cn('border-b empty:hidden', !flush && 'px-3 py-2.5')}>
         {summary as React.ReactNode}
       </div>
     );
@@ -68,14 +69,14 @@ export const ListPageSummary: React.FC<{
   const body = (
     <div className="flex flex-wrap items-stretch">
       {cards.length > 0 && (
-        <div data-testid="list-page-figure-cards" className="grid w-full grid-cols-1 gap-0 sm:grid-cols-3">
-          {cards.map((card, index) => <FigureCard key={card.testId ?? card.label ?? index} {...card} className={cn(card.className, 'grid min-h-14 grid-cols-[auto_1fr] items-center gap-x-2 rounded-none border-0 border-r px-3 py-2 last:border-r-0 [&>span:first-child]:col-span-2 [&>span:nth-child(2)]:mt-0 [&>span:nth-child(2)]:text-base [&>span:nth-child(3)]:mt-0')} />)}
+        <div data-testid="list-page-figure-cards" className="grid w-full grid-flow-col auto-cols-[minmax(10rem,1fr)] gap-0 overflow-x-auto">
+          {cards.map((card, index) => <FigureCard key={card.testId ?? card.label ?? index} {...card} className={cn(card.className, 'rounded-none border-0 border-r last:border-r-0')} />)}
         </div>
       )}
       {exceptions.length > 0 && (
         <div className="flex flex-1 flex-wrap items-stretch">
           {exceptions.map((item) => (
-            <div key={item.key} className="flex min-w-28 flex-1 items-center gap-2 border-r px-3 py-2 text-sm">
+            <div key={item.key} className="flex flex-1 items-center gap-2 border-r px-3 py-2 text-sm">
               {item.onClick ? (
                 <button
                   type="button"

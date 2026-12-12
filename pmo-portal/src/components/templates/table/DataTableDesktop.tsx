@@ -1,3 +1,4 @@
+import { TableScrollControl } from './TableScrollControl';
 import { getNumberLocale } from "@/src/lib/locale/activeLocale";
 import React, { memo, useMemo, useRef } from 'react';
 import { rowContentKey, useLiveRowProps } from '@/src/hooks/useLiveRowProps';
@@ -755,8 +756,9 @@ export function DataTableDesktop<Row>({
       tabIndex={0}
       aria-label={accessibleName}
       data-testid="dt-table-branch"
-      className="relative min-w-0 max-w-full overflow-x-auto"
+      className="relative min-w-0 max-w-full overflow-x-scroll [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-muted [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground"
     >
+      <TableScrollControl scroller={tableBranchRef} />
       <table
         ref={tableRef}
         aria-label={accessibleName}

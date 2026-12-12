@@ -13,6 +13,8 @@ import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDi
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
+import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
+import { ListSummaryTargetContext } from './ListSummaryTargetContext';
 import { StatTiles } from '@/src/components/blocks/figures';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
@@ -145,12 +147,17 @@ export interface ListPageProps {
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
   summary?: ListSummaryConfig | React.ReactNode;
+  /** A child-owned figure strip is rendered into the frame above the toolbar. */
+  summaryPortal?: boolean;
+  summaryFlush?: boolean;
   /** Config-driven search input in the toolbar. */
   searchConfig?: ListSearchConfig;
   /** Config-driven view pills (All / My… / presets) + savedViewsSlot seam for #3280. */
   viewsConfig?: ListViewsConfig<string>;
   /** Config-driven `+ Add filter` chips and Clear all control. */
   filterBuilder?: React.ReactNode;
+  /** Active filters outside the shared chip builders. */
+  activeFilterCount?: number;
   /** Reserve the filter row with an inert placeholder until the filter block is ready. */
   filterBuilderPending?: boolean;
   /** Config-driven Group selector in the toolbar. */
@@ -256,9 +263,12 @@ export const ListPage: React.FC<ListPageProps> = ({
   exportImport,
   headerSecondaryActions,
   summary,
+  summaryPortal = false,
+  summaryFlush = false,
   searchConfig,
   viewsConfig,
   filterBuilder,
+  activeFilterCount = 0,
   filterBuilderPending = false,
   groupConfig,
   columnsConfig,
@@ -291,6 +301,17 @@ export const ListPage: React.FC<ListPageProps> = ({
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [tableFooters, setTableFooters] = useState(0);
+  const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
+  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
+  const reportFilterCount = React.useCallback((id: string, count: number | null) => {
+    setFilterCounts((previous) => {
+      if (count === null && !(id in previous)) return previous;
+      if (count !== null && previous[id] === count) return previous;
+      const next = { ...previous };
+      if (count === null) delete next[id]; else next[id] = count;
+      return next;
+    });
+  }, []);
   const registerTableFooter = React.useCallback(() => {
     setTableFooters((count) => count + 1);
     return () => setTableFooters((count) => count - 1);
@@ -468,7 +489,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{groupConfig.label}: {o.label.includes(':') ? o.label.slice(o.label.indexOf(':') + 1).trim() : o.label}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </NativeSelect>
       </div>
     ) : null;
@@ -480,8 +501,11 @@ export const ListPage: React.FC<ListPageProps> = ({
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
       const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending || viewsMenu);
       const optionsMenu = hasOptions ? (
+        <ListFilterCountContext.Provider value={reportFilterCount}>
         <MobileToolbarDisclosure
           label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
+          count={activeFilterCount + Object.values(filterCounts).reduce((sum, count) => sum + count, 0)}
+          keepMounted
           open={optionsOpen}
           onOpenChange={setOptionsOpen}
           className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
@@ -515,6 +539,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             )}
           </div>
         </MobileToolbarDisclosure>
+        </ListFilterCountContext.Provider>
       ) : null;
       // Options joins the control row, so the status tabs keep the full width and are never covered.
       const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsMenu);
@@ -692,7 +717,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       <div className="min-w-0 rounded-xl">
       {!hideHeader && (
         <PageHeader
-          className={hasListChrome ? "border-b px-3 py-3" : "mb-3"}
+          framed={hasListChrome}
+          className={hasListChrome ? "border-b" : "mb-3"}
           data-testid="list-page-header"
           title={title}
           headingLevel={effectiveHeadingLevel}
@@ -710,7 +736,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       {figureCards && <ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone }} embedded={embedded} />}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} />}
+        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
@@ -718,7 +745,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         {bulkBar}
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager, registerTableFooter }}>
-          {children}
+          <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{children}</ListSummaryTargetContext.Provider>
         </ListFooterContext.Provider>
 
         {showingFooterText && (

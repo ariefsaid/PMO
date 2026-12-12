@@ -46,6 +46,7 @@ export interface MobileToolbarDisclosureProps {
   onOpenChange?: (open: boolean) => void;
   /** Close after a native select changes and return focus to the trigger. */
   closeOnSelectChange?: boolean;
+  keepMounted?: boolean;
 }
 
 // First selectors win; `:not([disabled])` handles disabled native controls so a
@@ -77,6 +78,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
   open: openProp,
   onOpenChange,
   closeOnSelectChange = false,
+  keepMounted = false,
 }) => {
   const [internalOpen, setInternalOpen] = useState<boolean>(false);
   const isControlled = openProp !== undefined;
@@ -190,6 +192,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel
+        keepMounted={keepMounted}
         ref={panelRef}
         role="region"
         aria-label={label}

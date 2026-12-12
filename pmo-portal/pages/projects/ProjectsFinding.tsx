@@ -19,32 +19,33 @@ export const ProjectsFinding: React.FC<{
   onFilter: (filter: StatusFilter) => void;
   t: TFunction;
 }> = ({ health, filter, onFilter, t }) => {
-  const clauses: { key: StatusFilter; text: string }[] = [];
+  const clauses: { key: StatusFilter; text: string; label: string; value: string | number }[] = [];
   if (health.atRisk > 0) {
-    clauses.push({ key: 'at-risk', text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
+    clauses.push({ key: 'at-risk', label: t('projects:health.atRiskLabel', 'Budget at risk'), value: `${health.atRisk} / ${health.total}`, text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
   }
   if (health.overBudget > 0) {
-    clauses.push({ key: 'over-budget', text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
+    clauses.push({ key: 'over-budget', label: t('projects:health.overBudgetFilter', 'Over budget'), value: health.overBudget, text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
   }
   if (health.late > 0) {
-    clauses.push({ key: 'late', text: t('projects:health.late', '{{count}} late', { count: health.late }) });
+    clauses.push({ key: 'late', label: t('projects:health.lateFilter', 'Late'), value: health.late, text: t('projects:health.late', '{{count}} late', { count: health.late }) });
   }
   if (clauses.length === 0) return null;
   return (
-    <p data-testid="projects-finding" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-foreground">
-      {clauses.map((clause, index) => (
+    <div data-testid="projects-finding" className="flex min-w-0 overflow-x-auto text-control text-foreground">
+      {clauses.map((clause) => (
         <React.Fragment key={clause.key}>
-          {index > 0 && <span aria-hidden className="text-muted-foreground">·</span>}
           <button
             type="button"
+            aria-label={clause.text}
             aria-pressed={filter === clause.key}
             onClick={() => onFilter(filter === clause.key ? 'All' : clause.key)}
-            className="min-h-11 rounded-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:underline sm:min-h-0"
+            className="flex min-h-11 flex-1 shrink-0 flex-col justify-center border-r px-3 py-1 text-left last:border-r-0 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
           >
-            {clause.text}
+            <span className="text-muted-foreground">{clause.label}</span>
+            <span className="font-semibold tabular-nums">{clause.value}</span>
           </button>
         </React.Fragment>
       ))}
-    </p>
+    </div>
   );
 };

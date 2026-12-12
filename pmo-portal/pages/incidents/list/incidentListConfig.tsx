@@ -118,10 +118,10 @@ export function incidentViewOptions(t: TFunction, tStatus: TFunction): Array<{ v
 /** The group options: none, or one of the three facts a section of incidents shares. */
 export function incidentGroupOptions(t: TFunction): Array<{ value: string; label: string }> {
   return [
-    { value: 'none', label: t('group.none', { defaultValue: 'Group: None' }) },
-    { value: 'status', label: `${t('group.status', { defaultValue: 'Group: Status' })}` },
-    { value: 'severity', label: t('group.severity', { defaultValue: 'Group: Severity' }) },
-    { value: 'assignee', label: t('group.assignee', { defaultValue: 'Group: Person in charge' }) },
+    { value: 'none', label: t('group.none', { defaultValue: 'Group by: None' }) },
+    { value: 'status', label: `${t('group.status', { defaultValue: 'Group by: Status' })}` },
+    { value: 'severity', label: t('group.severity', { defaultValue: 'Group by: Severity' }) },
+    { value: 'assignee', label: t('group.assignee', { defaultValue: 'Group by: Person in charge' }) },
   ];
 }
 /** A row's group label for `DataTable.groupBy`; null stays ungrouped. */
