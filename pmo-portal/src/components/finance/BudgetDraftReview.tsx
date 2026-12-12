@@ -223,7 +223,7 @@ export function BudgetDraftReview() {
       )}
       {open && rows.length > 0 && (
       <div className="mt-3">
-        <DataTable
+        <DataTable tableId="budget-draft-review"
           embedded
           rows={view}
           columns={draftColumns}

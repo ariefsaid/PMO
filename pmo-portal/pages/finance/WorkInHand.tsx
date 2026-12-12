@@ -97,7 +97,7 @@ const MonthsTable: React.FC<{ row: WipRow; currency: string }> = ({ row, currenc
     : undefined;
   return (
     <div data-testid={`wih-months-${row.id}`} className="max-w-md pb-3 pl-6">
-      <DataTable
+      <DataTable tableId="work-in-hand-1"
         embedded
         rows={row.months}
         columns={columns}
@@ -173,7 +173,7 @@ const GroupTable: React.FC<{ group: WipCurrencyGroup }> = ({ group }) => {
 
   return (
     <div role="region" aria-label={t('table.scrollLabel', { currency: group.currency, defaultValue: '{{currency}} contracts and work orders' })} tabIndex={0} className="min-w-0 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" data-testid={`wih-table-${group.currency}`}>
-      <DataTable
+      <DataTable tableId="work-in-hand-2"
         embedded
         rows={entries}
         columns={columns}

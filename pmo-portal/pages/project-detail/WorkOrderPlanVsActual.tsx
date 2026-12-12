@@ -180,7 +180,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
     <div id={id} className="py-2">
       {lines.length === 0
         ? <p className="text-sm text-muted-foreground">{t('noLines', 'No cost records yet.')}</p>
-        : <DataTable<CostAmountLine>
+        : <DataTable<CostAmountLine> tableId="work-order-plan-vs-actual"
           embedded
           sortable={false}
           rows={lines}

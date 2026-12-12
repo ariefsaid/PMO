@@ -175,7 +175,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
         <div className="mt-4" data-testid="wo-daily-days">
         {rows.length === 0 ? <p className="text-control text-muted-foreground">{shown.length === 0 ? t('daily.empty', 'No working days in this month.') : t('daily.allQuiet', 'No day in {{month}} has a target, revenue or cost yet.', { month: monthLabel })}</p> : (
           <div data-testid="wo-daily-table" className="min-w-0">
-            <DataTable embedded compactRows sortable={false} cardValuesEnd
+            <DataTable tableId="daily-target-view" embedded compactRows sortable={false} cardValuesEnd
               accessibleName={t('daily.caption', 'Daily target and actual for {{month}}', { month: monthLabel })}
               rows={rows} columns={columns} rowKey={(d) => d.date} rowTestId={(d) => `wo-daily-row-${d.date}`} />
           </div>

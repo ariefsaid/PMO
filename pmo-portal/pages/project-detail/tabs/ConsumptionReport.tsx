@@ -117,7 +117,7 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
         <>
           {r.allowances.length > 0 && (
             <Section title={t('consumption.allowanceTitle')} sub={t('consumption.allowanceSub')} testId="consumption-phone-allowances">
-              <DataTable<ConsumptionAllowanceRow>
+              <DataTable<ConsumptionAllowanceRow> tableId="consumption-report-1"
                 embedded
                 sortable={false}
                 rows={r.allowances}
@@ -132,7 +132,7 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
             {r.months.length === 0 ? (
               <p className="px-3 py-4 text-sm text-muted-foreground">{t('consumption.noMonths')}</p>
             ) : (
-              <DataTable<ConsumptionMonthRow>
+              <DataTable<ConsumptionMonthRow> tableId="consumption-report-2"
                 embedded
                 sortable={false}
                 rows={r.months}
@@ -145,7 +145,7 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
 
           {r.unplanned.length > 0 && (
             <Section title={t('consumption.unplannedTitle')} sub={t('consumption.unplannedSub')} testId="consumption-phone-unplanned">
-              <DataTable<ConsumptionUnplannedRow>
+              <DataTable<ConsumptionUnplannedRow> tableId="consumption-report-3"
                 embedded
                 sortable={false}
                 rows={r.unplanned}

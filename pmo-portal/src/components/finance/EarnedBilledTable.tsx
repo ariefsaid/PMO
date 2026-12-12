@@ -38,7 +38,7 @@ export const EarnedBilledTable: React.FC<{
   return (
     <div className="min-w-0">
       <p className="py-1 text-left text-sm font-medium text-foreground">{caption}</p>
-      <DataTable
+      <DataTable tableId="earned-billed-table"
         embedded
         rows={[...rows]}
         columns={tableColumns}

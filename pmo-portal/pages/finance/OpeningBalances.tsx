@@ -55,7 +55,7 @@ const StockCard: React.FC<{ row: OpeningStock }> = ({ row }) => {
         <Who row={row} />
         <div className="mt-2">
           <ScrollTable>
-            <DataTable
+            <DataTable tableId="opening-balances-1"
               embedded
               rows={row.lines}
               columns={columns}
@@ -89,7 +89,7 @@ const WorkOrderCard: React.FC<{ row: OpeningWorkOrder }> = ({ row }) => {
         <Who row={row} />
         <div className="mt-2">
           <ScrollTable>
-            <DataTable
+            <DataTable tableId="opening-balances-2"
               embedded
               rows={row.lines}
               columns={columns}
@@ -147,7 +147,7 @@ const PastCard: React.FC<{ rows: PastWorkOrder[] }> = ({ rows }) => {
       <CardHead id="ob-past">{t('openingBalances.pastTitle', 'Finished work orders: sales against cost')}</CardHead>
       <CardPad>
         <ScrollTable>
-          <DataTable
+          <DataTable tableId="opening-balances-3"
             embedded
             rows={entries}
             columns={columns}
@@ -243,7 +243,7 @@ const OpeningBalances: React.FC = () => {
           <CardHead id="ob-totals">{t('openingBalances.totalsTitle', 'Totals to check against your source file')}</CardHead>
           <CardPad>
             <ScrollTable>
-              <DataTable
+              <DataTable tableId="opening-balances-4"
                 embedded
                 rows={totalRows}
                 columns={totalColumns}

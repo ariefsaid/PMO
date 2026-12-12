@@ -51,7 +51,7 @@ const IdleCostRows: React.FC<Props & { projectId: string }> = ({ projectId, work
   return (
     <div className="mt-4 min-w-0" data-testid={testId}>
       <p className="py-1 font-semibold">{title}</p>
-      <DataTable embedded compactRows sortable={false} cardValuesEnd accessibleName={title}
+      <DataTable tableId="idle-cost-block" embedded compactRows sortable={false} cardValuesEnd accessibleName={title}
         rows={tableRows} columns={columns} rowKey={(r) => r.kind === 'total' ? 'total' : `reason:${r.row.reasonId}`}
         rowTestId={(r) => `${testId}-${r.kind === 'total' ? 'total' : r.row.reasonId}`} />
       <p className="py-1 text-sm text-muted-foreground">{split

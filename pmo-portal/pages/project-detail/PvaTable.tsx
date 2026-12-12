@@ -76,7 +76,7 @@ export const PvaTable: React.FC<{
   ];
   return (
     <div data-testid={testId}>
-      <DataTable<PvaRow>
+      <DataTable<PvaRow> tableId="pva-table"
         embedded
         sortable={false}
         compactRows={dense}

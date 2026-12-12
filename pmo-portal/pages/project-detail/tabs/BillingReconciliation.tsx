@@ -35,7 +35,7 @@ export const BillingReconciliation: React.FC<{ projectId: string; workOrderId: s
       : query.isError ? <div role="alert" className="mt-2 text-sm"><p>{t('projectDetail.billing.reconciliation.error', 'Reconciliation could not be loaded.')}</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>{t('projectDetail.billing.stages.retry', 'Retry')}</Button></div>
       : !query.data?.length ? <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.empty', 'No contract items to reconcile.')}</p>
       : <div className="mt-3 min-w-0">
-        <DataTable<ReconciliationRow>
+        <DataTable<ReconciliationRow> tableId="billing-reconciliation"
           embedded
           sortable={false}
           rows={query.data}

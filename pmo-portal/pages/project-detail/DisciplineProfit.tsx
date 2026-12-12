@@ -94,7 +94,7 @@ const DisciplineProfit: React.FC<Props> = ({ projectId }) => {
         return (
           <div key={c.currency} data-testid={`discipline-profit-${c.currency}`}>
             <p className="py-1 text-left font-medium">{c.currency}</p>
-            <DataTable<ProfitRow>
+            <DataTable<ProfitRow> tableId="discipline-profit"
               embedded
               sortable={false}
               rows={[...c.rows, c.total]}

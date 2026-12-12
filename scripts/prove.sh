@@ -101,6 +101,9 @@ if needs_script_proofs "$changes"; then
 fi
 cd "$root/pmo-portal" || exit 1
 run "repo guards" npm run --silent check:guards
+# ponytail: one whole-tree unit test that a page change can break far from its own tests (batch 2 CI, 12 Dec).
+# More such tests join this line when CI finds one; the full unit suite stays in CI's shards.
+run "table id guard" "$root/scripts/with-test-lock.sh" npx vitest run src/components/templates/table/__tests__/DataTable.tableIds.test.ts
 run "typecheck" "$root/scripts/with-test-lock.sh" npm run --silent typecheck
 run "lint" npm run --silent lint:ci
 run "lint scripts" npm run --silent lint:scripts

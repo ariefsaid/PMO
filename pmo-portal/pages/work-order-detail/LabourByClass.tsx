@@ -25,7 +25,7 @@ export const LabourByClass: React.FC<{ labour: readonly LabourFigure[]; currency
   return (
     <div className="mt-4 min-w-0" data-testid={testId}>
       <p className="py-1 font-semibold">{title}</p>
-      <DataTable embedded compactRows sortable={false} cardValuesEnd accessibleName={title}
+      <DataTable tableId="labour-by-class" embedded compactRows sortable={false} cardValuesEnd accessibleName={title}
         rows={[...labour]} columns={columns} rowKey={(l) => l.classId ?? 'all'}
         rowTestId={(l) => `${testId}-${l.classId ?? 'all'}`} />
       <p className="py-1 text-sm text-muted-foreground">{t('labour.note', 'Part of the direct cost above, from approved hours at each person\'s cost rate.')}</p>
