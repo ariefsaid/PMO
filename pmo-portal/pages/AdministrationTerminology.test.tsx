@@ -43,6 +43,9 @@ describe('AC-TERM-004 Administration › Terminology', () => {
     expect(screen.getAllByText('English singular')).toHaveLength(1);
     expect(screen.getAllByText('Indonesian plural')).toHaveLength(1);
     expect(within(card).getAllByRole('textbox')).toHaveLength(4);
+    const columns = 'md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]';
+    expect(card.querySelector('[data-slot="setting-row"]')).toHaveClass(columns);
+    expect(screen.getByText('English singular').parentElement?.parentElement?.parentElement).toHaveClass(columns);
     expect(within(card).getByText('Shown in work order screens.')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Reset' })).toHaveClass('underline');
   });

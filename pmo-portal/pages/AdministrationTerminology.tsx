@@ -101,22 +101,23 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   return (
     <div role="listitem" data-testid={`term-card-${termKey}`}>
       <SettingRow
+        className="md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]"
         label={title}
         help={<>{t(`administration:terminology.locations.${LOCATION[termKey]}`, LOCATION_FALLBACK[LOCATION[termKey]])}{hasOverride && <span className="block">{t('administration:terminology.default', 'Default')}: {shippedEn.singular} / {shippedEn.plural} · {shippedId.singular} / {shippedId.plural}</span>}</>}
       >
-        <div className="grid w-full min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-2">
+        <div className="grid w-full min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-1">
           {TERM_LOCALES.map((locale) => {
             const shipped = shippedTerm(locale, termKey);
             return (
               <div key={locale} className="min-w-0 space-y-2" data-testid={`term-row-${termKey}-${locale}`}>
                 <p className="text-control font-medium md:hidden">{LOCALE_NAME[locale]}</p>
-                <div className="grid grid-cols-2 gap-2 md:[&_label]:sr-only">
+                <div className="grid grid-cols-2 gap-2 md:gap-1 md:[&_label]:sr-only">
                   <div className="min-w-0">
-                    <TextField label={t('administration:terminology.singular', 'Singular')} disabled={!canEdit || busy} value={drafts[locale].singular}
+                    <TextField label={t('administration:terminology.singular', 'Singular')} className="md:px-1" disabled={!canEdit || busy} value={drafts[locale].singular}
                       placeholder={shipped.singular} title={drafts[locale].singular || shipped.singular} maxLength={60} onChange={(v) => edit(locale, 'singular', v)} fullWidth />
                   </div>
                   <div className="min-w-0">
-                    <TextField label={t('administration:terminology.plural', 'Plural')} disabled={!canEdit || busy} value={drafts[locale].plural}
+                    <TextField label={t('administration:terminology.plural', 'Plural')} className="md:px-1" disabled={!canEdit || busy} value={drafts[locale].plural}
                       placeholder={shipped.plural} title={drafts[locale].plural || shipped.plural} maxLength={60} onChange={(v) => edit(locale, 'plural', v)} fullWidth />
                   </div>
                 </div>
@@ -164,11 +165,11 @@ const AdministrationTerminology: React.FC = () => {
           >
             {!isLoading && !isError ? (
               <div role="list" aria-label={t('administration:terminology.viewTerms', 'Terms')} className="divide-y divide-border">
-                <div aria-hidden="true" className="hidden gap-6 px-4 py-3 text-control text-muted-foreground md:grid md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)]">
+                <div aria-hidden="true" className="hidden gap-6 px-4 py-3 text-control text-muted-foreground md:grid md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]">
                   <span>{t('administration:terminology.term', 'Term')}</span>
-                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-                    <div className="grid grid-cols-2 gap-2"><span>{t('administration:terminology.englishSingular', 'English singular')}</span><span>{t('administration:terminology.englishPlural', 'English plural')}</span></div>
-                    <div className="grid grid-cols-2 gap-2"><span>{t('administration:terminology.indonesianSingular', 'Indonesian singular')}</span><span>{t('administration:terminology.indonesianPlural', 'Indonesian plural')}</span></div>
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1">
+                    <div className="grid grid-cols-2 gap-1"><span>{t('administration:terminology.englishSingular', 'English singular')}</span><span>{t('administration:terminology.englishPlural', 'English plural')}</span></div>
+                    <div className="grid grid-cols-2 gap-1"><span>{t('administration:terminology.indonesianSingular', 'Indonesian singular')}</span><span>{t('administration:terminology.indonesianPlural', 'Indonesian plural')}</span></div>
                     <span className="w-10" />
                   </div>
                 </div>
