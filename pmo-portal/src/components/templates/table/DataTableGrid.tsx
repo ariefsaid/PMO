@@ -128,7 +128,7 @@ export function DataTableGrid<Row>({
   dense = false,
   isLoading = false,
   emptyMessage,
-  maxHeight = 'calc(100dvh - 14rem)',
+  maxHeight = 'calc(100dvh - 22rem)',
 }: DataTableGridProps<Row>) {
   const { t } = useTranslation();
   const gridI18n = useGridI18n();
@@ -394,7 +394,7 @@ export function DataTableGrid<Row>({
       {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
           custom scroll area needs the Web Animations API and adds nothing the browser lacks here). */}
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
-        'min-w-0 w-full overflow-x-auto overflow-y-auto',
+        'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
         '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
       )}>

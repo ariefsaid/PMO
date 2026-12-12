@@ -151,7 +151,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const filterDefs = useMemo(() => (isScoped ? [] : incidentFilterDefs(t, projectOptions.data ?? [])), [isScoped, t, projectOptions.data]);
   const groupOptions = useMemo(() => [
     ...incidentGroupOptions(t),
-    ...(scope?.projectId ? [{ value: 'workOrder', label: t('groupBy.workOrder', 'SPK') }] : []),
+    ...(scope?.projectId ? [{ value: 'workOrder', label: `${t('groupBy.label', { defaultValue: 'Group by' })}: ${t('groupBy.workOrder', 'SPK')}` }] : []),
   ], [scope?.projectId, t]);
   const groupOf = (mode: string, i: IncidentRow): string => mode === 'workOrder'
     ? (i.work_order_id ? workOrderLabels.get(i.work_order_id) ?? t('groupBy.unavailable', 'SPK unavailable') : t('groupBy.noWorkOrder', 'No SPK'))

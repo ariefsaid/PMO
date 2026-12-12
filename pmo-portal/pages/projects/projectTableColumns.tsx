@@ -40,7 +40,7 @@ interface ProjectTableColumnInputs {
 }
 
 export function projectTableColumns({ filtered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney,
-  moneyPending, moneyError, canViewMoney, viewerId, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
+  moneyPending, moneyError, canViewMoney, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
   onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
   // An internal project has no customer contract: its Contract cell is absent (—), never a figure.
   const contractAbsent = (p: ProjectWithRefs) => INTERNAL_STATUSES.includes(p.status as string) || p.contract_value == null;
@@ -75,14 +75,12 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
   // conditional spread — so the surrounding array literal keeps its contextual `Column` typing.
   const contractColumn: Column<ProjectWithRefs> | null = canViewMoney ? {
     key: 'contract',
-    label: t('projects.columns.contract', 'Contract'),
-    // The name sits on the headers' line; the shared basis hangs under it as a muted second line (the list
-    // makes the head row tall enough), so the column keeps its value width. Export names it in full.
+    label: sharedBasis ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis }) : t('projects.columns.contract', 'Contract'),
     header: sharedBasis
-      ? <span className="relative inline-block">{t('projects.columns.contract', 'Contract')}{' '}<span className="sr-only">({sharedBasis})</span><span aria-hidden className="absolute right-0 top-full whitespace-nowrap font-normal text-muted-foreground">{sharedBasis}</span></span>
+      ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis })
       : t('projects.columns.contract', 'Contract'),
     kind: 'money',
-    size: 162, // the hanging basis ("belum termasuk PPN") is the widest line
+    size: 162,
     minSize: 132,
     maxSize: 320,
     align: 'num',
@@ -263,8 +261,8 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       header: t('projects.columns.status', 'Status'),
       kind: 'status',
       sortable: true,
-      size: 280,
-      minSize: 240,
+      size: 180,
+      minSize: 160,
       maxSize: 320,
       exportValue: (p) => String(p.status),
       // ONE status mark per row (#design-1115): the lifecycle pill, coloured by the row's exception —
@@ -390,23 +388,16 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     : column.key === 'contract' && sharedBasis
       ? { ...column, header: t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis }) }
       : column), 'contract', (r) => r.currency);
-  // On screen, a PM column that only ever names the viewer says nothing. The download keeps it.
-  // One manager across every visible project is said once, above the list, and the column goes.
-  const pmIsViewer = viewerId != null && filtered.length > 0 && filtered.every((p) => p.project_manager_id === viewerId);
   const pmOf = (p: ProjectWithRefs) => projectManagerLabel({
     managerId: p.project_manager_id,
     fullName: p.pm?.full_name,
     unassignedLabel: t('projects.unassigned', 'Unassigned'),
     unnamedUserLabel: t('projects.unnamedUser', 'Unnamed user'),
   });
-  const onlyManagerId = filtered.length > 1 && filtered[0].project_manager_id != null && filtered.every((p) => p.project_manager_id === filtered[0].project_manager_id)
-    ? filtered[0].project_manager_id : null;
-  const sharedManager = !pmIsViewer && onlyManagerId != null ? pmOf(filtered[0]) : null;
-  const keptColumns = pmIsViewer || sharedManager ? visibleColumns.filter((column) => column.key !== 'pm') : visibleColumns;
+  const keptColumns = visibleColumns;
   // The project name takes the spare width: its preferred size is what the 1440 content track
   // (1120px beside the row menu, inside the table's border) leaves after the other columns, never below its minimum.
-  // With the PM column the track is 16 px short at the name's 240 px floor (the table's contract for a
-  // primary column): the PM column and Contract give 8 px each, so the list never scrolls sideways at 1440.
+  // The status column keeps room for two lines while leaving the row menu inside the 1440 card.
   const squeezed: Record<string, number> = keptColumns.some((column) => column.key === 'pm') ? { pm: 112, contract: 154 } : {};
   const sized = keptColumns.map((column) => squeezed[column.key] ? { ...column, size: squeezed[column.key] } : column);
   const otherWidth = sized.filter((column) => column.key !== 'project').reduce((sum, column) => sum + (column.size ?? 0), 0);
@@ -463,9 +454,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     );
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
-        {!pmIsViewer && !sharedManager && (
-          <div>{t('projects.columns.pm', 'PM')}: {pmOf(p)}</div>
-        )}
+        <div>{t('projects.columns.pm', 'PM')}: {pmOf(p)}</div>
         <div>{cellOf('status', p)}</div>
         {(progress !== null || budgetUsed !== null) && (
           <div className="flex flex-col gap-1">
@@ -476,13 +465,13 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
         {canViewMoney && (
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <span className="whitespace-nowrap tabular-nums">{contractAbsent(p) ? '—' : t('projects:card.contractInline', '{{amount}} contract', { amount: formatCurrency(p.contract_value, p.currency) })}</span>
-            {!sharedBasis && !contractAbsent(p) && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
+            {!contractAbsent(p) && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
             {actual && <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t('projects:card.spentInline', '{{amount}} spent', { amount: actual })}</span>}
           </div>
         )}
       </div>
     );
   };
-  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails };
+  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, mobileCardTitle, mobileCardDetails };
 
 }

@@ -14,6 +14,9 @@ import { scrollBehavior } from '@/src/lib/motion';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
+import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
+import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
+import { ListSummaryTargetContext } from './ListSummaryTargetContext';
 import { StatTiles } from '@/src/components/blocks/figures';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
@@ -148,12 +151,17 @@ export interface ListPageProps {
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
   summary?: ListSummaryConfig | React.ReactNode;
+  /** A child-owned figure strip is rendered into the frame above the toolbar. */
+  summaryPortal?: boolean;
+  summaryFlush?: boolean;
   /** Config-driven search input in the toolbar. */
   searchConfig?: ListSearchConfig;
   /** Config-driven view pills (All / My… / presets) + savedViewsSlot seam for #3280. */
   viewsConfig?: ListViewsConfig<string>;
   /** Config-driven `+ Add filter` chips and Clear all control. */
   filterBuilder?: React.ReactNode;
+  /** Active filters outside the shared chip builders. */
+  activeFilterCount?: number;
   /** Reserve the filter row with an inert placeholder until the filter block is ready. */
   filterBuilderPending?: boolean;
   /** Config-driven Group selector in the toolbar. */
@@ -276,9 +284,12 @@ export const ListPage: React.FC<ListPageProps> = ({
   exportImport,
   headerSecondaryActions,
   summary,
+  summaryPortal = false,
+  summaryFlush = false,
   searchConfig,
   viewsConfig,
   filterBuilder,
+  activeFilterCount = 0,
   filterBuilderPending = false,
   groupConfig,
   columnsConfig,
@@ -310,6 +321,22 @@ export const ListPage: React.FC<ListPageProps> = ({
   const { t } = useTranslation(['common', 'ui']);
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [tableFooters, setTableFooters] = useState(0);
+  const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
+  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
+  const reportFilterCount = React.useCallback((id: string, count: number | null) => {
+    setFilterCounts((previous) => {
+      if (count === null && !(id in previous)) return previous;
+      if (count !== null && previous[id] === count) return previous;
+      const next = { ...previous };
+      if (count === null) delete next[id]; else next[id] = count;
+      return next;
+    });
+  }, []);
+  const registerTableFooter = React.useCallback(() => {
+    setTableFooters((count) => count + 1);
+    return () => setTableFooters((count) => count - 1);
+  }, []);
   const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
 
   const isAssembled = Boolean(
@@ -474,7 +501,6 @@ export const ListPage: React.FC<ListPageProps> = ({
   const renderGroupControl = () =>
     showGroup && groupConfig ? (
       <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-        <span aria-hidden="true" className="text-control text-muted-foreground">{groupConfig.label}</span>
         <NativeSelect
           id="list-page-group-by"
           size="sm"
@@ -494,10 +520,13 @@ export const ListPage: React.FC<ListPageProps> = ({
 
     if (!isWideAssembled) {
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
-      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup);
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending || viewsMenu);
       const optionsMenu = hasOptions ? (
+        <ListFilterCountContext.Provider value={reportFilterCount}>
         <MobileToolbarDisclosure
           label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
+          count={activeFilterCount + Object.values(filterCounts).reduce((sum, count) => sum + count, 0)}
+          keepMounted
           open={optionsOpen}
           onOpenChange={setOptionsOpen}
           className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
@@ -505,6 +534,8 @@ export const ListPage: React.FC<ListPageProps> = ({
           closeOnSelectChange={showGroup}
         >
           <div className="flex w-full min-w-0 flex-col gap-3">
+            {viewsMenu && <div data-testid="list-page-mobile-views">{renderViewPills()}</div>}
+            {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">{renderFilterBuilder()}</div>}
             {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
@@ -529,6 +560,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             )}
           </div>
         </MobileToolbarDisclosure>
+        </ListFilterCountContext.Provider>
       ) : null;
       // Options joins the control row, so the status tabs keep the full width and are never covered.
       const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsMenu);
@@ -548,22 +580,9 @@ export const ListPage: React.FC<ListPageProps> = ({
             )}
             {hasControlRow && (
               <Toolbar flat className="items-start">
-                {(viewsMenu || searchConfig) && (
-                  // With the view menu: the menu and the search stay on one row at every text size.
-                  // Without it: the search shares its row with the filter button and Options (one row on a phone),
-                  // and only wraps below the floor width.
-                  <div className={cn('flex min-w-0 items-center gap-2', viewsMenu ? 'w-full' : 'min-w-[8rem] flex-1')}>
-                    {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
-                    {searchConfig && (
-                      <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
-                        {renderSearchField('w-full min-w-0')}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {(filterBuilder || filterBuilderPending) && (
-                  <div data-testid="list-page-mobile-filters" className="min-w-fit max-w-full">
-                    {renderFilterBuilder()}
+                {searchConfig && (
+                  <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
+                    {renderSearchField('w-full min-w-0')}
                   </div>
                 )}
                 {optionsMenu}
@@ -695,64 +714,61 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const hasPager = Boolean(pagination && paginationTotal !== undefined);
   // The footer always reads "Showing x of y" when the counts are known; a pager already states its own range.
-  const showingFooterText = showingText
-    ?? (!hasPager && count !== undefined && total !== undefined
+  const showingFooterText = !hasPager && tableFooters === 0 ? showingText
+    ?? (count !== undefined && total !== undefined
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
-      : null);
+      : null) : null;
 
-  // Figure cards stand beside the list card, never inside it: a card in a card is not drawn.
+  // Cards and figures share the list frame; the summary renders their dividing strip.
   const summaryConfig = summary && typeof summary === 'object' && !React.isValidElement(summary) ? (summary as ListSummaryConfig) : null;
   const figureCards = summaryConfig?.cards?.length ? summaryConfig.cards : null;
   const figureTiles = summaryConfig?.tiles?.length ? summaryConfig.tiles : null;
   const summaryInCard = summaryConfig && (figureCards || figureTiles) ? { ...summaryConfig, cards: undefined, tiles: undefined } : summary;
   const hasListChrome = Boolean(
     description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
-    || bulkBar || showingFooterText || hasPager,
+    || bulkBar || showing || showingFooterText || hasPager,
   );
 
   return (
     <div className={cnMerge('min-w-0', className)}>
+      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
+          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
+          a card. Such a page puts each table in its own section card. */}
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0', !hasListChrome && BARE)}>
+      <div className="min-w-0 rounded-xl">
       {!hideHeader && (
         <PageHeader
-          className="mb-3"
+          framed={hasListChrome}
+          className={hasListChrome ? "border-b" : "mb-3"}
           data-testid="list-page-header"
           title={title}
           headingLevel={effectiveHeadingLevel}
           help={help}
           helpSubject={helpSubject}
           action={headerAction}
-          count={
-            count === undefined
-              ? undefined
-              : total !== undefined
-                // The footer states "Showing x of y" itself; the title does not repeat it.
-                ? showingFooterText ? undefined : t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
-                : count
-          }
+          count={count}
         />
       )}
       {sectionNavigation}
       {figureTiles && summaryConfig && (
-        <section aria-label={summaryConfig.tilesLabel} data-testid={summaryConfig.tilesTestId ?? 'list-page-figure-tiles'} className="mb-3">
+        <section aria-label={summaryConfig.tilesLabel} data-testid={summaryConfig.tilesTestId ?? 'list-page-figure-tiles'}>
           <StatTiles tiles={figureTiles} columns={4} />
         </section>
       )}
-      {figureCards && <div className="mb-3"><ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone, bare: true }} embedded={embedded} /></div>}
-      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
-          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
-          a card. Such a page puts each table in its own section card. */}
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0', !hasListChrome && BARE)}>
-      <div className="min-w-0 rounded-xl">
+      {figureCards && <ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone }} embedded={embedded} />}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} />}
+        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
 
         {bulkBar}
 
-        {children}
+        <ListFooterContext.Provider value={{ frameHasPager: hasPager, registerTableFooter }}>
+          <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{children}</ListSummaryTargetContext.Provider>
+        </ListFooterContext.Provider>
 
         {showingFooterText && (
           <p

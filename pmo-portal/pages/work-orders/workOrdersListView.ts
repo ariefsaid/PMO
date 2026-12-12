@@ -150,8 +150,8 @@ export function workOrderGroupOptions(
   options: { showProject: boolean; showDiscipline: boolean; showArea?: boolean; showGroup?: boolean },
 ): { value: WorkOrderGroupMode; label: string }[] {
   return [
-    { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
-    { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
+    { value: 'none', label: t('projects:groupBy.none', 'Group by: None') },
+    { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
     ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
     ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
     ...(options.showArea ? [{ value: 'area' as const, label: t('projectDetail.workOrders.groupBy.area', 'Area') }] : []),

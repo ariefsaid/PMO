@@ -48,14 +48,14 @@
     "projects": {
       "group": {
         "label": "Group by",
-        "status": "Group: Status"
+        "status": "Group by: Status"
       }
     },
     "procurement": {
       "group": {
         "label": "Group by",
-        "status": "Group: Status",
-        "project": "Group: Project"
+        "status": "Group by: Status",
+        "project": "Group by: Project"
       }
     }
   },
@@ -73,7 +73,7 @@
       },
       "group": {
         "label": "Group by",
-        "month": "Group: Month"
+        "month": "Group by: Month"
       },
       "emptyTitle": "No minuted meetings you can see",
       "empty": "A meeting shows here when this person was an attendee.",
@@ -87,9 +87,9 @@
     },
     "group": {
       "label": "Group by",
-      "none": "Group: None",
-      "risk": "Group: Supply risk",
-      "type": "Group: Type"
+      "none": "Group by: None",
+      "risk": "Group by: Supply risk",
+      "type": "Group by: Type"
     }
   },
   "contacts": {
@@ -99,12 +99,12 @@
       "title": "Job title"
     },
     "group": {
-      "company": "Group: Company",
+      "company": "Group by: Company",
       "label": "Group by",
       "noCompany": "No company",
       "noTitle": "No title",
-      "none": "Group: None",
-      "title": "Group: Title"
+      "none": "Group by: None",
+      "title": "Group by: Title"
     }
   }
 }

@@ -19,7 +19,7 @@ export interface PaginationState {
  * The shared table foot for a paged list (#843): "Showing 1–50 of 205" at the left, numbered pages with
  * Previous/Next at the right. The page itself is owned by the caller (the address), not by this control.
  */
-export const PaginationFooter: React.FC<{ pagination: PaginationState; total: number; shown: number }> = ({ pagination, total, shown }) => {
+export const PaginationFooter: React.FC<{ pagination: PaginationState; total: number; shown: number; note?: React.ReactNode }> = ({ pagination, total, shown, note }) => {
   const { t } = useTranslation('projects');
   const wide = useIsDesktop();
   const { page, pageSize, onPageChange } = pagination;
@@ -32,9 +32,12 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   const cell = 'min-h-11 min-w-11 px-2 sm:min-h-8 sm:min-w-8 tabular-nums';
   return (
     <div className="flex flex-col gap-2 border-t px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
       <p role="status" className="text-xs text-muted-foreground tabular-nums">
         {t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
       </p>
+      {note && <span className="text-control text-muted-foreground">{note}</span>}
+      </div>
       {pageCount > 1 && (
         <nav aria-label={t('pagination.label', 'Pagination')} className="flex items-center sm:gap-1">
           <Button variant="ghost" size="sm" className={`${cell} ${page <= 1 ? dead : ''}`} disabled={page <= 1}

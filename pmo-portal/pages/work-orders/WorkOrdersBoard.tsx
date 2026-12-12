@@ -444,7 +444,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         label: t('workOrders:projectBoard.groupBy.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next as WorkOrderGroupMode),
-        options: groupOptions,
+        options: groupOptions.map((option) => ({ ...option, label: option.value === 'none' || option.value === 'status' ? option.label : `${t('workOrders:projectBoard.groupBy.label', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: filtered.length, total: rows.length }}

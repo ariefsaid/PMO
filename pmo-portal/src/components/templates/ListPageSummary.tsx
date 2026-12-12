@@ -38,7 +38,8 @@ export interface ListSummaryConfig {
 export const ListPageSummary: React.FC<{
   summary: ListSummaryConfig | React.ReactNode;
   embedded?: boolean;
-}> = ({ summary, embedded = false }) => {
+  flush?: boolean;
+}> = ({ summary, embedded = false, flush = false }) => {
   const { t } = useTranslation('ui');
   const isDesktop = useIsDesktop();
 
@@ -46,7 +47,7 @@ export const ListPageSummary: React.FC<{
 
   if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary || 'tiles' in summary)) {
     return (
-      <div data-testid="list-page-summary" className="border-b px-3 py-2.5">
+      <div data-testid="list-page-summary" className={cn('border-b empty:hidden', !flush && 'px-3 py-2.5')}>
         {summary as React.ReactNode}
       </div>
     );
@@ -66,16 +67,16 @@ export const ListPageSummary: React.FC<{
         : 'text-foreground';
 
   const body = (
-    <div className="space-y-4">
+    <div className="flex flex-wrap items-stretch">
       {cards.length > 0 && (
-        <div data-testid="list-page-figure-cards" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {cards.map((card, index) => <FigureCard key={card.testId ?? card.label ?? index} {...card} />)}
+        <div data-testid="list-page-figure-cards" className="grid w-full grid-flow-col auto-cols-[minmax(10rem,1fr)] gap-0 overflow-x-auto">
+          {cards.map((card, index) => <FigureCard key={card.testId ?? card.label ?? index} {...card} className={cn(card.className, 'rounded-none border-0 border-r last:border-r-0')} />)}
         </div>
       )}
       {exceptions.length > 0 && (
-        <div className="flex flex-wrap gap-x-8 gap-y-1 px-0 py-0.5">
+        <div className="flex flex-1 flex-wrap items-stretch">
           {exceptions.map((item) => (
-            <div key={item.key} className="flex items-center gap-2 text-sm">
+            <div key={item.key} className="flex flex-1 items-center gap-2 border-r px-3 py-2 text-sm">
               {item.onClick ? (
                 <button
                   type="button"
@@ -84,11 +85,11 @@ export const ListPageSummary: React.FC<{
                   aria-label={item.ariaLabel}
                   onClick={item.onClick}
                   className={cn(
-                    'min-h-11 rounded-sm text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:underline sm:min-h-0',
+                    'flex min-h-11 flex-col justify-center rounded-sm text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:underline sm:min-h-0',
                     toneClass(item.tone),
                   )}
                 >
-                  <span className="text-foreground font-normal">{item.label}</span>{' '}
+                  <span className="text-muted-foreground font-normal">{item.label}</span>
                   <Figure>{item.value}</Figure>
                 </button>
               ) : (
@@ -101,7 +102,7 @@ export const ListPageSummary: React.FC<{
           ))}
         </div>
       )}
-      {figures.length > 0 && <StatTiles tiles={figures} columns={figures.length} />}
+      {figures.length > 0 && <div className="min-w-0 flex-[3]"><StatTiles tiles={figures} columns={figures.length} /></div>}
     </div>
   );
 

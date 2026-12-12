@@ -169,7 +169,7 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
@@ -295,7 +295,8 @@ const Projects: React.FC = () => {
       count={all.length}
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
-      banner={<ProjectsFinding health={health} filter={filter} t={t}
+      summaryFlush
+      summary={<ProjectsFinding health={health} filter={filter} t={t}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
         label: t('projects:groupBy.label', 'Group by'),
@@ -303,10 +304,10 @@ const Projects: React.FC = () => {
         onChange: (next) => setGroupByMode(next as ProjectGroupBy),
         hidden: view !== 'table',
         options: [
-          { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
-          { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
-          { value: 'pm', label: t('projects:groupBy.pm', 'Group: PM') },
-          { value: 'client', label: t('projects:groupBy.client', 'Group: Client') },
+          { value: 'none', label: t('projects:groupBy.none', 'Group by: None') },
+          { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
+          { value: 'pm', label: t('projects:groupBy.pm', 'Group by: PM') },
+          { value: 'client', label: t('projects:groupBy.client', 'Group by: Client') },
         ],
       }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
@@ -332,11 +333,8 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedBasis && canViewMoney && <p>{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
-            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           </>
         )}
-        footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
         after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
@@ -381,6 +379,7 @@ const Projects: React.FC = () => {
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
+            footerNote={absenceNote && displayFiltered.length > 0 ? <span data-testid="projects-absence-note">{absenceNote}</span> : undefined}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}
             groupBy={groupByFn}

@@ -584,13 +584,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   ], [all.length, canSeeOrphans, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanRows.length, t]);
 
   return (
-    // L6: the All tab carries the total, so the title has no second count.
     <FigureScope>
     <ListPage
       title={title}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
-      count={ready && tab === 'orphans' ? orphanRows.length : undefined}
+      count={ready ? (tab === 'orphans' ? orphanRows.length : filtered.length) : undefined}
       total={ready && tab === 'orphans' ? orphanRows.length : undefined}
       help={help}
       primaryAction={primaryAction}
@@ -641,6 +640,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: (value: string) => setTab(value as ProcurementTab),
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
+      summaryPortal={tab !== 'orphans' && ready && currentView === 'table' && tabRows.length > 0}
       summary={tab !== 'orphans' && ready && (showFigureCards || new URLSearchParams(location.search).get('cards') === '1') ? { cards: figureCards } : undefined}
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {
@@ -648,7 +648,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         value: groupByValue,
         // The company list groups by next step unless told otherwise, so "None" is a stored choice there.
         onChange: (value: string) => urlFilters.setFilter('groupBy', value === 'none' && fixedProjectId ? '' : value),
-        options: procurementGroupOptions,
+        options: procurementGroupOptions.map((option) => ({ ...option, label: `${t('view.groupBy', 'Group by')}: ${option.label}` })),
         hidden: currentView !== 'table',
       } : undefined}
       showing={tab !== 'orphans' ? { shown: filtered.length, total: tabRows.length } : undefined}

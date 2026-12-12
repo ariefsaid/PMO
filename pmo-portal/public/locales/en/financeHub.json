@@ -207,9 +207,9 @@
     "openingBalances": "Opening balances",
     "group": {
       "label": "Group by",
-      "none": "Group: None",
-      "supplier": "Group: Supplier",
-      "project": "Group: Project"
+      "none": "Group by: None",
+      "supplier": "Group by: Supplier",
+      "project": "Group by: Project"
     }
   },
   "nav": {

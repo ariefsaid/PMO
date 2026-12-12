@@ -1,4 +1,10 @@
 {
+  "group": {
+    "none": "Group by: None",
+    "status": "Group by: Status",
+    "severity": "Group by: Severity",
+    "assignee": "Group by: Person in charge"
+  },
   "title": "Incidents",
   "file": "File incident",
   "edit": "Edit incident",

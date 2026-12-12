@@ -44,10 +44,10 @@
   },
   "groupBy": {
     "label": "Group by",
-    "none": "Group: None",
-    "status": "Group: Status",
-    "pm": "Group: PM",
-    "client": "Group: Client",
+    "none": "Group by: None",
+    "status": "Group by: Status",
+    "pm": "Group by: PM",
+    "client": "Group by: Client",
     "noClient": "No client"
   },
   "budgetUsedHelp": "Spent as a share of budget, before tax",
@@ -136,6 +136,7 @@
     "inactive": "Inactive"
   },
   "health": {
+    "atRiskLabel": "Budget at risk",
     "atRisk": "{{count}} of {{total}} with budget at risk",
     "overBudget": "{{count}} over budget",
     "late": "{{count}} late",
