@@ -95,20 +95,22 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     await page.getByRole('button', { name: /^post issue$/i }).click();
     await page.getByRole('dialog', { name: /post this issue/i }).getByRole('button', { name: /^post$/i }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+    // The stock issue's cost line carries the document it posted as its record id.
+    const stockDocumentId = new URL(page.url()).pathname.split('/').pop() ?? '';
 
     // 4. All three appear in that work order's actual cost.
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'cost');
-    const timesheetGroup = page.getByTestId('cost-group-timesheet_entry');
-    const equipmentGroup = page.getByTestId('cost-group-equipment_usage');
-    const stockGroup = page.getByTestId('cost-group-stock_document');
-    await expect(timesheetGroup).toBeVisible({ timeout: 30_000 });
-    await expect(timesheetGroup).toContainText(`${run}-pa`, { timeout: 20_000 });
-    await expect(equipmentGroup).toBeVisible();
-    await expect(equipmentGroup).toContainText(`CR-${sfx.toUpperCase()}`);
-    await expect(equipmentGroup).toContainText('3 hours');
-    await expect(stockGroup).toBeVisible();
-    await expect(stockGroup.getByTestId(/^cost-line-/)).toHaveCount(1);
+    await expect(page.getByTestId('cost-group-timesheet_entry')).toBeVisible({ timeout: 30_000 });
+    // Each cost record is one row, so each source's line is the row that names its record.
+    const timesheetLine = page.locator('tr', { hasText: `${run}-pa` });
+    await expect(timesheetLine).toContainText(`${run}-pa`, { timeout: 20_000 });
+    await expect(page.getByTestId('cost-group-equipment_usage')).toBeVisible();
+    const equipmentLine = page.locator('tr', { hasText: `CR-${sfx.toUpperCase()}` }).filter({ hasNotText: /: total/ });
+    await expect(equipmentLine).toContainText(`CR-${sfx.toUpperCase()}`);
+    await expect(equipmentLine).toContainText('3 hours');
+    await expect(page.getByTestId('cost-group-stock_document')).toBeVisible();
+    await expect(page.getByTestId(`cost-line-${stockDocumentId}`)).toHaveCount(1, { timeout: 20_000 });
   } finally {
     sqlAsOwner(`delete from public.stock_ledger where org_id = '${ORG_ID}' and document_id in (select id from public.stock_documents where org_id = '${ORG_ID}' and (project_id = '${projectId || '00000000-0000-0000-0000-000000000000'}' or warehouse_id = '${wh.id || '00000000-0000-0000-0000-000000000000'}'));
       delete from public.stock_document_lines where org_id = '${ORG_ID}' and document_id in (select id from public.stock_documents where org_id = '${ORG_ID}' and (project_id = '${projectId || '00000000-0000-0000-0000-000000000000'}' or warehouse_id = '${wh.id || '00000000-0000-0000-0000-000000000000'}'));

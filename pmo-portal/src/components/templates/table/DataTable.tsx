@@ -160,6 +160,10 @@ interface DataTablePropsBase<Row> {
   cardValuesEnd?: boolean;
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
   rowTarget?: (row: Row) => string | undefined;
+  /** Optional `data-testid` for each row's own element: the `<tr>` at desktop width, the card `<li>` on a phone.
+   *  A cell keeps its own test id; this names the row, so a selector scoped to a record reaches every cell of it.
+   *  (The library grid has no per-row DOM hook, so setting this draws the hand-built table.) */
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   sort?: SortState;
   onSort?: (key: string) => void;
@@ -294,6 +298,7 @@ export function DataTable<Row>({
   rowHref,
   rowLabel,
   rowTarget,
+  rowTestId,
   selectedKey,
   sort,
   onSort,
@@ -403,7 +408,7 @@ export function DataTable<Row>({
   // The grid carries sorting, groups, links, row menus, resize, pinning and list states. A table that
   // also uses a feature below stays on the hand-built renderer (a per-table check, not a per-screen edit).
   const gridCarries = state !== 'error' && !selection && !totals && !groupHeader && !groupHeaderSpan && selectedKey === undefined
-    && !onOverflowChange && !accessibleName && !cardBelow && !rowTarget
+    && !onOverflowChange && !accessibleName && !cardBelow && !rowTarget && !rowTestId
     && !(onActivate && rowLabel && rows.some((row) => rowLabel(row) === ''))
     && !columns.some((column) => column.stickyLeft || column.rowHeader || column.caveat || column.kind === 'select');
   const useGrid = engine === 'grid' || (engine === undefined && gridCarries);
@@ -597,6 +602,7 @@ export function DataTable<Row>({
           rowLabel={rowLabel}
           accessibleRowLabel={accessibleRowLabel}
           rowTarget={rowTarget}
+          rowTestId={rowTestId}
           selectedKey={selectedKey}
           rowMenu={rowMenu}
           onRowMenuOpenChange={onRowMenuOpenChange}
@@ -630,6 +636,7 @@ export function DataTable<Row>({
           rowLabel={rowLabel}
           accessibleRowLabel={accessibleRowLabel}
           rowTarget={rowTarget}
+          rowTestId={rowTestId}
           selectedKey={selectedKey}
           rowMenu={rowMenu}
           onRowMenuOpenChange={onRowMenuOpenChange}

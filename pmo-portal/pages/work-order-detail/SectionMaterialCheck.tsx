@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useStockItems } from '@/src/hooks/useStock';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { useSectionMaterialCheck } from '@/src/hooks/useWorkOrderSectionMaterials';
+import type { MaterialCheckRow } from '@/src/lib/db/workOrderSectionMaterials';
 
 interface Props {
   workOrderId: string;
@@ -30,32 +32,32 @@ export const SectionMaterialCheck: React.FC<Props> = ({ workOrderId, sections })
   const codeOf = (id: string | null) => (id === null ? t('remainder', 'Not in a {{section}}', { section: terms.section.toLowerCase() }) : sections.find((s) => s.id === id)?.code ?? '—');
   const num = (v: number | null) => (v === null ? '—' : String(v));
   const flagged = new Set(rows.filter((r) => r.overAllocated).map((r) => r.itemId));
+  const columns: Column<MaterialCheckRow>[] = [
+    {
+      key: 'section',
+      header: terms.section,
+      rowHeader: true,
+      cell: (r) => codeOf(r.sectionId),
+    },
+    { key: 'item', header: t('materials.item', 'Item'), keepWhenBlank: true, cell: (r) => itemName(r.itemId) },
+    { key: 'plan', header: t('materials.plan', 'Plan'), align: 'num', cell: (r) => num(r.planQty) },
+    { key: 'requested', header: t('materials.requested', 'Requested'), align: 'num', cell: (r) => num(r.requestedQty) },
+    { key: 'remaining', header: t('materials.remaining', 'Remaining'), align: 'num', cell: (r) => num(r.remainingQty) },
+  ];
   return (
     <details className="mt-4" data-testid="wo-sections-material" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer text-control font-medium">{t('materials.title', 'Material check')}</summary>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-control">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th scope="col" className="py-1 pr-3 font-normal">{terms.section}</th>
-              <th scope="col" className="py-1 pr-3 font-normal">{t('materials.item', 'Item')}</th>
-              <th scope="col" className="py-1 pr-3 text-right font-normal">{t('materials.plan', 'Plan')}</th>
-              <th scope="col" className="py-1 pr-3 text-right font-normal">{t('materials.requested', 'Requested')}</th>
-              <th scope="col" className="py-1 text-right font-normal">{t('materials.remaining', 'Remaining')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={`${r.sectionId ?? 'none'}-${r.itemId}`} className="border-t border-border" data-testid={`wo-material-${r.sectionId === null ? 'remainder' : codeOf(r.sectionId)}-${r.itemId}`}>
-                <th scope="row" className="py-1 pr-3 text-left font-normal">{codeOf(r.sectionId)}</th>
-                <td className="py-1 pr-3">{itemName(r.itemId)}</td>
-                <td className="py-1 pr-3 text-right tabular-nums">{num(r.planQty)}</td>
-                <td className="py-1 pr-3 text-right tabular-nums">{num(r.requestedQty)}</td>
-                <td className="py-1 text-right tabular-nums">{num(r.remainingQty)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mt-2">
+        <DataTable<MaterialCheckRow>
+          embedded
+          sortable={false}
+          rows={rows}
+          columns={columns}
+          rowKey={(r) => `${r.sectionId ?? 'none'}-${r.itemId}`}
+          rowTestId={(r) => `wo-material-${r.sectionId === null ? 'remainder' : codeOf(r.sectionId)}-${r.itemId}`}
+          tableId="work-order-section-material"
+          accessibleName={t('materials.title', 'Material check')}
+        />
         {flagged.size > 0 && (
           <p role="status" className="mt-2 text-control text-warning-foreground" data-testid="wo-material-over-allocated">
             {t('materials.overAllocated', '{{items}} is allocated above the work-order plan.', { items: [...flagged].map(itemName).join(', ') })}
