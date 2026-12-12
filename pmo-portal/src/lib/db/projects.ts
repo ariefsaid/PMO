@@ -215,6 +215,8 @@ export interface ProjectHeaderInput extends ProjectClassification {
  */
 export async function listProjects(
   params?: { status?: ProjectRow['status']; statuses?: ProjectRow['status'][]; pmId?: string },
+  client: typeof supabase = supabase,
+  orgId?: string,
 ): Promise<ProjectWithRefs[]> {
   const data = await fetchAllPages<ProjectWithRefs>((from, to) => {
     // `any` is a localized escape hatch: PostgREST's TypeScript builder types
@@ -222,7 +224,8 @@ export async function listProjects(
     // widening the type here. The pattern is intentional and contained — do not
     // propagate `any` beyond this function.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let q: any = supabase.from('projects').select(SELECT);
+    let q: any = client.from('projects').select(SELECT);
+    if (orgId) q = q.eq('org_id', orgId);
     if (params?.statuses?.length) {
       // Multi-status override (e.g. the Lost column = Loss Tender + Declined, #774).
       q = q.in('status', params.statuses as string[]);
@@ -288,8 +291,9 @@ export async function listProjectNumbers(ids: readonly string[]): Promise<Array<
   return (data ?? []) as Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>;
 }
 
-export async function getProject(id: string): Promise<ProjectWithRefs | null> {
-  const { data, error } = await supabase.from('projects').select(SELECT).eq('id', id).maybeSingle();
+export async function getProject(id: string, client: typeof supabase = supabase, orgId?: string): Promise<ProjectWithRefs | null> {
+  const query = client.from('projects').select(SELECT).eq('id', id);
+  const { data, error } = await (orgId ? query.eq('org_id', orgId) : query).maybeSingle();
   if (error) throw toAppError(error);
   return (data as unknown as ProjectWithRefs) ?? null;
 }
