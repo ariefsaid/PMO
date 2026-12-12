@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
@@ -106,9 +107,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
           <div className="text-control font-medium text-foreground">
             {t('sort.leftToBill', 'Left to bill')}
           </div>
-          <div className="text-metric font-semibold tracking-[-0.02em] tabular text-foreground">
-            {money(summary.orgLeftToBillCents, summary.orgCurrency)}
-          </div>
+          <Figure className="text-foreground">{money(summary.orgLeftToBillCents, summary.orgCurrency)}</Figure>
           {summary.otherCurrencies.length > 0 && (
             <div className="mt-auto text-control text-muted-foreground" data-testid={`${testId}-other-currencies`}>
               {t('summary.otherCurrencies', 'Other currencies (not included in months): {{amounts}}', {

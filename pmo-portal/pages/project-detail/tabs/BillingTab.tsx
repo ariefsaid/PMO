@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Figure as MoneyFigure } from '@/src/components/blocks/figures';
 import { QueryClientContext } from '@tanstack/react-query';
 import { claimBillingTraceQuery, useStagesIncompleteReason } from '@/src/hooks/useBillingStages';
 import { queryClient as fallbackQueryClient } from '@/src/lib/queryClient';
@@ -79,7 +80,7 @@ export interface BillingTabProps {
 const Figure: React.FC<{ testId: string; label: string; value: string; note?: string; source: string }> = ({ testId, label, value, note, source }) => (
   <div>
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="cursor-help tabular text-[15px] font-semibold" data-testid={testId}><Tooltip content={source}><span>{value}</span></Tooltip></dd>
+    <dd className="cursor-help" data-testid={testId}><Tooltip content={source}><MoneyFigure>{value}</MoneyFigure></Tooltip></dd>
     {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
   </div>
 );
@@ -87,7 +88,7 @@ const Figure: React.FC<{ testId: string; label: string; value: string; note?: st
 const SourcedFigure: React.FC<{ label: string; value: string; detail: string }> = ({ label, value, detail }) => (
   <div>
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="cursor-help tabular text-[15px] font-semibold"><Tooltip content={detail}><span>{value}</span></Tooltip></dd>
+    <dd className="cursor-help"><Tooltip content={detail}><MoneyFigure>{value}</MoneyFigure></Tooltip></dd>
   </div>
 );
 

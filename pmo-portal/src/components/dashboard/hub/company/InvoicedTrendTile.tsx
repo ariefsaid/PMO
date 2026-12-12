@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { FigureContent } from '@/src/components/blocks/figures';
+import { Figure, FigureContent } from '@/src/components/blocks/figures';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { cn } from '@/src/lib/ui/cn';
 import { moneyFigure } from '@/src/lib/dashboardMoney';
@@ -61,8 +61,8 @@ export const InvoicedTrendTile: React.FC<{ trend: InvoicedTrend; /** Inside a ca
     <section aria-label={label} data-testid="invoiced-trend" className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-4', !bare && 'rounded-lg border border-border bg-card px-4 pb-3.5 pt-4')}>
       <div className="flex min-w-0 flex-col gap-2.5">
         <span className="text-control font-medium text-muted-foreground">{label}</span>
-        <div className={`${FIGURE_LINE_CLASS} text-[23px] font-bold leading-none tracking-[-0.02em]`}>
-          <FigureContent value={total.value} exactValue={total.exactValue} unavailableReason={total.unavailableReason} />
+        <div className={FIGURE_LINE_CLASS}>
+          <Figure><FigureContent value={total.value} exactValue={total.exactValue} unavailableReason={total.unavailableReason} /></Figure>
         </div>
         {trend.hasLine && (
           <p data-testid="invoiced-trend-summary" className="text-control text-muted-foreground">

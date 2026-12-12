@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Figure, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -105,7 +105,7 @@ export function ProjectFinancesSection({ project }: { project: ProjectWithRefs }
   const field = (label: string, value: string | null, basis?: React.ReactNode, labelTitle?: string) => value === null ? null : (
     <div className="min-w-0">
       <dt className="text-sm text-muted-foreground" title={labelTitle}>{label}</dt>
-      <dd className={`${FIGURE_LINE_CLASS} text-sm font-semibold`}>{value}</dd>
+      <dd className={FIGURE_LINE_CLASS}><Figure>{value}</Figure></dd>
       {basis && <dd>{basis}</dd>}
     </div>
   );
@@ -172,7 +172,7 @@ export function ProjectFinancesSection({ project }: { project: ProjectWithRefs }
               </p>
               {data.contract_invoiced !== null && <dl className="mt-1" data-testid="contract-excess-invoiced-field">
                 <dt className="text-sm text-muted-foreground">{t('projectFinances.contractInvoiced', 'Invoiced against contract')}</dt>
-                <dd className={`${FIGURE_LINE_CLASS} text-sm font-semibold`} data-testid="contract-excess-invoiced">{money(data.contract_invoiced, project.currency)}</dd>
+                <dd className={FIGURE_LINE_CLASS} data-testid="contract-excess-invoiced"><Figure>{money(data.contract_invoiced, project.currency)}</Figure></dd>
               </dl>}
               {data.contract_excess.state === 'known'
                 ? <ul className="mt-2 min-w-0 divide-y divide-border/70 text-sm" aria-label={t('projectFinances.excessInvoices', 'Contract invoices behind the excess')}>

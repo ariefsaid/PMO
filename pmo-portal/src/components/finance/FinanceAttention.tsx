@@ -1,5 +1,6 @@
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
@@ -124,7 +125,7 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
                   <span className="min-w-0 text-right">
                     {/* C4: an unknown balance is left out here; the heading counts it once ("· 1 balance unknown"). */}
                     {outstanding != null && (
-                      <span className={isUrgent ? 'whitespace-nowrap tabular text-metric font-semibold text-foreground' : 'whitespace-nowrap tabular text-control font-normal text-foreground'}>{formatCurrency(outstanding / 100, invoice.currency)}</span>
+                      <Figure className="whitespace-nowrap text-foreground">{formatCurrency(outstanding / 100, invoice.currency)}</Figure>
                     )}
                     {outstanding != null && gross != null && <span className="block whitespace-nowrap tabular text-control text-muted-foreground">{t('financeHub:hub.fix.overdue.ofGross', { defaultValue: 'of {{amount}}', amount: formatCurrency(gross, invoice.currency) })}</span>}
                   </span>

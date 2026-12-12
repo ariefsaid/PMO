@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -13,7 +14,7 @@ const Bar: React.FC<{ label: string; value: string | null; share: number | null;
   <li>
     <button type="button" onClick={onOpen} className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-left text-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       <span className="min-w-0 truncate font-medium">{label}</span>
-      <span className="tabular font-semibold">{value}</span>
+      <Figure>{value}</Figure>
       {share !== null && <span aria-hidden="true" className="col-span-2 h-2 rounded-full bg-secondary">
         <span className="block h-2 rounded-full bg-mark-neutral/40" style={{ width: `${Math.max(2, Math.round(share * 100))}%` }} />
       </span>}
@@ -44,7 +45,7 @@ export const SalesFunnel: React.FC<{ stages: PipelineStage[]; projects?: Pipelin
       </ul>
       {won && (
         <button type="button" onClick={() => navigate(won.href ?? '/projects?filter=won')} className="min-h-11 w-full border-t border-border pt-2 text-left text-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <span className="font-medium">{t('home.wonThisYear', 'Won')}{period ? ` · ${period}` : ''} · {won.count} ·</span> <span className="tabular font-semibold">{wonValue.map((line) => <span key={line} data-currency-line className={wonValue.length > 1 ? 'block' : undefined}>{line}</span>)}</span>
+          <span className="font-medium">{t('home.wonThisYear', 'Won')}{period ? ` · ${period}` : ''} · {won.count} ·</span> <Figure>{wonValue.map((line) => <span key={line} data-currency-line className={wonValue.length > 1 ? 'block' : undefined}>{line}</span>)}</Figure>
         </button>
       )}
     </div>

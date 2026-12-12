@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
-import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { FigureCard, type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
@@ -89,12 +89,12 @@ export const ListPageSummary: React.FC<{
                   )}
                 >
                   <span className="text-foreground font-normal">{item.label}</span>{' '}
-                  <span className="tabular-nums font-semibold">{item.value}</span>
+                  <Figure>{item.value}</Figure>
                 </button>
               ) : (
                 <>
                   <span>{item.label}</span>
-                  <span className={cn('tabular-nums font-semibold', toneClass(item.tone))}>{item.value}</span>
+                  <Figure className={toneClass(item.tone)}>{item.value}</Figure>
                 </>
               )}
             </div>

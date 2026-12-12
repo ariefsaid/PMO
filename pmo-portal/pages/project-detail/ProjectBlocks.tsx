@@ -10,7 +10,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
-import { FigureContent } from '@/src/components/blocks/figures';
+import { Figure, FigureContent } from '@/src/components/blocks/figures';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -212,8 +212,8 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
             // relative: the exact amount's screen-reader copy (sr-only, absolutely placed) stays inside its tile.
             <div key={step.key} data-testid={step.key === 'received' ? 'money-lead-cash' : undefined} className={cn("relative min-w-0", (step.key === 'contract' || step.key === 'spent') && '@lg:col-span-2')}>
               <dt className="text-control font-medium text-foreground">{explain(step.source, step.label, 'text-foreground')}</dt>
-              <dd className={cn('mt-1 whitespace-nowrap font-semibold leading-tight tabular-nums', (step.key === 'contract' || step.key === 'spent') ? 'text-metric' : 'text-lg', step.value === 0 && step.key !== 'contract' ? 'text-muted-foreground' : 'text-foreground')} data-testid={step.key === 'contract' ? 'contract-value-amount' : undefined}>
-                <FigureContent value={tile(step.value)} exactValue={whole(step.value)} />
+              <dd className={cn('mt-1 whitespace-nowrap', step.value === 0 && step.key !== 'contract' ? 'text-muted-foreground' : 'text-foreground')} data-testid={step.key === 'contract' ? 'contract-value-amount' : undefined}>
+                <Figure><FigureContent value={tile(step.value)} exactValue={whole(step.value)} /></Figure>
               </dd>
               {pct !== null && <dd className="mt-1 text-control tabular-nums text-muted-foreground">{t('projectDetail.money.shareOfContract', '{{percent}}% of contract', { percent: pct })}</dd>}
               {step.key === 'paid' && cashReceived !== null && <dd data-testid="money-lead-cash" className="mt-1 text-control tabular-nums text-muted-foreground">{t('projectDetail.money.receivedCaption', 'Received {{amount}}', { amount: tile(cashReceived) })}</dd>}

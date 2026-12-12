@@ -28,7 +28,7 @@ import {
 } from '@/src/components/shadcn/dropdown-menu';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
@@ -555,7 +555,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
               [t('projectDetail.budget.leftAfterSpending', 'Left after spending'), totals.left],
               [t('projectDetail.budget.percentUsed', '% used'), totals.used],
             ] as const).filter(([, value]) => value !== null).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
+              <div key={label} className="flex min-w-0 flex-col"><dt className="text-muted-foreground">{label}</dt><dd><Figure>{value}</Figure></dd></div>
             ))}
           </dl>
         </li>

@@ -5,7 +5,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
-import { FigureContent } from '@/src/components/blocks/figures';
+import { Figure, FigureContent } from '@/src/components/blocks/figures';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardTaxBasis';
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';
@@ -42,12 +42,12 @@ const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; o
           <dt className="text-control font-medium text-muted-foreground">{t('sales:options.weightedForecast', 'Weighted forecast')}</dt>
           {/* T5: short on the tile, exact on hover and for screen readers (the home "Contract on hand"
               contract, AC-701) — one figure mechanism, not a second money formatter. */}
-          <dd className="text-metric font-semibold tabular"><FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" /></dd>
+          <dd><Figure><FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" /></Figure></dd>
         </div>
       )}
       {figures.open !== null && <div data-testid="pipeline-open-value" className="flex min-w-0 flex-col gap-1">
         <dt className="text-control font-medium text-muted-foreground">{t('sales:options.openValue', 'Open value')}</dt>
-        <dd data-testid="pipeline-open-value-figure" className="text-metric font-semibold tabular"><FigureLinesView figures={figures.open} /></dd>
+        <dd data-testid="pipeline-open-value-figure"><Figure><FigureLinesView figures={figures.open} /></Figure></dd>
         {/* Keep the population caption beside its open-value figure when the tile has room. */}
         <dd data-testid="pipeline-open-count" className="text-control text-muted-foreground">
           {t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}

@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { cn } from './cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
+import { Figure } from './Figure';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -31,7 +32,7 @@ export interface KPIDelta {
 }
 
 export interface KPITileProps {
-  icon: IconName;
+  icon?: IconName;
   tone: KPITone;
   label: string;
   value: React.ReactNode;
@@ -206,14 +207,14 @@ export function KPITile({
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
     <div className={cn('flex items-center gap-2', inRow && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
-      <span aria-hidden
+      {icon && <span aria-hidden
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
           ICON_TONE[TONE_ROLE[tone]]
         )}
       >
         <Icon name={icon} />
-      </span>
+      </span>}
       <span className={cn('text-label font-medium text-muted-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
@@ -234,8 +235,8 @@ export function KPITile({
     <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
   ) : error ? null : (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-      <div className={cn(FIGURE_LINE_CLASS, 'text-lg font-semibold', negative ? 'text-destructive' : 'text-foreground')}>
-        <FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} />
+      <div className={cn(FIGURE_LINE_CLASS, negative ? 'text-destructive' : 'text-foreground')}>
+        <Figure tier="tile"><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>
       </div>
       {delta && !unknownRaw && <span className={cn('text-label', delta.dir === 'up' ? 'text-success-text' : delta.dir === 'down' ? 'text-destructive-text' : 'text-muted-foreground')}>{delta.text}</span>}
     </div>
