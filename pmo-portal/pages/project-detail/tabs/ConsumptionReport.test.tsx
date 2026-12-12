@@ -39,7 +39,7 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => vi.clearAllMocks());
 
 describe('Project consumption report', () => {
-  it('keeps every allowance, monthly, and unplanned row readable in a stacked phone layout', async () => {
+  it('keeps every allowance, monthly, and unplanned row readable', async () => {
     consumption.report.mockResolvedValue(report());
     renderIt();
 
@@ -49,7 +49,7 @@ describe('Project consumption report', () => {
 
     expect(within(allowances).getByText('W1')).toBeInTheDocument();
     expect(within(allowances).getByText('Over allowance')).toBeInTheDocument();
-    expect(within(months).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(months).getAllByRole('row')).toHaveLength(4);
     expect(within(months).getAllByText('Nov 2026')).toHaveLength(2);
     expect(within(months).getAllByText('Kai Keeper')).toHaveLength(2);
     expect(within(unplanned).getByText('REB')).toBeInTheDocument();

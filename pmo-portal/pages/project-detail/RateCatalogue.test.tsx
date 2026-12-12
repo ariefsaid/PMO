@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ listItems: vi.fn(), listRates: vi.fn(), listVariants: vi.fn(), addVariants: vi.fn(), setDefaultVariant: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { rateCatalogue: api } }));
 vi.mock('@/src/components/import', () => ({ ImportWizard: () => <div>Import wizard</div> }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback, i18n: { language: 'en' } }) }));
 import RateCatalogue from './RateCatalogue';
 describe('Rate catalogue', () => {
   beforeEach(() => { vi.clearAllMocks(); api.listItems.mockResolvedValue([]); api.listRates.mockResolvedValue([]); api.listVariants.mockResolvedValue([]); });

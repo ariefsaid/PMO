@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { usePermission } from '@/src/auth/usePermission';
 import { useRevenuePlanSettings } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { useProjectDailyTarget } from '@/src/hooks/useWorkOrderDailyTarget';
+import type { DailyTargetRow } from '@/src/lib/dailyTarget';
 import { formatTableMoney } from '@/src/lib/format';
 import { revenueGap } from '@/src/lib/revenuePlan';
 
@@ -45,45 +47,44 @@ const Inner: React.FC<Props> = ({ projectId }) => {
       : g.state === 'ahead' ? t('daily.ahead', '{{amount}} ahead of target', { amount: money(g.by, currency) }) : t('daily.onTarget', 'On target');
   };
   const projection = (v: string | null, currency: string) => (v === null ? t('dailyRollup.projectionNone', 'Not enough days yet') : money(v, currency));
+  const columns: Column<DailyTargetRow>[] = [
+    {
+      key: 'workOrder',
+      header: t('rollup.workOrder', 'Work order'),
+      rowHeader: true,
+      cell: (r) => <Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link>,
+    },
+    { key: 'target', header: t('daily.mtdTarget', 'Target to date'), kind: 'money', cell: (r) => (r.hasTarget ? money(r.mtdTarget, r.currency) : t('daily.noTarget', 'No target entered')) },
+    { key: 'actual', header: t('daily.mtdActual', 'Actual to date'), kind: 'money', cell: (r) => money(r.mtdActual, r.currency) },
+    { key: 'gap', header: t('daily.mtdGap', 'Gap to date'), align: 'num', cell: (r) => (r.hasTarget ? gapText(r.mtdGap, r.currency) : '—') },
+    { key: 'projection', header: t('daily.projection', 'Projection to month end'), align: 'num', cell: (r) => projection(r.projection, r.currency) },
+  ];
+  const totals: Array<{ key: string; label: React.ReactNode; values: Record<string, React.ReactNode> }> = data.totals.map((x) => ({
+    key: x.currency,
+    label: <span data-testid={`daily-target-total-${x.currency}`}>{t('dailyRollup.total', 'Total ({{currency}}, work orders with a target)', { currency: x.currency })}</span>,
+    values: {
+      target: money(x.mtdTarget, x.currency),
+      actual: money(x.mtdActual, x.currency),
+      gap: gapText(x.mtdGap, x.currency),
+      projection: projection(x.projection, x.currency),
+    },
+  }));
   return (
     <Card data-testid="project-daily-target">
       {head}
       <CardPad>
         {data.rows.length === 0 ? <p className="text-control text-muted-foreground">{t('rollup.empty', 'No work orders to plan yet.')}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-control">
-              <caption className="sr-only">{t('dailyRollup.caption', 'Daily target month to {{date}} per work order', { date: data.asOf })}</caption>
-              <thead><tr className="text-right text-muted-foreground">
-                <th scope="col" className="py-1 pr-4 text-left font-normal">{t('rollup.workOrder', 'Work order')}</th>
-                <th scope="col" className="py-1 pr-4 font-normal">{t('daily.mtdTarget', 'Target to date')}</th>
-                <th scope="col" className="py-1 pr-4 font-normal">{t('daily.mtdActual', 'Actual to date')}</th>
-                <th scope="col" className="py-1 pr-4 font-normal">{t('daily.mtdGap', 'Gap to date')}</th>
-                <th scope="col" className="py-1 font-normal">{t('daily.projection', 'Projection to month end')}</th>
-              </tr></thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <tr key={r.workOrderId} className="border-t border-border" data-testid={`daily-target-row-${r.workOrderId}`}>
-                    <th scope="row" className="py-1 pr-4 text-left font-normal"><Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link></th>
-                    <td className="py-1 pr-4 text-right tabular-nums">{r.hasTarget ? money(r.mtdTarget, r.currency) : t('daily.noTarget', 'No target entered')}</td>
-                    <td className="py-1 pr-4 text-right tabular-nums">{money(r.mtdActual, r.currency)}</td>
-                    <td className="py-1 pr-4 text-right tabular-nums">{r.hasTarget ? gapText(r.mtdGap, r.currency) : '—'}</td>
-                    <td className="py-1 text-right tabular-nums">{projection(r.projection, r.currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              {data.totals.length > 0 && <tfoot>
-                {data.totals.map((x) => (
-                  <tr key={x.currency} className="border-t border-border font-medium" data-testid={`daily-target-total-${x.currency}`}>
-                    <th scope="row" className="py-1 pr-4 text-left font-medium">{t('dailyRollup.total', 'Total ({{currency}}, work orders with a target)', { currency: x.currency })}</th>
-                    <td className="py-1 pr-4 text-right tabular-nums">{money(x.mtdTarget, x.currency)}</td>
-                    <td className="py-1 pr-4 text-right tabular-nums">{money(x.mtdActual, x.currency)}</td>
-                    <td className="py-1 pr-4 text-right tabular-nums">{gapText(x.mtdGap, x.currency)}</td>
-                    <td className="py-1 text-right tabular-nums">{projection(x.projection, x.currency)}</td>
-                  </tr>
-                ))}
-              </tfoot>}
-            </table>
-          </div>
+          <DataTable<DailyTargetRow>
+            embedded
+            sortable={false}
+            rows={data.rows}
+            columns={columns}
+            rowKey={(r) => r.workOrderId}
+            rowTestId={(r) => `daily-target-row-${r.workOrderId}`}
+            accessibleName={t('dailyRollup.caption', 'Daily target month to {{date}} per work order', { date: data.asOf })}
+            tableId="project-daily-target"
+            totals={totals}
+          />
         )}
       </CardPad>
     </Card>
