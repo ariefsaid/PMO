@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
+import { LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
@@ -279,6 +280,19 @@ function ProcurementBudgetLeft({
  */
 /** A request waiting over a month remains highlighted when its age moves beside the requester. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
+
+/** The purchase column may add its number and supplier once; the project has its own column. */
+const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): React.ReactNode => {
+  const seen = new Set([row.title, ...(projectShown && row.project ? [projectDisplayName(row.project)] : [])]
+    .map((value) => value.trim().toLocaleLowerCase()));
+  const parts = [row.code || row.pr_number, row.vendor?.name].flatMap((value, index) => {
+    const text = value?.trim();
+    if (!text || seen.has(text.toLocaleLowerCase())) return [];
+    seen.add(text.toLocaleLowerCase());
+    return [{ text, number: index === 0 }];
+  });
+  return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
+};
 
 export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
@@ -694,12 +708,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         cell: (row) => (
           <TwoLineCell
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-1 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={<>
-              {(row.code || row.pr_number) && <span className="record-id">{row.code || row.pr_number}</span>}
-              {(row.code || row.pr_number) && row.vendor?.name && ' · '}{row.vendor?.name}
-              {!row.code && !row.pr_number && !row.vendor?.name && row.project && projectDisplayName(row.project)}
-              {!TERMINAL_STATUSES.includes(row.status) && <span className={hiddenColumns?.has('owner') ? '' : 'xl:hidden'}> · {ageText(derivationFor(row).age)}</span>}
-            </>}
+            subtitle={purchaseSubtitle(row, !projectId)}
           />
         ),
         exportValue: (row) => row.title,
@@ -758,18 +767,18 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       {
         key: 'stage',
         header: t('projectDetail.procurement.table.status', 'Status'),
-        // The status stays on one line; its age appears with the requester.
+        // Age stays with the requester, or under the status when that column is hidden.
         kind: 'text',
         size: 136,
         minSize: 120,
         sortKey: 'stage',
         cell: (row) => {
           return (
-            <Tooltip content={stageDateTooltip(row)}>
+            <div className="flex flex-col items-start"><Tooltip content={stageDateTooltip(row)}>
               <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
               </span>
-            </Tooltip>
+            </Tooltip>{!TERMINAL_STATUSES.includes(row.status) && <span className={hiddenColumns?.has('owner') ? 'text-label text-muted-foreground' : 'text-label text-muted-foreground xl:hidden'}>{ageText(derivationFor(row).age)}</span>}</div>
           );
         },
         exportValue: (row) => statusName(row.status),
@@ -949,7 +958,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                 >
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
                   <span className="flex w-full min-w-0 flex-col">
-                    <span className="text-xl font-semibold leading-tight tabular-nums text-foreground">{stageRows.length}</span>
+                    <span className={LIST_BAND_VALUE_CLASS}>{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
                       {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}
                       {canSeeMoney && currencyTotals.length > 0 && forYou > 0 && ' · '}
@@ -992,7 +1001,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           <TwoLineCell
             titleLines={2}
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={[row.code || row.pr_number, row.vendor?.name].filter(Boolean).join(' · ') || (row.project ? projectDisplayName(row.project) : undefined)}
+            subtitle={purchaseSubtitle(row, false)}
           />
         )}
         mobileCardDetails={(row) => {

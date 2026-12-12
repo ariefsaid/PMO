@@ -174,13 +174,16 @@ describe('Assembled ListPage block', () => {
     // Toolbar controls
     const toolbar = screen.getByTestId('list-page-toolbar');
     expect(within(toolbar).getByRole('searchbox', { name: 'Search projects' })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('tablist', { name: 'Status filter' })).toBeInTheDocument();
+    const statusView = within(toolbar).getByRole('combobox', { name: 'Status filter' });
+    expect(statusView).toHaveValue('all');
+    await user.selectOptions(statusView, 'mine');
+    expect(onView).toHaveBeenCalledWith('mine');
     expect(within(toolbar).getByRole('button', { name: 'Saved view 1' })).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
     expect(within(toolbar).getByLabelText('Group by')).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: /Columns/i })).toBeInTheDocument();
     // The count moved from the toolbar to the frame's footer.
-    expect(screen.getByText('Showing 2 of 10')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–2 of 10');
 
     // Hide a column via toolbar Columns chooser
     await user.click(within(toolbar).getByRole('button', { name: /Columns/i }));
@@ -232,7 +235,7 @@ describe('Assembled ListPage block', () => {
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toBeInTheDocument();
   });
 
-  it('collapses header layout & export into Options and summary behind Summary tap on narrow viewports', async () => {
+  it('keeps the summary visible and moves layout and export into Options on narrow viewports', async () => {
     mockViewport(false);
     const user = userEvent.setup();
     render(
@@ -272,8 +275,10 @@ describe('Assembled ListPage block', () => {
     expect(within(header).getByRole('button', { name: 'New project' })).toBeInTheDocument();
     expect(within(header).queryByRole('tablist', { name: 'Projects view' })).not.toBeInTheDocument();
 
-    // Summary sits inside a collapsed details disclosure on phone
-    expect(screen.getByText('Summary')).toBeInTheDocument();
+    // The figure and its filtering action remain visible without opening a disclosure.
+    const summary = screen.getByTestId('list-page-summary');
+    expect(within(summary).getByRole('button', { name: /late/i })).toHaveTextContent('2');
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).toHaveValue('all');
 
     // Options disclosure holds layout switcher and Export
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
