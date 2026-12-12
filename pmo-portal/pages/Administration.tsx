@@ -83,7 +83,7 @@ const AdministrationNavigation: React.FC<{
   if (narrow) {
     // A phone shows every section in one control instead of a strip that scrolls out of sight.
     return (
-      <nav aria-label={ariaLabel} className="mb-4 min-w-0">
+      <nav aria-label={ariaLabel} data-tab-kind="section" className="mb-4 min-w-0">
         <label htmlFor="administration-section-picker" className="mb-1 block text-control font-medium text-muted-foreground">{ariaLabel}</label>
         <select id="administration-section-picker"
           aria-label={ariaLabel}
@@ -134,7 +134,7 @@ const AdministrationNavigation: React.FC<{
   );
 
   return (
-    <nav aria-label={ariaLabel} ref={navRef} className="relative mb-4 min-w-0 md:mb-0 md:sticky md:top-0 md:self-start md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto md:overscroll-contain">
+    <nav aria-label={ariaLabel} data-tab-kind="section" ref={navRef} className="relative mb-4 min-w-0 md:mb-0 md:sticky md:top-0 md:self-start md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto md:overscroll-contain">
       {groups.map((g) => (
         <div key={g.id} className="mt-5 first:mt-0">
           <p className={groupHeading}>{navGroupLabel(t, g.id)}</p>

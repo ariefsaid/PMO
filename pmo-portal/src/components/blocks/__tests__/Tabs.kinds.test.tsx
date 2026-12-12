@@ -92,4 +92,9 @@ describe('shared tab kinds', () => {
     render(<ViewToggle showZeroCounts options={[{ value: 'one', label: 'Open', count: 0 }]} value="one" onChange={() => {}} ariaLabel="Status" />);
     expect(screen.getByRole('tab', { name: /Open\s*0/ })).toBeInTheDocument();
   });
+
+  it('marks toggle-semantics ViewToggle controls as the view kind', () => {
+    render(<ViewToggle semantics="toggle" options={items} value="one" onChange={() => {}} ariaLabel="Order by" />);
+    expect(screen.getByRole('group', { name: 'Order by' })).toHaveAttribute('data-tab-kind', 'view');
+  });
 });

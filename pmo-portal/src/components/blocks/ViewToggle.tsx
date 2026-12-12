@@ -130,7 +130,7 @@ export function ViewToggle<V extends string = string>({
     <div
       ref={rootRef}
       role={isToggle ? 'group' : 'tablist'}
-      data-tab-kind={isToggle ? undefined : 'view'}
+      data-tab-kind="view"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={cn('inline-flex min-h-8 items-center gap-0.5 rounded-lg bg-secondary p-0.5', className)}
