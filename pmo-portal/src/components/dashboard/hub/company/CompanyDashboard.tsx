@@ -244,7 +244,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
+    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
   };
 
   const supplier = todayFigure('supplier-payables');

@@ -47,9 +47,10 @@ const FinanceRevenueTrend = React.lazy(() => import('@/src/components/finance/Fi
  * No title/text of its own: the skeleton carries the only label (screen readers get "Loading…"),
  * so the fallback adds no translation surface.
  */
-const FinanceRevenueTrendFallback: React.FC = () => (
+const FinanceRevenueTrendFallback: React.FC<{ title: string; actions?: React.ReactNode }> = ({ title, actions }) => (
   <Card data-testid="finance-revenue-trend-loading" aria-busy="true">
-    <div className="px-[var(--panel-inset)] pb-4 pt-[var(--panel-inset)]">
+    <CardHead actions={actions}>{title}</CardHead>
+    <div className="px-[var(--panel-inset)] pb-4">
       <ListState variant="loading" shape="chart" rows={2} minHeight={196} />
     </div>
   </Card>
@@ -132,9 +133,9 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
       className={shownTiles <= 1 ? 'grid-cols-1' : shownTiles === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-cols-3'}
     >
       {hasRevenue && <KPITile
-        icon="grid" tone="blue" to="/finance/receivables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.receivables', 'Receivables') })}
+        icon="invoices" tone="violet" to="/finance/receivables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.receivables', 'Receivables') })}
         label={t('financeHub:hub.owed', 'Receivables')}
-        value={owed.value} exactValue={owed.exactValue}
+        value={owed.primaryValue} exactValue={owed.primaryExact} facts={owed.footerFacts}
         caption={finance.position.receivablesUnknownCount > 0
           ? t('financeHub:hub.owedUnknownCaption', { count: finance.position.receivablesUnknownCount, defaultValue_one: '{{count}} balance unknown', defaultValue_other: '{{count}} balances unknown' })
           : t('financeHub:hub.taxIncluded', 'tax included')}
@@ -144,18 +145,18 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
         loading={receivablesPending} error={receivablesError}
       />}
       {hasProcurement && <KPITile
-        icon="grid" tone="blue" to="/finance/payables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.payables', 'Payables') })}
+        icon="payments" tone="green" to="/finance/payables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.payables', 'Payables') })}
         label={t('financeHub:hub.toPay', 'Owed to suppliers')} caption={t('financeHub:hub.waitingToPay', 'unpaid')}
-        value={toPay.value} exactValue={toPay.exactValue}
+        value={toPay.primaryValue} exactValue={toPay.primaryExact} facts={toPay.footerFacts}
         unavailableReason={toPay.unknown ? t('financeHub:hub.payablesUnknown', 'supplier balances are unknown') : undefined}
         hiddenLink={{ to: '/finance/payables', label: t('financeHub:hub.seePayables', 'See payables') }}
         help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.')}
         loading={payablesRegionPending} error={payablesRegionError}
       />}
       {hasRevenue && <KPITile
-        icon="grid" tone="blue" to="/finance/reports" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.reports', 'Reports') })}
+        icon="clock" tone="amber" to="/finance/reports" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.reports', 'Reports') })}
         label={t('financeHub:hub.doneNotYetBilled', 'Done, not yet billed')} caption={pack?.asAt ? t('financeHub:hub.through', 'through {{month}}', { month: formatMonthYearShort(pack.asAt) }) : undefined}
-        value={toInvoice?.value ?? null} exactValue={toInvoice?.exactValue}
+        value={toInvoice?.primaryValue ?? null} exactValue={toInvoice?.primaryExact} facts={toInvoice?.footerFacts}
         unavailableReason={!toInvoice || toInvoice.unknown ? t('financeHub:hub.reportsUnknown', 'report figures are not available') : undefined}
         hiddenLink={{ to: '/finance/reports', label: t('financeHub:hub.openReports', 'Open reports') }}
         help={t('financeHub:hub.reportsHint', 'Earned revenue minus invoiced revenue through the latest selected month, before tax.')}
@@ -164,7 +165,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
       {may('view', 'financialStatements') && <KPITile
         icon="grid" tone="blue" to={noAccounting && statementUnavailable && hasManagementPack ? '/finance/reports' : '/finance/statements'} linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.statements', 'Statements') })}
         label={t('financeHub:hub.netProfit', 'Net profit')} caption={statementPeriod ? formatMonthYearShort(statementPeriod) : undefined}
-        value={profit?.value ?? null} exactValue={profit?.exactValue}
+        value={profit?.primaryValue ?? null} exactValue={profit?.primaryExact} facts={profit?.footerFacts}
         unavailableReason={profit ? undefined : statementUnavailable
           ? noAccounting ? t('financeHub:hub.fix.statements.seeManagement', 'see management profit and loss') : t('financeHub:hub.fix.statements.notConnected', 'accounting disconnected')
           : t('financeHub:hub.fix.statements.noStatement', 'no statement period yet')}
@@ -176,7 +177,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   );
 
   const waitingForYou = (
-    <Card className="h-full" role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
+    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
         {waiting.isError ? (
@@ -196,7 +197,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
     </Card>
   );
   const attention = (
-    <Card className="h-full" role="region" aria-labelledby="finance-hub-attention">
+    <Card role="region" aria-labelledby="finance-hub-attention">
       <CardHead id="finance-hub-attention">{realRole === 'Executive' ? t('financeHub:hub.fix.attention.executive', 'Waiting on Finance') : t('financeHub:hub.fix.attention.finance', 'Needs attention')}</CardHead>
       <CardPad>
         <FinanceAttention
@@ -228,6 +229,14 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
       </CardPad>
     </Card>
   );
+  const billingLinks = (hasRevenue || (may('view', 'openingBalance') && setupWorkflows.enabled)) ? (
+    <nav aria-label={t('financeHub:hub.billingAndWork', 'Billing and work')} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {hasRevenue && <Link to="/finance/billing-board" data-testid="finance-hub-claims-board-link" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.claimsBoard', 'Claims board: by step and age')}</Link>}
+      {hasRevenue && <BillingPlanLink showIcon={false} className="text-control font-medium text-primary-text underline-offset-4 hover:underline" />}
+      {hasRevenue && <Link to="/finance/work-in-hand" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.workInHand', 'Work in hand')}</Link>}
+      {may('view', 'openingBalance') && setupWorkflows.enabled && <Link to="/finance/opening-balances" data-testid="finance-hub-opening-balances-link" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.openingBalances', 'Opening balances')}</Link>}
+    </nav>
+  ) : undefined;
 
   return (
     <FigureScope>
@@ -252,26 +261,15 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
         {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}
         {tiles}
         {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
-        <div data-testid="finance-hub-first-row" className="grid min-w-0 gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[1100px]:[&>div]:contents min-[1100px]:[&>div:first-child>*]:col-start-1 min-[1100px]:[&>div:last-child>*]:col-start-2 min-[1100px]:[&>div>*:first-child]:row-start-1 min-[1100px]:[&>div>*:nth-child(2)]:row-start-2 min-[1100px]:[&>div>*]:h-full">
-          <div className="min-w-0 space-y-[var(--space-panel-gap)] min-[1100px]:space-y-0">
+        <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {waitingForYou}
             {attention}
           </div>
-          <div className="min-w-0 space-y-[var(--space-panel-gap)] min-[1100px]:space-y-0">
-            {(hasRevenue || (may('view', 'openingBalance') && setupWorkflows.enabled)) && <Card>
-              <CardHead id="finance-hub-work">{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead>
-              <CardPad className="-mt-1">
-                <nav aria-labelledby="finance-hub-work" className="flex flex-wrap gap-x-6">
-                  {hasRevenue && <Link to="/finance/billing-board" data-testid="finance-hub-claims-board-link" className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.claimsBoard', 'Claims board: by step and age')}</Link>}
-                  {hasRevenue && <BillingPlanLink showIcon={false} className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline" />}
-                  {hasRevenue && <Link to="/finance/work-in-hand" className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.workInHand', 'Work in hand')}</Link>}
-                  {may('view', 'openingBalance') && setupWorkflows.enabled && <Link to="/finance/opening-balances" data-testid="finance-hub-opening-balances-link" className="inline-flex min-h-11 items-start text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.openingBalances', 'Opening balances')}</Link>}
-                </nav>
-              </CardPad>
-            </Card>}
-            <React.Suspense fallback={<FinanceRevenueTrendFallback />}>
-              <FinanceRevenueTrend today={finance.today} enabled={hasRevenue} />
-            </React.Suspense>
+          <div className="min-w-0">
+            {hasRevenue ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} />}>
+              <FinanceRevenueTrend today={finance.today} enabled actions={billingLinks} />
+            </React.Suspense> : billingLinks && <Card><CardHead actions={billingLinks}>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead></Card>}
           </div>
         </div>
         {ageings}

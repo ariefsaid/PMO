@@ -66,7 +66,7 @@ export interface KPITileProps {
   nowrapLabel?: boolean;
   /** Screen-reader text read beside the caption (e.g. the rate's source date); not shown. */
   captionNote?: string;
-  /** Show the caption in full, wrapped, instead of one truncated line (a caption that states a fact). */
+  /** Retained for callers; footer captions now always wrap so facts remain visible. */
   captionWrap?: boolean;
   /** @deprecated Use `caption`. */
   vs?: string;
@@ -98,7 +98,7 @@ export interface KPITileProps {
   className?: string;
 }
 
-/** The tile's one caption: a single truncated line, or (wrap) shown whole. */
+/** The tile's caption, including any screen-reader note and action. */
 const UNBREAKABLE = /(≈ IDR [\d.,]+ \([^)]*\)|≈ IDR [\d.,]+|\([^)]*\))/;
 const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; action?: { to: string; label: string } }> = ({ children, wrap, note, action }) => {
   const tail = (
@@ -168,7 +168,6 @@ export function KPITile({
   caption: captionProp,
   nowrapLabel = false,
   captionNote,
-  captionWrap,
   vs,
   delta,
   trend,
@@ -212,7 +211,7 @@ export function KPITile({
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', icon && 'min-h-8 items-start min-[900px]:min-h-14', row === 'panel' && 'min-[900px]:self-start')}>
+    <div className={cn('flex items-center gap-2', icon && 'min-h-8 items-start min-[900px]:min-h-10', row === 'panel' && 'min-[900px]:self-start')}>
       {icon && <span aria-hidden
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
@@ -221,7 +220,7 @@ export function KPITile({
       >
         <Icon name={icon} />
       </span>}
-      <span className="min-w-0"><span className={cn('block text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}</span>
+      <span className={cn('min-w-0 text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -259,8 +258,11 @@ export function KPITile({
     const points = trend.map((v, i) => `${(i / (trend.length - 1)) * 100},${18 - ((v - min) / range) * 16}`).join(' ');
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
-  const valueLine = <div className="flex flex-1 flex-col gap-2 rounded-lg border border-border bg-card p-3">{figure}{trendLine}{progressLine}</div>;
-  const footer = facts && facts.length > 0 && <div className="grid grid-cols-2 gap-2 text-label text-muted-foreground">{facts.slice(0, 2).map((fact, index) => <div key={index}>{fact.label} <span className="font-medium text-foreground">{fact.value}</span></div>)}</div>;
+  const valueLine = <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
+  const footer = ((caption && !error) || (facts && facts.length > 0)) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
+    {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
+    {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></div>}
+  </div>;
 
   // Linked tiles retain one full-surface navigation target. Presentation sits
   // outside the link so the help button is an independent, accessible control.

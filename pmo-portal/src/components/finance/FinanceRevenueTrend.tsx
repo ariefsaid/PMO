@@ -7,7 +7,7 @@ import { selectCollectedByMonth } from '@/src/components/dashboard/restructure/u
 import { addMonths, monthsBetween } from '@/src/lib/reports/months';
 import { formatMonthShort, formatTileMoney } from '@/src/lib/format';
 
-const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean }> = ({ today, enabled }) => {
+const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; actions?: React.ReactNode }> = ({ today, enabled, actions }) => {
   const { t } = useTranslation('dashboard');
   const currencyState = useOrgCurrencyState();
   const to = addMonths(`${(today ?? new Date().toISOString()).slice(0, 7)}-01`, -1);
@@ -71,6 +71,8 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean }> 
   return (
     <ChartCard
       title={title}
+      actions={actions}
+      keepWhenUnknown={Boolean(actions)}
       known={canDraw}
       hiddenReason={!hasSeries
         ? t('home.reasonTrendUnavailable', "Monthly series aren't available yet")

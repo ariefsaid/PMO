@@ -84,4 +84,14 @@ describe('FinanceRevenueTrend', () => {
     renderTrend();
     expect(await screen.findByRole('img', { name: /invoiced and collected/i })).toHaveAccessibleName(/Oct/);
   });
+
+  it('keeps billing links in the chart header when there is no chart activity', async () => {
+    repo.invoices.mockResolvedValue([]);
+    repo.payments.mockResolvedValue([]);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FigureScope><FigureHiddenLine /><FinanceRevenueTrend today="2026-11-11" enabled actions={<a href="/finance/billing-board">Claims board</a>} /></FigureScope></MemoryRouter></QueryClientProvider>);
+    const link = await screen.findByRole('link', { name: 'Claims board' });
+    await vi.waitFor(() => expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/figure/i));
+    expect(link.closest('[data-testid="finance-revenue-trend"]')).not.toBeNull();
+    expect(screen.queryByRole('img', { name: /invoiced and collected/i })).not.toBeInTheDocument();
+  });
 });

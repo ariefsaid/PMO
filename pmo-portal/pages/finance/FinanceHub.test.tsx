@@ -170,9 +170,10 @@ describe('Finance hub', () => {
     expect(screen.getByTestId('finance-hub-claims-board-link')).toHaveAttribute('href', '/finance/billing-board');
   });
 
-  it('lets Finance find billing destinations together in a named navigation region', () => {
+  it('keeps billing destinations together in the chart header', async () => {
     renderHub();
-    const navigation = screen.getByRole('navigation', { name: 'Billing and work' });
+    const chart = await screen.findByTestId('finance-revenue-trend');
+    const navigation = within(chart).getByRole('navigation', { name: 'Billing and work' });
     expect(within(navigation).getByRole('link', { name: /Claims board/ })).toHaveAttribute('href', '/finance/billing-board');
     expect(within(navigation).getByRole('link', { name: 'Work in hand' })).toHaveAttribute('href', '/finance/work-in-hand');
   });
@@ -326,13 +327,14 @@ describe('Finance hub', () => {
     expect(screen.getAllByText('Receivables').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Payables').length).toBeGreaterThan(0);
     expect(screen.getByText('through Oct 2026')).toBeInTheDocument();
-    // The supplier figure keeps the home and foreign currencies on separate lines without joining them.
+    // The foreign currency is a separate footer fact, with both amounts available in full.
     const payables = screen.getByRole('link', { name: 'Open Payables' }).parentElement as HTMLElement;
     expect(within(payables).getByText('Owed to suppliers')).toBeInTheDocument();
     const otherCurrency = within(payables).getByText('USD 5K');
-    expect(otherCurrency).toHaveClass('block');
+    expect(otherCurrency.closest('[data-kpi-footer]')).not.toBeNull();
     expect(otherCurrency).not.toHaveTextContent('+');
-    expect(within(payables).getByText('IDR 62,400,000; USD 5,000')).toHaveClass('sr-only');
+    expect(within(payables).getByText('IDR 62,400,000')).toHaveClass('sr-only');
+    expect(within(payables).getByText('USD 5,000')).toHaveClass('sr-only');
     const earned = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
     expect(within(earned).getByText('Done, not yet billed')).toBeInTheDocument();
     const areas = screen.getByRole('region', { name: 'Finance areas' });
@@ -384,7 +386,7 @@ describe('Finance hub', () => {
     const [left, right] = Array.from(firstRow.children) as HTMLElement[];
     const attention = screen.getByRole('region', { name: 'Finance attention' });
     expect(left).toContainElement(attention);
-    expect(right).toContainElement(screen.getByRole('region', { name: 'Finance areas' }));
+    expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(right).toContainElement(trend);
     expect(right).not.toContainElement(ageing);
     expect(firstRow.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
