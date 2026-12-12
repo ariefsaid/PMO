@@ -3034,9 +3034,14 @@ function DataGridTableHeader<_TData extends object>() {
 function DataGridTable<_TData extends object>({
   footerContent,
   renderHeader = true,
+  topSpacerHeight = 0,
+  bottomSpacerHeight = 0,
 }: {
   footerContent?: ReactNode
   renderHeader?: boolean
+  /** Space reserved for rows outside a caller-managed virtual window. */
+  topSpacerHeight?: number
+  bottomSpacerHeight?: number
 }) {
   const { table, props } = useDataGrid()
   const mergedHeaderGroups = getDataGridTableMergedHeaderGroups(table)
@@ -3104,7 +3109,9 @@ function DataGridTable<_TData extends object>({
           )}
 
         <DataGridTableBody>
+          {topSpacerHeight > 0 && <tr aria-hidden="true"><td colSpan={table.getVisibleLeafColumns().length} style={{ height: topSpacerHeight, padding: 0, border: 0 }} /></tr>}
           <MemoizedDataGridTableBodyRows table={table} />
+          {bottomSpacerHeight > 0 && <tr aria-hidden="true"><td colSpan={table.getVisibleLeafColumns().length} style={{ height: bottomSpacerHeight, padding: 0, border: 0 }} /></tr>}
           {props.appendRow}
           <DataGridTableAddRow />
         </DataGridTableBody>

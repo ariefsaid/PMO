@@ -80,6 +80,11 @@ export function outlineRows(
   const sortedRoots = sort(roots);
   const cache = new Map<string, TaskWithRefs[]>();
   for (const r of sortedRoots) {
+    // Most large project lists are flat. A leaf needs no cached one-item tree.
+    if (!kids.has(r.id)) {
+      depths.set(r.id, 0);
+      continue;
+    }
     const out: TaskWithRefs[] = [];
     walk(r, 0, out, new Set());
     cache.set(r.id, out);
