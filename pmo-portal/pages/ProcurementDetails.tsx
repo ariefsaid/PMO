@@ -850,6 +850,7 @@ const ProcurementDetails: React.FC = () => {
   const inspectionTab: ProcTab = tab === 'files' ? 'files' : 'overview';
   if (inspectionOnly) return <FigureScope>
     <RecordShell
+      headerCard
       parentInBreadcrumb
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
@@ -973,6 +974,7 @@ const ProcurementDetails: React.FC = () => {
       parentInBreadcrumb
       trail={trail}
       header={procurementHeader}
+      headerCard
       back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       items={procTabs}
       value={tab}
@@ -1149,7 +1151,7 @@ const ProcurementDetails: React.FC = () => {
 
         {tab === 'quotes' && p.status === 'Approved' && <div data-testid="quote-next-step" className="mb-3 space-y-3"><p>{t('walkMoney:quotes.next', 'Request quotations before adding and selecting supplier quotes.')}</p>{actionFor('Vendor Quoted') && <Button variant="outline" onClick={() => onActionClick(actionFor('Vendor Quoted')!)}>{actionFor('Vendor Quoted')!.label}</Button>}</div>}
         {tab === 'quotes' && <ProcurementQuotesTab p={p} selectedQuote={selectedQuote} vendorMap={vendorMap} mutations={mutations} crud={crud} canAddQuote={canAddQuote && p.status === 'Vendor Quoted'} canSelectQuote={canSelectQuote} canManageFiles={canManageFiles} currentUserId={currentUserId} onMutationError={onMutationError} />}
-        {tab === 'details' && <ProcurementDetailsTab rows={detailRows} canEditHeader={canEditHeader} onEdit={() => setHeaderEditOpen(true)} extra={<PaymentChannelSection asDetailRow procurementId={p.id} canSet={canSetPaymentChannel} />} />}
+        {tab === 'details' && <ProcurementDetailsTab rows={[]} canEditHeader={canEditHeader} onEdit={() => setHeaderEditOpen(true)} onOverview={() => setTab('overview')} extra={<PaymentChannelSection asDetailRow procurementId={p.id} canSet={canSetPaymentChannel} />} />}
       </div>
 
       {captureKind && <RecordSection className="mt-[var(--space-section)]" data-testid="procurement-record-capture" title={recordKindLabels[captureKind]} actions={<Button variant="outline" size="sm" onClick={() => guardCaptureLeave(closeCapture)}>{t('procurementRecord:close', 'Close')}</Button>}>

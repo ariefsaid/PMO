@@ -141,6 +141,13 @@ beforeEach(() => {
 });
 
 describe('CompanyDetail', () => {
+  it('labels the record as a company while keeping its contact link', () => {
+    contactsState.data = [{ id: 'c1', full_name: 'Alex Example', archived_at: null }];
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Company')).toBeInTheDocument();
+    expect(within(header).getByRole('link', { name: 'Alex Example' })).toHaveAttribute('href', '/contacts/c1');
+  });
   it('holds company detail actions when ownership fails', async () => {
     ownershipMock.override = 'error';
     renderPage('Admin');

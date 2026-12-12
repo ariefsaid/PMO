@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -94,12 +95,14 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
   ) : null;
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
+    <main className="w-full">
       <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
         <Icon name="back" className="size-4" />
         {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
       </Button>
       <RecordShell
+        headerCard
+        sidePanel={<RecordDateActivity title={t('finance:record.activity')} description={t('finance:receiptActivity.description')} label={t('finance:receiptActivity.date')} date={receipt.date ? formatDay(receipt.date) : '—'} />}
         parentInBreadcrumb={canOpenBreadcrumbParent('/finance/receivables', breadcrumbRole)}
         trail={[{ label: t('uxs06.backToReceipts', 'Back to Incoming Payments'), href: '/finance/receivables' }, { label: title }]}
         items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}

@@ -190,6 +190,11 @@ const ContactDetail: React.FC = () => {
     <>
       <style>{`@media (max-width: 480px) { [data-testid="contact-archive"] { min-height: 44px; } }`}</style>
       <RecordShell
+        headerCard
+        sidePanel={<Card>
+          <CardHead>{t('contactDetail.activity.title', 'Activity')}</CardHead>
+          <CardPad><ContactActivityPanel contactId={contact.id} canLog={canLog} logFormOpen={logFormOpen} onLogFormOpenChange={setLogFormOpen} /></CardPad>
+        </Card>}
         parentInBreadcrumb={canOpenBreadcrumbParent('/contacts', breadcrumbRole)}
         trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
         back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
@@ -288,21 +293,6 @@ const ContactDetail: React.FC = () => {
       )}
 
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
-
-      {knownTab === 'overview' && (
-        /* CRM activity timeline + Log-activity form — moved here off the retired drawer. */
-        <Card variant="bare">
-          <CardHead>{t('contactDetail.activity.title', 'Activity')}</CardHead>
-          <CardPad>
-            <ContactActivityPanel
-              contactId={contact.id}
-              canLog={canLog}
-              logFormOpen={logFormOpen}
-              onLogFormOpenChange={setLogFormOpen}
-            />
-          </CardPad>
-        </Card>
-      )}
 
       {/* Rule 5: the meetings this person attended, worked where they are (on the record), each opening its page. */}
       {/* Rule 5: the meetings this person attended, worked where they are (on the record), on the

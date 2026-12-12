@@ -82,6 +82,14 @@ beforeEach(() => {
 });
 
 describe('stock document record floor controls', () => {
+  it('shows only the not-found block and a back action for an absent document', async () => {
+    documents.get.mockResolvedValue(null);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Document not found' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /back to documents/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: /stock/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/couldn.t load/i)).not.toBeInTheDocument();
+  });
   it('floor: Ledger section navigation opens the stock ledger', async () => {
     renderPage();
     await screen.findByText('CNT-1');

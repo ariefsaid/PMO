@@ -189,6 +189,12 @@ beforeEach(() => {
 });
 
 describe('ContactDetail', () => {
+  it('opens the activity form from the Meetings tab', async () => {
+    renderPage('Admin');
+    await userEvent.click(screen.getByRole('tab', { name: /meetings/i }));
+    await userEvent.click(screen.getByTestId('contact-log-activity'));
+    expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
+  });
   it('holds contact detail actions when ownership fails', async () => {
     ownershipMock.override = 'error';
     renderPage('Admin');

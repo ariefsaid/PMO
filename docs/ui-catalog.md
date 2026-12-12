@@ -89,6 +89,7 @@ until their move lands.
 | `Toast` | Block | Announces brief notices and persistent warnings in a stack | An action needs feedback | `pages/Companies.tsx` |
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
 | `ActivityPanel` | Block | The side panel of a record page: a titled card with a count, one muted line, a scrolling list of events and an optional footer | A record page shows its activity or notes beside the tabs, in the `sidePanel` slot of `RecordShell` | `pages/ProcurementDetails.tsx` |
+| `RecordDateActivity` | Block | A dated event already available on a record, with its source described in an activity panel | A record has a date but no complete change history | `pages/IncidentDetail.tsx` |
 | `RecordEmptyState` | Block | A centered icon, title, explanation and optional action | A record section has no rows or its source has not reported them | `pages/incoming-payments/ReceiptRecord.tsx` |
 | `RecordActivity` | Block | A deferred record history card with a count and timeline | A record's history belongs beside its content | `pages/sales-invoices/SalesInvoiceDetail.tsx` |
 | `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline` and `ActivityTimelineItem`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |

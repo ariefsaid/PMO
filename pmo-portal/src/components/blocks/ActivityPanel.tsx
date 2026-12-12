@@ -1,6 +1,8 @@
 import React from 'react';
 import { Badge } from '@/src/components/reui/badge';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/src/components/shadcn/card';
+import { ActivityTimeline, ActivityTimelineItem } from './ActivityTimeline';
+import { Icon } from './Icon';
 
 export interface ActivityPanelProps {
   /** The panel heading (an h2). It names the region. */
@@ -44,3 +46,10 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ title, description
 };
 
 ActivityPanel.displayName = 'ActivityPanel';
+
+/** A dated event already present on the record, without implying a full change history. */
+export const RecordDateActivity: React.FC<{ title: React.ReactNode; description: React.ReactNode; label: React.ReactNode; date: React.ReactNode }> = ({ title, description, label, date }) => (
+  <ActivityPanel title={title} description={description}>
+    <ActivityTimeline><ActivityTimelineItem icon={<Icon name="calendar" />} tone="info"><div className="text-control"><div className="font-semibold">{label}</div><div className="mt-1 text-muted-foreground">{date}</div></div></ActivityTimelineItem></ActivityTimeline>
+  </ActivityPanel>
+);

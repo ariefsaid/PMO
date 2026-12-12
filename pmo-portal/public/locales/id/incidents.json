@@ -1,4 +1,5 @@
 {
+  "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "reported": "Tanggal insiden" },
   "recordFrame": {
     "next": "Langkah berikutnya dan siapa yang dapat menutup masalah ini.",
     "details": "Status, lokasi, dan penanggung jawab.",

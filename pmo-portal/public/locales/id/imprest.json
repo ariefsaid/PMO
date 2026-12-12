@@ -1,4 +1,5 @@
 {
+  "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "created": "Kas lapangan dibuat" },
   "actions": {
     "approve": "Setujui",
     "cancel": "Batalkan",

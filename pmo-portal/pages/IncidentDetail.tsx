@@ -6,6 +6,7 @@ import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -209,6 +210,8 @@ const IncidentDetail: React.FC = () => {
 
   return (
     <RecordShell
+      headerCard
+      sidePanel={<RecordDateActivity title={t('recordActivity.title')} description={t('recordActivity.description')} label={t('recordActivity.reported')} date={formatDay(incident.incident_date)} />}
       parentInBreadcrumb
       trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: incident.type }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}

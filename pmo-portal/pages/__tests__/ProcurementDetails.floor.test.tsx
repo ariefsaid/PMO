@@ -557,6 +557,14 @@ describe('Procurement record floor controls', () => {
     expect(currentRoute()).toHaveTextContent(`/procurement/proc-001/${tab}`);
   });
 
+  it('keeps overview facts out of the details tab and offers a way back to them', async () => {
+    renderPage('proc-001', 'details');
+    const panel = screen.getByTestId('procurement-tabpanel-details');
+    expect(within(panel).queryByText('Project')).not.toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: /view overview/i }));
+    expect(screen.getByTestId('procurement-tabpanel-overview')).toBeInTheDocument();
+  });
+
   it('floor: Timeline record expansion shows its attached file actions', async () => {
     const file = { id: 'file-1', file_path: 'org-1/proc-001/purchase_order/order-1/order.pdf', title: 'Order copy', archived_at: null };
     detailState.data = { ...orderedProcurement, purchase_orders: [{ ...orderedProcurement.purchase_orders[0], files: [file] }] };

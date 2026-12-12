@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Switch } from '@/src/components/blocks/Switch';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -283,17 +284,19 @@ const EquipmentAssetDetail: React.FC = () => {
   const rented = asset.ownership === 'rented';
   return (
     <RecordShell
+      headerCard
+      sidePanel={<RecordDateActivity title={t('equipment:recordActivity.title')} description={t('equipment:recordActivity.description')} label={t('equipment:recordActivity.created')} date={formatDay(asset.created_at)} />}
       parentInBreadcrumb
       trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
-      items={[]} value="" onChange={() => undefined}
+      items={[{ value: 'overview', label: t('equipment:assets.overview', 'Overview') }]} value="overview" onChange={() => undefined}
       ariaLabel={t('equipment:assets.sections', 'Asset sections')} idBase="equipment-asset"
-      header={<RecordHeader primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile icon={<Icon name="equipment" />} name={asset.name} recordNumber={asset.code}
-        status={<StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill>}
+      header={<RecordHeader className="max-sm:[&_h1]:break-normal max-sm:[&_h1]:text-base" primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name} recordNumber={<span className="max-sm:hidden">{asset.code}</span>}
+        status={<span className="flex items-center gap-2"><StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill><StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill></span>}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="sm:hidden">{asset.code}</span>
           {asset.external_ref && <span>{t('equipment:assets.refLine', 'ERP reference {{ref}}', { ref: asset.external_ref })}</span>}
           {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
-          <StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill>
         </span>}
         stats={[
           { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: latestUsageMonth ? formatMonthYear(fromIso(latestUsageMonth)) : '—' },

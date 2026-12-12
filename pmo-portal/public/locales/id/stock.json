@@ -1241,6 +1241,8 @@
     "workOrder": "Perintah kerja",
     "empty": "Belum ada material yang bergerak pada perintah kerja ini.",
     "notFound": "Perintah kerja tidak ditemukan",
+    "notFoundSub": "Perintah kerja mungkin milik organisasi lain atau sudah tidak ada.",
+    "backToOrders": "Kembali ke perintah kerja",
     "print": "Cetak",
     "back": "Kembali ke perintah kerja",
     "preparedBy": "Disiapkan oleh",

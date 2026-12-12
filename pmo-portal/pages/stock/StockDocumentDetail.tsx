@@ -4,7 +4,7 @@ import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -228,12 +228,11 @@ const StockDocumentDetail: React.FC = () => {
 
   return (
     <div>
-      {!d && <PageHeader title={t('detail.title', 'Document')} />}
-      <StockTabs />
+      {d && <StockTabs />}
       {doc.isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={5} /></div>}
       {doc.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void doc.refetch()} />}
       {!doc.isPending && !doc.isError && !d && (
-        <ListState variant="empty" icon="folder" title={t('detail.notFound.title')} sub={t('detail.notFound.sub')} action={{ label: t('detail.backToList'), onClick: () => navigate('/stock/documents') }} />
+        <AccessDenied variant="notFound" title={t('detail.notFound.title')} sub={t('detail.notFound.sub')} backLabel={t('detail.backToList')} onBack={() => navigate('/stock/documents')} />
       )}
       {d && (
         <RecordShell
