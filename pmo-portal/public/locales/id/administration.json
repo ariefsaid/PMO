@@ -1,4 +1,5 @@
 {
+  "allSettings": { "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya." },
   "integrationsPersonal": {
     "navLabel": "Di halaman ini",
     "section": "Microsoft 365"

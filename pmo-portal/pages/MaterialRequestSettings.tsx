@@ -53,7 +53,7 @@ const ChainEditor: React.FC = () => {
     catch (err) { setError(refusal(err)); }
   };
   const valid = steps.length > 0 && steps.every((s) => s.label.trim());
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save, reset: () => { setDraft(null); setError(null); } } : null);
   return (
     <SettingsSection title={t('settings.chain', 'Approval chain')} description={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}
       notice={<>
@@ -115,7 +115,7 @@ const CutoffEditor: React.FC = () => {
     try { await m.setCutoff.mutateAsync(shown ? shown : null); setValue(null); toast(t('settings.cutoffSaved', 'Cut-off saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: cutoff.isError, busy: m.setCutoff.isPending, save });
+  const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: cutoff.isError, busy: m.setCutoff.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
     <SettingsSection title={t('settings.cutoff', 'Daily cut-off')} description={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}
       notice={<>
@@ -145,7 +145,7 @@ const MinLeadEditor: React.FC = () => {
     try { await m.setMinLead.mutateAsync(Number(shown)); setValue(null); toast(t('settings.minLeadSaved', 'Earliest day saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry({ dirty: value !== null && valid, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save });
+  const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
     <SettingsSection title={t('settings.minLead', 'Earliest request day')} description={t('settings.minLeadSub', 'How many days ahead a request must be needed. 0 allows a request for today.')}
       notice={<>
@@ -203,7 +203,7 @@ const DeliveryNoteEditor: React.FC = () => {
     }
   };
 
-  const pageSave = useSettingsSaveEntry({ dirty, invalid: !valid, busy: m.setDeliveryNoteSettings.isPending, save });
+  const pageSave = useSettingsSaveEntry({ dirty, invalid: !valid, busy: m.setDeliveryNoteSettings.isPending, save, reset: () => { setBlocksDraft(null); setError(null); } });
   return (
     <SettingsSection
       title={t('settings.deliveryNote', 'Printable delivery note')}

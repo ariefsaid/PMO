@@ -8,6 +8,8 @@
     "scrollRight": "Gulir tab ke kanan"
   },
   "table": {
+    "settingsView": "Tampilan pengaturan",
+    "tableView": "Tampilan tabel",
     "columns": "Kolom",
     "resetColumns": "Setel ulang kolom",
     "group": "Kelompokkan",
@@ -46,6 +48,7 @@
     "groupNone": "Tanpa kelompok"
   },
   "pageSave": {
+    "reset": "Setel ulang",
     "save": "Simpan",
     "failed": "Sebagian perubahan belum disimpan. Coba lagi."
   },

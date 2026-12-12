@@ -11,7 +11,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -132,7 +132,7 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     return (
       <SettingsSection title={title}>
         <SettingRow label={t('documentTypes.daysLabel', 'Warn this many days before expiry')}>
-          <p className="text-control"><span className="font-semibold">{saved}</span> <span className="text-muted-foreground">{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</span></p>
+          <p className="text-control"><span className="font-semibold">{saved}</span></p>
         </SettingRow>
       </SettingsSection>
     );
@@ -210,7 +210,7 @@ const DocumentTypes: React.FC = () => {
   return (
     <section id="document-types" tabIndex={-1} className="scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
       {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
-      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader>
+      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}>
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
         {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', "Couldn't load document types")}
           sub={t('documentTypes.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('documentTypes.retry', 'Retry')} />}

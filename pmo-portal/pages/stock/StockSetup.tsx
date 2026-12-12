@@ -42,6 +42,8 @@ import type {
 } from '@/src/lib/db/stockMaster';
 
 import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { RowMenu } from '@/src/components/templates/table/RowMenu';
+import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };
@@ -248,7 +250,12 @@ const StockSetup: React.FC = () => {
           />
         )}
         {state === undefined && (
-          <DataTable<StockUnitRow | StockWarehouseRow>
+          <SettingsRecordList label={t(`setup.tabs.${tab}`)} entries={rows.map((row) => ({
+            key: row.id,
+            label: row.code,
+            help: tab === 'units' ? stockUnitName(row as StockUnitRow, t) : row.name,
+            details: <div className="flex w-full min-w-0 items-start justify-between gap-3"><div className="grid min-w-0 gap-2">{columns.slice(1).map((column) => <div key={column.key} className="text-control"><span className="mr-2 text-muted-foreground">{column.header}</span>{column.cell(row)}</div>)}</div>{(canEdit || canArchive) && rowMenu(row).length > 0 && <RowMenu items={rowMenu(row)} />}</div>,
+          }))} table={<DataTable<StockUnitRow | StockWarehouseRow>
             embedded
             rows={rows}
             columns={columns}
@@ -256,7 +263,7 @@ const StockSetup: React.FC = () => {
             rowMenu={canEdit || canArchive ? rowMenu : undefined}
             tableId={`stock-setup-${tab}`}
             accessibleName={t(`setup.tabs.${tab}`)}
-          />
+          />} />
         )}
       </div>
       </Card>

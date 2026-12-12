@@ -1,5 +1,6 @@
 import React from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
+import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
@@ -45,12 +46,18 @@ export default function OrgAttendanceTimeRoles() {
   const setSecond = (value: string[]) => remoteDraft.setDraft(JSON.stringify({ ...roles, secondRecordRoles: value }));
   const setDecider = (value: string[]) => remoteDraft.setDraft(JSON.stringify({ ...roles, deciderRoles: value }));
   const dirty = !!query.data && (!sameRoles(second, query.data.secondRecordRoles) || !sameRoles(decider, query.data.deciderRoles));
+  const pageSave = useSettingsSaveEntry(canManage && query.data ? {
+    dirty,
+    busy: save.isPending,
+    reset: () => { remoteDraft.reload(); save.reset(); },
+    save: async () => { save.reset(); await save.mutateAsync({ secondRecordRoles: second, deciderRoles: decider }); remoteDraft.acceptSaved(JSON.stringify(roles)); toast(t('admin.attendanceRoles.saved', 'Time record roles saved'), 'success'); },
+  } : null);
   const saveError = save.isError ? classifyMutationError(save.error) : null;
   return (
     <div id="org-attendance-time-roles" tabIndex={-1} className="scroll-mt-4">
       <SettingsSection headingId="org-attendance-time-roles-heading" title={t('admin.attendanceRoles.title', 'Time records')}
         description={t('admin.attendanceRoles.intro', "Name who may enter a second record of a worker's day (a surveyor or timekeeper) and who decides which hours stand when two records differ. A second record never changes paid hours on its own.")}
-        action={canManage && !query.isPending && !query.isError ? <Button variant="primary" disabled={!dirty || save.isPending}
+        action={canManage && !pageSave && !query.isPending && !query.isError ? <Button variant="primary" disabled={!dirty || save.isPending}
           onClick={() => { save.reset(); save.mutate({ secondRecordRoles: second, deciderRoles: decider }, { onSuccess: () => { remoteDraft.acceptSaved(JSON.stringify(roles)); toast(t('admin.attendanceRoles.saved', 'Time record roles saved'), 'success'); } }); }}>
           {t('admin.attendanceRoles.save', 'Save')}
         </Button> : undefined}>

@@ -9,6 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { resetOrgTerm, saveOrgTerm, validateOverride } from '@/src/lib/db/orgTerminology';
@@ -94,7 +95,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const dirty = TERM_LOCALES.some((l) => isDirty(drafts[l], current?.[l]));
   const invalid = TERM_LOCALES.some((l) => drafts[l].singular.trim() !== '' && validateOverride({ key: termKey, locale: l, singular: drafts[l].singular, plural: drafts[l].plural || drafts[l].singular }) !== null);
   const hasOverride = TERM_LOCALES.some((l) => Boolean(current?.[l]));
-  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync() } : null);
+  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) }) } : null);
   const shippedEn = shippedTerm('en', termKey);
   const shippedId = shippedTerm('id', termKey);
   const title = i18n.resolvedLanguage?.startsWith('id') ? shippedId.singular : shippedEn.singular;
@@ -144,10 +145,11 @@ type TerminologyView = 'terms' | 'roles';
 
 const AdministrationTerminology: React.FC = () => {
   const { t } = useTranslation();
+  const readOnly = !usePermission()('edit', 'user');
   const { data, isLoading, isError, refetch } = useOrgTerminology();
   const [view, setView] = useState<TerminologyView>('terms');
   return (
-    <div data-testid="administration-panel-terminology" className="min-w-0 space-y-4">
+    <AdminReadOnlyScope readOnly={readOnly}><div data-testid="administration-panel-terminology" className="min-w-0 space-y-4">
       <ViewToggle<TerminologyView> semantics="toggle" ariaLabel={t('administration:terminology.viewLabel', 'What to rename')} value={view} onChange={setView}
         options={[
           { value: 'terms', label: t('administration:terminology.viewTerms', 'Terms') },
@@ -181,7 +183,7 @@ const AdministrationTerminology: React.FC = () => {
           </SettingsSection>
         </>
       )}
-    </div>
+    </div></AdminReadOnlyScope>
   );
 };
 

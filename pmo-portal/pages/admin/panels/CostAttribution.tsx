@@ -7,7 +7,7 @@ export default function CostAttributionPanel() {
   return (
     <div data-testid="administration-panel-cost-attribution" className="min-w-0">
       <CostAttribution />
-      <div className="mt-6 border-t border-border pt-6"><LabourCostSettings /></div>
+      <div className="mt-6 border-t border-border pt-6"><LabourCostSettings showReadOnlyNotice={false} /></div>
     </div>
   );
 }

@@ -4,12 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import OrgOrderNeededBy from './OrgOrderNeededBy';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => false }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: { getPoNeededByRequired: async () => false, setPoNeededByRequired: vi.fn() } } }));
 
 describe('read-only settings page', () => {
+  it('places the shared note at the top of the first settings card', async () => {
+    render(<AdminReadOnlyScope readOnly><SettingsSection title="Setup"><p>Setting</p></SettingsSection></AdminReadOnlyScope>);
+    const note = await screen.findByText('Only an Admin can change this.');
+    expect(note.closest('[data-slot=settings-page-notice]')).toBeInTheDocument();
+    expect(note).toHaveAttribute('data-slot', 'settings-readonly-notice');
+  });
   it('explains the shared restriction once before the controls', async () => {
     render(<QueryClientProvider client={new QueryClient()}><AdminReadOnlyScope readOnly><OrgOrderNeededBy /><OrgOrderNeededBy /></AdminReadOnlyScope></QueryClientProvider>);
     const switches = await screen.findAllByRole('switch', { name: /Require a needed-by date/ });

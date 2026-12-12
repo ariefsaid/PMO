@@ -25,6 +25,7 @@ export const EmailOptOutSetting: React.FC = () => {
 
   const pageSave = useSettingsSaveEntry(optedOut === null ? null : {
     dirty: draftSend !== null && draftSend !== !optedOut, busy,
+    reset: () => setDraftSend(null),
     save: async () => { if (draftSend !== null) { if (!await change(draftSend)) throw new Error('Email preference was not saved'); setDraftSend(null); } },
   });
   if (optedOut === null) return null;

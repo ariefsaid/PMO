@@ -13,7 +13,8 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useDocumentTypes } from '@/src/hooks/useDocumentExpiry';
-import { CanWrite } from '@/src/auth/usePermission';
+import { CanWrite, usePermission } from '@/src/auth/usePermission';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { usePeople } from '@/src/hooks/usePeople';
 import {
   useClearanceDue, useClearanceItemMutations, useClearanceItems, useClearanceSummary,
@@ -84,6 +85,7 @@ const ItemForm: React.FC<{ item?: ClearanceItemRow; nextOrder: number; onClose: 
 
 const ItemsSection: React.FC = () => {
   const { t } = useTranslation('administration');
+  const canManage = usePermission()('manage', 'clearanceItem');
   const { toast } = useToast();
   const q = useClearanceItems();
   const { update } = useClearanceItemMutations();
@@ -98,6 +100,7 @@ const ItemsSection: React.FC = () => {
             <Button variant="primary" onClick={() => setEditing('new')}>{t('clearance.items.add', 'Add item')}</Button>
           </CanWrite>
         )}>
+        {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
         {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'Couldn’t load the checklist items')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
           : q.data.length === 0 ? (

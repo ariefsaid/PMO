@@ -8,6 +8,8 @@
     "scrollRight": "Scroll tabs right"
   },
   "table": {
+    "settingsView": "Settings view",
+    "tableView": "Table view",
     "columns": "Columns",
     "resetColumns": "Reset columns",
     "group": "Group",
@@ -46,6 +48,7 @@
     "groupNone": "No group"
   },
   "pageSave": {
+    "reset": "Reset",
     "save": "Save",
     "failed": "Some changes were not saved. Try again."
   },

@@ -63,6 +63,7 @@ export default function AllSettings() {
       showNavigation={false}
       title={t('allSettings.title', 'All settings')}
       navLabel={t('allSettings.navLabel', 'Settings sections')}
+      readOnlyNotice={canView && t('administration:allSettings.readOnly', 'View only. Open a setting to see who can change it.')}
     >
       {!canView ? (
         <GateNotice variant="blocked">

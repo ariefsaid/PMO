@@ -44,6 +44,13 @@ beforeEach(() => {
 });
 
 describe('AC-CLR-009 the person checklist', () => {
+  it('explains the read-only checklist once at the top of the checklist card', async () => {
+    h.canEdit = false;
+    renderAt(<Clearance />, '/administration/clearance');
+    const note = await screen.findByText('Only an Admin can change this.');
+    expect(note).toHaveAttribute('data-slot', 'settings-readonly-notice');
+    expect(note.closest('[role=region]')).toHaveAttribute('aria-labelledby', 'clearance-items-heading');
+  });
   it('pages the clearance register in groups of 50 and keeps the page in the address', async () => {
     h.people.mockResolvedValue(Array.from({ length: 55 }, (_, i) => ({ id: `p${i + 1}`, name: `Person ${i + 1}`, code: `P${i + 1}` })));
     renderAt(<Clearance />, '/administration/clearance');

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import type { Tone } from '@/src/components/blocks/tone';
@@ -82,6 +84,7 @@ export interface UserDirectoryProps {
   title?: string;
   note?: string;
   actions?: React.ReactNode;
+  embedded?: boolean;
 }
 
 const NO_ROLES: UserRole[] = [];
@@ -124,6 +127,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   title,
   note,
   actions,
+  embedded = false,
 }) => {
   const { t } = useTranslation();
   const roleNames = useRoleLabels();
@@ -325,12 +329,15 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
 
   return (
     <div className="min-w-0">
+    {embedded && state === undefined && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{formatNumberWhole(total)}</Badge></AdministrationTitleAddon>}
+    {embedded && actions && <AdministrationActions>{actions}</AdministrationActions>}
     <ListPage
       title={title ?? t('admin.users.allUsers', 'All users')}
+      hideHeader={embedded}
       headingLevel={2}
       count={state === undefined ? total : undefined}
-      primaryAction={actions}
-      banner={state === undefined ? note : undefined}
+      primaryAction={embedded ? undefined : actions}
+      banner={state === undefined && note ? <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice> : undefined}
       searchConfig={{
         value: typed,
         onChange: setTyped,

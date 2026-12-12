@@ -1,6 +1,11 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 
+/** One consistent explanation for a settings page that cannot be changed. */
+export const SettingsReadOnlyNotice: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
+  <p data-slot="settings-readonly-notice" className={cn('text-control text-muted-foreground', className)}>{children}</p>
+);
+
 export interface SettingsSectionProps {
   title: React.ReactNode;
   /** Optional stable id for the section heading (defaults to a generated id). */

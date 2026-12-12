@@ -242,6 +242,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
 
   const pageSave = useSettingsSaveEntry({
     dirty: Object.keys(queued).length > 0 || limitDraft !== null, busy: anyPending,
+    reset: () => { setQueued({}); setValues({}); setLimitDraft(null); },
     save: async () => {
       for (const [id, apply] of Object.entries(queued)) {
         await apply();

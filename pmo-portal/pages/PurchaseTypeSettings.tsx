@@ -34,7 +34,7 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
       if (!type) { setName(''); setNameId(''); setIsRental(false); onDone?.(); }
     } catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry(type && canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save } : null);
+  const pageSave = useSettingsSaveEntry(type && canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save, reset: () => { setName(type.name); setNameId(type.nameId ?? ''); setIsRental(type.isRental); setError(null); } } : null);
   const toggleActive = async () => {
     if (!type) return;
     setError(null);

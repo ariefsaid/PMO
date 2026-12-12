@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/src/components/shadcn/button';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 
 export interface SettingsPageProps {
   title: React.ReactNode;
@@ -85,7 +86,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
         </div>}
         <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 sm:gap-6">
           {children}
-          {notice && readOnlyNotice && createPortal(<p className="border-b border-border px-4 py-3 text-control text-muted-foreground">{readOnlyNotice}</p>, notice)}
+          {notice && readOnlyNotice && createPortal(<SettingsReadOnlyNotice className="border-b border-border px-4 py-3">{readOnlyNotice}</SettingsReadOnlyNotice>, notice)}
           {action != null && (footer ? createPortal(action, footer) : <div className="flex justify-end">{action}</div>)}
         </div>
       </div>

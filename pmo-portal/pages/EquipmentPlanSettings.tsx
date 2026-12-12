@@ -34,7 +34,7 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
       if (!category) { setName(''); setNameId(''); }
     } catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry(category && canManage ? { dirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save } : null);
+  const pageSave = useSettingsSaveEntry(category && canManage ? { dirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setName(category.name); setNameId(category.nameId ?? ''); setError(null); } } : null);
   const toggle = async () => {
     if (!category) return;
     setError(null);
@@ -80,7 +80,7 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     try { await m.setSettings.mutateAsync({ enabled, approvalStep: step, allowSelfApproval: self }); setDraft({}); toast(t('settings.saved', 'Plan settings updated'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty: Object.keys(draft).length > 0, busy: m.setSettings.isPending, save } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty: Object.keys(draft).length > 0, busy: m.setSettings.isPending, save, reset: () => { setDraft({}); setError(null); } } : null);
   const none = Object.keys(draft).length === 0;
   return (
     <SettingsSection

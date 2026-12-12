@@ -46,7 +46,7 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot><SiteReportLists /></SettingSlot>
           <SettingSlot><DailyReportValidateRoles /></SettingSlot>
           <SettingSlot>
-            <OrgSwitchSetting setting="qsReportRevenue"
+            <OrgSwitchSetting setting="qsReportRevenue" deferSave
               label={t('siteReport:revenue.qsAccess', 'Quantity Surveyors see validated daily report revenue')}
               helper={t('siteReport:revenue.qsAccessHelp', 'Shows frozen rates and amounts for one validated report. Other revenue and cost permissions stay unchanged.')} controlPosition="end" />
           </SettingSlot>

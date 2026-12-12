@@ -6,6 +6,8 @@ import { IntegrationsView } from '@/src/components/integrations/IntegrationsView
 import { FeedbackSurveysSetting } from '@/src/components/feedback/FeedbackSurveysSetting';
 import { EmailNotificationsSetting } from '@/src/components/emailNotifications/EmailNotificationsSetting';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
+import { usePermission } from '@/src/auth/usePermission';
 import { SettingSlot } from '../SettingSlot';
 import type { PanelProps } from './types';
 
@@ -14,6 +16,8 @@ export default function IntegrationsPanel(_props: PanelProps) {
   const { t } = useTranslation('administration');
   const [view, setView] = useState('integrations');
   const saveContext = useContext(SettingsSaveContext);
+  const may = usePermission();
+  const readOnlySettings = !may('manage', 'orgFeedback') && !may('manage', 'orgEmailNotifications');
   return (
     <div data-testid="administration-panel-integrations" className="min-w-0">
       <div className="space-y-4">
@@ -22,7 +26,7 @@ export default function IntegrationsPanel(_props: PanelProps) {
           { value: 'settings', label: t('administration:connections.settings', 'Organization settings') },
         ]} />
         <div hidden={view !== 'integrations'}><IntegrationsView /></div>
-        <div hidden={view !== 'settings'}><SettingsSection title={t('administration:connections.settings', 'Organization settings')} hideTitle><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><EmailNotificationsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></div>
+        <div hidden={view !== 'settings'}><AdminReadOnlyScope readOnly={readOnlySettings}><SettingsSection title={t('administration:connections.settings', 'Organization settings')} hideTitle><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><EmailNotificationsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></AdminReadOnlyScope></div>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
@@ -20,6 +21,8 @@ import CostAttributionRuleForm from './CostAttributionRuleForm';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 /**
  * Administration › Accounting setup › Cost attribution (#1271, AC-7). Rules place ledger cost that has no ERP
  * project onto projects, read-side only. Finance and Admin manage (`can('manage','costAttribution')` is UX only —
@@ -119,24 +122,12 @@ const CostAttribution: React.FC = () => {
     <section id="cost-attribution" tabIndex={-1} className="scroll-mt-4" aria-label={t('costAttribution:title', 'Cost attribution')}>
       <h2 className="sr-only">{t('costAttribution:title', 'Cost attribution')}</h2>
       {canManage && data.length > 0 && <AdministrationActions><Button onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button></AdministrationActions>}
-      <ListPage title={t('costAttribution:title', 'Cost attribution')} headingLevel={2} hideHeader>
-        <DataTable
-          tableId="cost-attribution-rules"
-          cardBelow={794}
-          rows={data}
-          columns={columns}
-          rowKey={(r) => r.rule_key}
-          accessibleName={t('costAttribution:title', 'Cost attribution')}
-          state={state}
-          emptyTitle={t('costAttribution:empty.title', 'No cost attribution rules yet')}
-          emptySub={canManage
-            ? t('costAttribution:empty.sub', 'Add a rule to place untagged ledger cost onto projects.')
-            : t('costAttribution:empty.readOnly', 'Finance and Admin can add rules.')}
-          emptyAction={canManage ? { label: t('costAttribution:add', 'Add rule'), onClick: openAdd } : undefined}
-          errorTitle={t('costAttribution:error.load', "Couldn't load cost attribution rules")}
-          errorSub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
-          onRetry={() => void rules.refetch()}
-        />
+      <ListPage title={t('costAttribution:title', 'Cost attribution')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('costAttribution:empty.readOnly', 'Finance and Admin can add rules.')} {t('administration:labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</SettingsReadOnlyNotice>}>
+        {state === 'loading' ? <ListState variant="loading" rows={4} /> : state === 'error' ? <ListState variant="error" title={t('costAttribution:error.load', "Couldn't load cost attribution rules")} sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void rules.refetch()} /> : state === 'empty' ? <ListState variant="empty" title={t('costAttribution:empty.title', 'No cost attribution rules yet')} sub={canManage ? t('costAttribution:empty.sub', 'Add a rule to place untagged ledger cost onto projects.') : undefined} action={canManage ? { label: t('costAttribution:add', 'Add rule'), onClick: openAdd } : undefined} /> : <SettingsRecordList label={t('costAttribution:title', 'Cost attribution')} entries={data.map((rule) => ({
+          key: rule.rule_key,
+          label: rule.name,
+          details: <div className="grid w-full gap-2">{columns.slice(1).map((column) => <div key={column.key} className="text-control"><span className="mr-2 text-muted-foreground">{column.header}</span>{column.cell(rule)}</div>)}</div>,
+        }))} table={<DataTable tableId="cost-attribution-rules" cardBelow={794} rows={data} columns={columns} rowKey={(r) => r.rule_key} accessibleName={t('costAttribution:title', 'Cost attribution')} />} />}
       </ListPage>
 
       {form && (

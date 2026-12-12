@@ -7,6 +7,7 @@ import { FieldError, FormGrid } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { useEntityForm } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
 import { useM365OrgApp } from '@/src/hooks/useM365OrgApp';
@@ -68,8 +69,8 @@ export const M365AppRegistrationCard: React.FC = () => {
   if (!canManage) {
     return (
       <Card className="mb-1 p-4" data-testid="m365-app-registration">
+        <SettingsReadOnlyNotice className="mb-3">{t('integrations.m365App.readOnly', 'Your administrator manages this app.')}</SettingsReadOnlyNotice>
         {heading}
-        <p className="mt-2.5 text-sm text-muted-foreground">{t('integrations.m365App.readOnly', 'Your administrator manages this app.')}</p>
       </Card>
     );
   }
