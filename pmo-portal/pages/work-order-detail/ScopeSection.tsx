@@ -33,7 +33,7 @@ export const ScopeSection: React.FC<Props> = ({ projectId, workOrderId, progress
       key: 'line',
       header: t('scope.col.line', 'Contract line'),
       kind: 'primary',
-      cell: (l) => <span className="whitespace-nowrap" data-testid={`scope-line-${l.boqItemId}`}>{l.itemCode ?? '—'}</span>,
+      cell: (l) => <span className="whitespace-nowrap">{l.itemCode ?? '—'}</span>,
       primaryTitle: (l) => l.itemCode ?? '',
       secondaryCell: (l) => l.description ?? null,
     },
@@ -60,6 +60,7 @@ export const ScopeSection: React.FC<Props> = ({ projectId, workOrderId, progress
           rows={progress.lines}
           columns={columns}
           rowKey={(l) => l.id}
+          rowTestId={(l) => `scope-line-${l.boqItemId}`}
           tableId="work-order-scope-lines"
           accessibleName={title}
         />

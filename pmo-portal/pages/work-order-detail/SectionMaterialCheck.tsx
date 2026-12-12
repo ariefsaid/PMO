@@ -37,7 +37,7 @@ export const SectionMaterialCheck: React.FC<Props> = ({ workOrderId, sections })
       key: 'section',
       header: terms.section,
       rowHeader: true,
-      cell: (r) => <span data-testid={`wo-material-${r.sectionId === null ? 'remainder' : codeOf(r.sectionId)}-${r.itemId}`}>{codeOf(r.sectionId)}</span>,
+      cell: (r) => codeOf(r.sectionId),
     },
     { key: 'item', header: t('materials.item', 'Item'), keepWhenBlank: true, cell: (r) => itemName(r.itemId) },
     { key: 'plan', header: t('materials.plan', 'Plan'), align: 'num', cell: (r) => num(r.planQty) },
@@ -54,6 +54,7 @@ export const SectionMaterialCheck: React.FC<Props> = ({ workOrderId, sections })
           rows={rows}
           columns={columns}
           rowKey={(r) => `${r.sectionId ?? 'none'}-${r.itemId}`}
+          rowTestId={(r) => `wo-material-${r.sectionId === null ? 'remainder' : codeOf(r.sectionId)}-${r.itemId}`}
           tableId="work-order-section-material"
           accessibleName={t('materials.title', 'Material check')}
         />

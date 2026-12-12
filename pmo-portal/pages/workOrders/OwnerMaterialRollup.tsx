@@ -40,13 +40,14 @@ export const OwnerMaterialRollup: React.FC = () => {
   const locations = useSectionStages(expandedId ?? undefined);
   const toggle = (id: string) => edit((n) => { if (open === id) n.delete('open'); else n.set('open', id); });
 
-  const note = (key: string, node: React.ReactNode): RollupTableRow => ({ key, order: node, sections: null, requested: null, setAside: null, received: null, issued: null, closing: null, step: null });
+  const note = (key: string, node: React.ReactNode): RollupTableRow => ({ key, testId: '', order: node, sections: null, requested: null, setAside: null, received: null, issued: null, closing: null, step: null });
   const rows: RollupTableRow[] = (q.data?.rows ?? []).flatMap((r) => {
     const namesOf = names(r);
     const list: RollupTableRow[] = [{
       key: r.workOrderId,
+      testId: `omr-row-${r.workOrderId}`,
       order: (
-        <span className="block" data-testid={`omr-row-${r.workOrderId}`}>
+        <span className="block">
           <button type="button" onClick={() => toggle(r.workOrderId)} aria-expanded={expandedId === r.workOrderId} className="flex min-h-8 w-full items-start gap-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
             aria-label={expandedId === r.workOrderId ? t('rollup.collapse', 'Hide locations of {{wo}}', { wo: namesOf.label }) : t('rollup.expand', 'Locations of {{wo}}', { wo: namesOf.label })}>
             <Icon name="chev" aria-hidden className={`mt-1 size-3.5 shrink-0 ${expandedId === r.workOrderId ? 'rotate-90' : ''}`} />
@@ -73,8 +74,9 @@ export const OwnerMaterialRollup: React.FC = () => {
     else for (const s of locations.data ?? []) {
       list.push({
         key: `location-${s.sectionId}`,
+        testId: `omr-location-${s.sectionId}`,
         order: (
-          <span className="block pl-6" data-testid={`omr-location-${s.sectionId}`}>
+          <span className="block pl-6">
             <span className="block text-foreground">{locationLabel(s.code, s.name)}</span>
             <Partial n={s.skippedSourceRows} scope="location" />
             <Link to={`/work-orders/${r.workOrderId}/material?section=${s.sectionId}`} className="inline-flex min-h-8 items-center text-control text-primary-text hover:underline">
@@ -120,6 +122,7 @@ export const OwnerMaterialRollup: React.FC = () => {
         rows={rows}
         columns={columns}
         rowKey={(r) => r.key}
+        rowTestId={(r) => r.testId}
         tableId="owner-material-rollup"
         accessibleName={t('rollup.tableLabel', 'Material progress by work order')}
       />
@@ -144,6 +147,8 @@ export const OwnerMaterialRollup: React.FC = () => {
 /** One row of the rollup table: a work order, a location under it, or the note that says why neither is there. */
 interface RollupTableRow {
   key: string;
+  /** The row's `data-testid`; empty for a note row, which no selector names. */
+  testId: string;
   order: React.ReactNode;
   sections: React.ReactNode;
   requested: React.ReactNode;

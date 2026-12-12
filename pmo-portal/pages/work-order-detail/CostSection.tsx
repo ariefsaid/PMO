@@ -55,6 +55,8 @@ const oneName = (reference: string | null): string | null => {
 /** One row of the cost table: a source's heading, a note, a machine's total, a discipline's subtotal or one record. */
 interface CostRow {
   key: string;
+  /** The row's `data-testid`; empty for a note row, which no selector names. */
+  testId: string;
   record: React.ReactNode;
   date: React.ReactNode;
   quantity: React.ReactNode;
@@ -94,17 +96,19 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
   const rows: CostRow[] = groups.flatMap((g) => {
     const groupRows: CostRow[] = [{
       key: `group-${g.source}`,
-      record: <span className="font-medium" data-testid={`cost-group-${g.source}`}>{t(`costs.source.${g.source}`, g.source)}</span>,
+      testId: `cost-group-${g.source}`,
+      record: <span className="font-medium">{t(`costs.source.${g.source}`, g.source)}</span>,
       date: null,
       quantity: null,
       amount: g.totals.length > 0 ? <span className="font-medium" data-testid={`cost-total-${g.source}`}>{g.totals.map(money).join(' · ')}</span> : null,
     }];
     const note = groupNote(g);
-    if (note) groupRows.push({ key: `note-${g.source}`, record: <span className="block text-muted-foreground">{note}</span>, date: null, quantity: null, amount: null });
+    if (note) groupRows.push({ key: `note-${g.source}`, testId: '', record: <span className="block text-muted-foreground">{note}</span>, date: null, quantity: null, amount: null });
     for (const m of machineTotals(g)) {
       groupRows.push({
         key: `machine-${g.source}-${m.key}`,
-        record: <span className="pl-4 text-muted-foreground" data-testid={`cost-machine-total-${m.machine ?? 'none'}-${m.unit ?? ''}`}>{t('costs.machineTotal', '{{machine}}: total', { machine: m.machine ?? t('costs.machineUnnamed', 'Equipment') })}</span>,
+        testId: `cost-machine-total-${m.machine ?? 'none'}-${m.unit ?? ''}`,
+        record: <span className="pl-4 text-muted-foreground">{t('costs.machineTotal', '{{machine}}: total', { machine: m.machine ?? t('costs.machineUnnamed', 'Equipment') })}</span>,
         date: null,
         quantity: <span className="text-muted-foreground">{formatQuantityUnit(Math.round(m.quantity * 100) / 100, m.unit)}</span>,
         amount: null,
@@ -113,7 +117,8 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
     for (const d of g.disciplines) {
       groupRows.push({
         key: `discipline-${g.source}-${d.disciplineId}`,
-        record: <span className="pl-4 text-muted-foreground" data-testid={`cost-discipline-${g.source}-${d.disciplineId}`}>{nameOf(d.disciplineId)}</span>,
+        testId: `cost-discipline-${g.source}-${d.disciplineId}`,
+        record: <span className="pl-4 text-muted-foreground">{nameOf(d.disciplineId)}</span>,
         date: null,
         quantity: null,
         amount: d.totals.length > 0 ? <span className="text-muted-foreground">{d.totals.map(money).join(' · ')}</span> : null,
@@ -131,8 +136,9 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
         const state = l.source === 'stock_document' ? stockState(l.recordId) : null;
         groupRows.push({
           key: `line-${g.source}-${l.recordId}`,
+          testId: `cost-line-${l.recordId}`,
           record: (
-            <span className="block pl-8" data-testid={`cost-line-${l.recordId}`}>
+            <span className="block pl-8">
               {href ? <Link className="underline" to={href}>{label}</Link> : label}
               {state && <span className="block text-muted-foreground">{state}</span>}
             </span>
@@ -159,6 +165,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
         rows={rows}
         columns={columns}
         rowKey={(r) => r.key}
+        rowTestId={(r) => r.testId}
         tableId="work-order-costs"
         accessibleName={title}
       />

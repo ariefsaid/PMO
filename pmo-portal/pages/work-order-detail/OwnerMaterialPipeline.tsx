@@ -148,7 +148,7 @@ const Evidence: React.FC<{ line: MaterialLine }> = ({ line }) => {
 };
 
 const ItemName: React.FC<{ l: MaterialLine; categories: readonly { code: string; name: string }[] }> = ({ l, categories }) => (
-  <span className="block min-w-0" data-testid={`om-row-${l.planId}`}>
+  <span className="block min-w-0">
     <span className="block font-medium text-foreground">{l.itemName}</span>
     <span className="block text-control text-muted-foreground">{[l.itemCode, l.unit, categoryLabel(l.categoryCode, categories)].filter(Boolean).join(' · ')}</span>
     <Evidence line={l} />
@@ -194,6 +194,7 @@ const LinesTable: React.FC<{ rows: MaterialLine[]; categories: readonly { code: 
         rows={rows}
         columns={columns}
         rowKey={(l) => l.planId}
+        rowTestId={(l) => `om-row-${l.planId}`}
         tableId="owner-material-stages"
         accessibleName={t('tableLabel', 'Material stages by item')}
         compactRows
