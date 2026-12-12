@@ -39,6 +39,7 @@ describe('the stock section strip', () => {
     renderStrip('/stock/opening');
     expect(screen.getByRole('link', { name: 'Ledger' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'On hand' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Opening stock' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('scrolls only the current section tab into view on mount and route change', async () => {

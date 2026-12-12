@@ -548,10 +548,10 @@ export const ListPage: React.FC<ListPageProps> = ({
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
             {hasControlRow && (
-              <Toolbar flat className="flex-nowrap items-center">
+              <Toolbar flat className="flex-wrap items-center">
                 {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills(viewsConfig.options.length > 3)}</div>}
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
+                  <div data-testid="list-page-mobile-search-row" className="order-first min-w-0 basis-full">
                     {renderSearchField('w-full min-w-0')}
                   </div>
                 )}

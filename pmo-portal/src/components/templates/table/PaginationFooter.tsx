@@ -37,6 +37,9 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   const pageCount = pagination.pageCount ?? Math.max(1, Math.ceil(total / pageSize));
   const from = shown === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = shown === 0 ? 0 : (page - 1) * pageSize + shown;
+  // A genuinely empty list needs no footer. Preserve navigation out of an empty
+  // server window, where more pages may still contain matching records.
+  if (shown === 0 && page === 1 && !pagination.allowEmpty) return null;
   // A dead end (Previous on page 1, Next on the last) wears the disabled ink, not the live one (#843).
   const dead = 'text-text-disabled disabled:text-text-disabled';
   const cell = 'min-h-11 min-w-11 px-2 sm:min-h-8 sm:min-w-8 tabular-nums';

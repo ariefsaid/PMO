@@ -137,7 +137,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
         <ListState variant="empty" title={t('equipment:availability.empty', 'No equipment yet')}
           sub={t('equipment:availability.emptySub', 'Add equipment from the Equipment screen, then set its daily status here.')} />
       )}
-      {statusView && !assets.isError && rows.length > 0 && <MachineStatusSection rows={rows} allowDate onDirtyChange={setDirty} onProblem={setProblem} />}
+      {statusView && !assets.isError && rows.length > 0 && <MachineStatusSection rows={rows} allowDate externallyPaged onDirtyChange={setDirty} onProblem={setProblem} />}
 
       {!assets.isPending && !assets.isError && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={50} shown={rows.length}
         total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * 50 < loaded.length || Boolean(assets.hasNextPage)}

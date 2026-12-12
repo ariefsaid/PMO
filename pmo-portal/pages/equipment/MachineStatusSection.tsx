@@ -26,6 +26,7 @@ import { statusEffect, statusLabel, STATUSES } from './equipmentStatusLabels';
 
 import type { Column } from '@/src/components/templates/table';
 import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { DataTable } from '@/src/components/templates/table/DataTable';
 /**
  * The status write's refusals (1032 `equipment_set_status_core`) carry no refusal code, so they are read by their sentence.
  * ponytail: matched on the database's wording; move to coded refusals (`src/lib/refusals.ts`) when that function is next restated.
@@ -52,6 +53,8 @@ type Props = {
   embedded?: boolean;
   /** The status date is fixed to today unless the screen lets the person pick a day. */
   allowDate?: boolean;
+  /** The parent already owns the server page and its footer. */
+  externallyPaged?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onProblem: (message: string | null) => void;
 };
@@ -60,7 +63,7 @@ type Props = {
  * The machines and their status for a day, with a status, a note and the proof photo set in ONE step (camera first on a
  * phone). Used by the Equipment home and by Availability. UX only: `set_equipment_status_bulk` and the proof RPC enforce.
  */
-export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, allowDate = false, onDirtyChange, onProblem }) => {
+export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, allowDate = false, externallyPaged = false, onDirtyChange, onProblem }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const may = usePermission();
@@ -202,8 +205,11 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}
         </p>}
       </div>}
-      <AutoPagedDataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
-        accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />
+      {externallyPaged
+        ? <DataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
+          accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />
+        : <AutoPagedDataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
+          accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />}
     </RecordSection>
   );
 };

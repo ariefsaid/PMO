@@ -3,6 +3,22 @@ import { breadcrumbForPath, modulesForRole, MODULES, railParentForPath } from '.
 import { UserRole } from '@/types';
 
 describe('Finance route matching', () => {
+  it('keeps billing destinations distinct and gives each finance page its Finance trail', () => {
+    for (const [path, label] of [
+      ['/finance/billing-board', 'Billing board'],
+      ['/finance/billing-plan', 'Billing plan'],
+      ['/finance/opening-balances', 'Opening balances'],
+      ['/finance/receivables', 'Receivables'],
+      ['/finance/payables', 'Payables'],
+      ['/finance/reports', 'Reports'],
+      ['/finance/statements', 'Statements'],
+      ['/finance/work-in-hand', 'Work in hand'],
+    ]) {
+      expect(breadcrumbForPath(path).map((part) => part.label)).toEqual(['Finance', label]);
+    }
+    expect(railParentForPath('/finance/billing-board')).not.toBe('/finance/receivables');
+    expect(railParentForPath('/finance/billing-plan')).not.toBe('/finance/receivables');
+  });
   it('uses Finance for the hub and Finance › area breadcrumbs', () => {
     expect(breadcrumbForPath('/finance')).toEqual([
       { label: 'Finance', i18nKey: 'financeHub:hub.title' },

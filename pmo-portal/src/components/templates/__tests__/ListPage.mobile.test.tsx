@@ -70,6 +70,7 @@ describe('ListPage mobile toolbar seam (AC-PRJUX-001 / AC-PRJUX-006)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Views' }), { target: { value: 'c' } });
     expect(onChange).toHaveBeenCalledWith('c');
     expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-mobile-search-row')).toHaveClass('basis-full');
   });
   it('AC-PRJUX-001: below md the mobile node is the sole toolbar — desktop slots are absent', () => {
     mockViewport(false);

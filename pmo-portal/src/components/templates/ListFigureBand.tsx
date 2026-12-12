@@ -4,7 +4,7 @@ import { FigureContent } from '@/src/components/blocks/figures/FigureContent';
 import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures/useFigureScope';
 import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
 
-export const LIST_BAND_CLASS = 'grid min-w-0 grid-flow-col auto-cols-[minmax(10rem,1fr)] overflow-x-auto border-b sm:auto-cols-[minmax(0,1fr)]';
+export const LIST_BAND_CLASS = 'grid min-w-0 grid-cols-2 border-b sm:grid-flow-col sm:grid-cols-none sm:auto-cols-[minmax(0,1fr)]';
 export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
 export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
@@ -17,7 +17,7 @@ export interface ListBandItem extends StatTile {
   help?: string;
 }
 
-/** Equal list figures share one scrollable row, including on narrow screens. */
+/** Equal list figures wrap on phones and share one row on wider screens. */
 export function ListFigureBand({ items, className }: { items: ListBandItem[]; className?: string }) {
   const unknown = (item: ListBandItem) => item.unavailableReason != null || item.value == null;
   const inScope = useFigureReport(items.filter(unknown).map<HiddenFigure>((item) => ({
@@ -30,10 +30,10 @@ export function ListFigureBand({ items, className }: { items: ListBandItem[]; cl
     {visible.map((item) => {
       const content = <>
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
-        <span tabIndex={item.onClick ? undefined : 0} className={cn('flex min-w-0 items-baseline gap-x-2 whitespace-nowrap', item.onClick ? 'w-max min-w-full' : 'overflow-x-auto')}>
+        <span tabIndex={item.onClick ? undefined : 0} className={cn('flex min-w-0 flex-wrap items-baseline gap-x-2 sm:flex-nowrap', item.onClick ? 'w-full' : 'overflow-x-auto')}>
           <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}><FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} /></span>
-          {item.sub != null && <span className="text-label text-muted-foreground">{item.sub}</span>}
-          {item.bar?.line != null && <span className="text-label text-muted-foreground">{item.bar.line}</span>}
+          {item.sub != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.sub}</span>}
+          {item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
         </span>
       </>;
       return item.onClick ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'overflow-x-auto hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>

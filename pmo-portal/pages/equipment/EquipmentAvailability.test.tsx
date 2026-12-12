@@ -73,6 +73,10 @@ beforeEach(() => {
 });
 
 describe('Equipment availability screen', () => {
+  it('shows one pager for the externally paged equipment list', () => {
+    renderPage();
+    expect(screen.getAllByText('Rows per page')).toHaveLength(1);
+  });
   it('shows an escalated machine before the others', () => {
     h.flagRows = [{ asset_id: 'a3' }];
     renderPage();

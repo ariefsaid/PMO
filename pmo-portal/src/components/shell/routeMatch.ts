@@ -139,9 +139,7 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/equipment-plans': '/procurement',
   '/equipment-plans/settings': '/procurement',
   '/purchase-types/settings': '/procurement',
-  // #2681, #2682: the billing board and the billing plan are pages of the Receivables area, not rail modules.
-  '/finance/billing-board': '/finance/receivables',
-  '/finance/billing-plan': '/finance/receivables',
+  // Billing board and billing plan have their own rail entries.
   '/finance/receivables/invoices': '/finance/receivables',
   '/finance/receivables/payments': '/finance/receivables',
   // 1124d-rolescreens: HR Officer read-only timesheet review list sits under Timesheets.
@@ -285,6 +283,17 @@ export function breadcrumbForPath(
   if (pathname === '/finance') {
     return [{ label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
       i18nKey: 'financeHub:hub.title' }];
+  }
+  const financeSpecialPages: Record<string, { label: string; i18nKey: string }> = {
+    '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' },
+    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' },
+    '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' },
+  };
+  if (financeSpecialPages[pathname]) {
+    return [
+      { label: 'Finance', i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+      financeSpecialPages[pathname],
+    ];
   }
   const invoiceRecord = /^\/sales-invoices\/[^/]+$/.test(pathname);
   const paymentRecord = /^\/incoming-payments\/[^/]+$/.test(pathname);
