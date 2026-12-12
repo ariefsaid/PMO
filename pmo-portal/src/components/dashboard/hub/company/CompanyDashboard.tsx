@@ -48,7 +48,6 @@ import { trendWindow } from '@/src/lib/dashboardTrend';
 import { monthsBetween } from '@/src/lib/reports/months';
 import type { Role } from '@/src/auth/AuthContext';
 import { InvoicedTrendCard } from './InvoicedTrendCard';
-import { PlanVsActualChart } from './PlanVsActualChart';
 import { SalesFunnel } from './SalesFunnel';
 import { BudgetReviewCard, FinanceAnalysis, PHONE_TABLE_HOLD, ReadyToPayCard } from './FinanceBlocks';
 import { useSupplierUnpaid } from './financeData';
@@ -63,6 +62,10 @@ import { healthOrder, overBudget, overdueTaskCount } from './homeHealth';
 import { WorkOrdersTile } from '@/src/components/dashboard/WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { ProjectPortfolioTable } from './ProjectPortfolioTable';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+
+// #3490: the chart's own code is a separate chunk, so the opening screen does not parse and run it for its first paint.
+const PlanVsActualChart = React.lazy(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
 
 type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
@@ -78,6 +81,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { realRole } = useEffectiveRole();
+  // #3490: the plan chart and the project health table wait for the opening screen's data, so they never work at first paint.
+  const afterFirstData = useAfterFirstData();
   const managementViewsEnabled = useOrgSwitch('managementViews').data === true;
   const overview = useHomeLayout().homeLayout === 'overview';
   const canOpenAccounting = can('edit', 'budgetLine', { realRole });
@@ -312,7 +317,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const planCard = (
     <Card>
       <CardHead level={2} actions={cardLink('/projects', t('dashboard:hub.company.openProjects', 'Open projects'))}>{t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')}</CardHead>
-      <CardPad>{projectsPending ? <ListState variant="loading" shape="chart" rows={4} /> : projectsError ? <ListState variant="error" title={t('dashboard:hub.company.projectsError', "Couldn't load delivery projects")} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} />}</CardPad>
+      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} /> : projectsError ? <ListState variant="error" title={t('dashboard:hub.company.projectsError', "Couldn't load delivery projects")} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
     </Card>
   );
   const purchasingCard = (
@@ -459,7 +464,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
-    const healthState = figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} />
+    const healthState = !afterFirstData || figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} />
       : figures.dashboardError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={figures.dashboardRetry} quiet /> : undefined;
     const healthCard = wide
       ? <ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} />
