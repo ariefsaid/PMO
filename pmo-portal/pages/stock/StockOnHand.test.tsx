@@ -188,6 +188,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([]);
     renderPage();
     expect(await screen.findByText('No stock yet')).toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
 
   it('AC-STK-032 error shows a retry, never a zero', async () => {

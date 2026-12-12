@@ -28,6 +28,11 @@ describe('DataTable', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Showing 0–0 of 0');
   });
 
+  it('reports a zero range when a later page contains no rows', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" total={100} pagination={{ page: 2, pageSize: 50, onPageChange: vi.fn() }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0–0 of 100');
+  });
+
   it('hides column headers and centres the empty state while retaining its action', () => {
     render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" emptyTitle="No records yet" emptyAction={{ label: "New record", onClick: vi.fn() }} />);
     expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();

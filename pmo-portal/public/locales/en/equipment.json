@@ -577,6 +577,8 @@
     "loadedScope": "{{count}} rented machines from the loaded equipment pages; other machines are excluded."
   },
   "home": {
+    "countLine": "{{count}} machines",
+    "countLine_one": "{{count}} machine",
     "newEquipment": "New equipment",
     "links": "Equipment pages",
     "hoursLog": "Hours log",

@@ -148,10 +148,10 @@ const SiteReports: React.FC = () => {
                 groupBy={groupMode === 'none' ? undefined : (r) => siteReportGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
-            <WindowPaginationFooter page={page + 1} pageSize={DSR_PAGE_SIZE} shown={list.data.rows.length}
-              total={exactTotal} hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />
           </>
         )}
+        {!list.isPending && !list.isError && list.data && <WindowPaginationFooter page={page + 1} pageSize={DSR_PAGE_SIZE} shown={list.data.rows.length}
+          total={exactTotal} hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />}
       </section>
 
       {newOpen && <NewSiteReportDialog onClose={() => setNewOpen(false)} onCreated={(id) => navigate(`/site-reports/${id}`)} />}

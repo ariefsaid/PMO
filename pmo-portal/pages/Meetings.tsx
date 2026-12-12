@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -265,6 +266,7 @@ const Meetings: React.FC = () => {
       )}
 
       {state === 'empty' && (
+        <>
         <ListState
           variant="empty"
           icon="cal"
@@ -277,6 +279,8 @@ const Meetings: React.FC = () => {
           action={canCreate ? { label: t('meetings.actions.new', 'New meeting'), onClick: () => openRecord('/meetings/new') } : undefined}
           module="meetings"
         />
+        <PaginationFooter total={total ?? 0} shown={0} pagination={{ page: 1, pageSize: 50, onPageChange: (next) => { if (next > 1 && hasNextPage) void fetchNextPage(); } }} />
+        </>
       )}
 
       {state === undefined && !awaitingRows && (

@@ -1,4 +1,5 @@
 {
+  "weekProjectCount": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",
   "approvalQueue": {
     "unknownProject": "Proyek tidak diketahui",

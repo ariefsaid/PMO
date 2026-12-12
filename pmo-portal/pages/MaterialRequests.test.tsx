@@ -113,7 +113,9 @@ describe('material requests list', () => {
   it('empty queue says nothing is waiting', () => {
     h.waiting = [];
     renderPage();
-    expect(screen.getByText('Nothing is waiting for you')).toBeInTheDocument();
+    const empty = screen.getByText('Nothing is waiting for you').parentElement!;
+    expect(within(empty).getByRole('button', { name: /New request/ })).toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
 
   it('every member can raise a request (FR-MRQ-016)', () => {

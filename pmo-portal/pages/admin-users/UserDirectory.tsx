@@ -4,7 +4,6 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
-import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import type { Tone } from '@/src/components/blocks/tone';
@@ -322,14 +321,12 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
 
   return (
     <div className="min-w-0">
-    {embedded && state === undefined && <AdministrationTitleAddon><span data-testid="list-page-count" className="text-muted-foreground tabular-nums">{t('administration:admin.users.countLine', { count: total, defaultValue: '{{count}} users' })}</span></AdministrationTitleAddon>}
-    {embedded && actions && <AdministrationActions>{actions}</AdministrationActions>}
     <ListPage
-      title={title ?? t('admin.users.allUsers', 'All users')}
-      hideHeader={embedded}
-      headingLevel={2}
+      title={title ?? (embedded ? t('admin.nav.users', 'Users') : t('admin.users.allUsers', 'All users'))}
+      headingLevel={embedded ? 1 : 2}
       count={state === undefined ? total : undefined}
-      primaryAction={embedded ? undefined : actions}
+      countLine={state === undefined ? t('administration:admin.users.countLine', { count: total, defaultValue: '{{count}} users' }) : undefined}
+      primaryAction={actions}
       banner={state === undefined && note ? <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice> : undefined}
       searchConfig={{
         value: typed,

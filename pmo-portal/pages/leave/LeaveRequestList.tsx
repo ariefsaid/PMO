@@ -12,7 +12,8 @@ import type { LeaveRequestRow } from '@/src/lib/repositories/leave';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { useLeaveErrorText } from '../crews/crewErrors';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import type { Column } from '@/src/components/templates/table';
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 const PILL: Record<LeaveRequestRow['status'], 'warn' | 'won' | 'lost' | 'neutral'> = {
   Pending: 'warn', Approved: 'won', Rejected: 'lost', Cancelled: 'neutral',
 };
@@ -24,7 +25,7 @@ const range = (r: LeaveRequestRow) => (r.start_date === r.end_date ? formatDay(r
  * reason, who decides or decided, the decision note and the actions. `decide` lists requests waiting on the viewer: Approve and
  * Reject sit on the row. The actions are those the database says the viewer may take (`can_decide`, `is_mine`). UX only: the RPC decides.
  */
-export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean }> = ({ rows, tableId, decide: deciding = false }) => {
+export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void } }> = ({ rows, tableId, decide: deciding = false, emptyAction }) => {
   const { t } = useTranslation('crews');
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
@@ -79,7 +80,9 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   return (
     <>
       {problem && <p role="alert" className="px-4 py-2 text-sm text-destructive-text">{problem}</p>}
-      <DataTable<LeaveRequestRow> embedded rows={rows} columns={columns} rowKey={(r) => r.id} tableId={`leave-requests-${tableId}`}
+      <AutoPagedDataTable<LeaveRequestRow> embedded rows={rows} columns={columns} rowKey={(r) => r.id} tableId={`leave-requests-${tableId}`}
+        pageKey={deciding ? 'waitingPage' : 'page'} state={rows.length === 0 ? 'empty' : undefined}
+        emptyTitle={t('crews:leave.none', 'No leave requests yet.')} emptyAction={emptyAction}
         onActivate={(r) => setOpenId(r.id)}
         rowLabel={(r) => t('crews:leave.openRow', 'Open the leave of {{name}}', { name: r.person_name })}
         rowMenu={rows.some(mayCancel) ? (r) => (mayCancel(r) ? [{ label: t('crews:leave.cancel', 'Cancel request'), onClick: () => cancelRequest(r) }] : []) : undefined} />

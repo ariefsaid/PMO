@@ -173,7 +173,7 @@ const sideLinkClass = (active: boolean) =>
   );
 
 /** The frame every Administration section shares: the side navigation beside the section's content (#1126). */
-const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode; framedContent?: boolean }> = ({ nav, children, framedContent = false }) => {
+const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode; framedContent?: boolean; headerFromChild?: boolean }> = ({ nav, children, framedContent = false, headerFromChild = false }) => {
   const { t } = useTranslation();
   const section = administrationSectionForPath(useLocation().pathname);
   const title = section ? buildSectionLabels(t)[section] : undefined;
@@ -192,7 +192,7 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
     return () => observer.disconnect();
   }, [section]);
   const save = <SettingsSaveAction />;
-  const content = <div className="min-w-0"><AdministrationHeader section={section} title={title} /><div ref={contentRef} className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</div></div>;
+  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<div ref={contentRef} className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</div></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 
@@ -368,7 +368,7 @@ const Administration: React.FC = () => {
           </LockedNotice>
         </AdministrationFrame>
       ) : (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
+        <AdministrationFrame headerFromChild={section === 'users'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
           <SectionPanel
             section={section}
             label={label}

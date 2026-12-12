@@ -15,7 +15,6 @@ import { EquipmentTargetsProvider } from './EquipmentTargets';
 import { MachineStatusSection } from './MachineStatusSection';
 import EquipmentUsagePage from './EquipmentUsage';
 import { EquipmentNavigation } from './EquipmentNavigation';
-import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
 import { formatDay } from '@/src/lib/format';
@@ -37,11 +36,15 @@ const MachinesView: React.FC = () => {
 
   return (
     <ListPage
-      dashboard
+      forceFrame
       title={t('equipment:usage.title', 'Equipment')}
       sectionNavigation={<EquipmentNavigation hours={false} />}
       headerSubtitle={formatDay(today)}
-      summary={!assets.isError && <KPIRow className="grid-cols-1 sm:grid-cols-3"><KPITile icon="equipment" tone="blue" label={t('equipment:home.machines', "Machines and today's status")} value={assets.total ?? null} loading={assets.isPending} testId="equipment-machine-total" /></KPIRow>}
+      countLine={!assets.isPending && !assets.isError && assets.total != null ? t('equipment:home.countLine', { count: assets.total, defaultValue: '{{count}} machines' }) : undefined}
+      pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {} } : undefined}
+      paginationTotal={!assets.isPending && !assets.isError && rows.length === 0 ? 0 : undefined}
+      paginationShown={0}
+      summary={!assets.isError ? { figures: [{ label: t('equipment:home.machines', "Machines and today's status"), value: assets.isPending ? t('ui:listState.loading', 'Loading…') : assets.total ?? null, testId: 'equipment-machine-total' }] } : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>
@@ -52,9 +55,10 @@ const MachinesView: React.FC = () => {
       {assets.isError && <ListState variant="error" title={t('equipment:availability.assetsError', "Couldn't load equipment")} onRetry={() => void assets.refetch()} />}
       {!assets.isPending && !assets.isError && rows.length === 0 && (
         <ListState variant="empty" title={t('equipment:usage.noMachines', 'No machines registered')}
-          sub={may('create', 'equipmentAsset', writeCtx) ? t('equipment:home.emptyCan', 'Add the first machine with New equipment.') : t('equipment:usage.noMachinesSub', 'An Admin or Project Manager adds the machines.')} />
+          sub={may('create', 'equipmentAsset', writeCtx) ? t('equipment:home.emptyCan', 'Add the first machine with New equipment.') : t('equipment:usage.noMachinesSub', 'An Admin or Project Manager adds the machines.')}
+          action={may('create', 'equipmentAsset', writeCtx) ? { label: t('equipment:home.newEquipment', 'New equipment'), onClick: () => setCreating(true) } : undefined} />
       )}
-      {!assets.isError && rows.length > 0 && <div className="px-3 py-3"><MachineStatusSection rows={rows} onProblem={setProblem} /></div>}
+      {!assets.isError && rows.length > 0 && <MachineStatusSection embedded rows={rows} onProblem={setProblem} />}
       {(firstPage?.truncated || rows.length >= LIST_LIMIT) && <p role="status" className="px-3 pb-3 text-sm text-muted-foreground">
         {t('equipment:home.firstPage', 'Showing the first {{count}} machines. The rest are under Availability.', { count: LIST_LIMIT })}</p>}
       {creating && <AssetFormModal onClose={() => setCreating(false)} />}

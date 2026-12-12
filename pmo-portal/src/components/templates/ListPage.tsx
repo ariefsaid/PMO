@@ -421,7 +421,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       />
     ) : null;
 
-  const renderViewPills = () => {
+  const renderViewPills = (compact = false) => {
     if (!viewsConfig) return null;
     if (viewsConfig.pending) {
       return (
@@ -442,7 +442,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         </div>
       );
     }
-    if (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle') {
+    if (!compact && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle')) {
       return <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2"><ViewToggle options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange} ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} />{viewsConfig.savedViewsSlot}</div>;
     }
     return (
@@ -452,7 +452,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="shrink-0 font-medium max-sm:max-w-24"
+            className="shrink-0 font-medium max-sm:max-w-36"
           >
             {viewsConfig.options.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
@@ -549,7 +549,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
             {hasControlRow && (
               <Toolbar flat className="flex-nowrap items-center">
-                {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills()}</div>}
+                {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills(viewsConfig.options.length > 3)}</div>}
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
                     {renderSearchField('w-full min-w-0')}

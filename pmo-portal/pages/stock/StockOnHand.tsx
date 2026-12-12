@@ -266,6 +266,9 @@ const StockOnHand: React.FC = () => {
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
       showing={{ shown: total, total: allTotal }}
+      pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) } : undefined}
+      paginationTotal={state === 'empty' ? total : undefined}
+      paginationShown={state === 'empty' ? 0 : undefined}
       summary={state === undefined ? {
         summaryLabel: t('onHand.summary.label', 'Balances'),
         exceptions: [
@@ -302,7 +305,7 @@ const StockOnHand: React.FC = () => {
       <ProofChaseCard />
       {!maySeePrices && onHand.isSuccess && <WithheldPrice />}
       <div className="flex flex-col">
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={6} />}
       {state === 'error' && (
         <ListState
           variant="error"

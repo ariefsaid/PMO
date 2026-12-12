@@ -1,4 +1,6 @@
 {
+  "countLine": "{{count}} approvals waiting",
+  "countLine_one": "{{count}} approval waiting",
   "search": {
     "label": "Search approvals",
     "placeholder": "Search approvals…"

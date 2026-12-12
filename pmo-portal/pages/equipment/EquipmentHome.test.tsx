@@ -16,11 +16,15 @@ const h = vi.hoisted(() => ({
   proof: vi.fn(),
   refetch: vi.fn(),
   statusRows: [] as { asset_id: string; status_date: string; status: string }[],
+  assetRows: [
+    { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null },
+    { id: 'a2', code: 'CR-2', name: 'Crane', default_unit: 'hours', ownership: 'rented', archived_at: null },
+  ],
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => ({
-    data: { pages: [{ rows: [{ id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null }, { id: 'a2', code: 'CR-2', name: 'Crane', default_unit: 'hours', ownership: 'rented', archived_at: null }], truncated: false }] },
-    isPending: false, isError: false, refetch: h.refetch, hasNextPage: false, total: 2,
+    data: { pages: [{ rows: h.assetRows, truncated: false }] },
+    isPending: false, isError: false, refetch: h.refetch, hasNextPage: false, total: h.assetRows.length,
   }),
   useCreateAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -53,6 +57,16 @@ beforeEach(() => {
 });
 
 describe('Equipment home', () => {
+  it('keeps the empty equipment action and footer in the list frame', () => {
+    const rows = h.assetRows;
+    h.assetRows = [];
+    try {
+      renderAt();
+      expect(screen.getByText('No machines registered')).toBeInTheDocument();
+      expect(screen.getByText('Rows per page')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'New equipment' })).toHaveLength(2);
+    } finally { h.assetRows = rows; }
+  });
   it('AC-EQM-001 opens on the machines, each with today\'s status, not on the weekly hours log', () => {
     renderAt();
     expect(screen.getByRole('link', { name: 'EX-1' })).toBeInTheDocument();
@@ -65,7 +79,8 @@ describe('Equipment home', () => {
     renderAt();
     expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('2');
     expect(screen.getByTestId('list-page-header')).toHaveTextContent('11 Sep');
-    expect(screen.getByTestId('list-page-header')).not.toHaveTextContent('2');
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('2 machines');
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toBeNull();
   });
 
   it('AC-EQM-001 the hours log is one tap away, and its own deep links still open it', async () => {

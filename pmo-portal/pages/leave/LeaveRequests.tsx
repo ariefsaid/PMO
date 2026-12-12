@@ -39,7 +39,7 @@ const LeaveRequestsPage: React.FC = () => {
       primaryAction={(settingsLink || (enabled && canRequest)) ? (
         <span className="flex flex-wrap gap-2">
           {settingsLink}
-          {enabled && canRequest && <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:leave.request', 'Request leave')}</Button>}
+          {enabled && canRequest && mine.length > 0 && <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:leave.request', 'Request leave')}</Button>}
         </span>
       ) : undefined}>
       {settings.isPending && <ListState variant="loading" rows={3} />}
@@ -53,17 +53,13 @@ const LeaveRequestsPage: React.FC = () => {
       {enabled && !requests.isPending && !requests.isError && (
         <div className="space-y-6">
           {waiting.length > 0 && (
-            <Card seam className="bg-waiting-surface" role="region" aria-labelledby="leave-waiting-title">
+            <Card variant="bare" className="space-y-0 bg-waiting-surface" role="region" aria-labelledby="leave-waiting-title">
               <CardHead id="leave-waiting-title">{t('crews:leave.waiting', 'Waiting for your decision ({{count}})', { count: waiting.length })}</CardHead>
               <LeaveRequestList rows={waiting} tableId="leave-waiting-table" decide />
             </Card>
           )}
-          {mine.length === 0 ? (
-            <section aria-label={t('crews:leave.mine', 'Requests')}>
-              <h2 className="px-6 pt-4 text-section font-semibold">{t('crews:leave.mine', 'Requests')}</h2>
-              <ListState variant="empty" icon="cal" title={t('crews:leave.none', 'No leave requests yet.')} />
-            </section>
-          ) : <Card seam><CardHead>{t('crews:leave.mine', 'Requests')}</CardHead><LeaveRequestList rows={mine} tableId="leave-requests-table" /></Card>}
+          <Card variant="bare" className="space-y-0"><CardHead>{t('crews:leave.mine', 'Requests')}</CardHead><LeaveRequestList rows={mine} tableId="leave-requests-table"
+            emptyAction={canRequest ? { label: t('crews:leave.request', 'Request leave'), onClick: () => setCreating(true) } : undefined} /></Card>
         </div>
       )}
       {creating && <LeaveRequestForm onClose={() => setCreating(false)} />}

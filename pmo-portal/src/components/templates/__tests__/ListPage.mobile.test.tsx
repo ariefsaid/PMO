@@ -61,6 +61,16 @@ const renderWithMobile = (mobileToolbar: React.ReactNode) =>
   );
 
 describe('ListPage mobile toolbar seam (AC-PRJUX-001 / AC-PRJUX-006)', () => {
+  it('keeps a long set of views and search reachable on a phone', () => {
+    mockViewport(false);
+    const onChange = vi.fn();
+    render(<ListPage title="Approvals" viewsConfig={{ ariaLabel: 'Views', value: 'all', onChange, semantics: 'toggle', options: [
+      { value: 'all', label: 'All' }, { value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' },
+    ] }} searchConfig={{ value: '', onChange: vi.fn(), ariaLabel: 'Search' }} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Views' }), { target: { value: 'c' } });
+    expect(onChange).toHaveBeenCalledWith('c');
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
+  });
   it('AC-PRJUX-001: below md the mobile node is the sole toolbar — desktop slots are absent', () => {
     mockViewport(false);
     renderWithMobile(<div data-testid="mobile-toolbar-node">mobile</div>);

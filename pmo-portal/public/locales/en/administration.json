@@ -759,6 +759,7 @@
         "contains": "contains"
       },
       "countLine": "{{count}} users",
+      "countLine_one": "{{count}} user",
       "filters": {
         "button": "Add filter",
         "allStatus": "All",

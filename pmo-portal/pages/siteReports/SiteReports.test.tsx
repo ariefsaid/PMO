@@ -145,6 +145,7 @@ describe('site reports list', () => {
     h.realRole = 'Engineer';
     renderAt();
     expect(screen.getByText('No site reports yet')).toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
 
   // AC-PCP-010: the schedule action sits under "Export & import" on the report list.

@@ -448,6 +448,7 @@ describe('Meetings — states', () => {
     listState.data = [];
     renderPage();
     expect(screen.getByText('No meetings yet')).toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
 
   it('error state renders with retry', async () => {

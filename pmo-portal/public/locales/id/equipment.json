@@ -577,6 +577,7 @@
     "loadedScope": "{{count}} mesin sewaan dari halaman peralatan yang dimuat; mesin lain tidak termasuk."
   },
   "home": {
+    "countLine": "{{count}} mesin",
     "newEquipment": "Alat baru",
     "links": "Halaman peralatan",
     "hoursLog": "Catatan jam",
