@@ -214,7 +214,7 @@ const ProcurementDetails: React.FC = () => {
   const linkedDocs = linkedErpQuery.data ?? [];
   // The purchase rules explain a blocked first step in the Documents tab's ledger; no other tab shows them.
   const gates = useProcurementGates(tab === 'files').data;
-  const poSettingsQuery = usePurchaseOrderSettings();
+  const poSettingsQuery = usePurchaseOrderSettings({ enabled: tab === 'overview' });
   const mutations = useProcurementMutations(procurementId ?? '');
   const crud = useProcurementCrudMutations(procurementId ?? '');
   const recordMutations = useProcurementRecordMutations(procurementId ?? '');
