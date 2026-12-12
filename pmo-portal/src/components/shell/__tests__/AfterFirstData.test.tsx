@@ -20,6 +20,11 @@ vi.mock('@/src/hooks/useWaitingForYouCount', () => ({
 
 import { AfterFirstData } from '../AfterFirstData';
 import { ApprovalsNavCount } from '../ApprovalsNavCount';
+import { useAfterFirstData } from '../afterFirstDataContext';
+
+function GateProbe() {
+  return <output data-testid="gate">{useAfterFirstData() ? 'open' : 'closed'}</output>;
+}
 
 const auth = { currentUser: { id: 'user-1', org_id: 'org-1' }, role: 'Admin' } as unknown as AuthContextValue;
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -43,6 +48,15 @@ function mount(client: QueryClient, content: React.ReactNode = <h1>Opening scree
 describe('Approvals badge starts after the first screen\'s data', () => {
   beforeEach(() => { vi.useFakeTimers(); reads.started = 0; });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('opens when the first home content is ready while the waiting snapshot is pending', async () => {
+    const client = new QueryClient();
+    void client.fetchQuery({ queryKey: ['home-needs'], queryFn: () => new Promise<number>(() => undefined) });
+    render(<QueryClientProvider client={client}><AfterFirstData><main><h1>Dashboard</h1><section data-first-content="ready">Company figures</section><div aria-busy="true">Waits on you: Loading</div></main><GateProbe /></AfterFirstData></QueryClientProvider>);
+    await advance(50);
+    expect(screen.getByText('Company figures')).toBeInTheDocument();
+    expect(screen.getByTestId('gate')).toHaveTextContent('open');
+  });
 
   it('0 badge reads while the opening screen is still fetching; both badges start after it settles', async () => {
     const client = new QueryClient();

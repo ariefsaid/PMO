@@ -27,6 +27,7 @@ import { billPaymentView } from '@/src/lib/adapterSeam/odoo/purchase/status';
 import type { ProcurementDetail } from './procurementLifecycle';
 import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import { workflowVariant } from '@/src/lib/status/statusVariants';
+import type { ProcurementFileRow } from './procurementFiles';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -128,6 +129,8 @@ export interface LedgerRow {
   fileCount: number;
   /** The first file row (id + SharePoint reference) so the viewer can address it. Absent when no file. */
   fileRef?: LedgerFileRef;
+  /** Complete file list already returned with the purchase, when available. */
+  files?: (Pick<ProcurementFileRow, 'id' | 'title' | 'file_path' | 'archived_at'> & Partial<Pick<ProcurementFileRow, 'source' | 'ms_web_url' | 'ms_item_name'>>)[];
   /**
    * true = this record type has a monetary commitment (PR / Quote / PO / Invoice / Payment).
    * false = process milestone without a direct financial value (RFQ / GR).
@@ -278,6 +281,10 @@ function makeRow(
     fileTitle,
     fileCount,
     ...(fileRef ? { fileRef } : {}),
+    ...(files && files.every((file) => file.id) ? { files: files.map((file) => ({
+      id: file.id!, title: file.title ?? null, file_path: file.file_path ?? null, archived_at: file.archived_at ?? null,
+      source: file.source, ms_web_url: file.ms_web_url, ms_item_name: file.ms_item_name,
+    })) } : {}),
     financial: isFinancial(type),
     recordId,
     currency,

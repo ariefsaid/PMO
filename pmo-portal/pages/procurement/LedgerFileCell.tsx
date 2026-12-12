@@ -30,7 +30,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { UploadFailure } from '@/src/lib/m365/uploadClient';
 import { useUploadFailureText } from '@/src/hooks/useUploadDestination';
 import { FILE_INPUT_ACCEPT } from '@/src/lib/fileConstants';
-import { ProcurementFilesSubsection } from './ProcurementFilesSubsection';
+import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from './ProcurementFilesSubsection';
 import type { ProcPhase } from '@/src/lib/db/procurementFiles';
 import type { LedgerFileRef, RecordType } from '@/src/lib/db/procurementLedger';
 
@@ -64,6 +64,7 @@ export interface LedgerFileCellProps {
   fileCount: number;
   /** The first file's row id and SharePoint reference (from the same bundle embed). */
   fileRef?: LedgerFileRef;
+  files?: EmbeddedProcurementFile[];
   /** Whether write affordances (upload) are shown. UX gate; RLS is authoritative. */
   canWrite: boolean;
   /** The owning procurement id (upload path + query invalidation). */
@@ -203,6 +204,7 @@ export const LedgerFileCell: React.FC<LedgerFileCellProps> = ({
   fileTitle,
   fileCount,
   fileRef,
+  files,
   canWrite,
   procurementId,
   uploadedById,
@@ -229,6 +231,7 @@ export const LedgerFileCell: React.FC<LedgerFileCellProps> = ({
             procurementId={procurementId}
             canWrite={canWrite}
             uploadedById={uploadedById}
+            files={files}
           />
         </Drawer>
       </>

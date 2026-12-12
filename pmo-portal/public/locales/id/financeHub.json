@@ -375,7 +375,9 @@
     "cost": "Biaya",
     "margin": "Margin",
     "pastTotal_one": "Total, {{count}} perintah kerja",
-    "pastTotal_other": "Total, {{count}} perintah kerja"
+    "pastTotal_other": "Total, {{count}} perintah kerja",
+    "noAccessTitle": "Saldo awal",
+    "noAccessDescription": "Saldo awal tersedia untuk peran Finance dan Admin."
   },
   "setupWorkflows": {
     "title": "Alur kerja penyiapan",
