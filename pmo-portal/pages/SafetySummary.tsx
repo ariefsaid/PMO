@@ -60,7 +60,7 @@ const SafetySummary: React.FC = () => {
   const label = (f: SafetyFigure) => t(`summary.figure.${f.key}`, FIGURE_LABEL[f.key]);
   const value = (f: SafetyFigure) => (f.value === null ? '—' : f.unit === 'minutes' ? formatSafetyMinutes(f.value) : String(f.value));
   const hidden = figures.filter((f) => f.hidden);
-  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow className="grid-cols-1 min-[390px]:grid-cols-2 lg:grid-cols-4">
+  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow band>
     {(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
       const kind = DETAIL_KIND[f.key];
       const drill = !client && kind && f.value !== null && f.value > 0;
@@ -78,22 +78,21 @@ const SafetySummary: React.FC = () => {
     <ListPage
       dashboard
       title={t('summary.title', 'Safety summary')}
-      summary={tiles}
+      summary={<div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex flex-wrap items-end gap-3 border-b border-border p-3 print:hidden">
+          <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
+          {!client && <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }}
+            options={[{ value: '', label: t('summary.allProjects', 'All projects') }, ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />}
+          {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
+        </div>
+        {tiles}
+      </div>}
       primaryAction={client
         ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
         : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}
       headerSubtitle={<>{monthDate && <span>{formatMonthYearShort(monthDate)}</span>}<span>{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</span>{hidden.length > 0 && <div data-testid="safety-hidden"><FigureHiddenLine compact countFigures figures={hidden.map((f) => ({ label: label(f), reason: `${label(f)}: ${(f.reason === 'no locked or approved attendance in this month' ? t('summary.noAttendanceHours', 'no locked or approved attendance in this month') : f.reason === 'no locked or approved attendance to count from' ? t('summary.noAttendanceSafe', 'no locked or approved attendance to count from') : f.reason) ?? t('summary.hiddenDefault', 'cannot be computed for this period')}` }))} /></div>}</>}
     >
     <div className="space-y-6 p-3">
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
-        <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
-        {!client && (
-          <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }}
-            options={[{ value: '', label: t('summary.allProjects', 'All projects') }, ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
-        )}
-        {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
-      </div>
-
       {summary.isPending ? <ListState variant="loading" rows={4} />
         : summary.isError ? <ListState variant="error" title={t('summary.error', "Couldn't load the summary")} onRetry={() => void summary.refetch()} />
         : (

@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
-import { LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
+import { LIST_BAND_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
@@ -108,13 +108,13 @@ export interface ProcurementBlockProps {
   summaryExtra?: React.ReactNode;
 }
 
-/** Four stage tiles: a 2×2 grid on phones (nothing clipped), one row from `sm` up. */
+/** Stage figures and any additional figures share a single scrollable row. */
 export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: string; joined?: boolean }>> = ({ label, children, joined = false }) => (
   // Owner tidy ruling 2026-10-29: one surface level — the stage tiles are segments
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
   <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
-    <div className={joined ? "grid grid-cols-2 gap-px bg-border sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr [&>*]:bg-card" : "grid grid-cols-2 gap-px bg-border sm:grid-cols-4 [&>*]:bg-card"}>{children}</div>
+    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border [&>*]:bg-card`}>{children}</div>
   </section>
 );
 
@@ -954,10 +954,10 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   type="button"
                   aria-pressed={selectedStage === key}
                   onClick={() => setSelectedStage(selectedStage === key ? null : key)}
-                  className={`flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
+                  className={`flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center overflow-x-auto px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
-                  <span className="flex w-full min-w-0 flex-col">
+                  <span className="flex w-max min-w-full items-baseline gap-x-2 whitespace-nowrap">
                     <span className={LIST_BAND_VALUE_CLASS}>{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
                       {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}

@@ -115,7 +115,7 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
     </span>
   );
   return (
-    <KPIRow aria-label={t('sales:options.figuresLabel', 'Pipeline figures')} className="grid-cols-1 gap-3">
+    <KPIRow band aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={pf.weighted === null ? null : view(pf.weighted)} exactValue={pf.weighted?.exact[0]} unavailableReason={pf.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} value={pf.open === null ? null : view(pf.open)} exactValue={pf.open?.exact[0]} unavailableReason={pf.open === null ? unavailable : undefined} caption={t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length })} />
     </KPIRow>

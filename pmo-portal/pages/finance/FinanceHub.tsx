@@ -14,6 +14,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { DASHBOARD_TILE_ROW_CLASS } from '@/src/components/templates/DashboardPage';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
@@ -130,7 +131,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   const tiles = (
     <KPIRow
       aria-label={t('financeHub:hub.areas', 'Finance areas')}
-      className={shownTiles <= 1 ? 'grid-cols-1' : shownTiles === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-cols-3'}
+      className={`${DASHBOARD_TILE_ROW_CLASS} ${shownTiles <= 1 ? 'grid-cols-1' : shownTiles === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'}`}
     >
       {hasRevenue && <KPITile
         icon="invoices" tone="violet" to="/finance/receivables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.receivables', 'Receivables') })}
