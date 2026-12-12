@@ -98,7 +98,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       {visibleParts.map((part, i) => {
         const last = i === visibleParts.length - 1;
         const label = resolveCrumb(part);
-        const parentTruncation = i > 0 ? 'min-w-[4rem] flex-1 truncate max-w-[10rem]' : 'min-w-[3rem] max-w-[6rem] truncate';
+        const parentTruncation = i > 0 ? 'min-w-0 truncate max-w-[10rem]' : 'min-w-0 max-w-[6rem] truncate';
         return (
           <React.Fragment key={i}>
             {i > 0 && (

@@ -24,7 +24,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { clientInvoiceOverdueDays, deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
-import { invoiceNumber, isPartlyPaid } from '@/src/lib/revenue/nativeInvoice';
+import { invoiceGross, invoiceNumber, isPartlyPaid } from '@/src/lib/revenue/nativeInvoice';
 import { SalesInvoiceApprovalPreview } from '@/pages/approvals/SalesInvoiceApprovalRow';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { SalesInvoiceEvidenceWithPayments } from './SalesInvoiceEvidence';
@@ -50,15 +50,21 @@ function InvoiceWaitingNote({ invoiceId }: { invoiceId: string }) {
   const { t } = useTranslation();
   const roleLabels = useRoleLabels();
   const approvalRoute = useInvoiceApprovalRoute(invoiceId);
+  const [showAll, setShowAll] = React.useState(false);
+  const hiddenCount = approvalRoute.data?.routeKind === 'named' ? Math.max(0, approvalRoute.data.approvers.length - 2) : 0;
+  const visibleRoute = approvalRoute.data?.routeKind === 'named' && !showAll
+    ? { ...approvalRoute.data, approvers: approvalRoute.data.approvers.slice(0, 2) }
+    : approvalRoute.data;
   const line = approvalRoute.isPending
     ? t('waitingList:waitingFor.plain', 'Waiting for approval')
     : approvalRoute.isError
       ? t('common:uxs32.routeUnavailable', "Couldn't verify who can approve right now.")
-      : invoiceWaitingForText(approvalRoute.data, t, { role: (role) => roleLabels.label(role as UserRole) });
+      : invoiceWaitingForText(visibleRoute, t, { role: (role) => roleLabels.label(role as UserRole) });
   if (!line) return null;
   return (
     <span data-testid="invoice-waiting-for" className="text-control font-normal text-muted-foreground">
       {line}
+      {hiddenCount > 0 && !showAll && <button type="button" className="ml-1 underline" onClick={() => setShowAll(true)}>+{hiddenCount}</button>}
       {approvalRoute.isError && (
         <button
           type="button"
@@ -125,7 +131,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
     : null;
     return (
       <main data-testid="invoice-record" className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
-        <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3">
+        <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
           <Icon name="back" className="size-4" />
           {t('financeCopy.backToInvoices', 'Back to Receivables')}
         </Button>
@@ -166,7 +172,6 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                   : isPartlyPaid(viewTarget)
                   ? <StatusPill variant={salesInvoiceStatusVariant('Unpaid')}>{statusLabel('salesInvoice', 'PartlyPaid', t)}</StatusPill>
                   : <StatusPill variant={salesInvoiceStatusVariant(viewTarget.status)}>{statusLabel('salesInvoice', viewTarget.status, t)}</StatusPill>}
-                {isWaitingApproval && viewTarget && <InvoiceWaitingNote invoiceId={viewTarget.id} />}
               </span>}
               meta={<>
                 {viewTarget.customer_name ?? '—'}
@@ -196,6 +201,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 </Button>
               ) : undefined}
               stats={[
+                ...(invoiceGross(viewTarget) == null ? [] : [{ label: t('finance:receivables.invoiceTotal', 'Invoice total'), value: formatCurrency(invoiceGross(viewTarget)!, viewTarget.currency, { precision: 'minor' }), figure: true }]),
                 { label: t('financeCopy.project', 'Project'), value: <ProjectNameLink projectId={viewTarget.project_id} name={projectName} className="text-control" /> },
                 { label: t('uxs17.invoiceDate', 'Invoice date'), value: viewTarget.invoice_date ? formatDayYear(viewTarget.invoice_date) : t('uxs17.dateNotRecorded', 'Not recorded') },
                 ...(isPaid ? [
@@ -233,6 +239,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 className="[&_[data-testid=stepper-scroll-container]>[role=list]]:gap-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep]:min-w-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:first-child]:rounded-none [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:first-child>span:first-child]:rounded-l-full [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:last-child>span:first-child]:rounded-r-full [&_[data-testid=stepper-fade]]:hidden"
               /> : undefined}
             >
+              {isWaitingApproval && <InvoiceWaitingNote invoiceId={viewTarget.id} />}
               {/* #2345 row 2 + #2442: the delivery band carries the delivery fact only — a Paid invoice never prompts
                   "Ready to send", and its paid amount/date live in the key facts above, never repeated here. A Paid
                   invoice with no recorded receipt has no delivery fact to state, so the band stays empty. */}

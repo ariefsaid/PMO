@@ -5,6 +5,12 @@ import { RecordHeader } from '../RecordHeader';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('allows a long status to wrap without squeezing the record title', () => {
+    render(<RecordHeader name="Invoice INV-1" status={<span>Waiting for a long list of approvers</span>} />);
+    const status = screen.getByText('Waiting for a long list of approvers').parentElement;
+    expect(status).toHaveClass('min-w-0');
+    expect(status).not.toHaveClass('shrink-0');
+  });
   it('renders the canonical anatomy: icon tile + name + status + top-right actions', () => {
     render(
       <RecordHeader

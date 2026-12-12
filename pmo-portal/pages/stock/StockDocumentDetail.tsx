@@ -14,7 +14,6 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockFailureNotice } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
@@ -229,7 +228,6 @@ const StockDocumentDetail: React.FC = () => {
   return (
     <div>
       {!d && <PageHeader title={t('detail.title', 'Document')} />}
-      <StockTabs />
       {doc.isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={5} /></div>}
       {doc.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void doc.refetch()} />}
       {!doc.isPending && !doc.isError && !d && (
@@ -240,7 +238,6 @@ const StockDocumentDetail: React.FC = () => {
           trail={[{ label: t('tabs.documents'), href: '/stock/documents' }, { label: d.number }]}
           back={{ label: t('tabs.documents'), onBack: () => navigate('/stock/documents') }}
           header={<RecordHeader
-            className="!mb-4"
             name={`${t(`kinds.${d.kind}`)} ${d.number}`}
             meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}

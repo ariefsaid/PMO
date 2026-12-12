@@ -38,6 +38,11 @@ describe('Breadcrumb', () => {
     expect(screen.getByRole('navigation', { name: /breadcrumb/i }).className.split(/\s+/)).toContain('gap-2');
   });
 
+  it('keeps an intermediate crumb close to the current record', () => {
+    render(<Breadcrumb parts={[{ label: 'Finance' }, { label: 'Receivables', href: '/finance/receivables' }, { label: 'Invoice' }]} />);
+    expect(screen.getByText('Receivables')).not.toHaveClass('flex-1');
+  });
+
   it('renders parts; the last is current (not a link), others navigate', async () => {
     const onNavigate = vi.fn();
     render(

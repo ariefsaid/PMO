@@ -42,6 +42,7 @@ interface Props {
   setArea: (area: Area) => void;
   isPipeline: boolean;
   header: React.ReactNode;
+  afterHeader?: React.ReactNode;
   back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
@@ -242,7 +243,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, back, overviewPending = false }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false }) => {
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
@@ -303,6 +304,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
           { label: projectDisplayName(project) },
         ]}
         header={header}
+        afterHeader={afterHeader}
         back={back}
         items={items}
         value={panel}

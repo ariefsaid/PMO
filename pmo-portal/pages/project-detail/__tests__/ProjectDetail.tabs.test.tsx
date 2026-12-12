@@ -103,6 +103,7 @@ vi.mock('../ProjectDrawdown', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
+vi.mock('../ProjectFinancesSection', () => ({ ProjectFinancesSection: () => null }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));
 vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
@@ -152,6 +153,18 @@ beforeEach(() => window.history.replaceState({}, '', '/'));
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
+  it('places pipeline sections directly after the header and before the stage band', async () => {
+    const previous = projectRows[0].status;
+    projectRows[0].status = 'Negotiation' as ProjectWithRefs['status'];
+    try {
+      await renderAt('/projects/p1');
+      const tabs = screen.getByTestId('project-section-tabs');
+      const band = screen.getByTestId('pipeline-lens');
+      expect(tabs.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      projectRows[0].status = previous;
+    }
+  });
   it('builds the record trail from the project data and mounts its sections in the record shell', async () => {
     await renderAt('/projects/p1');
     const trail = screen.getByRole('navigation', { name: 'Record trail' });

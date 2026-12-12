@@ -277,7 +277,6 @@ const ProjectDetail: React.FC = () => {
             {pipelineGroup === 'onHand' && <SalesHistoryDisclosure projectId={project.id} className="px-1 pt-3" />}
           </>
         )} />
-      {isPipelineRecord && <div className="mb-6"><DealBand project={project} /></div>}
     </>
   );
 
@@ -293,6 +292,7 @@ const ProjectDetail: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
+          afterHeader={isPipelineRecord ? <div className="my-6"><DealBand project={project} /></div> : undefined}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
         />

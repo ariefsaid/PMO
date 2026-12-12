@@ -195,7 +195,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             )}>{name}</Heading>
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
-              'shrink-0 self-baseline',
+              'min-w-0 self-baseline [overflow-wrap:anywhere]',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}>{status}</span>}
           </div>
