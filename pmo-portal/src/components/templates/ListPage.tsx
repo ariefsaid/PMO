@@ -8,7 +8,7 @@ import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
-import type { ViewOption } from '@/src/components/blocks/ViewToggle';
+import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { Icon } from '@/src/components/blocks/Icon';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';

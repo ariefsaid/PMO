@@ -31,6 +31,7 @@ import {
   Outlet,
   useLocation,
   useNavigate,
+  useParams,
   useRoutes,
   type RouteObject,
   type DataRouter,

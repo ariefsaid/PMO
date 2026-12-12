@@ -591,7 +591,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const extraCards = showCards ? <ListFigureBand className="contents!" items={figureCards.map((card, index) => ({
     key: card.testId ?? index, label: card.label, value: card.value, valueClassName: 'whitespace-normal! break-words',
     sub: <>{card.count}{card.count && card.caption ? ' · ' : null}{card.caption}</>,
-    onClick: card.onClick, active: card.active, ariaLabel: card.ariaLabel, testId: card.testId,
+    onClick: card.onClick, active: card.active, testId: card.testId,
   }))} /> : null;
   const positionFigures = maySeePrices && afterFirstData ? <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} joined /> : null;
 
