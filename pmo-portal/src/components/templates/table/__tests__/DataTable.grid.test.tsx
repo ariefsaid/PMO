@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18nextTest from 'i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -100,7 +100,7 @@ describe('DataTable grid engine', () => {
     expect(screen.getByRole('separator', { name: 'Resize Due date column' })).toHaveAttribute('aria-valuenow', '160');
   });
 
-  it('expands a numeric column past its default width for a longer rendered figure', () => {
+  it('expands a numeric column past its default width for a longer rendered figure', async () => {
     desktop();
     vi.spyOn(document, 'createRange').mockImplementation(() => {
       let text = '';
@@ -116,10 +116,10 @@ describe('DataTable grid engine', () => {
       { key: 'amount', header: 'Amount', kind: 'money', cell: () => 'IDR 184,500,000,000,000', size: 140, maxSize: 200 },
     ];
     render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={longColumns} rowKey={row => row.id} />);
-    expect(Number(screen.getByRole('separator', { name: 'Resize Amount column' }).getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(260);
+    await waitFor(() => expect(Number(screen.getByRole('separator', { name: 'Resize Amount column' }).getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(260));
   });
 
-  it('keeps the receivables queue wide enough for its unwrapped money values', () => {
+  it('keeps the receivables queue wide enough for its unwrapped money values', async () => {
     vi.spyOn(document, 'createRange').mockImplementation(() => {
       let text = '';
       return {
@@ -139,8 +139,10 @@ describe('DataTable grid engine', () => {
       nextStep={() => null} nextStepHeader="Next step" rowMenu={() => null} onSortChange={() => {}}
     />);
     const table = screen.getByRole('table');
-    expect(parseFloat(table.style.getPropertyValue('--col-amount-size'))).toBeGreaterThanOrEqual(160);
-    expect(parseFloat(table.style.getPropertyValue('--col-outstanding-size'))).toBeGreaterThanOrEqual(160);
+    await waitFor(() => {
+      expect(parseFloat(table.style.getPropertyValue('--col-amount-size'))).toBeGreaterThanOrEqual(160);
+      expect(parseFloat(table.style.getPropertyValue('--col-outstanding-size'))).toBeGreaterThanOrEqual(160);
+    });
     expect(table.style.width).toContain('px');
   });
 
