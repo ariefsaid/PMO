@@ -282,7 +282,9 @@ export async function listProcurements(
   type Page = { data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null; count?: number | null };
   const data = await fetchAllRowsByKeysetRanges(
     (afterId, limit, upToId, withCount) => {
-      let query = filtered(supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
+      // The company list can be much larger than the planner's estimate. An exact count lets
+      // the keyset reader split it into ranges instead of waiting for every page in sequence.
+      let query = filtered(supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: opts?.withSharedDetails ? 'exact' : 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
       if (afterId !== null) query = query.gt('id', afterId);
       if (upToId !== null) query = query.lte('id', upToId);
       return query as unknown as PromiseLike<Page>;
