@@ -42,6 +42,7 @@ export function incidentColumns(input: {
   return [
     {
       key: 'type',
+      size: 220, minSize: 160,
       header: t('col.incident', 'Incident'),
       sortKey: 'type',
       cell: (i) => (
@@ -53,6 +54,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'severity',
+      size: 120, minSize: 104,
       header: t('col.severity', 'Severity'),
       sortKey: 'severity',
       // Severity order is the workflow's own (Critical worst), not alphabetical.
@@ -62,6 +64,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'status',
+      size: 150, minSize: 120,
       header: t('col.status', 'Status'),
       sortKey: 'status',
       sortValue: (i) => INCIDENT_STATUSES.indexOf(i.status),
@@ -75,6 +78,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'assignee',
+      size: 160, minSize: 120,
       header: t('col.assignee', 'Person in charge'),
       sortKey: 'assignee',
       cell: (i) => <span className="truncate text-muted-foreground">{i.assignee_id ? assigneeName.get(i.assignee_id) ?? '…' : '—'}</span>,
@@ -83,6 +87,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'incident_date',
+      size: 110, minSize: 100,
       header: t('col.date', 'Date'),
       kind: 'date',
       sortKey: 'date',
@@ -93,10 +98,11 @@ export function incidentColumns(input: {
     },
     {
       key: 'location',
+      size: 260, minSize: 160,
       header: t('col.location', 'Location'),
       sortKey: 'location',
       cell: (i) => (
-        <span className="truncate text-muted-foreground" title={i.location ?? ''}>
+        <span className="block min-w-0 break-words whitespace-normal text-muted-foreground" title={i.location ?? ''}>
           {i.location || '—'}
         </span>
       ),

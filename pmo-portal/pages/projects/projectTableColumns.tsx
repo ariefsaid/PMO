@@ -261,8 +261,8 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       header: t('projects.columns.status', 'Status'),
       kind: 'status',
       sortable: true,
-      size: 280,
-      minSize: 240,
+      size: 180,
+      minSize: 160,
       maxSize: 320,
       exportValue: (p) => String(p.status),
       // ONE status mark per row (#design-1115): the lifecycle pill, coloured by the row's exception —
@@ -397,8 +397,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
   const keptColumns = visibleColumns;
   // The project name takes the spare width: its preferred size is what the 1440 content track
   // (1120px beside the row menu, inside the table's border) leaves after the other columns, never below its minimum.
-  // With the PM column the track is 16 px short at the name's 240 px floor (the table's contract for a
-  // primary column): the PM column and Contract give 8 px each, so the list never scrolls sideways at 1440.
+  // The status column keeps room for two lines while leaving the row menu inside the 1440 card.
   const squeezed: Record<string, number> = keptColumns.some((column) => column.key === 'pm') ? { pm: 112, contract: 154 } : {};
   const sized = keptColumns.map((column) => squeezed[column.key] ? { ...column, size: squeezed[column.key] } : column);
   const otherWidth = sized.filter((column) => column.key !== 'project').reduce((sum, column) => sum + (column.size ?? 0), 0);

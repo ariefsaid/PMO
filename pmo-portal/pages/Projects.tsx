@@ -335,7 +335,6 @@ const Projects: React.FC = () => {
             </FigureScope>
           </>
         )}
-        footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
         after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
@@ -380,6 +379,7 @@ const Projects: React.FC = () => {
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
+            footerNote={absenceNote && displayFiltered.length > 0 ? <span data-testid="projects-absence-note">{absenceNote}</span> : undefined}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}
             groupBy={groupByFn}

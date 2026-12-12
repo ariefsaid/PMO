@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ListPage } from './ListPage';
 import { DataTable } from './table/DataTable';
@@ -78,14 +78,18 @@ describe('list frame', () => {
     expect(strip.compareDocumentPosition(screen.getByTestId('list-page-toolbar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('offers a visible scroll control when a grid exceeds its card', () => {
+  it('keeps native overflow available without adding a separate slider', () => {
     viewport(true);
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(700);
     render(<DataTable engine="grid" rows={[{ id: '1' }]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} />);
-    const track = screen.getByRole('slider', { name: 'Scroll table' });
-    fireEvent.change(track, { target: { value: '120' } });
-    expect(screen.getByTestId('dt-table-branch').scrollLeft).toBe(120);
+    expect(screen.getByTestId('dt-table-branch')).toHaveClass('overflow-x-auto');
+    expect(screen.queryByRole('slider', { name: 'Scroll table' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the table note inside the same footer as its page count', () => {
+    viewport(true);
+    render(<DataTable rows={[{ id: '1' }]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} total={1} pagination={{ page: 1, pageSize: 10, onPageChange: vi.fn() }} footerNote={<span>— : internal</span>} />);
+    const status = screen.getByRole('status');
+    expect(status.parentElement).toHaveTextContent('— : internal');
   });
 
 });

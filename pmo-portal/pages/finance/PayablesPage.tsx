@@ -38,7 +38,7 @@ import {
   type SortState,
 } from '@/src/components/templates/table';
 /** The age bars sit in a panel on the same inset as the figure strip and the table beside it: one left edge below the page gutter. */
-const AGEING_PANEL = 'mb-5 min-w-0 p-[var(--space-content-inset)]';
+const AGEING_PANEL = 'min-w-0 px-3 py-2';
 
 type PayableRow = FinancePosition['payables'][number];
 
@@ -339,7 +339,7 @@ const PayablesPage: React.FC = () => {
         ),
       }}
     >
-      <div className="mb-3"><FigureHiddenLine /></div>
+      <div className="mb-3 empty:hidden"><FigureHiddenLine /></div>
       <div className="flex min-w-0 flex-col">
       <div className="order-2 sm:order-1">
 
@@ -359,7 +359,7 @@ const PayablesPage: React.FC = () => {
         onRetry={payablesPosition.retryAge}
         className="mb-5"
       />}
-      {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
+      {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
       </div>
       <div className="order-1 mb-5 min-w-0 sm:order-2 sm:mb-0" data-testid="finance-payables-table-card">
       <DataTable

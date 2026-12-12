@@ -239,6 +239,8 @@ interface DataTablePropsBase<Row> {
   loadMoreLabel?: string;
   /** Numbered pages at the foot (needs `total`). When set, the "Load more" footer is replaced by the shared pager. */
   pagination?: PaginationState;
+  /** A qualifying note shown beside the page count. */
+  footerNote?: React.ReactNode;
   /** Optional controlled multi-row selection. */
   selection?: DataTableSelection<Row>;
   /** Callback notifying when the table's inner scrollport has overflowing content on the right. */
@@ -343,6 +345,7 @@ export function DataTable<Row>({
   onLoadMore,
   isLoadingMore = false,
   loadMoreLabel,
+  footerNote,
   pagination,
   selection,
   onOverflowChange,
@@ -669,7 +672,7 @@ export function DataTable<Row>({
       {caveats.length > 0 && <p id={caveatId} className="border-t border-border/70 px-[var(--table-cell-inset)] py-2 text-control text-muted-foreground">
         {caveats.map((caveat, index) => <React.Fragment key={index}>{index > 0 && ' '}<span className="text-warning-foreground">*</span> {caveat.reason}{caveat.remedy && <> {caveat.remedy}</>}</React.Fragment>)}
       </p>}
-      {!frameHasPager && pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={rows.length} />}
+      {!frameHasPager && pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={rows.length} note={footerNote} />}
       {(!frameHasPager || hasMore) && !pagination && (hasMore || total !== undefined) && (
         <ListState
           variant="partial"

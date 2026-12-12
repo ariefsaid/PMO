@@ -16,7 +16,6 @@ import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { cn } from '@/src/lib/ui/cn';
 import { RowMenu, type RowMenuItem } from './RowMenu';
-import { TableScrollControl } from './TableScrollControl';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
@@ -395,11 +394,10 @@ export function DataTableGrid<Row>({
       {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
           custom scroll area needs the Web Animations API and adds nothing the browser lacks here). */}
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
-        'min-w-0 w-full max-w-full overflow-x-scroll overflow-y-auto [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-muted [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground',
+        'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
         '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
       )}>
-        <TableScrollControl scroller={scrollerRef} />
         <DataGridTable />
       </div>
     </DataGrid>
