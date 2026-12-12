@@ -1,4 +1,5 @@
 import type { ProjectClassificationOptions } from '@/src/lib/db/orgs';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -64,7 +65,7 @@ export default function OrgProjectClassificationOptions() {
         <div><dt className="text-muted-foreground">{t('projectClassification.serviceLines', 'Service lines')}</dt><dd className="break-words">{query.data.serviceLines.join(', ') || t('projectClassification.notSet', 'Not set')}</dd></div>
         <div><dt className="text-muted-foreground">{t('projectClassification.sectors', 'Sectors')}</dt><dd className="break-words">{query.data.sectors.join(', ') || t('projectClassification.notSet', 'Not set')}</dd></div>
       </dl>
-      <p className="text-muted-foreground">{t('projectClassification.adminOnly', 'Only an Admin can change these options.')}</p>
+      <AdminOnlyNotice className="text-muted-foreground">{t('projectClassification.adminOnly', 'Only an Admin can change these options.')}</AdminOnlyNotice>
     </>}
   </section>;
 }

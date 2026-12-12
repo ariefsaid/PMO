@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
@@ -101,7 +102,7 @@ export default function OrgPurchaseLines() {
               )}
             </>
           )}
-        {!canManage && <p className="text-control text-muted-foreground">{t('linePlanning.onlyAdmin', 'Only an Admin can change this.')}</p>}
+        {!canManage && <AdminOnlyNotice className="text-control text-muted-foreground">{t('linePlanning.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         {error && <FieldError>{error.detail || error.headline}</FieldError>}
       </div>
       <ConfirmDialog

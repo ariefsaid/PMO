@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { usePageAdminNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { SelectField } from '@/src/components/ui';
@@ -22,6 +23,7 @@ const ORDER_TIERS = ['manager', 'officer'] as const;
  * (po_set_order_job_roles, the settings trigger, actor_may_order_purchases); this screen only offers the choice.
  */
 export default function OrderJobRolesSection() {
+  const pageHasAdminNotice = usePageAdminNotice();
   const { t } = useTranslation('procurement');
   const { toast } = useToast();
   const refusal = useRefusalLine();
@@ -102,7 +104,7 @@ export default function OrderJobRolesSection() {
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <SelectField label={t('orderRoles.add', 'Add a built-in role')} value={pick} onChange={setPick} options={options}
-                disabled={addBlocked !== null || save.isPending} helper={addBlocked ?? undefined} wrapperClassName="min-w-0 flex-1" fullWidth />
+                disabled={addBlocked !== null || save.isPending} helper={!canManage && pageHasAdminNotice ? undefined : addBlocked ?? undefined} wrapperClassName="min-w-0 flex-1" fullWidth />
               {addBlocked === null && (
                 <Button variant="outline" disabled={!pick || save.isPending} onClick={() => { setKeys([...current, pick]); setPick(''); }}>
                   {t('orderRoles.addButton', 'Add')}

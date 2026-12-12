@@ -1,4 +1,5 @@
 import React from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
@@ -53,16 +54,18 @@ export default function OrgAttendanceTimeRoles() {
           : (
             <>
               {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
+              <div className="flex flex-col gap-6">
               <RoleGroup legend={t('admin.attendanceRoles.secondLabel', 'May enter a second record')} helper={t('admin.attendanceRoles.secondHelper', 'An Admin, Executive or Project Manager always may.')}
                 value={second} onChange={setSecond} disabled={!canManage || save.isPending} />
               <RoleGroup legend={t('admin.attendanceRoles.deciderLabel', 'Decides which hours stand')} helper={t('admin.attendanceRoles.deciderHelper', "Leave empty to use today's approvers (Admin, Executive, Project Manager). Nobody decides hours they recorded.")}
                 value={decider} onChange={setDecider} disabled={!canManage || save.isPending} />
+              </div>
               {canManage ? (
                 <Button variant="primary" disabled={!dirty || save.isPending}
                   onClick={() => { save.reset(); save.mutate({ secondRecordRoles: second, deciderRoles: decider }, { onSuccess: () => { remoteDraft.acceptSaved(JSON.stringify(roles)); toast(t('admin.attendanceRoles.saved', 'Time record roles saved'), 'success'); } }); }}>
                   {t('admin.attendanceRoles.save', 'Save')}
                 </Button>
-              ) : <p className="text-control text-muted-foreground">{t('admin.attendanceRoles.adminOnly', 'Only an Admin can change this.')}</p>}
+              ) : <AdminOnlyNotice className="text-control text-muted-foreground">{t('admin.attendanceRoles.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
             </>
           )}
         {saveError && <FieldError>{saveError.detail || saveError.headline}</FieldError>}

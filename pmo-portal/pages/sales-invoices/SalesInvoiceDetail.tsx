@@ -1,4 +1,6 @@
 import React from 'react';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Link } from 'react-router';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useTranslation } from 'react-i18next';
@@ -102,6 +104,7 @@ interface Props {
   dialogs: React.ReactNode;
 }
 export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organizationToday, onBack, refetch, recordPrimaryAction, invoiceDisplayLabel, projectName = null, receiptAwaitingOdoo = false, odoo = false, may, pdfDownload, dialogs }: Props) {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const viewTargetNumber = viewTarget ? invoiceNumber(viewTarget) : null;
   const isPaid = viewTarget?.status === 'Paid';
@@ -140,6 +143,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
             {/* The record frame (as on the project record): one header panel holding identity, status, facts, the status
                 steps, the actions and the delivery note; then the evidence panel. Nothing sits bare on the page. */}
             <RecordShell
+              parentInBreadcrumb={canOpenBreadcrumbParent('/finance/receivables', breadcrumbRole)}
               trail={[{ label: t('financeCopy.backToInvoices', 'Back to Receivables'), href: '/finance/receivables' }, { label: viewTargetNumber ?? invoiceDisplayLabel(viewTarget) }]}
               items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}
               value="overview"

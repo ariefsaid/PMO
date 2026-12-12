@@ -1,5 +1,4 @@
 import React from 'react';
-import { Card } from '@/src/components/shadcn/card';
 import { cn } from '@/src/components/shadcn/cn';
 
 export interface SettingsSectionProps {
@@ -16,15 +15,13 @@ export interface SettingsSectionProps {
 export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, description, notice, children, className }) => {
   const headingId = React.useId();
   return (
-    <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col', className)}>
-      <div className="px-3 pb-2 pt-1">
-        <h2 id={headingId} className="text-group font-semibold text-foreground">{title}</h2>
+    <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-card', className)}>
+      <div className="px-4 pb-3 pt-4">
+        <h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>
         {description != null && description !== false && <p className="mt-0.5 max-w-prose text-control text-muted-foreground">{description}</p>}
       </div>
-      <Card className="gap-0 py-0 ring-transparent border border-border">
-        {notice != null && notice !== false && <div className="flex flex-col gap-3 border-b border-border px-4 py-3 empty:hidden">{notice}</div>}
-        {children != null && children !== false && <div className="divide-y divide-border">{children}</div>}
-      </Card>
+      {notice != null && notice !== false && <div className="flex flex-col gap-3 border-b border-border px-4 py-3 empty:hidden">{notice}</div>}
+      {children != null && children !== false && <div className="divide-y divide-border [&>[data-slot=setting-row]:first-child]:pt-0">{children}</div>}
     </section>
   );
 };

@@ -602,9 +602,8 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   });
 
   // Cache-only record lists (#840) — read from whatever the index / detail pages already loaded;
-  // the shell NEVER triggers a list fetch just to name a crumb. A cold deep link shows "Loading…"
-  // until the page's own by-id query resolves, then the record name; "Not found" once that settles
-  // without the record (item I), never a perpetual "Loading…". A Loss-Tender deal (Blocker 1,
+  // the shell NEVER triggers a list fetch just to name a crumb. A cold deep link keeps its parent
+  // until the page's own query resolves, then shows the record name or "Not found". A Loss-Tender deal (Blocker 1,
   // AC-IXD-PROJ-005, ADR-0020 §4) lives in neither the active-projects nor open-pipeline cache, so
   // it resolves from the project detail record or the lost-deals cache (unioned into
   // `opportunities`). The incidents list is read although the `incidents` flag hides the module
@@ -733,9 +732,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
           href: '/procurement',
           onClick: () => breadcrumbNavigate('/procurement'),
         },
-        {
-          label: recordLabel ?? t(recordResolved ? 'shell.breadcrumb.recordNotFound' : 'shell.breadcrumb.recordLoading', recordResolved ? 'Not found' : 'Loading…'),
-        },
+        ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: t('shell.breadcrumb.recordNotFound', 'Not found') }] : []),
       ];
     }
     // The pipeline partition the resolvers read = open pipeline ∪ lost deals (Blocker 1). A lost

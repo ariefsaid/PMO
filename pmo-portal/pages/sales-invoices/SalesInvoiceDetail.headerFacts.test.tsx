@@ -584,5 +584,5 @@ it('renders the invoice inside the record template', () => {
   );
   const shell = screen.getByTestId('record-shell');
   expect(shell).toContainElement(screen.getByTestId('record-header'));
-  expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+  expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
 });

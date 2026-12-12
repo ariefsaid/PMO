@@ -48,14 +48,14 @@ describe('RecordSection spacing', () => {
 });
 
 describe('RecordStack', () => {
-  it('separates its panels by the section gap', () => {
+  it('separates its panels by the responsive panel gap', () => {
     const { container } = render(
       <RecordStack>
         <RecordSection title="A" />
         <RecordSection title="B" />
       </RecordStack>,
     );
-    expect(container.firstElementChild).toHaveClass('gap-[var(--space-section)]');
+    expect(container.firstElementChild).toHaveClass('gap-[var(--space-panel-gap)]');
     expect(container.firstElementChild).not.toHaveClass('gap-3');
   });
 });

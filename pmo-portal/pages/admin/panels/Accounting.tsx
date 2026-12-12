@@ -5,6 +5,7 @@ import { AdminSection, SettingSlot } from '../SettingSlot';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { SectionName } from '@/src/components/admin/SectionName';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
 import { settingsGroupLabel } from '../settingsGroups';
 import OrgTaxDefault from '../OrgTaxDefault';
@@ -38,6 +39,7 @@ export default function AccountingPanel({ label }: PanelProps) {
   return (
     <div data-testid="administration-panel-accounting" className="min-w-0">
       <SectionName name={label('accounting')} />
+      <AdminReadOnlyScope readOnly={!may('manage', 'orgAccounting')} renderNotice={false}>
       <AccountingStatus />
       <SettingsGroups>
         <AdminSection
@@ -77,6 +79,7 @@ export default function AccountingPanel({ label }: PanelProps) {
           <SettingSlot><ExpenseAccountMap /></SettingSlot>
         </AdminSection>
       </SettingsGroups>
+      </AdminReadOnlyScope>
     </div>
   );
 }

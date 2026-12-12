@@ -317,6 +317,7 @@ const WorkOrderDetail: React.FC = () => {
     <>
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
+        parentInBreadcrumb
         trail={[
           { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
           ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),

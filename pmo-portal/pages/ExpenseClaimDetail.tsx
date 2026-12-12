@@ -145,6 +145,7 @@ const ExpenseClaimDetail: React.FC = () => {
     // Phone: the sticky action bar covers the page's foot, so the page reserves its height (published by the bar).
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
       <RecordShell
+        parentInBreadcrumb
         trail={[{ label: backLabel, href: '/expenses' }, { label: claim.title }]}
         back={{ label: backLabel, onBack: goBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
         items={[{ value: 'overview', label: t('expenseClaims:detail.overview', 'Overview') }]}
@@ -156,6 +157,7 @@ const ExpenseClaimDetail: React.FC = () => {
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
+        mobileActionsPersistent
         name={claim.title}
         status={
           <span data-testid="expense-status" data-status={claim.status}>

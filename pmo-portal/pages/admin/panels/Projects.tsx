@@ -5,6 +5,8 @@ import { AdminSection, SettingSlot } from '../SettingSlot';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { SectionName } from '@/src/components/admin/SectionName';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
+import { usePermission } from '@/src/auth/usePermission';
 import { settingsGroupLabel } from '../settingsGroups';
 import OrgProjectNumberPattern from '../OrgProjectNumberPattern';
 import OrgProjectClassificationOptions from '../OrgProjectClassificationOptions';
@@ -28,11 +30,13 @@ import type { PanelProps } from './types';
 /** Administration › Project setup. Its own chunk (#3243). */
 export default function ProjectsPanel({ label }: PanelProps) {
   const { t } = useTranslation(['common', 'siteReport']);
+  const readOnly = !usePermission()('manage', 'orgAccounting');
   return (
     <div data-testid="administration-panel-projects" className="min-w-0">
       <SectionName name={label('projects')} />
+      <AdminReadOnlyScope readOnly={readOnly} renderNotice={false}>
       <SettingsGroups>
-        <AdminSection id="projects-numbering" title={settingsGroupLabel(t, 'projects-numbering')}>
+        <AdminSection id="projects-numbering" title={settingsGroupLabel(t, 'projects-numbering')} note={readOnly ? t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.') : undefined}>
           <SettingSlot><OrgProjectNumberPattern /></SettingSlot>
           <SettingSlot><OrgProjectClassificationOptions /></SettingSlot>
           <SettingSlot><OrgStageNames /></SettingSlot>
@@ -63,6 +67,7 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot><IssueClosingReportSettings /></SettingSlot>
         </AdminSection>
       </SettingsGroups>
+      </AdminReadOnlyScope>
     </div>
   );
 }

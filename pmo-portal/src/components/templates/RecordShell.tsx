@@ -44,6 +44,8 @@ interface RecordShellBaseProps {
 
 interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   variant?: 'page';
+  /** The route supplies the same parent as a link in the application breadcrumb. */
+  parentInBreadcrumb?: boolean;
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
@@ -107,7 +109,6 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   const { t } = useTranslation();
   const location = useLocation();
   const trailLabel = props.trailLabel ?? t('ui:recordShell.trail', 'Record trail');
-
   if (props.variant === 'panel') {
     const panel = props.panel;
     const backLabel = panel.backLabel ?? t('ui:recordShell.back', 'Back');
@@ -181,13 +182,10 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
-      {/* A phone already has the top-bar breadcrumb and the Back bar: the trail would be a third copy above the fold. */}
-      <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />
-      {props.back && (
-        <div data-testid={props.back.testId} className={props.back.className}>
-          <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
-        </div>
-      )}
+      {!props.parentInBreadcrumb && <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />}
+      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={props.back.className}>
+        <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
+      </div>}
       {renderHeader(props.header, 'page')}
       {navigation}
       {props.afterHeader}

@@ -406,15 +406,12 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
   });
-  it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', async () => {
-    // The record query embeds projects(id, name, ...); the trail reads that project.
+  it('#3282 reads the record through the shared shell, with navigation in the top bar', async () => {
     h.wo = q({ ...WO, project: { ...WO.project, name: 'Harbour' } });
     await renderPage();
     expect(screen.getByTestId('record-shell')).toBeTruthy();
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByRole('link', { name: 'Harbour' })).toHaveAttribute('href', '/projects/p1');
-    expect(within(trail).getByText('WO-0007')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'WO-0007' })).toBeInTheDocument();
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });

@@ -283,6 +283,7 @@ const EquipmentAssetDetail: React.FC = () => {
   const rented = asset.ownership === 'rented';
   return (
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[]} value="" onChange={() => undefined}

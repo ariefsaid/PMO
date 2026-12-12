@@ -180,6 +180,7 @@ export default function PersonClearance() {
     // #3279: the same record anatomy as every other record — a trail read from data, the header
     // band, and (rule 10) no tab bar while the checklist is the record's only section.
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: t('clearance.navLabel', 'Clearance'), href: '/clearance' }, { label: person.data.code || person.data.name }]}
       header={(
         <RecordHeader name={person.data.name}

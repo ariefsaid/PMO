@@ -66,10 +66,11 @@ const AdministrationNavigation: React.FC<{
   label: (id: AdministrationSection) => string;
   /** The All settings page (#2746) is its own route, listed after the sections for an org Admin. */
   showAllSettings?: boolean;
-}> = ({ section, sections, isOperator, label, showAllSettings }) => {
+  showAllSettingsLink?: boolean;
+}> = ({ section, sections, isOperator, label, showAllSettings, showAllSettingsLink }) => {
   const { t } = useTranslation();
-  const listed = sections;
-  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : [];
+  const listed = sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
+  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : isOperatorSection(section) ? [section] : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
   const navRef = useRef<HTMLElement>(null);
@@ -96,6 +97,7 @@ const AdministrationNavigation: React.FC<{
           ))}
           {showAllSettings && <option value="all-settings">{t('allSettings.title', 'All settings')}</option>}
         </select>
+        {showAllSettingsLink && <Link to="/administration/all-settings" className="mt-2 inline-flex min-h-11 items-center text-control text-primary-text underline">{t('allSettings.title', 'All settings')}</Link>}
       </nav>
     );
   }
@@ -165,12 +167,12 @@ const sideLinkClass = (active: boolean) =>
   );
 
 /** The frame every Administration section shares: the side navigation beside the section's content (#1126). */
-const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode }> = ({ nav, children }) => {
+const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode; framedContent?: boolean }> = ({ nav, children, framedContent = false }) => {
   const { t } = useTranslation();
   const section = administrationSectionForPath(useLocation().pathname);
   const title = section ? buildSectionLabels(t)[section] : undefined;
-  const content = <div className="min-w-0"><AdministrationHeader section={section} title={title} />{children}</div>;
-  return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
+  const content = <div className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}><AdministrationHeader section={section} title={title} />{children}</div>;
+  return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-6">{nav}{content}</div>;
 };
 
 const OperatorMembershipPending: React.FC = () => {
@@ -186,6 +188,11 @@ const OperatorMembershipPending: React.FC = () => {
     </div>
   );
 };
+
+/** A locked section retains the same single surface as an editable settings section. */
+const LockedNotice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <GateNotice variant="blocked" className="border-border bg-card p-4 text-foreground [&_svg]:text-muted-foreground">{children}</GateNotice>
+);
 
 /**
  * Brings a deep link's target into view. It sits INSIDE the Suspense boundary, so its layout effect runs
@@ -272,12 +279,10 @@ const Administration: React.FC = () => {
 
   return (
     <SettingsSaveProvider key={section}><div className="min-w-0">
-      {((operatorMembership.isPending && needsOperatorCheck) || !canEnterAdministration) && <AdministrationHeader section={section} title={label(section)} />}
-
       {operatorMembership.isPending && needsOperatorCheck ? (
-        <OperatorMembershipPending />
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><OperatorMembershipPending /></AdministrationFrame>
       ) : operatorMembership.isError && needsOperatorCheck ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} />}>
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}>
           <ListState
             variant="error"
             title={t('admin.access.verifyError', 'Could not verify access')}
@@ -286,41 +291,41 @@ const Administration: React.FC = () => {
           />
         </AdministrationFrame>
       ) : !canEnterAdministration ? (
-        <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><LockedNotice>
           {t(
             'admin.access.denied',
             "Administration is an Admin, Executive, or platform Operator area. You don't have access.",
           )}
-        </GateNotice>
+        </LockedNotice></AdministrationFrame>
       ) : fxRoute && !canFx ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice>
             {t('fx.denied', 'Exchange rates are available to Finance and Admin.')}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'documentCategories' && !canManageDocumentCategories ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice>
             {t('administration:documentCategories.denied', 'Document categories are managed by an Admin.')}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice>
             {t('emailNotifications:scheduled.denied', 'Scheduled reports are managed by an Admin or an enabled Project Control Manager.')}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : operatorRoute && !isOperator ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice>
             {t(
               'admin.access.operatorOnly',
               'Operator-only access: Usage and Features are available to platform Operators.',
             )}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
+        <AdministrationFrame framedContent={section === 'people'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
           <SectionPanel
             section={section}
             label={label}

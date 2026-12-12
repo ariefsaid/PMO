@@ -1,4 +1,5 @@
 import { useSettingsSaveEntry } from './settingsSaveContext';
+import { AdminOnlyNotice } from './AdminReadOnlyScope';
 import React, { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -13,6 +14,8 @@ interface Props {
   setting: OrgSwitchKey;
   deferSave?: boolean;
   controlPosition?: 'start' | 'end';
+  /** The enclosing page supplies the same notice once for a group of switches. */
+  showReadOnlyNotice?: boolean;
   label: string;
   helper: string;
   /** With a title the card is its own Administration section and keeps its existing anchor id. */
@@ -23,7 +26,7 @@ interface Props {
 }
 
 /** One organisation switch (#2746, ADR-0121). UX only: the switch's own server write decides (ADR-0016). */
-export function OrgSwitchSetting({ setting, label, helper, title, id, children, deferSave = false, controlPosition }: Props) {
+export function OrgSwitchSetting({ setting, label, helper, title, id, children, deferSave = false, controlPosition, showReadOnlyNotice = true }: Props) {
   const { t } = useTranslation('administration');
   const canManage = usePermission()('manage', orgSwitch(setting).manage);
   const q = useOrgSwitch(setting);
@@ -37,7 +40,7 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
       <>
         <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} checked={draft ?? q.data} onChange={(next) => { m.reset(); if (deferSave && pageSave) setDraft(next); else m.mutate(next); }}
           disabled={!canManage || m.isPending} />
-        {!canManage && <p className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</p>}
+        {!canManage && showReadOnlyNotice && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         {err && <FieldError>{err.detail || err.headline}</FieldError>}
         {q.data && children}
       </>

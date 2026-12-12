@@ -17,6 +17,8 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import {
   useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments,
@@ -57,6 +59,7 @@ const Figure: React.FC<{ label: string; value: React.ReactNode; id: string; lead
 
 /** `/imprest/:floatId` (FR-IMP-071): position, month plan, plans, receipts, replenishments and counts. The RPCs decide; this hides. */
 const ImprestFloatDetail: React.FC = () => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const { floatId } = useParams<{ floatId: string }>();
   const navigate = useNavigate();
@@ -239,6 +242,7 @@ const ImprestFloatDetail: React.FC = () => {
     {/* One record, one anatomy (map #3277 rule 10): the trail from its data, then the header, then its panels.
         A float has one thing to work — its cash and the receipts behind it — so there are no tabs yet. */}
     <RecordShell
+      parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
