@@ -78,6 +78,22 @@ describe('ListPage template', () => {
     expect(onChange).toHaveBeenCalledWith('needs');
   });
 
+  it('keeps status views in the toolbar as a single selectable menu', async () => {
+    const onChange = vi.fn();
+    renderPage({
+      viewsConfig: { ariaLabel: 'Order lists', value: 'all', onChange, options: [
+        { value: 'all', label: 'All', count: 24 }, { value: 'open', label: 'Open', count: 3, testId: 'open-view' },
+      ] },
+      searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+    });
+    const toolbar = screen.getByTestId('list-page-toolbar');
+    const menu = within(toolbar).getByRole('combobox', { name: 'Order lists' });
+    expect(within(toolbar).getByRole('searchbox', { name: 'Search orders' })).toBeInTheDocument();
+    expect(screen.getByTestId('open-view')).toBeInTheDocument();
+    await userEvent.selectOptions(menu, 'open');
+    expect(onChange).toHaveBeenCalledWith('open');
+  });
+
   it('reports what is typed in the search box', async () => {
     const onChange = vi.fn();
     renderPage({ searchConfig: { value: '', onChange, ariaLabel: 'Search orders' } });
@@ -105,6 +121,20 @@ describe('ListPage template', () => {
     });
     expect(screen.getByRole('combobox', { name: 'Order lists' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Saved views' })).toBeInTheDocument();
+  });
+
+  it('shows the page size at the left of the pager', () => {
+    renderPage({ pagination: { page: 1, pageSize: 50, onPageChange: () => {} }, paginationTotal: 100, paginationShown: 50 });
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
+    expect(screen.getByText('50')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toBeInTheDocument();
+  });
+
+  it('lets a list change its page size when it supplies a handler', async () => {
+    const onPageSizeChange = vi.fn();
+    renderPage({ pagination: { page: 1, pageSize: 50, onPageChange: () => {}, onPageSizeChange }, paginationTotal: 100, paginationShown: 50 });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '25');
+    expect(onPageSizeChange).toHaveBeenCalledWith(25);
   });
 
   it('says how many rows are shown', () => {

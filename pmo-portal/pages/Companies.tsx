@@ -142,6 +142,7 @@ const Companies: React.FC = () => {
     {
       key: 'name',
       header: t('companies.columns.name', 'Company'),
+      lead: () => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground"><Icon name="companies" /></span>,
       cell: (c) => (
         <div className="min-w-0" title={c.name}>
           <span className="block truncate font-semibold">{companyDisplayName(c)}</span>

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
-import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import type { Tone } from '@/src/components/blocks/tone';
@@ -326,13 +325,11 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
 
   return (
     <div className="min-w-0">
-    {/* The Administration title row carries the one title: the count chip follows it and the invite action ends it. */}
-    {state === undefined && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{total}</Badge></AdministrationTitleAddon>}
-    {actions && <AdministrationActions>{actions}</AdministrationActions>}
     <ListPage
       title={title ?? t('admin.users.allUsers', 'All users')}
       headingLevel={2}
-      hideHeader
+      count={state === undefined ? total : undefined}
+      primaryAction={actions}
       banner={state === undefined ? note : undefined}
       searchConfig={{
         value: typed,

@@ -38,6 +38,8 @@
   },
   "listPage": {
     "groupBy": "Group by",
+    "none": "None",
+    "rowsPerPage": "Rows per page",
     "noGrouping": "No grouping",
     "searchPlaceholder": "Search…",
     "searchAria": "Search this list",

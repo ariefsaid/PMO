@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { severityVariant } from '@/src/lib/status/statusVariants';
@@ -45,9 +46,11 @@ export function incidentColumns(input: {
       size: 220, minSize: 160,
       header: t('col.incident', 'Incident'),
       sortKey: 'type',
+      lead: () => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground"><Icon name="alert" /></span>,
       cell: (i) => (
-        <span className="truncate font-semibold" title={i.description ?? i.type}>
-          {t(`type.${i.type}`, i.type)}
+        <span className="block min-w-0" title={i.description ?? i.type}>
+          <span className="block truncate font-semibold">{t(`type.${i.type}`, i.type)}</span>
+          {i.description && <span className="block truncate text-xs font-normal text-muted-foreground">{i.description}</span>}
         </span>
       ),
       exportValue: (i) => i.type,

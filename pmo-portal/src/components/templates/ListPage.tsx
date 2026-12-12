@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -9,8 +9,6 @@ import { PageHeader } from './PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
-import { TabScrollCue } from '@/src/components/blocks/Tabs';
-import { scrollBehavior } from '@/src/lib/motion';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
@@ -61,8 +59,7 @@ export interface ListViewsConfig<V extends string = string> {
   onChange(value: V): void;
   ariaLabel: string;
   /**
-   * `'tabs'` and `'toggle'` draw the views as a strip of pills. `'menu'` draws them as one compact menu
-   * in the toolbar row, each option followed by its count (the list page template's default look).
+   * Kept for callers migrating from tabs and toggles; views now share one compact menu in the toolbar.
    */
   semantics?: 'tabs' | 'toggle' | 'menu';
   /** Keep the final view slot present while its options are being resolved. */
@@ -217,41 +214,6 @@ export interface ListPageProps {
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
   className?: string;
-}
-
-/** Keeps the active pill scrolled into view in a horizontally scrollable mobile pill strip. */
-function ScrollSelectedIntoView({ value, className, children }: { value: string; className: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const scroller = ref.current;
-    if (!scroller) return;
-    const measure = () => setMore(scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1);
-    measure();
-    scroller.addEventListener('scroll', measure, { passive: true });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(scroller);
-    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure);
-    mutations?.observe(scroller, { childList: true, subtree: true, characterData: true });
-    return () => { scroller.removeEventListener('scroll', measure); observer?.disconnect(); mutations?.disconnect(); };
-  }, []);
-  useEffect(() => {
-    const scroller = ref.current;
-    const selected = scroller?.querySelector<HTMLElement>('[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]');
-    if (!scroller || !selected) return;
-    const left = selected.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
-    if (left < scroller.scrollLeft || left + selected.offsetWidth > scroller.scrollLeft + scroller.clientWidth) {
-      scroller.scrollLeft = Math.max(0, left - (scroller.clientWidth - selected.offsetWidth) / 2);
-    }
-  }, [value]);
-  return (
-    <div className="relative min-w-0 flex-1">
-      <div ref={ref} data-testid="status-filter-scroll" className={cn(className, more && 'scroll-fade-x')}>
-        {children}
-      </div>
-      {more && <TabScrollCue surface="card" onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
-    </div>
-  );
 }
 
 /**
@@ -414,8 +376,6 @@ export const ListPage: React.FC<ListPageProps> = ({
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
   );
 
-  const viewsMenu = Boolean(viewsConfig && !viewsConfig.pending && viewsConfig.semantics === 'menu');
-
   const renderSearchField = (containerClassName: string) =>
     searchConfig ? (
       <SearchMini
@@ -432,7 +392,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       />
     ) : null;
 
-  const renderViewPills = (toggleClassName?: string) => {
+  const renderViewPills = () => {
     if (!viewsConfig) return null;
     if (viewsConfig.pending) {
       return (
@@ -453,9 +413,8 @@ export const ListPage: React.FC<ListPageProps> = ({
         </div>
       );
     }
-    if (viewsConfig.semantics === 'menu') {
-      return (
-        <>
+    return (
+      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 items-center gap-2">
           <NativeSelect
             aria-label={viewsConfig.ariaLabel}
             size="sm"
@@ -464,23 +423,11 @@ export const ListPage: React.FC<ListPageProps> = ({
             className="shrink-0 font-medium max-sm:max-w-24"
           >
             {viewsConfig.options.map((o) => (
-              <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
+              <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[o.count === undefined || (!hideHeader && o.value === viewsConfig.value && o.count === count) ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
             ))}
           </NativeSelect>
           {viewsConfig.savedViewsSlot}
-        </>
-      );
-    }
-    return (
-      <ViewToggle
-        variant="segmented"
-        className={viewsConfig.horizontal ? 'flex-nowrap' : toggleClassName}
-        options={viewsConfig.options}
-        value={viewsConfig.value}
-        onChange={viewsConfig.onChange}
-        ariaLabel={viewsConfig.ariaLabel}
-        semantics={viewsConfig.semantics ?? 'tabs'}
-      />
+      </div>
     );
   };
 
@@ -510,7 +457,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? `${groupConfig.label}: ${t('ui:listPage.none', 'None')}` : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
         </NativeSelect>
       </div>
     ) : null;
@@ -520,7 +467,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
     if (!isWideAssembled) {
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
-      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending || viewsMenu);
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending);
       const optionsMenu = hasOptions ? (
         <ListFilterCountContext.Provider value={reportFilterCount}>
         <MobileToolbarDisclosure
@@ -534,7 +481,6 @@ export const ListPage: React.FC<ListPageProps> = ({
           closeOnSelectChange={showGroup}
         >
           <div className="flex w-full min-w-0 flex-col gap-3">
-            {viewsMenu && <div data-testid="list-page-mobile-views">{renderViewPills()}</div>}
             {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">{renderFilterBuilder()}</div>}
             {renderGroupControl()}
             {layouts && (
@@ -563,23 +509,13 @@ export const ListPage: React.FC<ListPageProps> = ({
         </ListFilterCountContext.Provider>
       ) : null;
       // Options joins the control row, so the status tabs keep the full width and are never covered.
-      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsMenu);
+      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
-            {viewsConfig && !viewsMenu && (
-              <div className="flex min-w-0 items-start gap-2 border-b px-3">
-                <ScrollSelectedIntoView
-                  value={viewsConfig.value}
-                  className="flex min-w-0 items-center gap-2 overflow-x-auto [&_button]:whitespace-nowrap"
-                >
-                  {renderViewPills()}
-                  {viewsConfig.savedViewsSlot}
-                </ScrollSelectedIntoView>
-              </div>
-            )}
             {hasControlRow && (
-              <Toolbar flat className="items-start">
+              <Toolbar flat className="flex-nowrap items-center">
+                {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills()}</div>}
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
                     {renderSearchField('w-full min-w-0')}
@@ -594,26 +530,14 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      viewsMenu || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && exportImportMenu),
+      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
-        {viewsConfig && !viewsMenu && (
-          <div
-            data-testid="status-filter-scroll"
-            className={cn(
-              'flex min-w-0 max-w-full items-center gap-2 border-b px-3',
-              viewsConfig.horizontal ? 'overflow-x-auto [&_button]:whitespace-nowrap' : 'flex-wrap',
-            )}
-          >
-            {renderViewPills('flex-wrap')}
-            {viewsConfig.savedViewsSlot}
-          </div>
-        )}
         {hasControls && (
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-              {viewsMenu && renderViewPills()}
+              {viewsConfig && renderViewPills()}
               {renderSearchField('w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
@@ -734,7 +658,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
           its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
           a card. Such a page puts each table in its own section card. */}
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0', !hasListChrome && BARE)}>
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!hideHeader && (
         <PageHeader
