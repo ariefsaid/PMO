@@ -56,6 +56,17 @@ describe('usePurchaseOrderSettings hook (#2688)', () => {
     });
   });
 
+  it('waits for the caller to need purchase order printing', async () => {
+    vi.mocked(repositories.procurement.purchaseOrderSettings).mockResolvedValue({ enabled: true, signatureBlocks: [], authorisedCollectors: [] });
+    const { rerender, result } = renderHook(({ enabled }) => usePurchaseOrderSettings({ enabled }), {
+      initialProps: { enabled: false }, wrapper: createWrapper(),
+    });
+    expect(repositories.procurement.purchaseOrderSettings).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(repositories.procurement.purchaseOrderSettings).toHaveBeenCalledTimes(1);
+  });
+
   it('mutates settings and calls repository method', async () => {
     vi.mocked(repositories.procurement.setPurchaseOrderSettings).mockResolvedValue(undefined);
 
