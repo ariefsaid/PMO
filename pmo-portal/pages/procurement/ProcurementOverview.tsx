@@ -52,7 +52,7 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
       <Card className="gap-0 py-0">
       <div data-testid="procurement-overview-details" role="region" aria-labelledby="po-overview-details" className="py-4">
         <CardHeader><h2 id="po-overview-details" data-slot="card-title" className="text-base leading-snug text-group font-semibold">{t('overview.details', 'Order details')}</h2><CardDescription>{t('recordFrame.details', 'Who asked, who approved and where it is booked.')}</CardDescription></CardHeader>
-        <CardContent>
+        <CardContent className="pt-3">
         <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 sm:gap-y-3">
           {rows.map((row) => (
             // Phone: label on the left, value on the right, one line per fact. From sm up: the label over its value.

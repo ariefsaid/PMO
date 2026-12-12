@@ -37,6 +37,13 @@ describe('ProcurementOverview', () => {
     await userEvent.click(within(lines).getByRole('button', { name: 'Add line' }));
     expect(openItems).toHaveBeenCalledOnce();
   });
+  it('keeps a gap below each section description before its contents', () => {
+    renderIt();
+    const details = screen.getByRole('region', { name: 'Order details' });
+    const lines = screen.getByRole('region', { name: 'Line items' });
+    expect(within(details).getByText('Project').closest('[data-slot=card-content]')).toHaveClass('pt-3');
+    expect(within(lines).getByText('Items, quantities and amounts.').closest('[data-slot=card-header]')).toHaveClass('pb-3');
+  });
   it('titles its two cards with h2 headings', () => {
     renderIt();
     expect(screen.getByRole('heading', { level: 2, name: 'Order details' })).toBeInTheDocument();
