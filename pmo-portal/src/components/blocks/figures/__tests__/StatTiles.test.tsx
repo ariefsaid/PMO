@@ -70,4 +70,9 @@ describe('StatTiles', () => {
     expect(screen.getByText('-Rp 3').className).toContain('text-destructive-text');
     expect(screen.getByText('-Rp 3').className).toContain('tabular');
   });
+
+  it('uses a solid tone square for a highlighted tile icon', () => {
+    render(<StatTiles tiles={[{ label: 'Spent', value: '$1', highlight: 'info', icon: <svg data-testid="spent-icon" /> }]} />);
+    expect(screen.getByTestId('spent-icon').parentElement).toHaveClass('size-8', 'rounded-md', 'bg-hl-figure-info-ink', 'text-card');
+  });
 });
