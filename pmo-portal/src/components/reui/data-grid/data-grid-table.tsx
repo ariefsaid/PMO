@@ -2022,14 +2022,13 @@ function DataGridTableBodyRowSkeleton({ children }: { children: ReactNode }) {
   return (
     <tr
       className={cn(
-        "hover:bg-muted/40 data-[state=selected]:bg-muted/50",
-        props.onRowClick && "cursor-pointer",
+        "data-[state=selected]:bg-muted/50",
         !props.tableLayout?.stripped &&
           props.tableLayout?.rowBorder &&
           "border-border border-b [&:not(:last-child)>td]:border-b",
         props.tableLayout?.cellBorder && "*:last:border-e-0",
         props.tableLayout?.stripped &&
-          "odd:bg-muted/90 odd:hover:bg-muted hover:bg-transparent",
+          "odd:bg-muted/90",
         props.tableClassNames?.bodyRow
       )}
     >
@@ -2120,6 +2119,7 @@ function DataGridTableBodyRow<TData extends object>({
   const { props, table } = context
   const isRowPinned = row.getIsPinned()
   const rowStatus = props.getRowStatus?.(row.original)
+  const clickable = !!props.onRowClick && (props.canClickRow?.(row.original) ?? true)
 
   const bodyRowBottomBorderClasses = "[&:not(:last-child)>td]:border-b"
 
@@ -2155,19 +2155,19 @@ function DataGridTableBodyRow<TData extends object>({
       onClick={(event) => {
         if (isDataGridPortalEvent(event)) return
         // Through the getter, as in DataGridTableAddRow.
-        context.props.onRowClick?.(row.original)
+        if (clickable) context.props.onRowClick?.(row.original)
       }}
       className={cn(
-        "hover:bg-muted/40 data-[state=selected]:bg-muted/50",
+        "data-[state=selected]:bg-muted/50",
+        clickable && "cursor-pointer hover:bg-muted/40",
         /* With the pin affordance on, pinned cells hide scrolled content
            behind an OPAQUE background, which also hides the row's translucent
            hover and selected tints; they get the same tints premixed over the
            background instead, the row-status treatment. Pinning used only as
            an ordering lock leaves cells transparent, so the premix would paint
            a second, different hover colour: gate it on the same flag. */
-        props.tableLayout?.columnsPinnable &&
-          "hover:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))] data-[state=selected]:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
-        props.onRowClick && "cursor-pointer",
+        props.tableLayout?.columnsPinnable && "data-[state=selected]:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
+        clickable && props.tableLayout?.columnsPinnable && "hover:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
         // Optional CRUD indications, active only when getRowStatus is
         // wired; the warning-muted defaults yield to tableClassNames
         // overrides per status. Pinned cells must stay OPAQUE (they hide
@@ -2191,13 +2191,13 @@ function DataGridTableBodyRow<TData extends object>({
         props.tableLayout?.stripped &&
           (typeof dataIndex === "number"
             ? cn(
-                "hover:bg-transparent",
-                dataIndex % 2 === 0 && "bg-muted/90 hover:bg-muted"
+                dataIndex % 2 === 0 && "bg-muted/90",
+                clickable && (dataIndex % 2 === 0 ? "hover:bg-muted" : "hover:bg-transparent")
               )
-            : "odd:bg-muted/90 odd:hover:bg-muted hover:bg-transparent"),
+            : cn("odd:bg-muted/90", clickable && "odd:hover:bg-muted hover:bg-transparent")),
         props.tableLayout?.rowsPinnable &&
           isRowPinned &&
-          "bg-muted/30 hover:bg-muted/50",
+          cn("bg-muted/30", clickable && "hover:bg-muted/50"),
         pinnedBoundary === "top" &&
           "[&>td]:shadow-[0_2px_0_rgba(0,0,0,0.03)] dark:[&>td]:shadow-[0_2px_0_rgba(255,255,255,0.06)]",
         // A bottom-pinned row borders scrolled content along its TOP edge,

@@ -7,7 +7,7 @@ import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';
 import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
@@ -244,15 +244,7 @@ export function KPITile({
       <span className="min-w-0"><span className={cn('block', row === 'band' ? 'text-label font-normal text-muted-foreground' : 'text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
-        <Tooltip content={help} title={helpLabel}>
-          <button
-            type="button"
-            aria-label={helpLabel ? `${helpLabel}: ${label}` : t('dashboard.kpi.helpLabel', 'Help: {{label}}', { label })}
-            className="touch-target pointer-events-auto relative z-10 ml-auto grid size-[15px] cursor-help place-items-center text-muted-foreground [&_svg]:size-3.5"
-          >
-            <Icon name="help" />
-          </button>
-        </Tooltip>
+        <HelpPopover subject={label} ariaLabel={helpLabel ? `${helpLabel}: ${label}` : t('dashboard.kpi.helpLabel', 'Help: {{label}}', { label })} className="pointer-events-auto relative z-10 ml-auto">{helpLabel && <strong className="mb-1 block">{helpLabel}</strong>}{help}</HelpPopover>
       )}
     </div>
   );

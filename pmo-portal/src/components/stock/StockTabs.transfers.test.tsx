@@ -35,4 +35,9 @@ describe('StockTabs Transfers tab (AC-TST-027)', () => {
     render(wrap(<StockTabs />));
     expect(screen.getByRole('link', { name: 'Stock transfers' })).toHaveAttribute('href', '/stock/transfers');
   });
+  it('marks Transfers active when the feature is off but the page is open', () => {
+    h.twoStep = false;
+    render(<QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={{} as AuthContextValue}><MemoryRouter initialEntries={['/stock/transfers']}><StockTabs /></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+    expect(screen.getByRole('link', { name: 'Stock transfers' })).toHaveAttribute('aria-current', 'page');
+  });
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/src/components/shadcn/button';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
+import { useSearchParams } from 'react-router';
 
 export interface SettingsPageProps {
   title: React.ReactNode;
@@ -19,6 +20,7 @@ export interface SettingsPageProps {
 }
 
 interface Entry { el: HTMLElement; title: string }
+const sectionKey = (title: string) => title.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
 /**
  * The settings page: a title, a list of the sections on the page, the sections as labelled rows in one frame card,
@@ -28,7 +30,11 @@ interface Entry { el: HTMLElement; title: string }
 export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, back, action, readOnlyNotice, children, showNavigation = true, navigationPosition = 'side' }) => {
   const body = React.useRef<HTMLDivElement>(null);
   const [entries, setEntries] = React.useState<Entry[]>([]);
-  const [active, setActive] = React.useState<string>('');
+  const [params, setParams] = useSearchParams();
+  const idBase = React.useId();
+  const requested = params.get('section');
+  const active = entries.find((entry) => sectionKey(entry.title) === requested) ?? entries[0];
+  const tabbed = showNavigation && entries.length > 1;
 
   React.useEffect(() => {
     const root = body.current;
@@ -44,44 +50,71 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
     return () => observer.disconnect();
   }, []);
 
-  React.useEffect(() => {
-    if (entries.length > 0 && !entries.some((e) => e.title === active)) {
-      setActive(entries[0].title);
+  React.useLayoutEffect(() => {
+    for (const [index, entry] of entries.entries()) {
+      const hidden = tabbed && entry !== active;
+      entry.el.hidden = hidden;
+      entry.el.style.display = hidden ? 'none' : '';
+      if (tabbed) {
+        entry.el.setAttribute('role', 'tabpanel');
+        entry.el.id = `${idBase}-panel-${index}`;
+        entry.el.setAttribute('aria-labelledby', `${idBase}-tab-${index}`);
+      } else {
+        entry.el.removeAttribute('role');
+        entry.el.removeAttribute('id');
+        const heading = entry.el.querySelector('h2');
+        if (heading?.id) entry.el.setAttribute('aria-labelledby', heading.id);
+      }
     }
-  }, [entries, active]);
+    return () => { for (const entry of entries) { entry.el.hidden = false; entry.el.style.display = ''; } };
+  }, [entries, active, tabbed, idBase]);
 
-  const footer = entries[entries.length - 1]?.el.querySelector<HTMLElement>('[data-slot="settings-footer"]');
+  const footer = (tabbed ? active : entries[entries.length - 1])?.el.querySelector<HTMLElement>('[data-slot="settings-footer"]');
   const notice = entries[0]?.el.querySelector<HTMLElement>('[data-slot="settings-page-notice"]');
+  const select = (entry: Entry) => {
+    const next = new URLSearchParams(params);
+    next.set('section', sectionKey(entry.title));
+    setParams(next);
+  };
 
   return (
     <div className="min-w-0">
       {back}
       <h1 className="mb-4 text-page font-semibold text-foreground">{title}</h1>
-      <div className={showNavigation && navigationPosition === 'side' ? 'grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6' : 'min-w-0'}>
-        {showNavigation && <div className="relative min-w-0">
-          <nav aria-label={navLabel} className={navigationPosition === 'side' ? 'flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0' : 'mb-4 flex gap-1 overflow-x-auto'}>
-            {entries.map((e) => {
-              const isActive = e.title === active;
+      <div className={tabbed && navigationPosition === 'side' ? 'grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6' : 'min-w-0'}>
+        {tabbed && <div className="relative min-w-0">
+          <nav aria-label={navLabel}><div role="tablist" aria-label={navLabel} className={navigationPosition === 'side' ? 'flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0' : 'mb-4 flex gap-1 overflow-x-auto'}>
+            {entries.map((e, index) => {
+              const isActive = e === active;
               return (
                 <Button
                   key={e.title}
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-current={isActive ? 'true' : undefined}
+                  role="tab"
+                  id={`${idBase}-tab-${index}`}
+                  aria-controls={`${idBase}-panel-${index}`}
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
                   className={isActive
-                    ? 'shrink-0 justify-start bg-secondary font-semibold text-nav-active-text hover:bg-secondary'
-                    : 'shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground'}
-                  onClick={() => {
-                    setActive(e.title);
-                    e.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    ? 'touch-target shrink-0 justify-start bg-secondary font-semibold text-nav-active-text hover:bg-secondary'
+                    : 'touch-target shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground'}
+                  onClick={() => select(e)}
+                  onKeyDown={(event) => {
+                    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+                    if (!step && event.key !== 'Home' && event.key !== 'End') return;
+                    event.preventDefault();
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? entries.length - 1 : (index + step + entries.length) % entries.length;
+                    select(entries[next]);
+                    document.getElementById(`${idBase}-tab-${next}`)?.focus();
                   }}
                 >
                   {e.title}
                 </Button>
               );
             })}
-          </nav>
+          </div></nav>
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent lg:hidden" />
         </div>}
         <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 sm:gap-6">
