@@ -33,7 +33,11 @@ export function routeSweepObserver(apiOrigin = '127.0.0.1:54321') {
     const inView = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
     const loading = [...main.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(inView)
       || [...main.querySelectorAll('[role="status"]')].some(el => inView(el) && LOAD.test(el.textContent || ''));
-    if (h && S.firstViewport === null && !loading) S.firstViewport = now;
+    // A page can name its first useful content explicitly while secondary panels keep loading.
+    // Unmarked pages retain the viewport-wide loading check.
+    const firstContent = main.querySelector('[data-first-content]');
+    const viewportReady = firstContent ? visible(firstContent) && firstContent.getAttribute('data-first-content') === 'ready' : !loading;
+    if (h && S.firstViewport === null && viewportReady) S.firstViewport = now;
   }
   new MutationObserver((muts) => {
     if (muts.some((m) => m.type === 'childList' || m.type === 'characterData')) S.lastMut = performance.now();

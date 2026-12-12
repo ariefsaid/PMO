@@ -48,7 +48,7 @@ second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile an
 
 ## First-content observations
 
-The route sweep records firstViewport when a visible main heading has no loading indicator intersecting the opening viewport. A lower section whose reads deliberately wait for scrolling does not block that mark. The raw observer retains first (the original whole-main loading check), so deferred below-fold placeholders remain distinguishable from an unresolved opening screen. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
+The route sweep records firstViewport when a visible main heading and marked first content are ready, or, on unmarked pages, when no loading indicator intersects the opening viewport. A secondary panel can keep loading after marked first content is ready. The raw observer retains first (the original whole-main loading check), so deferred below-fold placeholders remain distinguishable from an unresolved opening screen. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
 
 Observer regression proof: `node --test scripts/perf/first-content.test.mjs` (uses the app's installed Chromium).
 
