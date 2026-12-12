@@ -21,6 +21,17 @@ import { preloadsForPath, namespacesForPath } from './routePreload';
 import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
+it('preloads work in hand rather than treating its path as a project ID', () => {
+  setHidePricesActive(false);
+  setPricesHidden(false, true);
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath('/projects/work-in-hand', { orgId: 'org', client, overviewAccess: { may: () => true, realRole: 'Finance' } });
+  expect(prefetch).not.toHaveBeenCalled();
+  expect(namespacesForPath('/projects/work-in-hand')).toEqual(['workInHand', 'financeHub']);
+  client.clear();
+});
+
 it('starts overview reads from route navigation with resolved hook access', () => {
   setHidePricesActive(false);
   setPricesHidden(false, true);
