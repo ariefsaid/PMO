@@ -251,7 +251,9 @@
           "noClient": "This project has no client to invoice. Set the client on the project first.",
           "claimKind": "This claim is invoiced from its sign-off, not from here.",
           "invoiceTotalInvalid": "This claim's net is zero, so there is nothing to invoice. Withdraw it.",
-          "totalMismatch": "This claim's lines do not add up to its total. Withdraw it and assemble it again."
+          "totalMismatch": "This claim's lines do not add up to its total. Withdraw it and assemble it again.",
+          "vatRateMissing": "VAT rate not set",
+          "vatRateMissingDetail": "This project is subject to VAT but has no VAT rate. Set the rate with Change contract value on the project."
         },
         "withdrawn": "Withdrawn",
         "kind": {

@@ -251,7 +251,9 @@
           "noClient": "Proyek ini belum punya klien untuk ditagih. Atur klien proyek terlebih dahulu.",
           "claimKind": "Invoice tagihan ini dibuat dari persetujuannya, bukan dari sini.",
           "invoiceTotalInvalid": "Nilai neto tagihan ini nol, jadi tidak ada yang bisa diinvoice. Tarik tagihan ini.",
-          "totalMismatch": "Rincian tagihan ini tidak sesuai dengan totalnya. Tarik tagihan lalu susun ulang."
+          "totalMismatch": "Rincian tagihan ini tidak sesuai dengan totalnya. Tarik tagihan lalu susun ulang.",
+          "vatRateMissing": "Tarif PPN belum diatur",
+          "vatRateMissingDetail": "Proyek ini dikenai PPN tetapi belum memiliki tarif PPN. Atur tarifnya lewat Ubah nilai kontrak di proyek."
         },
         "withdrawn": "Ditarik",
         "kind": {
