@@ -15,7 +15,7 @@
 -- Also: tenant isolation (org B's five overdue tasks never reach org A), and the security posture is unchanged
 -- (invoker, executable by authenticated, not by anon).
 begin;
-select plan(22);
+select plan(29);
 
 -- ── Orgs, users ─────────────────────────────────────────────────────────────────────────────────────────────────
 insert into organizations (id, name) values
@@ -260,21 +260,61 @@ insert into tasks (id, org_id, project_id, name, status, milestone_id, task_grou
   ('07320000-0000-0000-0000-000000000302', '07320000-0000-0000-0000-000000000001',
    '07320000-0000-0000-0000-0000000000d2', 'Double-linked task', 'To Do',
    '07320000-0000-0000-0000-0000000000f3', '07320000-0000-0000-0000-000000000301');
+insert into project_milestones (id, org_id, project_id, name, target_date) values
+  ('07320000-0000-0000-0000-000000000303', '07320000-0000-0000-0000-000000000002',
+   '07320000-0000-0000-0000-0000000000b7', 'Other phase', current_date - 5);
+insert into task_groups (id, org_id, project_id, name, milestone_id) values
+  ('07320000-0000-0000-0000-000000000304', '07320000-0000-0000-0000-000000000002',
+   '07320000-0000-0000-0000-0000000000b7', 'Other group', '07320000-0000-0000-0000-000000000303');
+insert into tasks (id, org_id, project_id, name, status, milestone_id, task_group_id) values
+  ('07320000-0000-0000-0000-000000000305', '07320000-0000-0000-0000-000000000002',
+   '07320000-0000-0000-0000-0000000000b7', 'Other task', 'To Do',
+   '07320000-0000-0000-0000-000000000303', '07320000-0000-0000-0000-000000000304');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a1';
 select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
   where e ->> 'name' = 'P_OVERDUE_ONLY'), 2, 'A task linked both ways starts the milestone');
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a2';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 2, 'The second caller sees the same milestone result');
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000b1';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'B_ATTENTION_LEAK'), 1, 'The other caller sees its own milestone result');
+select is((select count(*)::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 0, 'The other caller sees its own project population');
 reset role;
 update task_groups set archived_at = now() where id = '07320000-0000-0000-0000-000000000301';
 set local role authenticated;
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a1';
 select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
   where e ->> 'name' = 'P_OVERDUE_ONLY'), 2, 'A direct link counts when the group is archived');
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a2';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 2, 'The second caller retains the direct milestone result');
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000b1';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'B_ATTENTION_LEAK'), 1, 'The other caller retains its milestone result');
 reset role;
 update tasks set milestone_id = null where id = '07320000-0000-0000-0000-000000000302';
 set local role authenticated;
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a1';
 select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
   where e ->> 'name' = 'P_OVERDUE_ONLY'), 1, 'An archived group alone does not start the milestone');
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000a2';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'P_OVERDUE_ONLY'), 1, 'The second caller sees the remaining milestone result');
+set local request.jwt.claims = '{"sub":"07320000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+set local request.jwt.claim.sub = '07320000-0000-0000-0000-0000000000b1';
+select is((select (e ->> 'overdue_milestones')::int from json_array_elements(get_executive_dashboard() -> 'attention_projects') e
+  where e ->> 'name' = 'B_ATTENTION_LEAK'), 1, 'The other caller sees its unchanged milestone result');
 reset role;
 
 select * from finish();

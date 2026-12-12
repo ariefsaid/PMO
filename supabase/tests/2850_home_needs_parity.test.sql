@@ -544,6 +544,58 @@ select results_eq(
   $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
   'AC-S21-DIFF Other-org Admin (capped claims and Odoo) invoice: rows match old client SELECTs and selectors');
 
+-- Compare the queue for two callers with the same presentation settings.
+reset role;
+update organizations set hide_prices_from_requesters = true
+ where id in ('28500000-0000-0000-0000-00000000000b', '28500000-0000-0000-0000-00000000000c');
+update profiles set built_in_role = 'project_manager'
+ where id in ('28500000-0000-0000-0000-0000000000b3', '28500000-0000-0000-0000-0000000000c3');
+delete from built_in_role_capabilities where role_key = 'project_manager' and capability = 'sees_prices';
+insert into procurements (id, org_id, title, status, total_value, currency, requested_by_id) values
+  ('28500000-0000-0000-0000-0000000000bc', '28500000-0000-0000-0000-00000000000b',
+   'Other request', 'Requested', 250, 'USD', '28500000-0000-0000-0000-0000000000b2');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select is(public.actor_may_see_prices_now(), false, 'The first caller has the expected presentation settings');
+select ok(exists(select from public.procurements_masked where id = '28500000-0000-0000-0000-0000000000eb'),
+  'The first caller has an eligible source row');
+select ok(exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), 'Home includes the first caller source row');
+select is((select e->'row'->>'total_value' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), null::text,
+  'Home preserves the first caller source value');
+select results_eq(
+  $actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+    where e->>'kind' = 'procurement' order by 1$actual$,
+  $expected$select 'procurement:' || p.id from public.procurements_masked p where p.status = 'Requested'
+    and p.requested_by_id is distinct from auth.uid() order by 1$expected$,
+  'Home matches the first caller source rows');
+select ok(not exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000bc'), 'Home includes only the first caller organization');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b3","role":"authenticated"}';
+select is(public.actor_may_see_prices_now(), false, 'The second caller has the expected presentation settings');
+select ok(exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000bc'), 'Home includes the second caller source row');
+select is((select e->'row'->>'total_value' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000bc'), null::text,
+  'Home preserves the second caller source value');
+select results_eq(
+  $actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+    where e->>'kind' = 'procurement' order by 1$actual$,
+  $expected$select 'procurement:' || p.id from public.procurements_masked p where p.status = 'Requested'
+    and p.requested_by_id is distinct from auth.uid() order by 1$expected$,
+  'Home matches the second caller source rows');
+select ok(not exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), 'Home includes only the second caller organization');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+update organizations set hide_prices_from_requesters = false
+ where id in ('28500000-0000-0000-0000-00000000000b', '28500000-0000-0000-0000-00000000000c');
+update profiles set built_in_role = null
+ where id in ('28500000-0000-0000-0000-0000000000b3', '28500000-0000-0000-0000-0000000000c3');
+insert into built_in_role_capabilities (role_key, capability) values ('project_manager', 'sees_prices');
+delete from procurements where id = '28500000-0000-0000-0000-0000000000bc';
+
 -- Hidden-price full member: the home offers their own queues, with no company money sources.
 reset role;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
