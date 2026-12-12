@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 vi.mock('@/src/hooks/useComments', () => ({
   useComments: () => ({ data: [{ id: 'c1' }], isPending: false, isError: false }),
@@ -10,14 +11,26 @@ vi.mock('@/src/components/comments/CommentsSection', () => ({
   CommentsSection: () => <div>Project comments</div>,
 }));
 vi.mock('@/src/components/history/RecordHistory', () => ({
-  RecordHistory: ({ kindFilters, kind }: { kindFilters?: boolean; kind?: string }) => (
-    <div data-testid="record-history" data-kind-filters={String(kindFilters)} data-kind={kind ?? ''}>Change history</div>
+  RecordHistory: ({ kindFilters, kind, referencesReady }: { kindFilters?: boolean; kind?: string; referencesReady?: boolean }) => (
+    <div data-testid="record-history" data-kind-filters={String(kindFilters)} data-kind={kind ?? ''} data-references-ready={String(referencesReady)}>Change history</div>
   ),
 }));
 
 import { ProjectActivity } from '../ProjectActivity';
 
 describe('ProjectActivity views', () => {
+  it('shows history first and releases comments and references as their data becomes ready', () => {
+    const page = (ready: boolean, refs: boolean) => <AfterFirstDataContext.Provider value={ready}><MemoryRouter><ProjectActivity projectId="p1" deferSecondary referencesReady={refs} /></MemoryRouter></AfterFirstDataContext.Provider>;
+    const view = render(page(false, false));
+    expect(screen.getByText('Change history')).toBeInTheDocument();
+    expect(screen.queryByText('Project comments')).not.toBeInTheDocument();
+    expect(screen.getByTestId('record-history')).toHaveAttribute('data-references-ready', 'false');
+    view.rerender(page(true, false));
+    expect(screen.getByText('Project comments')).toBeInTheDocument();
+    expect(screen.getByTestId('record-history')).toHaveAttribute('data-references-ready', 'false');
+    view.rerender(page(true, true));
+    expect(screen.getByTestId('record-history')).toHaveAttribute('data-references-ready', 'true');
+  });
   it('switches between All, Comments, and Changes while keeping record filters on history views', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><ProjectActivity projectId="p1" /></MemoryRouter>);
