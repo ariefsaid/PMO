@@ -1,10 +1,9 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { TextField, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { TextField, SelectField, Combobox, NumberField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useSalesInvoices } from '@/src/hooks/useRevenue';

@@ -9,6 +9,7 @@ import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenie
 import { useOpeningBalances } from '@/src/hooks/useOpeningBalances';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
 import type { OpeningStock, OpeningWorkOrder, PastWorkOrder } from '@/src/lib/db/openingBalances';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { formatCurrency, formatDay, formatNumberExact } from '@/src/lib/format';
 
 /**
@@ -17,10 +18,6 @@ import { formatCurrency, formatDay, formatNumberExact } from '@/src/lib/format';
  * the reconciliation totals first, then each opening with who loaded it and its lines.
  */
 const money = (v: number, currency: string) => formatCurrency(v, currency, { precision: 'minor' });
-
-const TH = 'px-3 py-2 text-left text-control font-medium text-muted-foreground';
-const TD = 'px-3 py-2 text-control text-foreground';
-const NUM = 'tabular-nums text-right';
 
 const ScrollTable: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { t } = useTranslation('financeHub');
@@ -46,28 +43,32 @@ const Who: React.FC<{ row: OpeningStock | OpeningWorkOrder }> = ({ row }) => {
 
 const StockCard: React.FC<{ row: OpeningStock }> = ({ row }) => {
   const { t } = useTranslation('financeHub');
+  const columns: Column<OpeningStock['lines'][number]>[] = [
+    { key: 'item', header: t('openingBalances.item', 'Item'), kind: 'text', cell: (l) => `${l.itemCode} · ${l.itemName}` },
+    { key: 'quantity', header: t('openingBalances.quantity', 'Quantity'), kind: 'number', cell: (l) => formatNumberExact(l.quantity) },
+    { key: 'value', header: t('openingBalances.value', 'Value'), kind: 'money', cell: (l) => money(l.value, row.currency) },
+  ];
   return (
     <Card role="region" aria-labelledby={`ob-${row.id}`}>
       <CardHead id={`ob-${row.id}`}>{row.label}{row.subLabel ? ` · ${row.subLabel}` : ''}</CardHead>
       <CardPad>
         <Who row={row} />
-        <ScrollTable><table className="mt-2 w-full min-w-[480px]">
-          <thead><tr><th className={TH}>{t('openingBalances.item', 'Item')}</th><th className={`${TH} ${NUM}`}>{t('openingBalances.quantity', 'Quantity')}</th><th className={`${TH} ${NUM}`}>{t('openingBalances.value', 'Value')}</th></tr></thead>
-          <tbody>
-            {row.lines.map((l) => (
-              <tr key={l.itemCode} className="border-t border-border">
-                <td className={TD}>{l.itemCode} · {l.itemName}</td>
-                <td className={`${TD} ${NUM}`}>{formatNumberExact(l.quantity)}</td>
-                <td className={`${TD} ${NUM}`}>{money(l.value, row.currency)}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-border font-medium">
-              <td className={TD}>{t('openingBalances.total', 'Total')}</td>
-              <td className={`${TD} ${NUM}`}>{formatNumberExact(row.quantity)}</td>
-              <td className={`${TD} ${NUM}`}>{money(row.value, row.currency)}</td>
-            </tr>
-          </tbody>
-        </table></ScrollTable>
+        <div className="mt-2">
+          <ScrollTable>
+            <DataTable
+              embedded
+              rows={row.lines}
+              columns={columns}
+              rowKey={(l) => l.itemCode}
+              sortable={false}
+              totals={[{
+                key: 'total',
+                label: t('openingBalances.total', 'Total'),
+                values: { quantity: formatNumberExact(row.quantity), value: money(row.value, row.currency) },
+              }]}
+            />
+          </ScrollTable>
+        </div>
       </CardPad>
     </Card>
   );
@@ -75,39 +76,42 @@ const StockCard: React.FC<{ row: OpeningStock }> = ({ row }) => {
 
 const WorkOrderCard: React.FC<{ row: OpeningWorkOrder }> = ({ row }) => {
   const { t } = useTranslation('financeHub');
+  const columns: Column<OpeningWorkOrder['lines'][number]>[] = [
+    { key: 'line', header: t('openingBalances.line', 'Contract line'), kind: 'text', cell: (l) => `${l.itemCode} · ${l.description}` },
+    { key: 'certified', header: t('openingBalances.certified', 'Certified quantity'), kind: 'number', cell: (l) => formatNumberExact(l.certifiedQuantity) },
+    { key: 'claimedQuantity', header: t('openingBalances.claimedQuantity', 'Claimed quantity'), kind: 'number', cell: (l) => formatNumberExact(l.claimedQuantity) },
+    { key: 'claimedAmount', header: t('openingBalances.claimedAmount', 'Claimed value'), kind: 'money', cell: (l) => money(l.claimedAmount, row.currency) },
+  ];
   return (
     <Card role="region" aria-labelledby={`ob-${row.id}`}>
       <CardHead id={`ob-${row.id}`}>{row.label}{row.subLabel ? ` · ${row.subLabel}` : ''}</CardHead>
       <CardPad>
         <Who row={row} />
-        <ScrollTable><table className="mt-2 w-full min-w-[640px]">
-          <thead><tr>
-            <th className={TH}>{t('openingBalances.line', 'Contract line')}</th>
-            <th className={`${TH} ${NUM}`}>{t('openingBalances.certified', 'Certified quantity')}</th>
-            <th className={`${TH} ${NUM}`}>{t('openingBalances.claimedQuantity', 'Claimed quantity')}</th>
-            <th className={`${TH} ${NUM}`}>{t('openingBalances.claimedAmount', 'Claimed value')}</th>
-          </tr></thead>
-          <tbody>
-            {row.lines.map((l) => (
-              <tr key={l.itemCode} className="border-t border-border">
-                <td className={TD}>{l.itemCode} · {l.description}</td>
-                <td className={`${TD} ${NUM}`}>{formatNumberExact(l.certifiedQuantity)}</td>
-                <td className={`${TD} ${NUM}`}>{formatNumberExact(l.claimedQuantity)}</td>
-                <td className={`${TD} ${NUM}`}>{money(l.claimedAmount, row.currency)}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-border font-medium">
-              <td className={TD}>{t('openingBalances.total', 'Total')}</td>
-              <td className={TD} colSpan={2} />
-              <td className={`${TD} ${NUM}`}>{money(row.claimedValue, row.currency)}</td>
-            </tr>
-          </tbody>
-        </table></ScrollTable>
+        <div className="mt-2">
+          <ScrollTable>
+            <DataTable
+              embedded
+              rows={row.lines}
+              columns={columns}
+              rowKey={(l) => l.itemCode}
+              sortable={false}
+              totals={[{
+                key: 'total',
+                label: t('openingBalances.total', 'Total'),
+                values: { claimedAmount: money(row.claimedValue, row.currency) },
+              }]}
+            />
+          </ScrollTable>
+        </div>
         <p className="mt-2 text-control text-muted-foreground">{t('openingBalances.certifiedValue', 'Certified value')}: <span className="tabular-nums text-foreground">{money(row.certifiedValue, row.currency)}</span></p>
       </CardPad>
     </Card>
   );
 };
+
+type PastEntry =
+  | { kind: 'row'; row: PastWorkOrder }
+  | { kind: 'total'; currency: string; count: number; sales: number; cost: number; margin: number };
 
 /** FR-OPB-014: finished work orders loaded as past records, each with its sales against its cost, totalled per currency. */
 const PastCard: React.FC<{ rows: PastWorkOrder[] }> = ({ rows }) => {
@@ -115,48 +119,50 @@ const PastCard: React.FC<{ rows: PastWorkOrder[] }> = ({ rows }) => {
   const totals = [...new Set(rows.map((r) => r.currency))].map((cur) => {
     const of = rows.filter((r) => r.currency === cur);
     const sum = (pick: (r: PastWorkOrder) => number) => Math.round(of.reduce((a, r) => a + pick(r), 0) * 100) / 100;
-    return { cur, sales: sum((r) => r.sales), cost: sum((r) => r.cost), margin: sum((r) => r.margin) };
+    return { currency: cur, count: of.length, sales: sum((r) => r.sales), cost: sum((r) => r.cost), margin: sum((r) => r.margin) };
   });
+  const entries: PastEntry[] = [...rows.map((row) => ({ kind: 'row' as const, row })), ...totals.map((total) => ({ kind: 'total' as const, ...total }))];
+  const weight = (entry: PastEntry) => (entry.kind === 'total' ? 'font-semibold' : undefined);
+  const columns: Column<PastEntry>[] = [
+    {
+      key: 'workOrder', header: t('openingBalances.workOrder', 'Work order'), kind: 'text',
+      cell: (entry) => entry.kind === 'total'
+        ? <span className={weight(entry)}>{t('openingBalances.pastTotal', { count: entry.count, defaultValue_one: 'Total, {{count}} work order', defaultValue_other: 'Total, {{count}} work orders' })}</span>
+        : (
+          <span className={weight(entry)}>
+            <Link to={`/work-orders/${entry.row.workOrderId}`} className="font-medium text-primary-text underline-offset-4 hover:underline">{entry.row.label}</Link>
+            {entry.row.subLabel ? ` · ${entry.row.subLabel}` : ''}
+            {entry.row.note ? <span className="block text-muted-foreground">{entry.row.note}</span> : null}
+          </span>
+        ),
+      primaryTitle: (entry) => (entry.kind === 'row' ? entry.row.label : ''),
+    },
+    { key: 'finished', header: t('openingBalances.finished', 'Finished'), kind: 'date', cell: (entry) => (entry.kind === 'row' ? formatDay(entry.row.closedOn) : '') },
+    { key: 'sales', header: t('openingBalances.sales', 'Sales'), kind: 'money', cell: (entry) => <span className={weight(entry)}>{money(entry.kind === 'row' ? entry.row.sales : entry.sales, entry.kind === 'row' ? entry.row.currency : entry.currency)}</span> },
+    { key: 'cost', header: t('openingBalances.cost', 'Cost'), kind: 'money', cell: (entry) => <span className={weight(entry)}>{money(entry.kind === 'row' ? entry.row.cost : entry.cost, entry.kind === 'row' ? entry.row.currency : entry.currency)}</span> },
+    { key: 'margin', header: t('openingBalances.margin', 'Margin'), kind: 'money', cell: (entry) => <span className={weight(entry)}>{money(entry.kind === 'row' ? entry.row.margin : entry.margin, entry.kind === 'row' ? entry.row.currency : entry.currency)}</span> },
+  ];
   return (
     <Card role="region" aria-labelledby="ob-past">
       <CardHead id="ob-past">{t('openingBalances.pastTitle', 'Finished work orders: sales against cost')}</CardHead>
       <CardPad>
-        <ScrollTable><table className="w-full min-w-[640px]">
-          <thead><tr>
-            <th className={TH}>{t('openingBalances.workOrder', 'Work order')}</th>
-            <th className={TH}>{t('openingBalances.finished', 'Finished')}</th>
-            <th className={`${TH} ${NUM}`}>{t('openingBalances.sales', 'Sales')}</th>
-            <th className={`${TH} ${NUM}`}>{t('openingBalances.cost', 'Cost')}</th>
-            <th className={`${TH} ${NUM}`}>{t('openingBalances.margin', 'Margin')}</th>
-          </tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-border">
-                <td className={TD}>
-                  <Link to={`/work-orders/${r.workOrderId}`} className="font-medium text-primary-text underline-offset-4 hover:underline">{r.label}</Link>
-                  {r.subLabel ? ` · ${r.subLabel}` : ''}
-                  {r.note ? <span className="block text-muted-foreground">{r.note}</span> : null}
-                </td>
-                <td className={TD}>{formatDay(r.closedOn)}</td>
-                <td className={`${TD} ${NUM}`}>{money(r.sales, r.currency)}</td>
-                <td className={`${TD} ${NUM}`}>{money(r.cost, r.currency)}</td>
-                <td className={`${TD} ${NUM}`}>{money(r.margin, r.currency)}</td>
-              </tr>
-            ))}
-            {totals.map((x) => (
-              <tr key={x.cur} className="border-t border-border font-medium" data-testid="past-total">
-                <td className={TD} colSpan={2}>{t('openingBalances.pastTotal', { count: rows.filter((r) => r.currency === x.cur).length, defaultValue_one: 'Total, {{count}} work order', defaultValue_other: 'Total, {{count}} work orders' })}</td>
-                <td className={`${TD} ${NUM}`}>{money(x.sales, x.cur)}</td>
-                <td className={`${TD} ${NUM}`}>{money(x.cost, x.cur)}</td>
-                <td className={`${TD} ${NUM}`}>{money(x.margin, x.cur)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table></ScrollTable>
+        <ScrollTable>
+          <DataTable
+            embedded
+            rows={entries}
+            columns={columns}
+            rowKey={(entry) => (entry.kind === 'row' ? entry.row.id : `total-${entry.currency}`)}
+            rowTestId={(entry) => (entry.kind === 'total' ? 'past-total' : undefined)}
+            sortable={false}
+          />
+        </ScrollTable>
       </CardPad>
     </Card>
   );
 };
+
+/** One reconciliation line: what was loaded, how many, and its value in one currency. */
+interface TotalRow { key: string; testId: string; what: string; count: React.ReactNode; value: React.ReactNode }
 
 const OpeningBalances: React.FC = () => {
   const { t } = useTranslation('financeHub');
@@ -200,6 +206,31 @@ const OpeningBalances: React.FC = () => {
   const stock = query.data.filter((r): r is OpeningStock => r.kind === 'stock');
   const orders = query.data.filter((r): r is OpeningWorkOrder => r.kind === 'work_order');
   const past = query.data.filter((r): r is PastWorkOrder => r.kind === 'past_work_order');
+  const totalRows: TotalRow[] = [
+    ...(stock.length > 0 ? sumBy(stock, (r) => r.currency, (r) => r.value).map(([cur, v]) => ({
+      key: `s-${cur}`, testId: 'ob-total-stock',
+      what: t('openingBalances.stockTotal', 'Stock (value at cost)'),
+      count: t('openingBalances.locations', { count: stock.filter((r) => r.currency === cur).length, defaultValue_one: '{{count}} location', defaultValue_other: '{{count}} locations' }),
+      value: money(v, cur),
+    })) : []),
+    ...(orders.length > 0 ? sumBy(orders, (r) => r.currency, (r) => r.certifiedValue).map(([cur, v]) => ({
+      key: `c-${cur}`, testId: 'ob-total-certified',
+      what: t('openingBalances.certifiedTotal', 'Work orders: certified value'),
+      count: t('openingBalances.orders', { count: orders.filter((r) => r.currency === cur).length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' }),
+      value: money(v, cur),
+    })) : []),
+    ...(orders.length > 0 ? sumBy(orders, (r) => r.currency, (r) => r.claimedValue).map(([cur, v]) => ({
+      key: `b-${cur}`, testId: 'ob-total-claimed',
+      what: t('openingBalances.claimedTotal', 'Work orders: already invoiced'),
+      count: '',
+      value: money(v, cur),
+    })) : []),
+  ];
+  const totalColumns: Column<TotalRow>[] = [
+    { key: 'what', header: t('openingBalances.kind', 'What'), kind: 'text', cell: (r) => r.what },
+    { key: 'count', header: t('openingBalances.count', 'Loaded'), align: 'num', cell: (r) => r.count },
+    { key: 'value', header: t('openingBalances.totalValue', 'Value'), kind: 'money', cell: (r) => r.value },
+  ];
   if (stock.length === 0 && orders.length === 0 && past.length === 0) {
     return frame(<ListState variant="empty" title={t('openingBalances.empty', 'No opening balances are loaded')} />);
   }
@@ -211,32 +242,16 @@ const OpeningBalances: React.FC = () => {
         <Card role="region" aria-labelledby="ob-totals">
           <CardHead id="ob-totals">{t('openingBalances.totalsTitle', 'Totals to check against your source file')}</CardHead>
           <CardPad>
-            <ScrollTable><table className="w-full min-w-[480px]">
-              <thead><tr><th className={TH}>{t('openingBalances.kind', 'What')}</th><th className={`${TH} ${NUM}`}>{t('openingBalances.count', 'Loaded')}</th><th className={`${TH} ${NUM}`}>{t('openingBalances.totalValue', 'Value')}</th></tr></thead>
-              <tbody>
-                {stock.length > 0 && sumBy(stock, (r) => r.currency, (r) => r.value).map(([cur, v]) => (
-                  <tr key={`s-${cur}`} className="border-t border-border" data-testid="ob-total-stock">
-                    <td className={TD}>{t('openingBalances.stockTotal', 'Stock (value at cost)')}</td>
-                    <td className={`${TD} ${NUM}`}>{t('openingBalances.locations', { count: stock.filter((r) => r.currency === cur).length, defaultValue_one: '{{count}} location', defaultValue_other: '{{count}} locations' })}</td>
-                    <td className={`${TD} ${NUM}`}>{money(v, cur)}</td>
-                  </tr>
-                ))}
-                {orders.length > 0 && sumBy(orders, (r) => r.currency, (r) => r.certifiedValue).map(([cur, v]) => (
-                  <tr key={`c-${cur}`} className="border-t border-border" data-testid="ob-total-certified">
-                    <td className={TD}>{t('openingBalances.certifiedTotal', 'Work orders: certified value')}</td>
-                    <td className={`${TD} ${NUM}`}>{t('openingBalances.orders', { count: orders.filter((r) => r.currency === cur).length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' })}</td>
-                    <td className={`${TD} ${NUM}`}>{money(v, cur)}</td>
-                  </tr>
-                ))}
-                {orders.length > 0 && sumBy(orders, (r) => r.currency, (r) => r.claimedValue).map(([cur, v]) => (
-                  <tr key={`b-${cur}`} className="border-t border-border" data-testid="ob-total-claimed">
-                    <td className={TD}>{t('openingBalances.claimedTotal', 'Work orders: already invoiced')}</td>
-                    <td className={`${TD} ${NUM}`} />
-                    <td className={`${TD} ${NUM}`}>{money(v, cur)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></ScrollTable>
+            <ScrollTable>
+              <DataTable
+                embedded
+                rows={totalRows}
+                columns={totalColumns}
+                rowKey={(r) => r.key}
+                rowTestId={(r) => r.testId}
+                sortable={false}
+              />
+            </ScrollTable>
             <p className="mt-3 text-control text-muted-foreground" data-testid="ob-source-note">
               {t('openingBalances.sourceNote', 'The totals of the source file are not kept with the load. Compare these with your file. Receivables, payables and site cash floats are not loaded by the command line tool, so none are shown.')}
             </p>
