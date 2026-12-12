@@ -1281,6 +1281,7 @@
     "attribution": "Atribusi proyek"
   },
   "record": {
+    "activity": "Aktivitas",
     "overview": "Ringkasan",
     "invoiceSections": "Bagian invoice",
     "receiptSections": "Bagian penerimaan"

@@ -66,15 +66,10 @@ const Suspended: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 /** Below the first screen: the browser skips layout and paint until the block nears the viewport (find-in-page, anchors and print still reach it). */
 const BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_480px]';
 
-/** A deal's Overview also carries its notes and activity and its documents, so the record fills the screen. */
+/** The deal's documents stay in the Overview; its notes and activity move to the side panel. */
 const PipelineRecordBlocks: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
-  const { t } = useTranslation('project');
   return (
-    <div className="grid min-w-0 gap-[var(--space-section)] xl:grid-cols-2">
-      <ProjectActivity projectId={project.id} compact title={t('projectDetail.activity.notesTitle', 'Notes and activity')} />
-      {/* Its own boundary: the rest of the Overview must not wait on the Documents chunk. */}
-      <div className="min-w-0"><React.Suspense fallback={<ListState variant="loading" rows={3} className="min-h-40" />}><DocumentsTab projectId={project.id} projectCode={project.code} /></React.Suspense></div>
-    </div>
+    <div className="min-w-0"><React.Suspense fallback={<ListState variant="loading" rows={3} className="min-h-40" />}><DocumentsTab projectId={project.id} projectCode={project.code} /></React.Suspense></div>
   );
 };
 
@@ -318,7 +313,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         tabsTestId="project-section-tabs"
         tabsInsetFirstTab="panel"
         onTabIntent={preloadTab}
-        sidePanel={<>{activityProject === project.id && <ProjectSideActivity projectId={project.id} />}</>}
+        sidePanel={<>{activityProject === project.id && <ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} />}</>}
       >
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">
         <Suspended>

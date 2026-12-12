@@ -31,6 +31,8 @@ export interface RecordSectionProps {
   subline?: React.ReactNode;
   /** Stable id for the heading, for callers whose anchors or tests address the region by it. */
   headingId?: string;
+  /** Preserves a screen's existing header anchor when moving it into a section. */
+  headingRowTestId?: string;
   /** Extra classes on the content wrapper (a panel that fills its grid row stretches its content). */
   bodyClassName?: string;
   children?: React.ReactNode;
@@ -38,13 +40,13 @@ export interface RecordSectionProps {
   'data-testid'?: string;
 }
 
-export const RecordSection: React.FC<RecordSectionProps> = ({ title, badge, actions, flush = false, subline, headingId: headingIdProp, bodyClassName, children, className, 'data-testid': testId }) => {
+export const RecordSection: React.FC<RecordSectionProps> = ({ title, badge, actions, flush = false, subline, headingId: headingIdProp, headingRowTestId, bodyClassName, children, className, 'data-testid': testId }) => {
   const autoId = React.useId();
   const headingId = headingIdProp ?? autoId;
   const hasBody = children != null && children !== false;
   return (
   <Card data-testid={testId} aria-labelledby={headingId} role="region" className={cn('gap-0 py-0 text-[length:inherit]', className)}>
-    <div className={cn('flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2 px-[var(--space-content-inset)] pt-[var(--space-content-inset)]', hasBody ? 'pb-[var(--space-group)]' : 'pb-[var(--space-content-inset)]')}>
+    <div data-testid={headingRowTestId} className={cn('flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2 px-[var(--space-content-inset)] pt-[var(--space-content-inset)]', hasBody ? 'pb-[var(--space-group)]' : 'pb-[var(--space-content-inset)]')}>
       {badge != null && badge !== false
         ? <div className="min-w-0 flex-[1_1_auto]">
             <div className="flex flex-wrap items-center gap-2"><h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>{badge}</div>

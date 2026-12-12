@@ -84,6 +84,19 @@ beforeEach(() => {
 });
 
 describe('RecordHistory — formatting (AC-CHG-015)', () => {
+  it('reports the loaded event count and uses the shared record empty state in activity mode', async () => {
+    repo.recordHistory.list.mockResolvedValue({ events: [], nextCursor: null });
+    const count = vi.fn();
+    renderIt({ activity: true, onCountChange: count });
+    expect(await screen.findByTestId('record-empty-state')).toHaveTextContent('No changes recorded yet');
+    await waitFor(() => expect(count).toHaveBeenLastCalledWith(0, false));
+  });
+
+  it('uses the shared empty state when an activity filter has no matches', async () => {
+    repo.recordHistory.list.mockResolvedValue({ events: [], nextCursor: null });
+    renderIt({ activity: true, kind: 'tasks' });
+    expect(await screen.findByTestId('record-empty-state')).toBeInTheDocument();
+  });
   it('the entry title keeps its compact box and shared phone hit-area target', async () => {
     repo.recordHistory.list.mockResolvedValue({ events: [ev(1, { op: 'insert' })], nextCursor: null });
     renderIt();

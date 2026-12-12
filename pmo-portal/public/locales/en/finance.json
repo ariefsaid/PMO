@@ -1281,6 +1281,7 @@
     "attribution": "Project attribution"
   },
   "record": {
+    "activity": "Activity",
     "overview": "Overview",
     "invoiceSections": "Invoice sections",
     "receiptSections": "Receipt sections"

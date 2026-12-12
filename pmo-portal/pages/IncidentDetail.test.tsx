@@ -131,6 +131,13 @@ describe('IncidentDetail — the reporter is told what happens next (walk fix JO
 });
 
 describe('IncidentDetail', () => {
+  it('uses record sections for the issue details and description', () => {
+    renderPage();
+    const details = screen.getByRole('region', { name: 'Incident detail' });
+    const description = screen.getByRole('region', { name: 'Description' });
+    expect(details).toHaveTextContent('Regional Site B');
+    expect(description).toHaveTextContent('Trip hazard near the scaffold');
+  });
   it('places the permitted next action in the record header', async () => {
     renderPage('Admin');
     const action = within(screen.getByTestId('record-header')).getByTestId('incident-advance');

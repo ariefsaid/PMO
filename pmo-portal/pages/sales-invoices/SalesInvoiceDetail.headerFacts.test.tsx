@@ -29,6 +29,7 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 const assignable = vi.hoisted(() => ({ profiles: [] as { id: string; full_name: string }[] }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: assignable.profiles }) }));
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: ({ entityType, entityId }: { entityType: string; entityId: string }) => <div data-testid="invoice-activity">{entityType}:{entityId}</div> }));
 
 // The who-next route is the server's answer; this suite mocks the seam at the repository and runs the real
 // (shipped) hook + sentence function, so the rendered names are the returned facts, not a test-side label.
@@ -97,6 +98,8 @@ it('links the project in header facts and keeps Project and Invoice date facts o
   expect(within(main).getAllByText('Project')).toHaveLength(1);
   expect(within(main).getAllByText('Invoice date')).toHaveLength(1);
   expect(screen.getByText('Customer PO')).toBeInTheDocument();
+  expect(screen.getByTestId('record-shell-side')).toContainElement(screen.getByTestId('invoice-activity'));
+  expect(screen.getByTestId('invoice-activity')).toHaveTextContent('sales_invoice:invoice-1');
 });
 
 it('keeps all four invoice lifecycle steps named in the timeline', () => {
