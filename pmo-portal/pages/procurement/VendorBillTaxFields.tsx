@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMoneyInputMask } from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { FieldError } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { formatMoneyInputValue } from '@/src/lib/format';

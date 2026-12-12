@@ -26,7 +26,7 @@ import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { groupRefIsPmoAuthored } from './groupRef';
-import { useMoneyInputMask } from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { Card, CardPad } from '@/src/components/blocks/Card';

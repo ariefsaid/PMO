@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/ui';
+import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm } from '@/src/components/blocks/form';
 import { TextField, Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
