@@ -3,7 +3,8 @@ import { LIST_STALE_TIME } from './queryPolicies';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 
 // A read the database refused (permission denied, expired/invalid token, 401/403) answers the same again: ask once.
-const REFUSED_CODES = new Set(['42501', 'PGRST301', 'PGRST302', '28000', '28P01']);
+// PGRST116 (a single-row read found no row) is the final not-found/no-access answer, not a transient failure.
+const REFUSED_CODES = new Set(['PGRST116', '42501', 'PGRST301', 'PGRST302', '28000', '28P01']);
 export function retryUnlessRefused(failureCount: number, error: unknown): boolean {
   const e = error as { code?: unknown; status?: unknown } | null;
   if ((typeof e?.code === 'string' && REFUSED_CODES.has(e.code)) || e?.status === 401 || e?.status === 403) return false;

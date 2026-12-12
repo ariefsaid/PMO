@@ -55,11 +55,17 @@ it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 
     setPricesHidden(false, true);
     const client = new QueryClient();
     const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+    const prefetchHistory = vi.spyOn(client, 'prefetchInfiniteQuery').mockResolvedValue();
     preloadForPath(`/projects/p1/${tab}`, { orgId: 'org', client, overviewAccess: { may: () => true, realRole: 'Finance' } });
     const keys = prefetch.mock.calls.map(([query]) => query.queryKey);
-    if (tab === 'activity') expect(keys).toContainEqual(['project-overview-read', 'org', 'p1', { money: true, commitments: true, budget: true }]);
-    expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
-    expect(keys.filter((key) => key[0] === 'project-overview-read')).toHaveLength(tab === 'activity' ? 1 : 0);
+    if (tab === 'activity') {
+      // Activity opens with its history page only; the header and summary reads start after first data.
+      expect(prefetchHistory.mock.calls.map(([query]) => query.queryKey)).toContainEqual(['record-history', 'org', 'project', 'p1', true, null]);
+      expect(keys).toHaveLength(0);
+    } else {
+      expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
+      expect(keys.filter((key) => key[0] === 'project-overview-read')).toHaveLength(0);
+    }
     client.clear();
   },
 );
