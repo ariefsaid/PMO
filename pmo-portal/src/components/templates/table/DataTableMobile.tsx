@@ -41,6 +41,8 @@ interface DataTableMobileCardProps<Row> {
   modelRow: TableRow<Row>;
   columns: Column<Row>[];
   targetId?: string;
+  /** The card's own `data-testid`, from the table's `rowTestId`. */
+  testId?: string;
   selected: boolean;
   isSelected: boolean;
   accessibleRowLabel: (row: Row) => string | undefined;
@@ -70,6 +72,7 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
   return a.row === b.row
     && a.rowId === b.rowId
     && a.targetId === b.targetId
+    && a.testId === b.testId
     && a.rowHref === b.rowHref
     && a.selected === b.selected
     && a.isSelected === b.isSelected
@@ -95,6 +98,7 @@ function DataTableMobileCardInner<Row>({
   modelRow,
   columns,
   targetId,
+  testId,
   selected,
   isSelected,
   accessibleRowLabel,
@@ -131,6 +135,7 @@ function DataTableMobileCardInner<Row>({
     <li
       key={rowId}
       id={targetId}
+      data-testid={testId || undefined}
       tabIndex={targetId ? -1 : undefined}
       data-record-row=""
       onClick={
@@ -262,6 +267,7 @@ export interface DataTableMobileProps<Row> {
   rowLabel?: (row: Row) => string;
   accessibleRowLabel: (row: Row) => string | undefined;
   rowTarget?: (row: Row) => string | undefined;
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
   onRowMenuOpenChange?: (open: boolean) => void;
@@ -294,6 +300,7 @@ export function DataTableMobile<Row>({
   rowLabel,
   accessibleRowLabel,
   rowTarget,
+  rowTestId,
   selectedKey,
   rowMenu,
   onRowMenuOpenChange,
@@ -362,6 +369,7 @@ export function DataTableMobile<Row>({
               modelRow={modelRow}
               columns={columns}
               targetId={rowTarget?.(modelRow.original)}
+              testId={rowTestId?.(modelRow.original)}
               selected={modelRow.id === selectedKey}
               isSelected={modelRow.getIsSelected()}
               accessibleRowLabel={live.accessibleRowLabel}

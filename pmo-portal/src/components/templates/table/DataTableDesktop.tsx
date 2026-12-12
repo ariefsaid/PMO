@@ -230,6 +230,8 @@ interface DataTableRowProps<Row> {
   modelRow: TableRow<Row>;
   columns: Column<Row>[];
   targetId?: string;
+  /** The row's own `data-testid`, from the table's `rowTestId`. */
+  testId?: string;
   selected: boolean;
   isSelected: boolean;
   accessibleRowLabel: (row: Row) => string | undefined;
@@ -258,6 +260,7 @@ function dataTableRowPropsEqual<Row>(a: Readonly<DataTableRowProps<Row>>, b: Rea
   return a.row === b.row
     && a.rowId === b.rowId
     && a.targetId === b.targetId
+    && a.testId === b.testId
     && a.rowHref === b.rowHref
     && a.selected === b.selected
     && a.isSelected === b.isSelected
@@ -284,6 +287,7 @@ function DataTableRowInner<Row>({
   modelRow,
   columns,
   targetId,
+  testId,
   selected,
   isSelected,
   accessibleRowLabel,
@@ -321,6 +325,7 @@ function DataTableRowInner<Row>({
     <tr
       key={rowId}
       id={targetId}
+      data-testid={testId || undefined}
       tabIndex={targetId ? -1 : undefined}
       onClick={
         onActivate
@@ -415,6 +420,7 @@ interface DataTableTableBodyProps<Row> {
   groupHeader?: (label: string, rows: Row[]) => React.ReactNode;
   groupHeaderSpan: boolean;
   rowTarget?: (row: Row) => string | undefined;
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   accessibleRowLabel: (row: Row) => string | undefined;
   onActivate?: (row: Row) => void;
@@ -504,6 +510,7 @@ function DataTableTableBodyInner<Row>({
   groupHeader,
   groupHeaderSpan,
   rowTarget,
+  rowTestId,
   selectedKey,
   accessibleRowLabel,
   onActivate,
@@ -549,6 +556,7 @@ function DataTableTableBodyInner<Row>({
               modelRow={modelRow}
               columns={columns}
               targetId={rowTarget?.(modelRow.original)}
+              testId={rowTestId?.(modelRow.original)}
               selected={modelRow.id === selectedKey}
               isSelected={modelRow.getIsSelected()}
               accessibleRowLabel={accessibleRowLabel}
@@ -589,6 +597,7 @@ export interface DataTableDesktopProps<Row> {
   rowLabel?: (row: Row) => string;
   accessibleRowLabel: (row: Row) => string | undefined;
   rowTarget?: (row: Row) => string | undefined;
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
   onRowMenuOpenChange?: (open: boolean) => void;
@@ -629,6 +638,7 @@ export function DataTableDesktop<Row>({
   rowLabel,
   accessibleRowLabel,
   rowTarget,
+  rowTestId,
   selectedKey,
   rowMenu,
   onRowMenuOpenChange,
@@ -905,6 +915,7 @@ export function DataTableDesktop<Row>({
           groupHeader={groupHeader}
           groupHeaderSpan={groupHeaderSpan}
           rowTarget={rowTarget}
+          rowTestId={rowTestId}
           selectedKey={selectedKey}
           accessibleRowLabel={live.accessibleRowLabel}
           onActivate={onActivate ? live.onActivate : undefined}

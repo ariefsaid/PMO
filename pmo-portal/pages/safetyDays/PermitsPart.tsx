@@ -46,7 +46,7 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean 
     } catch (err) { fail(err); }
   };
   return (
-    <RecordSection title={t('permits.title', 'Permit to work')} data-testid="safety-permits">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('permits.title', 'Permit to work')} data-testid="safety-permits">
       {detail.permits.length === 0 && <p className="text-muted-foreground">{t('permits.none', 'No permit recorded')}</p>}
       <ul className="divide-y divide-border">
         {detail.permits.map((p) => (
@@ -68,7 +68,7 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean 
         ))}
       </ul>
       {editable && (
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void add(); }}>
+        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void add(); }}>
           <TextField label={t('permits.number', 'Permit number')} value={number} onChange={setNumber} required />
           {(types.data?.length ?? 0) > 0 && (
             <SelectField label={t('permits.type', 'Permit type')} value={typeId} onChange={setTypeId} options={[{ value: '', label: t('permits.typeNone', 'No type') }, ...(types.data ?? []).map((x) => ({ value: x.id, label: x.label }))]} />

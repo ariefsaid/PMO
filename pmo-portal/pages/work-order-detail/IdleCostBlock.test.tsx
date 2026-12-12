@@ -18,6 +18,16 @@ const row = (o: object) => ({ workOrderId: 'A', reasonId: 'r1', reasonLabel: 'Ra
 beforeEach(() => { setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); h.rows = []; });
 
 describe('idle cost block', () => {
+  it('keeps each reason and its total readable in phone cards', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      h.rows = [row({ peopleAmount: '281250.00', equipmentAmount: '50000.00', amount: '331250.00' })];
+      render(<IdleCostBlock projectId="p1" workOrderId="A" testId="idle" />);
+      expect(screen.getByTestId('idle-r1').textContent).toContain(formatTableMoney('50000.00', 'IDR'));
+      expect(screen.getByTestId('idle-total').textContent).toContain(formatTableMoney('331250.00', 'IDR'));
+      expect(screen.getByTestId('idle-r1')).toHaveTextContent('Equipment');
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('offers retry for unavailable idle costs and keeps successful empty output', async () => {
     h.error = true;
     try {

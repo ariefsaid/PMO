@@ -6,6 +6,7 @@ import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { usePermission } from '@/src/auth/usePermission';
@@ -158,30 +159,35 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
 
   const sourceText = (l: CostAmountLine) => t(`source.${l.source}`, l.source);
 
+  const basisColumns: Column<CostAmountLine>[] = [
+    {
+      key: 'record',
+      header: t('col.record', 'Record'),
+      rowHeader: true,
+      cell: (l) => <>{sourceText(l)}{l.reference ? ` ${l.reference}` : ''}</>,
+    },
+    { key: 'discipline', header: t('col.discipline', 'Discipline'), cell: (l) => disciplineName(l.disciplineId) },
+    {
+      key: 'amount',
+      header: t('col.amount', 'Amount'),
+      align: 'num',
+      cell: (l) => l.amount !== null && l.currency ? money(l.amount, l.currency)
+        : l.quantity !== null ? `${formatNumberExact(l.quantity)} ${l.quantityUnit === 'days' ? t('days', 'd') : t('hours', 'h')}` : '',
+    },
+    { key: 'counts', header: t('col.counted', 'How it counts'), cell: (l) => reasonText(l) },
+  ];
   const basisTable = (lines: CostAmountLine[], id: string) => (
-    <div id={id} className="overflow-x-auto py-2">
+    <div id={id} className="py-2">
       {lines.length === 0
         ? <p className="text-sm text-muted-foreground">{t('noLines', 'No cost records yet.')}</p>
-        : <table className="w-full text-sm">
-          <caption className="sr-only">{t('basisCaption', 'Cost records behind these figures')}</caption>
-          <thead><tr className="text-left text-muted-foreground">
-            <th scope="col" className="py-1 pr-4 font-normal">{t('col.record', 'Record')}</th>
-            <th scope="col" className="py-1 pr-4 font-normal">{t('col.discipline', 'Discipline')}</th>
-            <th scope="col" className="py-1 pr-4 text-right font-normal">{t('col.amount', 'Amount')}</th>
-            <th scope="col" className="py-1 font-normal">{t('col.counted', 'How it counts')}</th>
-          </tr></thead>
-          <tbody>{lines.map((l, i) => (
-            <tr key={`${l.source}:${l.recordId ?? `${l.reason}-${i}`}`} className="border-t border-border">
-              <td className="py-1 pr-4">{sourceText(l)}{l.reference ? ` ${l.reference}` : ''}</td>
-              <td className="py-1 pr-4">{disciplineName(l.disciplineId)}</td>
-              <td className="py-1 pr-4 text-right tabular-nums">
-                {l.amount !== null && l.currency ? money(l.amount, l.currency)
-                  : l.quantity !== null ? `${formatNumberExact(l.quantity)} ${l.quantityUnit === 'days' ? t('days', 'd') : t('hours', 'h')}` : ''}
-              </td>
-              <td className="py-1">{reasonText(l)}</td>
-            </tr>
-          ))}</tbody>
-        </table>}
+        : <DataTable<CostAmountLine> tableId="work-order-plan-vs-actual"
+          embedded
+          sortable={false}
+          rows={lines}
+          columns={basisColumns}
+          rowKey={(l) => `${l.source}:${l.recordId ?? `${l.reason}-${lines.indexOf(l)}`}`}
+          accessibleName={t('basisCaption', 'Cost records behind these figures')}
+        />}
     </div>
   );
 

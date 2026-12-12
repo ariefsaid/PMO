@@ -12,7 +12,8 @@ import { DocumentViewerProvider } from '@/src/components/documents';
 import { AppError } from '@/src/lib/appError';
 
 // ── Repository-seam-backed hooks are mocked; the tab is the unit under test. ──
-const { listState, childDocs, mutations, fileUploadState, revisionState, repositoryState, profilesState } = vi.hoisted(() => ({
+const { listState, childDocs, mutations, fileUploadState, revisionState, repositoryState, profilesState, pagingState } = vi.hoisted(() => ({
+  pagingState: { useRealHook: false },
   listState: {
     data: [] as unknown[],
     isPending: false,
@@ -40,7 +41,7 @@ const { listState, childDocs, mutations, fileUploadState, revisionState, reposit
     createRevision: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
   },
   repositoryState: {
-    document: { getSignedUrl: vi.fn() },
+    document: { getSignedUrl: vi.fn(), listRegisterPage: vi.fn() },
   },
   profilesState: {
     data: [
@@ -72,15 +73,20 @@ vi.mock('@/src/lib/m365/graphClient', async (orig) => ({
   listChildren: (...args: unknown[]) => listChildren(...args),
 }));
 
-vi.mock('@/src/hooks/useDocuments', () => ({
-  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
-  useDocuments: () => listState,
-  useDocumentMutations: () => ({ ...mutations, refresh }),
-  useChildDocument: (parentId: string | null) => ({
-    data: parentId ? childDocs[parentId] ?? null : null,
-    isPending: false,
-  }),
-}));
+vi.mock('@/src/hooks/useDocuments', async (importOriginal) => {
+  const actualDocumentsHook = await importOriginal<typeof import('@/src/hooks/useDocuments')>();
+  return {
+    useDocumentRegisterPage: (projectId: string, options: DocumentRegisterPageOptions) => pagingState.useRealHook
+      ? actualDocumentsHook.useDocumentRegisterPage(projectId, options)
+      : mockDocumentRegisterPage(listState, options),
+    useDocuments: () => listState,
+    useDocumentMutations: () => ({ ...mutations, refresh }),
+    useChildDocument: (parentId: string | null) => ({
+      data: parentId ? childDocs[parentId] ?? null : null,
+      isPending: false,
+    }),
+  };
+});
 
 vi.mock('@/src/hooks/useFileUpload', () => ({
   useFileUpload: () => fileUploadState,
@@ -206,6 +212,8 @@ const renderTab = (role: Role = 'Admin', uid = 'admin-1', initialEntry = '/', sh
 };
 
 beforeEach(() => {
+  pagingState.useRealHook = false;
+  testQueryClient.clear();
   destinationState.value = { kind: 'private' };
   listState.data = seed;
   listState.isPending = false;
@@ -773,7 +781,7 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     expect(await findToastAnnouncement('alert', /can no longer take one/)).toBeTruthy();
   });
 
-  it('#3152: the add form never drops its file silently when the destination is unknown — it says why', async () => {
+  it('#3152/#3487: with the destination unknown, the add form refuses the file out loud and creates nothing', async () => {
     mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
     fileUploadState.upload.mutateAsync.mockClear();
     destinationState.value = { kind: 'unknown' }; // the settings read failed before the create
@@ -784,10 +792,10 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     const file = new File(['%PDF'], 'found.pdf', { type: 'application/pdf' });
     await userEvent.upload(within(dialog).getByLabelText('File'), file);
     await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
-    await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalled());
-    // the row is created, but the file it carried is refused out loud, never dropped quietly
-    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
+    // #3487: the file is refused out loud BEFORE any row exists, so no empty Draft is left behind
     expect(await findToastAnnouncement('alert', /Could not tell where to store files yet/)).toBeTruthy();
+    expect(mutations.create.mutateAsync).not.toHaveBeenCalled();
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
     // Q2: the dialog stays open with the refusal, and no "Document added" success is announced
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
@@ -803,9 +811,55 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     await userEvent.upload(within(dialog).getByLabelText('File'), new File(['%PDF'], 'found.pdf', { type: 'application/pdf' }));
     await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
     await waitFor(() => expect(fileUploadState.upload.mutateAsync).toHaveBeenCalled());
-    // the row exists, so this must not read as a failed save — but it must not read as a success either
+    // F3: the upload failed, so the entry it made was taken away: this must not read as a success
     expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#3487: after a failed attach, a retry uploads to the same entry and creates no second row', async () => {
+    mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
+    // F3: this is the path that remains when the database refuses to remove the created entry.
+    mutations.remove.mutateAsync.mockRejectedValueOnce(new AppError('permission denied', '42501'));
+    fileUploadState.upload.mutateAsync.mockReset()
+      .mockRejectedValueOnce(new AppError('storage unreachable', 'NETWORK'))
+      .mockResolvedValueOnce(undefined);
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    await userEvent.upload(within(dialog).getByLabelText('File'), new File(['%PDF'], 'found.pdf', { type: 'application/pdf' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    expect(await findToastAnnouncement('alert', /saved without its file/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(fileUploadState.upload.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ docId: 'new-1' }));
+    expect(mutations.create.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(await findToastAnnouncement('status', /Document added/)).toBeTruthy();
+  });
+
+  it('F3: a failed upload removes the entry it just created and leaves the typed details for a retry', async () => {
+    mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
+    mutations.remove.mutateAsync.mockReset().mockResolvedValue(undefined);
+    fileUploadState.upload.mutateAsync.mockReset()
+      .mockRejectedValueOnce(new AppError('storage unreachable', 'NETWORK'))
+      .mockResolvedValueOnce(undefined);
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    await userEvent.upload(within(dialog).getByLabelText('File'), new File(['%PDF'], 'found.pdf', { type: 'application/pdf' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    // the empty Draft the create made is taken away again, so the register holds no new entry
+    expect(await findToastAnnouncement('alert', /no document was added/)).toBeTruthy();
+    expect(mutations.remove.mutateAsync).toHaveBeenCalledWith('new-1');
+    expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
+    // the person retries with the details and the file they already typed
+    expect(within(dialog).getByLabelText(/Title/i)).toHaveValue('Foundation Drawing');
+    mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-2' });
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(fileUploadState.upload.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ docId: 'new-2' }));
+    expect(await findToastAnnouncement('status', /Document added/)).toBeTruthy();
   });
 });
 
@@ -1641,6 +1695,24 @@ describe('DocumentsTab — Folders view (#2806 AC-DOCTREE-001)', () => {
       drive_id: 'drive-1', item_id: 'file-9', name: 'Survey.pdf', item_kind: 'file', modified_at: '2026-06-02T00:00:00Z', size: 2048,
       web_url: 'https://tenant.sharepoint.com/sites/project/ReferenceSet/Survey.pdf', parent_path: null, content_tag: null, sharepoint_ids: null,
     }] });
+  });
+
+  it('opens a folder outside the paged rows and still switches to register and grouped views', async () => {
+    pagingState.useRealHook = true;
+    repositoryState.document.listRegisterPage.mockResolvedValue({
+      rows: [seed[0]], total: 51, registerTotal: 51, categories: ['Drawing', 'Reference'],
+      folders: [linkedFolder], lineage: [], drawer: null, missing: 0, expired: 0,
+    });
+    renderTab();
+
+    expect(await screen.findByRole('button', { name: 'Reference set' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Folders' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(await within(await screen.findByRole('table')).findByText('Site Plan')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Grouped' }));
+    expect(await screen.findByRole('button', { name: /^Drawing\s*1$/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Folders' }));
+    expect(await screen.findByRole('button', { name: 'Reference set' })).toBeInTheDocument();
   });
 
   it('opens the linked folder when its register row falls beyond the first page', async () => {

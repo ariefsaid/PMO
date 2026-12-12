@@ -4,6 +4,7 @@ import { Card } from '@/src/components/shadcn/card';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import { BAR_TONE, FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
+import { ICON_TONE } from './iconTone';
 
 export interface StatTile {
   label: React.ReactNode;
@@ -157,7 +158,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
           {tiles.map((t, i) => (
             <div key={i} data-testid="stat-tile" data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
               <div className="flex min-w-0 items-center gap-2">
-                {t.icon && <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-card/70 [&_svg]:size-4">{t.icon}</span>}
+                {t.icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[t.highlight ?? 'neutral'])}>{t.icon}</span>}
                 <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
               </div>
               <div className={cn(FIGURE_LINE_CLASS, 'text-page font-semibold', t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>

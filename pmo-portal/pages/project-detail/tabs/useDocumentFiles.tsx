@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
 import { FileCell } from '@/src/components/FileCell';
@@ -48,17 +48,23 @@ export function useDocumentFiles(
   /** One dispatch for every document-file pick (#3152 / quality Q1): a refused or unplaceable file
    * always says why, out loud — it never lands silently. Resolves `true` only when the upload was
    * actually dispatched and landed; a failed upload stays classified on the row's file cell. */
-  const dispatchUpload = (docId: string, file: File, oldPath: string | null): Promise<boolean> => {
+  /** True when the file may be stored now; otherwise says why, out loud. */
+  const canStore = (file: File): boolean => {
     const validation = validateFile(file);
     if (!validation.ok) {
       toast(validation.message ?? t('projectDetail.documents.fileValidationFailed', 'File validation failed'), undefined, 'warning');
-      return Promise.resolve(false);
+      return false;
     }
     // The destination can turn unknown while a chooser or the add form is open: never fall back to private storage on a guess.
     if (destination.kind === 'unknown') {
       toast(t('projectDetail.documents.uploadDestinationUnknown', 'Could not tell where to store files yet. Wait a moment and try again.'), undefined, 'warning');
-      return Promise.resolve(false);
+      return false;
     }
+    return true;
+  };
+
+  const dispatchUpload = (docId: string, file: File, oldPath: string | null): Promise<boolean> => {
+    if (!canStore(file)) return Promise.resolve(false);
     return upload.mutateAsync({
       docId,
       file,
@@ -105,6 +111,36 @@ export function useDocumentFiles(
    * Quality Q1/Q2: the attach refuses out loud (never silently) and the promise settles only when the
    * file landed or was refused, so the caller cannot announce success before the file is there. */
   const uploadNewFile = (docId: string, file: File): Promise<boolean> => dispatchUpload(docId, file, null);
+
+  /** #3487/F3: the add form's create and attach as one step. A file that cannot be stored is refused before
+   * any row exists. When the upload fails after the create, `discard` takes that just-created entry away
+   * again, so a failed upload leaves no empty Draft behind and the form's details are retried onto a new
+   * entry. Where the database refuses the removal (only an Admin may delete a document), the entry is kept
+   * and the next try in the same dialog uploads to it, so a retry never makes a second row. Call
+   * `resetCreate` when the dialog closes. */
+  const savedWithoutFile = useRef<string | null>(null);
+  const createWithFile = async (
+    create: () => Promise<{ id: string }>,
+    file?: File,
+    discard?: (id: string) => Promise<unknown>,
+  ): Promise<boolean> => {
+    if (file && !canStore(file)) return false;
+    const id = savedWithoutFile.current ?? (await create()).id;
+    if (file && !(await uploadNewFile(id, file))) {
+      const removed = discard ? await discard(id).then(() => true).catch(() => false) : false;
+      if (removed) {
+        savedWithoutFile.current = null;
+        toast(t('projectDetail.documents.uploadFailedNothingAdded', 'The file upload failed, so no document was added. Your details and file are still here: click Add document to try again.'), undefined, 'warning');
+      } else {
+        savedWithoutFile.current = id;
+        toast(t('projectDetail.documents.savedWithoutFile', 'The document was saved without its file. Click Add document again to retry the upload.'), undefined, 'warning');
+      }
+      return false;
+    }
+    savedWithoutFile.current = null;
+    return true;
+  };
+  const resetCreate = useCallback(() => { savedWithoutFile.current = null; }, []);
 
   const handleUploadClick = (docId: string) => {
     const doc = all.find((item) => item.id === docId);
@@ -189,5 +225,5 @@ export function useDocumentFiles(
     );
   }, [canEditDoc, cancelUpload, clientUploadErrors, destinationKind, progress, uploadErrors]);
 
-  return { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
+  return { fileInputRef, handleFileSelected, createWithFile, resetCreate, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
 }

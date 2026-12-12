@@ -12,6 +12,8 @@ import { formatPercent } from '@/src/lib/format';
 import { monthStart } from '../equipment/equipmentWeek';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 
+import { DataTable, type Column } from '@/src/components/templates/table';
+
 /**
  * Attendance rate per crew and period against the organisation's target (#2706, FR-ATR-004..013).
  *
@@ -72,6 +74,24 @@ const AttendanceRate: React.FC = () => {
 
   const targetValue = target.data ?? null;
   const rows = report.data ?? [];
+  const columns: Column<CrewAttendanceRateRow>[] = [
+    { key: 'crew', header: t('crews:rate.crew', 'Crew'), kind: 'primary', rowHeader: true,
+      cell: (row) => (
+        <span className="flex flex-wrap items-center gap-2">
+          {row.crew_code} · {row.crew_name}
+          {isBelowTarget(row) && <BelowTarget />}
+        </span>
+      ) },
+    { key: 'expected', header: t('crews:rate.expected', 'Expected days'), kind: 'number', size: 110, minSize: 96, cell: (row) => count(row.expected_days) },
+    { key: 'present', header: t('crews:rate.present', 'Present'), kind: 'number', size: 96, minSize: 80, cell: (row) => count(row.present_days) },
+    { key: 'absent', header: t('crews:rate.absent', 'Absent'), kind: 'number', size: 96, minSize: 80, cell: (row) => count(row.absent_days) },
+    { key: 'leave', header: t('crews:rate.leave', 'Leave'), kind: 'number', size: 96, minSize: 80, cell: (row) => count(row.leave_days) },
+    { key: 'offRotation', header: t('crews:rate.offRotation', 'Off rotation'), kind: 'number', size: 110, minSize: 96, cell: (row) => count(row.off_rotation_days) },
+    { key: 'noRecord', header: t('crews:rate.noRecord', 'No record'), kind: 'number', size: 110, minSize: 96, cell: (row) => count(row.no_record_days) },
+    { key: 'rate', header: t('crews:rate.rate', 'Attendance rate'), kind: 'number', size: 130, minSize: 104, keepWhenBlank: true, cell: (row) => rateText(row.rate) },
+    { key: 'target', header: t('crews:rate.target', 'Target'), kind: 'number', size: 96, minSize: 80, keepWhenBlank: true,
+      cell: () => (targetValue === null ? '—' : formatPercent(targetValue / 100, 2)) },
+  ];
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,200px)_minmax(0,200px)]">
@@ -92,45 +112,8 @@ const AttendanceRate: React.FC = () => {
         </ul>
       ) : (
         <Card>
-          <CardPad>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-muted-foreground">
-                    <th scope="col" className="py-2 pr-3 font-normal">{t('crews:rate.crew', 'Crew')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.expected', 'Expected days')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.present', 'Present')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.absent', 'Absent')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.leave', 'Leave')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.offRotation', 'Off rotation')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.noRecord', 'No record')}</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-normal">{t('crews:rate.rate', 'Attendance rate')}</th>
-                    <th scope="col" className="py-2 text-right font-normal">{t('crews:rate.target', 'Target')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.crew_id} className="border-t border-border">
-                      <th scope="row" className="py-2 pr-3 text-left font-medium">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {row.crew_code} · {row.crew_name}
-                          {isBelowTarget(row) && <BelowTarget />}
-                        </span>
-                      </th>
-                      <td className="py-2 pr-3 text-right tabular-nums">{count(row.expected_days)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{count(row.present_days)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{count(row.absent_days)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{count(row.leave_days)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{count(row.off_rotation_days)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{count(row.no_record_days)}</td>
-                      <td className="py-2 pr-3 text-right font-semibold tabular-nums">{rateText(row.rate)}</td>
-                      <td className="py-2 text-right tabular-nums">{targetValue === null ? '—' : formatPercent(targetValue / 100, 2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardPad>
+          <DataTable<CrewAttendanceRateRow> embedded sortable={false} rows={rows} columns={columns}
+            rowKey={(row) => row.crew_id} tableId="attendance-rate-table" />
         </Card>
       ))}
       {!rangeInvalid && report.isSuccess && rows.length > 0 && (

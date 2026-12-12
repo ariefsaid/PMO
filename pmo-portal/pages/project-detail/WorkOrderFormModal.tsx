@@ -1,10 +1,9 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
-import { TextField, TextArea, SelectField, Combobox } from '@/src/components/blocks/fields';
+import { NumberField, TextField, TextArea, SelectField, Combobox } from '@/src/components/blocks/fields';
 import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { currencySymbol, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -92,6 +91,10 @@ const validate = (
       'projectDetail.workOrderForm.errors.inclusiveTaxTooLarge',
       'An inclusive order value already contains its tax, so the tax cannot be larger than the value itself',
     );
+  }
+  // #3485: same rule as the database check on work_orders (end_date >= start_date when both are set).
+  if (v.startDate && v.endDate && v.endDate < v.startDate) {
+    errors.endDate = t('projectDetail.workOrderForm.errors.endBeforeStart', 'End date must be on or after the start date.');
   }
   return errors;
 };
@@ -198,6 +201,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
     if (form.errors.taxTreatment)
       items.push({ fieldId: treatmentField.id, message: form.errors.taxTreatment });
     if (form.errors.taxAmount) items.push({ fieldId: taxField.id, message: form.errors.taxAmount });
+    if (form.errors.endDate) items.push({ fieldId: endField.id, message: form.errors.endDate });
     return items.length > 0 ? items : undefined;
   })();
 
@@ -350,6 +354,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
             value={endField.value}
             onChange={endField.onChange}
             onBlur={endField.onBlur}
+            error={endField.error}
           />
           {showAreas && (
             <SelectField
@@ -422,7 +427,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
               </> : chosenProject ? <>
                 <p>{t('projectDetail.workOrderForm.setupMissing', 'Project tax is not configured. Ask Finance, an Executive or an Admin to set it up.')}</p>
                 <div className="flex flex-wrap items-center gap-x-3">
-                <a className="inline-flex min-h-11 items-center text-primary-text underline underline-offset-2" href={`/projects/${encodeURIComponent(chosenProject.value)}`} target="_blank" rel="noopener noreferrer">{t('projectDetail.workOrderForm.openTaxSetup', 'Open project tax setup (new tab)')}</a>
+                <a className="inline-flex min-h-11 items-center text-primary-text underline underline-offset-2" href={`/projects/${encodeURIComponent(chosenProject.value)}?edit=contract-value`} target="_blank" rel="noopener noreferrer">{t('projectDetail.workOrderForm.openTaxSetup', 'Open project tax setup (new tab)')}</a>
                 {project?.refresh && <button type="button" className="min-h-11 text-primary-text underline underline-offset-2 disabled:opacity-60" disabled={refreshingTax} onClick={() => { void refreshProjectTax(); }}>
                   {refreshingTax ? t('projectDetail.workOrderForm.refreshingTax', 'Refreshing project tax…') : t('projectDetail.workOrderForm.refreshTax', 'Refresh project tax')}
                 </button>}

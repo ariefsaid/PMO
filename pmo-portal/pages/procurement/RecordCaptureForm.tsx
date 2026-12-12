@@ -19,7 +19,7 @@ import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
 import React, { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { DateField } from '@/src/components/blocks/fields';
-import { useMoneyInputMask } from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';

@@ -1,12 +1,11 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { NumberField } from '@/src/components/ui';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormLine, FormLines } from '@/src/components/templates/FormLines';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useEntityForm } from '@/src/components/blocks/form';

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -91,7 +92,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const figure = (testId: string, label: string, value: React.ReactNode, caption?: React.ReactNode) => (
     <div key={testId} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1">
       <dt className="self-end text-muted-foreground">{label}</dt>
-      <dd className="self-start text-metric font-semibold tabular-nums" data-testid={testId}>{value}</dd>
+      <dd className="self-start text-metric font-semibold tabular-nums [overflow-wrap:anywhere]" data-testid={testId}>{value}</dd>
       {caption}
     </div>
   );
@@ -113,12 +114,22 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
     );
   }
 
-  // Phone: each day is a card (its date over labelled figures); wider screens read one table.
-  const cell = 'py-2.5 text-right align-baseline tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:py-0.5 max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
   const L = {
     target: t('daily.target', 'Target'), actual: t('daily.actual', 'Actual'), gap: t('daily.dayGap', 'Gap'),
     total: t('daily.cost.total', 'Cost'), net: t('daily.cost.net', 'Revenue less cost'),
   };
+  type Day = (typeof rows)[number];
+  const columns: Column<Day>[] = [
+    { key: 'day', header: t('daily.day', 'Day'), rowHeader: true, cell: (d) => <>{formatDay(d.date)}{d.listed && <div className="font-normal text-muted-foreground" data-testid={`wo-daily-nonworking-${d.date}`}>{d.nonWorkingLabel ? t('daily.nonWorkingLabelled', 'Non-working day: {{label}}', { label: d.nonWorkingLabel }) : t('daily.nonWorking', 'Non-working day')}</div>}</> },
+    { key: 'target', header: L.target, align: 'num', keepWhenBlank: true, cell: (d) => <div>{d.hasTarget ? money(d.target) : '—'}</div> },
+    { key: 'actual', header: L.actual, align: 'num', cell: (d) => waiting(d) ? <span className="text-muted-foreground">{t('daily.waiting', 'Waiting for validation')}</span> : <span>{money(d.actual)}{d.pendingReports > 0 && <span className="block text-muted-foreground">{t('daily.dayPending', '{{count}} not yet validated', { count: d.pendingReports })}</span>}</span> },
+    { key: 'gap', header: L.gap, align: 'num', keepWhenBlank: true, cell: (d) => <div>{d.hasTarget && !waiting(d) ? gapWords(d.gap) : '—'}</div> },
+    ...costCols.map((k): Column<Day> => ({ key: k, header: t(`daily.cost.${k}`, k), align: 'num', keepWhenBlank: true, cell: (d) => <div data-testid={`wo-daily-cost-${k}-${d.date}`}>{costFigure(daily?.days[d.date]?.[k])}</div> })),
+    ...(hasCostTotal ? [
+      { key: 'total', header: L.total, align: 'num' as const, keepWhenBlank: true, cell: (d: Day) => <div data-testid={`wo-daily-cost-total-${d.date}`}>{costFigure(daily?.days[d.date]?.total)}</div> },
+      { key: 'net', header: L.net, align: 'num' as const, keepWhenBlank: true, cell: (d: Day) => { const amount = daily?.days[d.date]?.total; return <div data-testid={`wo-daily-cost-net-${d.date}`}>{typeof amount === 'number' ? money(toMoney((Math.round(Number(d.actual) * 100) - Math.round(amount * 100)) / 100)) : '—'}</div>; } },
+    ] : []),
+  ];
   return (
     <div className="flex flex-col gap-[var(--space-section)]" data-testid="wo-page-daily-target">
       <RecordSection title={title} actions={nav}>
@@ -163,47 +174,11 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
         )}
         <div className="mt-4" data-testid="wo-daily-days">
         {rows.length === 0 ? <p className="text-control text-muted-foreground">{shown.length === 0 ? t('daily.empty', 'No working days in this month.') : t('daily.allQuiet', 'No day in {{month}} has a target, revenue or cost yet.', { month: monthLabel })}</p> : (
-          <table className="w-full text-control max-sm:block" data-testid="wo-daily-table">
-            <caption className="sr-only">{t('daily.caption', 'Daily target and actual for {{month}}', { month: monthLabel })}</caption>
-            <thead className="max-sm:sr-only"><tr className="text-right text-muted-foreground">
-              <th scope="col" className="pb-2 pr-4 text-left font-normal">{t('daily.day', 'Day')}</th>
-              <th scope="col" className="pb-2 pr-4 font-normal">{L.target}</th>
-              <th scope="col" className="pb-2 pr-4 font-normal">{L.actual}</th>
-              <th scope="col" className={`pb-2 font-normal ${costCols.length || hasCostTotal ? 'pr-4' : ''}`}>{L.gap}</th>
-              {costCols.map((k) => <th key={k} scope="col" className="pb-2 pr-4 font-normal">{t(`daily.cost.${k}`, k)}</th>)}
-              {hasCostTotal && <th scope="col" className="pb-2 pr-4 font-normal">{L.total}</th>}
-              {hasCostTotal && <th scope="col" className="pb-2 font-normal">{L.net}</th>}
-            </tr></thead>
-            <tbody className="max-sm:block">
-              {rows.map((d) => {
-                const dayCost = daily?.days[d.date];
-                return (
-                  <tr key={d.date} className="border-t border-border max-sm:block max-sm:py-3" data-testid={`wo-daily-row-${d.date}`}>
-                    <th scope="row" className="py-2.5 pr-4 text-left align-baseline font-normal whitespace-nowrap max-sm:block max-sm:pb-1 max-sm:font-medium">
-                      {formatDay(d.date)}
-                      {d.listed && (
-                        <div className="font-normal whitespace-normal text-muted-foreground" data-testid={`wo-daily-nonworking-${d.date}`}>
-                          {d.nonWorkingLabel ? t('daily.nonWorkingLabelled', 'Non-working day: {{label}}', { label: d.nonWorkingLabel }) : t('daily.nonWorking', 'Non-working day')}
-                        </div>
-                      )}
-                    </th>
-                    <td className={`${cell} pr-4 whitespace-nowrap max-sm:pr-0`} data-label={L.target}>{d.hasTarget ? money(d.target) : '—'}</td>
-                    <td className={`${cell} pr-4 whitespace-nowrap max-sm:pr-0`} data-label={L.actual}>
-                      {/* #3133: a day whose only revenue waits for validation is waiting, not 0 (the summary counts validated reports only). */}
-                      {waiting(d) ? <span className="text-muted-foreground">{t('daily.waiting', 'Waiting for validation')}</span>
-                        : <span>{money(d.actual)}{d.pendingReports > 0 && <span className="block whitespace-normal text-muted-foreground">{t('daily.dayPending', '{{count}} not yet validated', { count: d.pendingReports })}</span>}</span>}
-                    </td>
-                    <td className={`${cell} whitespace-nowrap ${costCols.length || hasCostTotal ? 'pr-4 max-sm:pr-0' : ''}`} data-label={L.gap}>{d.hasTarget && !waiting(d) ? gapWords(d.gap) : '—'}</td>
-                    {costCols.map((k) => <td key={k} className={`${cell} pr-4 max-sm:pr-0`} data-label={t(`daily.cost.${k}`, k)} data-testid={`wo-daily-cost-${k}-${d.date}`}>{costFigure(dayCost?.[k])}</td>)}
-                    {hasCostTotal && <td className={`${cell} pr-4 max-sm:pr-0`} data-label={L.total} data-testid={`wo-daily-cost-total-${d.date}`}>{costFigure(dayCost?.total)}</td>}
-                    {hasCostTotal && <td className={`${cell} font-medium`} data-label={L.net} data-testid={`wo-daily-cost-net-${d.date}`}>
-                      {typeof dayCost?.total === 'number' ? money(toMoney((Math.round(Number(d.actual) * 100) - Math.round(dayCost.total * 100)) / 100)) : '—'}
-                    </td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div data-testid="wo-daily-table" className="min-w-0">
+            <DataTable tableId="daily-target-view" embedded compactRows sortable={false} cardValuesEnd
+              accessibleName={t('daily.caption', 'Daily target and actual for {{month}}', { month: monthLabel })}
+              rows={rows} columns={columns} rowKey={(d) => d.date} rowTestId={(d) => `wo-daily-row-${d.date}`} />
+          </div>
         )}
         {(quiet > 0 || unreadable > 0 || undated !== null) && (
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-control text-muted-foreground">

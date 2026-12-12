@@ -12,6 +12,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { CanWrite } from '@/src/auth/usePermission';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';
@@ -189,93 +190,90 @@ export default function PersonClearance() {
       onChange={() => undefined}
       ariaLabel={sectionLabel}
       idBase={`clearance-${personId}`}
-      back={{ label: t('clearance.person.back', 'Back to Clearance'), onBack: () => navigate('/clearance'), testId: 'clearance-back' }}
+      back={{ label: t('clearance.navLabel', 'Clearance'), onBack: () => navigate('/clearance'), testId: 'clearance-back' }}
     >
-      <section aria-labelledby="clearance-checklist-heading" className="mt-4">
-        <h2 id="clearance-checklist-heading" className="text-group font-semibold">{t('clearance.person.heading', 'Cleared-for-site checklist')}</h2>
-        <div className="mt-3">
-          {checklist.isError || due.isError ? <ListState variant="error" title={t('clearance.person.loadError', 'Couldn’t load this checklist')} onRetry={() => { void checklist.refetch(); void due.refetch(); }} />
-            : checklist.isPending ? <ListState variant="loading" rows={4} />
-            : checklist.data.length === 0 ? (
-              <ListState variant="empty" title={t('clearance.person.emptyTitle', 'No checklist items yet')}
-                sub={t('clearance.person.emptySub', 'An Admin lists what a person needs under Clearance; the items then appear here.')} />
-            ) : (
-              <>
-              {openIds.length > 1 && (
-                <CanWrite action="edit" entity="personClearance">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <Checkbox checked={pickedIds.length === 0 ? false : pickedIds.length === openIds.length ? true : 'mixed'}
-                      onChange={(on) => setPicked(on ? new Set(openIds) : new Set())} label={t('clearance.person.selectAll', 'Select all open items')} />
-                    {pickedIds.length > 0 && (
-                      <Button size="sm" onClick={() => setBulk(true)}>{t('clearance.person.recordSelected', 'Record {{count}} selected', { count: pickedIds.length })}</Button>
+      <RecordSection title={sectionLabel} headingId="clearance-checklist-heading" className="mt-4">
+        {checklist.isError || due.isError ? <ListState variant="error" title={t('clearance.person.loadError', 'Couldn’t load this checklist')} onRetry={() => { void checklist.refetch(); void due.refetch(); }} />
+          : checklist.isPending ? <ListState variant="loading" rows={4} />
+          : checklist.data.length === 0 ? (
+            <ListState variant="empty" title={t('clearance.person.emptyTitle', 'No checklist items yet')}
+              sub={t('clearance.person.emptySub', 'An Admin lists what a person needs under Clearance; the items then appear here.')} />
+          ) : (
+            <>
+            {openIds.length > 1 && (
+              <CanWrite action="edit" entity="personClearance">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <Checkbox checked={pickedIds.length === 0 ? false : pickedIds.length === openIds.length ? true : 'mixed'}
+                    onChange={(on) => setPicked(on ? new Set(openIds) : new Set())} label={t('clearance.person.selectAll', 'Select all open items')} />
+                  {pickedIds.length > 0 && (
+                    <Button size="sm" onClick={() => setBulk(true)}>{t('clearance.person.recordSelected', 'Record {{count}} selected', { count: pickedIds.length })}</Button>
+                  )}
+                </div>
+              </CanWrite>
+            )}
+            <ul className="divide-y divide-border">
+              {checklist.data.map((row) => {
+                const itemDue = dueByItem.get(row.item_id);
+                const hasRecord = Boolean(row.done_on) || row.state === 'waiting';
+                return (
+                <li key={row.item_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  {isOpen(row) && openIds.length > 1 && (
+                    <CanWrite action="edit" entity="personClearance">
+                      <Checkbox checked={picked.has(row.item_id)} onChange={(on) => togglePick(row.item_id, on)} label={t('clearance.person.select', 'Select {{name}}', { name: row.name })} />
+                    </CanWrite>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium">{row.name}{!row.is_required && <span className="ml-2 text-control font-normal text-muted-foreground">{t('clearance.items.optionalTag', 'Optional')}</span>}</p>
+                    {row.document_type_id && (
+                      <p className="text-control text-muted-foreground">
+                        {row.expires_on
+                          ? t('clearance.person.fromDocument', 'From the {{type}} document', { type: row.document_type_name ?? '' })
+                          : t('clearance.person.noDocument', 'No {{type}} document yet. Add it on the person’s record.', { type: row.document_type_name ?? '' })}
+                      </p>
                     )}
+                    {(row.done_on || (row.document_type_id && row.expires_on)) && (
+                      <p className="text-control text-muted-foreground">
+                        {row.done_on && t('clearance.person.doneLine', 'Done {{date}}', { date: formatIsoDay(row.done_on) })}
+                        {row.done_on && row.expires_on ? ' · ' : ''}
+                        {row.expires_on && t('clearance.person.expiresLine', 'Expires {{date}}', { date: formatIsoDay(row.expires_on) })}
+                      </p>
+                    )}
+                    {row.expected_on && <p className="text-control text-muted-foreground">{t('clearance.person.expectedLine', 'Expected {{date}}', { date: formatIsoDay(row.expected_on) })}</p>}
+                    {row.reference && <p className="break-words text-control text-muted-foreground">{t('clearance.person.referenceLine', 'Reference {{reference}}', { reference: row.reference })}</p>}
+                    {row.note && <p className="break-words text-control text-muted-foreground">{row.note}</p>}
+                    {itemDue && (itemDue.overdue
+                      ? <p data-testid={`clearance-overdue-${row.item_id}`} className="text-control font-semibold text-warning-foreground">
+                          {t('clearance.person.overdue', 'Overdue · due {{date}}', { date: formatIsoDay(itemDue.dueOn) })}
+                        </p>
+                      : <p data-testid={`clearance-due-${row.item_id}`} className="text-control text-muted-foreground">
+                          {t('clearance.person.due', 'Due {{date}}', { date: formatIsoDay(itemDue.dueOn) })}
+                        </p>)}
                   </div>
-                </CanWrite>
-              )}
-              <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-                {checklist.data.map((row) => {
-                  const itemDue = dueByItem.get(row.item_id);
-                  const hasRecord = Boolean(row.done_on) || row.state === 'waiting';
-                  return (
-                  <li key={row.item_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    {isOpen(row) && openIds.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    <StatusPill variant={STATE_VARIANT[row.state]}>{stateLabel[row.state]}</StatusPill>
+                    {row.file_path && (
+                      <Button variant="ghost" size="sm" aria-label={t('clearance.person.openFileLabel', 'Open file {{name}}', { name: row.name })} onClick={() => void openFile(row.file_path as string)}>
+                        {t('clearance.person.openFile', 'Open file')}
+                      </Button>
+                    )}
+                    {row.document_type_id ? (
+                      <Link to={`/equipment/people/${personId}`} className="text-control underline-offset-2 hover:underline"
+                        aria-label={t('clearance.person.documentLabel', '{{action}} {{name}}', { action: row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document'), name: row.document_type_name ?? row.name })}>
+                        {row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document')}
+                      </Link>
+                    ) : (
                       <CanWrite action="edit" entity="personClearance">
-                        <Checkbox checked={picked.has(row.item_id)} onChange={(on) => togglePick(row.item_id, on)} label={t('clearance.person.select', 'Select {{name}}', { name: row.name })} />
+                        <Button variant="outline" size="sm" aria-label={t('clearance.person.editLabel', '{{action}} {{name}}', { action: hasRecord ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record'), name: row.name })} onClick={() => setEditing(row)}>{hasRecord ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record')}</Button>
                       </CanWrite>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words font-medium">{row.name}{!row.is_required && <span className="ml-2 text-control font-normal text-muted-foreground">{t('clearance.items.optionalTag', 'Optional')}</span>}</p>
-                      {row.document_type_id && (
-                        <p className="text-control text-muted-foreground">
-                          {row.expires_on
-                            ? t('clearance.person.fromDocument', 'From the {{type}} document', { type: row.document_type_name ?? '' })
-                            : t('clearance.person.noDocument', 'No {{type}} document yet. Add it on the person’s record.', { type: row.document_type_name ?? '' })}
-                        </p>
-                      )}
-                      {(row.done_on || (row.document_type_id && row.expires_on)) && (
-                        <p className="text-control text-muted-foreground">
-                          {row.done_on && t('clearance.person.doneLine', 'Done {{date}}', { date: formatIsoDay(row.done_on) })}
-                          {row.done_on && row.expires_on ? ' · ' : ''}
-                          {row.expires_on && t('clearance.person.expiresLine', 'Expires {{date}}', { date: formatIsoDay(row.expires_on) })}
-                        </p>
-                      )}
-                      {row.expected_on && <p className="text-control text-muted-foreground">{t('clearance.person.expectedLine', 'Expected {{date}}', { date: formatIsoDay(row.expected_on) })}</p>}
-                      {row.reference && <p className="break-words text-control text-muted-foreground">{t('clearance.person.referenceLine', 'Reference {{reference}}', { reference: row.reference })}</p>}
-                      {row.note && <p className="break-words text-control text-muted-foreground">{row.note}</p>}
-                      {itemDue && (itemDue.overdue
-                        ? <p data-testid={`clearance-overdue-${row.item_id}`} className="text-control font-semibold text-warning-foreground">
-                            {t('clearance.person.overdue', 'Overdue · due {{date}}', { date: formatIsoDay(itemDue.dueOn) })}
-                          </p>
-                        : <p data-testid={`clearance-due-${row.item_id}`} className="text-control text-muted-foreground">
-                            {t('clearance.person.due', 'Due {{date}}', { date: formatIsoDay(itemDue.dueOn) })}
-                          </p>)}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <StatusPill variant={STATE_VARIANT[row.state]}>{stateLabel[row.state]}</StatusPill>
-                      {row.file_path && (
-                        <Button variant="ghost" size="sm" aria-label={t('clearance.person.openFileLabel', 'Open file {{name}}', { name: row.name })} onClick={() => void openFile(row.file_path as string)}>
-                          {t('clearance.person.openFile', 'Open file')}
-                        </Button>
-                      )}
-                      {row.document_type_id ? (
-                        <Link to={`/equipment/people/${personId}`} className="text-control underline-offset-2 hover:underline"
-                          aria-label={t('clearance.person.documentLabel', '{{action}} {{name}}', { action: row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document'), name: row.document_type_name ?? row.name })}>
-                          {row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document')}
-                        </Link>
-                      ) : (
-                        <CanWrite action="edit" entity="personClearance">
-                          <Button variant="outline" size="sm" aria-label={t('clearance.person.editLabel', '{{action}} {{name}}', { action: hasRecord ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record'), name: row.name })} onClick={() => setEditing(row)}>{hasRecord ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record')}</Button>
-                        </CanWrite>
-                      )}
-                    </div>
-                  </li>
-                  );
-                })}
-              </ul>
-              </>
-            )}
-        </div>
-      </section>
+                  </div>
+                </li>
+                );
+              })}
+            </ul>
+            </>
+          )}
+      </RecordSection>
       {bulk && <BulkForm personId={personId} itemIds={pickedIds} onClose={(saved) => { setBulk(false); if (saved) setPicked(new Set()); }} />}
       {editing && <StateForm personId={personId} row={editing} onClose={() => setEditing(null)} onRemove={editing.done_on || editing.state === 'waiting' ? () => { setClearing(editing); setEditing(null); } : undefined} />}
       {clearing && (

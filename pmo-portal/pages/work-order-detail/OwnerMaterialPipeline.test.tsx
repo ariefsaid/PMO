@@ -38,6 +38,8 @@ const line = (over: Record<string, unknown> = {}) => ({
 const stage = (o: Record<string, unknown> = {}) => ({ sectionId: 's1', code: 'L1', name: 'North yard', ownerCostCode: 'CC-9', lineCount: 1, requestedPct: null, setAsidePct: null, receivedPct: null, issuedPct: null, closingPct: null, stepId: 'st1', step: 'Prepared', stepPct: '20.000', asOf: null, skippedSourceRows: 0, skippedReasonCodes: [], ...o });
 const steps = [{ id: 'st1', name: 'Prepared', position: 1, percentage: '20.000' }, { id: 'st2', name: 'Checked', position: 2, percentage: '40.000' }];
 const Where = () => <span data-testid="where">{useLocation().search}</span>;
+/** The row's id marks its identity cell; the record is the row (or the phone card) around it. */
+const rowOf = (planId: string) => screen.getByTestId(`om-row-${planId}`).closest('tr, li') as HTMLElement;
 const view = (search = '') => render(<MemoryRouter initialEntries={[`/work-orders/w1${search}`]}><OwnerMaterialPipeline workOrderId="w1" /><Where /></MemoryRouter>);
 
 beforeEach(async () => {
@@ -53,7 +55,7 @@ beforeEach(async () => {
 describe('AC-008 OwnerMaterialPipeline', () => {
   it('shows every stage as the server sent it, with its percentage and unit, and the owner cost code', () => {
     view();
-    const row = screen.getByTestId('om-row-p1');
+    const row = rowOf('p1');
     expect(within(row).getByText('Steel pipe')).toBeInTheDocument();
     expect(within(row).getByText('X-1 · m · Piping')).toBeInTheDocument();
     expect(within(row).getByTestId('om-requested')).toHaveTextContent('40.5');
@@ -69,7 +71,7 @@ describe('AC-008 OwnerMaterialPipeline', () => {
   it('names the category, and its code only when the organisation gave it no name', () => {
     h.lines = ok({ rows: [line({ planId: 'p2', categoryCode: 'ZZ9' })], total: 1 });
     view();
-    expect(within(screen.getByTestId('om-row-p2')).getByText('X-1 · m · ZZ9')).toBeInTheDocument();
+    expect(within(rowOf('p2')).getByText('X-1 · m · ZZ9')).toBeInTheDocument();
   });
 
   it('prints a location once when its code is its name (ignoring case and spaces), and both when they differ', () => {
@@ -82,7 +84,7 @@ describe('AC-008 OwnerMaterialPipeline', () => {
   it('a stage with no percentage reads as absent, never zero, and units are not totalled', () => {
     h.lines = ok({ rows: [line({ setAsidePct: null }), line({ planId: 'p2', unit: 'kg', itemName: 'Bolts' })], total: 2 });
     view();
-    expect(within(screen.getByTestId('om-row-p1')).getByTestId('om-set-aside')).toHaveTextContent('—');
+    expect(within(rowOf('p1')).getByTestId('om-set-aside')).toHaveTextContent('—');
     expect(screen.queryByText(/total/i)).toBeNull();
   });
 
@@ -91,17 +93,17 @@ describe('AC-008 OwnerMaterialPipeline', () => {
     view();
     expect(screen.getAllByTestId('om-as-of')).toHaveLength(1);
     expect(screen.getByTestId('om-as-of')).toHaveTextContent(/Loaded position as of 1 Nov/);
-    const ev = within(screen.getByTestId('om-row-p1')).getByTestId('om-evidence');
+    const ev = within(rowOf('p1')).getByTestId('om-evidence');
     expect(ev).toHaveTextContent('request reference');
     expect(ev).toHaveTextContent('REQ-7');
     expect(ev).toHaveTextContent('warehouse W1, quantity 5');
-    expect(within(screen.getByTestId('om-row-p2')).queryByTestId('om-evidence')).toBeNull();
+    expect(within(rowOf('p2')).queryByTestId('om-evidence')).toBeNull();
   });
 
   it('shows source evidence as literal text: markup and link-looking values create no element or link', () => {
     h.lines = ok({ rows: [line({ evidence: { note: '<b>bold</b> <a href="https://x.test">go</a> https://x.test/y' } })], total: 1 });
     view();
-    const ev = within(screen.getByTestId('om-row-p1')).getByTestId('om-evidence');
+    const ev = within(rowOf('p1')).getByTestId('om-evidence');
     expect(ev).toHaveTextContent('<b>bold</b> <a href="https://x.test">go</a> https://x.test/y');
     expect(ev.querySelector('b')).toBeNull();
     expect(within(ev).queryByRole('link')).toBeNull();
@@ -163,17 +165,17 @@ describe('AC-008 OwnerMaterialPipeline', () => {
   it('AC-008 owner return shows with Returned only when it is non-zero', () => {
     h.lines = ok({ rows: [line({ ownerReturn: '2.500' }), line({ planId: 'p2', ownerReturn: '0.000' })], total: 2 });
     view();
-    expect(within(screen.getByTestId('om-row-p1')).getByTestId('om-returned-note')).toHaveTextContent('returned to owner 2.5');
-    expect(within(screen.getByTestId('om-row-p2')).queryByTestId('om-returned-note')).toBeNull();
+    expect(within(rowOf('p1')).getByTestId('om-returned-note')).toHaveTextContent('returned to owner 2.5');
+    expect(within(rowOf('p2')).queryByTestId('om-returned-note')).toBeNull();
   });
 
   it('AC-008 a stage above the planned quantity carries an over-plan marker beside its capped percentage; others do not', () => {
     h.lines = ok({ rows: [line({ received: '120.000', receivedPct: '100' }), line({ planId: 'p2', received: '100.000', receivedPct: '100' })], total: 2 });
     view();
-    const first = screen.getByTestId('om-row-p1');
+    const first = rowOf('p1');
     expect(within(within(first).getByTestId('om-received')).getByTestId('om-over')).toHaveTextContent('over plan');
     expect(within(first).getAllByTestId('om-over')).toHaveLength(1);
-    expect(within(screen.getByTestId('om-row-p2')).queryByTestId('om-over')).toBeNull();
+    expect(within(rowOf('p2')).queryByTestId('om-over')).toBeNull();
   });
 
   it('shows no loaded-position line when no row has an opening', () => {
@@ -187,8 +189,8 @@ describe('AC-008 OwnerMaterialPipeline', () => {
     window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
     try {
       view();
-      expect(screen.queryByTestId('om-table')).toBeNull();
-      const row = screen.getByTestId('om-row-p1');
+      expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
+      const row = rowOf('p1');
       expect(within(row).getByTestId('om-transferred')).toHaveTextContent(/^0$/);
       expect(within(row).getByTestId('om-received')).toHaveTextContent('10');
       expect(within(row).getByTestId('om-received')).toHaveTextContent('10%');

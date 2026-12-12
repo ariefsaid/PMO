@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/ui';
+import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';

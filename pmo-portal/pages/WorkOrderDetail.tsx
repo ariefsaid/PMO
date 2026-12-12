@@ -414,7 +414,9 @@ const WorkOrderDetail: React.FC = () => {
                 onConfirm: (a) => setConfirmFor({ acceptance: a, error: null }),
               }} />
             {/* #3130: what this work order can still claim, beside what it invoiced. */}
-            {canBilling && <DoneNotClaimedSection projectId={row.project_id} workOrderId={row.id} />}
+            {canBilling && <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
+              <DoneNotClaimedSection projectId={row.project_id} workOrderId={row.id} />
+            </React.Suspense>}
             {confirmFor && (
               <ConfirmDialog
                 open
@@ -439,10 +441,12 @@ const WorkOrderDetail: React.FC = () => {
                 onCancel={() => setConfirmFor(null)}
               />
             )}
-            <BillingStepsSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
-            {may('view', 'surveyRecord') && <SurveySection workOrderId={row.id} projectId={row.project_id} status={row.status}
-              projectManagerId={project?.project_manager_id ?? null} lines={surveyLines} />}
-            {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
+              <BillingStepsSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
+              {may('view', 'surveyRecord') && <SurveySection workOrderId={row.id} projectId={row.project_id} status={row.status}
+                projectManagerId={project?.project_manager_id ?? null} lines={surveyLines} />}
+              {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
+            </React.Suspense>
           </>}
           {area === 'material' && <>
             <WorkOrderUsageWarningBanner workOrderId={row.id} />

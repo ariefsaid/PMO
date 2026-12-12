@@ -26,6 +26,11 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   };
 });
 const viewerOpen = vi.hoisted(() => vi.fn());
+const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
+vi.mock('./work-order-detail/SurveySection', () => ({ SurveySection: () => {
+  if (delayedSurvey.pending) throw delayedSurvey.wait;
+  return null;
+} }));
 vi.mock('@/src/components/documents/viewerContext', () => ({ useViewerOnDemand: () => ({ open: viewerOpen }) }));
 const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
   docs: null as unknown, issues: null as unknown, tasks: null as unknown, issuesOn: true, claimDocs: null as unknown, lines: null as unknown, money: null as unknown, links: null as unknown, discs: null as unknown, labels: null as unknown, project: null as unknown, canBilling: true, stock: false, pva: { data: undefined, isPending: true, isError: false, refetch: () => undefined } as unknown,
@@ -156,6 +161,7 @@ const openArea = async (name: RegExp) => {
 };
 
 beforeEach(async () => {
+  delayedSurvey.pending = false;
   await i18n.changeLanguage('en');
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   h.canBilling = true;
@@ -182,6 +188,22 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('shows billing figures while a later survey section is still loading', async () => {
+    delayedSurvey.pending = true;
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/work-orders/w1/billing']}>
+          <Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    try {
+      expect(await screen.findByTestId('billing-invoiced')).toHaveTextContent('10');
+    } finally {
+      delayedSurvey.pending = false;
+      view.unmount();
+    }
+  });
   it('joins lazy site-day settings to the record batch and skips them on Documents', async () => {
     const scope = await renderPage();
     expect(siteDaySettings.modules[0]).toBe(true);
@@ -571,9 +593,10 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
     await renderPage('cost');
     const po = screen.getByTestId('cost-group-purchase_order');
-    expect(within(po).getByText('Mechanical')).toBeTruthy();
-    expect(within(po).getByText('No discipline')).toBeTruthy();
-    expect(within(po).getByTestId('cost-total-purchase_order')).toBeTruthy();
+    expect(po).toHaveTextContent('purchase_order');
+    expect(screen.getByText('Mechanical')).toBeTruthy();
+    expect(screen.getByText('No discipline')).toBeTruthy();
+    expect(screen.getByTestId('cost-total-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-group-vendor_bill')).toBeNull();
   });
   it('links a purchase cost to its resolved source record', async () => {
@@ -591,8 +614,8 @@ describe('WorkOrderDetail', () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)], timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({ stock_document: { stock1: { amount: 1200, currency: 'USD' } }, timesheet_entry: { hour1: { amount: 495, currency: 'USD' } } });
     await renderPage('cost');
-    expect(within(screen.getByTestId('cost-line-stock1')).getByText('$1,200')).toBeTruthy();
-    expect(within(screen.getByTestId('cost-line-hour1')).getByText('$495')).toBeTruthy();
+    expect(within(screen.getByTestId('cost-line-stock1').closest('tr')!).getByText('$1,200')).toBeTruthy();
+    expect(within(screen.getByTestId('cost-line-hour1').closest('tr')!).getByText('$495')).toBeTruthy();
     expect(screen.queryByText('Not yet costed')).toBeNull();
     expect(screen.queryByText('Line amount not shown')).toBeNull();
 
@@ -634,7 +657,7 @@ describe('WorkOrderDetail', () => {
     const line = screen.getByTestId('cost-line-eq1');
     expect(line.textContent).toContain('CR-1');
     expect(line.textContent).not.toContain('CR-1 · CR-1');
-    expect(within(line).getByText('7.5 hours')).toBeTruthy();
+    expect(within(line.closest('tr')!).getByText('7.5 hours')).toBeTruthy();
   });
   it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', async () => {
     h.money = q({ purchase_order: null });

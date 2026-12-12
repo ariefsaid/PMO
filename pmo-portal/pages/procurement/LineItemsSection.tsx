@@ -1,6 +1,6 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMoneyInputMask } from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FieldError } from '@/src/components/blocks/form';

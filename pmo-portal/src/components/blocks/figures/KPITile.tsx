@@ -9,22 +9,22 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';
-import { FIGURE_TONE } from '@/src/components/blocks/tone';
+import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
+import { ProgressBar, type ProgressTone } from './ProgressBar';
+import { ICON_TONE } from './iconTone';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
 export type { KPITone };
 
-/** The icon chip of a tile takes the figure highlight role of its tone (`--hl-figure-*`), never a colour of its own. */
-const TONE_CLASS: Record<KPITone, string> = {
-  blue: FIGURE_TONE.info,
-  violet: FIGURE_TONE.accent,
-  amber: FIGURE_TONE.warning,
-  red: FIGURE_TONE.danger,
-  green: FIGURE_TONE.positive,
+/** Subtle surfaces and solid icon fills use the figure roles for each tone. */
+const TONE_ROLE: Record<KPITone, Tone> = {
+  blue: 'info', violet: 'accent', amber: 'warning', red: 'danger', green: 'positive',
+};
+const PROGRESS_TONE: Record<KPITone, ProgressTone> = {
+  blue: 'primary', violet: 'primary', amber: 'warning', red: 'destructive', green: 'success',
 };
 
-/** @deprecated A second line on a tile. A tile has ONE caption: pass `caption`. */
 export interface KPIDelta {
   dir: 'up' | 'down' | 'neutral';
   text: string;
@@ -69,8 +69,12 @@ export interface KPITileProps {
   captionWrap?: boolean;
   /** @deprecated Use `caption`. */
   vs?: string;
-  /** @deprecated A tile has one caption; the text is used as `caption` when none is given. */
+  /** Comparison shown beside the figure, coloured by direction. */
   delta?: KPIDelta;
+  /** Use the tone's subtle surface. */
+  tint?: boolean;
+  /** Optional progress and its short caption for a tinted tile. */
+  progress?: { value: number; caption: string };
   /** Skeleton while the metric query loads. */
   loading?: boolean;
   /** When true, omits the value (fetch error state); the surrounding block carries the error. */
@@ -89,7 +93,6 @@ export interface KPITileProps {
   className?: string;
 }
 
-/** Inside a KPIRow the tiles become cells of one joined strip: no own frame, no decorative icon tile. */
 /** The tile's one caption: a single truncated line, or (wrap) shown whole. */
 const UNBREAKABLE = /(≈ IDR [\d.,]+ \([^)]*\)|≈ IDR [\d.,]+|\([^)]*\))/;
 const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; action?: { to: string; label: string } }> = ({ children, wrap, note, action }) => {
@@ -137,7 +140,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
   <section
     aria-label={ariaLabel}
     className={cn(
-      'grid min-w-0 gap-px overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-border [&>*]:bg-card max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+      'grid min-w-0 gap-px overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-border max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
       className,
     )}
@@ -164,6 +167,8 @@ export function KPITile({
   captionWrap,
   vs,
   delta,
+  tint = false,
+  progress,
   loading = false,
   error = false,
   to,
@@ -174,7 +179,7 @@ export function KPITile({
   const { t } = useTranslation();
   const row = React.useContext(KPIRowContext);
   const inRow = row !== false;
-  const caption = captionProp ?? vs ?? delta?.text;
+  const caption = captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
   const unknown = unknownRaw && !kept;
@@ -187,7 +192,8 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    'relative flex min-w-0 flex-col gap-1.5 bg-card py-3',
+    'relative flex min-w-0 flex-col gap-1.5 py-3',
+    tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
     row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3',
     !inRow && 'rounded-xl ring-1 ring-foreground/10',
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
@@ -200,14 +206,14 @@ export function KPITile({
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
     <div className={cn('flex items-center gap-2', inRow && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
-      {!inRow && <span
+      <span aria-hidden
         className={cn(
-          'grid size-7 shrink-0 place-items-center rounded-md [&_svg]:size-4',
-          TONE_CLASS[tone]
+          'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
+          ICON_TONE[TONE_ROLE[tone]]
         )}
       >
         <Icon name={icon} />
-      </span>}
+      </span>
       <span className={cn('text-label font-medium text-muted-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
@@ -224,6 +230,23 @@ export function KPITile({
     </div>
   );
 
+  const figure = loading && !error ? (
+    <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
+  ) : error ? null : (
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+      <div className={cn(FIGURE_LINE_CLASS, 'text-lg font-semibold', negative ? 'text-destructive' : 'text-foreground')}>
+        <FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} />
+      </div>
+      {delta && !unknownRaw && <span className={cn('text-label', delta.dir === 'up' ? 'text-success-text' : delta.dir === 'down' ? 'text-destructive-text' : 'text-muted-foreground')}>{delta.text}</span>}
+    </div>
+  );
+  const progressLine = tint && progress && !loading && !error && !unknownRaw && (
+    <div className="mt-auto flex min-w-0 flex-col gap-1">
+      <ProgressBar value={progress.value} tone={PROGRESS_TONE[tone]} widthless className="w-full" aria-label={progress.caption} />
+      <span className="text-label text-muted-foreground">{progress.caption}</span>
+    </div>
+  );
+
   // Linked tiles retain one full-surface navigation target. Presentation sits
   // outside the link so the help button is an independent, accessible control.
   if (isLink) {
@@ -236,20 +259,9 @@ export function KPITile({
         />
         <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2.5 pointer-events-none', row === 'panel' && PANEL_TILE_LINES)}>
           {head}
-          {loading && !error ? (
-            <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
-          ) : error ? null : (
-            <div
-              className={cn(
-                FIGURE_LINE_CLASS,
-                'text-lg font-semibold',
-                negative ? 'text-destructive' : 'text-foreground'
-              )}
-            >
-              <FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} />
-            </div>
-          )}
+          {figure}
           {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+          {progressLine}
         </div>
       </div>
     );
@@ -259,21 +271,9 @@ export function KPITile({
     <div data-testid={testId} className={rootClass}>
       {head}
 
-      {loading && !error ? (
-        <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
-      ) : error ? null : (
-        <div
-          className={cn(
-            FIGURE_LINE_CLASS,
-                'text-lg font-semibold',
-            negative ? 'text-destructive' : 'text-foreground'
-          )}
-        >
-          <FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} />
-        </div>
-      )}
-
+      {figure}
       {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+      {progressLine}
     </div>
   );
 }

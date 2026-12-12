@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { DataTable, type Column } from '@/src/components/templates/table';
+import { cn } from '@/src/lib/ui/cn';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { StatTile } from '@/src/components/blocks/figures';
@@ -17,7 +19,7 @@ import { formatDay, formatExactMoney, formatMonthYearShort } from '@/src/lib/for
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import {
   formatBacklogTenths, hiddenFigures, rankWorkInHand,
-  type WipContractGroup, type WipCurrencyGroup, type WipOrder, type WipRow, type WipTotals,
+  type WipCurrencyGroup, type WipMonthCents, type WipOrder, type WipRow, type WipTotals,
 } from '@/src/lib/workInHand';
 
 /**
@@ -68,102 +70,119 @@ function useTotalsTiles(groups: WipCurrencyGroup[]): StatTile[] {
   });
 }
 
+interface WipEntry { row: WipRow; nested: boolean }
+
+/** Every contract and work order of one currency, in ranking order, with the work orders marked as nested. */
+function groupEntries(group: WipCurrencyGroup): WipEntry[] {
+  const entries: WipEntry[] = [];
+  for (const g of group.contracts) {
+    entries.push({ row: g.contract, nested: false });
+    for (const w of g.workOrders) entries.push({ row: w, nested: true });
+  }
+  for (const w of group.unparentedWorkOrders) entries.push({ row: w, nested: false });
+  return entries;
+}
+
+const MonthColumns = (money: (cents: bigint, currency: string) => string, currency: string, monthLabel: string, billedLabel: string): Column<WipMonthCents>[] => [
+  { key: 'month', header: monthLabel, kind: 'text', rowHeader: true, cell: (m) => formatMonthYearShort(`${m.month}-01`) },
+  { key: 'billed', header: billedLabel, kind: 'money', cell: (m) => money(m.billedCents, currency) },
+];
+
 const MonthsTable: React.FC<{ row: WipRow; currency: string }> = ({ row, currency }) => {
   const { t } = useTranslation('workInHand');
   const money = useMoney();
+  const columns = React.useMemo(() => MonthColumns(money, currency, t('col.months', 'Months'), t('col.billed', 'Billed to date')), [currency, money, t]);
+  const totals = row.rate?.state === 'rate'
+    ? [{ key: 'counted', label: t('row.monthsCounted', { count: row.rate.monthsCounted, defaultValue_one: '{{count}} month counted', defaultValue_other: '{{count}} months counted' }) }]
+    : undefined;
   return (
-    <table className="w-full max-w-md text-sm" data-testid={`wih-months-${row.id}`}>
-      <caption className="sr-only">{t('col.months', 'Months')}</caption>
-      <tbody>
-        {row.months.map((m) => (
-          <tr key={m.month}>
-            <th scope="row" className="py-0.5 pr-4 text-left font-normal text-muted-foreground">{formatMonthYearShort(`${m.month}-01`)}</th>
-            <td className="py-0.5 text-right tabular-nums">{money(m.billedCents, currency)}</td>
-          </tr>
-        ))}
-        {row.rate?.state === 'rate' && (
-          <tr><td colSpan={2} className="pt-1 text-muted-foreground">{t('row.monthsCounted', { count: row.rate.monthsCounted, defaultValue_one: '{{count}} month counted', defaultValue_other: '{{count}} months counted' })}</td></tr>
-        )}
-      </tbody>
-    </table>
-  );
-};
-
-const Cells: React.FC<{ row: WipRow; nested: boolean; open: boolean; onToggle: () => void }> = ({ row, nested, open, onToggle }) => {
-  const { t } = useTranslation('workInHand');
-  const money = useMoney();
-  const noRateCause = useNoRateCause();
-  const name = labelFor(row);
-  const rate = row.rate;
-  return (
-    <tr className="border-t border-border align-top" data-testid={`wih-row-${row.id}`} data-kind={row.kind}>
-      <th scope="row" className={`py-2 pr-4 text-left font-normal ${nested ? 'pl-6' : ''}`}>
-        <Link to={linkFor(row)} className="text-primary-text underline-offset-4 hover:underline" aria-label={t('row.open', { name, defaultValue: 'Open {{name}}' })}>{name}</Link>
-        <div className="text-muted-foreground">{nested ? t('row.workOrder', 'Work order') : t(`status.${row.status}`, row.status)}</div>
-      </th>
-      <td className="py-2 pr-4 text-right tabular-nums">{money(row.valueCents ?? 0n, row.currency)}</td>
-      <td className="py-2 pr-4 text-right tabular-nums">{money(row.billedCents ?? 0n, row.currency)}</td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {money(row.leftToBillCents ?? 0n, row.currency)}
-        {row.overBilled && <div className="text-destructive-text">{t('row.over', 'Billed over value')}</div>}
-      </td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {rate?.state === 'rate' ? money(rate.perMonthCents, row.currency) : <span className="text-muted-foreground">—</span>}
-      </td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {row.backlogTenths !== null ? formatBacklogTenths(row.backlogTenths) : (
-          <><span className="font-medium text-warning-text">{t('row.noRate', 'No billing rate')}</span><div className="text-muted-foreground">{noRateCause(row)}</div></>
-        )}
-      </td>
-      <td className="py-2 text-right">
-        <button
-          type="button" aria-expanded={open} data-testid={`wih-toggle-${row.id}`}
-          aria-label={open ? t('row.hideMonths', { name, defaultValue: 'Hide months for {{name}}' }) : t('row.showMonths', { name, defaultValue: 'Show months for {{name}}' })}
-          onClick={onToggle}
-          className="min-h-11 min-w-11 rounded-md px-2 text-primary-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-        >{t('row.monthDetails', 'Monthly details')}</button>
-      </td>
-    </tr>
+    <div data-testid={`wih-months-${row.id}`} className="max-w-md pb-3 pl-6">
+      <DataTable tableId="work-in-hand-1"
+        embedded
+        rows={row.months}
+        columns={columns}
+        rowKey={(m) => m.month}
+        accessibleName={t('col.months', 'Months')}
+        sortable={false}
+        totals={totals}
+      />
+    </div>
   );
 };
 
 const GroupTable: React.FC<{ group: WipCurrencyGroup }> = ({ group }) => {
   const { t } = useTranslation('workInHand');
+  const money = useMoney();
+  const noRateCause = useNoRateCause();
   const [openId, setOpenId] = React.useState<string | null>(null);
-  const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
-  const renderRow = (row: WipRow, nested: boolean) => (
-    <React.Fragment key={row.id}>
-      <Cells row={row} nested={nested} open={openId === row.id} onToggle={() => toggle(row.id)} />
-      {openId === row.id && (
-        <tr><td colSpan={7} className="pb-3 pl-6"><MonthsTable row={row} currency={row.currency} /></td></tr>
-      )}
-    </React.Fragment>
-  );
+  const toggle = React.useCallback((id: string) => setOpenId((cur) => (cur === id ? null : id)), []);
+  const entries = React.useMemo(() => groupEntries(group), [group]);
+  const openRow = entries.find((entry) => entry.row.id === openId)?.row ?? null;
+
+  const columns = React.useMemo<Column<WipEntry>[]>(() => [
+    {
+      key: 'item', header: t('col.item', 'Contract or work order'), kind: 'text', rowHeader: true,
+      cell: ({ row, nested }) => {
+        const name = labelFor(row);
+        return (
+          <div className={cn(nested && 'pl-6')}>
+            <Link to={linkFor(row)} className="text-primary-text underline-offset-4 hover:underline" aria-label={t('row.open', { name, defaultValue: 'Open {{name}}' })}>{name}</Link>
+            <div className="text-muted-foreground">{nested ? t('row.workOrder', 'Work order') : t(`status.${row.status}`, row.status)}</div>
+          </div>
+        );
+      },
+      primaryTitle: ({ row }) => labelFor(row),
+    },
+    { key: 'value', header: t('col.value', 'Value'), kind: 'money', cell: ({ row }) => money(row.valueCents ?? 0n, row.currency) },
+    { key: 'billed', header: t('col.billed', 'Billed to date'), kind: 'money', cell: ({ row }) => money(row.billedCents ?? 0n, row.currency) },
+    {
+      key: 'left', header: t('col.left', 'Left to bill'), kind: 'money',
+      cell: ({ row }) => (
+        <>
+          {money(row.leftToBillCents ?? 0n, row.currency)}
+          {row.overBilled && <div className="text-destructive-text">{t('row.over', 'Billed over value')}</div>}
+        </>
+      ),
+    },
+    {
+      key: 'rate', header: t('col.rate', 'Billing rate per month'), kind: 'money',
+      cell: ({ row }) => (row.rate?.state === 'rate' ? money(row.rate.perMonthCents, row.currency) : <span className="text-muted-foreground">—</span>),
+    },
+    {
+      key: 'backlog', header: t('col.backlog', 'Months of backlog'), kind: 'money',
+      cell: ({ row }) => (row.backlogTenths !== null ? formatBacklogTenths(row.backlogTenths) : (
+        <><span className="font-medium text-warning-text">{t('row.noRate', 'No billing rate')}</span><div className="text-muted-foreground">{noRateCause(row)}</div></>
+      )),
+    },
+    {
+      key: 'months', header: <span className="sr-only">{t('col.months', 'Months')}</span>, kind: 'actions',
+      cell: ({ row }) => {
+        const name = labelFor(row);
+        const open = openId === row.id;
+        return (
+          <button
+            type="button" aria-expanded={open} data-testid={`wih-toggle-${row.id}`}
+            aria-label={open ? t('row.hideMonths', { name, defaultValue: 'Hide months for {{name}}' }) : t('row.showMonths', { name, defaultValue: 'Show months for {{name}}' })}
+            onClick={() => toggle(row.id)}
+            className="min-h-11 min-w-11 rounded-md px-2 text-primary-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >{t('row.monthDetails', 'Monthly details')}</button>
+        );
+      },
+    },
+  ], [money, noRateCause, openId, t, toggle]);
+
   return (
-    <div role="region" aria-label={t('table.scrollLabel', { currency: group.currency, defaultValue: '{{currency}} contracts and work orders' })} tabIndex={0} className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" data-testid={`wih-table-${group.currency}`}>
-      <table className="w-full min-w-[760px] text-sm">
-        <caption className="sr-only">{group.currency}</caption>
-        <thead>
-          <tr className="text-right text-muted-foreground">
-            <th scope="col" className="py-2 pr-4 text-left font-normal">{t('col.item', 'Contract or work order')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('col.value', 'Value')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('col.billed', 'Billed to date')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('col.left', 'Left to bill')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('col.rate', 'Billing rate per month')}</th>
-            <th scope="col" className="py-2 pr-4 font-normal">{t('col.backlog', 'Months of backlog')}</th>
-            <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('col.months', 'Months')}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {group.contracts.map((g: WipContractGroup) => (
-            <React.Fragment key={g.contract.id}>
-              {renderRow(g.contract, false)}
-              {g.workOrders.map((w) => renderRow(w, true))}
-            </React.Fragment>
-          ))}
-          {group.unparentedWorkOrders.map((w) => renderRow(w, false))}
-        </tbody>
-      </table>
+    <div role="region" aria-label={t('table.scrollLabel', { currency: group.currency, defaultValue: '{{currency}} contracts and work orders' })} tabIndex={0} className="min-w-0 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" data-testid={`wih-table-${group.currency}`}>
+      <DataTable tableId="work-in-hand-2"
+        embedded
+        rows={entries}
+        columns={columns}
+        rowKey={(entry) => entry.row.id}
+        rowTestId={(entry) => `wih-row-${entry.row.id}`}
+        accessibleName={t('table.scrollLabel', { currency: group.currency, defaultValue: '{{currency}} contracts and work orders' })}
+        sortable={false}
+      />
+      {openRow && <MonthsTable row={openRow} currency={openRow.currency} />}
     </div>
   );
 };

@@ -251,7 +251,9 @@
           "noClient": "This project has no client to invoice. Set the client on the project first.",
           "claimKind": "This claim is invoiced from its sign-off, not from here.",
           "invoiceTotalInvalid": "This claim's net is zero, so there is nothing to invoice. Withdraw it.",
-          "totalMismatch": "This claim's lines do not add up to its total. Withdraw it and assemble it again."
+          "totalMismatch": "This claim's lines do not add up to its total. Withdraw it and assemble it again.",
+          "vatRateMissing": "VAT rate not set",
+          "vatRateMissingDetail": "This project is subject to VAT but has no VAT rate. Set the rate with Change contract value on the project."
         },
         "withdrawn": "Withdrawn",
         "kind": {
@@ -1179,7 +1181,9 @@
       "headingFolders": "Project folders",
       "form": {
         "partialSave": "Document details saved. The category could not be changed. Retry to finish the move."
-      }
+      },
+      "savedWithoutFile": "The document was saved without its file. Click Add document again to retry the upload.",
+      "uploadFailedNothingAdded": "The file upload failed, so no document was added. Your details and file are still here: click Add document to try again."
     },
     "procurement": {
       "erpCard": {
@@ -1196,7 +1200,10 @@
         "taskGroup": "Task group",
         "noTaskGroup": "No group",
         "searchTaskGroups": "Search groups…",
-        "taskGroupNoun": "group"
+        "taskGroupNoun": "group",
+        "errors": {
+          "dueBeforeStart": "Due date must be on or after the start date."
+        }
       },
       "addTask": "Add task",
       "bulk": {
@@ -1526,7 +1533,8 @@
     "workOrderForm": {
       "area": "Area",
       "errors": {
-        "projectRequired": "Choose the project this work order belongs to"
+        "projectRequired": "Choose the project this work order belongs to",
+        "endBeforeStart": "End date must be on or after the start date."
       },
       "group": "Group",
       "noArea": "No area",

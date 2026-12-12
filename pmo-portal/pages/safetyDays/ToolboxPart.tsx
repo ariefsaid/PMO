@@ -1,5 +1,5 @@
 import { getActiveOrgTimezone } from "@/src/lib/locale/activeLocale";
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -70,6 +70,11 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const [picked, setPicked] = useState<string[]>([]);
   const [visitor, setVisitor] = useState('');
   const attendees = [...picked.map((workerId) => ({ workerId })), ...(visitor.trim() ? [{ visitorName: visitor.trim() }] : [])];
+  // F2: the database refuses a talk with no attendee (safety_save_talk, 1412), so the form says that
+  // rule where attendees are picked and again beside the Save it keeps disabled.
+  const attendeeRuleId = useId();
+  const saveRuleId = useId();
+  const needsAttendee = attendees.length === 0;
   const heldAt = zonedDatetimeLocalToInstant(`${detail.day.work_date}T${time}`, getActiveOrgTimezone())?.toISOString();
   const ok = heldAt && topic.trim() && presenter.trim() && /^\d{2}:\d{2}$/.test(time) && attendees.length > 0;
 
@@ -80,25 +85,37 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
     } catch (err) { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); }
   };
   return (
-    <RecordSection title={t('toolbox.title', 'Toolbox talk')} data-testid="safety-toolbox">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('toolbox.title', 'Toolbox talk')} data-testid="safety-toolbox">
       {detail.talks.length === 0 && <p className="text-muted-foreground">{t('toolbox.none', 'No toolbox talk recorded')}</p>}
       <ul className="divide-y divide-border">{detail.talks.map((x) => <TalkCard key={x.id} talk={x} detail={detail} roster={roster} editable={editable} seePeople={seePeople} />)}</ul>
       {editable && (
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void save(); }}>
+        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void save(); }}>
           <TextField label={t('toolbox.topic', 'Topic')} value={topic} onChange={setTopic} required />
           <TextField label={t('toolbox.presenter', 'Presenter')} value={presenter} onChange={setPresenter} required />
           <TextField label={t('toolbox.time', 'Held at')} type="time" value={time} onChange={setTime} required error={heldAt ? undefined : t("form.invalidWallTime", "This time does not exist in the organisation timezone")} />
           <TextField label={t('toolbox.visitor', 'Named visitor (optional)')} value={visitor} onChange={setVisitor} />
-          <fieldset className="sm:col-span-2">
+          <fieldset className="min-w-0 sm:col-span-2">
             <legend className="mb-1 font-medium">{t('toolbox.attendees', 'Attendees from the roster')}</legend>
             {roster.length === 0 && <p className="text-muted-foreground">{t('toolbox.noRoster', 'No one is rostered on this work order for this date')}</p>}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <p id={attendeeRuleId} className="mb-2 text-muted-foreground">{t('toolbox.attendeeRule', 'At least one attendee is required: tick a name on the roster or name a visitor.')}</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {roster.map((w) => (
-                <Checkbox key={w.worker_id} label={w.display_name} checked={picked.includes(w.worker_id)} onChange={(on) => setPicked((p) => (on ? [...p, w.worker_id] : p.filter((x) => x !== w.worker_id)))}>{w.display_name}</Checkbox>
+                <Checkbox key={w.worker_id} className="min-w-0 max-w-full [&>span:last-child]:min-w-0" label={w.display_name} checked={picked.includes(w.worker_id)} onChange={(on) => setPicked((p) => (on ? [...p, w.worker_id] : p.filter((x) => x !== w.worker_id)))}>{w.display_name}</Checkbox>
               ))}
             </div>
           </fieldset>
-          <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!ok || m.saveTalk.isPending} data-testid="safety-talk-save">{t('toolbox.save', 'Save toolbox talk')}</Button></div>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!ok || m.saveTalk.isPending}
+              data-testid="safety-talk-save"
+              aria-describedby={needsAttendee ? saveRuleId : undefined}
+            >
+              {t('toolbox.save', 'Save toolbox talk')}
+            </Button>
+            {needsAttendee && <p id={saveRuleId} className="text-muted-foreground">{t('toolbox.attendeeNeeded', 'At least one attendee is required to save a toolbox talk.')}</p>}
+          </div>
         </form>
       )}
     </RecordSection>

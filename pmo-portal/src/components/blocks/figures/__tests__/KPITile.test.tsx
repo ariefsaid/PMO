@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
-import { KPITile } from '../KPITile';
+import { KPIRow, KPITile } from '../KPITile';
 
 describe('KPITile', () => {
 
@@ -53,11 +53,11 @@ describe('KPITile', () => {
     expect(el).not.toHaveAttribute('title');
   });
 
-  it('the icon chip takes the figure highlight role of its tone, never a raw colour', () => {
-    const { container } = render(<KPITile icon="dollar" tone="red" label="Margin" value="$1" />);
+  it('shows a solid tone icon square even inside a row', () => {
+    const { container } = render(<KPIRow><KPITile icon="dollar" tone="red" label="Margin" value="$1" /></KPIRow>);
     const chip = container.querySelector('span.grid') as HTMLElement;
-    expect(chip.className).toContain('bg-hl-figure-danger');
-    expect(chip.className).not.toMatch(/\b(?:bg|text)-(?:destructive|primary|success|violet)/);
+    expect(chip).toHaveClass('size-8', 'rounded-md', 'bg-hl-figure-danger-ink', 'text-card');
+    expect(chip.querySelector('svg')).toBeInTheDocument();
   });
 
   it('negative value turns destructive', () => {
@@ -65,14 +65,37 @@ describe('KPITile', () => {
     expect(screen.getByText('-$120K').className).toContain('text-destructive');
   });
 
-  it('one caption: caption wins, and the deprecated vs / delta text fall back to it', () => {
+  it('shows a directional delta beside the figure without hiding the caption', () => {
     const { rerender } = render(<KPITile icon="up" tone="green" label="x" value="1" caption="vs last month" vs="old" delta={{ dir: 'up', text: '+12%' }} />);
     expect(screen.getByText('vs last month')).toBeInTheDocument();
     expect(screen.queryByText('old')).not.toBeInTheDocument();
-    expect(screen.queryByText('+12%')).not.toBeInTheDocument();
-    rerender(<KPITile icon="up" tone="green" label="x" value="1" delta={{ dir: 'up', text: '+12%' }} />);
-    expect(screen.getByText('+12%')).toBeInTheDocument();
-    expect(screen.queryByTestId('kpi-delta')).not.toBeInTheDocument();
+    expect(screen.getByText('+12%')).toHaveClass('text-success-text');
+    rerender(<KPITile icon="up" tone="green" label="x" value="1" delta={{ dir: 'down', text: '-12%' }} />);
+    expect(screen.getByText('-12%')).toHaveClass('text-destructive-text');
+    rerender(<KPITile icon="up" tone="green" label="x" value="1" delta={{ dir: 'neutral', text: '0%' }} />);
+    expect(screen.getByText('0%')).toHaveClass('text-muted-foreground');
+  });
+
+  it('uses the tone surface and an accessible progress bar with caption when tinted', () => {
+    render(<KPIRow><KPITile icon="dollar" tone="blue" label="Budget" value="$1M" tint progress={{ value: 40, caption: '40% spent' }} testId="budget" /></KPIRow>);
+    expect(screen.getByTestId('budget')).toHaveClass('bg-hl-figure-info');
+    expect(screen.getByRole('progressbar', { name: '40% spent' })).toHaveAttribute('aria-valuenow', '40');
+    expect(screen.getByText('40% spent')).toBeInTheDocument();
+  });
+
+  it('keeps a normal tile untinted and does not invent a progress bar', () => {
+    render(<KPITile icon="dollar" tone="blue" label="Budget" value="$1M" testId="budget" />);
+    expect(screen.getByTestId('budget')).toHaveClass('bg-card');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('shows comparison and progress on linked tiles and hides them when data is unavailable', () => {
+    const { rerender } = render(<MemoryRouter><KPITile icon="dollar" tone="green" label="Budget" value="$1M" to="/budget" tint delta={{ dir: 'up', text: '+5%' }} progress={{ value: 50, caption: 'Half spent' }} /></MemoryRouter>);
+    expect(screen.getByText('+5%')).toHaveClass('text-success-text');
+    expect(screen.getByRole('progressbar', { name: 'Half spent' })).toHaveAttribute('aria-valuenow', '50');
+    rerender(<MemoryRouter><KPITile icon="dollar" tone="green" label="Budget" value={null} to="/budget" tint delta={{ dir: 'up', text: '+5%' }} progress={{ value: 50, caption: 'Half spent' }} /></MemoryRouter>);
+    expect(screen.queryByText('+5%')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('help is a native keyboard-focusable button with an accessible name', () => {

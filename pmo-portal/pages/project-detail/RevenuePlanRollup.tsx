@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectRevenuePlan, useRevenuePlanSettings } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { formatTableMoney } from '@/src/lib/format';
-import { revenueGap } from '@/src/lib/revenuePlan';
+import { revenueGap, type RevenuePlanRow } from '@/src/lib/revenuePlan';
 
 interface Props { projectId: string }
 
@@ -46,42 +47,47 @@ const RollupInner: React.FC<Props> = ({ projectId }) => {
     return g.state === 'behind' ? t('behind', '{{amount}} behind plan', { amount: money(g.by, currency) })
       : g.state === 'ahead' ? t('ahead', '{{amount}} ahead of plan', { amount: money(g.by, currency) }) : t('onPlan', 'On plan');
   };
+  const columns: Column<RevenuePlanRow>[] = [
+    {
+      key: 'workOrder',
+      header: t('rollup.workOrder', 'Work order'),
+      rowHeader: true,
+      cell: (r) => <Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link>,
+    },
+    { key: 'plan', header: t('planToDate', 'Plan to date'), kind: 'money', cell: (r) => (r.hasPlan ? money(r.planToDate, r.currency) : '—') },
+    {
+      key: 'actual',
+      header: t('actualToDate', 'Actual to date'),
+      kind: 'money',
+      cell: (r) => <>{money(r.actualToDate, r.currency)}{r.pendingReports > 0 && <div className="text-muted-foreground">{t('rollup.pending', '{{count}} not yet validated', { count: r.pendingReports })}</div>}</>,
+    },
+    { key: 'gap', header: t('gap', 'Gap'), align: 'num', cell: (r) => gapText(r.gap, r.currency, r.hasPlan) },
+  ];
+  const totals: Array<{ key: string; label: React.ReactNode; values: Record<string, React.ReactNode> }> = data.totals.map((x) => ({
+    key: x.currency,
+    label: <span data-testid={`revenue-plan-total-${x.currency}`}>{t('rollup.total', 'Total ({{currency}}, planned work orders)', { currency: x.currency })}</span>,
+    values: {
+      plan: money(x.planToDate, x.currency),
+      actual: money(x.actualToDate, x.currency),
+      gap: gapText(x.gap, x.currency, true),
+    },
+  }));
   return (
     <Card data-testid="project-revenue-plan">
       {head}
       <CardPad>
         {data.rows.length === 0 ? <p className="text-control text-muted-foreground">{t('rollup.empty', 'No work orders to plan yet.')}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-control">
-              <caption className="sr-only">{t('rollup.caption', 'Revenue plan to {{date}} per work order', { date: data.asOf })}</caption>
-              <thead><tr className="text-right text-muted-foreground">
-                <th scope="col" className="py-1 pr-4 text-left font-normal">{t('rollup.workOrder', 'Work order')}</th>
-                <th scope="col" className="py-1 pr-4 font-normal">{t('planToDate', 'Plan to date')}</th>
-                <th scope="col" className="py-1 pr-4 font-normal">{t('actualToDate', 'Actual to date')}</th>
-                <th scope="col" className="py-1 font-normal">{t('gap', 'Gap')}</th>
-              </tr></thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <tr key={r.workOrderId} className="border-t border-border" data-testid={`revenue-plan-row-${r.workOrderId}`}>
-                    <th scope="row" className="py-1 pr-4 text-left font-normal"><Link className="text-primary-text underline-offset-2 hover:underline" to={`/work-orders/${r.workOrderId}`}>{r.woNumber ?? r.title}</Link></th>
-                    <td className="py-1 pr-4 text-right tabular-nums">{r.hasPlan ? money(r.planToDate, r.currency) : '—'}</td>
-                    <td className="py-1 pr-4 text-right tabular-nums">{money(r.actualToDate, r.currency)}{r.pendingReports > 0 && <div className="text-muted-foreground">{t('rollup.pending', '{{count}} not yet validated', { count: r.pendingReports })}</div>}</td>
-                    <td className="py-1 text-right tabular-nums">{gapText(r.gap, r.currency, r.hasPlan)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              {data.totals.length > 0 && <tfoot>
-                {data.totals.map((x) => (
-                  <tr key={x.currency} className="border-t border-border font-medium" data-testid={`revenue-plan-total-${x.currency}`}>
-                    <th scope="row" className="py-1 pr-4 text-left font-medium">{t('rollup.total', 'Total ({{currency}}, planned work orders)', { currency: x.currency })}</th>
-                    <td className="py-1 pr-4 text-right tabular-nums">{money(x.planToDate, x.currency)}</td>
-                    <td className="py-1 pr-4 text-right tabular-nums">{money(x.actualToDate, x.currency)}</td>
-                    <td className="py-1 text-right tabular-nums">{gapText(x.gap, x.currency, true)}</td>
-                  </tr>
-                ))}
-              </tfoot>}
-            </table>
-          </div>
+          <DataTable<RevenuePlanRow>
+            embedded
+            sortable={false}
+            rows={data.rows}
+            columns={columns}
+            rowKey={(r) => r.workOrderId}
+            rowTestId={(r) => `revenue-plan-row-${r.workOrderId}`}
+            accessibleName={t('rollup.caption', 'Revenue plan to {{date}} per work order', { date: data.asOf })}
+            tableId="project-revenue-plan"
+            totals={totals}
+          />
         )}
       </CardPad>
     </Card>

@@ -29,7 +29,7 @@ test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     await dialog.getByLabel('Title', {exact: false}).fill(run + ' order');
     await dialog.getByTestId('wo-order-value').fill('1206');
     await expect(dialog.getByRole('button', {name: 'Create draft'})).toBeDisabled();
-    await expect(dialog.getByRole('link', {name: /Open project tax setup/})).toHaveAttribute('href', '/projects/' + projectId);
+    await expect(dialog.getByRole('link', {name: /Open project tax setup/})).toHaveAttribute('href', '/projects/' + projectId + '?edit=contract-value');
     await expect(dialog.getByText(/Ask Finance/)).toBeVisible();
     await dialog.getByText(/Project tax is not configured/).scrollIntoViewIfNeeded();
     await page.screenshot({path: testInfo.outputPath('missing-project-tax.png'), fullPage: true});

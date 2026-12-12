@@ -251,7 +251,9 @@
           "noClient": "Proyek ini belum punya klien untuk ditagih. Atur klien proyek terlebih dahulu.",
           "claimKind": "Invoice tagihan ini dibuat dari persetujuannya, bukan dari sini.",
           "invoiceTotalInvalid": "Nilai neto tagihan ini nol, jadi tidak ada yang bisa diinvoice. Tarik tagihan ini.",
-          "totalMismatch": "Rincian tagihan ini tidak sesuai dengan totalnya. Tarik tagihan lalu susun ulang."
+          "totalMismatch": "Rincian tagihan ini tidak sesuai dengan totalnya. Tarik tagihan lalu susun ulang.",
+          "vatRateMissing": "Tarif PPN belum diatur",
+          "vatRateMissingDetail": "Proyek ini dikenai PPN tetapi belum memiliki tarif PPN. Atur tarifnya lewat Ubah nilai kontrak di proyek."
         },
         "withdrawn": "Ditarik",
         "kind": {
@@ -1179,7 +1181,9 @@
       "headingFolders": "Folder proyek",
       "form": {
         "partialSave": "Detail dokumen tersimpan. Kategori belum dapat diubah. Coba lagi untuk menyelesaikan pemindahan."
-      }
+      },
+      "savedWithoutFile": "Dokumen tersimpan tanpa berkasnya. Klik Tambah dokumen lagi untuk mengulang unggahan.",
+      "uploadFailedNothingAdded": "Unggahan berkas gagal, jadi tidak ada dokumen yang ditambahkan. Detail dan berkas Anda masih ada di sini: klik Tambah dokumen untuk mencoba lagi."
     },
     "procurement": {
       "erpCard": {
@@ -1196,7 +1200,10 @@
         "taskGroup": "Grup tugas",
         "noTaskGroup": "Tanpa grup",
         "searchTaskGroups": "Cari grup…",
-        "taskGroupNoun": "grup"
+        "taskGroupNoun": "grup",
+        "errors": {
+          "dueBeforeStart": "Tanggal jatuh tempo harus sama dengan atau setelah tanggal mulai."
+        }
       },
       "addTask": "Tambah tugas",
       "bulk": {
@@ -1526,7 +1533,8 @@
     "workOrderForm": {
       "area": "Wilayah",
       "errors": {
-        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada"
+        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada",
+        "endBeforeStart": "Tanggal selesai harus sama dengan atau setelah tanggal mulai."
       },
       "group": "Grup",
       "noArea": "Tanpa wilayah",

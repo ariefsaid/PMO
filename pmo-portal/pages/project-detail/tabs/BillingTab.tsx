@@ -280,9 +280,20 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         toast(t('projectDetail.billing.claims.toast.raised', 'Invoice raised in the ERP'), undefined, 'success');
       }
     } catch (err) {
+      const errCode = (err as { code?: string } | null)?.code;
       // #3151: name the stages the invoice waits for, in the screen's language; the server's English sentence is never shown.
-      if ((err as { code?: string } | null)?.code === 'billing-stages-incomplete') {
+      if (errCode === 'billing-stages-incomplete') {
         toast(await stagesIncompleteReason(claim.id), undefined, 'warning');
+        return;
+      }
+      // F5: the server refuses a VAT project with no rate. Say which fact is missing and the
+      // project action that holds it, in the user's language; the English backend detail stays hidden.
+      if (errCode === 'vat-rate-missing') {
+        toast(
+          t('projectDetail.billing.claims.errors.vatRateMissing', 'VAT rate not set'),
+          t('projectDetail.billing.claims.errors.vatRateMissingDetail', 'This project is subject to VAT but has no VAT rate. Set the rate with Change contract value on the project.'),
+          'warning',
+        );
         return;
       }
       // 55000 is the database's own refusal to raise a WITHDRAWN claim's invoice (0250's fence,

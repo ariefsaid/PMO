@@ -2,8 +2,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
-import React, { useCallback, useLayoutEffect, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -140,6 +140,19 @@ const ProjectDetail: React.FC = () => {
     refetch: refetchProject,
   } = useProject(projectId);
   const area = areaFromParam(tabParam);
+  // F4: the work-order form's tax setup link asks for the contract-value editor, the one place
+  // the project's tax fields live. Consume the request once, so closing the editor does not reopen it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [editValueRequest, setEditValueRequest] = useState(0);
+  const editRequestConsumed = useRef(false);
+  useEffect(() => {
+    if (searchParams.get('edit') !== 'contract-value' || editRequestConsumed.current) return;
+    editRequestConsumed.current = true;
+    setEditValueRequest((count) => count + 1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   // AC-PERF-007/008: the Overview's summaries arrive in one request, in parallel with the project; leaf hooks mount
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
@@ -255,7 +268,7 @@ const ProjectDetail: React.FC = () => {
   // with the tabs directly under it. Sales history sits in the Project details panel.
   const header = (
     <>
-      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact
+      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
         facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
         menuContent={(

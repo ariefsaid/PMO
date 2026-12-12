@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   destination: { kind: 'microsoft' as 'microsoft' | 'private' | 'unknown' },
   viewerOpen: vi.fn(),
   createDoc: vi.fn(),
+  deleteDoc: vi.fn(),
   ensureFolder: vi.fn(),
   uploadRecordFile: vi.fn(),
   attachMicrosoftUpload: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     document: {
       create: (...a: unknown[]) => state.createDoc(...a),
+      delete: (...a: unknown[]) => state.deleteDoc(...a),
       prepareUpload: (...a: unknown[]) => state.prepareUpload(...a),
       confirmUpload: (...a: unknown[]) => state.confirmUpload(...a),
       cleanupObject: (...a: unknown[]) => state.cleanupObject(...a),
@@ -172,6 +174,7 @@ beforeEach(async () => {
   state.featureM365 = true;
   state.destination = { kind: 'microsoft' };
   state.createDoc.mockResolvedValue(baseDoc());
+  state.deleteDoc.mockReset().mockResolvedValue(undefined);
   state.ensureFolder.mockResolvedValue({ state: 'created', document_id: 'wo-folder-doc' });
   state.uploadRecordFile.mockResolvedValue({
     drive_id: 'drv-1',
@@ -227,6 +230,64 @@ describe('TC-PA-13 WorkOrder DocumentsSection', () => {
     await waitFor(() => expect(state.attachMicrosoftUpload).toHaveBeenCalledWith(DOC_ID, expect.objectContaining({ item_id: 'ms-file-1' })));
     expect(state.prepareUpload).not.toHaveBeenCalled();
     void container;
+  });
+
+  it('#3487 with the destination unknown, Add document with a file creates nothing and says why', async () => {
+    state.destination = { kind: 'unknown' };
+    renderSection({ documents: [] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Title/), 'WO Site Sketch');
+    await user.upload(within(dialog).getByLabelText('File'), new File([new Uint8Array([37, 80, 68, 70])], 'plan.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    expect(await screen.findAllByText(/Could not tell where to store files yet/)).not.toHaveLength(0);
+    expect(state.createDoc).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#3487 after a failed upload, a retry uploads to the same entry and creates no second row', async () => {
+    state.featureM365 = false;
+    state.destination = { kind: 'private' };
+    state.prepareUpload.mockRejectedValueOnce(new Error('storage unreachable'));
+    // F3: this is the path that remains when the database refuses to remove the created entry.
+    state.deleteDoc.mockRejectedValueOnce(new Error('permission denied'));
+    renderSection({ documents: [] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Title/), 'WO Site Sketch');
+    await user.upload(within(dialog).getByLabelText('File'), new File([new Uint8Array([37, 80, 68, 70])], 'plan.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    expect(await screen.findAllByText(/saved without its file/)).not.toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledWith(DOC_ID, 'org-1/p/d/plan.pdf'));
+    expect(state.prepareUpload).toHaveBeenCalledTimes(2);
+    expect(state.prepareUpload).toHaveBeenLastCalledWith(DOC_ID, 'plan.pdf');
+    expect(state.createDoc).toHaveBeenCalledTimes(1);
+  });
+
+  it('F3 a failed upload removes the entry it just created, and the form keeps the typed details', async () => {
+    state.featureM365 = false;
+    state.destination = { kind: 'private' };
+    state.createDoc.mockReset().mockResolvedValueOnce(baseDoc({ id: 'first' })).mockResolvedValueOnce(baseDoc({ id: 'second' }));
+    state.prepareUpload.mockReset()
+      .mockRejectedValueOnce(new Error('storage unreachable'))
+      .mockResolvedValueOnce({ signedUrl: 'https://storage.test/up', path: 'org-1/p/d/plan.pdf', oldPath: null });
+    renderSection({ documents: [] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Title/), 'WO Site Sketch');
+    await user.upload(within(dialog).getByLabelText('File'), new File([new Uint8Array([37, 80, 68, 70])], 'plan.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    // the empty Draft is taken away, so the panel gains no entry, and the typed title stays for the retry
+    await waitFor(() => expect(state.deleteDoc).toHaveBeenCalledWith('first'));
+    expect(await screen.findAllByText(/no document was added/)).not.toHaveLength(0);
+    expect(within(dialog).getByLabelText(/Title/)).toHaveValue('WO Site Sketch');
+    await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledWith('second', 'org-1/p/d/plan.pdf'));
+    expect(state.createDoc).toHaveBeenCalledTimes(2);
   });
 
   it('uses private storage unchanged when M365 default library is disconnected', async () => {
