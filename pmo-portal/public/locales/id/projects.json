@@ -145,7 +145,10 @@
     "statusOverBudget": "{{status}} · melebihi anggaran",
     "statusAtRisk": "{{status}} · berisiko",
     "pastEnd_one": "{{count}} hari lewat tenggat",
-    "pastEnd_other": "{{count}} hari lewat tenggat"
+    "pastEnd_other": "{{count}} hari lewat tenggat",
+    "ofProjects_one": "dari {{count}} proyek",
+    "ofProjects_other": "dari {{count}} proyek",
+    "amountOver": "{{amount}} melebihi anggaran"
   },
   "absence": {
     "note": "— : {{reasons}}",

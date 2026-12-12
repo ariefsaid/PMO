@@ -13,7 +13,7 @@ import type { KPITone } from './KPITile.types';
 import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
 import { ICON_TONE } from './iconTone';
-import { LIST_BAND_CLASS, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
+import { LIST_BAND_CLASS, LIST_BAND_CELL_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
@@ -240,7 +240,7 @@ export function KPITile({
   ) : error ? null : (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <div className={cn(FIGURE_LINE_CLASS, negative ? 'text-destructive' : 'text-foreground')}>
-        <Figure tier={row === 'band' ? 'header' : 'tile'}><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>
+        {row === 'band' ? <span className={LIST_BAND_VALUE_CLASS}><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></span> : <Figure tier="tile"><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>}
       </div>
       {delta && !unknownRaw && <span className={cn('text-label', delta.dir === 'up' ? 'text-success-text' : delta.dir === 'down' ? 'text-destructive-text' : 'text-muted-foreground')}>{delta.text}</span>}
     </div>
@@ -252,7 +252,7 @@ export function KPITile({
     </div>
   );
   const captionLine = caption && !error && <Caption wrap={captionWrap || row === 'band'} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
-  const valueLine = icon && row !== 'band' ? <>{figure}{captionLine}</> : <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">{figure}{captionLine}{row === 'band' && progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}</div>;
+  const valueLine = icon && row !== 'band' ? <>{figure}{captionLine}</> : <div className={cn('flex min-w-0', row === 'band' ? 'flex-col' : 'flex-wrap items-baseline gap-x-2')}>{figure}{captionLine}{row === 'band' && progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}</div>;
 
   // Linked tiles retain one full-surface navigation target. Presentation sits
   // outside the link so the help button is an independent, accessible control.

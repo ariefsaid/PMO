@@ -13,12 +13,11 @@ import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figu
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkInHand } from '@/src/hooks/useWorkInHand';
-import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { formatExactCents } from '@/src/lib/exactDecimal';
 import { formatDay, formatExactMoney, formatMonthYearShort } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import {
-  formatBacklogTenths, hiddenFigures, rankWorkInHand,
+  formatBacklogTenths, hiddenFigures, rankWorkInHand, workInHandSummary,
   type WipCurrencyGroup, type WipMonthCents, type WipOrder, type WipRow, type WipTotals,
 } from '@/src/lib/workInHand';
 
@@ -52,7 +51,7 @@ const HiddenReport: React.FC<{ figures: HiddenFigure[] }> = ({ figures }) => {
 };
 
 /** The per-currency figures as list-page summary tiles. With more than one currency the label names it, so no two tiles read alike. */
-function useTotalsTiles(groups: WipCurrencyGroup[]): StatTile[] {
+function useTotalsTiles(groups: WipCurrencyGroup[], orgCurrency?: string): StatTile[] {
   const { t } = useTranslation('workInHand');
   const money = useMoney();
   return groups.flatMap((group) => {
@@ -60,10 +59,11 @@ function useTotalsTiles(groups: WipCurrencyGroup[]): StatTile[] {
     const ratePresent = tot.ratePerMonthCents > 0n;
     const suffix = groups.length > 1 ? ` (${group.currency})` : '';
     return [
-      { label: `${t('tile.left', 'Left to bill')}${suffix}`, value: money(tot.leftToBillCents, group.currency) },
+      { label: `${t('tile.left', 'Left to bill')}${suffix}`, value: money(tot.leftToBillCents, group.currency), valueTestId: group.currency === orgCurrency ? 'wih-capacity-summary-value' : undefined, sub: t('tile.acrossContracts', { count: tot.rowCount, defaultValue_one: 'Across {{count}} contract', defaultValue_other: 'Across {{count}} contracts' }) },
       {
         label: `${t('tile.rate', 'Billing rate per month')}${suffix}`,
         value: ratePresent ? money(tot.ratePerMonthCents, group.currency) : null,
+        sub: t('tile.acrossContracts', { count: group.contracts.filter(({ contract }) => contract.rate?.state === 'rate').length, defaultValue_one: 'Across {{count}} contract', defaultValue_other: 'Across {{count}} contracts' }),
         unavailableReason: ratePresent ? undefined : t('tile.rateUnknown', 'no row has a billing rate'),
       },
     ] as StatTile[];
@@ -200,7 +200,7 @@ const WorkInHand: React.FC = () => {
   const facts = query.facts;
   const rows = query.rows;
   const groups = React.useMemo(() => (facts ? rankWorkInHand(rows, order, facts.orgCurrency) : []), [facts, rows, order]);
-  const totalsTiles = useTotalsTiles(groups);
+  const totalsTiles = useTotalsTiles(groups, facts?.orgCurrency);
   const incompleteRows = React.useMemo(() => rows.filter((r) => r.state === 'incomplete'), [rows]);
   const hidden = React.useMemo(() => (facts ? hiddenFigures(rows, { noValueContractCount: facts.noValueContractCount, undatedInvoiceCount: facts.undatedInvoiceCount, truncated: facts.truncated }) : null), [facts, rows]);
 
@@ -237,6 +237,19 @@ const WorkInHand: React.FC = () => {
   const attention = rows.filter((r) => r.state === 'figures' && (r.overBilled || (r.rate?.state === 'none' && (r.leftToBillCents ?? 0n) > 0n)));
   const sharedAttentionReason = attention.length > 1 && attention.every((r) => !r.overBilled && noRateCause(r) === noRateCause(attention[0])) ? noRateCause(attention[0]) : null;
 
+  const capacity = facts ? workInHandSummary(rows, facts.orgCurrency, facts.monthlyCapacity) : null;
+  const money = (cents: bigint, currency: string) => formatExactMoney(formatExactCents(cents), currency, getNumberLocale(), { wholeUnits: true }) ?? `${currency} ${formatExactCents(cents)}`;
+  const capacityTile: StatTile | null = capacity ? {
+    testId: 'wih-capacity-summary', valueTestId: 'wih-capacity-summary-months', label: t('summary.months', 'Months of work in hand'),
+    value: capacity.monthsTenths !== null ? t('summary.monthsValue', '{{months}} months', { months: formatBacklogTenths(capacity.monthsTenths) }) : '—',
+    sub: <>
+      {capacity.capacityCents !== null ? t('summary.capacityBasis', 'Based on {{capacity}}/month', { capacity: money(capacity.capacityCents, capacity.orgCurrency) }) : t('summary.noCapacity', 'No monthly capacity set')}
+      {capacity.capacityCents === null && may('manage', 'workInHandCapacity') && <> · <Link to="/administration/projects#work-in-hand-capacity" className="text-primary-text underline">{t('summary.setCapacity', 'Set capacity')}</Link></>}
+      {capacity.otherCurrencies.length > 0 && <span data-testid="wih-capacity-summary-other-currencies"> · {t('summary.excludedFromMonths', '{{currencies}} not included in months (no conversion)', { currencies: capacity.otherCurrencies.map((item) => item.currency).join(', ') })}</span>}
+      {(capacity.excludedIncompleteCount > 0 || facts?.truncated) && <span data-testid="wih-capacity-summary-exclusions"> · {capacity.excludedIncompleteCount > 0 && t('summary.excludedIncomplete', { count: capacity.excludedIncompleteCount })}{capacity.excludedIncompleteCount > 0 && facts?.truncated && ' · '}{facts?.truncated && t('summary.excludedTruncated')}</span>}
+    </>,
+  } : null;
+
   const managedScope = isProjectManager ? <p className="text-control text-muted-foreground">{t('managedScope', 'These figures cover only projects assigned to you.')}</p> : null;
   const frame = (body: React.ReactNode, summary?: { tiles: StatTile[] }) => (
     <ListPage
@@ -248,10 +261,8 @@ const WorkInHand: React.FC = () => {
       </>}
       helpSubject={t('title', 'Work in hand')}
       summary={summary}
-      banner={(facts || managedScope) ? <>
-        {facts && <p className="text-control text-muted-foreground" data-testid="wih-as-of">{t('asOf', { date: formatDay(facts.asOf), defaultValue: 'As of {{date}}' })}</p>}
-        {managedScope}
-      </> : undefined}
+      headerSubtitle={facts ? <><span data-testid="wih-as-of">{t('asOf', { date: formatDay(facts.asOf), defaultValue: 'As of {{date}}' })}</span><FigureHiddenLine compact className="text-label text-muted-foreground before:mr-2 before:content-['·']" /></> : undefined}
+      banner={managedScope}
     >
       <div className="min-w-0 p-3">{body}</div>
     </ListPage>
@@ -270,21 +281,19 @@ const WorkInHand: React.FC = () => {
     <FigureScope>
       {frame(<>
         <HiddenReport figures={hiddenFigureList} />
-        <div className="mb-3"><FigureHiddenLine compact /></div>
         {nothingRanked ? (
           <ListState variant="empty" title={t('empty.title', 'No contract is in work in hand')} action={{ label: t('empty.action', 'Open projects'), onClick: () => navigate('/projects') }} />
         ) : (
           <div className="space-y-[var(--space-panel-gap)]">
-            <WorkInHandSummary showLink={false} showHeader={false} showTotal={false} testId="wih-capacity-summary" />
             {attention.length > 0 && (
               <Card role="region" aria-labelledby="wih-attention">
-                <CardHead id="wih-attention">{t('attention.title', 'Needs a look')}</CardHead>
+                <CardHead id="wih-attention">{t('attention.titleWithCount', 'Needs a look · {{count}}', { count: attention.length })}</CardHead>
                 <CardPad>
-                  {sharedAttentionReason && <p className="mb-2 text-control text-muted-foreground">{t('attention.sharedReason', '{{count}} projects: {{reason}}', { count: attention.length, reason: sharedAttentionReason })}</p>}
+                  {sharedAttentionReason && <p className="mb-2 text-control text-muted-foreground">{sharedAttentionReason}</p>}
                   <ul className="divide-y divide-border" data-testid="wih-attention-list">
-                    {attention.slice(0, ATTENTION_ROWS).map((r, index) => (
+                    {attention.slice(0, ATTENTION_ROWS).map((r) => (
                       <li key={r.id} className="text-sm">
-                        <Link to={linkFor(r)} aria-label={labelFor(r)} className={`grid min-h-11 gap-1 py-2 underline-offset-4 hover:underline sm:grid-cols-2 sm:gap-4 ${index === 0 ? 'pt-0' : ''}`}>
+                        <Link to={linkFor(r)} aria-label={labelFor(r)} className="grid min-h-11 items-center gap-1 py-1.5 underline-offset-4 hover:underline sm:min-h-9 sm:grid-cols-2 sm:gap-4">
                           <span className="text-primary-text">{labelFor(r)}</span>
                           {!sharedAttentionReason && <span className={r.overBilled ? 'text-destructive-text' : 'text-warning-text'}>
                             {r.overBilled ? t('attention.over', 'Billed over value') : `${t('attention.noRate', 'No billing rate')}: ${noRateCause(r)}`}
@@ -335,7 +344,7 @@ const WorkInHand: React.FC = () => {
             )}
           </div>
         )}
-      </>, nothingRanked ? undefined : { tiles: totalsTiles })}
+      </>, { tiles: capacityTile ? [...totalsTiles, capacityTile] : totalsTiles })}
     </FigureScope>
   );
 };

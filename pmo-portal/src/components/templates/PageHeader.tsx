@@ -27,6 +27,8 @@ export interface PageHeaderProps {
    * because ~80 callers still pass one; `scripts/check-date-formatting.mjs` lists them and blocks new ones.
    */
   subtitle?: React.ReactNode;
+  /** Supporting status shown beneath the page title. */
+  subtitleLine?: React.ReactNode;
   /** Extra content right after the title and its count chip (a portal target, for a page whose list owns the count). */
   titleAddon?: React.ReactNode;
   /** The title band of a framed list card: padded to the frame, no margin below. */
@@ -48,6 +50,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   helpSubject,
   framed = false,
   titleAddon,
+  subtitleLine,
   className,
   'data-testid': dataTestId = 'page-header',
 }) => {
@@ -58,6 +61,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     data-testid={dataTestId}
     className={cn('flex flex-wrap items-center justify-between gap-3', framed ? 'px-3 py-2.5' : 'mb-4', className)}
   >
+    <div className="flex min-w-0 flex-col gap-1">
     <div className="flex min-w-0 items-center gap-2">
       {headingLevel === 2 ? (
         <h2 className="text-section font-semibold">{title}</h2>
@@ -76,6 +80,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           <FigureHelpList />
         </HelpPopover>
       )}
+    </div>
+    {subtitleLine && <div className="flex flex-wrap items-center gap-x-2 text-label text-muted-foreground">{subtitleLine}</div>}
     </div>
     {action}
   </div>

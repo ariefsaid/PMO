@@ -284,6 +284,7 @@ const PayablesPage: React.FC = () => {
         />
         {(agePending || ageError || oldest) && <KPITile
           icon="grid" tone="amber" label={t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age')}
+          caption={t('financeHub:hub.invoiceAgeContext', 'since supplier invoice date')}
           value={agePending || ageError || oldest?.ageDays === null || !oldest ? null : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays })} loading={agePending} error={ageError}
         />}
       </KPIRow>

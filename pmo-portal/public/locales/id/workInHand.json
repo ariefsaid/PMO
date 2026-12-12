@@ -7,7 +7,8 @@
     "noRate": "Belum ada laju penagihan",
     "over": "Penagihan melebihi nilai",
     "title": "Perlu dicek",
-    "sharedReason": "{{count}} proyek: {{reason}}"
+    "sharedReason": "{{count}} proyek: {{reason}}",
+    "titleWithCount": "Perlu diperhatikan · {{count}}"
   },
   "col": {
     "backlog": "Bulan backlog",
@@ -89,7 +90,9 @@
     "backlogCaption_other": "{{count}} baris belum punya laju",
     "left": "Sisa tagihan",
     "rate": "Laju penagihan per bulan",
-    "rateUnknown": "belum ada baris dengan laju penagihan"
+    "rateUnknown": "belum ada baris dengan laju penagihan",
+    "acrossContracts_one": "Dari {{count}} kontrak",
+    "acrossContracts_other": "Dari {{count}} kontrak"
   },
   "title": "Pekerjaan dalam tangan",
   "titleManaged": "Pekerjaan saya dalam tangan",

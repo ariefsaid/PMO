@@ -948,12 +948,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   className={`flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
-                  <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
-                    <span className="text-group font-semibold leading-tight tabular-nums text-foreground">{stageRows.length}</span>
+                  <span className="flex w-full min-w-0 flex-col">
+                    <span className="text-xl font-semibold leading-tight tabular-nums text-foreground">{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
                       {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency)}>{index > 0 ? ' + ' : ''}{formatShortMoney(item.value, item.currency)}</span>)}
                       {canSeeMoney && currencyTotals.length > 0 && forYou > 0 && ' · '}
                       {forYou > 0 && <span className="font-medium text-primary-text">{t('projectDetail.procurement.forYou', '{{count}} for you', { count: forYou })}</span>}
+                      {(!canSeeMoney || currencyTotals.length === 0) && forYou === 0 && t('procurement:stageCountContext', { count: rows.length, defaultValue_one: 'of {{count}} procurement', defaultValue_other: 'of {{count}} procurements' })}
                     </span>
                   </span>
                 </button>

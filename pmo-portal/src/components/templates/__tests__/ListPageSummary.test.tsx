@@ -20,14 +20,16 @@ describe('list summary band', () => {
     const ordered = within(band).getByTestId('ordered');
     expect(late.parentElement).toBe(ordered.parentElement);
     expect(ordered).toHaveTextContent('Ordered$1002 orders');
-    expect(within(ordered).getByText('$100').parentElement).toBe(within(ordered).getByText('2 orders').parentElement);
+    expect(within(ordered).getByText('$100')).toHaveClass('text-xl');
+    expect(within(ordered).getByText('$100').parentElement).toHaveClass('flex-col');
     await userEvent.click(late);
     expect(onClick).toHaveBeenCalledOnce();
   });
   it('retains the caption and progress context without a progress bar', () => {
     render(<KPIRow band aria-label="Figures"><KPITile tone="blue" icon="grid" label="Owed" value="$90" caption="1 supplier" tint progress={{ value: 20, caption: '20% paid' }} /></KPIRow>);
     const band = screen.getByRole('region', { name: 'Figures' });
-    expect(within(band).getByText('$90')).toBeInTheDocument();
+    expect(within(band).getByText('$90')).toHaveClass('text-xl');
+    expect(within(band).getByText('$90').parentElement).not.toBe(within(band).getByText('1 supplier').parentElement);
     expect(within(band).getByText('1 supplier')).toBeInTheDocument();
     expect(within(band).getByText('20% paid')).toBeInTheDocument();
     expect(within(band).queryByRole('progressbar')).not.toBeInTheDocument();

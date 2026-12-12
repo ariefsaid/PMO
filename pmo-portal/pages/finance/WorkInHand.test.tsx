@@ -93,7 +93,9 @@ describe('Work in hand screen', () => {
     const header = screen.getByTestId('list-page-header');
     expect(header).toHaveTextContent('Work in hand');
     const page = header.parentElement as HTMLElement;
-    expect(within(page).getByTestId('wih-as-of')).toBeInTheDocument();
+    expect(within(header).getByTestId('wih-as-of')).toBeInTheDocument();
+    expect(within(screen.getByTestId('wih-capacity-summary')).getByText('No monthly capacity set')).toBeInTheDocument();
+    expect(within(page).getAllByText('Across 1 contract')).toHaveLength(2);
     expect(within(within(page).getByTestId('list-page-figure-tiles')).getByText('Left to bill')).toBeInTheDocument();
     expect(within(page).getByTestId('wih-row-c')).toBeInTheDocument();
   });
@@ -243,7 +245,7 @@ describe('Work in hand screen', () => {
     ], { monthlyCapacity: '2500000.00' });
     renderPage();
     const summary = screen.getByTestId('wih-capacity-summary');
-    expect(summary).toHaveTextContent('IDR 25,000,000');
+    expect(within(screen.getByTestId('list-page-figure-tiles')).getByText('IDR 25,000,000')).toBeInTheDocument();
     expect(summary).toHaveTextContent('10.0 months');
     expect(summary).toHaveTextContent('USD not included in months (no conversion)');
   });

@@ -232,7 +232,10 @@
     "receiptUnknown_other": "{{count}} receipt amounts unknown",
     "allocation": "Allocation",
     "unappliedOnly": "Has unapplied cash",
-    "groupStatus": "Group: Status"
+    "groupStatus": "Group: Status",
+    "overdueContext": "past their due date",
+    "dueSoonContext": "due within 30 days",
+    "receivedContext": "payments this month"
   },
   "invoices": {
     "clearProject": "Clear project filter"

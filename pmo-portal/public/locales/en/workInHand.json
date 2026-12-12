@@ -7,7 +7,8 @@
     "noRate": "No billing rate",
     "over": "Billed over value",
     "title": "Needs a look",
-    "sharedReason": "{{count}} projects: {{reason}}"
+    "sharedReason": "{{count}} projects: {{reason}}",
+    "titleWithCount": "Needs a look · {{count}}"
   },
   "col": {
     "backlog": "Months of backlog",
@@ -89,7 +90,9 @@
     "backlogCaption_other": "{{count}} rows have no rate",
     "left": "Left to bill",
     "rate": "Billing rate per month",
-    "rateUnknown": "no row has a billing rate"
+    "rateUnknown": "no row has a billing rate",
+    "acrossContracts_one": "Across {{count}} contract",
+    "acrossContracts_other": "Across {{count}} contracts"
   },
   "title": "Work in hand",
   "titleManaged": "My work in hand",

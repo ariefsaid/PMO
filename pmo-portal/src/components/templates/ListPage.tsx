@@ -122,6 +122,8 @@ export interface ListPageProps {
    * statement that needs a home first), and a new caller fails the guard.
    */
   description?: React.ReactNode;
+  /** Supporting status beneath the page title. */
+  headerSubtitle?: React.ReactNode;
   /** The page's ONE help control (what a definition on this screen means). */
   help?: React.ReactNode;
   /** Names the help button when the title is not plain text. */
@@ -275,6 +277,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   help,
   helpSubject,
   description,
+  headerSubtitle,
   count,
   total,
   primaryAction,
@@ -741,6 +744,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           headingLevel={effectiveHeadingLevel}
           help={help}
           helpSubject={helpSubject}
+          subtitleLine={headerSubtitle}
           action={headerAction}
           count={count}
         />

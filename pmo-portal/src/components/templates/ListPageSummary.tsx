@@ -8,6 +8,7 @@ export interface ListSummaryFigure {
   key: string;
   label: string;
   value: React.ReactNode;
+  sub?: React.ReactNode;
   tone?: 'default' | 'warning' | 'destructive';
   active?: boolean;
   onClick?: () => void;

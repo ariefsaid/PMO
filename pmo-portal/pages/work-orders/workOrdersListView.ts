@@ -202,11 +202,13 @@ export function workOrderSummaryConfig(
   const sum = (pick: (billing: NonNullable<DashboardRow['billing']>) => number) =>
     billed.reduce((total, billing) => total + pick(billing), 0);
 
+  const context = t('workOrders:all.tile.ofWorkOrders', { count: rows.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
+  const billedContext = t('workOrders:all.tile.ofWorkOrders', { count: billed.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
   const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
-      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency) },
-      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency) },
-      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency) },
+      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency), sub: billedContext },
+      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency), sub: billedContext },
+      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency), sub: billedContext },
     ]
     : [];
 
@@ -219,6 +221,7 @@ export function workOrderSummaryConfig(
     key: figure.key,
     label: figure.label,
     value: figure.value,
+    sub: context,
     testId: `work-orders-tile-${figure.key}`,
     active: options.activeView === figure.view,
     ariaLabel: figure.key === 'late'

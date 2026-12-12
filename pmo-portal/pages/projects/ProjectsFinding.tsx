@@ -19,20 +19,21 @@ export const ProjectsFinding: React.FC<{
   filter: StatusFilter;
   onFilter: (filter: StatusFilter) => void;
   t: TFunction;
-}> = ({ health, filter, onFilter, t }) => {
-  const clauses: { key: StatusFilter; text: string; label: string; value: string | number }[] = [];
+  overBudgetAmount?: string;
+}> = ({ health, filter, onFilter, t, overBudgetAmount }) => {
+  const clauses: { key: StatusFilter; text: string; label: string; value: string | number; sub: string }[] = [];
   if (health.atRisk > 0) {
-    clauses.push({ key: 'at-risk', label: t('projects:health.atRiskLabel', 'Budget at risk'), value: `${health.atRisk} / ${health.total}`, text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
+    clauses.push({ key: 'at-risk', label: t('projects:health.atRiskLabel', 'Budget at risk'), value: health.atRisk, sub: t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
   }
   if (health.overBudget > 0) {
-    clauses.push({ key: 'over-budget', label: t('projects:health.overBudgetFilter', 'Over budget'), value: health.overBudget, text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
+    clauses.push({ key: 'over-budget', label: t('projects:health.overBudgetFilter', 'Over budget'), value: health.overBudget, sub: overBudgetAmount ?? t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
   }
   if (health.late > 0) {
-    clauses.push({ key: 'late', label: t('projects:health.lateFilter', 'Late'), value: health.late, text: t('projects:health.late', '{{count}} late', { count: health.late }) });
+    clauses.push({ key: 'late', label: t('projects:health.lateFilter', 'Late'), value: health.late, sub: t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.late', '{{count}} late', { count: health.late }) });
   }
   if (clauses.length === 0) return null;
   return <div data-testid="projects-finding"><ListFigureBand className="border-b-0" items={clauses.map((clause) => ({
-    key: clause.key, label: clause.label, value: clause.value, ariaLabel: clause.text,
+    key: clause.key, label: clause.label, value: clause.value, sub: clause.sub, ariaLabel: clause.text,
     active: filter === clause.key, onClick: () => onFilter(filter === clause.key ? 'All' : clause.key),
   }))} /></div>;
 };

@@ -6,7 +6,7 @@ import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
 
 export const LIST_BAND_CLASS = 'grid min-w-0 grid-flow-col auto-cols-[minmax(10rem,1fr)] overflow-x-auto border-b';
 export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r px-3 py-1.5 text-left last:border-r-0';
-export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-group font-semibold tabular-nums';
+export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
 export interface ListBandItem extends StatTile {
   key: React.Key;
@@ -29,7 +29,7 @@ export function ListFigureBand({ items, className }: { items: ListBandItem[]; cl
     {visible.map((item) => {
       const content = <>
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="flex min-w-0 flex-col">
           <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}><FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} /></span>
           {item.sub != null && <span className="text-label text-muted-foreground">{item.sub}</span>}
           {item.bar?.line != null && <span className="text-label text-muted-foreground">{item.bar.line}</span>}

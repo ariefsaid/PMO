@@ -509,7 +509,9 @@
       "late": "Terlambat",
       "over": "Melebihi anggaran",
       "lateShow": "Tampilkan $t(common:terms.clientWorkOrder) yang terlambat ({{count}})",
-      "overShow": "Tampilkan $t(common:terms.clientWorkOrder) yang melebihi anggaran ({{count}})"
+      "overShow": "Tampilkan $t(common:terms.clientWorkOrder) yang melebihi anggaran ({{count}})",
+      "ofWorkOrders_one": "dari {{count}} perintah kerja",
+      "ofWorkOrders_other": "dari {{count}} perintah kerja"
     },
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",

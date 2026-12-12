@@ -210,7 +210,8 @@
       "none": "Group by: None",
       "supplier": "Group by: Supplier",
       "project": "Group by: Project"
-    }
+    },
+    "invoiceAgeContext": "since supplier invoice date"
   },
   "nav": {
     "finance": "Finance",
