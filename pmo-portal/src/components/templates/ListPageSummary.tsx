@@ -1,9 +1,8 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
-import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { FigureCard, type FigureCardProps } from '@/src/components/blocks/FigureCard';
+import { type StatTile } from '@/src/components/blocks/figures';
+import { ListFigureBand, type ListBandItem } from './ListFigureBand';
+import { type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
 export interface ListSummaryFigure {
   key: string;
@@ -19,16 +18,16 @@ export interface ListSummaryFigure {
 export interface ListSummaryConfig {
   /** Compact exception figures; clicking a figure applies or toggles its filter. */
   exceptions?: ListSummaryFigure[];
-  /** Figure cards with a coloured dot and a count chip, in one row above the list. A card with `onClick` filters the list. */
+  /** Figures in the list band. A card with `onClick` filters the list. */
   cards?: FigureCardProps[];
-  /** Tinted figure tiles (an icon, a figure on a highlight role, a bar). Like `cards`, they stand beside the list card, never inside it. */
+  /** Position figures shown in the list band. */
   tiles?: StatTile[];
   /** Names the tiles' section for a screen reader. */
   tilesLabel?: string;
   tilesTestId?: string;
   /** Position / KPI figures rendered alongside or below exceptions. */
   figures?: StatTile[];
-  /** Collapse behind a tap on phone viewports per screen rules (default `true`). */
+  /** Retained for callers; the band now scrolls as one row on narrow screens. */
   collapsibleOnPhone?: boolean;
   summaryLabel?: string;
   /** Draw the figures without the divider strip around them (used when the cards stand beside the list card). */
@@ -40,9 +39,6 @@ export const ListPageSummary: React.FC<{
   embedded?: boolean;
   flush?: boolean;
 }> = ({ summary, embedded = false, flush = false }) => {
-  const { t } = useTranslation('ui');
-  const isDesktop = useIsDesktop();
-
   if (summary == null || summary === false) return null;
 
   if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary || 'tiles' in summary)) {
@@ -54,75 +50,16 @@ export const ListPageSummary: React.FC<{
   }
 
   const config = summary as ListSummaryConfig;
-  const exceptions = config.exceptions ?? [];
-  const figures = config.figures ?? [];
-  const cards = config.cards ?? [];
-  if (exceptions.length === 0 && figures.length === 0 && cards.length === 0) return null;
-
-  const toneClass = (tone?: ListSummaryFigure['tone']) =>
-    tone === 'destructive'
-      ? 'text-destructive-text'
-      : tone === 'warning'
-        ? 'text-warning-foreground'
-        : 'text-foreground';
-
-  const body = (
-    <div className="flex flex-wrap items-stretch">
-      {cards.length > 0 && (
-        <div data-testid="list-page-figure-cards" className="grid w-full grid-flow-col auto-cols-[minmax(10rem,1fr)] gap-0 overflow-x-auto">
-          {cards.map((card, index) => <FigureCard key={card.testId ?? card.label ?? index} {...card} className={cn(card.className, 'rounded-none border-0 border-r last:border-r-0')} />)}
-        </div>
-      )}
-      {exceptions.length > 0 && (
-        <div className="flex flex-1 flex-wrap items-stretch">
-          {exceptions.map((item) => (
-            <div key={item.key} className="flex flex-1 items-center gap-2 border-r px-3 py-2 text-sm">
-              {item.onClick ? (
-                <button
-                  type="button"
-                  data-testid={item.testId}
-                  aria-pressed={item.active}
-                  aria-label={item.ariaLabel}
-                  onClick={item.onClick}
-                  className={cn(
-                    'flex min-h-11 flex-col justify-center rounded-sm text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:underline sm:min-h-0',
-                    toneClass(item.tone),
-                  )}
-                >
-                  <span className="text-muted-foreground font-normal">{item.label}</span>
-                  <Figure>{item.value}</Figure>
-                </button>
-              ) : (
-                <>
-                  <span>{item.label}</span>
-                  <Figure className={toneClass(item.tone)}>{item.value}</Figure>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {figures.length > 0 && <div className="min-w-0 flex-[3]"><StatTiles tiles={figures} columns={figures.length} /></div>}
-    </div>
-  );
-
-  if (!isDesktop && config.collapsibleOnPhone !== false) {
-    return (
-      <details data-testid="list-page-summary" className={cn(!config.bare && 'border-b')}>
-        <summary className={cn('cursor-pointer text-sm font-medium', config.bare ? 'py-1' : 'px-3 py-2.5')}>
-          {config.summaryLabel ?? t('table.summary', 'Summary')}
-        </summary>
-        <div className={cn(!config.bare && 'px-3 pb-3', config.bare && 'pt-2')}>{body}</div>
-      </details>
-    );
-  }
-
-  return (
-    <div
-      data-testid="list-page-summary"
-      className={cn(!config.bare && 'border-b px-3 py-2.5', embedded && '[--space-content-inset:var(--panel-inset)]')}
-    >
-      {body}
-    </div>
-  );
+  const items: ListBandItem[] = [
+    ...(config.cards ?? []).map((card, index) => ({ key: card.testId ?? index, label: card.label, value: card.value, sub: <>{card.count}{card.count && card.caption ? ' · ' : null}{card.caption}</>, onClick: card.onClick, active: card.active, ariaLabel: card.ariaLabel, testId: card.testId })),
+    ...(config.exceptions ?? []).map((item) => ({ ...item, tone: item.tone === 'destructive' ? 'neg' as const : undefined, valueClassName: item.tone === 'warning' ? 'text-warning-foreground' : undefined })),
+    ...(config.figures ?? []).map((item, index) => ({ ...item, key: `figure-${index}`, testId: item.testId ?? 'stat-tile' })),
+    ...(config.tiles ?? []).map((item, index) => ({ ...item, key: `tile-${index}`, testId: item.testId ?? 'stat-tile' })),
+  ];
+  if (!items.length) return null;
+  return <div data-testid="list-page-summary" className={cn(embedded && '[--space-content-inset:var(--panel-inset)]')}>
+    <section data-testid={config.cards?.length ? 'list-page-figure-cards' : config.tiles?.length ? (config.tilesTestId ?? 'list-page-figure-tiles') : undefined} aria-label={config.tilesLabel}>
+      <div data-testid={config.figures?.length || config.tiles?.length ? 'stat-tiles' : undefined}><ListFigureBand items={items} /></div>
+    </section>
+  </div>;
 };

@@ -13,6 +13,7 @@ import type { KPITone } from './KPITile.types';
 import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
 import { ICON_TONE } from './iconTone';
+import { LIST_BAND_CLASS, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
@@ -116,7 +117,7 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
 };
 
 /** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
-const KPIRowContext = React.createContext<false | 'tile' | 'panel'>(false);
+const KPIRowContext = React.createContext<false | 'tile' | 'panel' | 'band'>(false);
 /** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
 export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-1.5';
 
@@ -130,6 +131,8 @@ export interface KPIRowProps {
    * figure and caption sit on lines shared across the row (a label that wraps never drops its figure).
    */
   panelInset?: boolean;
+  /** Compact figure band joined to a list. */
+  band?: boolean;
 }
 
 /**
@@ -137,16 +140,16 @@ export interface KPIRowProps {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false }) => (
   <section
     aria-label={ariaLabel}
     className={cn(
-      'grid min-w-0 gap-px overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-border max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+      band ? cn(LIST_BAND_CLASS, 'grid-cols-none!') : 'grid min-w-0 gap-px overflow-hidden rounded-xl ring-1 ring-foreground/10 bg-border max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
       className,
     )}
   >
-    <KPIRowContext.Provider value={panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
+    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
   </section>
 );
 
@@ -193,10 +196,10 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    'relative flex min-w-0 flex-col',
-    icon ? 'gap-1.5 py-3' : 'gap-1 py-2',
-    tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
-    row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3',
+    row === 'band' ? LIST_BAND_CELL_CLASS : 'relative flex min-w-0 flex-col',
+    row !== 'band' && (icon ? 'gap-1.5 py-3' : 'gap-1 py-2'),
+    tint && row !== 'band' ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
+    row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : row !== 'band' && 'px-3',
     !inRow && 'rounded-xl ring-1 ring-foreground/10',
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
@@ -207,8 +210,8 @@ export function KPITile({
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', inRow && icon && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
-      {icon && <span aria-hidden
+    <div className={cn('flex items-center gap-2', inRow && icon && row !== 'band' && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
+      {icon && row !== 'band' && <span aria-hidden
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
           ICON_TONE[TONE_ROLE[tone]]
@@ -237,19 +240,19 @@ export function KPITile({
   ) : error ? null : (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <div className={cn(FIGURE_LINE_CLASS, negative ? 'text-destructive' : 'text-foreground')}>
-        <Figure tier="tile"><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>
+        <Figure tier={row === 'band' ? 'header' : 'tile'}><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>
       </div>
       {delta && !unknownRaw && <span className={cn('text-label', delta.dir === 'up' ? 'text-success-text' : delta.dir === 'down' ? 'text-destructive-text' : 'text-muted-foreground')}>{delta.text}</span>}
     </div>
   );
-  const progressLine = tint && progress && !loading && !error && !unknownRaw && (
+  const progressLine = row !== 'band' && tint && progress && !loading && !error && !unknownRaw && (
     <div className="mt-auto flex min-w-0 flex-col gap-1">
       <ProgressBar value={progress.value} tone={PROGRESS_TONE[tone]} widthless className="w-full" aria-label={progress.caption} />
       <span className="text-label text-muted-foreground">{progress.caption}</span>
     </div>
   );
-  const captionLine = caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
-  const valueLine = icon ? <>{figure}{captionLine}</> : <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">{figure}{captionLine}</div>;
+  const captionLine = caption && !error && <Caption wrap={captionWrap || row === 'band'} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
+  const valueLine = icon && row !== 'band' ? <>{figure}{captionLine}</> : <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">{figure}{captionLine}{row === 'band' && progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}</div>;
 
   // Linked tiles retain one full-surface navigation target. Presentation sits
   // outside the link so the help button is an independent, accessible control.

@@ -178,10 +178,10 @@ export default function ReceivablesPage() {
         {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
       </div>}
     >
-      <div className="flex min-w-0 flex-col">
-      <div className="order-2 mb-3"><FigureHiddenLine /></div>
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="order-2 empty:hidden"><FigureHiddenLine /></div>
 
-      <div className={view === 'payments' ? 'order-6 min-w-0' : 'order-4 max-sm:order-5 min-w-0'}>
+      <div className="order-4 min-w-0">
         <ReceivablesTiles label={t('finance:receivables.figures', 'Receivables figures')} columns={figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}>
           <KPITile
             icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Owed to you')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
@@ -210,6 +210,7 @@ export default function ReceivablesPage() {
             help={t('finance:receivables.receivedHelp', 'Cash received on non-cancelled payments dated in this calendar month, compared with the previous calendar month.')}
           />
         </ReceivablesTiles>
+        <div className="px-3 py-3">
         {cashError && <ListState
           variant="error"
           title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
@@ -232,10 +233,11 @@ export default function ReceivablesPage() {
         {!receivablesPending && !receivablesError && retentionHeld.length > 0 && <p className="-mt-3 mb-5 text-sm text-muted-foreground" data-testid="receivables-retention-held">
           {t('finance:receivables.retentionHeld', 'Retention held, not due until released: {{amount}}', { amount: retentionHeld.join(' · ') })}
         </p>}
+        </div>
       </div>
 
-      <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-3 min-w-0 sm:order-5">
-        {/* ponytail: no outer card — the DataTable frame is the one container (no card inside a card). */}
+      <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-5 min-w-0 [&>div>div>[data-slot=card]]:rounded-none [&>div>div>[data-slot=card]]:border-0 [&>div>div>[data-slot=card]]:ring-0">
+        {/* The list uses the same frame as the figure band above it. */}
         <div>
           {(afterFirstData || searchParams.has('open') || searchParams.has('create')) && (view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
 import type { StatusFilter } from './useProjectListModel';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 
 export interface ProjectsHealth {
   total: number;
@@ -30,22 +31,8 @@ export const ProjectsFinding: React.FC<{
     clauses.push({ key: 'late', label: t('projects:health.lateFilter', 'Late'), value: health.late, text: t('projects:health.late', '{{count}} late', { count: health.late }) });
   }
   if (clauses.length === 0) return null;
-  return (
-    <div data-testid="projects-finding" className="flex min-w-0 overflow-x-auto text-control text-foreground">
-      {clauses.map((clause) => (
-        <React.Fragment key={clause.key}>
-          <button
-            type="button"
-            aria-label={clause.text}
-            aria-pressed={filter === clause.key}
-            onClick={() => onFilter(filter === clause.key ? 'All' : clause.key)}
-            className="flex min-h-11 flex-1 shrink-0 flex-col justify-center border-r px-3 py-1 text-left last:border-r-0 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
-          >
-            <span className="text-muted-foreground">{clause.label}</span>
-            <span className="font-semibold tabular-nums">{clause.value}</span>
-          </button>
-        </React.Fragment>
-      ))}
-    </div>
-  );
+  return <div data-testid="projects-finding"><ListFigureBand className="border-b-0" items={clauses.map((clause) => ({
+    key: clause.key, label: clause.label, value: clause.value, ariaLabel: clause.text,
+    active: filter === clause.key, onClick: () => onFilter(filter === clause.key ? 'All' : clause.key),
+  }))} /></div>;
 };

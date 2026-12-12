@@ -17,7 +17,6 @@ import { PaginationFooter, type PaginationState } from '@/src/components/templat
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
-import { StatTiles } from '@/src/components/blocks/figures';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';
@@ -720,10 +719,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       : null) : null;
 
   // Cards and figures share the list frame; the summary renders their dividing strip.
-  const summaryConfig = summary && typeof summary === 'object' && !React.isValidElement(summary) ? (summary as ListSummaryConfig) : null;
-  const figureCards = summaryConfig?.cards?.length ? summaryConfig.cards : null;
-  const figureTiles = summaryConfig?.tiles?.length ? summaryConfig.tiles : null;
-  const summaryInCard = summaryConfig && (figureCards || figureTiles) ? { ...summaryConfig, cards: undefined, tiles: undefined } : summary;
+  const summaryInCard = summary;
   const hasListChrome = Boolean(
     description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
     || bulkBar || showing || showingFooterText || hasPager,
@@ -750,12 +746,6 @@ export const ListPage: React.FC<ListPageProps> = ({
         />
       )}
       {sectionNavigation}
-      {figureTiles && summaryConfig && (
-        <section aria-label={summaryConfig.tilesLabel} data-testid={summaryConfig.tilesTestId ?? 'list-page-figure-tiles'}>
-          <StatTiles tiles={figureTiles} columns={4} />
-        </section>
-      )}
-      {figureCards && <ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone }} embedded={embedded} />}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
         {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
