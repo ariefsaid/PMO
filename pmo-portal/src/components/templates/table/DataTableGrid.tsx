@@ -18,7 +18,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
-import { columnAlignmentClass, numericColumnClass } from './dataTableColumns';
+import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
 import type { Column, SortState } from './DataTable';
@@ -245,9 +245,9 @@ export function DataTableGrid<Row>({
           headerTitle: title,
           headerAriaLabel: spoken || title,
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
-          headerClassName: cn(alignClass, 'text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
+          headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
-          cellClassName: cn(alignClass, 'text-sm break-words whitespace-normal! overflow-visible! text-clip!'),
+          cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip!', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap' : 'whitespace-normal!'),
           fillWidth: colIndex === 0,
         },
         header: ({ column }) => (hint
@@ -388,7 +388,7 @@ export function DataTableGrid<Row>({
       {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
           custom scroll area needs the Web Animations API and adds nothing the browser lacks here). */}
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
-        'w-full overflow-auto',
+        'min-w-0 w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
         '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
       )}>
