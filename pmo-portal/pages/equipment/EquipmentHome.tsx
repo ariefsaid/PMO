@@ -44,7 +44,7 @@ const MachinesView: React.FC = () => {
       pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {} } : undefined}
       paginationTotal={!assets.isPending && !assets.isError && rows.length === 0 ? 0 : undefined}
       paginationShown={0}
-      summary={!assets.isError ? { figures: [{ label: t('equipment:home.machines', "Machines and today's status"), value: assets.isPending ? t('ui:listState.loading', 'Loading…') : assets.total ?? null, testId: 'equipment-machine-total' }] } : undefined}
+      summary={!assets.isError ? { figures: [{ label: t('equipment:home.machines', "Machines and today's status"), value: assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null, testId: 'equipment-machine-total' }] } : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>

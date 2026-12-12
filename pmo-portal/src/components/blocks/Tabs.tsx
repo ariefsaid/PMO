@@ -332,6 +332,7 @@ export function Tabs<V extends string = string>({
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- a class-name constant shared with sibling parts
 export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
   'touch-target inline-flex h-11 min-w-0 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
   isActive ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',

@@ -2,6 +2,7 @@ import React from 'react';
 import { cn } from './cn';
 
 export type FigureTier = 'tile' | 'header' | 'table';
+// eslint-disable-next-line react-refresh/only-export-components -- a class-name constant shared with sibling parts
 export const FIGURE_TIER_CLASS: Record<FigureTier, string> = {
   tile: 'text-page font-semibold',
   header: 'text-group font-semibold',

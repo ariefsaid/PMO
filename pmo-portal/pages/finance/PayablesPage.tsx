@@ -194,7 +194,7 @@ const PayablesPage: React.FC = () => {
       cell: (row) => {
         const isLateAge = row.ageDays !== null && row.ageDays > 90;
         return agePending
-          ? <span aria-label={t('ui:listState.loading', 'Loading…')} className="text-muted-foreground">…</span>
+          ? <span aria-label={t('ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>
           : ageError
             ? <span title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} className="text-muted-foreground">—</span>
             : row.ageDays === null ? null : isLateAge
@@ -291,20 +291,20 @@ const PayablesPage: React.FC = () => {
         label: t('financeHub:hub.toPaySuppliers', 'To pay suppliers'),
         help: t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.'),
         sub: isPending || isError ? undefined : supplierCaption,
-        value: isPending ? t('ui:listState.loading', 'Loading…') : isError ? '—' : toPay?.value ?? null,
+        value: isPending ? t('ui.listState.loading', 'Loading…') : isError ? '—' : toPay?.value ?? null,
         exactValue: toPay?.exactValue,
         unavailableReason: toPay || isPending || isError ? undefined : t('financeHub:hub.fix.payables.unknownCount', { defaultValue: payablesPosition.payablesUnknownCount === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: payablesPosition.payablesUnknownCount }),
       },
       ...((agePending || ageError || oldest) ? [{
         label: t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age'),
         sub: t('financeHub:hub.invoiceAgeContext', 'since supplier invoice date'),
-        value: agePending ? t('ui:listState.loading', 'Loading…') : ageError || oldest?.ageDays === null || !oldest ? '—' : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays }),
+        value: agePending ? t('ui.listState.loading', 'Loading…') : ageError || oldest?.ageDays === null || !oldest ? '—' : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays }),
       }] : []),
     ],
     after: <div className="border-b">
       {ageingPending && <div className={AGEING_PANEL}><section aria-label={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} className="min-w-0">
         <h2 className="mb-2 text-[14px] font-semibold">{t('financeHub:hub.invoiceAge', 'Invoice age')}</h2>
-        <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui:listState.loading', 'Loading…')} />
+        <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
       </section></div>}
       {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={payablesPosition.retryAge} className="mb-5" />}
       {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
