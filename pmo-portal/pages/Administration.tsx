@@ -233,9 +233,9 @@ const OperatorMembershipPending: React.FC = () => {
 };
 
 /** A locked section retains the same single surface as an editable settings section. */
-const LockedNotice: React.FC<{ children: string }> = ({ children }) => {
+const LockedNotice: React.FC<{ title: string; children: string }> = ({ title, children }) => {
   const { t } = useTranslation();
-  return <div role="alert"><AccessDenied title={t('shell.nav.administration', 'Administration')} sub={children} backTo="/" /></div>;
+  return <div role="alert"><AccessDenied title={title} sub={children} backTo="/administration" parent={t('shell.nav.administration', 'Administration')} /></div>;
 };
 
 /**
@@ -335,33 +335,33 @@ const Administration: React.FC = () => {
           />
         </AdministrationFrame>
       ) : !canEnterAdministration ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><LockedNotice title={label(section)}>
           {t(
             'admin.access.denied',
             "Administration is an Admin, Executive, or platform Operator area. You don't have access.",
           )}
         </LockedNotice></AdministrationFrame>
       ) : fxRoute && !canFx ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t('fx.denied', 'Exchange rates are available to Finance and Admin.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'documentCategories' && !canManageDocumentCategories ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t('administration:documentCategories.denied', 'Document categories are managed by an Admin.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t('emailNotifications:scheduled.denied', 'Scheduled reports are managed by an Admin or an enabled Project Control Manager.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : operatorRoute && !isOperator ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t(
               'admin.access.operatorOnly',
               'Operator-only access: Usage and Features are available to platform Operators.',
