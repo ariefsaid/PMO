@@ -976,7 +976,8 @@ describe('SalesPipeline stage band: one scale, counts out of the money row', () 
     const caption = screen.getByTestId('pipeline-open-count');
     expect(caption).toHaveTextContent('3 projects');
     expect(screen.getByTestId('pipeline-open-value')).toContainElement(caption);
-    expect(caption.closest('[data-kpi-footer]')).not.toBeNull();
+    // In the joined strip the count rides the same line as the figure, after it.
+    expect(caption.closest('[data-band-value-line]')).not.toBeNull();
   });
 });
 

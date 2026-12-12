@@ -18,7 +18,7 @@ vi.mock('@/src/hooks/useOrgTaxDefault', async (orig) => {
 });
 vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({ useProjectClassificationOptions: () => ({ data: { serviceLines: [], sectors: [] }, isPending: false, isError: false }) }));
 
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -131,6 +131,14 @@ const renderPage = (role: string) => {
 };
 
 /** Clicks the real Export affordance and returns the parsed workbook's first sheet. */
+// Wide screens show the status views as tabs; a phone shows them as one select in the toolbar.
+async function chooseStatus(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  const select = screen.queryByRole('combobox', { name: /status filter/i });
+  if (!select) return user.click(screen.getByRole('tab', { name }));
+  const option = within(select).getByRole('option', { name: new RegExp(`${name.source.replace(/\$$/, '')}( \\d+)?$`, 'i') });
+  return user.selectOptions(select, option);
+}
+
 async function exportWorkbook() {
   const user = userEvent.setup();
   const exportButton = screen.queryByRole('button', { name: /^export$/i });
@@ -325,13 +333,13 @@ describe('Projects persona money visibility — contract figure gated on the sha
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(hoisted.captured).toHaveLength(0);
-    await user.click(screen.getByRole('tab', { name: /^all$/i }));
+    await chooseStatus(user, /^all$/i);
     if (!screen.queryByRole('button', { name: /^export$/i })) await user.click(screen.getByRole('button', { name: /^(export and import|options)$/i }));
     expect(screen.getByRole('button', { name: /^export$/i })).toBeEnabled();
     const all = await exportWorkbook();
     expect([2, 3].map((r) => all.getRow(r).getCell(col(all, 'Project')).value)).toEqual(['Alpha Reach HQ Fit-Out', 'Beta IDR Rollout']);
     hoisted.captured = [];
-    await user.click(screen.getByRole('tab', { name: /my projects/i }));
+    await chooseStatus(user, /my projects/i);
     tasksState.isError = false;
     tasksState.isPending = false;
     tasksState.data = [{ project_id: 'p2' }];
