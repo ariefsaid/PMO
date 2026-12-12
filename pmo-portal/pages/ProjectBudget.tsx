@@ -1,6 +1,7 @@
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -144,7 +145,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const canViewBudgetEnforcement = realRole === 'Admin' || realRole === 'Finance';
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
-  const usersQuery = useUsers();
+  const usersQuery = useUsers({ enabled: useAfterFirstData() });
   const erpBindingQuery = useErpnextBinding();
   // #1507 S7 (FR-ODA-052): an Odoo-ledger project with no linked cost account shows no actual cost rather than a zero.
   const odooActuals = useOdooProjectActuals(projectId);

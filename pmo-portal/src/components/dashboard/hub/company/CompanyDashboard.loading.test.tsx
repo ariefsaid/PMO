@@ -38,6 +38,7 @@ const h = vi.hoisted(() => ({
   portfolioIds: [] as string[][],
   projectListEnabled: false,
   projectListPending: false,
+  deliveryIds: [] as string[],
   checkInRequests: vi.fn(async () => []),
   checkIns: { status: 'success', count: 0 },
 }));
@@ -107,7 +108,7 @@ vi.mock('@/src/hooks/useDashboard', () => ({
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/hooks/useProjectsDelivery')>()),
-  useProjectsDelivery: () => ({ data: {}, isPending: false, isError: false, refetch: vi.fn() }),
+  useProjectsDelivery: (ids: string[]) => { h.deliveryIds = ids; return { data: {}, isPending: false, isError: false, refetch: vi.fn() }; },
   useProjectManagementOverview: (ids: string[]) => { h.portfolioIds.push(ids); return read('portfolioMilestones'); },
   useProjectsDeliverySummary: (ids: string[]) => { h.portfolioIds.push(ids); return read('portfolioDelivery'); },
 }));
@@ -165,6 +166,16 @@ function CheckInProbe() {
 }
 const band = () => screen.getByRole('region', { name: 'Company figures' });
 const tile = (label: string) => within(band()).getByText(label, { exact: true }).closest('div[class*="flex-col"]') as HTMLElement;
+
+it('defers home project health delivery until first content', () => {
+  localStorage.setItem('home-layout', 'overview');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Executive" /></ToastProvider></MemoryRouter></QueryClientProvider></AfterFirstDataContext.Provider>;
+  const view = render(wrap(false));
+  expect(h.deliveryIds).toEqual([]);
+  view.rerender(wrap(true));
+  expect(h.deliveryIds).toEqual(['p1']);
+});
 
 beforeEach(() => {
   localStorage.removeItem('home-layout');

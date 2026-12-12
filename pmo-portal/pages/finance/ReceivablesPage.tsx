@@ -23,6 +23,7 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import SalesInvoices from '@/pages/SalesInvoices';
 import IncomingPayments from '@/pages/IncomingPayments';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 type ReceivablesView = 'invoices' | 'payments';
 
@@ -89,6 +90,7 @@ export default function ReceivablesPage() {
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const afterFirstData = useAfterFirstData();
   const pagePosition = useReceivablesPagePosition();
   const { position, today, invoices, payments } = pagePosition;
   const { receivablesPending, receivablesError, cashPending, cashError } = pagePosition;
@@ -235,9 +237,9 @@ export default function ReceivablesPage() {
       <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-3 min-w-0 sm:order-5">
         {/* ponytail: no outer card — the DataTable frame is the one container (no card inside a card). */}
         <div>
-          {view === 'invoices'
+          {(afterFirstData || searchParams.has('open') || searchParams.has('create')) && (view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />
-            : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}
+            : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />)}
         </div>
       </section>
       </div>

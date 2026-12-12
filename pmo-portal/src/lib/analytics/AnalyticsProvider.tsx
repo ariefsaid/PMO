@@ -26,7 +26,9 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const identifiedUserRef = useRef<string | null>(null);
 
   // Plans S4 (FR-PLN-016): the org's plan as a PostHog group property (consent-gated inside the client).
-  useOrgPlanGroup();
+  // Authenticated app routes run this inside their first-content gate; public routes have no shell.
+  const publicRoute = ['/login', '/terms', '/privacy', '/reset-password', '/update-password', '/oauth/consent'].includes(location.pathname);
+  useOrgPlanGroup(publicRoute);
   useRouteFirstData();
 
   // Memoize config to provide stable reference for useEffect deps

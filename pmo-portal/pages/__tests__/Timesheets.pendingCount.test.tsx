@@ -5,6 +5,7 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import Timesheets from '../Timesheets';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 /**
  * Unknown-as-zero audit F18: the "Team review · N awaiting" count is a fact only once the
@@ -33,7 +34,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 const { approvalState } = vi.hoisted(() => ({
-  approvalState: { awaiting: undefined as unknown[] | undefined },
+  approvalState: { awaiting: undefined as unknown[] | undefined, enabled: true },
 }));
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   useTimesheetMutations: () => ({
@@ -42,7 +43,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
     approve: { mutate: vi.fn(), isPending: false },
     reject: { mutate: vi.fn(), isPending: false },
   }),
-  useTimesheetsAwaitingApproval: () => ({ data: approvalState.awaiting, isPending: false, isError: false }),
+  useTimesheetsAwaitingApproval: (enabled: boolean) => { approvalState.enabled = enabled; return { data: approvalState.awaiting, isPending: false, isError: false }; },
   useOwnTimesheetPushState: () => ({ data: null, isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useTimesheetEntries', () => ({
@@ -76,6 +77,13 @@ beforeEach(() => {
 });
 
 describe('F18 — the awaiting-approval count never prints while unknown', () => {
+  it('defers the team review count until the opening screen is ready', () => {
+    const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><ImpersonationProvider realRole="Project Manager"><MemoryRouter><ToastProvider><Timesheets /></ToastProvider></MemoryRouter></ImpersonationProvider></AfterFirstDataContext.Provider>;
+    const view = render(wrap(false));
+    expect(approvalState.enabled).toBe(false);
+    view.rerender(wrap(true));
+    expect(approvalState.enabled).toBe(true);
+  });
   it('while the awaiting read has not landed, the badge shows no count (never a fabricated 0)', () => {
     approvalState.awaiting = undefined;
     renderPage();

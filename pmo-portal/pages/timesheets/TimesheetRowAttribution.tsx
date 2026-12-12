@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
 import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 /**
  * #2517: each project row's work order and discipline, under the editable week grid. They are saved with the row's
@@ -12,6 +13,7 @@ export function TimesheetRowAttribution({ rows, onChange }: {
   onChange: (projectId: string, attribution: CostAttribution) => void;
 }) {
   const { t } = useTranslation('workOrderCost');
+  const afterFirstData = useAfterFirstData();
   if (rows.length === 0) return null;
   return (
     <section data-testid="timesheets-row-attribution" aria-label={t('workOrderCost:timesheetSection', 'Work order and discipline per project')}
@@ -21,7 +23,7 @@ export function TimesheetRowAttribution({ rows, onChange }: {
         {rows.map((r) => (
           <li key={r.projectId} className="flex flex-wrap items-end gap-3">
             <span className="w-full text-sm font-medium text-foreground sm:w-48 sm:pb-2">{r.project}</span>
-            <CostAttributionFields idPrefix={`ts-${r.projectId}`} itemClassName="min-w-48 flex-1 sm:max-w-64" compact preselectSingle
+            <CostAttributionFields idPrefix={`ts-${r.projectId}`} itemClassName="min-w-48 flex-1 sm:max-w-64" compact preselectSingle enabled={afterFirstData}
               projectId={r.projectId} value={r.attribution} onChange={(next) => onChange(r.projectId, next)} />
           </li>
         ))}
