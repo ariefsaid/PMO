@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Tabs as LibraryTabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { Badge } from '@/src/components/reui/badge';
-import { Icon } from '@/src/components/blocks/Icon';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { scrollBehavior } from '@/src/lib/motion';
 import { Link, NavLink, useLocation } from 'react-router';
@@ -11,6 +11,10 @@ import { Link, NavLink, useLocation } from 'react-router';
 export interface TabItem<V extends string = string> {
   value: V;
   label: string;
+  /** Optional accessible name when the visible label is shortened to fit the screen. */
+  ariaLabel?: string;
+  /** Optional leading icon rendered before the label. */
+  icon?: IconName;
   /**
    * Optional count badge rendered after the label (e.g. "Documents 7"). The count is
    * appended to the tab's accessible name as text — never color-only (DESIGN.md §5
@@ -21,6 +25,10 @@ export interface TabItem<V extends string = string> {
   countPresentation?: 'badge' | 'inline';
   /** Optional secondary tab detail (e.g. a money total), still exposed in the tab name. */
   detail?: string;
+  /** Optional test id on the tab trigger. */
+  testId?: string;
+  /** Optional Tailwind classes applied to a `<span>` wrapper around the trigger. */
+  wrapperClassName?: string;
 }
 
 export interface TabsProps<V extends string = string> {
@@ -30,6 +38,8 @@ export interface TabsProps<V extends string = string> {
   insetFirstTab?: boolean | 'panel';
   /** `line` (default): an underline under the active tab. `pill`: a segmented control, as on the record page template. */
   variant?: 'line' | 'pill';
+  /** `'tabs'` (default) renders a tablist; `'toggle'` renders a group of pressed toggle buttons with the same view style. */
+  semantics?: 'tabs' | 'toggle';
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
@@ -39,6 +49,14 @@ export interface TabsProps<V extends string = string> {
   /** @deprecated Retained for caller compatibility; the selected tab is always revealed. */
   startAtFirst?: boolean;
   className?: string;
+  /** Optional classes on the outer wrapper (e.g. `mb-0` when embedded in a toolbar). */
+  wrapperClassName?: string;
+  /** Option labels remain accessible while allowing icon-only compact layouts. */
+  labelClassName?: string;
+  /** When false (default for view badges if omitted on ViewToggle), zero counts may be hidden by the caller. */
+  showZeroCounts?: boolean;
+  /** Render the built-in left/right overflow scroll cues (default true). */
+  showScrollCue?: boolean;
 }
 
 const sectionTrackClass = 'flex h-11 min-w-0 flex-nowrap justify-start gap-0.5 overflow-x-auto whitespace-nowrap border-b border-border';
@@ -84,11 +102,17 @@ export function Tabs<V extends string = string>({
   ariaLabel,
   idBase,
   className,
+  wrapperClassName,
+  labelClassName,
   insetFirstTab = false,
   variant = 'line',
   kind,
+  semantics = 'tabs',
+  showZeroCounts = true,
+  showScrollCue = true,
 }: TabsProps<V>) {
   const pill = kind ? kind === 'view' : variant === 'pill';
+  const isToggle = pill && semantics === 'toggle';
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
   const revealActive = useRef<() => void>(() => {});
@@ -184,17 +208,70 @@ export function Tabs<V extends string = string>({
         ? `linear-gradient(to right, ${ink} calc(100% - ${fade}), transparent)`
         : undefined;
 
+  if (isToggle) {
+    return (
+      <div className={cn('relative min-w-0', wrapperClassName ?? 'mb-3')}>
+        {showScrollCue && overflow.left && <TabScrollCue direction="left" surface="card" onClick={() => nudge(-1)} />}
+        <div
+          ref={listRef}
+          role="group"
+          data-tab-kind="view"
+          data-variant="default"
+          aria-label={ariaLabel}
+          style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
+          className={cn(
+            'inline-flex h-9 w-auto min-w-0 max-w-full flex-none flex-nowrap items-center justify-start gap-0.5 whitespace-nowrap rounded-lg bg-secondary p-0.5 text-muted-foreground',
+            'overflow-x-auto snap-x snap-mandatory',
+            '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            className,
+          )}
+        >
+          {items.map((t) => {
+            const active = t.value === value;
+            const showCount = t.count != null && (t.count > 0 || showZeroCounts);
+            const btn = (
+              <button
+                key={t.value}
+                type="button"
+                data-value={t.value}
+                aria-label={t.ariaLabel}
+                aria-pressed={active}
+                data-testid={t.testId}
+                onClick={() => onChange(t.value)}
+                className={cn(
+                  'inline-flex h-full flex-none shrink-0 snap-start items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-0.5 text-sm whitespace-nowrap transition-all [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+                  active
+                    ? 'bg-background font-medium text-foreground shadow-sm'
+                    : 'font-normal text-foreground/60 hover:text-foreground',
+                )}
+              >
+                {t.icon && <Icon name={t.icon} />}
+                <span className={cn('min-w-0 truncate', labelClassName)}>{t.label}</span>
+                {showCount && (
+                  <Badge variant="secondary" radius="full" className="ml-1.5 font-normal tabular-nums">{t.count}</Badge>
+                )}
+                {t.detail && <span className="ml-1.5 shrink-0 tabular text-control font-normal text-muted-foreground">{t.detail}</span>}
+              </button>
+            );
+            return t.wrapperClassName ? <span key={t.value} className={t.wrapperClassName}>{btn}</span> : btn;
+          })}
+        </div>
+        {showScrollCue && overflow.right && <TabScrollCue surface="card" onClick={() => nudge(1)} />}
+      </div>
+    );
+  }
+
   return (
     <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
-    <div className={cn('relative min-w-0', pill ? 'mb-3' : 'mb-4')}>
-    {overflow.left && <TabScrollCue direction="left" surface={pill ? 'card' : 'canvas'} onClick={() => nudge(-1)} />}
+    <div className={cn('relative min-w-0', wrapperClassName ?? (pill ? 'mb-3' : 'mb-4'))}>
+    {showScrollCue && overflow.left && <TabScrollCue direction="left" surface={pill ? 'card' : 'canvas'} onClick={() => nudge(-1)} />}
     <TabsList
       variant={pill ? 'default' : 'line'}
       data-tab-kind={pill ? 'view' : 'section'}
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
-      style={{ maskImage: edgeMask, scrollPaddingInline: '44px' }}
+      style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
         pill
@@ -209,14 +286,17 @@ export function Tabs<V extends string = string>({
     >
       {items.map((t) => {
         const active = t.value === value;
-        return (
+        const showCount = t.count != null && (t.count > 0 || showZeroCounts);
+        const trigger = (
           <TabsTrigger
             key={t.value}
             value={t.value}
             id={tabId(idBase, t.value)}
-            aria-label={t.count != null && t.countPresentation === 'inline'
+            data-value={t.value}
+            data-testid={t.testId}
+            aria-label={t.ariaLabel ?? (showCount && t.countPresentation === 'inline'
               ? [t.label, t.count, t.detail].filter((part) => part != null && part !== '').join(' ')
-              : undefined}
+              : undefined)}
             aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
               // The library line trigger, kept in a scroll-snap strip: it never shrinks and never stretches.
@@ -232,29 +312,31 @@ export function Tabs<V extends string = string>({
                 ),
             )}
           >
-            <span className="min-w-0 truncate">{t.label}</span>
-            {t.count != null && (!pill || t.countPresentation === 'inline') && (
+            {t.icon && <Icon name={t.icon} />}
+            <span className={cn('min-w-0 truncate', labelClassName)}>{t.label}</span>
+            {showCount && (!pill || t.countPresentation === 'inline') && (
               <span className="ml-1.5 shrink-0 tabular text-support font-normal text-muted-foreground">
                 {t.count}
               </span>
             )}
-            {t.count != null && pill && t.countPresentation !== 'inline' && (
+            {showCount && pill && t.countPresentation !== 'inline' && (
               // The number is part of the tab's accessible name (a11y: count read in label, not color-only).
               <Badge variant="secondary" radius="full" className="ml-1.5 font-normal tabular-nums">{t.count}</Badge>
             )}
             {t.detail && <span className="ml-1.5 shrink-0 tabular text-control font-normal text-muted-foreground">{t.detail}</span>}
           </TabsTrigger>
         );
+        return t.wrapperClassName ? <span key={t.value} className={t.wrapperClassName}>{trigger}</span> : trigger;
       })}
     </TabsList>
-    {overflow.right && <TabScrollCue surface={pill ? 'card' : 'canvas'} onClick={() => nudge(1)} />}
+    {showScrollCue && overflow.right && <TabScrollCue surface={pill ? 'card' : 'canvas'} onClick={() => nudge(1)} />}
     </div>
     </LibraryTabs>
   );
 }
 
 export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
-  'inline-flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
+  'touch-target inline-flex h-11 min-w-0 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
   isActive ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
 );
 

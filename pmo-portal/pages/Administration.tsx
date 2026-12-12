@@ -13,6 +13,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ListState } from '@/src/components/blocks/ListState';
+import { SectionNavigation } from '@/src/components/blocks/Tabs';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
@@ -67,112 +68,36 @@ const AdministrationNavigation: React.FC<{
   /** The All settings page (#2746) is its own route, listed after the sections for an org Admin. */
   showAllSettings?: boolean;
   showAllSettingsLink?: boolean;
-}> = ({ section, sections, isOperator, label, showAllSettings, showAllSettingsLink }) => {
+}> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
   const listed = sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
   const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : isOperatorSection(section) ? [section] : [];
-  // Below the side-navigation width (768px) every section sits in one picker.
-  const narrow = !useIsDesktop();
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const nav = navRef.current; const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (nav && active) nav.scrollTop = Math.max(0, active.offsetTop - nav.clientHeight / 2);
-  }, [section, narrow]);
-  const navigate = useNavigate();
   const ariaLabel = t('admin.nav.ariaLabel', 'Administration sections');
 
-  if (narrow) {
-    // A phone shows every section in one control instead of a strip that scrolls out of sight.
-    return (
-      <nav aria-label={ariaLabel} className="mb-4 min-w-0">
-        <label htmlFor="administration-section-picker" className="mb-1 block text-control font-medium text-muted-foreground">{ariaLabel}</label>
-        <select id="administration-section-picker"
-          aria-label={ariaLabel}
-          value={section}
-          onChange={(event) => navigate(`/administration/${event.target.value}`)}
-          className="h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold"
-        >
-          {[...listed, ...operatorListed].map((id) => (
-            <option key={id} value={id}>{label(id)}</option>
-          ))}
-          {showAllSettings && <option value="all-settings">{t('allSettings.title', 'All settings')}</option>}
-        </select>
-        {showAllSettingsLink && <Link to="/administration/all-settings" className="mt-2 inline-flex min-h-11 items-center text-control text-primary-text underline">{t('allSettings.title', 'All settings')}</Link>}
-      </nav>
-    );
-  }
-
-  // Wider screens: one list down the side, grouped by the job each section serves; the open section lists its own
-  // setting groups under it, so a setting is found by what it does without scrolling a long page (#1126).
-  const groups = NAV_GROUPS
-    .map((id) => ({ id, items: ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id) }))
-    .filter((g) => g.items.length > 0);
-  const subGroups = SETTINGS_GROUPS[section] ?? [];
-  const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
-  const item = (id: AdministrationSection) => (
-    <li key={id}>
-      <Link
-        to={`/administration/${id}`}
-        aria-current={section === id ? 'page' : undefined}
-        className={sideLinkClass(section === id)}
-        // Hover/focus starts the section's panel download, so the switch renders at once (#3243, same as Rail.tsx).
-        onPointerOver={() => void SECTION_PANELS[id].preload()}
-        onFocus={() => void SECTION_PANELS[id].preload()}
-      >
-        {label(id)}
-      </Link>
-      {section === id && subGroups.length > 0 && (
-        <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-border pl-2 ml-3">
-          {subGroups.map((g) => (
-            <li key={g}>
-              <a href={`#${g}`} className="flex min-h-8 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                {settingsGroupLabel(t, g)}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
+  const ordered = NAV_GROUPS.flatMap((id) =>
+    ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id),
   );
+  const items = [
+    ...ordered.map((id) => ({ to: `/administration/${id}`, label: label(id), active: section === id })),
+    ...(showAllSettings ? [{ to: '/administration/all-settings', label: t('allSettings.title', 'All settings'), active: false }] : []),
+    ...operatorListed.map((id) => ({ to: `/administration/${id}`, label: label(id), active: section === id })),
+  ];
 
-  return (
-    <nav aria-label={ariaLabel} ref={navRef} className="relative mb-4 min-w-0 md:mb-0 md:sticky md:top-0 md:self-start md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto md:overscroll-contain">
-      {groups.map((g) => (
-        <div key={g.id} className="mt-5 first:mt-0">
-          <p className={groupHeading}>{navGroupLabel(t, g.id)}</p>
-          <ul className="space-y-0.5">{g.items.map(item)}</ul>
-        </div>
-      ))}
-      {showAllSettings && (
-        <ul className="mt-3 border-t border-border pt-3">
-          <li><Link to="/administration/all-settings" className={sideLinkClass(false)}>{t('allSettings.title', 'All settings')}</Link></li>
-        </ul>
-      )}
-      {operatorListed.length > 0 && (
-        <div className="mt-5">
-          <p className={groupHeading}>{t('admin.nav.platform', 'Platform')}</p>
-          <ul className="space-y-0.5">{operatorListed.map(item)}</ul>
-        </div>
-      )}
-    </nav>
-  );
+  return <SectionNavigation ariaLabel={ariaLabel} items={items} />;
 };
 
-/** Side-navigation link: 32px row on desktop, the open section on the selected surface. */
-const sideLinkClass = (active: boolean) =>
-  cn(
-    'touch-target flex min-h-8 min-w-0 items-center rounded-md px-3 py-1 text-control leading-tight transition-colors',
-    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-    active ? 'bg-secondary font-semibold text-nav-active-text' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
-  );
-
-/** The frame every Administration section shares: the side navigation beside the section's content (#1126). */
+/** The frame every Administration section shares: header, section strip, and the open section's content. */
 const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode; framedContent?: boolean }> = ({ nav, children, framedContent = false }) => {
   const { t } = useTranslation();
   const section = administrationSectionForPath(useLocation().pathname);
   const title = section ? buildSectionLabels(t)[section] : undefined;
-  const content = <div className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}><AdministrationHeader section={section} title={title} />{children}</div>;
-  return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-6">{nav}{content}</div>;
+  return (
+    <div className="min-w-0">
+      <AdministrationHeader section={section} title={title} />
+      {nav}
+      <div className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}</div>
+    </div>
+  );
 };
 
 const OperatorMembershipPending: React.FC = () => {
