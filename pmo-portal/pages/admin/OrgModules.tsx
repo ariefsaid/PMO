@@ -8,6 +8,7 @@ import { ApproverInboxSetting } from '../materialRequests/ApproverInboxSetting';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingSlot } from './SettingSlot';
 import type { OrgModuleKey } from '@/src/lib/repositories/orgSwitches';
+import { usePermission } from '@/src/auth/usePermission';
 
 /**
  * Administration › Modules (#2746). Five switches, each a group of features that are on for everyone by default. Off hides the module's
@@ -16,10 +17,11 @@ import type { OrgModuleKey } from '@/src/lib/repositories/orgSwitches';
  */
 export default function OrgModules() {
   const { t } = useTranslation('administration');
+  const canManage = usePermission()('manage', 'orgAccounting');
   const card = (key: OrgModuleKey, id: string, label: string, helper: string, children?: React.ReactNode) => (
     <SettingSlot>
       <section id={id} tabIndex={-1} className="scroll-mt-4" aria-label={label}>
-        <OrgSwitchSetting setting={key} label={label} helper={helper}>{children}</OrgSwitchSetting>
+        <OrgSwitchSetting setting={key} label={label} helper={helper} controlPosition="end" showReadOnlyNotice={false}>{children}</OrgSwitchSetting>
       </section>
     </SettingSlot>
   );
@@ -29,7 +31,8 @@ export default function OrgModules() {
         {t('admin.modules.intro', 'Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.')}
       </p>
       <SettingsSection title={t('admin.modules.title', 'Modules')}>
-      <SettingSlot><OrgSwitchSetting id="management-views" title={t('admin.modules.managementViews.label', 'Management views')} setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} /></SettingSlot>
+      {!canManage && <p className="px-4 pb-3 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</p>}
+      <SettingSlot><OrgSwitchSetting id="management-views" title={t('admin.modules.managementViews.label', 'Management views')} setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} controlPosition="end" showReadOnlyNotice={false} /></SettingSlot>
       {card('modulePeopleCrews', 'module-people-crews', t('admin.modules.peopleCrews.label', 'People and crews'),
         t('admin.modules.peopleCrews.helper', 'Built-in roles, the clearance checklist for site access, leave requests and crew loans.'))}
       {card('moduleSiteDay', 'module-site-day', t('admin.modules.siteDay.label', 'Site day'),

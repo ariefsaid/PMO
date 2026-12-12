@@ -88,8 +88,15 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
     // every other crumb localizes through its own attached key.
     return STATE_CRUMBS[part.i18nKey] ?? t(part.i18nKey, part.label);
   };
+  const pathname = typeof window === 'undefined' ? '' : window.location.pathname;
+  const backTestId = /^\/tasks\/[^/]+/.test(pathname) ? 'task-detail-back'
+    : /^\/clearance\/[^/]+/.test(pathname) ? 'clearance-back'
+      : /^\/(companies|contacts|incidents|procurement|meetings|imprest|site-reports)\/[^/]+/.test(pathname) ? 'mobile-back-bar'
+        : undefined;
+  const backIndex = visibleParts.reduce((lastIndex, part, index) => part.href || part.onClick ? index : lastIndex, -1);
   return (
     <nav
+      data-shell-breadcrumb=""
       aria-label={t('shell.breadcrumb.label', 'Breadcrumb')}
       // One line in the 56px top bar: a long record name truncates (full name in its title) instead of wrapping out of the bar.
       className={cn('flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden text-control', typeof window !== 'undefined' && window.location.pathname === '/my-tasks' && pageHasTitle && 'invisible', className)}
@@ -98,7 +105,8 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
         <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-primary text-control font-bold text-primary-foreground min-[1101px]:hidden">P</span>
       )}
       {visibleParts.map((part, i) => {
-        const last = i === parts.length - 1;
+        const last = i === parts.length - 1 && !part.href && !part.onClick;
+        const backId = backTestId && i === backIndex ? backTestId : undefined;
         const label = resolveCrumb(part);
         const parentTruncation = i > 0 ? 'min-w-[4rem] flex-1 truncate max-w-[10rem]' : 'min-w-[3rem] max-w-[6rem] truncate';
         return (
@@ -134,6 +142,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
               part.href ? (
                 <a
                   href={part.href}
+                  data-testid={backId}
                   onClick={(event) => {
                     // No callback → plain link: the browser (or a guard upstream) handles it.
                     if (
@@ -159,6 +168,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
               ) : (
                 <button
                   type="button"
+                  data-testid={backId}
                   onClick={part.onClick}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}

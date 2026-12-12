@@ -1,0 +1,33 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import Administration from './Administration';
+
+const viewport = vi.hoisted(() => ({ desktop: true }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, subject: string) => action === 'view' && subject === 'user' }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Executive', effectiveRole: 'Executive' }) }));
+vi.mock('@/src/auth/useIsOperator', () => ({ useOperatorMembership: () => ({ isOperator: false, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: false }) }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
+
+describe('locked administration page', () => {
+  it('keeps the current section, navigation and All settings link', () => {
+    viewport.desktop = true;
+    render(<MemoryRouter initialEntries={['/administration/exchange-rates']}><Administration /></MemoryRouter>);
+    const navigation = screen.getByRole('navigation', { name: 'Administration sections' });
+    expect(within(navigation).getByRole('link', { name: 'Exchange rates' })).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/administration/all-settings');
+    expect(screen.getByText('Exchange rates are available to Finance and Admin.')).toBeInTheDocument();
+  });
+
+  it('keeps the current section and All settings in the phone picker', () => {
+    viewport.desktop = false;
+    render(<MemoryRouter initialEntries={['/administration/exchange-rates']}><Administration /></MemoryRouter>);
+    const picker = screen.getByRole('combobox', { name: 'Administration sections' });
+    expect(picker).toHaveValue('exchange-rates');
+    expect(within(picker).getByRole('option', { name: 'All settings' })).toHaveValue('all-settings');
+    viewport.desktop = true;
+  });
+});

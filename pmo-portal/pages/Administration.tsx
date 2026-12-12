@@ -68,8 +68,8 @@ const AdministrationNavigation: React.FC<{
   showAllSettings?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = sections;
-  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : [];
+  const listed = sections.includes(section) || isOperatorSection(section) ? sections : [...sections, section];
+  const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : isOperatorSection(section) ? [section] : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
   const navRef = useRef<HTMLElement>(null);
@@ -187,6 +187,11 @@ const OperatorMembershipPending: React.FC = () => {
   );
 };
 
+/** A locked section retains the same single surface as an editable settings section. */
+const LockedNotice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <GateNotice variant="blocked" className="border-border bg-card p-4 text-foreground [&_svg]:text-muted-foreground">{children}</GateNotice>
+);
+
 /**
  * Brings a deep link's target into view. It sits INSIDE the Suspense boundary, so its layout effect runs
  * when the section's panel has committed — the exact moment the element the hash names exists (#3243).
@@ -272,12 +277,10 @@ const Administration: React.FC = () => {
 
   return (
     <SettingsSaveProvider key={section}><div className="min-w-0">
-      {((operatorMembership.isPending && needsOperatorCheck) || !canEnterAdministration) && <AdministrationHeader section={section} title={label(section)} />}
-
       {operatorMembership.isPending && needsOperatorCheck ? (
-        <OperatorMembershipPending />
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings />}><OperatorMembershipPending /></AdministrationFrame>
       ) : operatorMembership.isError && needsOperatorCheck ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} />}>
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings />}>
           <ListState
             variant="error"
             title={t('admin.access.verifyError', 'Could not verify access')}
@@ -286,38 +289,38 @@ const Administration: React.FC = () => {
           />
         </AdministrationFrame>
       ) : !canEnterAdministration ? (
-        <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings />}><LockedNotice>
           {t(
             'admin.access.denied',
             "Administration is an Admin, Executive, or platform Operator area. You don't have access.",
           )}
-        </GateNotice>
+        </LockedNotice></AdministrationFrame>
       ) : fxRoute && !canFx ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings />}>
+          <LockedNotice>
             {t('fx.denied', 'Exchange rates are available to Finance and Admin.')}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'documentCategories' && !canManageDocumentCategories ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings />}>
+          <LockedNotice>
             {t('administration:documentCategories.denied', 'Document categories are managed by an Admin.')}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (
-        <AdministrationFrame nav={isAdminViewer && <AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings />}>
+          <LockedNotice>
             {t('emailNotifications:scheduled.denied', 'Scheduled reports are managed by an Admin or an enabled Project Control Manager.')}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : operatorRoute && !isOperator ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} />}>
-          <GateNotice variant="blocked">
+        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings />}>
+          <LockedNotice>
             {t(
               'admin.access.operatorOnly',
               'Operator-only access: Usage and Features are available to platform Operators.',
             )}
-          </GateNotice>
+          </LockedNotice>
         </AdministrationFrame>
       ) : (
         <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>

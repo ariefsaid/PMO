@@ -184,8 +184,8 @@ describe('breadcrumbForPath / recordLabelForPath — incident detail (CW-4a)', (
     expect(crumbs[1].onClick).toBeUndefined();
   });
 
-  it('CW-4a: an unresolved incident crumb reads "Loading…" then "Not found" once settled', () => {
-    expect(breadcrumbForPath('/incidents/i1')[1].label).toBe('Loading…');
+  it('CW-4a: an unresolved incident keeps its parent until the record settles', () => {
+    expect(breadcrumbForPath('/incidents/i1').map((part) => part.label)).toEqual(['Incidents']);
     expect(breadcrumbForPath('/incidents/i1', undefined, undefined, true)[1].label).toBe('Not found');
   });
 
@@ -226,8 +226,8 @@ describe('breadcrumbForPath / recordLabelForPath — company + contact detail (C
     expect(crumbs[1].label).toBe('Jane Doe');
   });
 
-  it('CW-4b: an unresolved company crumb reads "Loading…" then "Not found" once settled', () => {
-    expect(breadcrumbForPath('/companies/co1')[1].label).toBe('Loading…');
+  it('CW-4b: an unresolved company keeps its parent until the record settles', () => {
+    expect(breadcrumbForPath('/companies/co1').map((part) => part.label)).toEqual(['Companies']);
     expect(breadcrumbForPath('/companies/co1', undefined, undefined, true)[1].label).toBe('Not found');
   });
 
@@ -374,9 +374,9 @@ describe('routeMatch — /views/:viewId (FR-VR-053, FR-VR-082)', () => {
     expect(crumbs[1].label).toBe('Revenue View');
   });
 
-  it('breadcrumbForPath shows Loading… when record not yet resolved', () => {
+  it('breadcrumbForPath keeps the parent while the record is unresolved', () => {
     const crumbs = breadcrumbForPath('/views/v1', undefined, navigate, false);
-    expect(crumbs[1].label).toBe('Loading…');
+    expect(crumbs.map((part) => part.label)).toEqual(['My Views']);
   });
 
   it('breadcrumbForPath shows Not found when resolved but absent', () => {
@@ -544,9 +544,9 @@ describe('#3281 task page breadcrumb trail', () => {
     expect(standaloneParts[0].href).toBe('/my-tasks');
   });
 
-  it('shows Loading… while unresolved and Not found when absent', () => {
+  it('keeps the parent while unresolved and shows Not found when absent', () => {
     const loading = breadcrumbForPath('/tasks/t1');
-    expect(loading.at(-1)?.i18nKey).toBe('shell.breadcrumb.recordLoading');
+    expect(loading.map((part) => part.label)).toEqual(['My Tasks']);
     const missing = breadcrumbForPath('/tasks/t1', undefined, undefined, true);
     expect(missing.at(-1)?.i18nKey).toBe('shell.breadcrumb.recordNotFound');
   });

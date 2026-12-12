@@ -51,7 +51,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
             </Button>
           ))}
         </nav>
-        <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/40 p-1 pt-3">
+        <div ref={body} className="flex max-w-4xl min-w-0 flex-col gap-4 sm:gap-6">
           {children}
           {action != null && <div className="flex justify-end rounded-lg bg-muted px-3 py-2 lg:sticky lg:bottom-0">{action}</div>}
         </div>

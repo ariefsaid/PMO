@@ -58,7 +58,7 @@ export const RecordSection: React.FC<RecordSectionProps> = ({ title, actions, fl
   );
 };
 
-/** The vertical rhythm of a record page: panels 32px apart (the section gap), nothing else between them. */
+/** The vertical rhythm of record cards follows the shared responsive panel gap. */
 export const RecordStack: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
-  <div className={cn('flex flex-col gap-[var(--space-section)]', className)}>{children}</div>
+  <div className={cn('flex flex-col gap-[var(--space-panel-gap)]', className)}>{children}</div>
 );

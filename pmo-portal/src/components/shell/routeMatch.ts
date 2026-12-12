@@ -231,12 +231,8 @@ const administrationBreadcrumbForPath = (
  * - Detail route (`/projects/:id`, incl. the `/budget` deep-link variant)
  *   → `[Projects (link) > <record>]`, where the module segment navigates to its
  *   index via the passed-in `navigate` fn so the helper stays pure (AC-NAV-004).
- *   The record segment uses `recordLabel` once the cached list resolves it; on a
- *   cold deep-link while the list is still loading it shows a neutral "Loading…"
- *   — never the raw URL id (fixes the M3/M4 UUID leak). Once the list has
- *   RESOLVED but the record is still absent (a genuine not-found, e.g. a bad id),
- *   it resolves to a friendly "Not found" label instead of a perpetual
- *   "Loading…" (item I) — driven by the `recordResolved` flag.
+ *   The record segment uses `recordLabel` when known; until then only its parent
+ *   appears. A resolved but absent record gets a localized "Not found" label.
  * - Placeholder route (`/companies`, `/tasks`, …) → its own page label, not
  *   "Dashboard" (AC-NAV-005), via the `PLACEHOLDER_TITLES` map.
  * - Unknown route → a single Dashboard crumb (the `*` route renders the
@@ -244,8 +240,7 @@ const administrationBreadcrumbForPath = (
  *
  * `navigate` is optional so the helper is testable in isolation; when omitted
  * the module-segment crumb carries a safe no-op `onClick` so it still renders as
- * a link. `recordResolved` defaults to false (still loading) so callers that
- * don't pass it keep the prior cold-deep-link "Loading…" behavior.
+ * a link. `recordResolved` defaults to false while the record is unresolved.
  *
  * Model B (ADR-0020, AC-IXD-PROJ-005, FIX-2): `/projects/:id` is the ONE canonical detail route for
  * every project/opportunity, so its breadcrumb ancestry is ALWAYS the module's own "Projects"
@@ -402,7 +397,7 @@ export function breadcrumbForPath(
     // states localize like every other breadcrumb label (UXS-006).
     const viewCrumb = recordResolved || recordLabel
       ? { label: recordLabel || 'Not found', ...(recordLabel ? {} : { i18nKey: 'shell.breadcrumb.recordNotFound' }) }
-      : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+      : undefined;
     return [
       {
         label: 'My Views', // i18n-exempt: fallback label is replaced from i18nKey at render
@@ -416,7 +411,7 @@ export function breadcrumbForPath(
       // (tidy audit TA-012) — never the record Loading/Not-found crumbs.
       ...(pathname === '/views/new'
         ? [{ label: 'New View', i18nKey: 'viewBuilder.newView' }] // i18n-exempt: fallback label is replaced from i18nKey at render
-        : [viewCrumb]),
+        : viewCrumb ? [viewCrumb] : []),
     ];
   }
 
@@ -434,11 +429,7 @@ export function breadcrumbForPath(
     return [
       { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
       ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
-      recordLabel
-        ? { label: recordLabel }
-        : recordResolved
-          ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
-          : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []),
     ];
   }
 
@@ -459,11 +450,11 @@ export function breadcrumbForPath(
   //   project-less meeting task: Meetings > meeting > task
   //   standalone task: My Tasks > task
   if (/^\/tasks\/[^/]+$/.test(pathname)) {
-    const taskCrumb: BreadcrumbPart = recordLabel
+    const taskCrumb: BreadcrumbPart | undefined = recordLabel
       ? { label: recordLabel }
       : recordResolved
         ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
-        : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+        : undefined;
     if (taskTrail?.projectId) {
       const wo = taskTrail.workOrder;
       const tasksHref = taskTrail.workOrderId
@@ -474,7 +465,7 @@ export function breadcrumbForPath(
         ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
         ...(wo?.label ? [{ label: wo.label, href: `/work-orders/${wo.id}`, onClick: () => navigate?.(`/work-orders/${wo.id}`) }] : []),
         { label: 'Tasks', i18nKey: 'projectDetail.tabs.tasks', href: tasksHref, onClick: () => navigate?.(tasksHref) }, // i18n-exempt: translated at render
-        taskCrumb,
+        ...(taskCrumb ? [taskCrumb] : []),
       ];
     }
     if (taskTrail?.meetingId) {
@@ -482,12 +473,20 @@ export function breadcrumbForPath(
       return [
         { label: MODULES.find((module) => module.path === '/meetings')?.label ?? 'Meetings', i18nKey: 'shell.nav.meetings', href: '/meetings', onClick: () => navigate?.('/meetings') }, // i18n-exempt: translated at render
         ...(meeting ? [{ label: meeting.title, href: `/meetings/${meeting.id}`, onClick: () => navigate?.(`/meetings/${meeting.id}`) }] : []),
-        taskCrumb,
+        ...(taskCrumb ? [taskCrumb] : []),
       ];
     }
     return [
       { label: MODULES.find((module) => module.path === '/my-tasks')?.label ?? 'My Tasks', i18nKey: 'shell.nav.myTasks', href: '/my-tasks', onClick: () => navigate?.('/my-tasks') }, // i18n-exempt: translated at render
-      taskCrumb,
+      ...(taskCrumb ? [taskCrumb] : []),
+    ];
+  }
+
+  // Assets have their own register, distinct from the Equipment overview.
+  if (/^\/equipment\/assets\/[^/]+$/.test(pathname)) {
+    return [
+      { ...CHILD_PAGE_CRUMB['/equipment/assets'], href: '/equipment/assets', onClick: () => navigate?.('/equipment/assets') },
+      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []),
     ];
   }
 
@@ -499,11 +498,7 @@ export function breadcrumbForPath(
       // (covers `/projects/:id` and the `/projects/:id/budget` deep-link).
       const isDetail = !indexMatch && pathname.startsWith(`${m.path}/`);
       if (isDetail) {
-        // recordLabel resolved → the record name; still loading → "Loading…";
-        // resolved-but-absent (bad id / deleted) → "Not found", never a
-        // perpetual "Loading…" once the error card has rendered (item I).
-        // Both state crumbs share the shell vocabulary keys so the states
-        // localize like every other breadcrumb label (UXS-006).
+        // Keep the parent while pending, then show the record or localized not-found state.
         const recordCrumb = recordLabel
           ? { label: recordLabel }
           : pathname === '/projects/new'
@@ -522,7 +517,7 @@ export function breadcrumbForPath(
                       ? { label: `${shippedTerm('en', 'materialRequest').singular} settings`, i18nKey: 'materialRequests:settings.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
                       : recordResolved
                         ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
-                        : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+                        : undefined;
         // FIX-2 (coherence): /projects/:id ALWAYS roots at "Projects", regardless of the
         // record's pipeline status. "Sales Pipeline" is a filter lens, not the record's home —
         // the breadcrumb and rail must agree: the rail highlights "Projects" for /projects/:id,
@@ -542,7 +537,7 @@ export function breadcrumbForPath(
             href: contextualParent?.path ?? parentPath,
             onClick: () => navigate?.(contextualParent ?? parentPath),
           },
-          { label: recordCrumb.label, ...(recordCrumb.i18nKey ? { i18nKey: recordCrumb.i18nKey } : {}) },
+          ...(recordCrumb ? [{ label: recordCrumb.label, ...(recordCrumb.i18nKey ? { i18nKey: recordCrumb.i18nKey } : {}) }] : []),
         ];
       }
     }
@@ -577,7 +572,7 @@ export interface RecordLists {
   /** #1515: site floats resolve from the cached float list; the label is the project name. */
   imprestFloats?: { id: string; name: string }[];
   /** #1519: equipment assets resolve from the cached asset list; the label is the asset name. */
-  equipmentAssets?: { id: string; name: string }[];
+  equipmentAssets?: { id: string; name: string; code?: string | null }[];
   /** A person's record (`/equipment/people/:id`) resolves from the page's own by-id read; the label is the name. */
   people?: { id: string; name: string }[];
   /** I3: user views — the record "name" is view.name, resolved from the useUserViews() cache. */
@@ -715,7 +710,10 @@ export function recordLabelForPath(
   }
 
   const equipmentAssetId = idFrom('/equipment/assets');
-  if (equipmentAssetId) return lists.equipmentAssets?.find((a) => a.id === equipmentAssetId)?.name;
+  if (equipmentAssetId) {
+    const asset = lists.equipmentAssets?.find((a) => a.id === equipmentAssetId);
+    return asset?.code || asset?.name;
+  }
 
   const personId = idFrom('/equipment/people');
   if (personId) return lists.people?.find((p) => p.id === personId)?.name;

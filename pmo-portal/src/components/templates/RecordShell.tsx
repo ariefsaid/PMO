@@ -111,6 +111,21 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   const { t } = useTranslation();
   const location = useLocation();
   const trailLabel = props.trailLabel ?? t('ui:recordShell.trail', 'Record trail');
+  const parentHref = props.trail.at(-2)?.href;
+  const [shellHasParent, setShellHasParent] = React.useState(false);
+  React.useEffect(() => {
+    if (props.variant === 'panel') return;
+    const nav = document.querySelector('[data-shell-breadcrumb]');
+    const update = () => setShellHasParent(Boolean(parentHref && nav && [...nav.querySelectorAll('a[href]')].some((link) => {
+      const href = link.getAttribute('href');
+      return href && new URL(href, window.location.origin).pathname === new URL(parentHref, window.location.origin).pathname;
+    })));
+    update();
+    if (!nav) return;
+    const observer = new MutationObserver(update);
+    observer.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+    return () => observer.disconnect();
+  }, [parentHref, props.variant]);
 
   if (props.variant === 'panel') {
     const panel = props.panel;
@@ -199,13 +214,10 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
-      {/* A phone already has the top-bar breadcrumb and the Back bar: the trail would be a third copy above the fold. */}
-      <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />
-      {props.back && (
-        <div data-testid={props.back.testId} className={props.back.className}>
-          <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
-        </div>
-      )}
+      {!shellHasParent && <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />}
+      {!shellHasParent && props.back && <div data-testid={props.back.testId} className={props.back.className}>
+        <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
+      </div>}
       {renderHeader(props.header, 'page')}
       {props.afterHeader}
       {sideColumn ? (
