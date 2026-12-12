@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { BoqItemRow, ProgressAssessmentInput } from '@/src/lib/db/progressBilling';

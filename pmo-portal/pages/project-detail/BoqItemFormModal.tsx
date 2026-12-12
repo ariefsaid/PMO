@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
+import { NumberField, Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
