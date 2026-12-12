@@ -12,7 +12,8 @@ import { DocumentViewerProvider } from '@/src/components/documents';
 import { AppError } from '@/src/lib/appError';
 
 // ── Repository-seam-backed hooks are mocked; the tab is the unit under test. ──
-const { listState, childDocs, mutations, fileUploadState, revisionState, repositoryState, profilesState } = vi.hoisted(() => ({
+const { listState, childDocs, mutations, fileUploadState, revisionState, repositoryState, profilesState, pagingState } = vi.hoisted(() => ({
+  pagingState: { useRealHook: false },
   listState: {
     data: [] as unknown[],
     isPending: false,
@@ -40,7 +41,7 @@ const { listState, childDocs, mutations, fileUploadState, revisionState, reposit
     createRevision: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
   },
   repositoryState: {
-    document: { getSignedUrl: vi.fn() },
+    document: { getSignedUrl: vi.fn(), listRegisterPage: vi.fn() },
   },
   profilesState: {
     data: [
@@ -72,15 +73,20 @@ vi.mock('@/src/lib/m365/graphClient', async (orig) => ({
   listChildren: (...args: unknown[]) => listChildren(...args),
 }));
 
-vi.mock('@/src/hooks/useDocuments', () => ({
-  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
-  useDocuments: () => listState,
-  useDocumentMutations: () => ({ ...mutations, refresh }),
-  useChildDocument: (parentId: string | null) => ({
-    data: parentId ? childDocs[parentId] ?? null : null,
-    isPending: false,
-  }),
-}));
+vi.mock('@/src/hooks/useDocuments', async (importOriginal) => {
+  const actualDocumentsHook = await importOriginal<typeof import('@/src/hooks/useDocuments')>();
+  return {
+    useDocumentRegisterPage: (projectId: string, options: DocumentRegisterPageOptions) => pagingState.useRealHook
+      ? actualDocumentsHook.useDocumentRegisterPage(projectId, options)
+      : mockDocumentRegisterPage(listState, options),
+    useDocuments: () => listState,
+    useDocumentMutations: () => ({ ...mutations, refresh }),
+    useChildDocument: (parentId: string | null) => ({
+      data: parentId ? childDocs[parentId] ?? null : null,
+      isPending: false,
+    }),
+  };
+});
 
 vi.mock('@/src/hooks/useFileUpload', () => ({
   useFileUpload: () => fileUploadState,
@@ -206,6 +212,8 @@ const renderTab = (role: Role = 'Admin', uid = 'admin-1', initialEntry = '/', sh
 };
 
 beforeEach(() => {
+  pagingState.useRealHook = false;
+  testQueryClient.clear();
   destinationState.value = { kind: 'private' };
   listState.data = seed;
   listState.isPending = false;
@@ -1639,6 +1647,24 @@ describe('DocumentsTab — Folders view (#2806 AC-DOCTREE-001)', () => {
       drive_id: 'drive-1', item_id: 'file-9', name: 'Survey.pdf', item_kind: 'file', modified_at: '2026-06-02T00:00:00Z', size: 2048,
       web_url: 'https://tenant.sharepoint.com/sites/project/ReferenceSet/Survey.pdf', parent_path: null, content_tag: null, sharepoint_ids: null,
     }] });
+  });
+
+  it('opens a folder outside the paged rows and still switches to register and grouped views', async () => {
+    pagingState.useRealHook = true;
+    repositoryState.document.listRegisterPage.mockResolvedValue({
+      rows: [seed[0]], total: 51, registerTotal: 51, categories: ['Drawing', 'Reference'],
+      folders: [linkedFolder], lineage: [], drawer: null, missing: 0, expired: 0,
+    });
+    renderTab();
+
+    expect(await screen.findByRole('button', { name: 'Reference set' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Folders' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(await within(await screen.findByRole('table')).findByText('Site Plan')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Grouped' }));
+    expect(await screen.findByRole('button', { name: /^Drawing\s*1$/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Folders' }));
+    expect(await screen.findByRole('button', { name: 'Reference set' })).toBeInTheDocument();
   });
 
   it('opens the linked folder when its register row falls beyond the first page', async () => {
