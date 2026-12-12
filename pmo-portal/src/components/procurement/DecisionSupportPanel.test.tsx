@@ -161,6 +161,15 @@ beforeEach(() => {
 // raised (Engineer) would see a partial sum, so the panel is not shown and the reads are not issued.
 // ---------------------------------------------------------------------------
 describe('AC-SEC-229 — Engineer purchasing read scope', () => {
+  it('keeps decision-panel amounts at table tier', () => {
+    budgetState.data = 1200000;
+    orders(300000);
+    const { container } = renderPanel({ projectId: 'proj-1', totalValue: 48000, projectName: 'HQ Fit-Out' });
+    const figures = [...container.querySelectorAll('[data-figure-tier]')];
+    expect(figures.length).toBeGreaterThan(0);
+    for (const figure of figures) expect(figure).toHaveAttribute('data-figure-tier', 'table');
+  });
+
   it('renders nothing for an Engineer and issues no project-wide spend read', () => {
     viewerRole = 'Engineer';
     budgetState.data = 1200000;

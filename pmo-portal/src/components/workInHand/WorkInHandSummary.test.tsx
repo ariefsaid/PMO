@@ -64,6 +64,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('WorkInHandSummary (M8)', () => {
+  it('keeps the capacity explanation without repeating totals already shown in tiles', () => {
+    setData([row('c1', 'IDR', '25000000.00'), row('c2', 'USD', '900000.00')], '2500000.00');
+    render(<MemoryRouter><WorkInHandSummary showTotal={false} /></MemoryRouter>);
+    const summary = screen.getByTestId('work-in-hand-summary');
+    expect(summary).not.toHaveTextContent('25,000,000');
+    expect(summary).not.toHaveTextContent('900,000');
+    expect(summary).toHaveTextContent('10.0 months');
+    expect(summary).toHaveTextContent('USD not included in months');
+  });
+
   it('AC-M8-005 shows org-currency value, months divided by capacity, and other currencies labelled as not included in months', () => {
     setData([row('c1', 'IDR', '25000000.00'), row('c2', 'USD', '900000.00')], '2500000.00');
     render(<MemoryRouter><WorkInHandSummary /></MemoryRouter>);

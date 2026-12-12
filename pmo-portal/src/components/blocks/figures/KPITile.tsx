@@ -193,7 +193,8 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    'relative flex min-w-0 flex-col gap-1.5 py-3',
+    'relative flex min-w-0 flex-col',
+    icon ? 'gap-1.5 py-3' : 'gap-1 py-2',
     tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
     row === 'panel' ? cn('px-4', PANEL_TILE_LINES) : 'px-3',
     !inRow && 'rounded-xl ring-1 ring-foreground/10',
@@ -206,7 +207,7 @@ export function KPITile({
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', inRow && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
+    <div className={cn('flex items-center gap-2', inRow && icon && 'min-h-8 items-start', row === 'panel' && 'min-[900px]:self-start')}>
       {icon && <span aria-hidden
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
@@ -247,6 +248,8 @@ export function KPITile({
       <span className="text-label text-muted-foreground">{progress.caption}</span>
     </div>
   );
+  const captionLine = caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
+  const valueLine = icon ? <>{figure}{captionLine}</> : <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">{figure}{captionLine}</div>;
 
   // Linked tiles retain one full-surface navigation target. Presentation sits
   // outside the link so the help button is an independent, accessible control.
@@ -258,10 +261,9 @@ export function KPITile({
           aria-label={linkLabel ?? label}
           className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2')}
         />
-        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2.5 pointer-events-none', row === 'panel' && PANEL_TILE_LINES)}>
+        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col pointer-events-none', icon ? 'gap-2.5' : 'gap-1', row === 'panel' && PANEL_TILE_LINES)}>
           {head}
-          {figure}
-          {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+          {valueLine}
           {progressLine}
         </div>
       </div>
@@ -272,8 +274,7 @@ export function KPITile({
     <div data-testid={testId} className={rootClass}>
       {head}
 
-      {figure}
-      {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+      {valueLine}
       {progressLine}
     </div>
   );

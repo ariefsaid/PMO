@@ -255,6 +255,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
 
     expect(within(figure).getByText('Contract value · sum of contract lines')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toBeVisible();
+    expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
     expect(within(figure).queryByRole('progressbar', { name: 'Contract' })).not.toBeInTheDocument();
   });
 

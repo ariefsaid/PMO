@@ -24,7 +24,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardPad } from '@/src/components/blocks/Card';
-import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { ErrBanner } from '@/src/components/blocks/ErrBanner';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useFigureReport } from '@/src/components/blocks/figures';
@@ -157,7 +157,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   const totalRow = bare ? (
     <dl className="mt-3 flex items-baseline justify-between gap-x-6">
       <dt className="text-control font-medium text-foreground">{t('decisionSupport.thisProcurement', 'Procurement total')}</dt>
-      <dd className="whitespace-nowrap text-group font-medium text-foreground tabular-nums">{formatCurrency(totalValue, currency)}</dd>
+      <dd className="whitespace-nowrap text-foreground"><Figure>{formatCurrency(totalValue, currency)}</Figure></dd>
     </dl>
   ) : null;
 
@@ -408,7 +408,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
             {bar}
             {/* Six tiles go 3 across (3 rows of 2 on a phone): six abreast crowd to 3-4px gaps in Bahasa at 1440.
                 Fewer take as many columns as they have, so no column is left empty. */}
-            <StatTiles tiles={tiles} columns={tiles.length >= 6 ? 3 : tiles.length} variant="bare" wideFigures alignRows />
+            <StatTiles tiles={tiles} columns={tiles.length >= 6 ? 3 : tiles.length} variant="bare" wideFigures alignRows figureTier="table" />
           </>
         )}
 

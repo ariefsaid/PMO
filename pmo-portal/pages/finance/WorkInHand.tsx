@@ -275,7 +275,7 @@ const WorkInHand: React.FC = () => {
           <ListState variant="empty" title={t('empty.title', 'No contract is in work in hand')} action={{ label: t('empty.action', 'Open projects'), onClick: () => navigate('/projects') }} />
         ) : (
           <div className="space-y-[var(--space-panel-gap)]">
-            <WorkInHandSummary showLink={false} showHeader={false} testId="wih-capacity-summary" />
+            <WorkInHandSummary showLink={false} showHeader={false} showTotal={false} testId="wih-capacity-summary" />
             {attention.length > 0 && (
               <Card role="region" aria-labelledby="wih-attention">
                 <CardHead id="wih-attention">{t('attention.title', 'Needs a look')}</CardHead>

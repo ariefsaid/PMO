@@ -3,9 +3,45 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
 import { Figure } from '../Figure';
+import { Funnel } from '../../Funnel';
+
+/** Inspect the money expression's own element, not unrelated headings in the same file. */
+function oversizedMoney(source: string): string[] {
+  const file = ts.createSourceFile('screen.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && /^(?:formatCurrency|formatExactMoney|formatTableMoney|formatTileMoney|money)$/.test(node.expression.getText(file))) {
+      let parent: ts.Node | undefined = node.parent;
+      while (parent && !ts.isJsxElement(parent) && !ts.isJsxSelfClosingElement(parent)) parent = parent.parent;
+      if (parent && ts.isJsxElement(parent)) {
+        const opening = parent.openingElement;
+        const cls = opening.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText(file) === 'className');
+        if (cls && /\btext-(?:base|lg|xl|[2-9]xl|metric|page|group|section|\[\d+(?:\.\d+)?(?:px|rem|em)\])/.test(cls.getText(file))) {
+          found.push(opening.getText(file).replace(/\s+/g, ' '));
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
 
 describe('figure scale', () => {
+  it('keeps funnel money at table size without merging currency lines', () => {
+    const { container } = render(<Funnel stages={[{ name: 'Tender', value: <><div>$1M</div><div>IDR 2M</div></> }]} />);
+    const amount = container.querySelector('[data-funnel-stage-amount]');
+    expect(amount).toHaveClass('text-control', 'font-normal');
+    expect(amount?.querySelectorAll(':scope > div')).toHaveLength(2);
+  });
+  it('finds a money expression with its own oversized font class', () => {
+    expect(oversizedMoney('<span className="text-lg">{formatCurrency(value, currency)}</span>')).toHaveLength(1);
+    expect(oversizedMoney('<span className="text-[20px]">{formatCurrency(value, currency)}</span>')).toHaveLength(1);
+    expect(oversizedMoney('<span className="md:text-[1.25rem]">{formatCurrency(value, currency)}</span>')).toHaveLength(1);
+    expect(oversizedMoney('<span className="text-control">{formatCurrency(value, currency)}</span>')).toHaveLength(0);
+  });
   it('uses the table tier by default for money in rows and panels', () => {
     render(<main><div data-testid="panel"><Figure>$200,000</Figure></div></main>);
     const amount = screen.getByText('$200,000');
@@ -21,11 +57,12 @@ describe('figure scale', () => {
   });
 
   it('does not let a row override the figure scale with utility classes', () => {
-    render(<Figure className="text-metric font-bold text-destructive-text">$200,000</Figure>);
+    render(<Figure className="text-metric font-bold md:text-[length:18px] text-destructive-text">$200,000</Figure>);
     const amount = screen.getByText('$200,000');
     expect(amount).toHaveClass('text-control', 'font-normal', 'text-destructive-text');
     expect(amount).not.toHaveClass('text-metric');
     expect(amount).not.toHaveClass('font-bold');
+    expect(amount).not.toHaveClass('md:text-[length:18px]');
   });
 
   it('keeps the larger emitted figure classes inside tile and header parts', () => {
@@ -43,6 +80,9 @@ describe('figure scale', () => {
         else if (entry.name.endsWith('.tsx') && !/\.(?:test|spec)\.tsx$/.test(entry.name)) {
           const name = relative(root, path);
           const source = readFileSync(path, 'utf8');
+          for (const opening of oversizedMoney(source)) {
+            violations.push(`${name}|${opening}`);
+          }
           if (/<Figure\b[^>]*\btier=["']tile["']/.test(source) && !allowedTiles.has(name)) violations.push(name);
           if (/<Figure\b[^>]*\btier=["']header["']/.test(source) && !/Header\.tsx$/.test(name)) violations.push(name);
         }

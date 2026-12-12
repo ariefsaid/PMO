@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { FigureHiddenLine, FigureScope, useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
+import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
-import { Figure, FigureContent } from '@/src/components/blocks/figures';
+import { FigureContent, StatTiles } from '@/src/components/blocks/figures';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardTaxBasis';
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';
@@ -15,7 +15,7 @@ import {
 } from './sales/SalesParts';
 import { useSalesModel } from './sales/useSalesModel';
 import { useOpenParam } from '@/src/hooks/useOpenParam';
-import { pipelineFigures, type FigureLines } from './sales/salesLogic';
+import { attentionDeals, pipelineFigures, type FigureLines } from './sales/salesLogic';
 
 import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
 /** One headline figure: the first line is the figure (short, exact on hover); other currencies sit under it. */
@@ -29,31 +29,13 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
   </span>
 );
 
-const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, unavailable, t }) => {
-  const hidden: HiddenFigure[] = figures.weighted === null
-    ? [{ label: t('sales:options.weightedForecast', 'Weighted forecast'), reason: unavailable }]
-    : [];
-  if (figures.open === null) hidden.push({ label: t('sales:options.openValue', 'Open value'), reason: unavailable });
-  useFigureReport(hidden);
+const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
   return (
-    <dl className="grid min-w-0 grid-cols-2 gap-4">
-      {figures.weighted !== null && (
-        <div className="flex min-w-0 flex-col gap-1">
-          <dt className="text-control font-medium text-muted-foreground">{t('sales:options.weightedForecast', 'Weighted forecast')}</dt>
-          {/* T5: short on the tile, exact on hover and for screen readers (the home "Contract on hand"
-              contract, AC-701) — one figure mechanism, not a second money formatter. */}
-          <dd><Figure><FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" /></Figure></dd>
-        </div>
-      )}
-      {figures.open !== null && <div data-testid="pipeline-open-value" className="flex min-w-0 flex-col gap-1">
-        <dt className="text-control font-medium text-muted-foreground">{t('sales:options.openValue', 'Open value')}</dt>
-        <dd data-testid="pipeline-open-value-figure"><Figure><FigureLinesView figures={figures.open} /></Figure></dd>
-        {/* Keep the population caption beside its open-value figure when the tile has room. */}
-        <dd data-testid="pipeline-open-count" className="text-control text-muted-foreground">
-          {t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}
-        </dd>
-      </div>}
-    </dl>
+    <StatTiles columns={3} tiles={[
+      { label: t('sales:options.weightedForecast', 'Weighted forecast'), value: figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />, unavailableReason: figures.weighted === null ? unavailable : undefined },
+      { label: t('sales:options.openValue', 'Open value'), testId: 'pipeline-open-value', value: figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>, unavailableReason: figures.open === null ? unavailable : undefined, sub: <span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span> },
+      { label: t('sales:options.needsYou', 'Needs attention'), value: attentionCount },
+    ]} />
   );
 };
 
@@ -110,7 +92,7 @@ const SalesPipeline: React.FC = () => {
   const boardCaption = summarizesOpenExclusiveTaxBasis
     ? t('sales:boardBasisAndChanceCaption', 'Amounts excl. PPN · % = chance to win')
     : t('sales:boardChanceCaption', '% = chance to win');
-  const figures = <PipelineFigures figures={pf} openCount={m.openProjects.length} unavailable={unavailable} t={t} />;
+  const figures = <PipelineFigures figures={pf} openCount={m.openProjects.length} attentionCount={attentionDeals(m).length} unavailable={unavailable} t={t} />;
   return (
     <FigureScope>
     <ListPage
@@ -123,11 +105,14 @@ const SalesPipeline: React.FC = () => {
         <FigureHiddenLine className="mb-3 text-control text-muted-foreground" />
       ) : null}
       summary={ready && m.isDesktop ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <NeedsAttentionCard m={m} onOpen={setPreview} compact />
+        <div className="space-y-4">
+          {figures}
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount />
           <div className="min-w-0">
-            <PipelineFunnel header={figures} projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
+            <PipelineFunnel projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
             {m.view === 'kanban' && <p className="mt-2 text-control text-muted-foreground">{boardCaption}</p>}
+          </div>
           </div>
         </div>
       ) : undefined}

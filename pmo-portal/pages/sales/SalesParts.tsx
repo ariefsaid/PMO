@@ -132,13 +132,13 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
 };
 
 /** Desktop: what waits on the person: stale deals as rows that open the deal, then the decided counts. */
-export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineProject) => void; compact?: boolean }> = ({ m, onOpen, compact = false, m: { t } }) => {
+export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineProject) => void; compact?: boolean; omitCount?: boolean }> = ({ m, onOpen, compact = false, omitCount = false, m: { t } }) => {
   const deals = attentionDeals(m);
   const shown = deals.slice(0, 5);
   return (
     <section aria-label={t('sales:options.needsYou', 'Needs attention')} className={compact ? "panel-card flex flex-wrap items-center gap-x-6 gap-y-2 px-[var(--panel-inset)] py-3" : "panel-card p-[var(--panel-inset)]"}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-group font-semibold">{t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</h2>
+        <h2 className="text-group font-semibold">{omitCount ? t('sales:options.needsYou', 'Needs attention') : t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</h2>
         {deals.length > shown.length && (
           <button type="button" className="text-control font-medium text-primary-text hover:underline" onClick={() => m.setScope('Needs attention')}>
             {t('sales:options.showAllAttention', 'Show all {{n}}', { n: deals.length })}

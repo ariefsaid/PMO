@@ -10,6 +10,9 @@ import { ICON_TONE } from './iconTone';
 export interface StatTile {
   label: React.ReactNode;
   value: React.ReactNode;
+  /** Optional identifiers for the whole tile and its value. */
+  testId?: string;
+  valueTestId?: string;
   /** Exact money value when the visible figure is compact. */
   exactValue?: string;
   /**
@@ -54,6 +57,8 @@ export interface StatTilesProps {
   wideFigures?: boolean;
   /** Labels on one line and figures on one line across each row, with equal row gaps (see the tile classes). */
   alignRows?: boolean;
+  /** Use table-sized figures for a breakdown inside a decision panel. */
+  figureTier?: 'tile' | 'table';
   /** Classes for the strip's frame: how the strip sits in ITS parent (a grid span, a margin). `className` styles the grid. */
   frameClassName?: string;
 }
@@ -133,6 +138,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   variant = 'framed',
   wideFigures = false,
   alignRows = false,
+  figureTier = 'tile',
   frameClassName,
 }) => {
   const isUnknown = (tile: StatTile) => tile.unavailableReason != null || tile.value == null;
@@ -155,13 +161,13 @@ export const StatTiles: React.FC<StatTilesProps> = ({
       <div className={cn('@container min-w-0', frameClassName)}>
         <div data-testid="stat-tiles" className={cn('grid grid-cols-2 gap-3', columns >= 4 ? '@3xl:grid-cols-4' : columns === 3 ? '@xl:grid-cols-3' : '', className)}>
           {tiles.map((t, i) => (
-            <div key={i} data-testid="stat-tile" data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
+            <div key={i} data-testid={t.testId ?? 'stat-tile'} data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
               <div className="flex min-w-0 items-center gap-2">
                 {t.icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[t.highlight ?? 'neutral'])}>{t.icon}</span>}
                 <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
               </div>
-              <div className={cn(FIGURE_LINE_CLASS, t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
-                <Figure tier="tile"><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
+              <div data-testid={t.valueTestId} className={cn(FIGURE_LINE_CLASS, t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
+                <Figure tier={figureTier} className={t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground'}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
               </div>
               {t.sub && <div className="break-words text-label text-muted-foreground">{t.sub}</div>}
               {t.bar && (
@@ -220,7 +226,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         return (
           <div
             key={i}
-            data-testid="stat-tile"
+            data-testid={t.testId ?? 'stat-tile'}
             className={cn(
               isBare
                 ? 'py-1'
@@ -233,6 +239,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
           >
             <div className={cn('mb-0.5 text-label font-medium text-muted-foreground', alignRows && 'self-end')}>{t.label}</div>
             <div
+              data-testid={t.valueTestId}
               className={cn(
                 FIGURE_LINE_CLASS,
                 !t.tone && 'text-foreground',
@@ -245,7 +252,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
                 t.tone === 'neg' && 'text-destructive-text',
               )}
             >
-              <Figure tier="tile"><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
+              <Figure tier={figureTier} className={t.tone === 'pos' ? 'text-success-text' : t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground'}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
             </div>
             {t.sub && <div className="mt-0.5 break-words text-label text-muted-foreground">{t.sub}</div>}
           </div>
