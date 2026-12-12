@@ -28,7 +28,9 @@ export interface RunNegativeGrepOptions {
  * explicitly (most importantly node_modules — multi-hundred-MB and irrelevant to
  * a source-literal gate).
  */
-const ALWAYS_EXCLUDED_DIRS = ['node_modules', 'dist', 'dist-ssr', 'coverage', '.git'];
+// The Odoo vocabulary test writes a short-lived probe folder at the app root. A grep that
+// lists it and then finds it deleted exits 2, so that folder is never part of a gate's scan.
+const ALWAYS_EXCLUDED_DIRS = ['node_modules', 'dist', 'dist-ssr', 'coverage', '.git', '.odoo-vocabulary-probe-*'];
 
 /**
  * Runs `grep -rlE <pattern> .` under `opts.cwd` and returns the matching file list
@@ -40,7 +42,7 @@ const ALWAYS_EXCLUDED_DIRS = ['node_modules', 'dist', 'dist-ssr', 'coverage', '.
  */
 export function runNegativeGrep(pattern: string, opts: RunNegativeGrepOptions): string {
   const excludeDirArgs = [...ALWAYS_EXCLUDED_DIRS, ...(opts.excludeDirs ?? [])]
-    .map((dir) => `--exclude-dir=${dir}`)
+    .map((dir) => `--exclude-dir='${dir}'`)
     .join(' ');
   const excludeFileArgs = (opts.excludeGlobs ?? [])
     .map((glob) => `--exclude=${glob}`)
