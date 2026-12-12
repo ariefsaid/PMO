@@ -582,11 +582,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         : t('finance:area.reports', 'Reports')}
       help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
       count={pack ? filteredRows.length : undefined}
+      headerSubtitle={<FigureHiddenLine compact />}
       total={pack ? pack.rows.length : undefined}
       headingLevel={embedded ? 2 : 1}
       primaryAction={!embedded ? <BoardPackAction /> : undefined}
     >
-      <div className="mb-3"><FigureHiddenLine compact /></div>
       <div className="flex min-w-0 flex-col">
       <div className="order-2 mt-6 md:order-1 md:mt-0">
       {isPending && !pack ? (

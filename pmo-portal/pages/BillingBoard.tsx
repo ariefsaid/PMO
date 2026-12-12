@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useBillingBoard } from '@/src/hooks/useBillingBoard';
@@ -187,6 +188,7 @@ const BillingBoard: React.FC = () => {
     <ListPage
       title={t('billingBoard.title', 'Billing board')}
       count={query.isSuccess ? total : undefined}
+      summary={query.isSuccess ? <KPIRow className="grid-cols-1 sm:grid-cols-3"><KPITile icon="invoices" tone="blue" label={t('billingBoard.claimCount', 'Claims')} value={total} testId="billing-claim-count" /></KPIRow> : undefined}
       headerSecondaryActions={<BillingPlanLink />}
       banner={query.isSuccess && query.data.truncated ? (
         <p role="status" data-testid="billing-board-truncated" className="mb-3 text-control text-muted-foreground">

@@ -419,10 +419,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       <PageHeader
         className="mb-2"
         title={t('dashboard:hub.company.title', 'Dashboard')}
+        subtitleLine={<FigureHiddenLine compact />}
         help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
         action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
       />
-      <FigureHiddenLine compact />
     </div>
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
@@ -530,6 +530,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               <PageHeader
                 className="mb-1"
                 title={t('dashboard:hub.company.title', 'Dashboard')}
+                subtitleLine={<FigureHiddenLine compact />}
                 help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
                 action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
               />
@@ -540,7 +541,6 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
                 {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
                 <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
                   failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
-                <FigureHiddenLine compact />
               </div>
             )}
             figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')}

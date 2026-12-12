@@ -243,7 +243,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
     <div className="min-w-0">
       <PageHeader
         title={t('financeHub:hub.title', 'Finance')}
-        titleAddon={<FigureHiddenLine />}
+        subtitleLine={<FigureHiddenLine compact />}
         help={<>
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}

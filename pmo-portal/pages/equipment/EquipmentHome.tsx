@@ -15,6 +15,7 @@ import { EquipmentTargetsProvider } from './EquipmentTargets';
 import { MachineStatusSection } from './MachineStatusSection';
 import EquipmentUsagePage from './EquipmentUsage';
 import { EquipmentNavigation } from './EquipmentNavigation';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 
 /** The hours log's own deep links (week, tab, asset) and `?view=hours` open the log; the bare address opens the machines. */
 const HOURS_PARAMS = ['week', 'tab', 'asset'] as const;
@@ -35,6 +36,7 @@ const MachinesView: React.FC = () => {
       title={t('equipment:usage.title', 'Equipment')}
       sectionNavigation={<EquipmentNavigation hours={false} />}
       count={assets.total}
+      summary={!assets.isError && <KPIRow className="grid-cols-1 sm:grid-cols-3"><KPITile icon="equipment" tone="blue" label={t('equipment:home.machines', "Machines and today's status")} value={assets.total ?? null} loading={assets.isPending} testId="equipment-machine-total" /></KPIRow>}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>

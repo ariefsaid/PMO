@@ -1184,6 +1184,7 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",
     "filterProject": "Project",

@@ -26,6 +26,7 @@ describe('StageSegments (compact purchasing stages, #2098)', () => {
     expect(screen.getByRole('link', { name: 'Paid: 5' })).toHaveAttribute('href', '/procurement?status=Paid');
     const legendItems = Array.from(container.querySelectorAll('figcaption a'));
     expect(legendItems.map((item) => item.textContent?.replace(/\s/g, ''))).toEqual(['Draft1', 'Ordered3', 'Paid5']);
+    expect(within(legendItems[0] as HTMLElement).getByText('Draft')).toHaveAttribute('data-stage-badge');
   });
 
   it('AC-UXA-003: keeps the localized value table accessible in the compact purchasing chart', async () => {

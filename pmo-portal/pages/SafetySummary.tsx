@@ -15,6 +15,7 @@ import { deriveSafetySummaryView, formatSafetyMinutes, toClientExport, type Safe
 import { formatDay } from '@/src/lib/format';
 import type { SafetyDetailKind } from '@/src/lib/db/safetyDays';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
+import { FigureHiddenLine, KPIRow, KPITile } from '@/src/components/blocks/figures';
 
 const DETAIL_KIND: Partial<Record<SafetyFigureKey, SafetyDetailKind>> = {
   lostTimeIncidents: 'lost_time_incidents',
@@ -66,7 +67,7 @@ const SafetySummary: React.FC = () => {
       primaryAction={client
         ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
         : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}
-      banner={<p className="text-control text-muted-foreground">{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</p>}
+      headerSubtitle={<>{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}{hidden.length > 0 && <div data-testid="safety-hidden"><FigureHiddenLine compact countFigures figures={hidden.map((f) => ({ label: label(f), reason: `${label(f)}: ${(f.reason === 'no locked or approved attendance in this month' ? t('summary.noAttendanceHours', 'no locked or approved attendance in this month') : f.reason === 'no locked or approved attendance to count from' ? t('summary.noAttendanceSafe', 'no locked or approved attendance to count from') : f.reason) ?? t('summary.hiddenDefault', 'cannot be computed for this period')}` }))} /></div>}</>}
     >
     <div className="space-y-6 p-3">
       <div className="flex flex-wrap items-end gap-3 print:hidden">
@@ -82,37 +83,22 @@ const SafetySummary: React.FC = () => {
         : summary.isError ? <ListState variant="error" title={t('summary.error', "Couldn't load the summary")} onRetry={() => void summary.refetch()} />
         : (
           <>
-            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="safety-figures">
+            <div data-testid="safety-figures"><KPIRow className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               {(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
                 const kind = DETAIL_KIND[f.key];
                 const drill = !client && kind && f.value !== null && f.value > 0;
                 return (
-                  <li key={f.key} className="flex">
-                    <Card className="flex-1">
-                      <div className="p-4">
-                        <div className="text-control text-muted-foreground">{label(f)}</div>
-                        <div className="mt-1 flex min-h-11 items-center justify-between gap-2">
-                          <div className="min-w-0 break-words text-metric font-semibold tabular-nums [overflow-wrap:anywhere]" data-testid={`safety-figure-${f.key}`}>{value(f)}</div>
-                          {drill && (
-                            <button type="button" className="min-h-11 text-right text-control text-primary-text hover:underline" aria-expanded={open === f.key} data-testid={`safety-drill-${f.key}`}
-                              onClick={() => setOpen(open === f.key ? null : f.key)}>{t('summary.showRows', 'Show the rows')}</button>
-                          )}
-                        </div>
+                  <KPITile key={f.key} icon="reports" tone="blue" label={label(f)} value={<span data-testid={`safety-figure-${f.key}`}>{value(f)}</span>} footerContent={(targets.data?.[f.key] != null || drill) ? <>
                         {targets.data?.[f.key] != null && <div className="text-control text-muted-foreground" data-testid={`safety-target-${f.key}`}>
                           {t('summary.target', { defaultValue: 'Organisation target: {{value}}', value: f.unit === 'minutes' ? formatSafetyMinutes(targets.data[f.key]!) : String(targets.data[f.key]) })}
                         </div>}
-                      </div>
-                    </Card>
-                  </li>
+                        {drill && <button type="button" className="min-h-11 text-control text-primary-text hover:underline" aria-expanded={open === f.key} data-testid={`safety-drill-${f.key}`}
+                          onClick={() => setOpen(open === f.key ? null : f.key)}>{t('summary.showRows', 'Show the rows')}</button>}
+                    </> : undefined} />
                 );
               })}
-            </ul>
+            </KPIRow></div>
             {targets.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void targets.refetch()} />}
-            {hidden.length > 0 && (
-              <p className="text-control text-muted-foreground" data-testid="safety-hidden">
-                {hidden.map((f) => `${label(f)}: ${(f.reason === 'no locked or approved attendance in this month' ? t('summary.noAttendanceHours', 'no locked or approved attendance in this month') : f.reason === 'no locked or approved attendance to count from' ? t('summary.noAttendanceSafe', 'no locked or approved attendance to count from') : f.reason) ?? t('summary.hiddenDefault', 'cannot be computed for this period')}`).join(' · ')}
-              </p>
-            )}
             {open && (
               <Card>
                 <div className="p-4" data-testid="safety-detail">

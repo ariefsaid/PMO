@@ -5,7 +5,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
-import { FigureContent, StatTiles } from '@/src/components/blocks/figures';
+import { FigureContent, KPIRow, KPITile } from '@/src/components/blocks/figures';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardTaxBasis';
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';
@@ -31,11 +31,11 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
 
 const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
   return (
-    <StatTiles columns={3} tiles={[
-      { label: t('sales:options.weightedForecast', 'Weighted forecast'), value: figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />, unavailableReason: figures.weighted === null ? unavailable : undefined },
-      { label: t('sales:options.openValue', 'Open value'), testId: 'pipeline-open-value', value: figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>, unavailableReason: figures.open === null ? unavailable : undefined, sub: <span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span> },
-      { label: t('sales:options.needsYou', 'Needs attention'), value: attentionCount },
-    ]} />
+    <KPIRow className="grid-cols-1 sm:grid-cols-3">
+      <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />} unavailableReason={figures.weighted === null ? unavailable : undefined} />
+      <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} testId="pipeline-open-value" value={figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>} unavailableReason={figures.open === null ? unavailable : undefined} footerContent={<span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span>} />
+      <KPITile icon="clock" tone="amber" label={t('sales:options.needsYou', 'Needs attention')} value={attentionCount} />
+    </KPIRow>
   );
 };
 
@@ -98,11 +98,10 @@ const SalesPipeline: React.FC = () => {
     <ListPage
       title={t('shell.nav.sales', 'Sales Pipeline')}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
+      headerSubtitle={<FigureHiddenLine compact />}
       primaryAction={<NewProjectButton m={m} />}
       banner={m.state === 'loading' && m.isDesktop ? (
         <div className="panel-card mb-4 p-[var(--panel-inset)]"><ListState variant="loading" rows={2} /></div>
-      ) : ready && m.isDesktop ? (
-        <FigureHiddenLine className="mb-3 text-control text-muted-foreground" />
       ) : null}
       summary={ready && m.isDesktop ? (
         <div className="space-y-4">

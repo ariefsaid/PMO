@@ -41,6 +41,15 @@ describe('SafetySummary', () => {
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
   });
 
+  it('keeps a long hour figure on one line and its rows action below the figure', () => {
+    h.summary = { ...base, safeMinutes: 105738720, daysWithoutRecord: 3001 };
+    renderAt();
+    const figure = screen.getByTestId('safety-figure-safeMinutes');
+    expect(figure.closest('[data-figure-tier]')?.parentElement).toHaveClass('whitespace-nowrap');
+    const count = screen.getByTestId('safety-figure-daysWithoutRecord');
+    expect(count.closest('[data-kpi-figure]')).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
+  });
+
   it('shows configured targets beside figures, including zero, and leaves unset targets unlabelled', () => {
     renderAt();
     expect(screen.getByTestId('safety-target-workedMinutes')).toHaveTextContent('Organisation target: 30 h');
@@ -48,12 +57,14 @@ describe('SafetySummary', () => {
     expect(screen.queryByTestId('safety-target-safeMinutes')).toBeNull();
   });
 
-  it('AC-DSF-012 a figure that cannot be computed is hidden with its reason, not shown as 0', () => {
+  it('AC-DSF-012 a figure that cannot be computed is hidden with its reason, not shown as 0', async () => {
     h.summary = { ...base, workedMinutes: null, safeMinutes: null, hidden: { workedMinutes: 'no locked or approved attendance in this month', safeMinutes: 'no attendance to count from' } };
     renderAt();
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('—');
     expect(screen.getByTestId('safety-figure-workedMinutes')).not.toHaveTextContent('0 h');
-    expect(screen.getByTestId('safety-hidden')).toHaveTextContent('Worked hours: no locked or approved attendance in this month');
+    expect(screen.getByTestId('safety-hidden')).toHaveTextContent('2 figures hidden');
+    await userEvent.click(within(screen.getByTestId('safety-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Worked hours: no locked or approved attendance in this month');
   });
 
   it('AC-DSF-016 opening a count lists the rows behind it', async () => {

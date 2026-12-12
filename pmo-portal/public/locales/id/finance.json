@@ -1184,6 +1184,7 @@
     "empty": "Belum ada snapshot"
   },
   "billingBoard": {
+    "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",
     "filterProject": "Proyek",
