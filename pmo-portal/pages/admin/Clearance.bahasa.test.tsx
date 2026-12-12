@@ -41,4 +41,10 @@ describe('Clearance in Bahasa', () => {
     wrap(<PersonClearance />, '/administration/clearance/p1');
     expect(await screen.findByText('Belum selesai')).toBeInTheDocument();
   });
+  it('F6: the way back says “Kembali ke Izin ke lokasi” once', async () => {
+    wrap(<PersonClearance />, '/administration/clearance/p1');
+    await screen.findByText('Belum selesai');
+    expect(screen.getByRole('button', { name: 'Kembali ke Izin ke lokasi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Kembali ke Kembali ke/ })).toBeNull();
+  });
 });
