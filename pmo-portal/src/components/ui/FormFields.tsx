@@ -1,4 +1,3 @@
-import type { TextFieldProps } from "@/src/components/blocks/fields/TextField";
 
 // ---------------------------------------------------------------------------
 // Shared form field primitives (crud-components §2.1 / §2.2). Strictly
