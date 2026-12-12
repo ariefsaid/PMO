@@ -91,6 +91,13 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     h.drawdown = { data: { committed: 200_000, draft: 50_000, ceiling: 500_000, currency: 'IDR', basis: 'net' }, isPending: false, isError: false, refetch: vi.fn() };
   });
 
+  it('places the contract summary and its tools in the shared record section', () => {
+    render(<MemoryRouter><FinanceI18nTestProvider><ContractCascade project={project} contractTools={<span>Contract tools</span>} /></FinanceI18nTestProvider></MemoryRouter>);
+    const section = screen.getByRole('region', { name: 'Contract' });
+    expect(section).toHaveAttribute('data-slot', 'card');
+    expect(within(section).getByText('Contract tools')).toBeInTheDocument();
+  });
+
   it('loads the contract summary before the lower sections on a cold opening', () => {
     const page = (ready: boolean) => <MemoryRouter><FinanceI18nTestProvider>
       <AfterFirstDataContext.Provider value={ready}>
