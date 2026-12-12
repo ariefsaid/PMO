@@ -34,7 +34,7 @@ import { InvoiceProjectModal } from '@/src/components/InvoiceProjectModal';
 import { canAttributeInvoice } from '@/src/lib/invoiceProjectAssignment';
 import { useRecordContext } from '@/src/hooks/useRecordContext';
 import { trackFilterApplied } from '@/src/lib/analytics';
-import { formatCurrencyCents } from '@/src/lib/format';
+import { formatTileMoney } from '@/src/lib/format';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
 import { useAuth } from '@/src/auth/useAuth';
@@ -515,7 +515,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         balances.set(invoice.currency, (balances.get(invoice.currency) ?? 0) + Math.round(invoice.erp_outstanding_amount * 100));
       }
     }
-    const amounts = Array.from(balances, ([currency, cents]) => formatCurrencyCents(cents / 100, currency));
+    // The group figure reads like the page's tiles: whole units, with the currency named for a foreign one.
+    const amounts = Array.from(balances, ([currency, cents]) =>
+      formatTileMoney(cents / 100, currency, { code: currency !== orgCurrency }))
+      .filter((amount): amount is string => amount !== null);
     return amounts.length
       ? <span className="text-control font-medium tabular text-muted-foreground">{t('finance:receivables.openBalance', 'Open balance {{amount}}', { amount: amounts.join(' · ') })}</span>
       : null;

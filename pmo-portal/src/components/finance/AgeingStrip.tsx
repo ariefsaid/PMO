@@ -106,7 +106,8 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLab
         });
         return (
           <div key={currency} className="mb-4 min-w-0 last:mb-0">
-            <div className="mb-1 text-control font-medium text-muted-foreground">{currency}</div>
+            {/* One currency needs no name above its bar; the name is what tells a mixed chart's bars apart. */}
+            {currencies.length > 1 && <div className="mb-1 text-control font-medium text-muted-foreground">{currency}</div>}
             <SplitBar
               label={t('financeHub:hub.fix.ageingBarLabel', '{{currency}} balance distribution by age', { currency })}
               parts={barParts}
