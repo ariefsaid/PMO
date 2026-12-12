@@ -472,6 +472,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
           fileTitle={row.fileTitle}
           fileCount={row.fileCount}
           fileRef={row.fileRef}
+          files={row.files}
           canWrite={canWrite}
           procurementId={procurementId}
           uploadedById={uploadedById}
