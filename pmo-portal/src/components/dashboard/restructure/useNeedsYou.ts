@@ -371,7 +371,7 @@ export interface NeedsYouResult {
   engineerTimesheetsRefetch: () => void;
 }
 
-export function useNeedsYou(role: Role | null): NeedsYouResult {
+export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const orgCurrency = useOrgCurrency();
   const { t } = useTranslation('dashboard');
   const { currentUser } = useAuth();
@@ -380,7 +380,7 @@ export function useNeedsYou(role: Role | null): NeedsYouResult {
   const companyRole = isCompanyRole(role);
   const procurementApprovalRole = can('transition', 'procurement', { realRole });
 
-  const snapshot = useHomeNeedsSnapshot(role);
+  const snapshot = useHomeNeedsSnapshot(role, false, enabled);
   const { read, waiting } = snapshot;
   const dashboardQuery = read<Awaited<ReturnType<typeof getExecutiveDashboard>>>("dashboard");
   const salesInvoiceQuery = read<ReturnType<typeof useOverdueInvoiceFacts>["data"]>("salesInvoices");
