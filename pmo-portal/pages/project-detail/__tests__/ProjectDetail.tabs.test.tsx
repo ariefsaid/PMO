@@ -104,7 +104,7 @@ vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));
-vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null }));
+vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => <div>Project activity side panel</div> }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useProjectAttention: () => ({ items: [], isPending: false }),
   useOverdueReceivables: () => ({
@@ -152,6 +152,11 @@ beforeEach(() => window.history.replaceState({}, '', '/'));
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
+  it('shows project activity beside the selected tab after the initial content', async () => {
+    await renderAt('/projects/p1/budget');
+    await waitFor(() => expect(screen.getByTestId('record-shell-side')).toHaveTextContent('Project activity side panel'));
+    expect(screen.getByText('Budget surface')).toBeInTheDocument();
+  });
   it('builds the record trail from the project data and mounts its sections in the record shell', async () => {
     await renderAt('/projects/p1');
     const trail = screen.getByRole('navigation', { name: 'Record trail' });

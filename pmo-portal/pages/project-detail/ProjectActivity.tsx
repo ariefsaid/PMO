@@ -7,6 +7,7 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ListState } from '@/src/components/blocks/ListState';
 import { CommentsSection } from '@/src/components/comments/CommentsSection';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
@@ -20,7 +21,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 type ActivityView = 'all' | 'comments' | 'changes';
 
 /** Activity = the project's conversation and its change history, two views of one job (UX NV3). */
-export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; title?: string }> = ({ projectId, compact = false, title }) => {
+export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; title?: string; sideCount?: number | null }> = ({ projectId, compact = false, title, sideCount }) => {
   const { t } = useTranslation('project');
   // The record-kind chips read their words from the same map the history uses (one name per state),
   // and those keys live in the default catalogue — the record tabs' own words.
@@ -97,12 +98,23 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
   // IS the title and the named region the record page (and its journey) reaches for.
   if (!compact) return <div className="flex min-w-0 flex-col gap-4">{drawerBody}</div>;
   const cardTitle = title ?? t('projectDetail.activity.title', 'Activity');
+  if (sideCount !== undefined) return (
+    <ActivityPanel title={cardTitle} description={t('recordFrame.activity', 'Notes and changes on this project.')} countLabel={sideCount === null ? undefined : t('projectDetail.activity.count', '{{count}} comments', { count: sideCount })}>
+      <div className="flex min-w-0 flex-col gap-4">{compactBody}</div>
+    </ActivityPanel>
+  );
   return (
     <Card role="region" aria-label={cardTitle} className="min-w-0">
       <CardHead subline={t('recordFrame.activity', 'Notes and changes on this project.')}>{cardTitle}</CardHead>
       <CardPad className="flex min-w-0 flex-col gap-4">{compactBody}</CardPad>
     </Card>
   );
+};
+
+/** Reuses the project's existing conversation and change history in the record side column. */
+export const ProjectSideActivity: React.FC<{ projectId: string }> = ({ projectId }) => {
+  const comments = useComments('project', projectId);
+  return <ProjectActivity projectId={projectId} compact sideCount={comments.data?.length ?? null} />;
 };
 
 /** The signed-in person's open tasks on this project — the engineer's overview lead. */

@@ -23,6 +23,8 @@ import { Card } from '@/src/components/shadcn/card';
  */
 export interface RecordSectionProps {
   title: React.ReactNode;
+  /** A short count or status next to the title, outside its accessible name. */
+  badge?: React.ReactNode;
   actions?: React.ReactNode;
   flush?: boolean;
   /** One muted line under the heading (a unit or basis said once), outside the heading's accessible name. */
@@ -36,14 +38,19 @@ export interface RecordSectionProps {
   'data-testid'?: string;
 }
 
-export const RecordSection: React.FC<RecordSectionProps> = ({ title, actions, flush = false, subline, headingId: headingIdProp, bodyClassName, children, className, 'data-testid': testId }) => {
+export const RecordSection: React.FC<RecordSectionProps> = ({ title, badge, actions, flush = false, subline, headingId: headingIdProp, bodyClassName, children, className, 'data-testid': testId }) => {
   const autoId = React.useId();
   const headingId = headingIdProp ?? autoId;
   const hasBody = children != null && children !== false;
   return (
   <Card data-testid={testId} aria-labelledby={headingId} role="region" className={cn('gap-0 py-0 text-[length:inherit]', className)}>
     <div className={cn('flex flex-wrap items-baseline justify-between gap-x-2 gap-y-2 px-[var(--space-content-inset)] pt-[var(--space-content-inset)]', hasBody ? 'pb-[var(--space-group)]' : 'pb-[var(--space-content-inset)]')}>
-      {subline != null && subline !== false
+      {badge != null && badge !== false
+        ? <div className="min-w-0 flex-[1_1_auto]">
+            <div className="flex flex-wrap items-center gap-2"><h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>{badge}</div>
+            {subline != null && subline !== false && <p className="mt-0.5 text-sm font-normal text-muted-foreground">{subline}</p>}
+          </div>
+        : subline != null && subline !== false
         ? <div className="min-w-0 flex-[1_1_auto]">
             <h2 id={headingId} className="text-section font-semibold text-foreground">{title}</h2>
             <p className="mt-0.5 text-sm font-normal text-muted-foreground">{subline}</p>

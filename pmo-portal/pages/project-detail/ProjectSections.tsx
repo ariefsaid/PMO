@@ -27,7 +27,7 @@ import { CostBlock, DeliveryBlock, MoneyBlock } from './ProjectBlocks';
 import { BillingMilestonesBlock } from './BillingMilestonesBlock';
 import { ProjectPerformance } from './ProjectPerformance';
 import { ProjectFinancesSection } from './ProjectFinancesSection';
-import { ActivityFooter, MyOpenTasks, ProjectActivity } from './ProjectActivity';
+import { ActivityFooter, MyOpenTasks, ProjectActivity, ProjectSideActivity } from './ProjectActivity';
 
 import { AREAS, type Area } from './projectDetailAreas';
 import { useTerms } from '@/src/lib/i18n/terms';
@@ -266,6 +266,11 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   const currentCounts = loadedCounts.projectId === project.id ? loadedCounts.values : {};
   // A deep link to an area this role or stage doesn't have lands on the Overview (AC-PB-008, SUB-A).
   const panel: Area = (areas as Area[]).includes(area) ? area : 'overview';
+  const [activityProject, setActivityProject] = useState<string | null>(null);
+  useEffect(() => {
+    if (overviewPending && panel === 'overview') return;
+    return afterPaintIdle(() => setActivityProject(project.id));
+  }, [overviewPending, panel, project.id]);
   useEffect(() => {
     if (overviewPending || panel !== 'overview') return;
     return afterPaintIdle(() => {
@@ -313,6 +318,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         tabsTestId="project-section-tabs"
         tabsInsetFirstTab="panel"
         onTabIntent={preloadTab}
+        sidePanel={<>{activityProject === project.id && <ProjectSideActivity projectId={project.id} />}</>}
       >
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">
         <Suspended>

@@ -251,6 +251,8 @@
     "journalLabel": "Diterima di",
     "figuresNotReported": "Tidak dilaporkan: {{figures}}.",
     "invoicesThisPaymentSettled": "Invoice yang dilunasi pembayaran ini",
+    "allocationsUnavailable": "Rincian alokasi tidak tersedia",
+    "noAllocations": "Belum ada invoice yang dialokasikan",
     "apply": {
       "title": "Terapkan ke invoice",
       "subtitle": "{{amount}} belum diterapkan",

@@ -251,6 +251,8 @@
     "journalLabel": "Received into",
     "figuresNotReported": "Not reported: {{figures}}.",
     "invoicesThisPaymentSettled": "Invoices this payment settled",
+    "allocationsUnavailable": "Allocation details unavailable",
+    "noAllocations": "No invoices allocated",
     "apply": {
       "title": "Apply to invoices",
       "subtitle": "{{amount}} not yet applied",

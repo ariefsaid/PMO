@@ -15,7 +15,15 @@ vi.mock('@/src/components/history/RecordHistory', () => ({
   ),
 }));
 
-import { ProjectActivity } from '../ProjectActivity';
+import { ProjectActivity, ProjectSideActivity } from '../ProjectActivity';
+
+it('puts project conversation and history in the shared activity panel with a count', () => {
+  render(<MemoryRouter><ProjectSideActivity projectId="p1" /></MemoryRouter>);
+  const panel = screen.getByTestId('activity-panel');
+  expect(panel).toHaveTextContent('1 comment');
+  expect(within(panel).getByText('Project comments')).toBeInTheDocument();
+  expect(within(panel).getByText('Change history')).toBeInTheDocument();
+});
 
 describe('ProjectActivity views', () => {
   it('switches between All, Comments, and Changes while keeping record filters on history views', async () => {
