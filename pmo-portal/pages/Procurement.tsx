@@ -3,6 +3,7 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -496,7 +497,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       if ((urlFilters.values[key] ?? '') !== value) urlFilters.setFilter(key, value);
     }
   }, [changeStatusFilter, fixedProjectId, statusValue, urlFilters]);
-  const orphanQuery = useErpOrphans(undefined, { enabled: canViewOrphans });
+  const afterFirstData = useAfterFirstData();
+  const orphanQuery = useErpOrphans(undefined, { enabled: canViewOrphans && (afterFirstData || tab === 'orphans') });
   const projectQueryForOrphans = useProjects({ enabled: canViewOrphans && tab === 'orphans' });
   const projectNames = useMemo(() => new Map((projectQueryForOrphans.data ?? []).map((project) => [project.id, project.name])), [projectQueryForOrphans.data]);
   // Stable empty list: an inline `?? []` re-identified every render and knocked out the memo on the
@@ -541,7 +543,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   );
   // O7: the tabs are the one place the scope counts live, so the money they hold rides in the tab label.
   const needsYouMoney = useMemo(() => tabMoney(totalsByCurrency(needsYouRows.map(({ row }) => row), realRole as ProcurementListRole, 'needs-you', new Map(needsYouRows.map(({ row, result }) => [row.id, result.reason]))), home), [needsYouRows, realRole, home]);
-  const orphanMoney = useMemo(() => (canViewOrphans ? tabMoney(orphanTotals(orphanRows), home) : ''), [canViewOrphans, orphanRows, home]);
+  const orphanMoney = useMemo(() => (canViewOrphans && orphanQuery.data !== undefined ? tabMoney(orphanTotals(orphanRows), home) : ''), [canViewOrphans, orphanQuery.data, orphanRows, home]);
   // Three figure cards over the scope the person can see: what waits on a decision, what is under way, what waits for payment.
   const figureCards = useMemo(() => {
     const role = realRole as ProcurementListRole;
@@ -577,11 +579,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     { key: 'next-step', header: t('column.nextStep', 'Next step'), kind: 'text', cell: () => null },
   ], [maySeePrices, t]);
   const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined);
-  const tabs: Array<{ key: ProcurementTab; label: string; count: number; money: string }> = useMemo(() => [
+  const tabs: Array<{ key: ProcurementTab; label: string; count?: number; money: string }> = useMemo(() => [
     { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
     { key: 'all', label: t('tab.all', 'All'), count: all.length, money: '' },
-    ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
-  ], [all.length, canSeeOrphans, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanRows.length, t]);
+    ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanQuery.data === undefined ? undefined : orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
+  ], [all.length, canSeeOrphans, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
 
   return (
     // L6: the All tab carries the total, so the title has no second count.
@@ -740,7 +742,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         </div>
 
         {/* Position figures come after the rows that wait on the person (screen rule: order). */}
-        {ready && maySeePrices && (
+        {ready && maySeePrices && afterFirstData && (
           <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
         )}
 

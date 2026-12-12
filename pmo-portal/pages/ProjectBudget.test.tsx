@@ -12,6 +12,8 @@ import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQu
 import { BahasaProvider } from '@/test/bahasa';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { BudgetActivationPrecheckResult } from '@/src/lib/budget/budgetGate';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+const userReadGate = vi.hoisted(() => ({ enabled: true }));
 
 // ---------------------------------------------------------------------------
 // Mutable mock state (mirrors Procurement.test.tsx pattern)
@@ -117,7 +119,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => positionState }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));
+vi.mock('@/src/hooks/useUsers', () => ({ useUsers: (opts?: { enabled?: boolean }) => { userReadGate.enabled = opts?.enabled !== false; return { data: [], isPending: false }; } }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false }) }));
 vi.mock('@/src/lib/repositories/budgetProjection', () => ({
   fetchActiveBudgetCategoryPhasing: vi.fn().mockResolvedValue({ years: {}, unphased: {} }),
@@ -335,6 +337,14 @@ beforeEach(async () => {
   await financeTestI18n.changeLanguage('en');
 });
 afterEach(() => resetActiveLocale());
+
+it('defers budget version author names until the opening screen is ready', () => {
+  const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><FinanceI18nTestProvider><QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ProjectBudget projectId="p-1" project={project} /></ToastProvider></MemoryRouter></QueryClientProvider></FinanceI18nTestProvider></AfterFirstDataContext.Provider>;
+  const view = render(wrap(false));
+  expect(userReadGate.enabled).toBe(false);
+  view.rerender(wrap(true));
+  expect(userReadGate.enabled).toBe(true);
+});
 
 // ---------------------------------------------------------------------------
 // Core states (AC-726, NFR-BV-UI-001)

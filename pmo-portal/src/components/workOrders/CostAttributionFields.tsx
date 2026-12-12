@@ -25,12 +25,14 @@ export interface CostAttributionFieldsProps {
   itemClassName?: string;
   /** When the project has exactly one open work order and none is chosen, choose it (a person picking from a list of one is a wasted step). */
   preselectSingle?: boolean;
+  /** Delay the picker reads until their enclosing screen is ready. */
+  enabled?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true }: CostAttributionFieldsProps) {
   const { t } = useTranslation('workOrderCost');
-  const workOrders = useProjectWorkOrders(projectId ?? '');
-  const disciplines = useCostDisciplines();
+  const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
+  const disciplines = useCostDisciplines(enabled);
 
   const workOrderOptions: ComboboxOption[] = useMemo(
     () => (workOrders.data ?? [])
@@ -55,7 +57,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
   // Only the first load preselects: once the person clears or changes the work order, their choice stands.
   const preselected = useRef<string | null>(null);
   useEffect(() => {
-    if (!preselectSingle || !projectId || disabled || workOrders.isLoading) return;
+    if (!enabled || !preselectSingle || !projectId || disabled || workOrders.isLoading) return;
     if (preselected.current === projectId) return;
     if (openCandidates.length === 1) {
       preselected.current = projectId;
@@ -63,7 +65,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
     } else if (workOrders.data) {
       preselected.current = projectId;
     }
-  }, [preselectSingle, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
+  }, [enabled, preselectSingle, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
 
   // A work order belongs to one project: drop it when the project changes.
   const lastProject = useRef(projectId);
@@ -95,7 +97,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         nounPlural={t('workOrderCost:workOrderNounPlural', 'work orders')}
         emptyMessage={t('workOrderCost:noWorkOrders', 'This project has no open work orders.')}
         helper={noProject ? t('workOrderCost:needsProject', 'Choose a project to pick one of its work orders.') : undefined}
-        disabled={disabled || noProject}
+        disabled={disabled || noProject || !enabled}
         compact={compact}
       />)}
       {item(<Combobox
@@ -114,7 +116,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         noun={t('workOrderCost:disciplineNoun', 'discipline')}
         nounPlural={t('workOrderCost:disciplineNounPlural', 'disciplines')}
         emptyMessage={t('workOrderCost:noDisciplines', 'Your organisation has no disciplines yet. An Admin adds them in Administration, Project setup.')}
-        disabled={disabled}
+        disabled={disabled || !enabled}
         compact={compact}
       />)}
     </>
