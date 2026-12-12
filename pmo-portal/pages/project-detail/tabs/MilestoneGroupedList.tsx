@@ -105,6 +105,7 @@ function useRowWindow(rows: ListRow[]) {
     for (const row of rows) result.push(result[result.length - 1] + (sizes.current.get(row.id) ?? 48));
     return result;
     // Measurements are stored in the ref; revision invalidates the offsets after they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- revision is the deliberate re-measure trigger
   }, [rows, revision]);
   const height = viewport.current?.clientHeight || 640;
   let start = 0;
