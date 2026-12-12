@@ -38,6 +38,8 @@
   },
   "listPage": {
     "groupBy": "Kelompokkan berdasarkan",
+    "none": "Tidak ada",
+    "rowsPerPage": "Baris per halaman",
     "noGrouping": "Tanpa pengelompokan",
     "searchPlaceholder": "Cari…",
     "searchAria": "Cari di daftar ini",

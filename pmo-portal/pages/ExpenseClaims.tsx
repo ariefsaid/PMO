@@ -75,12 +75,13 @@ const ExpenseClaims: React.FC = () => {
   // Memoised (#2102): the table's row memo keys on this array's identity, so a toast, a menu or
   // any unrelated re-render must not rebuild it. Only a language change can.
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
+    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
+      lead: () => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground"><Icon name="expenses" /></span>,
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell',
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
       exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },
     { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
-    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-muted-foreground xl:hidden">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'),
       cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '', sortValue: (r) => r.claimant?.full_name },
     { key: 'project', header: t('expenses.columns.project', 'Project'),

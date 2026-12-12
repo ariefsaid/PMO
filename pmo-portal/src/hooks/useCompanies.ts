@@ -46,6 +46,7 @@ export function useCompaniesPage(input: {
   search: string;
   page: number;
   pageSize: number;
+  enabled?: boolean;
 }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
@@ -58,8 +59,19 @@ export function useCompaniesPage(input: {
         type: input.type === 'All' ? undefined : input.type,
         search: input.search.trim() || undefined,
       }),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && input.enabled !== false,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Related directory facts are narrowed to the visible page, never the whole organisation. */
+export function useCompanyDirectoryDetails(ids: readonly string[], enabled = true) {
+  const { currentUser } = useAuth();
+  const orgId = currentUser?.org_id;
+  return useQuery({
+    queryKey: ['companies', orgId, 'directory-details', [...ids].sort()],
+    queryFn: () => repositories.company.directoryDetails(ids),
+    enabled: Boolean(orgId) && enabled && ids.length > 0,
   });
 }
 
