@@ -1,5 +1,6 @@
 import React, { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
+import { ListFooterContext } from './ListFooterContext';
 import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
@@ -520,6 +521,15 @@ export function DataTable<Row>({
   const selectionLabel = (row: Row, primaryColumn?: Column<Row>) => selection?.rowLabel?.(row)
     ?? t('table.selectRow', 'Select {{row}}', { row: rowLabel?.(row)?.replace(/^Open\s+/i, '') ?? primaryColumn?.primaryTitle?.(row) ?? rowKey(row) });
 
+  const listFooter = useContext(ListFooterContext);
+  const tableHasFooter = Boolean((pagination && total !== undefined) || (!pagination && (hasMore || total !== undefined)));
+  const registerTableFooter = listFooter?.registerTableFooter;
+  const frameHasPager = listFooter?.frameHasPager ?? false;
+  useLayoutEffect(() => {
+    if (!tableHasFooter || frameHasPager || !registerTableFooter) return;
+    return registerTableFooter();
+  }, [tableHasFooter, frameHasPager, registerTableFooter]);
+
   // Shared ListState node — rendered once and reused in both branches via a
   // local variable so the async-state code is one source of truth.
   const listStateNode = state ? (
@@ -550,7 +560,7 @@ export function DataTable<Row>({
 
   return (
     <div ref={rootRef} className={cn(
-      'min-w-0',
+      'min-w-0 max-w-full',
       !embedded && 'rounded-b-lg border border-border bg-card',
       !embedded && 'overflow-hidden',
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',
@@ -659,8 +669,8 @@ export function DataTable<Row>({
       {caveats.length > 0 && <p id={caveatId} className="border-t border-border/70 px-[var(--table-cell-inset)] py-2 text-control text-muted-foreground">
         {caveats.map((caveat, index) => <React.Fragment key={index}>{index > 0 && ' '}<span className="text-warning-foreground">*</span> {caveat.reason}{caveat.remedy && <> {caveat.remedy}</>}</React.Fragment>)}
       </p>}
-      {pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={rows.length} />}
-      {!pagination && (hasMore || total !== undefined) && (
+      {!frameHasPager && pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={rows.length} />}
+      {(!frameHasPager || hasMore) && !pagination && (hasMore || total !== undefined) && (
         <ListState
           variant="partial"
           partialLayout="centeredAction"

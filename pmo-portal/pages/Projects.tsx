@@ -169,7 +169,7 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
@@ -332,8 +332,6 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedBasis && canViewMoney && <p>{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
-            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           </>
         )}
         footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
