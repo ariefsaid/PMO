@@ -59,3 +59,10 @@ describe('RecordStack', () => {
     expect(container.firstElementChild).not.toHaveClass('gap-3');
   });
 });
+
+describe('RecordSection title size', () => {
+  it('sizes the section title from the section-title token (#3490)', () => {
+    render(<RecordSection title="Billing steps" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Billing steps' })).toHaveClass('text-section');
+  });
+});
