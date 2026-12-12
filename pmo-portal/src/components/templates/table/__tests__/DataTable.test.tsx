@@ -25,7 +25,8 @@ describe('DataTable', () => {
   it('keeps the pagination footer on an empty page', () => {
     render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" total={0} pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
     expect(screen.getByText('Rows per page')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 0–0 of 0');
+    // The empty block says the list is empty; the footer adds no "Showing 0–0 of 0" (care-10g).
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
   });
 
   it('reports a zero range when a later page contains no rows', () => {

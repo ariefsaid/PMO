@@ -51,9 +51,10 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
         ) : <span className="rounded-md border px-2 py-1 tabular-nums">{pageSize}</span>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <p role="status" data-testid={pagination.statusTestId} className="text-xs text-muted-foreground tabular-nums">
+      {/* An empty list says so in its body; "Showing 0–0 of 0" adds nothing. */}
+      {total > 0 && <p role="status" data-testid={pagination.statusTestId} className="text-xs text-muted-foreground tabular-nums">
         {pagination.rangeLabel?.({ from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) }) ?? t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
-      </p>
+      </p>}
       {note && <span className="text-control text-muted-foreground">{note}</span>}
       {pageCount > 1 && (
         <nav aria-label={t('pagination.label', 'Pagination')} className="flex items-center sm:gap-1">
