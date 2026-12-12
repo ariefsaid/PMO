@@ -27,7 +27,7 @@ export const OfficerPart: React.FC<{ detail: SafetyDayDetail; mayEnter: boolean 
     } catch (err) { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); }
   };
   return (
-    <RecordSection title={t('officer.title', 'Safety officer’s report')} data-testid="safety-officer">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('officer.title', 'Safety officer’s report')} data-testid="safety-officer">
       {detail.officer.length === 0 && <p className="text-muted-foreground">{t('officer.none', 'No report entered')}</p>}
       <ul className="divide-y divide-border">
         {detail.officer.map((e) => (
@@ -40,7 +40,7 @@ export const OfficerPart: React.FC<{ detail: SafetyDayDetail; mayEnter: boolean 
         ))}
       </ul>
       {mayEnter && (
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void add(); }}>
+        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void add(); }}>
           <div className="sm:col-span-2"><TextArea label={t('officer.body', 'Report')} value={body} onChange={setBody} maxLength={4000} rows={4} required /></div>
           <TextField label={t('officer.near', 'Near misses')} inputMode="numeric" value={near} onChange={setNear} error={count(near) === null ? t('officer.number', 'A whole number') : undefined} />
           <TextField label={t('officer.obs', 'Observations')} inputMode="numeric" value={obs} onChange={setObs} error={count(obs) === null ? t('officer.number', 'A whole number') : undefined} />
