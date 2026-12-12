@@ -11,6 +11,7 @@ const h = vi.hoisted(() => {
     from: [] as string[],
     select: [] as unknown[][],
     eq: [] as unknown[][],
+    in: [] as unknown[][],
     is: [] as unknown[][],
     or: [] as string[],
     order: [] as unknown[][],
@@ -26,6 +27,7 @@ const h = vi.hoisted(() => {
     const q: Record<string, unknown> = {};
     q.select = (...args: unknown[]) => { calls.select.push(args); return q; };
     q.eq = (...args: unknown[]) => { calls.eq.push(args); return q; };
+    q.in = (...args: unknown[]) => { calls.in.push(args); return q; };
     q.is = (...args: unknown[]) => { calls.is.push(args); return q; };
     q.or = (filter: string) => { calls.or.push(filter); return q; };
     q.order = (...args: unknown[]) => { calls.order.push(args); return q; };
@@ -45,6 +47,7 @@ const h = vi.hoisted(() => {
       calls.from.length = 0;
       calls.select.length = 0;
       calls.eq.length = 0;
+      calls.in.length = 0;
       calls.is.length = 0;
       calls.or.length = 0;
       calls.order.length = 0;
@@ -63,6 +66,7 @@ import {
   countCompanies,
   listCompanies,
   listCompaniesPage,
+  listCompanyDirectoryDetails,
   listCompanyOptions,
 } from './companies';
 import { AppError } from '@/src/lib/appError';
@@ -208,5 +212,26 @@ describe('listCompaniesPage past the last page (#1989 review)', () => {
   it('other page errors still throw', async () => {
     h.pushResult({ data: null, error: { code: '42501', message: 'denied' }, count: null });
     await expect(listCompaniesPage({ page: 1, pageSize: 50 })).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+ describe('company directory related data', () => {
+  it('reads contacts and active projects for only the visible companies', async () => {
+    h.pushResult({ data: [{ id: 'a', company_id: 'c1', full_name: 'Ada' }], error: null });
+    h.pushResult({ data: [{ id: 'p', client_id: 'c1' }], error: null });
+    const result = await listCompanyDirectoryDetails(['c1', 'c2']);
+    expect(h.calls.from).toEqual(['contacts', 'projects']);
+    expect(h.calls.in).toContainEqual(['company_id', ['c1', 'c2']]);
+    expect(h.calls.in).toContainEqual(['client_id', ['c1', 'c2']]);
+    expect(result.contacts[0].full_name).toBe('Ada');
+    expect(result.projects[0].client_id).toBe('c1');
+  });
+
+  it('does not query for an empty page or report failed reads as zero', async () => {
+    expect(await listCompanyDirectoryDetails([])).toEqual({ contacts: [], projects: [] });
+    expect(h.calls.from).toEqual([]);
+    h.pushResult({ data: null, error: { message: 'contacts unavailable' } });
+    h.pushResult({ data: [], error: null });
+    await expect(listCompanyDirectoryDetails(['c1'])).rejects.toThrow('contacts unavailable');
   });
 });

@@ -4,6 +4,7 @@ import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from './limits';
+import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
 import type { VendorTaxDefaultsInput } from '@/src/lib/vendorWithholding';
 
 export type CompanyRow = Tables<'companies'>;
@@ -58,6 +59,35 @@ export type CompanyListRow = Pick<
 
 export const COMPANY_LIST_COLUMNS =
   'id,name,short_name,type,client_number_segment,supply_risk_status,vendor_code,address,payment_terms_days';
+
+/** Only the contacts and active projects for the visible directory page. RLS scopes both reads. */
+export interface CompanyDirectoryDetails {
+  contacts: Array<Pick<Tables<'contacts'>, 'id' | 'company_id' | 'full_name'>>;
+  projects: Array<Pick<Tables<'projects'>, 'id' | 'client_id'>>;
+}
+
+export async function listCompanyDirectoryDetails(companyIds: readonly string[]): Promise<CompanyDirectoryDetails> {
+  const ids = [...new Set(companyIds)];
+  const result: CompanyDirectoryDetails = { contacts: [], projects: [] };
+  for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) {
+    const chunk = ids.slice(i, i + BY_IDS_CHUNK);
+    const [contacts, projects] = await Promise.all([
+      fetchAllRowsByKeyset<CompanyDirectoryDetails['contacts'][number]>((after, limit) => {
+        let query = supabase.from('contacts').select('id,company_id,full_name').in('company_id', chunk).is('archived_at', null).order('id').limit(limit);
+        if (after !== null) query = query.gt('id', after);
+        return query;
+      }),
+      fetchAllRowsByKeyset<CompanyDirectoryDetails['projects'][number]>((after, limit) => {
+        let query = supabase.from('projects').select('id,client_id').in('client_id', chunk).in('status', [...ON_HAND_STATUSES, ...INTERNAL_STATUSES] as Tables<'projects'>['status'][]).is('archived_at', null).order('id').limit(limit);
+        if (after !== null) query = query.gt('id', after);
+        return query;
+      }),
+    ]);
+    result.contacts.push(...contacts);
+    result.projects.push(...projects);
+  }
+  return result;
+}
 
 /** The directory's display row for pickers/exports that must offer EVERY company. */
 export type CompanyOptionRow = Pick<CompanyRow, 'id' | 'name' | 'short_name' | 'type'>;

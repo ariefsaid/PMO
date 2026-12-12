@@ -275,7 +275,7 @@ function ProcurementBudgetLeft({
  * a wizard opening) now skips the whole table, while a change to its own query data or a filter callback
  * still re-renders it — the queries and the store subscriptions trigger it directly.
  */
-/** Amber means waiting on someone: a request left undecided for over a month. A purchase order that has been open a long time is not an exception by itself. */
+/** A request waiting over a month remains highlighted when its age moves beside the requester. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
 export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange }) {
@@ -692,9 +692,12 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         cell: (row) => (
           <TwoLineCell
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-1 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={(row.code || row.pr_number || row.vendor?.name) ? (
-              <>{(row.code || row.pr_number) && <span className="record-id">{row.code || row.pr_number}</span>}{(row.code || row.pr_number) && row.vendor?.name && ' · '}{row.vendor?.name}</>
-            ) : undefined}
+            subtitle={<>
+              {(row.code || row.pr_number) && <span className="record-id">{row.code || row.pr_number}</span>}
+              {(row.code || row.pr_number) && row.vendor?.name && ' · '}{row.vendor?.name}
+              {!row.code && !row.pr_number && !row.vendor?.name && row.project && projectDisplayName(row.project)}
+              {!TERMINAL_STATUSES.includes(row.status) && <span className={hiddenColumns?.has('owner') ? '' : 'xl:hidden'}> · {ageText(derivationFor(row).age)}</span>}
+            </>}
           />
         ),
         exportValue: (row) => row.title,
@@ -737,7 +740,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         size: 184,
         minSize: 124,
         sortKey: 'owner',
-        cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} />,
+        cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
         exportValue: (row: ProcurementWithRefs) => row.requested_by?.full_name ?? '',
       }],
       ...(canSeeMoney ? [valueColumn, exportOnly({
@@ -753,24 +756,18 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       {
         key: 'stage',
         header: t('projectDetail.procurement.table.status', 'Status'),
-        // Where it stands: the status as a chip, then how long it has been there.
+        // The status stays on one line; its age appears with the requester.
         kind: 'text',
         size: 136,
         minSize: 120,
         sortKey: 'stage',
         cell: (row) => {
-          const days = derivationFor(row).age;
-          const terminal = TERMINAL_STATUSES.includes(row.status);
-          const late = waitingLong(row, days);
           return (
-            <div className="flex min-w-0 flex-col items-start gap-0.5">
-              <Tooltip content={stageDateTooltip(row)}>
-                <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                  <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
-                </span>
-              </Tooltip>
-              {!terminal && <span className={`whitespace-nowrap text-label leading-tight tabular-nums ${late ? 'font-medium text-hl-badge-warning-ink' : 'text-muted-foreground'}`}>{ageText(days)}</span>}
-            </div>
+            <Tooltip content={stageDateTooltip(row)}>
+              <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
+              </span>
+            </Tooltip>
           );
         },
         exportValue: (row) => statusName(row.status),
@@ -795,7 +792,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       exportOnly({ key: 'age', header: t('procurement.inStage', 'In stage'), kind: 'number', cell: () => null, exportValue: (row) => derivationFor(row).age }),
     ];
     return tableColumns;
-  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, navigate, setSelected]);
+  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, navigate, setSelected, hiddenColumns]);
 
   // The columns that do not fit leave first: Raised by, then Project. The width read is the list's own layout width,
   // so it already follows the person's text size.
@@ -991,7 +988,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           <TwoLineCell
             titleLines={2}
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={[row.code || row.pr_number, row.vendor?.name].filter(Boolean).join(' · ') || undefined}
+            subtitle={[row.code || row.pr_number, row.vendor?.name].filter(Boolean).join(' · ') || (row.project ? projectDisplayName(row.project) : undefined)}
           />
         )}
         mobileCardDetails={(row) => {
@@ -1002,12 +999,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           return (
             <div className="space-y-1.5">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span className="inline-flex min-w-0 items-center gap-2">
-                  <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
-                  <span className={`text-label tabular-nums ${waitingLong(row, days) ? 'font-medium text-hl-badge-warning-ink' : 'text-muted-foreground'}`}>
-                    {days === 0 ? ageText(days) : t('procurement.inStageDaysLong', { count: days, defaultValue_one: '{{count}} day in stage', defaultValue_other: '{{count}} days in stage' })}
-                  </span>
-                </span>
+                <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
                 {canSeeMoney && rowAmount(row, true)}
               </div>
               {next && (
@@ -1017,7 +1009,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
               )}
               {/* #2434: the owner takes its own line under the action, so a long Bahasa label never cuts the name. */}
               <span className="sr-only">{t('procurement.raisedBy', 'Raised by')}</span>
-              <OwnerCell name={row.requested_by?.full_name} empty={owner} />
+              <OwnerCell name={row.requested_by?.full_name} empty={owner} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(days)} detailClassName={waitingLong(row, days) ? 'font-medium text-hl-badge-warning-ink' : undefined} />
             </div>
           );
         }}

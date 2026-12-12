@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel, statusVariantOf, type StatusRecord } from '@/src/lib/status/statusMap';
 import { cn } from '@/src/components/shadcn/cn';
+import { BADGE_TONE } from './tone';
 import { Badge as LibraryBadge, type BadgeProps as LibraryBadgeProps } from '@/src/components/reui/badge';
 
 export type StatusVariant =
@@ -77,8 +78,8 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
       size="lg"
       radius="full"
       className={cn(
+        ({ open: BADGE_TONE.info, won: BADGE_TONE.positive, lost: BADGE_TONE.danger, overdue: BADGE_TONE.danger, warn: BADGE_TONE.warning, violet: BADGE_TONE.accent, progress: BADGE_TONE.neutral, neutral: BADGE_TONE.neutral, draft: BADGE_TONE.neutral, superseded: BADGE_TONE.neutral })[variant],
         'h-auto min-h-5.5 min-w-0 max-w-full font-normal',
-        s.className,
         !wrap && 'whitespace-nowrap',
         className
       )}

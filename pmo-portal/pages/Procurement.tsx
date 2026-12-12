@@ -592,6 +592,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
       count={ready ? (tab === 'orphans' ? orphanRows.length : filtered.length) : undefined}
+      countLine={ready && tab !== 'orphans' ? t('listCountSummary', {
+        count: filtered.length,
+        approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
+        defaultValue: '{{count}} purchases, {{approval}} need approval',
+      }) : undefined}
       total={ready && tab === 'orphans' ? orphanRows.length : undefined}
       help={help}
       primaryAction={primaryAction}

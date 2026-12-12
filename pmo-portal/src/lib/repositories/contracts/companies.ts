@@ -3,6 +3,7 @@ import type { VendorTaxDefaultsInput } from '@/src/lib/vendorWithholding';
 import type {
   CompanyDirectoryPage,
   CompanyListRow,
+  CompanyDirectoryDetails,
   CompanyOptionRow,
   CompanyRow,
   CompanyType,
@@ -27,6 +28,8 @@ export interface CompanyRepository {
   listAll(params?: { type?: CompanyType; search?: string }): Promise<CompanyRow[]>;
   /** ONE server page of the directory: type filter + search applied server-side, exact total (#1989). */
   listPage(input: { page: number; pageSize: number; type?: CompanyType; search?: string }): Promise<CompanyDirectoryPage>;
+  /** Related rows for the visible directory page. */
+  directoryDetails(ids: readonly string[]): Promise<CompanyDirectoryDetails>;
   /** The exact non-archived total — the "of Y" behind a filtered "Showing X of Y" (#1989). */
   count(): Promise<number>;
   /** Every company as a display row (id + name fields) for pickers that must offer everyone (#1989). */

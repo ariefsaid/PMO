@@ -32,6 +32,12 @@ describe('ListPage template', () => {
     expect(screen.getByText('the rows')).toBeInTheDocument();
   });
 
+  it('shows a descriptive count line once under the title', () => {
+    renderPage({ count: 24, countLine: '24 orders, 3 need approval', searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('24 orders, 3 need approval');
+    expect(screen.queryByText('24')).not.toBeInTheDocument();
+  });
+
   it('draws no card around a page with no list controls, so its sections are not pressed against a card edge', () => {
     const { unmount } = renderPage();
     expect(screen.getByText('the rows').closest('[data-slot="card"]')).toHaveClass('border-0', 'bg-transparent');

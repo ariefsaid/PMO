@@ -81,6 +81,10 @@
     }
   },
   "companies": {
+    "countSummary": "{{count}} companies, {{clients}} clients, {{suppliers}} suppliers",
+    "count_one": "{{count}} company",
+    "count_other": "{{count}} companies",
+    "columns": {"contacts": "Contacts", "projects": "Active projects", "reference": "Reference", "address": "Address", "paymentTerms": "Payment terms", "days_one": "{{count}} day", "days_other": "{{count}} days"},
     "filters": {
       "riskActive": "Active / clear",
       "supplyRisk": "Supply risk"

@@ -11,6 +11,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { ExportAllButton } from '@/src/components/export';
@@ -20,14 +21,13 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useCompaniesExportAll, useCompaniesPage, useCompaniesTotal, useCompanyMutations } from '@/src/hooks/useCompanies';
+import { useCompaniesExportAll, useCompaniesPage, useCompaniesTotal, useCompanyMutations, useCompanyDirectoryDetails } from '@/src/hooks/useCompanies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { trackFilterApplied } from '@/src/lib/analytics';
 import { useListSearchWorkingSet } from '@/src/hooks/useListSearchWorkingSet';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import type { CompanyTypeFilter } from '@/src/lib/listWorkingSet';
 import type { CompanyListRow } from '@/src/lib/db/companies';
-import { companyTypeVariant } from '@/src/lib/status/statusVariants';
 import { CompanyFormModal } from './company/CompanyFormModal';
 import { typeLabels } from './company/companyTypeLabels';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
@@ -86,10 +86,24 @@ const Companies: React.FC = () => {
   const directory = useCompaniesPage({ type: filter, search: workingSet.q, page, pageSize: PAGE_SIZE });
   const { openRecord } = useListReturn({ list: 'companies', contentReady: !directory.isPending && !directory.isError });
   const unfiltered = filter === 'All' && !workingSet.q.trim() && !riskFilter;
+  // These existing paged reads return exact, RLS-scoped totals without loading the directory.
+  const clientCount = useCompaniesPage({ type: 'Client', search: '', page: 1, pageSize: 1, enabled: canView && unfiltered });
+  const supplierCount = useCompaniesPage({ type: 'Vendor', search: '', page: 1, pageSize: 1, enabled: canView && unfiltered });
   // "Showing X of Y" keeps its meaning on a filtered view: Y is the whole directory, read as one
   // head count only while a filter/search is active (unfiltered, X IS Y — one request, not two).
   const totalCount = useCompaniesTotal({ enabled: !unfiltered });
   const rawPageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const pageCompanyIds = useMemo(() => rawPageRows.map((company) => company.id), [rawPageRows]);
+  const directoryDetails = useCompanyDirectoryDetails(pageCompanyIds, canView);
+  const detailsByCompany = useMemo(() => {
+    const details = new Map<string, { contacts: Array<{ name: string }>; projects: number }>();
+    if (!directoryDetails.data) return details;
+    for (const id of pageCompanyIds) details.set(id, { contacts: [], projects: 0 });
+    for (const contact of directoryDetails.data.contacts) details.get(contact.company_id)?.contacts.push({ name: contact.full_name });
+    for (const project of directoryDetails.data.projects) if (project.client_id && details.has(project.client_id)) details.get(project.client_id)!.projects++;
+    for (const value of details.values()) value.contacts.sort((a, b) => a.name.localeCompare(b.name));
+    return details;
+  }, [directoryDetails.data, pageCompanyIds]);
   const pageRows = useMemo(() => {
     if (!riskFilter) return rawPageRows;
     return rawPageRows.filter((c) => {
@@ -146,9 +160,9 @@ const Companies: React.FC = () => {
       cell: (c) => (
         <div className="min-w-0" title={c.name}>
           <span className="block truncate font-semibold">{companyDisplayName(c)}</span>
-          {c.short_name?.trim() && c.short_name.trim() !== c.name && (
-            <span className="block truncate text-control text-muted-foreground">{c.name}</span>
-          )}
+          <span className="block truncate text-xs font-normal text-muted-foreground">
+            {detailsByCompany.get(c.id)?.contacts[0]?.name || (c.short_name?.trim() && c.short_name.trim() !== c.name ? c.name : c.address || c.vendor_code || c.client_number_segment || '—')}
+          </span>
         </div>
       ),
       exportValue: (c) => c.name,
@@ -160,7 +174,7 @@ const Companies: React.FC = () => {
       header: t('companies.columns.type', 'Type'),
       cell: (c) => (
         <span className="inline-flex flex-wrap items-center gap-1">
-          <StatusPill variant={companyTypeVariant(c.type)}>{typeLabel[c.type]}</StatusPill>
+          <StatusBadge tone={c.type === 'Client' ? 'info' : c.type === 'Vendor' ? 'warning' : 'neutral'}>{typeLabel[c.type]}</StatusBadge>
           {/* #2583: a supplier flagged at risk or inactive shows it in the directory (status only, no computation). */}
           {c.type === 'Vendor' && (c.supply_risk_status === 'at_risk' || c.supply_risk_status === 'inactive') && (
             <StatusPill variant={supplyRiskPillVariant(c.supply_risk_status)}>{supplyRiskLabel(t as never, c.supply_risk_status)}</StatusPill>
@@ -169,7 +183,32 @@ const Companies: React.FC = () => {
       ),
       exportValue: (c) => c.type,
     },
-  ], [t, typeLabel]);
+    {
+      key: 'contacts', header: t('crm:companies.columns.contacts', 'Contacts'), keepWhenBlank: true,
+      cell: (c) => detailsByCompany.has(c.id) ? detailsByCompany.get(c.id)!.contacts.length : '—',
+      exportValue: (c) => detailsByCompany.get(c.id)?.contacts.length ?? '',
+    },
+    {
+      key: 'projects', header: t('crm:companies.columns.projects', 'Active projects'), keepWhenBlank: true,
+      cell: (c) => detailsByCompany.get(c.id)?.projects ?? '—',
+      exportValue: (c) => detailsByCompany.get(c.id)?.projects ?? '',
+    },
+    {
+      key: 'reference', header: t('crm:companies.columns.reference', 'Reference'),
+      cell: (c) => c.vendor_code || c.client_number_segment || '—',
+      exportValue: (c) => c.vendor_code || c.client_number_segment || '',
+    },
+    {
+      key: 'address', header: t('crm:companies.columns.address', 'Address'),
+      cell: (c) => <span className="text-muted-foreground">{c.address || '—'}</span>,
+      exportValue: (c) => c.address || '',
+    },
+    {
+      key: 'paymentTerms', header: t('crm:companies.columns.paymentTerms', 'Payment terms'),
+      cell: (c) => c.payment_terms_days == null ? '—' : t('crm:companies.columns.days', { count: c.payment_terms_days, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' }),
+      exportValue: (c) => c.payment_terms_days ?? '',
+    },
+  ], [t, typeLabel, detailsByCompany]);
 
   // AC-LRC-012 (server-page form): the DataTable's `empty` branch below (with `clearFilters`)
   // only ever renders when the DIRECTORY holds rows (`unfiltered` false ⇒ the zero-match is a
@@ -290,6 +329,9 @@ const Companies: React.FC = () => {
     <ListPage
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
       count={directory.data ? total : undefined}
+      countLine={directory.data ? (unfiltered && clientCount.data && supplierCount.data
+        ? t('crm:companies.countSummary', { count: total, clients: clientCount.data.total, suppliers: supplierCount.data.total, defaultValue: '{{count}} companies, {{clients}} clients, {{suppliers}} suppliers' })
+        : t('crm:companies.count', { count: total, defaultValue_one: '{{count}} company', defaultValue_other: '{{count}} companies' })) : undefined}
       total={directory.data && !unfiltered ? directoryTotal : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
       pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
@@ -377,7 +419,7 @@ const Companies: React.FC = () => {
           <>
             <ExportAllButton
               entity="Companies"
-              columns={columns}
+              columns={columns.filter((column) => column.key !== 'contacts' && column.key !== 'projects')}
               hasRows={total > 0}
               fetchRows={() =>
                 exportAll.mutateAsync({

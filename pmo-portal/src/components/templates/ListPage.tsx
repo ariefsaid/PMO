@@ -129,6 +129,8 @@ export interface ListPageProps {
    * number is supplied (0 still renders, so an empty list reads "0").
    */
   count?: number;
+  /** A descriptive count line in the card header, using the same count as the list. */
+  countLine?: React.ReactNode;
   /** Total count before filters. */
   total?: number | string;
   /**
@@ -239,6 +241,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   helpSubject,
   description,
   count,
+  countLine,
   total,
   primaryAction,
   sectionNavigation,
@@ -670,7 +673,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           help={help}
           helpSubject={helpSubject}
           action={headerAction}
-          count={count}
+          count={countLine ?? count}
         />
       )}
       {sectionNavigation}

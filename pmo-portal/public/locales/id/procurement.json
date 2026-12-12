@@ -1,4 +1,5 @@
 {
+  "listCountSummary": "{{count}} pembelian, {{approval}} perlu persetujuan",
   "quoteComparison": {
     "selected": "Dipilih",
     "lowestPrice": "Harga terendah"
