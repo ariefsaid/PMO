@@ -8,6 +8,7 @@ export interface ListSummaryFigure {
   key: string;
   label: string;
   value: React.ReactNode;
+  exactValue?: string;
   sub?: React.ReactNode;
   tone?: 'default' | 'warning' | 'destructive';
   active?: boolean;
@@ -31,6 +32,8 @@ export interface ListSummaryConfig {
   /** Retained for callers; the band now scrolls as one row on narrow screens. */
   collapsibleOnPhone?: boolean;
   summaryLabel?: string;
+  /** Supporting content joined directly under the band. */
+  after?: React.ReactNode;
   /** Draw the figures without the divider strip around them (used when the cards stand beside the list card). */
   bare?: boolean;
 }
@@ -62,5 +65,6 @@ export const ListPageSummary: React.FC<{
     <section data-testid={config.cards?.length ? 'list-page-figure-cards' : config.tiles?.length ? (config.tilesTestId ?? 'list-page-figure-tiles') : undefined} aria-label={config.tilesLabel}>
       <div data-testid={config.figures?.length || config.tiles?.length ? 'stat-tiles' : undefined}><ListFigureBand items={items} /></div>
     </section>
+    {config.after}
   </div>;
 };

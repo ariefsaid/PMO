@@ -39,7 +39,7 @@ import { itemsNetTotal } from '@/src/lib/itemsNet';
 import { DecisionSupportPanel } from './DecisionSupportPanel';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import { formatCurrency, formatDay, formatPercent, formatShortMoney } from '@/src/lib/format';
+import { formatBandMoney, formatCurrency, formatDay, formatPercent } from '@/src/lib/format';
 import { mayDecideRoutedApproval } from '@/src/lib/procurement/approvalRoute';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { ProcurementStatusPill } from './ProcurementStatusPill';
@@ -103,6 +103,8 @@ export interface ProcurementBlockProps {
   onClearFilters?: () => void;
   /** Reports the already-loaded project list count to its host tab. */
   onCountChange?: (count: number | null) => void;
+  /** Extra company-wide figures that share the stage strip. */
+  summaryExtra?: React.ReactNode;
 }
 
 /** Four stage tiles: a 2×2 grid on phones (nothing clipped), one row from `sm` up. */
@@ -110,8 +112,8 @@ export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: str
   // Owner tidy ruling 2026-10-29: one surface level — the stage tiles are segments
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
-  <section aria-label={label} className={joined ? "overflow-x-auto" : "panel-card overflow-hidden"}>
-    <div className={joined ? "grid min-w-max grid-flow-col auto-cols-fr gap-px bg-border [&>*]:bg-card" : "grid grid-cols-2 gap-px bg-border sm:grid-cols-4 [&>*]:bg-card"}>{children}</div>
+  <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
+    <div className={joined ? "grid grid-cols-2 gap-px bg-border sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr [&>*]:bg-card" : "grid grid-cols-2 gap-px bg-border sm:grid-cols-4 [&>*]:bg-card"}>{children}</div>
   </section>
 );
 
@@ -278,7 +280,7 @@ function ProcurementBudgetLeft({
 /** A request waiting over a month remains highlighted when its age moves beside the requester. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
@@ -949,7 +951,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   <span className="flex w-full min-w-0 flex-col">
                     <span className="text-xl font-semibold leading-tight tabular-nums text-foreground">{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
-                      {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency)}>{index > 0 ? ' + ' : ''}{formatShortMoney(item.value, item.currency)}</span>)}
+                      {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}
                       {canSeeMoney && currencyTotals.length > 0 && forYou > 0 && ' · '}
                       {forYou > 0 && <span className="font-medium text-primary-text">{t('projectDetail.procurement.forYou', '{{count}} for you', { count: forYou })}</span>}
                       {(!canSeeMoney || currencyTotals.length === 0) && forYou === 0 && t('procurement:stageCountContext', { count: rows.length, defaultValue_one: 'of {{count}} procurement', defaultValue_other: 'of {{count}} procurements' })}
@@ -959,6 +961,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
               </Tooltip>
             );
           })}
+          {summaryExtra}
         </ProcurementStageBand>
       );
 

@@ -59,6 +59,7 @@ export interface WorkOrdersBoardProps {
   projectId?: string;
   projectCurrency?: string;
   projectManagerId?: string | null;
+  sectionNavigation?: React.ReactNode;
 }
 
 /**
@@ -71,7 +72,7 @@ export interface WorkOrdersBoardProps {
  * (workOrdersListView), so the module list and a project's tab cannot drift apart.
  */
 
-const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, projectCurrency, projectManagerId }) => {
+const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, projectCurrency, projectManagerId, sectionNavigation }) => {
   const { t } = useTranslation('workOrders');
   const { t: ts } = useTranslation();
   const terms = useTerms();
@@ -405,6 +406,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const state = all.isPending ? 'loading' : all.isError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
+      sectionNavigation={sectionNavigation}
       embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}
       headingLevel={projectId ? 2 : 1}

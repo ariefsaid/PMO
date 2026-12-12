@@ -19,7 +19,7 @@ import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import type { ExactMoney } from '@/src/lib/projectFinances';
-import { formatTileMoney } from '@/src/lib/format';
+import { formatBandMoney, formatCurrency } from '@/src/lib/format';
 
 /** Per-person, per-list key for the column chooser (and the sort, once saved). */
 export const WORK_ORDERS_LIST_ID = 'work-orders';
@@ -206,9 +206,9 @@ export function workOrderSummaryConfig(
   const billedContext = t('workOrders:all.tile.ofWorkOrders', { count: billed.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
   const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
-      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency), sub: billedContext },
-      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency), sub: billedContext },
-      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency), sub: billedContext },
+      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatBandMoney(sum((b) => b.orderNet), currency), exactValue: formatCurrency(sum((b) => b.orderNet), currency, { precision: 'minor' }), sub: billedContext },
+      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatBandMoney(sum((b) => b.invoiced), currency), exactValue: formatCurrency(sum((b) => b.invoiced), currency, { precision: 'minor' }), sub: billedContext },
+      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatBandMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency), exactValue: formatCurrency(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency, { precision: 'minor' }), sub: billedContext },
     ]
     : [];
 

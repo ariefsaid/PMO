@@ -118,6 +118,7 @@ describe('Procurement list floors', () => {
   it('floor: a figure card filters the list to its next-step group and a second press clears it', async () => {
     renderPage('/procurement?tab=all&cards=1');
     const card = () => screen.getByTestId('procurement-card-needs-approval');
+    expect(within(screen.getByRole('region', { name: 'Procurement stages' })).getByTestId('procurement-card-needs-approval')).toBeInTheDocument();
     await userEvent.click(card());
     await waitFor(() => expect(renderedTitles()).toHaveLength(1));
     expect(card()).toHaveAttribute('aria-pressed', 'true');

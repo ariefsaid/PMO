@@ -4,8 +4,8 @@ import { FigureContent } from '@/src/components/blocks/figures/FigureContent';
 import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures/useFigureScope';
 import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
 
-export const LIST_BAND_CLASS = 'grid min-w-0 grid-flow-col auto-cols-[minmax(10rem,1fr)] overflow-x-auto border-b';
-export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r px-3 py-1.5 text-left last:border-r-0';
+export const LIST_BAND_CLASS = 'grid min-w-0 grid-cols-2 border-b sm:grid-flow-col sm:grid-cols-none sm:auto-cols-[minmax(0,1fr)]';
+export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
 export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
 export interface ListBandItem extends StatTile {
@@ -14,15 +14,16 @@ export interface ListBandItem extends StatTile {
   active?: boolean;
   ariaLabel?: string;
   valueClassName?: string;
+  help?: string;
 }
 
-/** A continuous row of equal list figures, with a scrollable row in narrow spaces. */
+/** Equal list figures wrap into two columns on narrow screens. */
 export function ListFigureBand({ items, className }: { items: ListBandItem[]; className?: string }) {
   const unknown = (item: ListBandItem) => item.unavailableReason != null || item.value == null;
   const inScope = useFigureReport(items.filter(unknown).map<HiddenFigure>((item) => ({
     label: typeof item.label === 'string' ? item.label : '', reason: item.unavailableReason ?? '',
     ...(item.hiddenLink ? { link: item.hiddenLink } : {}),
-  })));
+  })), items.filter((item) => item.help && !unknown(item)).map((item) => ({ label: typeof item.label === 'string' ? item.label : '', text: item.help! })));
   const visible = inScope ? items.filter((item) => !unknown(item)) : items;
   if (!visible.length) return null;
   return <div data-testid="list-figure-band" className={cn(LIST_BAND_CLASS, className)}>

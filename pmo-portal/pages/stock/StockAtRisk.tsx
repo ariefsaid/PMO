@@ -9,6 +9,7 @@ import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockAtRisk } from '@/src/hooks/useStock';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { formatBandMoney } from '@/src/lib/format';
 import { formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { StockAtRiskRow } from '@/src/lib/db/stockReports';
@@ -91,7 +92,7 @@ const StockAtRisk: React.FC = () => {
         },
         {
           key: 'atRisk', header: t('atRisk.columns.atRisk'), align: 'num',
-          cell: (r) => (isNonZero(r.atRisk)
+          cell: (r) => (r.coverValue == null ? <span className="text-muted-foreground">—</span> : isNonZero(r.atRisk)
             ? <span className="tabular-nums font-semibold text-foreground">{formatStockValue(r.atRisk, currency, loc)}</span>
             : <span className="tabular-nums text-muted-foreground">{formatStockValue(r.atRisk, currency, loc) || '—'}</span>),
           exportValue: (r) => r.atRisk ?? '',
@@ -151,12 +152,12 @@ const StockAtRisk: React.FC = () => {
       summary={state === undefined && showCost ? {
         exceptions: [
           {
-            key: 'atRisk', label: t('atRisk.summary.atRisk'), value: formatStockValue(totalAtRisk, currency, loc),
+            key: 'atRisk', label: totalAtRisk === totalHeld ? `${t('atRisk.summary.atRisk')} · ${t('atRisk.summary.held')}` : t('atRisk.summary.atRisk'), value: formatBandMoney(totalAtRisk, currency), exactValue: formatStockValue(totalAtRisk, currency, loc),
             active: values.exposed === '1',
             onClick: () => setFilters({ exposed: values.exposed === '1' ? '' : '1' }),
             ariaLabel: t('stock:block.exposed', 'Exposed only'),
           },
-          { key: 'held', label: t('atRisk.summary.held'), value: formatStockValue(totalHeld, currency, loc) },
+          ...(totalAtRisk === totalHeld ? [] : [{ key: 'held', label: t('atRisk.summary.held'), value: formatBandMoney(totalHeld, currency), exactValue: formatStockValue(totalHeld, currency, loc) }]),
         ],
       } : undefined}
       showing={{ shown: rows.length, total: all.length }}
@@ -227,7 +228,7 @@ const StockAtRisk: React.FC = () => {
                   <dt className="text-muted-foreground">{t('atRisk.columns.cover')}</dt>
                   <dd className="tabular-nums">{r.coverValue == null ? <span className="text-muted-foreground">{t('atRisk.notRecorded')}</span> : formatStockValue(r.coverValue, currency, loc)}</dd>
                   <dt className="text-muted-foreground">{t('atRisk.columns.atRisk')}</dt>
-                  <dd className={isNonZero(r.atRisk) ? 'tabular-nums font-semibold' : 'tabular-nums text-muted-foreground'}>{formatStockValue(r.atRisk, currency, loc) || '—'}</dd>
+                  <dd className={isNonZero(r.atRisk) ? 'tabular-nums font-semibold' : 'tabular-nums text-muted-foreground'}>{r.coverValue == null ? '—' : formatStockValue(r.atRisk, currency, loc) || '—'}</dd>
                 </>
               )}
             </dl>
