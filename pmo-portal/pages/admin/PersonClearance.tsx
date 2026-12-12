@@ -190,7 +190,7 @@ export default function PersonClearance() {
       onChange={() => undefined}
       ariaLabel={sectionLabel}
       idBase={`clearance-${personId}`}
-      back={{ label: t('clearance.person.back', 'Back to Clearance'), onBack: () => navigate('/clearance'), testId: 'clearance-back' }}
+      back={{ label: t('clearance.navLabel', 'Clearance'), onBack: () => navigate('/clearance'), testId: 'clearance-back' }}
     >
       <RecordSection title={sectionLabel} headingId="clearance-checklist-heading" className="mt-4">
         {checklist.isError || due.isError ? <ListState variant="error" title={t('clearance.person.loadError', 'Couldn’t load this checklist')} onRetry={() => { void checklist.refetch(); void due.refetch(); }} />

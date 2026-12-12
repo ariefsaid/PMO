@@ -36,7 +36,7 @@ beforeEach(() => { onCreate.mockReset().mockResolvedValue(undefined); });
 describe("project tax setup", () => {
   it("AC-SPKT-001 blocks missing setup and links to the project", async () => {
     open([NO_TAX], "p3");
-    expect(screen.getByRole("link", { name: /project tax setup/i })).toHaveAttribute("href", "/projects/p3");
+    expect(screen.getByRole("link", { name: /project tax setup/i })).toHaveAttribute("href", "/projects/p3?edit=contract-value");
     expect(screen.queryByTestId("wo-tax-treatment")).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Title/), "Phase 1");
     await userEvent.type(screen.getByTestId("wo-order-value"), "500");

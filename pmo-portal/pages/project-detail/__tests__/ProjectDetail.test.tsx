@@ -310,6 +310,12 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.queryByText('Project information')).not.toBeInTheDocument();
   });
 
+  it('F4: the tax setup link opens the contract-value editor that holds the tax fields', async () => {
+    await renderAt('/projects/p1?edit=contract-value');
+    expect(await screen.findByTestId('contract-tax-treatment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
   it('S04: puts canonical before-tax budget use and separate spending in the desktop project facts row', async () => {
     projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
     milestoneBox.value = [{ weight: 1, effective_pct: 50 }];

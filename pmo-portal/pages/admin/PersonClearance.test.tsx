@@ -64,6 +64,14 @@ describe('AC-CLR-009 the person checklist', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
+  it('F6: the way back says “Back to Clearance” once', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    renderAt(<PersonClearance />);
+    await screen.findByText('Item A');
+    expect(screen.getByRole('button', { name: 'Back to Clearance' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Back to Back to/ })).toBeNull();
+  });
+
   it('shows the Cleared badge when the database says cleared', async () => {
     h.checklist.mockResolvedValue([row({ state: 'done', done_on: '2026-11-01' })]);
     h.summary.mockResolvedValue([{ person_id: 'p1', required_count: 1, satisfied_count: 1, cleared: true }]);
