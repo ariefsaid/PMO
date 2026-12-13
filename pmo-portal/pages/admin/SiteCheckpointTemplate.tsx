@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FramedListItem } from '@/src/components/blocks/FramedList';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { FieldError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
@@ -81,7 +82,7 @@ const SiteCheckpointTemplate: React.FC = () => {
             {drafts.length === 0 && <p className="text-control text-muted-foreground">{t('admin.siteCheckpoints.empty', 'No checkpoints yet. Nothing is created or reminded until you add one.')}</p>}
             <ol className="space-y-3">
               {drafts.map((d, i) => (
-                <li key={i} className="rounded-md border border-border p-3" data-testid={`checkpoint-item-${i}`}>
+                <FramedListItem key={i} inset radius="compact" data-testid={`checkpoint-item-${i}`}>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
                     <TextField label={t('admin.siteCheckpoints.name', 'Name')} value={d.name} maxLength={120} onChange={(v) => edit(i, { name: v })} />
                     <TextField label={t('admin.siteCheckpoints.time', 'Due time')} type="time" value={d.time} onChange={(v) => edit(i, { time: v })} />
@@ -100,7 +101,7 @@ const SiteCheckpointTemplate: React.FC = () => {
                       <Button variant="outline" size="sm" onClick={() => { setDirty(true); setDrafts((rows) => rows.filter((_, j) => j !== i)); }}>{t('admin.siteCheckpoints.remove', 'Remove')}</Button>
                     </span>
                   </div>
-                </li>
+                </FramedListItem>
               ))}
             </ol>
             <div className="flex flex-wrap gap-2">

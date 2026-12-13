@@ -19,9 +19,13 @@ export const FramedListItem = React.forwardRef<HTMLLIElement, React.LiHTMLAttrib
   roomy?: boolean;
   /** A larger plain frame lets the caller choose the row's internal layout. */
   inset?: boolean;
-}>(function FramedListItem({ compact = false, roomy = false, inset = false, className, ...props }, ref) {
+  radius?: 'compact' | 'panel';
+  surface?: boolean;
+}>(function FramedListItem({ compact = false, roomy = false, inset = false, radius = 'panel', surface = false, className, ...props }, ref) {
   return <li ref={ref} className={cn(
-    inset ? 'rounded-lg border border-border p-3' : 'flex flex-col rounded-md border border-border',
+    inset ? 'border border-border p-3' : 'flex flex-col rounded-md border border-border',
+    inset && (radius === 'compact' ? 'rounded-md' : 'rounded-lg'),
+    surface && 'bg-card',
     !inset && (compact ? 'p-2' : 'p-2.5'),
     !inset && (roomy ? 'gap-2' : 'gap-1'),
     className,

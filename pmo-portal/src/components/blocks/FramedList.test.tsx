@@ -40,6 +40,13 @@ describe('FramedList', () => {
     expect(screen.getByRole('list', { name: 'Approvers' })).toHaveClass('rounded-lg');
   });
 
+  it('allows compact, surfaced inset rows with links', () => {
+    render(<ul><FramedListItem inset radius="compact" surface><a href="/work-orders/1">Work order</a></FramedListItem></ul>);
+    const row = screen.getByRole('listitem');
+    expect(row).toHaveClass('rounded-md', 'border', 'p-3', 'bg-card');
+    expect(row).toContainElement(screen.getByRole('link', { name: 'Work order' }));
+  });
+
   it('lets an inset row keep its own grid layout', () => {
     render(<ul><FramedListItem inset className="grid gap-3"><button>Remove item</button></FramedListItem></ul>);
     const row = screen.getByRole('listitem');
