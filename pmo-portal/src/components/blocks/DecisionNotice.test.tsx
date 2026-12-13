@@ -1,9 +1,16 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { DecisionNotice } from './DecisionNotice';
+import { DecisionNotice, DecisionSurface } from './DecisionNotice';
 
 describe('DecisionNotice', () => {
+  it('keeps a roomy decision and its controls together', () => {
+    render(<DecisionSurface tone="waiting" roomy data-testid="decision"><button>Return</button></DecisionSurface>);
+    const panel = screen.getByTestId('decision');
+    expect(panel).toHaveClass('rounded-xl', 'bg-waiting-surface', 'px-4');
+    expect(panel).toContainElement(screen.getByRole('button', { name: 'Return' }));
+  });
+
   it('retains its decision frame when given placement classes', () => {
     render(<DecisionNotice tone="returned" title="Sent back" reason="Split delivery" className="mb-4" />);
     expect(screen.getByRole('status')).toHaveClass('mb-4', 'rounded-lg', 'border', 'bg-waiting-surface');

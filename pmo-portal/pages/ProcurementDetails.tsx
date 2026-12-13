@@ -1,3 +1,4 @@
+import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -936,9 +937,9 @@ const ProcurementDetails: React.FC = () => {
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (
-        <div data-testid="procurement-decision" className="rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4">
+        <DecisionSurface tone="waiting" roomy data-testid="procurement-decision">
           {decisionAside}
-        </div>
+        </DecisionSurface>
       )}
       {(headerNotes.length > 0 || p.vendor_id) && (
         <div data-testid="procurement-notes" className="flex flex-col gap-1 text-xs text-muted-foreground empty:hidden">

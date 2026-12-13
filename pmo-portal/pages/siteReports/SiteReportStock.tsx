@@ -1,3 +1,4 @@
+import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,7 @@ export const SiteReportStockView: React.FC<{ status: DsrStockStatus; workOrderId
       )}
       {status.reversed && <p className="text-muted-foreground">{t('stock.reversed')}</p>}
       {flagged.length > 0 && (
-        <div role="alert" className="mt-2 rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3" data-testid="dsr-stock-warning">
+        <DecisionSurface tone="waiting" role="alert" className="mt-2" data-testid="dsr-stock-warning">
           <div className="font-semibold text-warning-foreground">{t('stock.warning')}</div>
           <ul className="mt-1 space-y-1">
             {flagged.map((l) => (
@@ -37,7 +38,7 @@ export const SiteReportStockView: React.FC<{ status: DsrStockStatus; workOrderId
               <Link className="text-primary-text underline" to={`/work-orders/${workOrderId}#site-location`} data-testid="dsr-stock-set-location">{t('stock.setLocation', 'Set the site location on the work order')}</Link>
             </p>
           )}
-        </div>
+        </DecisionSurface>
       )}
       {status.lines.length > 0 && (
         <ul className="mt-2 divide-y divide-border">
