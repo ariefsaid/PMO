@@ -379,7 +379,7 @@ const RaiseInvoiceAction: React.FC<{ project: ProjectWithRefs; mobileBar: boolea
 
 /** The action's slot while the reads that decide it are loading: the button's space, no label. */
 const ActionSlotLoading: React.FC<{ mobileBar: boolean }> = ({ mobileBar }) => {
-  const block = <span aria-busy="true" data-testid="primary-action" className={`block animate-pulse rounded-md bg-muted ${mobileBar ? 'h-11 w-full' : 'h-8 w-32'}`} />;
+  const block = <span aria-busy="true" data-testid="primary-action" className={`block skel rounded-md bg-muted ${mobileBar ? 'h-11 w-full' : 'h-8 w-32'}`} />;
   return mobileBar
     ? (
       <>

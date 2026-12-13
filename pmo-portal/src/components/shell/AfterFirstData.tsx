@@ -20,7 +20,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       const firstContent = main?.querySelector('[data-first-content]');
       if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
-      return !queryClient.isFetching() && !!main?.querySelector('h1:not(.sr-only)') && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
+      return !queryClient.isFetching() && !!main?.querySelector('h1:not(.sr-only)') && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
     };
     const check = () => {
       if (!contentReady()) return;

@@ -80,7 +80,7 @@ export const ProjectAttention: React.FC<{
     </>,
     <Tooltip content={t('projectDetail.attention.countTooltip', 'Count of current project items that need follow-up.')}>
       {hasPending
-        ? <span aria-busy="true" data-testid="project-attention-count-loading" className="inline-block h-4 w-5 animate-pulse rounded bg-muted align-middle" />
+        ? <span aria-busy="true" data-testid="project-attention-count-loading" className="inline-block h-4 w-5 skel rounded bg-muted align-middle" />
         : <span tabIndex={0} data-testid="project-attention-count" className="inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground">{visibleItems.length}</span>}
     </Tooltip>,
     true,

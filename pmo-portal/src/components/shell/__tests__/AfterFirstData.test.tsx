@@ -79,6 +79,15 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
+  it('holds the gate while a transform-only skeleton is visible', async () => {
+    mount(new QueryClient(), <><h1>Opening screen</h1><div data-slot="skeleton" className="skel" data-testid="placeholder" /></>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    act(() => screen.getByTestId('placeholder').remove());
+    await advance(30);
+    expect(reads.started).toBe(2);
+  });
+
   it('waits for every loading status, even after a preceding status is ready', async () => {
     mount(new QueryClient(), <><h1>Opening screen</h1><p role="status">Ready</p><p role="status">Items loading</p></>);
     await advance(400);
