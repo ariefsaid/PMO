@@ -151,9 +151,10 @@ export const DashboardWaitsOnYou: React.FC<{
   /** Colour only counts that are overdue (red); every other count, waiting ones included, reads neutral. */
   overdueOnly?: boolean;
   skeletonRows?: number;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows }) => {
+  tasksEnabled?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true }) => {
   const { t } = useTranslation('dashboard');
-  const tasks = useMyTasks();
+  const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
 
   const taskRows = useMemo<WaitRow[]>(() => {

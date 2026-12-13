@@ -13,6 +13,7 @@ import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
 import { useOrgCurrency, useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { formatDashboardPercent, moneyFigure } from '@/src/lib/dashboardMoney';
 import { formatTileMoney, formatPercent } from '@/src/lib/format';
@@ -285,25 +286,28 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const { t } = useTranslation('dashboard');
   const standaloneDashboard = useDashboard(!sourceRead);
   const dashboard = sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard;
+  // The shell gate can already be open when navigating back to Home; wait for this dashboard too.
+  const secondaryReady = useAfterFirstData() && !dashboard.isPending;
   // An organisation with no projects or purchases may be empty: the empty page needs every read to settle, so none is held back.
   const mayBeEmpty = Boolean(dashboard.data && !(dashboard.data.projects_by_status ?? []).some((row) => row.count > 0)
     && !(dashboard.data.procurements_by_status ?? []).some((row) => row.count > 0));
-  const want = (group: boolean) => group || mayBeEmpty;
+  const want = (group: boolean) => secondaryReady && (group || mayBeEmpty);
   const pipeline = useSalesPipeline({ enabled: want(reads.sales) });
   const orgCurrency = useOrgCurrency();
   const currencyState = useOrgCurrencyState();
   const orgDay = useFxOrgDay(true);
-  const standaloneInvoices = useOverdueInvoiceFacts(!sourceRead);
+  const standaloneInvoices = useOverdueInvoiceFacts(!sourceRead && secondaryReady);
   const invoices = sourceRead ? sourceRead<ReturnType<typeof useOverdueInvoiceFacts>['data']>('salesInvoices') : standaloneInvoices;
   const payments = usePaidPaymentFacts(want(reads.figures));
   // #3045: the supplier figures come summed from the server (same rule, same rows), not as every purchase with its bills.
-  const standaloneSupplierTotals = useSupplierPayablesTotals(orgDay.day, !sourceRead);
+  const standaloneSupplierTotals = useSupplierPayablesTotals(orgDay.day, !sourceRead && secondaryReady);
   const supplierTotals = sourceRead ? sourceRead<ReturnType<typeof useSupplierPayablesTotals>['data']>('supplierTotals') : standaloneSupplierTotals;
   // Waiting on the organisation day is pending; a day that failed leaves the read idle, and the error is the day's.
-  const supplierPending = orgDay.isPending || (supplierTotals.isPending && supplierTotals.fetchStatus !== 'idle');
+  const supplierPending = orgDay.isPending || (!sourceRead && !secondaryReady && supplierTotals.data === undefined && !supplierTotals.isError)
+    || (supplierTotals.isPending && supplierTotals.fetchStatus !== 'idle');
   const supplierError = supplierTotals.isError || orgDay.isError;
   const supplierRetry = () => { void supplierTotals.refetch(); orgDay.retry(); };
-  const standaloneWorkOrders = useUnbilledWorkOrders(!sourceRead);
+  const standaloneWorkOrders = useUnbilledWorkOrders(!sourceRead && secondaryReady);
   const workOrders = sourceRead ? sourceRead<ReturnType<typeof useUnbilledWorkOrders>['data']>('workOrders') : standaloneWorkOrders;
   const dateRange = periodDateRange(period);
   const winRateRange = useMemo(() => ({ ...dateRange, key: `period:${period.from ?? ''}:${period.to ?? ''}` }), [dateRange, period.from, period.to]);

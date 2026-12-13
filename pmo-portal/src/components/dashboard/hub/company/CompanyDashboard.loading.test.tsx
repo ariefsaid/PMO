@@ -43,6 +43,7 @@ const h = vi.hoisted(() => ({
   checkIns: { status: 'success', count: 0 },
   snapshotPending: false,
   snapshotEnabled: false,
+  taskReadsEnabled: [] as Array<boolean | undefined>,
 }));
 const read = (name: string) => {
   const result = h.reads[name] ?? ok({});
@@ -85,7 +86,7 @@ vi.mock('@/src/hooks/useWaitingForYou', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useMyTasks: (enabled?: boolean) => { h.taskReadsEnabled.push(enabled); return { data: [], isPending: false, isError: false, refetch: vi.fn() }; },
 }));
 
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => ({ data: [], isPending: false, isError: false }) }));
@@ -196,7 +197,19 @@ beforeEach(() => {
   h.checkIns = { status: 'success', count: 0 };
   h.snapshotPending = false;
   h.snapshotEnabled = false;
+  h.taskReadsEnabled = [];
   h.reads = { dashboard: ok(dash), pack: ok(pack), invoices: ok([invoice]), salesInvoices: ok([]), payments: ok([]), procurements: ok([]) };
+});
+
+it('defers the company waiting panel task read until this dashboard has its first content', () => {
+  h.reads.dashboard = pending;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <AfterFirstDataContext.Provider value={true}><QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider></AfterFirstDataContext.Provider>;
+  const view = render(tree());
+  expect(h.taskReadsEnabled.at(-1)).toBe(false);
+  h.reads.dashboard = ok(dash);
+  view.rerender(tree());
+  expect(h.taskReadsEnabled.at(-1)).toBe(true);
 });
 
 it('does not start the waiting snapshot before the first dashboard read settles, even if the shell gate is open', () => {

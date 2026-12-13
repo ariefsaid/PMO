@@ -34,6 +34,15 @@ it('passes a presentation role while keeping the database as the access authorit
   expect(h.rpc.mock.calls).toEqual([['my_home_needs', { p_home_role: 'Engineer' }]]);
 });
 
+it.each(['Executive', 'Admin', 'Finance', 'Project Manager'] as const)(
+  'reads the %s home waiting snapshot with one request', async (role) => {
+    const snapshot = { sources: { approvals: [], manpower: [] }, failed: [], counts: {} };
+    h.rpc.mockResolvedValue({ data: snapshot, error: null });
+    expect(await readHomeNeeds(role)).toEqual(snapshot);
+    expect(h.rpc.mock.calls).toEqual([['my_home_needs', { p_home_role: role }]]);
+  },
+);
+
 it('the Engineer decision card asks for queues only, without rereading its personal sections', async () => {
   h.rpc.mockResolvedValue({ data: { sources: { approvals: [] }, failed: [], counts: {} }, error: null });
   await readHomeNeeds('Engineer', true);
