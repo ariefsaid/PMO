@@ -195,7 +195,9 @@ export function DataTableGrid<Row>({
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
   const fittedSize = useMemo(() => {
-    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? 190, contentWidths[col.key] ?? 0, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
+    // A figure or date column with no set size takes what its content and header need, not the 190 px
+    // a text column starts from, so the name column keeps the width the figures do not use.
+    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? (col.kind === 'date' || isNumericColumn(col) ? 96 : 190), contentWidths[col.key] ?? 0, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
     const min = columns.map((col, index) => col.kind === 'date' || isNumericColumn(col)
       ? base[index]
       : Math.min(base[index], Math.max(columnMinSize(col) ?? 120, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''))));

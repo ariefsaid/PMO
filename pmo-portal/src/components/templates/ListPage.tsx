@@ -596,7 +596,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       <div data-testid="list-page-toolbar">
         {hasControls && (
           <Toolbar flat className={desktopToolbarClassName}>
-            <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
+            <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
               {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
               {renderSearchField('w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
