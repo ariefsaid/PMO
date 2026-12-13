@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FramedList } from './FramedList';
+import { FramedList, FramedListItem } from './FramedList';
 
 describe('FramedList', () => {
   it('retains the list name, rows, responsive classes and ref', () => {
@@ -11,5 +11,13 @@ describe('FramedList', () => {
     expect(ref.current).toBe(list);
     expect(list).toHaveClass('divide-y', 'border', 'bg-card', 'sm:hidden');
     expect(list).toContainElement(screen.getByRole('listitem'));
+  });
+
+  it('keeps separately framed rows and their actions as list items', () => {
+    render(<ul><FramedListItem compact><button>Review draft</button></FramedListItem><FramedListItem roomy>Pending</FramedListItem></ul>);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveClass('p-2', 'gap-1');
+    expect(rows[0]).toContainElement(screen.getByRole('button', { name: 'Review draft' }));
+    expect(rows[1]).toHaveClass('p-2.5', 'gap-2');
   });
 });

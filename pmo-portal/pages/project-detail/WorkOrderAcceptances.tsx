@@ -1,3 +1,4 @@
+import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -79,7 +80,7 @@ const WorkOrderAcceptances: React.FC<WorkOrderAcceptancesProps> = ({
             const canWithdraw = draft && may('withdraw', 'workOrderAcceptance', { currentUserId, record: { status: a.status, prepared_by: a.prepared_by } });
             const canConfirm = canConfirmAcceptance(a);
             return (
-              <li key={a.id} data-testid={`bast-${a.id}`} className="flex flex-col gap-1 rounded-md border border-border p-2.5">
+              <FramedListItem key={a.id} data-testid={`bast-${a.id}`}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="tabular font-semibold">{formatDay(a.acceptance_date)}</span>
                   <Link className="underline" to={`/work-orders/${workOrder.id}`}>{t('projectTabs:contractQuantities.workOrders.acceptances.openWorkOrder', 'Open work order')}</Link>
@@ -137,7 +138,7 @@ const WorkOrderAcceptances: React.FC<WorkOrderAcceptancesProps> = ({
                     )}
                   </div>
                 )}
-              </li>
+              </FramedListItem>
             );
           })}
         </ul>

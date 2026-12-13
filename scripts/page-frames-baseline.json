@@ -138,9 +138,6 @@
   "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
     "<div data-testid=\"payment-selected-invoice-identity\" className=\"mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2\">": 1
   },
-  "pmo-portal/pages/procurement/PoVariationsList.tsx": {
-    "return <li key={variation.id} data-testid={`po-variation-${variation.id}`} className=\"flex flex-col gap-2 rounded-md border border-border p-2.5 text-sm\">": 1
-  },
   "pmo-portal/pages/procurement/ProcurementListRow.tsx": {
     "className=\"inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent\"": 1
   },
@@ -155,8 +152,7 @@
   },
   "pmo-portal/pages/procurement/SubcontractLinesSection.tsx": {
     "<Link to=\"/subcontract-certificates\" className=\"inline-flex items-center rounded-md border px-3 py-1.5 text-sm text-primary-text hover:underline\">": 1,
-    "className=\"rounded-md border border-border bg-warning/10 p-2.5 text-sm\">": 1,
-    "<li key={a.id} className=\"flex flex-col gap-1 rounded-md border border-border p-2 text-sm\">": 1
+    "className=\"rounded-md border border-border bg-warning/10 p-2.5 text-sm\">": 1
   },
   "pmo-portal/pages/procurement/VendorQuotesTab.tsx": {
     "className=\"inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed border-input bg-secondary/50 px-2.5 text-sm text-muted-foreground\"": 1
@@ -196,9 +192,6 @@
   },
   "pmo-portal/pages/project-detail/TimeAndMaterials.tsx": {
     "&& <div className=\"mt-3 rounded-md border border-border bg-secondary/40 p-3\">": 1
-  },
-  "pmo-portal/pages/project-detail/WorkOrderAcceptances.tsx": {
-    "<li key={a.id} data-testid={`bast-${a.id}`} className=\"flex flex-col gap-1 rounded-md border border-border p-2.5\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
     "{row.hiddenFrom.map((k) => <li key={k} className=\"flex items-center gap-1 rounded-md border border-border px-2 py-1\">": 1
