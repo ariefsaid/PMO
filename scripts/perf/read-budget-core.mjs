@@ -10,18 +10,18 @@ export function isUnsettled(ceiling) {
   return ceiling.status === 'unsettled' && ceiling.first === null && ceiling.total === null && /^#\d+$/u.test(ceiling.issue ?? '');
 }
 
-export function compareBudget(actual, ceiling) {
-  if (isUnsettled(ceiling)) return [];
-  if (![ceiling.first, ceiling.total].every(Number.isInteger)) throw new Error('unmeasured ceiling');
-  const failures = ['total'].filter((phase) => actual[phase] > ceiling[phase])
-    .map((phase) => `${phase}=${actual[phase]} ceiling=${ceiling[phase]}`);
-  return failures.length ? [...failures, `reads: ${(actual.names ?? []).join(', ')}`] : [];
+export function selectBudgetRows(rows, { full = false, release = false } = {}) {
+  const ranked = [...rows].sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || (b.first ?? 0) - (a.first ?? 0));
+  return full || release ? ranked : ranked.filter((row) => !row.route.includes(':') && row.role !== 'field').slice(0, 20);
 }
 
-/** First content is timing-sensitive: retain its measurement and target as warnings. */
-export function budgetWarnings(actual, ceiling) {
-  if (isUnsettled(ceiling) || (actual.first <= ceiling.first && actual.first <= 8)) return [];
-  return [`first=${actual.first} ceiling=${ceiling.first} target=8 (warning only)`];
+export function compareBudget(actual, ceiling) {
+  if (isUnsettled(ceiling)) return [`unsettled: ${ceiling.issue}; measurement required`];
+  if (![ceiling.first, ceiling.total].every(Number.isInteger)) throw new Error('unmeasured ceiling');
+  const limits = { first: 8, total: Math.min(15, ceiling.total) };
+  const failures = ['first', 'total'].filter((phase) => actual[phase] > limits[phase])
+    .map((phase) => `${phase}=${actual[phase]} ceiling=${limits[phase]}`);
+  return failures.length ? [...failures, `reads: ${(actual.names ?? []).join(', ')}`] : [];
 }
 
 export function lowerBudget(ceiling, actual) {

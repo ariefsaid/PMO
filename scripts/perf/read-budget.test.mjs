@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readName, compareBudget, budgetWarnings, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage } from './read-budget-core.mjs';
+import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage, selectBudgetRows } from './read-budget-core.mjs';
 
 test('counts sweep data endpoints, excluding auth, static and preflight', () => {
   for (const path of ['/rest/v1/projects', '/rest/v1/rpc/totals', '/functions/v1/report', '/storage/v1/object/a']) {
@@ -10,14 +10,21 @@ test('counts sweep data endpoints, excluding auth, static and preflight', () => 
     assert.equal(readName(url, method, 'http://127.0.0.1:54321'), null);
   }
 });
-test('only total reads fail; first overruns warn and retain the target', () => {
+test('each route fails either absolute read budget even when its recorded ceiling is higher', () => {
+  const ceiling = { first: 20, total: 30 };
+  assert.deepEqual(compareBudget({ first: 8, total: 15, names: [] }, ceiling), []);
+  assert.match(compareBudget({ first: 9, total: 15, names: ['projects'] }, ceiling).join(' '), /first=9.*8.*projects/);
+  assert.match(compareBudget({ first: 8, total: 16, names: ['projects'] }, ceiling).join(' '), /total=16.*15.*projects/);
+});
+test('release guard checks every role for a route', () => {
+  const rows = [{ route: '/projects', role: 'admin', first: 8, total: 15 }, { route: '/projects', role: 'pm', first: 9, total: 12 }];
+  assert.deepEqual(selectBudgetRows(rows, { release: true }), rows);
+});
+test('recorded total ceiling still prevents a regression below the absolute limit', () => {
   const ceiling = { first: 8, total: 15 };
   assert.deepEqual(compareBudget({ first: 8, total: 15, names: [] }, ceiling), []);
   assert.match(compareBudget({ first: 9, total: 16, names: ['projects'] }, ceiling).join(' '), /total=16 ceiling=15.*projects/);
-  assert.deepEqual(compareBudget({ first: 9, total: 15, names: [] }, ceiling), []);
-  assert.match(budgetWarnings({ first: 9, total: 15 }, ceiling).join(' '), /first=9 ceiling=8 target=8/);
-  assert.deepEqual(budgetWarnings({ first: 8, total: 15 }, ceiling), []);
-  assert.match(budgetWarnings({ first: 12, total: 15 }, { first: 20, total: 15 }).join(' '), /target=8/);
+  assert.match(compareBudget({ first: 8, total: 12, names: [] }, { first: 8, total: 11 }).join(' '), /total=12 ceiling=11/);
   assert.throws(() => compareBudget({ first: 0, total: 0 }, { first: null, total: null }), /unmeasured/);
 });
 test('ratchet lowers phases independently, never raises, preserves metadata', () => {
@@ -195,9 +202,9 @@ test('denied reads are budgeted up to the declared error state', async (t) => {
   assert.equal(actual.total, 1);
 });
 
-test('tracked unsettled ceilings report without blocking; bare null still fails', () => {
+test('a tracked unsettled ceiling cannot pass the guard without measurement', () => {
   const ceiling = { route: '/', role: 'pm', first: null, total: null, status: 'unsettled', issue: '#3220' };
-  assert.deepEqual(compareBudget({ first: 99, total: 100 }, ceiling), []);
+  assert.match(compareBudget({ first: 99, total: 100 }, ceiling).join(' '), /unsettled/);
   assert.doesNotThrow(() => validateRatchet({ routes: [] }, { routes: [ceiling] }));
   assert.throws(() => validateRatchet({ routes: [] }, { routes: [{ ...ceiling, issue: undefined }] }), /issue/);
   assert.throws(() => validateRatchet({ routes: [{ ...ceiling, first: 8, total: 15, status: 'measured' }] }, { routes: [ceiling] }), /reason/);
