@@ -21,10 +21,10 @@ describe('DataTable pagination (#843)', () => {
     expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
   });
-  it('does not show a footer when a filter leaves no visible rows', () => {
+  it('keeps the footer when a filter leaves no visible rows but the total is above zero', () => {
     render(<DataTable rows={[]} columns={columns} rowKey={(r: Row) => r.id}
       total={100} pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
-    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
   it('names the visible range at the left and marks the current page', () => {
     renderPaged(1);
