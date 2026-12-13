@@ -66,7 +66,7 @@ const ProfileErrorPage: React.FC<{ onRetry: () => void; retrying: boolean }> = (
       <div
         role="alert"
         aria-live="assertive"
-        className="w-full max-w-sm rounded-card border border-border bg-card p-6"
+        className="w-full max-w-sm rounded-lg border border-border bg-card p-6"
       >
         <div className="flex items-start gap-3">
           <Icon name="alert" className="size-5 shrink-0 text-destructive" />
