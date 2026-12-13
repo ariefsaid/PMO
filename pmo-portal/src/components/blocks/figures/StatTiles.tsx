@@ -6,6 +6,7 @@ import { Figure } from './Figure';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import { BAR_TONE, FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ICON_TONE } from './iconTone';
+import type { IconName } from '@/src/components/blocks/Icon';
 
 export interface StatTile {
   label: React.ReactNode;
@@ -32,6 +33,9 @@ export interface StatTile {
   highlight?: Tone;
   /** A small icon in a chip before the label (tinted tiles only). */
   icon?: React.ReactNode;
+  /** A list band's coloured icon chip, the same one the receivables tiles draw. */
+  iconName?: IconName;
+  iconTone?: Tone;
   /** A bar under the figure: `share` is 0 to 100, null draws an empty track; `line` says what the bar measures. */
   bar?: { share: number | null; line?: React.ReactNode };
 }

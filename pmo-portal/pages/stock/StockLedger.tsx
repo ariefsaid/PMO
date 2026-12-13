@@ -93,7 +93,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     },
     { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
     {
-      key: 'project', header: t('ledger.columns.project'), size: 120, minSize: 120, maxSize: 160, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
+      key: 'project', header: t('ledger.columns.project'), size: 160, minSize: 150, maxSize: 180, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
       // The whole cell wraps long tokens instead of clipping (AC-STOCK-LAYOUT-004): a real work-item
       // code can be longer than its column, so the code emergency-breaks inside the cell
       // (overflow-wrap:anywhere) rather than clipping with an ellipsis; names keep their space wrap.
