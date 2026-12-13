@@ -40,6 +40,13 @@ describe('StatusNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Payment is held. Review the receipt.');
   });
 
+  it('supports a roomy warning with a retry action and a clear announcement', () => {
+    render(<StatusNotice tone="warning" density="roomy" role="status"><span>Calendar incomplete</span><button>Retry</button></StatusNotice>);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveClass('rounded-lg', 'px-3.5', 'py-3');
+    expect(notice).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+  });
+
   it('keeps an inline error recovery control in its status region', () => {
     render(<StatusNotice tone="error" role="status" aria-label="Unavailable" className="flex-row"><span>Unavailable</span><button>Retry</button></StatusNotice>);
     expect(screen.getByRole('status', { name: 'Unavailable' })).toContainElement(screen.getByRole('button', { name: 'Retry' }));

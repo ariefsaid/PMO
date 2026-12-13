@@ -8,6 +8,7 @@ import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useMasterRecords, useMasterSummary, useOdooConnection } from '@/src/hooks/useOdoo';
 import type { DirectoryKind, MasterRecord } from '@/src/lib/repositories/types';
 import { OdooConnectionBanner } from '@/src/components/integrations/odoo/OdooConnectionBanner';
@@ -135,13 +136,13 @@ export default function MasterDataPage() {
 
           <div role="tabpanel" id={tabPanelId('odoo-master', kind)} aria-labelledby={tabId('odoo-master', kind)}>
             {reasons.length > 0 ? (
-              <div role="status" className="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control">
+              <StatusNotice tone="warning" density="roomy" role="status" className="mt-3 flex-row items-start gap-2.5 text-foreground">
                 <Icon name="alert" className="mt-px size-[17px] shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-semibold">{t('administration:odoo.master.unavailable', 'Odoo is missing an app this list needs')}</div>
                   <div className="text-muted-foreground">{t('administration:odoo.master.unavailableWhy', 'Missing: {{missing}}. Install or allow it in Odoo, then Re-check on the Integrations page.', { missing: reasons.join(', ') })}</div>
                 </div>
-              </div>
+              </StatusNotice>
             ) : (
               <>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-control text-muted-foreground">
