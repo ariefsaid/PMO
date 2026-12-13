@@ -1,0 +1,22 @@
+import React from 'react';
+import { Card } from '@/src/components/shadcn/card';
+import { cn } from '@/src/components/shadcn/cn';
+
+export interface StatusNoticeProps extends React.HTMLAttributes<HTMLDivElement> {
+  tone: 'neutral' | 'warning' | 'error';
+  /** The lighter error frame used for inline operation failures. */
+  subtle?: boolean;
+}
+
+/** A framed status or error message, with the caller owning its announcement role. */
+export const StatusNotice = React.forwardRef<HTMLDivElement, StatusNoticeProps>(function StatusNotice({ tone, subtle = false, className, ...props }, ref) {
+  return <Card ref={ref} className={cn(
+    'gap-0 rounded-md border px-3 py-2 text-sm ring-0',
+    tone === 'neutral' && 'border-border bg-muted/40 text-muted-foreground',
+    tone === 'warning' && 'border-warning/40 bg-warning/12 text-warning-foreground',
+    tone === 'error' && (subtle
+      ? 'block overflow-visible border-destructive/25 bg-destructive/[0.04] text-destructive-text'
+      : 'border-destructive/30 bg-destructive/[0.06] text-destructive-text'),
+    className,
+  )} {...props} />;
+});

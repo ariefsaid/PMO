@@ -21,4 +21,16 @@ describe('shadcn Input', () => {
     await userEvent.type(input, 'client');
     expect(input).toHaveValue('client');
   });
+
+  it('forwards the input ref so money editors can restore the caret', async () => {
+    const ref = React.createRef<HTMLInputElement>();
+    render(<Input ref={ref} aria-label="Amount" defaultValue="1234" inputMode="decimal" />);
+    const input = screen.getByRole('textbox', { name: 'Amount' });
+    expect(ref.current).toBe(input);
+    ref.current?.focus();
+    ref.current?.setSelectionRange(2, 2);
+    expect(input).toHaveFocus();
+    expect(ref.current?.selectionStart).toBe(2);
+  });
+
 });

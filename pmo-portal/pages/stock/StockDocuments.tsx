@@ -196,7 +196,7 @@ const StockDocuments: React.FC = () => {
       showing={{ shown: rows.length, total: total ?? rows.length }}
     >
       {q.countError && <ListState variant="error" title={t("stock:documents.countUnavailable", "Document count unavailable")} retryLabel={t('actions.retry')} onRetry={() => void q.retryCount()} />}
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={6} framed />}
       {state === 'error' && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void q.refetch()} />}
       {state === 'empty' && (
         <ListState variant="empty" icon="folder" title={t(filtered ? 'documents.states.noMatch' : 'documents.states.empty')} sub={t(filtered ? 'documents.states.noMatchSub' : 'documents.states.emptySub')} />

@@ -85,18 +85,14 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
 
   if (state === 'loading') {
     return (
-      <div className="rounded-lg border border-border bg-card">
-        <ListState variant="loading" rows={6} />
-      </div>
+      <ListState variant="loading" rows={6} framed />
     );
   }
 
   // A scope that is made only of a still-pending read has no rows yet: skeleton that body alone.
   if ((scope === 'Won' && wonPending) || ((scope === 'Lost' || scope === 'Needs attention') && lostPending)) {
     return (
-      <div className="rounded-lg border border-border bg-card">
-        <ListState variant="loading" rows={6} />
-      </div>
+      <ListState variant="loading" rows={6} framed />
     );
   }
 

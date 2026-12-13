@@ -692,17 +692,17 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         <div>
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedDocuments.refetch()} />}
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isPending && <ListState variant="loading" rows={4} />}
-          {tab !== 'orphans' && isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" columns={6} rows={6} /></div>}
+          {tab !== 'orphans' && isPending && <ListState variant="loading" shape="table" columns={6} rows={6} framed />}
 
           {tab !== 'orphans' && (isError || (!isPending && !data)) && (
             <ListState variant="error" title={t('error.title', "Couldn't load procurements")} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void refetch()} />
           )}
 
           {ready && tab === 'orphans' && (
-            orphanQuery.isPending ? <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={5} /></div>
+            orphanQuery.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
               : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', "Couldn't load documents not in a procurement")} onRetry={() => void orphanQuery.refetch()} />
                 : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} />
-                  : projectQueryForOrphans.isPending ? <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={5} /></div>
+                  : projectQueryForOrphans.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
                     : projectQueryForOrphans.isError || projectQueryForOrphans.data === undefined
                       ? <ListState
                         variant="error"

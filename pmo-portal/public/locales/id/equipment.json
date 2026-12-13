@@ -589,7 +589,8 @@
     "register": "Semua alat dan syarat sewa",
     "emptyCan": "Tambahkan mesin pertama dengan Alat baru.",
     "firstPage": "Menampilkan {{count}} mesin pertama. Sisanya ada di Ketersediaan.",
-    "machines": "Mesin dan status hari ini"
+    "machines": "Mesin dan status hari ini",
+    "machineCount": "Mesin"
   },
   "hourly": {
     "contracted": "Jam kontrak",

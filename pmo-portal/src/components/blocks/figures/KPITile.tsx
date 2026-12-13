@@ -14,7 +14,7 @@ import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
 import { ICON_TONE } from './iconTone';
 import { LIST_BAND_CLASS, LIST_BAND_CELL_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
-import { DASHBOARD_TILE_ROW_CLASS } from '@/src/components/templates/DashboardPage';
+import { DASHBOARD_TILE_ROW_CLASS, dashboardStripSizeClass } from '@/src/components/templates/DashboardPage';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
@@ -161,10 +161,10 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
     aria-label={ariaLabel}
     tabIndex={band ? 0 : undefined}
     className={cn(
-      band ? LIST_BAND_CLASS : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+      band ? LIST_BAND_CLASS : cn('grid min-w-0 items-stretch', dashboardCount === undefined && 'gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full'),
       band && framed && 'rounded-lg border border-border',
       dashboardCount !== undefined && DASHBOARD_TILE_ROW_CLASS,
-      dashboardCount !== undefined && (dashboardCount <= 1 ? 'grid-cols-1' : dashboardCount === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'),
+      dashboardCount !== undefined && dashboardStripSizeClass(dashboardCount),
       className,
     )}
   >

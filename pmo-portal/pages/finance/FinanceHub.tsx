@@ -9,6 +9,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { InvoicePairReview } from '@/src/components/integrations/InvoicePairReview';
 import { BudgetDraftReview } from '@/src/components/finance/BudgetDraftReview';
 import { PageHeader } from '@/src/components/templates/PageHeader';
+import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -240,8 +241,11 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
 
   return (
     <FigureScope>
-    <div className="min-w-0">
-      <PageHeader
+    <DashboardPage
+      figuresLabel={t('financeHub:hub.areas', 'Finance areas')}
+      tiles={[]}
+      figureBand={tiles}
+      header={<><PageHeader
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
         help={<>
@@ -257,9 +261,8 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
       {/* ECA-5: Finance accepts invoice pairs here. Receivables is hidden while an ERP owns revenue, so this is the page Finance can always reach; self-hides when there is nothing to review. */}
       <InvoicePairReview orgId={currentUser?.org_id} />
       <BudgetDraftReview />
-      <div className="space-y-[var(--space-panel-gap)]">
-        {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}
-        {tiles}
+      {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}</>}
+    >
         {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
         <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="min-w-0 space-y-[var(--space-panel-gap)]">
@@ -274,8 +277,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
           </div>
         </div>
         <SetupWorkflowSetting />
-      </div>
-    </div>
+    </DashboardPage>
     </FigureScope>
   );
 };

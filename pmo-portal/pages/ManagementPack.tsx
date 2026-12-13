@@ -576,28 +576,12 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
 
   if (!canViewFinance) return <FinanceAccessDenied surface="reports" />;
 
-  return (
-    <FigureScope>
-    <ListPage
-      forceFrame={!embedded}
-      title={embedded
-        ? t('finance:area.reportTitle', 'Revenue by project and month')
-        : t('finance:area.reports', 'Reports')}
-      help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
-      count={pack ? filteredRows.length : undefined}
-      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine compact /></>}
-      total={pack ? pack.rows.length : undefined}
-      headingLevel={embedded ? 2 : 1}
-      primaryAction={!embedded ? <BoardPackAction onExport={onExport} disabled={!pack || busy} /> : undefined}
-    >
-      <div className="flex min-w-0 flex-col">
-      <div className="order-2 mt-6 md:order-1 md:mt-0">
-      {isPending && !pack ? (
-        <KPIRow band framed stackCaptions aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="mb-3">
+  const reportFigures = isPending && !pack ? (
+        <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => <KPITile key={spec.key} loading tone="blue" icon="grid" label={spec.label} value="" />)}
         </KPIRow>
       ) : showFigures && homeMonth && (
-        <KPIRow band framed stackCaptions aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="mb-3">
+        <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => {
             const tile = tileFor(spec);
             return (
@@ -618,8 +602,27 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
             );
           })}
         </KPIRow>
-      )}
-      </div>
+      );
+
+  return (
+    <FigureScope>
+    <ListPage
+      dashboard={!embedded}
+      dashboardFiguresAfterOnPhone
+      forceFrame={!embedded}
+      summary={!embedded ? reportFigures : undefined}
+      title={embedded
+        ? t('finance:area.reportTitle', 'Revenue by project and month')
+        : t('finance:area.reports', 'Reports')}
+      help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
+      count={pack ? filteredRows.length : undefined}
+      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine compact /></>}
+      total={pack ? pack.rows.length : undefined}
+      headingLevel={embedded ? 2 : 1}
+      primaryAction={!embedded ? <BoardPackAction onExport={onExport} disabled={!pack || busy} /> : undefined}
+    >
+      <div className="flex min-w-0 flex-col">
+      {embedded && <div className="order-2 mt-6 md:order-1 md:mt-0">{reportFigures}</div>}
 
       <div data-testid="management-pack-table-card" className="order-1 min-w-0 md:order-2">
       <Toolbar data-testid="management-pack-table-toolbar" className="items-end gap-3">

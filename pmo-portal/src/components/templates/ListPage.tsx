@@ -7,6 +7,7 @@ import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
+import { DashboardPage } from './DashboardPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
@@ -113,6 +114,8 @@ export interface ListShowingConfig {
 export interface ListPageProps {
   /** Dashboard pages place their common header and figure row above the list surface. */
   dashboard?: boolean;
+  /** On phones, put the work list before a dashboard summary. */
+  dashboardFiguresAfterOnPhone?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -256,6 +259,7 @@ const BARE = 'border-0 bg-transparent shadow-none ring-0';
 
 export const ListPage: React.FC<ListPageProps> = ({
   dashboard = false,
+  dashboardFiguresAfterOnPhone = false,
   title,
   headingLevel = 1,
   embedded = false,
@@ -720,15 +724,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
-  return (
-    <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
-      {dashboard && header}
-      {dashboard && sectionNavigation}
-      {dashboard && summaryInCard && <div className="mb-4">{React.isValidElement(summaryInCard) ? summaryInCard : <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}</div>}
-      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
-          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
-          a card. Such a page puts each table in its own section card. */}
+  const content = (
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
@@ -767,6 +763,22 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+  );
+
+  return (
+    <div className={cnMerge('min-w-0', className)}>
+      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
+      {dashboard ? (
+        <DashboardPage
+          header={<>{header}{sectionNavigation}</>}
+          figuresLabel={extractNodeText(title) ?? ''}
+          tiles={[]}
+          figureBandAfterOnPhone={dashboardFiguresAfterOnPhone}
+          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
+        >
+          {content}
+        </DashboardPage>
+      ) : content}
     </div>
   );
 };

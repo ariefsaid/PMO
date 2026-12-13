@@ -68,6 +68,19 @@ describe('ListState', () => {
     expect(screen.getByRole('status', { name: 'Authenticating…' })).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('loading: keeps a named frame around the busy announcement', () => {
+    render(<ListState variant="loading" framed frameTestId="stock-header-region" />);
+    const frame = screen.getByTestId('stock-header-region');
+    expect(frame).toContainElement(screen.getByTestId('liststate-loading'));
+    expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('loading: distinguishes the frame identifier from the skeleton identifier', () => {
+    render(<ListState variant="loading" framed frameTestId="outer" testId="inner" />);
+    expect(screen.getByTestId('outer')).toContainElement(screen.getByTestId('inner'));
+    expect(screen.getByTestId('inner')).toHaveAttribute('aria-busy', 'true');
+  });
+
   it('loading: testId prop overrides the default liststate-loading testid', () => {
     render(<ListState variant="loading" testId="milestone-strip-skeleton" />);
     expect(screen.getByTestId('milestone-strip-skeleton')).toHaveAttribute('aria-busy', 'true');

@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -192,7 +193,7 @@ const DocumentsDialogs: React.FC<{
                     'projectDetail.documents.transitionConfirm.closed',
                     'Closing finalises the document. This is a terminal status.',
                   )}</p>
-            {transitionError && <p role="alert" className="rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">{transitionError.headline}. {transitionError.detail}</p>}
+            {transitionError && <StatusNotice tone="error" subtle role="alert">{transitionError.headline}. {transitionError.detail}</StatusNotice>}
           </div>
         }
         confirmLabel={
@@ -219,10 +220,10 @@ const DocumentsDialogs: React.FC<{
               : pendingBulkStatus === 'Closed'
                 ? t('projectDetail.documents.bulk.closeDescription', 'Closing finalises the selected documents.')
                 : t('projectDetail.documents.bulk.confirmDescription', 'Apply this status change to {{count}} selected documents. The change will be recorded.', { count: bulkSelectedCount })}</p>
-          {bulkFailure && <div role="alert" className="space-y-2 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+          {bulkFailure && <StatusNotice tone="error" subtle role="alert" className="space-y-2">
             {bulkFailure.succeeded > 0 && <p>{t('projectDetail.documents.bulk.partialSuccess', 'Updated {{count}} document(s). Failed documents remain selected for retry.', { count: bulkFailure.succeeded })}</p>}
             <ul className="list-disc space-y-1 pl-5">{bulkFailure.failures.map((failure) => <li key={failure.id}>{failure.title}: {failure.headline}{failure.detail ? `. ${failure.detail}` : ''}</li>)}</ul>
-          </div>}
+          </StatusNotice>}
         </div>}
         confirmLabel={t('projectDetail.documents.bulk.confirmAction', 'Confirm status change')}
         loading={transitionLoading}
@@ -244,7 +245,7 @@ const DocumentsDialogs: React.FC<{
             'projectDetail.documents.deleteConfirm.body',
             "This permanently removes the document register entry. This can't be undone.",
           )}</p>
-          {deleteError && <p role="alert" className="rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">{deleteError.headline}. {deleteError.detail}</p>}
+          {deleteError && <StatusNotice tone="error" subtle role="alert">{deleteError.headline}. {deleteError.detail}</StatusNotice>}
         </div>}
         confirmLabel={t('projectDetail.documents.deleteConfirm.confirm', 'Delete document')}
         loading={deleteLoading}

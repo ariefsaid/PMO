@@ -112,6 +112,15 @@ afterEach(() => {
 });
 
 describe('Finance reports floor controls', () => {
+  it('places the report figures between the dashboard heading and the work table', () => {
+    renderPage();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Reports' });
+    const figures = screen.getByRole('region', { name: 'Report figures' });
+    const table = screen.getByTestId('management-pack-table-card');
+    expect(heading.closest('[data-slot="card"]')).toBeNull();
+    expect(figures.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(figures.closest('[data-slot="card"]')).toBeNull();
+  });
   it('floor: From month updates the URL and rereads the selected range', () => {
     renderPage('/finance/reports?to=2026-04');
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-02-01' } });

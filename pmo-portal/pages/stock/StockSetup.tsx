@@ -239,7 +239,7 @@ const StockSetup: React.FC = () => {
         <p className="mt-3 text-sm text-muted-foreground">{t('setup.states.readOnlyHint', 'You can view stock setup. Finance, Project Managers, Executives, and Admins can change it.')}</p>
       )}
       <div role="tabpanel" id={tabPanelId('stock-setup', tab)} aria-labelledby={tabId('stock-setup', tab)}>
-        {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
+        {state === 'loading' && <ListState variant="loading" rows={6} framed />}
         {state === 'error' && (
           <ListState variant="error" title={t('setup.states.errorTitle')} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} onRetry={() => needed.filter((q) => q.isError).forEach((q) => void q.refetch())} />
         )}

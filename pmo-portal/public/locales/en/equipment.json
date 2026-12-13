@@ -589,7 +589,8 @@
     "register": "All equipment and rental terms",
     "emptyCan": "Add the first machine with New equipment.",
     "firstPage": "Showing the first {{count}} machines. The rest are under Availability.",
-    "machines": "Machines and today's status"
+    "machines": "Machines and today's status",
+    "machineCount": "Machines"
   },
   "hourly": {
     "contracted": "Contracted hours",

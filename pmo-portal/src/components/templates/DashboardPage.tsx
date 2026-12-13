@@ -13,6 +13,10 @@ export interface DashboardPageProps {
    * and the strip is sized to the tiles that show. With none, no strip is drawn.
    */
   tiles: React.ReactNode[];
+  /** A figure band that owns its filters or custom layout. */
+  figureBand?: React.ReactNode;
+  /** A work-first phone layout may place a supplied figure band after its cards. */
+  figureBandAfterOnPhone?: boolean;
   /** The wide chart block, left of the aside from 1100px. */
   main?: React.ReactNode;
   /** The summary panel or short list, right of the main block from 1100px. */
@@ -32,16 +36,26 @@ export const DashboardPair: React.FC<{ children: React.ReactNode; className?: st
 );
 
 /** Shared dimensions for the dashboard and finance overview tiles. */
-export const DASHBOARD_TILE_ROW_CLASS = 'gap-4 [&>[data-kpi-tile]]:min-h-[168px]';
+export const DASHBOARD_TILE_ROW_CLASS = 'gap-0 overflow-hidden rounded-lg border border-border bg-card [&>*]:rounded-none [&>*]:border-0 [&>*]:border-r [&>*]:border-b [&>*]:border-border [&>[data-kpi-tile]]:min-h-[112px] sm:[&>[data-kpi-tile]]:min-h-[168px]';
 
-/** Phone: two a line (an odd last tile takes the line). Wider: one line. Five tiles are three over two until 1280px. */
+/** Fewer than four figures keep the width of a cell in the four-column strip. */
+export function dashboardStripSizeClass(count: number): string {
+  if (count <= 1) return 'w-full grid-cols-1 sm:w-1/2 min-[900px]:w-1/4';
+  if (count === 2) return 'w-full grid-cols-1 sm:grid-cols-2 min-[900px]:w-1/2';
+  if (count === 3) return 'w-full grid-cols-1 min-[640px]:max-[899px]:grid-cols-2 min-[900px]:w-3/4 min-[900px]:grid-cols-3';
+  return count >= 5
+    ? 'w-full grid-cols-1 min-[640px]:max-[899px]:grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'
+    : 'w-full grid-cols-1 min-[640px]:max-[899px]:grid-cols-2 min-[900px]:grid-cols-4';
+}
+
+/** Phone: one cell per line. Five tiles are three over two until 1280px. */
 function stripClass(count: number): string {
   return cn(
-    'grid min-w-0 grid-cols-2 max-[899px]:[&>*:last-child:nth-child(odd)]:col-span-2 [&>*]:rounded-lg [&>*]:border [&>*]:border-border',
+    'grid min-w-0',
     DASHBOARD_TILE_ROW_CLASS,
     count >= 5
-      ? 'min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr'
-      : 'min-[900px]:grid-flow-col min-[900px]:auto-cols-fr',
+      ? 'w-full grid-cols-1 min-[640px]:max-[899px]:grid-cols-2 min-[640px]:max-[899px]:[&>*:last-child:nth-child(odd)]:col-span-2 min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr'
+      : dashboardStripSizeClass(count),
   );
 }
 
@@ -51,7 +65,7 @@ function stripClass(count: number): string {
  * The screen passes the figures, the chart and the lists; it never sets a column or a breakpoint.
  */
 export const DashboardPage: React.FC<DashboardPageProps> = ({
-  header, summary, figuresLabel, tiles, main, aside, asideFirst, children, tilesRef, testId,
+  header, summary, figuresLabel, tiles, figureBand, figureBandAfterOnPhone, main, aside, asideFirst, children, tilesRef, testId,
 }) => {
   const shown = React.Children.toArray(tiles);
   const rows = React.Children.toArray(children);
@@ -62,6 +76,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {summary}
       </div>
       <div data-testid={testId} className="grid grid-cols-1 items-stretch gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-12">
+        {figureBand != null && figureBand !== false && <div className={cn('min-w-0 min-[1100px]:col-span-12', figureBandAfterOnPhone && 'max-sm:order-1')}>{figureBand}</div>}
         {shown.length > 0 && (
           <section ref={tilesRef} aria-label={figuresLabel} data-tiles={shown.length} className={cn(stripClass(shown.length), 'min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-1')}>
             {shown}
@@ -70,7 +85,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {main != null && <div className={cn('min-w-0 min-[1100px]:[&>*]:h-full min-[1100px]:[&>*>[data-card-surface]]:h-full', aside != null ? 'min-[1100px]:col-span-8' : 'min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-2')}>{main}</div>}
         {aside != null && <div className={cn('min-w-0 min-[1100px]:[&>*]:h-full', main != null ? 'min-[1100px]:col-span-4' : 'min-[1100px]:col-span-12', asideFirst && 'max-[1099px]:order-first')}>{aside}</div>}
         {rows.map((row, index) => (
-          <div key={React.isValidElement(row) && row.key != null ? row.key : index} className={cn('min-w-0 min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-3')}>{row}</div>
+          <div key={React.isValidElement(row) && row.key != null ? row.key : index} className={cn('min-w-0 min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-3', figureBandAfterOnPhone && 'max-sm:order-first')}>{row}</div>
         ))}
       </div>
     </div>

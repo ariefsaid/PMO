@@ -39,6 +39,15 @@ describe('MobileActionBar #953', () => {
     else Reflect.deleteProperty(globalThis, 'ResizeObserver');
   });
 
+  it('keeps a medium-breakpoint form action available in its shared dock', () => {
+    const onSave = vi.fn();
+    render(<MobileActionBar dock="medium" data-testid="form-actions"><button onClick={onSave}>Save draft</button></MobileActionBar>);
+    const bar = screen.getByTestId('form-actions');
+    expect(bar).toHaveClass('fixed', 'md:static');
+    act(() => screen.getByRole('button', { name: 'Save draft' }).click());
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
   it('#953 keeps a shorter bar published when the tallest bar is hidden', () => {
     render(
       <>

@@ -4,6 +4,7 @@ import { ReadState } from '@/src/components/blocks/ReadState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
 import { HomeSection } from '@/src/components/dashboard/HomeSection';
+import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { AbsentTodaySection, ClockInSection, DeliveriesSection, MyIssues, MyNotices, MyTasks, MyWorkOrders } from '@/src/components/my';
 import { CrewRoster } from './myHome/CrewRoster';
 
@@ -32,7 +33,8 @@ const MyHome: React.FC = () => {
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-4 p-4" aria-label={t('myHome:title', 'My work')}>
-      <h1 className="text-page font-semibold tracking-[-0.01em]">{t('myHome:title', 'My work')}</h1>
+      <DashboardPage header={<h1 className="text-page font-semibold tracking-[-0.01em]">{t('myHome:title', 'My work')}</h1>} figuresLabel={t('myHome:title', 'My work')} tiles={[]}>
+      <div className="space-y-4">
       <ReadState query={home} loading={{ rows: 4 }} errorTitle={t('myHome:error', "Couldn't load your work")}>
         {(data) => (
           <>
@@ -48,6 +50,8 @@ const MyHome: React.FC = () => {
           </>
         )}
       </ReadState>
+      </div>
+      </DashboardPage>
     </main>
   );
 };

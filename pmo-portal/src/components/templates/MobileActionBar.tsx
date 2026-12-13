@@ -18,7 +18,11 @@ function publishMaxHeight(): void {
  * Concurrent bars publish their maximum occupied height; every publisher is
  * removed on unmount and a hidden (`display: none`) bar publishes zero.
  */
-export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
+export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
+  /** Dock below medium screens and flow with the form on larger screens. */
+  dock?: 'medium';
+}> = ({
+  dock,
   children,
   className,
   ...props
@@ -60,7 +64,10 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement>> = (
       {...props}
       ref={barRef}
       data-mobile-action-bar=""
-      className={cn(className)}
+      className={cn(
+        dock === 'medium' && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0',
+        className,
+      )}
     >
       {children}
     </div>

@@ -40,6 +40,10 @@ interface ListStateBaseProps {
   actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
+  /** Put a loading silhouette in the standard card frame. */
+  framed?: boolean;
+  /** Keep an existing test identifier on the loading frame. */
+  frameTestId?: string;
   /** Number of skeleton rows for the loading variant. */
   rows?: number;
   /** Loading silhouette: match the page/section it stands in for (defaults to plain lines). */
@@ -295,6 +299,8 @@ export const ListState: React.FC<ListStateProps> = ({
   loadingLabel,
   loadingRole,
   loadingAriaLabel,
+  framed = false,
+  frameTestId,
   quiet = false,
   minHeight,
   className,
@@ -320,7 +326,7 @@ export const ListState: React.FC<ListStateProps> = ({
   }, []);
 
   if (variant === 'loading') {
-    return (
+    const body = (
       <div
         data-testid={testId ?? 'liststate-loading'}
         role={loadingRole}
@@ -334,6 +340,7 @@ export const ListState: React.FC<ListStateProps> = ({
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
       </div>
     );
+    return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;
   }
 
   if (variant === 'partial') {

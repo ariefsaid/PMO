@@ -115,9 +115,7 @@ export const AdministrationCredits: React.FC<AdministrationCreditsProps> = ({
       </div>
 
       {balanceQuery.isPending && (
-        <div className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" rows={1} />
-        </div>
+        <ListState variant="loading" rows={1} framed />
       )}
       {balanceQuery.isError && (
         <ListState
