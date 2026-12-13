@@ -744,6 +744,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           {ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table' && (
             <ProcurementBlock
               projectId={fixedProjectId}
+              progressiveMobileCards={!fixedProjectId}
               rowFilter={rowFilter}
               rowOrder={tab === 'needs-you' ? needsYouOrder : undefined}
               groupBy={groupByValue !== 'none' ? procurementGroupLabel : undefined}

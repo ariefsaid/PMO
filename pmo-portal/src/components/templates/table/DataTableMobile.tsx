@@ -281,6 +281,7 @@ export interface DataTableMobileProps<Row> {
   totals?: Array<{ key: string; label: React.ReactNode; values?: Record<string, React.ReactNode> }>;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  mobileRenderBatchSize?: number;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
   /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
@@ -314,6 +315,7 @@ export function DataTableMobile<Row>({
   totals,
   mobileCardTitle,
   mobileCardDetails,
+  mobileRenderBatchSize,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -323,6 +325,20 @@ export function DataTableMobile<Row>({
   // semantic column changes propagate through the `columns` identity comparison instead.
   const cardFingerprint = i18n.language;
   const live = useLiveRowProps({ onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel });
+  const batchSize = mobileRenderBatchSize && mobileRenderBatchSize > 0 ? Math.floor(mobileRenderBatchSize) : 0;
+  const visibleIds = batchSize ? groupedRows.flatMap((entry) => entry.type === 'data' && !(entry.group && collapsedGroups.has(entry.group)) ? [entry.modelRow.id] : []) : [];
+  const batchKey = batchSize ? JSON.stringify(groupedRows.flatMap((entry) => entry.type === 'data' ? [entry.modelRow.id] : [])) : '';
+  const [rendered, setRendered] = React.useState({ key: batchKey, count: batchSize });
+  const limit = !batchSize ? Infinity : rendered.key === batchKey ? rendered.count : batchSize;
+  const complete = !batchSize || Boolean(state) || limit >= visibleIds.length;
+  React.useEffect(() => {
+    if (!batchSize || complete) return;
+    const frame = requestAnimationFrame(() => {
+      React.startTransition(() => setRendered({ key: batchKey, count: Math.min(limit + batchSize * 2, visibleIds.length) }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [batchKey, batchSize, complete, limit, visibleIds.length]);
+  let shown = 0;
 
   return (
     /* ── Mobile card branch (<768px — only branch in the DOM) ─────────────
@@ -346,6 +362,7 @@ export function DataTableMobile<Row>({
       data-dt-cards=""
       role="list"
       aria-label={accessibleName}
+      aria-busy={complete ? undefined : true}
       className="divide-y divide-border/70"
     >
       {selection && !state && (!selection.selectAllAfterFirst || selection.selectedIds.size > 0) && <li className="flex items-center gap-2 border-b border-border/70 bg-secondary/30 px-4 py-2">
@@ -358,8 +375,10 @@ export function DataTableMobile<Row>({
         <li className="p-0">{listStateNode}</li>
       ) : (
         groupedRows.map((entry, entryIndex) => {
+          if (entry.type === 'heading' && !complete && shown >= limit) return null;
           if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-nowrap items-center justify-between gap-x-3 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-left [&>*:last-child]:shrink-0 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
           if (entry.group && collapsedGroups.has(entry.group)) return null;
+          if (shown++ >= limit) return null;
           const modelRow = entry.modelRow;
           return (
             <DataTableMobileCard
