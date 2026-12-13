@@ -5,6 +5,7 @@ const from = vi.fn();
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), from: (...a: unknown[]) => from(...a) } }));
 
 import { recordHistoryRepository } from '../recordHistory';
+import { setHidePricesActive } from '@/src/lib/priceReadPath';
 
 const change = (seq: number, at: string, extra: Record<string, unknown> = {}) => ({
   source: 'change', seq, event_id: `e${seq}`, entity_type: 'project', entity_id: 'p1', parent_type: null,
@@ -172,6 +173,17 @@ describe('recordHistoryRepository.list', () => {
     expect(query.eq).toHaveBeenCalledWith('project_id', 'p1');
     expect(query.in).toHaveBeenCalledWith('id', ['pr1']);
     expect(query.limit).toHaveBeenCalledWith(50);
+  });
+
+  it('uses the masked procurement source when prices are hidden', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    from.mockReturnValue(query);
+    setHidePricesActive(true);
+    try {
+      await recordHistoryRepository.lookupProcurements('p1', ['pr1']);
+      expect(from).toHaveBeenCalledWith('procurements_masked');
+      expect(query.select).toHaveBeenCalledWith('id,code,title');
+    } finally { setHidePricesActive(null); }
   });
 
   it('limits budget labels by project and visible IDs without requesting amounts', async () => {
