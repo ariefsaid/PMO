@@ -119,10 +119,6 @@
   "pmo-portal/pages/myHome/CrewRoster.tsx": {
     "<div className=\"rounded-md border border-border p-3 [&_[data-mobile-action-bar]]:static! [&_[data-mobile-action-bar]]:mt-4\">": 1
   },
-  "pmo-portal/pages/procurement/BillHoldNotice.tsx": {
-    "<p role=\"status\" className=\"rounded-md border border-border bg-secondary p-2 text-control\" data-testid=\"bill-hold-rule\">": 1,
-    "<p role=\"status\" className=\"rounded-md border border-border bg-secondary p-2 text-control\" data-testid=\"bill-hold-match\">": 1
-  },
   "pmo-portal/pages/procurement/ErpOrphansSection.tsx": {
     "<div role=\"alert\" className=\"mb-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-sm\">": 1,
     "className={refused.length > 0\n        ? 'mb-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-sm'\n        : 'mb-3 rounded-lg border border-border bg-card px-3.5 py-3 text-sm'}>": 1

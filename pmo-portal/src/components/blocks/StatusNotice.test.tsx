@@ -35,4 +35,9 @@ describe('StatusNotice', () => {
     expect(notice).toContainElement(screen.getByRole('button', { name: 'Review' }));
   });
 
+  it('keeps a warning title and its explanation in one announcement', () => {
+    render(<StatusNotice tone="warning" flow role="status"><b>Payment is held.</b> Review the receipt.</StatusNotice>);
+    expect(screen.getByRole('status')).toHaveTextContent('Payment is held. Review the receipt.');
+  });
+
 });
