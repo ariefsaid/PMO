@@ -166,10 +166,6 @@
   "pmo-portal/pages/project-detail/tabs/ProjectDocumentMicrosoft.tsx": {
     "className=\"touch-target inline-flex h-8 items-center rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent\"": 1
   },
-  "pmo-portal/pages/project-detail/tabs/TaskBoard.tsx": {
-    "<div className=\"w-full min-w-0 rounded-md border border-border bg-card px-3 py-2.5 shadow-[0_10px_30px_hsl(240_10%_8%/0.16)]\">": 1,
-    "<div onClick={() => onActivate(task)} className=\"min-w-0 cursor-pointer rounded-md border border-border bg-card px-3 py-2.5 hover:border-muted-foreground/35 hover:bg-accent/40\">": 1
-  },
   "pmo-portal/pages/project-detail/tabs/TaskFormModal.tsx": {
     "className=\"flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm\"": 1
   },
