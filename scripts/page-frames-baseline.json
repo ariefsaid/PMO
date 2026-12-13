@@ -167,9 +167,6 @@
     "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1,
     "<thead className=\"sticky top-0 bg-card\">": 1
   },
-  "pmo-portal/pages/project-budget/BudgetVersionActions.tsx": {
-    "className=\"h-8 flex-1 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
-  },
   "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
     "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1,
     "<th scope=\"row\" className=\"sticky left-0 z-[1] bg-card px-3 py-2 text-left font-medium text-foreground\">{budgetCategoryLabel(category.category, t)}</th>": 1
@@ -234,9 +231,6 @@
   },
   "pmo-portal/pages/quantityChanges/RaiseQuantityChangeDialog.tsx": {
     "<fieldset key={r.boq_item_id} className=\"space-y-2 rounded-lg border border-border p-3\" data-testid=\"qcr-raise-line\">": 1
-  },
-  "pmo-portal/pages/sales/DealParts.tsx": {
-    "className={`h-8 rounded-md border bg-background px-2.5 text-control outline-none placeholder:text-muted-foreground ${d.refError ? 'border-destructive' : 'border-input'}`} />": 1
   },
   "pmo-portal/pages/sales-invoices/InvoiceStatusTimeline.tsx": {
     "className={`absolute -left-7 top-0.5 size-4 rounded-full border-2 ${step.state === 'done' ? 'border-[hsl(var(--success))] bg-[hsl(var(--success))]' : step.state === 'current' ? 'border-[hsl(var(--warning))] bg-[hsl(var(--warning))]' : 'border-muted-foreground bg-card'}`}": 1
