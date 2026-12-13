@@ -51,7 +51,8 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
     const unsubscribeFeatures = client.getQueryCache().subscribe((event) => {
       const key = event.query.queryKey;
       if (event.type === 'updated' && event.action.type === 'success'
-        && key[0] === 'orgFeatures' && key[1] === 'own' && key[2] === orgId) start(router.state);
+        && ((key[0] === 'orgFeatures' && key[1] === 'own' && key[2] === orgId)
+          || ((key[0] === 'may-order-purchases' || key[0] === 'purchase-case-read') && key[1] === orgId))) start(router.state);
     });
     return () => { unsubscribeRouter?.(); unsubscribeFeatures(); };
   }, [router, client, userId, orgId, profileRole, builtInRoleKey, token, role, invitePending, lightAccount, auth.loading, auth.profileError, session, initialOnly]);

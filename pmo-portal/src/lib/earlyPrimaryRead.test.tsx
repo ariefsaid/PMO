@@ -4,13 +4,14 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
 vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
 vi.mock('@/src/lib/repositories/companies', () => ({ sessionDirectoryReads: { companies: (_client: unknown, input: unknown) => reads.companies(input), contacts: (_client: unknown, input: unknown) => reads.contacts(input) } }));
 vi.mock('@/src/lib/repositories/timesheets', () => ({ sessionTimesheetReads: { list: (_client: unknown, user: string, opts: unknown) => reads.timesheets(user, opts) } }));
+vi.mock('@/src/lib/repositories/procurement', () => ({ sessionProcurementReads: { list: (_client: unknown, input: unknown) => reads.procurement(input) } }));
 vi.mock('@/src/lib/repositories/tasks', () => ({ sessionTaskReads: { listByAssignee: (_client: unknown, id: string) => reads.myTasks(id) } }));
 vi.mock('@/src/lib/repositories/dashboard', () => ({ sessionDashboardReads: { executive: () => reads.dashboard() } }));
 vi.mock('@/src/lib/repositories/workOrders', () => ({ sessionWorkOrderReads: { listAll: () => reads.workOrders(), get: (_client: unknown, id: string) => reads.workOrder(id) } }));
@@ -248,4 +249,34 @@ it('starts the approvals inbox before the page mounts with the real role and ses
   prefetchPrimaryRoute(client, '/approvals', identity);
   await waitFor(() => expect(reads.approvals).toHaveBeenCalledWith('Admin', {}));
   expect(client.getQueryData(['approvals-inbox', 'org-1', 'user-1', 'Admin'])).toEqual({ failed: [], decisions: [] });
+});
+
+
+it('starts the permitted procurement list with the screen cache key and skips the orphans tab', async () => {
+  reads.procurement.mockReset().mockResolvedValue([{ id: 'p1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/procurement', identity);
+  expect(reads.procurement).not.toHaveBeenCalled();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true }, states: {} });
+  prefetchPrimaryRoute(client, '/procurement?tab=orphans', identity);
+  expect(reads.procurement).not.toHaveBeenCalled();
+  prefetchPrimaryRoute(client, '/procurement', identity);
+  await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ withRefs: true, withSharedDetails: true }));
+  expect(client.getQueryData(['procurements', 'org-1', 'shared-list'])).toEqual([{ id: 'p1' }]);
+});
+
+
+it('waits for both procurement rights and uses the manager scope if neither grants wider access', async () => {
+  reads.procurement.mockReset().mockResolvedValue([]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true }, states: {} });
+  const manager = { ...identity, role: 'Project Manager' as const, profileRole: 'Project Manager' as const };
+  prefetchPrimaryRoute(client, '/procurement', manager);
+  client.setQueryData(['may-order-purchases', 'org-1'], false);
+  prefetchPrimaryRoute(client, '/procurement', manager);
+  expect(reads.procurement).not.toHaveBeenCalled();
+  client.setQueryData(['purchase-case-read', 'org-1'], false);
+  prefetchPrimaryRoute(client, '/procurement', manager);
+  await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ withRefs: true, withSharedDetails: true, scope: { userId: 'user-1' } }));
+  expect(client.getQueryState(['procurements', 'org-1', 'shared-list', 'scope', 'user-1'])).toBeDefined();
 });

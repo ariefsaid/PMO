@@ -10,7 +10,8 @@ import { myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
-import { can } from '@/src/auth/policy';
+import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
+import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
 const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> = {
@@ -48,6 +49,20 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/procurement') {
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)
+      || !can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })
+      || (url.searchParams.get('tab') === 'orphans' && ['Admin', 'Finance'].includes(identity.profileRole))) return;
+    const restricted = listsOwnProjectsOnly(identity.profileRole, identity.builtInRoleKey);
+    const order = client.getQueryState<boolean>(['may-order-purchases', identity.orgId]);
+    const caseRead = client.getQueryState<boolean>(['purchase-case-read', identity.orgId]);
+    if (restricted && (!order || !caseRead || order.status === 'pending' || caseRead.status === 'pending')) return;
+    const scopeUserId = restricted && order?.data !== true && caseRead?.data !== true ? identity.userId : undefined;
+    const opts = { withRefs: true, withSharedDetails: true, ...(scopeUserId ? { scope: { userId: scopeUserId } } : {}) };
+    prefetch(client, identity, { queryKey: procurementsKey(identity.orgId, true, true, false, scopeUserId), queryFn: () => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.list(sessionClient(), opts)) });
+    return;
+  }
   if (path === '/approvals') {
     prefetch(client, identity, { queryKey: inboxKey(identity.orgId, identity.userId, identity.profileRole), queryFn: () => import('./db/approvalsInbox').then(({ readApprovalsInbox }) => readApprovalsInbox(identity.profileRole, sessionClient())) });
     return;
