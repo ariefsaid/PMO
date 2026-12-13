@@ -3,7 +3,7 @@ import { verifyCallerJwt, jwksFromUrl, type JwksResolver } from '../../../pmo-po
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 import { captureAdapterForOrg } from '../_shared/captureAdapterForOrg.ts';
 import type { CaptureLedgerEvidence } from '../../../pmo-portal/src/lib/adapterSeam/captureAdapter.ts';
-import { classifyCaptureSources, collectPages, proposeCapture, reconcileCapture, toMinorUnits, type CaptureSource, type CaptureLedgerLine, type CaptureKind } from '../../../pmo-portal/src/lib/adapterSeam/captureHistory.ts';
+import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, proposeCapture, reconcileCapture, toMinorUnits, type CaptureSource, type CaptureLedgerLine, type CaptureKind } from '../../../pmo-portal/src/lib/adapterSeam/captureHistory.ts';
 
 
 let jwks: JwksResolver | null = null;
@@ -209,12 +209,13 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
   });
   const projectIds = projectId ? [projectId as string] : [...new Set([...sources.flatMap(source => source.projectIds), ...ledger.items.flatMap(line => line.projectId ? [line.projectId] : []),
     ...assignments.flatMap(item => item.projectId ? [item.projectId] : [])])];
+  const projectLines = groupCaptureLinesByProject(projectIds, ledger.items);
   // An invoice with an active decision is listed under that decision, not as unassigned.
   const decided = new Set(assignments.map(item => item.sourceId));
   const reports = projectIds.map(id => {
     const mappedLines: CaptureLedgerLine[] = [];
     const journalDocs: CaptureSource[] = [];
-    for (const line of ledger.items.filter(line => line.projectId === id)) {
+    for (const line of projectLines.get(id) ?? []) {
       if (line.company !== company || ledgerScale === undefined || typeof health?.ledger_currency !== 'string') { missing.push('ledger_scope_unknown'); continue; }
       let amount: string;
       try { amount = (BigInt(toMinorUnits(trimDecimal(line.debit),ledgerScale)) - BigInt(toMinorUnits(trimDecimal(line.credit),ledgerScale))).toString(); }

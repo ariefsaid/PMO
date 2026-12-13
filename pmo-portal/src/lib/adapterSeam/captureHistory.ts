@@ -18,6 +18,15 @@ export interface CaptureSource {
   needsUndo?: CaptureHold[]; recordedByPmo?: boolean; familyIncomplete?: boolean; reference?: string | null; supplierReference?: string | null; supplierName?: string | null; date?: string | null; description?: string | null; lines?: CaptureLine[] | null; missing?: string[];
 }
 export interface CaptureLedgerLine { id: string; sourceId: string; currency: string; projectId: string | null; documentId: string | null; amountMinor: string; kind: CaptureKind; classification: 'mapped' | 'capital_spending' | 'overhead' | 'unmapped' | 'unknown' }
+/** Keep the ledger's original order within each requested project. */
+export function groupCaptureLinesByProject<T extends { projectId: string | null }>(ids: readonly string[], lines: readonly T[]): Map<string, T[]> {
+  const grouped = new Map(ids.map(id => [id, [] as T[]]));
+  for (const line of lines) {
+    const projectId = line.projectId;
+    if (projectId !== null) grouped.get(projectId)?.push(line);
+  }
+  return grouped;
+}
 type CaptureClassification = 'mapped' | 'unmapped' | 'capital_spending' | 'unknown';
 /** Unknown evidence wins, followed by mapped and capital; any other related line is unmapped. */
 export function classifyCaptureSources(sources: ReadonlyArray<{ id: string }>, lines: ReadonlyArray<Pick<CaptureLedgerLine, 'documentId' | 'classification'>>): Record<string, CaptureClassification> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyCaptureSources, collectPages, proposeCapture, reconcileCapture, revisionsMatch } from './captureHistory';
+import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, proposeCapture, reconcileCapture, revisionsMatch } from './captureHistory';
 
 const source = (id: string, extra = {}) => ({ id, sourceId: 'binding', version: 'v1', kind: 'supplier_invoice' as const, state: 'invoiced' as const, projectIds: ['p'], supplierId: 's', currency: 'USD', faceMinor: '100', faceScale: 2, lines: [], familyId: 'f', purchaseId: null, ...extra });
 
@@ -33,6 +33,30 @@ describe('#2286 purchase-source account classification', () => {
     expect(Object.values(classifications)).toHaveLength(1000);
     expect(Object.values(classifications).every(value => value === 'mapped')).toBe(true);
     expect(identityReads).toBeLessThanOrEqual(30_000);
+  });
+});
+
+describe('#2286 purchase report project lines', () => {
+  it('keeps each project’s lines in input order and leaves unrelated lines out', () => {
+    const lines = [
+      { id: 'first', projectId: 'p' }, { id: 'other', projectId: 'q' },
+      { id: 'second', projectId: 'p' }, { id: 'unassigned', projectId: null },
+    ];
+    const groups = groupCaptureLinesByProject(['p', 'q', 'empty'], lines);
+    expect(groups.get('p')).toEqual([lines[0], lines[2]]);
+    expect(groups.get('q')).toEqual([lines[1]]);
+    expect(groups.get('empty')).toEqual([]);
+  });
+
+  it('does not re-scan 15,000 lines for each of 1,000 projects', () => {
+    let reads = 0;
+    const projects = Array.from({ length: 1000 }, (_, id) => String(id));
+    const lines = Array.from({ length: 15000 }, (_, index) => ({
+      get projectId() { reads += 1; return String(index % 1000); },
+    }));
+    const groups = groupCaptureLinesByProject(projects, lines);
+    expect(groups.get('0')).toHaveLength(15);
+    expect(reads).toBeLessThanOrEqual(30_000);
   });
 });
 
