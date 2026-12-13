@@ -251,6 +251,7 @@ const ProfileSettings: React.FC = () => {
         action={<SettingsSaveAction describedBy={SAVE_NO_CHANGES_ID} />}
       >
         <SettingsSection
+          id="language"
           title={pt('sections.language', 'Language and format')}
           description={pt('sections.languageSub', 'How the app speaks to you and shows numbers and times.')}
           notice={<>
@@ -353,6 +354,7 @@ const ProfileSettings: React.FC = () => {
           </SettingRow>
         </SettingsSection>
         <SettingsSection
+          id="device"
           title={pt('sections.device', 'On this device')}
           description={pt('sections.deviceSub', 'These stay on this device.')}
         >

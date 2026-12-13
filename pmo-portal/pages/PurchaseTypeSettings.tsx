@@ -77,6 +77,7 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const list = types.data ?? [];
   return (
     <SettingsSection
+      id="types"
       title={t('settings.listTitle', 'Types')}
       description={t('settings.listSub', 'These are your own types. Rename, add or retire them. Only types marked as having a rental period can be extended.')}
       notice={<>

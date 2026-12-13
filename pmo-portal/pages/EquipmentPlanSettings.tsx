@@ -84,6 +84,7 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const none = Object.keys(draft).length === 0;
   return (
     <SettingsSection
+      id="monthly-plan"
       title={t('settings.switchTitle', 'Use the monthly plan')}
       description={t('settings.switchSub', "When on, planners list the month's equipment and services.")}
       notice={<>
@@ -122,6 +123,7 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const list = categories.data ?? [];
   return (
     <SettingsSection
+      id="categories"
       title={t('settings.categoriesTitle', 'Plan categories')}
       description={t('settings.categoriesSub', 'Your own list. Rename, add or retire them.')}
       notice={<>
