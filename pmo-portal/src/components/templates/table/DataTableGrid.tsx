@@ -133,6 +133,8 @@ export function DataTableGrid<Row>({
   const { t } = useTranslation();
   const gridI18n = useGridI18n();
   const primaryKey = columns[0]?.key;
+  // The leftover width goes to the column that names the row: the first primary column, else the first column.
+  const fillIndex = Math.max(0, columns.findIndex((col) => col.kind === 'primary'));
   // The identity column starts pinned; a person may unpin it from its header menu.
   const [pinnedLeft, setPinnedLeft] = useState<string[]>(() => (primaryKey ? [primaryKey] : []));
   const columnPinning = useMemo<ColumnPinningState>(
@@ -254,7 +256,7 @@ export function DataTableGrid<Row>({
           headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
           cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip!', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap' : 'whitespace-normal!'),
-          fillWidth: colIndex === 0,
+          fillWidth: colIndex === fillIndex,
         },
         header: ({ column }) => (hint
           // A header's own hover hint (its definition) stays on the library header.
