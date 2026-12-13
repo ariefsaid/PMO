@@ -21,6 +21,7 @@ import { useFocusTrap } from '@/src/hooks/useFocusTrap';
 import { useAssistantPanel, type TranscriptEntry, type TrailStep } from '@/src/hooks/useAssistantPanel';
 import { useAgentAttachments } from '@/src/hooks/useAgentAttachments';
 import type { AgentThreadListItem } from '@/src/lib/db/agentThreads';
+import { AGENT_THREADS_PAGE_SIZE } from '@/src/lib/agentThreadsPage';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { repositories } from '@/src/lib/repositories';
 import type { AgentRunStatus } from '@/src/lib/agent/runtime/port';
@@ -293,24 +294,49 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   const [threads, setThreads] = useState<AgentThreadListItem[]>([]);
   const [threadsLoading, setThreadsLoading] = useState(false);
   const [threadsError, setThreadsError] = useState(false);
+  const [threadsHaveMore, setThreadsHaveMore] = useState(false);
+  const [threadsLoadingMore, setThreadsLoadingMore] = useState(false);
+  const [threadsMoreError, setThreadsMoreError] = useState(false);
+  const historyRequest = useRef(0);
 
   const toggleHistory = useCallback(() => {
     setHistoryOpen((wasOpen) => {
       const next = !wasOpen;
+      const request = ++historyRequest.current;
       if (next) {
         setThreadsLoading(true);
         setThreadsError(false);
-        void repositories.agentRun.listThreads()
+        setThreadsLoadingMore(false);
+        setThreadsMoreError(false);
+        void repositories.agentRun.listThreads(0)
           .then((rows) => {
+            if (request !== historyRequest.current) return;
             setThreads(rows);
+            setThreadsHaveMore(rows.length === AGENT_THREADS_PAGE_SIZE);
             setActiveThreadId(runId ? rows.find((thread) => thread.latestRunId === runId)?.id ?? null : null);
           })
-          .catch(() => setThreadsError(true))
-          .finally(() => setThreadsLoading(false));
+          .catch(() => { if (request === historyRequest.current) setThreadsError(true); })
+          .finally(() => { if (request === historyRequest.current) setThreadsLoading(false); });
       }
       return next;
     });
   }, [runId]);
+
+  const loadOlderThreads = useCallback(() => {
+    if (threadsLoadingMore || !threadsHaveMore) return;
+    const request = historyRequest.current;
+    setThreadsLoadingMore(true);
+    setThreadsMoreError(false);
+    void repositories.agentRun.listThreads(threads.length)
+      .then((rows) => {
+        if (request !== historyRequest.current) return;
+        setThreads((previous) => [...previous, ...rows]);
+        setThreadsHaveMore(rows.length === AGENT_THREADS_PAGE_SIZE);
+        if (runId) setActiveThreadId((previous) => previous ?? rows.find((thread) => thread.latestRunId === runId)?.id ?? null);
+      })
+      .catch(() => { if (request === historyRequest.current) setThreadsMoreError(true); })
+      .finally(() => { if (request === historyRequest.current) setThreadsLoadingMore(false); });
+  }, [runId, threads.length, threadsHaveMore, threadsLoadingMore]);
 
   const handleOpenThread = useCallback(
     (threadId: string, latestRunId: string | null) => {
@@ -326,6 +352,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
       if (latestRunId !== null) {
         void openThread(latestRunId, threadId);
       }
+      ++historyRequest.current;
       setHistoryOpen(false);
     },
     [openThread],
@@ -713,7 +740,15 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               </p>
             )}
             {!threadsLoading && !threadsError && (
-              <ThreadList threads={threads} activeThreadId={activeThreadId} onOpen={handleOpenThread} />
+              <>
+                <ThreadList threads={threads} activeThreadId={activeThreadId} onOpen={handleOpenThread} />
+                {threadsMoreError && <p role="alert" className="px-4 py-2 text-sm text-destructive-text">{t('loadConversationsError', "Couldn't load your conversations.")}</p>}
+                {threadsHaveMore && (
+                  <button type="button" onClick={loadOlderThreads} disabled={threadsLoadingMore} className="min-h-10 px-4 py-2 text-sm text-foreground hover:bg-accent disabled:opacity-50">
+                    {threadsLoadingMore ? t('loadingConversations', 'Loading conversations…') : t('loadOlderConversations', 'Load older conversations')}
+                  </button>
+                )}
+              </>
             )}
           </>
         )}
