@@ -20,6 +20,7 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { trackProjectTabViewed } from '@/src/lib/analytics';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useProjectOverviewRead } from '@/src/hooks/useProjectOverviewRead';
+import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -168,6 +169,8 @@ const ProjectDetail: React.FC = () => {
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  // The Tasks tab only needs the route ID, so start its shared read with the project record.
+  useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
   // Start the shared budget read with the project and overview reads, before their responses arrive.
   useProjectBudgetPositions(projectId && secondaryReady ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
