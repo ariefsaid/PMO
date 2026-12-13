@@ -97,7 +97,8 @@ try {
       const index = baseline.routes.findIndex((row) => row.route === ceiling.route && row.role === ceiling.role);
       const lowered = lowerBudget(ceiling, actual);
       const matched = lowered.first === actual.first && lowered.total === actual.total;
-      const wasScrolled = index >= 0 && baseline.routes[index].scrolled === true;
+      const previous = index >= 0 ? baseline.routes[index] : undefined;
+      const wasScrolled = previous?.scrolled === true && previous.first === lowered.first && previous.total === lowered.total;
       const row = { route: ceiling.route, role: ceiling.role, first: lowered.first, total: lowered.total, ...((matched || wasScrolled) ? { scrolled: true } : {}) };
       if (index < 0) baseline.routes.push(row); else baseline.routes[index] = row;
     }

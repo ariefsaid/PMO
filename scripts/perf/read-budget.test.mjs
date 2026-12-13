@@ -21,6 +21,15 @@ test('report mode prints target overruns and missing baselines without failing, 
   assert.equal(reportBudget({ first: 9, total: 20 }, ceiling, true, true).failed, false);
   assert.equal(reportBudget({ first: 8, total: 15 }, ceiling, false, true).failed, true);
 });
+test('the CI runner defaults to reporting and exposes the blocking switch', () => {
+  const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('./check-read-budget.sh', import.meta.url), 'utf8');
+  const spec = readFileSync(new URL('../../pmo-portal/e2e/PERF-BUDGET-001-read-budget.spec.ts', import.meta.url), 'utf8');
+  assert.match(ci, /continue-on-error: \$\{\{ !inputs\.read_budget_blocking \}\}/);
+  assert.match(ci, /PERF_BUDGET_BLOCKING: \$\{\{ inputs\.read_budget_blocking && '1' \|\| '0' \}\}/);
+  assert.match(shell, /--blocking.*PERF_BUDGET_BLOCKING=1/);
+  assert.match(spec, /process\.env\.PERF_BUDGET_BLOCKING === '1'/);
+});
 test('a captured baseline contains actual scrolled counts and refuses incomplete sweeps', () => {
   const rows = [{ route: '/a', role: 'finance' }, { route: '/b', role: 'admin' }];
   const results = [{ ...rows[0], first: 9, total: 30 }, { ...rows[1], first: 2, total: 4 }];

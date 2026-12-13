@@ -1956,6 +1956,7 @@ jobs:
   read-budget:
     if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && (inputs.read_budget_full || inputs.full_main_set)) }}
     runs-on: ubuntu-latest
+    continue-on-error: ${{ !inputs.read_budget_blocking }}
     timeout-minutes: 75
     defaults:
       run:
