@@ -49,6 +49,13 @@ describe('route-owned repository loading', () => {
     expect(transformed).not.toContain('/src/lib/repositories/alpha.ts');
   });
 
+  it('does not make the overview chunk wait for every repository used by its later panels', () => {
+    const { root, put, graph } = fixture();
+    put('pages/project-detail/OverviewContent.tsx', "import { repositories } from '../../src/lib/repositories'; repositories.alpha.read(); export default {};");
+    const source = "export const open = () => import('./OverviewContent');";
+    expect(transformRouteImports(source, path.join(root, 'pages/project-detail/lazyProjectChunks.ts'), graph)).toBeNull();
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);

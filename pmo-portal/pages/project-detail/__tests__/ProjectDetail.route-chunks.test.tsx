@@ -22,6 +22,7 @@ const routeChunkState = vi.hoisted(() => {
   });
   return {
     loads: {
+      overview: 0,
       budget: 0,
       procurement: 0,
       tasks: 0,
@@ -39,6 +40,10 @@ const routeChunkState = vi.hoisted(() => {
 });
 
 vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
+vi.mock('../OverviewContent', () => {
+  routeChunkState.loads.overview += 1;
+  return { default: () => <div data-testid="overview-content">Overview content</div> };
+});
 vi.mock('@/src/hooks/useProjectStageEntries', () => ({
   useProjectStageEntries: () => ({ data: [], isLoading: false, error: null }),
   useStageEntryMutations: () => ({ redate: { mutateAsync: vi.fn() }, addSkipped: { mutateAsync: vi.fn() } }),
@@ -176,6 +181,7 @@ describe('ProjectDetail route panel loading', () => {
   it('keeps the project header and task action usable while loading only the selected panel', async () => {
     const { default: ProjectDetail } = await import('../ProjectDetail');
     expect(routeChunkState.loads).toMatchObject({
+      overview: 0,
       budget: 0,
       procurement: 0,
       tasks: 0,
@@ -238,5 +244,9 @@ describe('ProjectDetail route panel loading', () => {
     expect(routeChunkState.loads.workOrders).toBe(1);
     expect(routeChunkState.loads.tasks).toBe(1);
     expect(header).toBeInTheDocument();
+    expect(routeChunkState.loads.overview).toBe(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(await screen.findByTestId('overview-content')).toBeInTheDocument();
+    expect(routeChunkState.loads.overview).toBe(1);
   });
 });

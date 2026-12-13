@@ -189,8 +189,6 @@ export default defineConfig({
     : {}),
   plugins: [startupGraph(), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
     '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
-    '/': ['src/lib/repositories/expenseClaims.ts'],
-    '/approvals': ['src/lib/repositories/expenseClaims.ts'],
   }), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
     alias: [

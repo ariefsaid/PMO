@@ -22,6 +22,8 @@ import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
 import { SECTION_PANELS } from './admin/panels';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { ADMINISTRATION_SECTIONS, administrationNavigationSections, canEnterAdministrationSection, type AdministrationNavGroup } from '@/src/components/shell/navRegistry';
 
 export type { AdministrationSection } from './admin/sectionLabels';
@@ -49,6 +51,7 @@ function administrationSectionForPath(pathname: string): AdministrationSection |
 
 const isOperatorSection = (section: AdministrationSection): boolean =>
   ADMINISTRATION_SECTIONS.some((entry) => entry.id === section && entry.audience === 'operator');
+const preloadSection = (section: AdministrationSection) => { void SECTION_PANELS[section].preload(); };
 
 const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: string }> = ({ section, title }) => {
   const { t } = useTranslation();
@@ -73,6 +76,7 @@ export const AdministrationNavigation: React.FC<{
   showAllSettingsLink?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
+  const preloadOnIntent = useDeferredRoutePreload(preloadSection, useAfterFirstData());
   const listed = sections;
   const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : section && section !== 'all-settings' && isOperatorSection(section) ? [section] : [];
   // Below the side-navigation width (768px) every section sits in one picker.
@@ -120,9 +124,9 @@ export const AdministrationNavigation: React.FC<{
         to={`/administration/${id}`}
         aria-current={section === id ? 'page' : undefined}
         className={sideLinkClass(section === id)}
-        // Hover/focus starts the section's panel download, so the switch renders at once (#3243, same as Rail.tsx).
-        onPointerOver={() => void SECTION_PANELS[id].preload()}
-        onFocus={() => void SECTION_PANELS[id].preload()}
+        // Speculation starts only after first content and an idle frame.
+        onPointerOver={() => preloadOnIntent(id)}
+        onFocus={() => preloadOnIntent(id)}
       >
         {label(id)}
       </Link>

@@ -2,7 +2,7 @@ import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload
 import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
 import { preloadAdministrationSection } from './pages/admin/panels';
-import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
+import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 
 export const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
 export const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
@@ -160,12 +160,12 @@ const PRELOAD_RULES: PreloadRule[] = [
         chunks,
         namespaces: PROJECT_TAB_NAMESPACES[path.split('/').pop() ?? ''] ?? ['project', 'commonPages']
     })),
-    { path: '/projects/:projectId/overview', chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
+    { path: '/projects/:projectId/overview', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
     { path: '/projects/:projectId/:tab', chunks: [ProjectDetail], namespaces: ['project', 'supplyRisk', 'workOrders', 'status', 'commonPages'] },
-    { path: '/projects/:projectId', chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
+    { path: '/projects/:projectId', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
     { path: '/sales', chunks: [SalesPipeline], namespaces: ['sales'] },
     // /sales/:id redirects to /projects/:projectId — start that download now.
-    { path: '/sales/:opportunityId', chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
+    { path: '/sales/:opportunityId', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
     { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
     { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
     { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'] },

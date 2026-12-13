@@ -20,6 +20,7 @@ import type { Area } from './projectDetailAreas';
  * It lives in its own tiny module — importing it must NOT pull the tab
  * implementations into the entry chunk; the only static import is the helper.
  */
+export const OverviewContent = lazyWithPreload(() => import('./OverviewContent'));
 export const BudgetTab = lazyWithPreload(() => import('./tabs/BudgetTab'));
 export const ProcurementTab = lazyWithPreload(() => import('./tabs/ProcurementTab'));
 export const MaterialsTab = lazyWithPreload(() => import('./tabs/MaterialsTab'));
