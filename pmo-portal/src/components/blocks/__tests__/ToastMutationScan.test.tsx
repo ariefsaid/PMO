@@ -34,4 +34,26 @@ describe('toast placement does not scan the whole document for unrelated changes
     view.rerender(<Host open={false} />);
     await waitFor(() => expect(toast).toHaveAttribute('data-dialog-open', 'false'));
   });
+
+  it('does not rescan all overlays for unrelated page changes while a drawer is open', async () => {
+    render(<ToastProvider><Drawer open title="Claim" onClose={() => undefined}><div /></Drawer></ToastProvider>);
+    const toast = document.querySelector<HTMLElement>('[data-toast-container]')!;
+    await waitFor(() => expect(toast).toHaveAttribute('data-overlay-drawer', 'true'));
+    const scan = vi.spyOn(document, 'querySelectorAll');
+    const node = document.createElement('div');
+    await act(async () => { document.body.append(node); await Promise.resolve(); });
+    await act(async () => { node.remove(); await Promise.resolve(); });
+    expect(scan.mock.calls.filter(([selector]) => selector.includes('aria-modal'))).toHaveLength(0);
+    expect(toast).toHaveAttribute('data-overlay-drawer', 'true');
+  });
+
+  it('still remeasures when content inside the open drawer header changes', async () => {
+    render(<ToastProvider><Drawer open title="Claim" onClose={() => undefined}><div /></Drawer></ToastProvider>);
+    const toast = document.querySelector<HTMLElement>('[data-toast-container]')!;
+    await waitFor(() => expect(toast).toHaveAttribute('data-overlay-drawer', 'true'));
+    const header = document.querySelector<HTMLElement>('[data-drawer-header]')!;
+    vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({ bottom: 100 } as DOMRect);
+    await act(async () => { header.append(document.createElement('span')); await Promise.resolve(); });
+    await waitFor(() => expect(toast.style.getPropertyValue('--toast-top-inset')).toBe('112px'));
+  });
 });
