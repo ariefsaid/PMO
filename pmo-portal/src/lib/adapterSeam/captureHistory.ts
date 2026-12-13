@@ -18,6 +18,23 @@ export interface CaptureSource {
   needsUndo?: CaptureHold[]; recordedByPmo?: boolean; familyIncomplete?: boolean; reference?: string | null; supplierReference?: string | null; supplierName?: string | null; date?: string | null; description?: string | null; lines?: CaptureLine[] | null; missing?: string[];
 }
 export interface CaptureLedgerLine { id: string; sourceId: string; currency: string; projectId: string | null; documentId: string | null; amountMinor: string; kind: CaptureKind; classification: 'mapped' | 'capital_spending' | 'overhead' | 'unmapped' | 'unknown' }
+type CaptureClassification = 'mapped' | 'unmapped' | 'capital_spending' | 'unknown';
+/** Unknown evidence wins, followed by mapped and capital; any other related line is unmapped. */
+export function classifyCaptureSources(sources: ReadonlyArray<{ id: string }>, lines: ReadonlyArray<Pick<CaptureLedgerLine, 'documentId' | 'classification'>>): Record<string, CaptureClassification> {
+  const rank: Record<CaptureClassification, number> = { unmapped: 0, capital_spending: 1, mapped: 2, unknown: 3 };
+  const byDocument = new Map<string, CaptureClassification>();
+  for (const line of lines) {
+    const id = line.documentId;
+    if (id === null) continue;
+    const next = line.classification === 'unknown' || line.classification === 'mapped' || line.classification === 'capital_spending'
+      ? line.classification : 'unmapped';
+    const previous = byDocument.get(id);
+    if (previous === undefined || rank[next] > rank[previous]) byDocument.set(id, next);
+  }
+  const result: Record<string, CaptureClassification> = {};
+  for (const source of sources) result[source.id] = byDocument.get(source.id) ?? 'unknown';
+  return result;
+}
 export interface CaptureScope { sourceId: string; projectId: string; currency: string; scale: number; accountScope: string; generation: string; asOf: string }
 export interface CaptureProposal { id: string; version: string; sourceId: string; generation: string; outcome: 'propose' | 'matched' | 'remainder'; familyId?: string; projectId?: string; purchaseId?: string; reason?: string; needsUndo?: CaptureHold[] }
 const valid = (s: string | null | undefined): s is string => typeof s === 'string' && s.trim().length > 0;
