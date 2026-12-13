@@ -20,4 +20,15 @@ it('the inspection file caller batches unique ids through the real repository an
   await act(async () => { await result.current.refetch(); });
   await waitFor(() => expect(result.current.data).toBe(files));
   expect(h.files).toHaveBeenNthCalledWith(2, ['i1', 'i2']);
+  expect(h.files).toHaveBeenCalledTimes(2);
+});
+
+it('reads files for thirty inspections through one batch call', async () => {
+  h.files.mockReset().mockResolvedValue([]);
+  const ids = Array.from({ length: 30 }, (_, index) => `i${String(index).padStart(2, '0')}`);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useInspectionFilesBatch(ids), { wrapper });
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(h.files).toHaveBeenCalledExactlyOnceWith(ids);
 });
