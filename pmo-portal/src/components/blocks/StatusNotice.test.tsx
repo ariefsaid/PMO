@@ -40,4 +40,9 @@ describe('StatusNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Payment is held. Review the receipt.');
   });
 
+  it('keeps an inline error recovery control in its status region', () => {
+    render(<StatusNotice tone="error" role="status" aria-label="Unavailable" className="flex-row"><span>Unavailable</span><button>Retry</button></StatusNotice>);
+    expect(screen.getByRole('status', { name: 'Unavailable' })).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+  });
+
 });

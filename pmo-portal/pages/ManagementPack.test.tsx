@@ -50,10 +50,11 @@ const renderPage = () => {
 };
 
 describe('Management pack money display (#1260, #1437)', () => {
-  it('keeps the reports title and project table in the same page card', async () => {
+  it('shows the reports header above the framed project table in the dashboard', async () => {
     renderPage();
     const table = await screen.findByRole('table', { name: 'Project' });
-    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toContainElement(table);
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    expect(table.closest('[data-slot="card"]')).not.toBeNull();
   });
   it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
     vi.mocked(useManagementPackEarned).mockClear();

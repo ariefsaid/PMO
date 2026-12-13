@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@/src/components/blocks/Avatar';
@@ -644,13 +645,13 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       )}
       {state === 'error' && (
         invalidRange ? (
-          <div role="alert" aria-live="assertive" className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3.5">
+          <StatusNotice tone="error" role="alert" aria-live="assertive" className="flex-row items-center gap-3">
             <Icon name="alert" className="size-5 shrink-0 text-destructive" />
             <div className="flex-1">
               <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', "Couldn't load Reports")}</div>
               <div className="mt-px text-control text-muted-foreground">{t('managementPack.invalidRange', 'Choose a start month on or before the as-at month, at most 24 months apart.')}</div>
             </div>
-          </div>
+          </StatusNotice>
         ) : (
           <ListState
             variant="error"
@@ -685,10 +686,10 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
             <span className="ml-2 text-control font-normal text-muted-foreground">{t('finance:managementPack.exclTax', 'excl. tax')}</span>
           </h2>
           {invoiceCountStatus === 'error' && (
-            <div
+            <StatusNotice tone="error"
               role="status"
               aria-label={invoiceCountsUnavailableLabel}
-              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive-text"
+              className="mb-3 flex-row flex-wrap items-center justify-between gap-2"
             >
               <span>{invoiceCountsUnavailableLabel}</span>
               <Button
@@ -700,7 +701,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
               >
                 {retryInvoiceCountsLabel}
               </Button>
-            </div>
+            </StatusNotice>
           )}
           <AutoPagedDataTable
             rows={filteredRows}

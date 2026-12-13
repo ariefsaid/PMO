@@ -27,10 +27,6 @@
   "pmo-portal/pages/IncidentDetail.tsx": {
     "<div role=\"status\" data-testid=\"incident-escalated\" className=\"mb-4 rounded-lg border border-border bg-card p-3 text-control\">": 1
   },
-  "pmo-portal/pages/ManagementPack.tsx": {
-    "<div role=\"alert\" aria-live=\"assertive\" className=\"flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3.5\">": 1,
-    "className=\"mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive-text\"": 1
-  },
   "pmo-portal/pages/MasterData.tsx": {
     "<div role=\"status\" className=\"mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control\">": 1,
     "<section key={w.id} role=\"group\" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className=\"rounded-lg border border-border bg-card p-3\">": 1
