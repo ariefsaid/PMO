@@ -127,6 +127,7 @@ until their move lands.
 | `GateNotice` | Block | A readiness or separation-of-duties notice banner (`blocked` alert or `ready` advisory), full or inline | An action is withheld by a rule or ready to proceed | `pages/ProcurementDetails.tsx` |
 | `AttentionRow` | Block | A compact framed row pairing a person's details with a status or recovery action | An attention queue needs consistent rows with their actions | `pages/approvals/PushAttentionSection.tsx` |
 | `SelectableTile` | Block | A keyboard-accessible queue choice with an announced selected state | A queue opens the selected item beside or below its list | `pages/approvals/ApprovalQueue.tsx` |
+| `InlinePreviewPanel` | Block | A framed surface for details revealed beneath a list row | A disclosure opens a record or approval preview in place | `pages/procurement/ProcurementListRow.tsx` |
 | `StatusNotice` | Block | A framed neutral, warning or error message with caller-controlled announcement semantics | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
 | `AccessDenied` | Block | A centred page-level access-denied or not-found card with a single Back action | A role reaches a page it cannot open or a record is missing | `src/components/finance/FinanceAccessDenied.tsx` |
 | `HelpPopover` | Block | A `?` trigger button backed by shadcn `Popover` that opens a short explanation | A figure, column or setting needs an interactive help note | `pages/ExecutiveDashboard.tsx` |

@@ -1,3 +1,4 @@
+import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useMemo, useState } from 'react';
@@ -391,9 +392,9 @@ export const ApprovalsQueue: React.FC = () => {
                 </ApprovalRow>
 
                 {isExpanded && (
-                  <div id={panelId} className="mb-2 rounded-lg border border-border bg-secondary/20 p-2">
+                  <InlinePreviewPanel compact id={panelId}>
                     <TimesheetApprovalPreview sheet={sheet} surface="inline" />
-                  </div>
+                  </InlinePreviewPanel>
                 )}
               </div>
             );
