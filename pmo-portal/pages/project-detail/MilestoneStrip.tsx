@@ -1,3 +1,4 @@
+import { Input } from '@/src/components/shadcn/input';
 import React, { useState } from 'react';
 import { getYear } from 'date-fns/getYear';
 import { parseISO } from 'date-fns/parseISO';
@@ -631,12 +632,12 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
       {editing && (
         <div className="mt-2 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <input
+            <Input
               type="number"
               min={0}
               max={100}
               aria-label={t('projectDetail.milestones.editInputPct', 'Edit progress override')}
-              className="h-8 w-[72px] rounded-md border border-input bg-background px-2.5 text-sm tabular focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-8 w-[72px] tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               value={inputVal}
               onChange={(e) => {
                 setInputVal(e.target.value);
