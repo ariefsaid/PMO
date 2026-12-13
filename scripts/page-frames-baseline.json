@@ -212,8 +212,7 @@
   },
   "pmo-portal/pages/project-detail/MilestoneStrip.tsx": {
     "<div className=\"flex flex-col divide-y divide-border/70 rounded-md border border-border\">": 1,
-    "className={`relative min-w-0 rounded-md border bg-background/60 p-3 ${\n        isCurrent ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border'\n      }`}": 1,
-    "<div className=\"absolute right-0 top-9 z-10 min-w-[176px] rounded-md border border-border bg-card p-1 shadow-sm\">": 1
+    "className={`relative min-w-0 rounded-md border bg-background/60 p-3 ${\n        isCurrent ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border'\n      }`}": 1
   },
   "pmo-portal/pages/project-detail/ProjectAttention.tsx": {
     ": <span tabIndex={0} data-testid=\"project-attention-count\" className=\"inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground\">{visibleItems.length}</span>}": 1
