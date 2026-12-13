@@ -288,6 +288,7 @@ const PayablesPage: React.FC = () => {
     tilesLabel: t('financeHub:hub.payablesFigures', 'Payables figures'),
     figures: [
       {
+        iconName: 'dollar' as const, iconTone: 'info' as const,
         label: t('financeHub:hub.toPaySuppliers', 'To pay suppliers'),
         help: t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.'),
         sub: isPending || isError ? undefined : supplierCaption,
@@ -296,6 +297,7 @@ const PayablesPage: React.FC = () => {
         unavailableReason: toPay || isPending || isError ? undefined : t('financeHub:hub.fix.payables.unknownCount', { defaultValue: payablesPosition.payablesUnknownCount === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: payablesPosition.payablesUnknownCount }),
       },
       ...((agePending || ageError || oldest) ? [{
+        iconName: 'clock' as const, iconTone: 'warning' as const,
         label: t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age'),
         sub: t('financeHub:hub.invoiceAgeContext', 'since supplier invoice date'),
         value: agePending ? t('ui.listState.loading', 'Loading…') : ageError || oldest?.ageDays === null || !oldest ? '—' : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays }),
