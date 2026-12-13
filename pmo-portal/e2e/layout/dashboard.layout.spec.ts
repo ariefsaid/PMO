@@ -46,14 +46,15 @@ test('@layout AC-FAA-010: long Indonesian money values stay fully visible in Exe
   const expectedShortAmount = expectedShortIdUsd(33_050_000);
   const expectedExactAmount = formatExactMoney('33050000', 'USD', 'id-ID', { wholeUnits: true })!;
   const companyFigures = page.getByRole('region', { name: 'Angka perusahaan' });
-  const desktopTile = companyFigures.getByText('Kontrak berjalan · di luar pajak', { exact: true }).locator('xpath=../..');
-  const visibleAmount = desktopTile.locator('div.tabular > span[aria-hidden="true"]');
+  // The tile's label and its basis ("di luar pajak") are two lines of one tile; the tile root carries both.
+  const desktopTile = companyFigures.locator('[data-kpi-tile]').filter({ hasText: 'Kontrak berjalan' }).filter({ hasText: 'di luar pajak' });
+  const visibleAmount = desktopTile.locator('[data-figure-tier] > span[aria-hidden="true"]');
   await expect(desktopTile).toBeVisible();
   await expectMoneyFits(desktopTile, visibleAmount, expectedShortAmount, expectedExactAmount);
 
   await page.setViewportSize({ width: 390, height: 844 });
   // #1403: KPITile keeps its full-surface link beside the content wrapper, so scope to the tile root.
-  const phoneSpendLink = desktopTile.locator('..').getByRole('link');
+  const phoneSpendLink = desktopTile.getByRole('link');
   await expect(phoneSpendLink).toBeVisible();
   await waitForFonts(page);
   await expectMoneyFits(desktopTile, visibleAmount, expectedShortAmount, expectedExactAmount);

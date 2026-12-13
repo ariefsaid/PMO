@@ -66,7 +66,8 @@ const companyReady: Route['ready'] = async (page, _width, language) => {
   // near the viewport (#3180), so the person scrolls to the Sales card, as they would, before its figures exist.
   await page.getByTestId('sales-overview').scrollIntoViewIfNeeded();
   const weighted = page.getByText(language === 'id' ? 'Pipeline terbobot' : 'Weighted pipeline', { exact: true }).locator('xpath=..');
-  await expect(weighted.locator('.tabular').filter({ hasText: /75[.,]2/ }).first()).toBeVisible();
+  // The shared Figure part marks a standalone money figure with data-figure-tier, not .tabular.
+  await expect(weighted.locator('.tabular, [data-figure-tier]').filter({ hasText: /75[.,]2/ }).first()).toBeVisible();
   const analysis = page.getByText(language === 'id' ? 'Analisis' : 'Analysis', { exact: true });
   if (await analysis.isVisible().catch(() => false)) await analysis.click();
   await expect(page.getByTestId('kpi-win-rate')).toHaveText(/95(?:[.,]0)?%/);
@@ -125,7 +126,7 @@ const ROUTES: Route[] = [
     // digits) with the exact amount as the figure's title (T5, the home-tile contract): the weighted
     // total of the IDR fixture, 75,185,000,000, renders as "IDR 75.2B" on the desktop tiles. The
     // 390px phone layout keeps the full amount on the card.
-    const figure = width === 390 ? p.locator('main .tabular').filter({ hasText: /5,457,143,000/ }).first() : p.getByTestId('pipeline-weighted-total');
+    const figure = width === 390 ? p.locator('main .tabular, main [data-figure-tier]').filter({ hasText: /5,457,143,000/ }).first() : p.getByTestId('pipeline-weighted-total');
     await expect(figure).toContainText(width === 390 ? /5,457,143,000/ : /75\.2B/);
     await expect(figure).toBeVisible();
   }, widths: WIDTHS, bahasaWidths: [] },
