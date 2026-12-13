@@ -224,7 +224,7 @@ describe('directory server pagination', () => {
     renderPage();
     expect(dataRowCount()).toBe(50);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
-    expect(range()).toHaveTextContent('1–50 of 120');
+    expect(range()).toHaveTextContent('Showing 1 to 50 of 120');
     expect(screen.getByRole('combobox', { name: 'Rows per page' })).toHaveValue('50');
     // The first call is page 1 with the page size — no whole-list read.
     expect(h.state.pageCalls[0]).toMatchObject({ page: 1, pageSize: 50 });
@@ -237,27 +237,27 @@ describe('directory server pagination', () => {
     expect(prev).toBeDisabled();
 
     await userEvent.click(next);
-    expect(range()).toHaveTextContent('51–100 of 120');
+    expect(range()).toHaveTextContent('Showing 51 to 100 of 120');
     expect(rowFor('person-051@meridian.example')).toBeInTheDocument();
     expect(screen.queryByText('person-001@meridian.example')).not.toBeInTheDocument();
     expect(prev).toBeEnabled();
 
     await userEvent.click(next);
-    expect(range()).toHaveTextContent('101–120 of 120');
+    expect(range()).toHaveTextContent('Showing 101 to 120 of 120');
     expect(next).toBeDisabled();
     expect(dataRowCount()).toBe(20);
 
     await userEvent.click(prev);
-    expect(range()).toHaveTextContent('51–100 of 120');
+    expect(range()).toHaveTextContent('Showing 51 to 100 of 120');
   });
 
   it('a search change resets to page 1 and applies the term on the server', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    expect(range()).toHaveTextContent('51–100 of 120');
+    expect(range()).toHaveTextContent('Showing 51 to 100 of 120');
 
     await userEvent.type(screen.getByLabelText(/Search users/i), 'Person 001');
-    await waitFor(() => expect(range()).toHaveTextContent('1–1 of 1'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 1 of 1'));
     const last = h.state.pageCalls.at(-1)!;
     expect(last).toMatchObject({ page: 1, search: 'Person 001' });
     expect(screen.getByText('person-001@meridian.example')).toBeInTheDocument();
@@ -266,7 +266,7 @@ describe('directory server pagination', () => {
   it('corrects a page that has gone out of range back to the last page holding rows', async () => {
     const view = renderPage();
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    expect(range()).toHaveTextContent('51–100 of 120');
+    expect(range()).toHaveTextContent('Showing 51 to 100 of 120');
 
     // The org shrinks under the reader (a concurrent removal) to a single page.
     act(() => { h.state.all = h.state.all.slice(0, 50); });
@@ -280,7 +280,7 @@ describe('directory server pagination', () => {
       </QueryClientProvider>,
     );
 
-    await waitFor(() => expect(range()).toHaveTextContent('1–50 of 50'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 50 of 50'));
     expect(dataRowCount()).toBe(50);
   });
 
@@ -334,7 +334,7 @@ describe('sole-Admin predicate is per org and independent of page/search', () =>
 
     // A search that narrows to just that person still resolves them as the only active Admin.
     await userEvent.type(screen.getByLabelText(/Search users/i), 'person-001');
-    await waitFor(() => expect(range()).toHaveTextContent('1–1 of 1'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 1 of 1'));
     const row = rowFor('person-001@meridian.example');
     expect(within(row).getByText(/only active Admin/i)).toBeInTheDocument();
     await openRowMenu('person-001@meridian.example');
@@ -545,7 +545,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.click(managerButton);
 
     expect(h.state.focusCalls).toContain('u-060');
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
     const target = rowFor('person-060@meridian.example');
     expect(target).toBeInTheDocument();
     expect(target.style.outline).toContain('2px');
@@ -554,7 +554,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     const notice = screen.getByTestId('admin-users-focus');
     expect(notice).toHaveTextContent(/Showing Person 060/i);
     await userEvent.click(within(notice).getByRole('button', { name: /Back to your page/i }));
-    expect(range()).toHaveTextContent('1–50 of 120');
+    expect(range()).toHaveTextContent('Showing 1 to 50 of 120');
   });
 
   it('follows your OWN row when you are the manager and it sits on another page', async () => {
@@ -566,7 +566,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
 
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
     expect(h.state.focusCalls).toContain('u-060');
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
     expect(rowFor('person-060@meridian.example').style.outline).toContain('2px');
   });
 
@@ -607,15 +607,15 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     // Wait for the debounced term to be COMMITTED to the page's server query, not merely typed.
     await waitFor(() => expect(h.state.pageCalls.at(-1)?.search).toBe('Person'));
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
     await userEvent.click(within(rowFor('person-060@meridian.example')).getByRole('button', { name: 'Person 005' }));
     // The jump must find a person the current search would exclude, so it drops the term.
-    await waitFor(() => expect(range()).toHaveTextContent('1–50 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 50 of 120'));
     await waitFor(() => expect(search).toHaveValue(''));
 
     await userEvent.click(within(screen.getByTestId('admin-users-focus')).getByRole('button', { name: /Back to your page/i }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
     await waitFor(() => expect(search).toHaveValue('Person'));
   });
 
@@ -628,7 +628,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
     const notice = await screen.findByTestId('admin-users-focus');
     expect(notice).toHaveTextContent(/couldn.t find where person 060 is/i);
-    expect(range()).toHaveTextContent('1–50 of 60');
+    expect(range()).toHaveTextContent('Showing 1 to 50 of 60');
 
     await userEvent.click(within(notice).getByRole('button', { name: /^Retry$/i }));
     expect(h.state.focusRefetch).toHaveBeenCalled();
@@ -645,7 +645,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
     const notice = await screen.findByTestId('admin-users-focus');
     expect(notice).toHaveTextContent(/no longer .*directory/i);
-    expect(range()).toHaveTextContent('1–50 of 60');
+    expect(range()).toHaveTextContent('Showing 1 to 50 of 60');
     await userEvent.click(within(notice).getByRole('button', { name: /Back to your page/i }));
     expect(screen.queryByTestId('admin-users-focus')).not.toBeInTheDocument();
   });
@@ -659,7 +659,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
     const notice = await screen.findByTestId('admin-users-focus');
     expect(notice).toHaveTextContent(/finding person 060/i);
-    expect(range()).toHaveTextContent('1–50 of 60');
+    expect(range()).toHaveTextContent('Showing 1 to 50 of 60');
   });
 
   it('renders a manager from another page as their real name (not "No manager")', () => {
@@ -683,11 +683,11 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     renderPage();
 
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
     // Moving on to another page is the user's own action — the jump must not pull them back.
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    expect(range()).toHaveTextContent('101–120 of 120');
+    expect(range()).toHaveTextContent('Showing 101 to 120 of 120');
     expect(rowFor('person-101@meridian.example')).toBeInTheDocument();
     expect(screen.queryByText('person-060@meridian.example')).not.toBeInTheDocument();
   });
@@ -699,11 +699,11 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     renderPage();
 
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
     const search = screen.getByLabelText(/Search users/i);
     await userEvent.type(search, 'Person 001');
-    await waitFor(() => expect(range()).toHaveTextContent('1–1 of 1'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 1 of 1'));
     // The typed term survives: the jump dropped the search once, it does not keep doing so.
     expect(search).toHaveValue('Person 001');
     expect(rowFor('person-001@meridian.example')).toBeInTheDocument();
@@ -720,22 +720,22 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.type(search, 'Person');
     await waitFor(() => expect(h.state.pageCalls.at(-1)?.search).toBe('Person'));
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
     // The jump starts from page 2 under a committed, non-empty search.
     await userEvent.click(within(rowFor('person-060@meridian.example')).getByRole('button', { name: 'Person 005' }));
-    await waitFor(() => expect(range()).toHaveTextContent('1–50 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 50 of 120'));
 
     // Keep using the directory; both a new page and a new search stick.
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
     await userEvent.type(screen.getByLabelText(/Search users/i), 'Person 001');
-    await waitFor(() => expect(range()).toHaveTextContent('1–1 of 1'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 1 to 1 of 1'));
 
     // Back is still the context the jump started from, not where browsing ended.
     await userEvent.click(within(screen.getByTestId('admin-users-focus')).getByRole('button', { name: /Back to your page/i }));
     await waitFor(() => expect(search).toHaveValue('Person'));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
   });
 
   it('an explicit second jump to the SAME person applies again and saves its own return context', async () => {
@@ -747,18 +747,18 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
 
     // First jump starts from page 1.
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
     // Browse to page 3; the first jump is not re-enforced.
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
-    expect(range()).toHaveTextContent('101–120 of 120');
+    expect(range()).toHaveTextContent('Showing 101 to 120 of 120');
 
     // A second, explicit jump to the same identity must still take effect.
     await userEvent.click(within(rowFor('person-101@meridian.example')).getByRole('button', { name: 'Person 060' }));
-    await waitFor(() => expect(range()).toHaveTextContent('51–100 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
     // ...and its way back is page 3, where THIS jump started — not the first jump's page 1.
     await userEvent.click(within(screen.getByTestId('admin-users-focus')).getByRole('button', { name: /Back to your page/i }));
-    expect(range()).toHaveTextContent('101–120 of 120');
+    expect(range()).toHaveTextContent('Showing 101 to 120 of 120');
   });
 
   it('a superseded target never moves the page when its location is no longer the current one', async () => {
@@ -775,7 +775,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.click(within(rowFor('person-001@meridian.example')).getByRole('button', { name: 'Person 060' }));
     // The first target is still being located; follow a different manager instead.
     await userEvent.click(within(rowFor('person-002@meridian.example')).getByRole('button', { name: 'Person 110' }));
-    await waitFor(() => expect(range()).toHaveTextContent('101–120 of 120'));
+    await waitFor(() => expect(range()).toHaveTextContent('Showing 101 to 120 of 120'));
 
     // The first target's answer becomes available later; it is not the current target, so the
     // directory stays on the latest jump's page.
@@ -789,7 +789,7 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
         </ToastProvider>
       </QueryClientProvider>,
     );
-    expect(range()).toHaveTextContent('101–120 of 120');
+    expect(range()).toHaveTextContent('Showing 101 to 120 of 120');
     expect(rowFor('person-110@meridian.example')).toBeInTheDocument();
   });
 });

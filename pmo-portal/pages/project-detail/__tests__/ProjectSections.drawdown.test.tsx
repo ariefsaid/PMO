@@ -7,10 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectSections from '../ProjectSections';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
-import { OverviewContent, ContractCascade, ProcurementTab, TasksTab, DocumentsTab, BillingTab, BudgetTab } from '../lazyProjectChunks';
-
-// The overview and contract parts load lazily; load them first so the first render is not cold (#3524).
-await Promise.all([OverviewContent, ContractCascade, ProcurementTab, TasksTab, DocumentsTab, BillingTab, BudgetTab].map((part) => part.preload()));
 
 const state = vi.hoisted(() => ({
   role: "Finance",
@@ -96,7 +92,8 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
     state.role = 'Finance';
     const setArea = vi.fn();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area="overview" setArea={setArea} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open budget' }));
+    // The overview part loads lazily and the first render is cold (#3524): allow it more than the default 1 s.
+    fireEvent.click(await screen.findByRole('button', { name: 'Open budget' }, { timeout: 10_000 }));
     expect(setArea).toHaveBeenCalledWith('budget');
   });
 
