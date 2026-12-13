@@ -4,6 +4,12 @@ import { render, screen } from '@testing-library/react';
 import { StatusNotice } from './StatusNotice';
 
 describe('StatusNotice', () => {
+  it('keeps an icon and status message together in a row', () => {
+    render(<StatusNotice tone="neutral" density="roomy" layout="row" role="status"><span aria-hidden>•</span>Checking access</StatusNotice>);
+    expect(screen.getByRole('status')).toHaveClass('flex-row', 'items-start', 'gap-2.5');
+    expect(screen.getByRole('status')).toHaveTextContent('Checking access');
+  });
+
   it('keeps the requested announcement role and a focusable validation summary', () => {
     const ref = React.createRef<HTMLDivElement>();
     render(<StatusNotice ref={ref} tone="error" role="alert" tabIndex={-1}>Review the values</StatusNotice>);

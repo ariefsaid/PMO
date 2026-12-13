@@ -1,7 +1,4 @@
 {
-  "pmo-portal/pages/Administration.tsx": {
-    "className=\"flex items-start gap-2.5 rounded-lg border border-border bg-secondary/35 px-3.5 py-3 text-control text-muted-foreground\"": 1
-  },
   "pmo-portal/pages/BillingBoard.tsx": {
     "className=\"block min-h-11 rounded-md border border-border bg-card p-3 text-control hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2\"": 1
   },

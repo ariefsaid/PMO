@@ -8,12 +8,14 @@ export interface StatusNoticeProps extends React.HTMLAttributes<HTMLDivElement> 
   density?: 'compact' | 'inset' | 'roomy';
   /** The lighter error frame used for inline operation failures. */
   subtle?: boolean;
+  /** Align an icon and message in a compact row. */
+  layout?: 'stack' | 'row';
   /** Keep text and recovery controls in normal block flow. */
   flow?: boolean;
 }
 
 /** A framed status or error message, with the caller owning its announcement role. */
-export const StatusNotice = React.forwardRef<HTMLDivElement, StatusNoticeProps>(function StatusNotice({ tone, density = 'compact', subtle = false, flow = false, className, ...props }, ref) {
+export const StatusNotice = React.forwardRef<HTMLDivElement, StatusNoticeProps>(function StatusNotice({ tone, density = 'compact', subtle = false, layout = 'stack', flow = false, className, ...props }, ref) {
   return <Card ref={ref} className={cn(
     'gap-0 rounded-md border px-3 py-2 text-sm ring-0',
     density === 'inset' && 'overflow-visible rounded-lg p-3 text-control',
@@ -24,6 +26,7 @@ export const StatusNotice = React.forwardRef<HTMLDivElement, StatusNoticeProps>(
     tone === 'error' && (subtle
       ? 'block overflow-visible border-destructive/25 bg-destructive/[0.04] text-destructive-text'
       : 'border-destructive/30 bg-destructive/[0.06] text-destructive-text'),
+    layout === 'row' && 'flex-row items-start gap-2.5',
     flow && 'block overflow-visible',
     className,
   )} {...props} />;
