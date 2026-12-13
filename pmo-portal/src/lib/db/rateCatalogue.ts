@@ -55,7 +55,7 @@ export async function listCataloguePage(projectId: string, itemPage: number, rat
     .order('effective_from', { referencedTable: 'rates' }).order('id', { referencedTable: 'rates' })
     .range(itemFrom, itemFrom + 20).range(rateFrom, rateFrom + 10, { referencedTable: 'rates' });
   if (error) fail(error);
-  const received = (data ?? []) as unknown as Array<CatalogueItem & { rates: CatalogueRate[] }>;
+  const received = (data ?? []) as Array<CatalogueItem & { rates: CatalogueRate[] }>;
   const visible = received.slice(0, 20);
   return {
     items: visible.map(({ rates: _rates, ...item }) => item),

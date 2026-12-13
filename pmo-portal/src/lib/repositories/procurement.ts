@@ -65,7 +65,7 @@ import { getPurchaseOrderSettings, setPurchaseOrderSettings } from '@/src/lib/db
 import { getMayReadPurchaseCases, getMayOrderPurchases, getOrderJobRoles, setOrderJobRoles } from '@/src/lib/db/orderJobRoles';
 import { getPoNeededByRequired, setPoNeededByRequired, getProcurementNeededBy, setProcurementNeededBy } from '@/src/lib/db/procurementNeededBy';
 import { wrap } from './repositoryErrors';
-import type { supabase } from '@/src/lib/supabase/client';
+import type { AppSupabaseClient } from '@/src/lib/supabase/clientType';
 import { dispatchCreate } from './repositoryDispatch';
 import type { ProcurementFileRepository, ProcurementListOptions, ProcurementRepository } from './contracts/procurement';
 
@@ -96,7 +96,7 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
   }
 }
 
-export const sessionProcurementReads = { list: (client: typeof supabase, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: typeof supabase) => wrap(() => getProcurementHeadline(client)) };
+export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient) => wrap(() => getProcurementHeadline(client)) };
 
 export const procurementRepository: ProcurementRepository = {
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),
