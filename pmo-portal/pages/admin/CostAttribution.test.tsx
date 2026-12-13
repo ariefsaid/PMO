@@ -149,6 +149,7 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     const dialog = await fillNewRule();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Preview effect' }));
     const table = await within(dialog).findByRole('table', { name: /Preview/ });
+    expect(within(table).getByRole('columnheader', { name: 'Amount' })).toBeVisible();
     expect(h.preview).toHaveBeenCalledWith(expect.objectContaining({
       rule_key: null, name: 'Overhead to Alpha', account: 'Salary - RIS', effective_from: '2025-01-01',
       targets: [{ project_id: 'p1', percent: 100 }],

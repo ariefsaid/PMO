@@ -1,7 +1,8 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { cn } from '@/src/lib/ui/cn';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
@@ -171,7 +172,7 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
       {lines.length === 0 && <p className="text-muted-foreground">{t('noLines', 'No lines yet. Add what the project needs this month.')}</p>}
       {/* The lines are one table: a line reads as a row; a line being added or edited (or one with a field to fix) opens in place as its form. */}
       {lines.length > 0 && <div className="-mx-[var(--panel-inset)] overflow-x-auto">
-        <table className="w-full border-collapse text-control" aria-label={t('lines', 'Lines')}>
+        <Table containerClassName="contents" className="w-full border-collapse text-control" aria-label={t('lines', 'Lines')}>
           {!narrow && <thead><tr className="h-[var(--table-head-height)] whitespace-nowrap border-b border-border bg-surface-table-head text-left font-semibold">
             <th scope="col" className={cellX}>{t('line.description', 'What is needed')}</th>
             {hasWorkOrder && <th scope="col" className={cellX}>{t('line.workOrder', 'Work order')}</th>}
@@ -251,7 +252,7 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
               {narrow && <span className="mr-2">{t('total', 'Month total')}</span>}{totalHidden ? '—' : money(total)}</td>
             {!narrow && <td />}
           </tr></tfoot>
-        </table>
+        </Table>
       </div>}
       <ConfirmDialog open={confirmApprove} title={t('approveTitle', 'Approve this plan?')} description={t('approveBody', 'This creates {{count}} Draft rental orders, one per line. Each goes through the normal approval. Approving again creates nothing more.', { count: lines.length })}
         confirmLabel={t('approveConfirm', 'Approve and create orders')} loading={m.approve.isPending}

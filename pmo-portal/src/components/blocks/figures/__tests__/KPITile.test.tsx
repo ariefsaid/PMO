@@ -20,7 +20,9 @@ describe('KPITile', () => {
     const valueLine = tile.querySelector('[data-band-value-line]')!;
     expect(valueLine).toContainElement(within(tile).getByText('$12.4M'));
     expect(valueLine).not.toContainElement(within(tile).getByText('This month $0'));
-    expect(within(tile).getByRole('button', { name: 'Details' })).toBeInTheDocument();
+    const action = within(tile).getByRole('button', { name: 'Details' });
+    expect(action).toBeInTheDocument();
+    expect(valueLine).not.toContainElement(action);
   });
 
   it('keeps the coloured icon in a joined standalone figure strip', () => {

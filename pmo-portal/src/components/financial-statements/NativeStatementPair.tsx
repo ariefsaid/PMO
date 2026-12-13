@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { memo, useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -330,7 +331,7 @@ function StatementTable({ headingId, lines, account, valueColumns, presentation,
       tabIndex={0}
       className="relative max-h-[75dvh] min-w-0 overflow-auto rounded-lg border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <table aria-labelledby={headingId} className="w-full border-separate max-sm:block border-spacing-0">
+      <Table containerClassName="contents" aria-labelledby={headingId} className="w-full border-separate max-sm:block border-spacing-0 text-[length:inherit]">
         <thead className="max-sm:hidden">
           <tr>
             <th scope="col" className={cn(HEADER_CELL, 'z-[3] text-left')}>{account}</th>
@@ -345,7 +346,7 @@ function StatementTable({ headingId, lines, account, valueColumns, presentation,
             : row(line, false))}
         </tbody>
         {footer !== null && <tfoot className="max-sm:block">{row(footer, true)}</tfoot>}
-      </table>
+      </Table>
     </div>
   );
 }

@@ -100,6 +100,7 @@ describe('PlanVsActualChart', () => {
     render(<MemoryRouter><PlanVsActualChart projects={[p({ id: 'a', name: 'Alpha', contract_value: 2000, spent: 500 })]} currency="USD" /></MemoryRouter>);
     expect(screen.getByRole('img', { name: /plan vs actual/i })).toBeInTheDocument();
     const table = screen.getByRole('table', { name: /plan vs actual/i });
+    expect(table.closest('.sr-only')).not.toBeNull();
     expect(table).toHaveTextContent('Alpha');
     expect(table).toHaveTextContent('$2,000');
     expect(table).toHaveTextContent('$500');

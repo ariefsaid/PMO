@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
-import { FieldError } from '@/src/components/ui';
+import { FieldError } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';

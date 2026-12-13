@@ -59,6 +59,7 @@ describe('monthly equipment plan page (#2700)', () => {
     h.plans = [plan()];
     renderPage();
     await pickProject();
+    expect(screen.getByRole('table', { name: 'Lines' })).toContainElement(screen.getByTestId('plan-line'));
     expect(screen.getByTestId('plan-line').textContent?.replace(/\s/g, ' ')).toContain('IDR 1,500');
     expect(screen.getByTestId('plan-total').textContent?.replace(/\s/g, ' ')).toContain('IDR 3,000');
   });

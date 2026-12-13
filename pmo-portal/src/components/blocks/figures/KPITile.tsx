@@ -145,7 +145,7 @@ export interface KPIRowProps {
   band?: boolean;
   /** Give a standalone band its own outer frame. */
   framed?: boolean;
-  /** Place captions beneath band values rather than beside them. */
+  /** Place captions and footer content beneath band values rather than beside them. */
   stackCaptions?: boolean;
   /** Size dashboard tiles for the number of figures that are visible. */
   dashboardCount?: number;
@@ -278,7 +278,7 @@ export function KPITile({
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
-    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{footerContent}</div>{stackCaptions && captionLine}</>
+    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}

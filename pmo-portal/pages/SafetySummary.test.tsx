@@ -73,6 +73,9 @@ describe('SafetySummary', () => {
     await userEvent.click(screen.getByTestId('safety-drill-daysWithoutRecord'));
     const panel = screen.getByTestId('safety-detail');
     expect(within(panel).getAllByTestId('safety-detail-row')).toHaveLength(1);
+    const table = within(panel).getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Record', 'Work order']);
+    expect(within(table).getByRole('link', { name: 'Work order' })).toHaveAttribute('href', '/work-orders/w1');
     expect(h.kinds.at(-1)).toBe('days_without_record');
   });
 

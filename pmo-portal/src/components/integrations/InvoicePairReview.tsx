@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -159,7 +160,7 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
 
       {clear.length > 0 && (
         <div>
-          <table className='w-full border-collapse'>
+          <Table containerClassName="contents" className='w-full border-collapse text-[length:inherit]'>
             <thead>
               <tr>
                 <th className={th}>{t('invoicePairs.col.pmo', 'PMO invoice')}</th>
@@ -171,7 +172,7 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
             <tbody>
               {clear.map((r) => <PairRow key={`${r.pmoInvoiceId}:${r.erpInvoiceId}`} row={r} money={money} td={td} />)}
             </tbody>
-          </table>
+          </Table>
           <div className='mt-3'>
             <Button size='sm' onClick={() => setConfirming(true)}>
               {t('invoicePairs.acceptAll', 'Count each once')}

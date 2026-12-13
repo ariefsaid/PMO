@@ -42,6 +42,15 @@ describe('NumberField: numeric, right-aligned tabular, decimal inputmode', () =>
 });
 
 describe('NumberField: fires onChange', () => {
+  it('keeps disabled amounts unchanged when a user attempts to type', async () => {
+    const onChange = vi.fn();
+    render(<NumberField label="Amount" value="125" onChange={onChange} disabled />);
+    const input = screen.getByLabelText('Amount');
+    await userEvent.type(input, '9');
+    expect(input).toHaveValue('125');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('fires onChange with the raw typed value', async () => {
     const onChange = vi.fn();
     render(<NumberField label="Value" value="" onChange={onChange} />);

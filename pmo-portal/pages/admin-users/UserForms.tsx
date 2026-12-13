@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { SelectField, TextField, Combobox, FormSection, useEntityForm, type ComboboxOption } from '@/src/components/ui';
+import { SelectField, TextField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { FormSection, useEntityForm } from '@/src/components/blocks/form';
 import { EntityFormModal, type SubmitError } from '@/src/components/templates/EntityFormModal';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useTranslation } from 'react-i18next';

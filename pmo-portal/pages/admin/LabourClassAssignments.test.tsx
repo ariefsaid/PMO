@@ -46,6 +46,8 @@ describe('AC-NLL-014 crew member classes', () => {
   it('lists each person with their class and period', () => {
     setup();
     const list = screen.getByTestId('labour-class-assignments');
+    expect(list).toHaveRole('table');
+    expect(within(list).getByRole('columnheader', { name: 'Person' })).toBeVisible();
     expect(within(list).getByText('Budi Santoso')).toBeTruthy();
     expect(within(list).getByText('Guard')).toBeTruthy();
   });
