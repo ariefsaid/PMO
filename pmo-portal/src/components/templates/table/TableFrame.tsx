@@ -14,3 +14,8 @@ export const TableFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
     clip && 'overflow-hidden',
   )} {...props} />;
 });
+
+/** A table header that stays in view within a scrolling review frame. */
+export const StickyTableHeader: React.FC<React.HTMLAttributes<HTMLTableSectionElement> & { surface?: 'card' | 'muted' }> = ({ surface = 'card', className, ...props }) => (
+  <thead className={cn('sticky top-0', surface === 'card' ? 'bg-card' : 'bg-muted', className)} {...props} />
+);

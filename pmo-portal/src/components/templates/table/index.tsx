@@ -17,4 +17,4 @@ export { sortTableRows, cycleSort } from './dataTableSort';
 export { dropBlankColumns, isBlankCell } from './dataTableColumns';
 export { PrimaryCell } from './DataTableShared';
 
-export { TableFrame } from './TableFrame';
+export { StickyTableHeader, TableFrame } from './TableFrame';

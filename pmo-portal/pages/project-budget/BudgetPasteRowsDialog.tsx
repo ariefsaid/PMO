@@ -1,5 +1,5 @@
 import { Table } from '@/src/components/shadcn/table';
-import { TableFrame } from '@/src/components/templates/table';
+import { StickyTableHeader, TableFrame } from '@/src/components/templates/table';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -280,7 +280,7 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
             {preview.rows.length > 0 && preview.rows.length <= 500 && (
               <TableFrame inset tabIndex={0} role="region" aria-label={t('budgetPaste.previewLabel', 'Preview')} className="max-h-72 overflow-auto">
                 <Table containerClassName="contents" className="w-full min-w-[32rem] text-left text-sm">
-                  <thead className="sticky top-0 bg-card">
+                  <StickyTableHeader>
                     <tr>
                       <th scope="col" className="px-2 py-1">{t('budgetPaste.col.row', 'Row')}</th>
                       <th scope="col" className="px-2 py-1">{fieldLabel.category}</th>
@@ -288,7 +288,7 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
                       <th scope="col" className="px-2 py-1 text-right tabular tabular-nums">{fieldLabel.amount}</th>
                       <th scope="col" className="px-2 py-1">{t('budgetPaste.col.status', 'Check')}</th>
                     </tr>
-                  </thead>
+                  </StickyTableHeader>
                   <tbody>
                     {preview.rows.map((row) => (
                       <tr key={row.rowNumber} className="border-t border-border">

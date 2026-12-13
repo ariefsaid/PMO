@@ -126,8 +126,7 @@
     "<div className=\"overflow-hidden rounded-lg border border-border bg-card\" aria-label={t('grouped.label', 'Procurements grouped by next step')}>": 1
   },
   "pmo-portal/pages/project-budget/BudgetPasteRowsDialog.tsx": {
-    "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1,
-    "<thead className=\"sticky top-0 bg-card\">": 1
+    "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1
   },
   "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
     "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1,
