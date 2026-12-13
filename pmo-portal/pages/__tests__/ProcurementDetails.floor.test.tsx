@@ -249,6 +249,9 @@ vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({
 
 import ProcurementDetails from '../ProcurementDetails';
 
+// The accounting link dialog is a lazily loaded part; load it before the tests so the dialog is there on the click (#3524).
+await import('../procurement/LinkErpDocumentsDialog');
+
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
