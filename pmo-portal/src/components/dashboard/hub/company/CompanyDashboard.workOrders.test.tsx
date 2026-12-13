@@ -104,6 +104,7 @@ vi.mock('@/src/components/dashboard/restructure/usePeriod', () => ({
 }));
 
 vi.mock('@/src/hooks/useDashboard', () => ({
+  useDashboard: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }),
   useSalesPipeline: () => ({ data: { stages: [], projects: [] }, isPending: false, isError: false, refetch: vi.fn() }),
   useFinanceBudgetReview: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useWinRate: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }),
