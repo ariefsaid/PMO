@@ -283,7 +283,13 @@ function withoutTryAgain(body: React.ReactNode, sentence: string, clause: string
   return body;
 }
 
-const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
+/**
+ * The one frame of a whole-page empty, not-found or locked state: a bordered card with a least height, so the
+ * frame keeps its height whatever the copy. `ListState` (`framed`) and `AccessDenied` both use it.
+ */
+export const EMPTY_PAGE_FRAME = 'flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card px-6 py-10 text-center';
+
+export const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
   <Icon name={name} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
 );
 
@@ -415,7 +421,7 @@ export const ListState: React.FC<ListStateProps> = ({
     <div
       data-testid={testId}
       className={cn(
-        'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
+        framed ? EMPTY_PAGE_FRAME : 'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
         className
       )}
     >

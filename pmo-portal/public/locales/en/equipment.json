@@ -541,6 +541,7 @@
     "title": "People",
     "error": "Couldn't load this person",
     "notFound": "This person was not found",
+    "openExpiring": "Open expiring documents",
     "notFoundSub": "They may have been archived, or you may not have access.",
     "active": "Active",
     "actions": "Person actions",

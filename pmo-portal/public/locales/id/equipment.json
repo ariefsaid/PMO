@@ -545,6 +545,7 @@
     "title": "Personel",
     "error": "Orang ini tidak dapat dimuat",
     "notFound": "Orang ini tidak ditemukan",
+    "openExpiring": "Buka dokumen kedaluwarsa",
     "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
     "active": "Aktif",
     "actions": "Tindakan orang",

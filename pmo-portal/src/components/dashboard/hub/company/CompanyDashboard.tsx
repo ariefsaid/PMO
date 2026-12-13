@@ -556,14 +556,17 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           >
             {healthCard}
             {finance ? owedCard : (
-              <DashboardPair>
+              <DashboardPair fit>
                 {owedCard}
                 <PurchasingCard counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />
               </DashboardPair>
             )}
             {lowerRows}
-            <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
-            <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
+            {/* Two short cards share one row: a card of two lines never spans the page. */}
+            <DashboardPair fit>
+              <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
+              <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
+            </DashboardPair>
             {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
             {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
           </DashboardPage>
