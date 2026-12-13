@@ -11,6 +11,13 @@ export interface NextStepButtonProps extends Omit<ButtonProps, 'variant' | 'size
   icon?: React.ReactNode;
 }
 
+// The outline variant sets its own dark colours, so the dark ones are named here whole.
+const DARK_TONE: Record<Tone, string> = {
+  neutral: 'dark:border-hl-badge-neutral-line dark:bg-hl-badge-neutral', positive: 'dark:border-hl-badge-positive-line dark:bg-hl-badge-positive',
+  warning: 'dark:border-hl-badge-warning-line dark:bg-hl-badge-warning', danger: 'dark:border-hl-badge-danger-line dark:bg-hl-badge-danger',
+  info: 'dark:border-hl-badge-info-line dark:bg-hl-badge-info', accent: 'dark:border-hl-badge-accent-line dark:bg-hl-badge-accent',
+};
+
 /** The next-step button inside a table row: a small outline button with an icon, coloured by the step's state. */
 export const NextStepButton = React.forwardRef<HTMLButtonElement, NextStepButtonProps>(
   ({ tone = 'neutral', icon, className, children, ...rest }, ref) => (
@@ -18,7 +25,7 @@ export const NextStepButton = React.forwardRef<HTMLButtonElement, NextStepButton
       ref={ref}
       variant="outline"
       size="sm"
-      className={cn('border', BADGE_TONE[tone], 'hover:brightness-95 dark:hover:brightness-110', className)}
+      className={cn('border', BADGE_TONE[tone], DARK_TONE[tone], 'hover:brightness-95 dark:hover:brightness-110', className)}
       {...rest}
     >
       {icon ?? <ArrowRightIcon aria-hidden="true" />}
