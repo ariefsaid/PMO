@@ -122,8 +122,9 @@ describe('ExpenseClaimDetail', () => {
 
     const header = screen.getByTestId('record-shell-header-card');
     expect(within(header).getByRole('heading', { name: 'Site visit' })).toBeInTheDocument();
-    const tab = within(header).getByRole('tab', { name: 'Overview' });
-    expect(tab).toHaveAttribute('aria-controls', screen.getByRole('tabpanel', { name: 'Overview' }).id);
+    // A single section shows no tab row; its panel keeps the Overview name.
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Overview' })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Activity' })).getByText('Submitted')).toBeInTheDocument();
   });
   it('renders inside the record template with navigation in the top bar', () => {
