@@ -154,7 +154,10 @@ for (const lang of LANGS) {
         await holdOwnership(page, gate);
         await page.goto(`/sales-invoices/${rows[0].id}`);
         await expect(page.getByTestId('invoice-record')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('record-action-pending')).toBeVisible({ timeout: 8000 });
+        // On a phone the record's primary action sits in the header's closed actions menu (kept mounted), so the held slot
+        // is attached but not painted; from 640px up it is painted in the header.
+        if ((page.viewportSize()?.width ?? 1280) < 640) await expect(page.getByTestId('record-action-pending')).toBeAttached({ timeout: 8000 });
+        else await expect(page.getByTestId('record-action-pending')).toBeVisible({ timeout: 8000 });
         await page.waitForTimeout(400);
         await waitForFonts(page);
         const probe = '[data-testid="invoice-record"] > *:last-child';

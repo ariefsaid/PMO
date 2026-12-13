@@ -120,13 +120,9 @@ async function createOwnProject(admin: Admin, label: string) {
 
 /** The project's area switcher: tabs at ≥768px (md), the labelled select below it. */
 async function openTaskArea(page: Page) {
-  if ((page.viewportSize()?.width ?? 1280) < 768) {
-    await page.getByTestId('mobile-project-area-select').getByRole('combobox').selectOption('tasks');
-    // The Tasks card keeps its layout switch in the toolbar on a phone; it no longer sits behind "Options".
-  } else {
-    await page.getByRole('tab', { name: /tasks/i }).click();
-  }
-  await expect(page.getByRole('tabpanel', { name: /tasks/i }).getByRole('tablist', { name: 'Task view', exact: true }))
+  // The areas are one tab strip at every width; it scrolls sideways on a phone.
+  await page.getByRole('tab', { name: /tasks/i }).click();
+  await expect(page.getByRole('tabpanel', { name: /tasks/i }).getByRole('group', { name: 'Task view', exact: true }))
     .toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
 }
@@ -248,8 +244,10 @@ for (const viewport of VIEWPORTS) {
         await editor.getByLabel('Amount').fill('250');
         await editor.getByRole('button', { name: 'Save', exact: true }).click();
 
-        // GOAL: the line is still the person's to use while the confirmation covers it.
-        await expectControlReachableThroughNotice(page, visibleToast(page, 'Line item updated'), editButton, { expectPaintOver });
+        // GOAL: the line is still the person's to use while the confirmation is up. The Activity column now sits beside
+        // the budget lines at 1280, so the line's Edit button ends left of the notice and the notice no longer paints
+        // over it; the hit test below still proves every point of the control takes the pointer.
+        await expectControlReachableThroughNotice(page, visibleToast(page, 'Line item updated'), editButton, { expectPaintOver: false });
         await editButton.click();
         await expect(editor.getByLabel('Amount')).toBeVisible({ timeout: 10_000 });
       } finally {

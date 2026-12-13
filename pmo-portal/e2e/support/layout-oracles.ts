@@ -148,22 +148,25 @@ export async function assertMinutesHandle(page: Page, width: number) {
 
 export async function assertProjectsDisclosures(page: Page, width: number) {
     // #1983: the filter builder replaced the "Filters" disclosure; its chips wrap inline, so it
-    // must never push the page wider than the viewport. The phone "Options" (views, export, import)
-    // stays a disclosure, and its panel must fit the viewport too.
+    // must never push the page wider than the viewport. At phone width the builder sits in the "Options"
+    // panel (views, filters, export, import), so the panel opens first and the builder is measured inside it.
     const builder = page.getByTestId('project-filter-builder').first();
-    await expect(builder).toBeVisible();
-    await waitForFonts(page);
-    const builderBox = await builder.boundingBox();
-    expect(builderBox).not.toBeNull();
-    expect(builderBox!.x).toBeGreaterThanOrEqual(0);
-    expect(builderBox!.x + builderBox!.width).toBeLessThanOrEqual(width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const checkBuilder = async () => {
+      await expect(builder).toBeVisible();
+      await waitForFonts(page);
+      const builderBox = await builder.boundingBox();
+      expect(builderBox).not.toBeNull();
+      expect(builderBox!.x).toBeGreaterThanOrEqual(0);
+      expect(builderBox!.x + builderBox!.width).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    };
 
     const more = page.getByRole('button', { name: /^Options/ });
     await more.click();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
     const moreRegion = page.getByRole('region', { name: 'Options' });
     await expect(moreRegion).toBeVisible();
+    await checkBuilder();
     const moreBox = await moreRegion.boundingBox();
     expect(moreBox).not.toBeNull();
     expect(moreBox!.x).toBeGreaterThanOrEqual(0);
@@ -622,17 +625,24 @@ export async function assertProjectsTableLayout(page: Page) {
   await expect(page.getByTestId('dt-card-branch')).toBeVisible();
   await expect(page.getByTestId('dt-table-branch')).toHaveCount(0);
   const mobileToolbar = page.getByTestId('projects-mobile-toolbar');
-  const atRiskTab = mobileToolbar.getByRole('tab', { name: 'At risk', exact: true });
+  // On a phone the status views are one select (its "At risk" option is reached by choosing it); it must sit inside the toolbar.
+  const statusSelect = mobileToolbar.getByRole('combobox', { name: 'Status filter' });
+  await expect(statusSelect.locator('option', { hasText: 'At risk' })).toHaveCount(1);
   // The phone keeps the layout switch one tap away, in Options.
   await mobileToolbar.getByRole('button', { name: /^Options/ }).click();
   const boardTab = mobileToolbar.getByTestId('list-page-mobile-view-scroll').getByRole('tab', { name: 'Board', exact: true });
-  await atRiskTab.scrollIntoViewIfNeeded();
+  await statusSelect.scrollIntoViewIfNeeded();
   await boardTab.scrollIntoViewIfNeeded();
-  const statusScrollport = atRiskTab.locator('xpath=../..');
+  const phoneToolbarBox = await mobileToolbar.boundingBox();
   const layoutScrollport = mobileToolbar.getByTestId('list-page-mobile-view-scroll');
-  for (const [tab, scrollport] of [[atRiskTab, statusScrollport], [boardTab, layoutScrollport]] as const) {
-    const portBox = await scrollport.boundingBox();
-    const tabBox = await tab.boundingBox();
+  expect(phoneToolbarBox).not.toBeNull();
+  const selectBox = await statusSelect.boundingBox();
+  expect(selectBox).not.toBeNull();
+  expect(selectBox!.x).toBeGreaterThanOrEqual(phoneToolbarBox!.x - 1);
+  expect(selectBox!.x + selectBox!.width).toBeLessThanOrEqual(phoneToolbarBox!.x + phoneToolbarBox!.width + 1);
+  {
+    const portBox = await layoutScrollport.boundingBox();
+    const tabBox = await boardTab.boundingBox();
     expect(portBox).not.toBeNull();
     expect(tabBox).not.toBeNull();
     expect(tabBox!.x).toBeGreaterThanOrEqual(portBox!.x - 1);
@@ -1241,7 +1251,30 @@ export async function assertCompactProjectHeader(page: Page) {
   await projectDetails.click();
   await expect(page.getByTestId('project-detail-rail')).toBeVisible();
   // No prose in a figure slot: every figure is a money amount, a percentage or an em dash.
-  await expect(stages.first()).toBeVisible();
+  // Contract and Spent are the strip's two stat tiles; the later stages (invoiced, paid ...) are the list below it
+  // and each appears only once its figure is known, so a project with none still has the two tiles.
+  const statTiles = moneyPosition.getByTestId('stat-tile');
+  await expect(statTiles.first()).toBeVisible();
+  for (let i = 0; i < await statTiles.count(); i++) {
+    const tile = statTiles.nth(i);
+    const value = tile.locator('[data-figure-tier]').first();
+    const visible = (await value.evaluate((el) => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('.sr-only, button, [data-testid="fx-equivalent"]').forEach((n) => n.remove());
+      return clone.textContent ?? '';
+    })).trim();
+    expect(visible === '' || FIGURE_TEXT.test(visible), `stat tile ${i} value "${visible}" is a figure or omitted when unknown, never prose`).toBe(true);
+    const box = await tile.evaluate((el) => {
+      const tileBox = el.getBoundingClientRect();
+      const line = el.querySelector('[data-figure-tier]')!.parentElement as HTMLElement;
+      const v = line.getBoundingClientRect();
+      return { overflow: line.scrollWidth - line.clientWidth, left: v.left, right: v.right, tileLeft: tileBox.left, tileRight: tileBox.right, vw: window.innerWidth };
+    });
+    expect(box.overflow, `stat tile ${i} figure fits its box`).toBeLessThanOrEqual(1);
+    expect(box.left, `stat tile ${i} figure stays inside its tile`).toBeGreaterThanOrEqual(box.tileLeft - 0.5);
+    expect(box.right, `stat tile ${i} figure stays inside its tile`).toBeLessThanOrEqual(box.tileRight + 0.5);
+    expect(box.tileRight, `stat tile ${i} stays inside the viewport`).toBeLessThanOrEqual(box.vw + 0.5);
+  }
   const count = await stages.count();
   for (let i = 0; i < count; i++) {
     // The figure is the tile's first dd (label above it, the share-of-contract caption below).

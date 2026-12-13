@@ -123,7 +123,8 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     // ── Mobile BackBar return ────────────────────────────────────────────────────────────────
     // Resize FIRST: below `md` DataTable swaps its desktop table branch for a mobile card list
     // (a different DOM subtree), which discards any scrollTop set before the resize.
-    await page.setViewportSize({ width: 390, height: 420 });
+    // 300px tall: the phone list header is compact now, so a taller window holds the whole short list with nothing to scroll.
+    await page.setViewportSize({ width: 390, height: 300 });
     await waitReady(page);
     await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await page.getByText(titleB).scrollIntoViewIfNeeded();
@@ -135,7 +136,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     // chunk brings its own stylesheet. That stylesheet once re-emitted `.hidden` after the app's
     // responsive utilities and hid this bar on phones (#864 CI), so Back is asserted after it loads.
     await expect(page.getByRole('textbox', { name: 'Meeting minutes' })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: 'Back to Meetings', exact: true }).click();
+    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^meetings$/i }).click();
     await expect(page).toHaveURL(/[?&]project=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=coordination(&|$)/);
     await waitReady(page);

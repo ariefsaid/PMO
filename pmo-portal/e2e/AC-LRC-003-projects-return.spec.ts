@@ -92,7 +92,7 @@ test(
     const mobileScrolledTop = await main.evaluate((el) => el.scrollTop);
     await page.getByTestId('projects-table-container').getByRole('link', { name: 'Innovate Corp HQ Fit-Out', exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Back to Projects', exact: true }).click();
+    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^projects$/i }).click();
     await expect(page).toHaveURL(/[?&]filter=Ongoing/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Innovate/);
     await waitReady(page);

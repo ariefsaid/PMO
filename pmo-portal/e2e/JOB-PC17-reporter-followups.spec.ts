@@ -40,7 +40,7 @@ test('JOB-PC17 Engineer reporter assigns cross-team follow-ups, records the caus
     }
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     await page.getByTestId('incident-root-cause-add').click();
-    await page.getByLabel('Root cause').fill('Unclear handover');
+    await page.getByRole('textbox', { name: 'Root cause' }).fill('Unclear handover');
     await page.getByTestId('incident-root-cause-save').click();
     await expect(page.getByTestId('incident-root-cause')).toContainText('Unclear handover');
     await expect(page.getByTestId('incident-advance')).toHaveCount(0);

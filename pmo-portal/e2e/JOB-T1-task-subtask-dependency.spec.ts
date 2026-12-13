@@ -87,14 +87,14 @@ test('JOB-T1 a task with two subtasks and a dependency shows on the board and th
   await page.getByRole('button', { name: /close/i }).first().click();
 
   // Board: both subtasks are cards in their status column.
-  await page.getByRole('tab', { name: 'Board' }).click();
+  await page.getByRole('button', { name: 'Board' }).click();
   const todo = page.getByTestId('task-col-To Do');
   for (const child of [childOne, childTwo]) {
     await expect(todo.getByRole('button', { name: `Open task ${child}`, exact: true })).toBeVisible({ timeout: 15_000 });
   }
 
   // Timeline: the same work is on the chart, including the parent and the task that depends on it.
-  await page.getByRole('tab', { name: 'Timeline' }).click();
+  await page.getByRole('button', { name: 'Timeline' }).click();
   const timeline = page.getByRole('figure', { name: /Task Gantt timeline/i });
   await expect(timeline).toBeVisible({ timeout: 20_000 });
   for (const name of [childOne, childTwo, parent, after]) {
