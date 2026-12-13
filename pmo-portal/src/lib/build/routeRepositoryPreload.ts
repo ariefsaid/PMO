@@ -165,7 +165,13 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
     if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword || !node.arguments[0] || !ts.isStringLiteral(node.arguments[0])) return;
     const target = graph.resolve(node.arguments[0].text, file);
     if (!target || target.includes('/src/lib/repositories/')) return;
-    const modules = graph.modulesFor(target, file === path.join(graph.root, 'App.tsx'));
+    let modules = graph.modulesFor(target, file === path.join(graph.root, 'App.tsx'));
+    // Budget renders its version lines first. Its other repository consumers belong to the
+    // deferred actuals, drawers and editing flows; warming them here crowds the catalogue
+    // and the budget reader out of the first network wave.
+    if (target === path.join(graph.root, 'pages/project-detail/tabs/BudgetTab.tsx')) {
+      modules = modules.filter((module) => module === '/src/lib/repositories/budget.ts');
+    }
     if (!modules.length) return;
     const indices = modules.map((module) => {
       if (!loaders.has(module)) loaders.set(module, loaders.size);

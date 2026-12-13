@@ -38,6 +38,17 @@ describe('route-owned repository loading', () => {
     expect(load.mock.calls.map((call) => call[0])).toEqual([target]);
   });
 
+  it('warms only the budget reader before the budget tab, leaving secondary repositories lazy', () => {
+    const { root, put, graph } = fixture();
+    put('src/lib/repositories/index.ts', "export const repositories = { budget: lazy(() => import('./budget')), alpha: lazy(() => import('./alpha')) };");
+    put('src/lib/repositories/budget.ts', 'export const budget = {};');
+    put('pages/project-detail/tabs/BudgetTab.tsx', "import { repositories } from '../../../src/lib/repositories'; repositories.budget.read(); repositories.alpha.read(); export default {};");
+    const source = "export const open = () => import('./tabs/BudgetTab');";
+    const transformed = transformRouteImports(source, path.join(root, 'pages/project-detail/lazyProjectChunks.ts'), graph)!;
+    expect(transformed).toContain('/src/lib/repositories/budget.ts');
+    expect(transformed).not.toContain('/src/lib/repositories/alpha.ts');
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);
