@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { FramedList } from '@/src/components/blocks/FramedList';
+import { FramedList, FramedProgressRow } from '@/src/components/blocks/FramedList';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMilestones, useMilestoneMutations } from '@/src/hooks/useMilestones';
@@ -409,17 +409,30 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
     : null;
 
   return (
-    <li
-      className={`grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 ${isCurrent ? 'bg-primary/[0.04] ring-1 ring-primary/15' : ''}`}
-    >
-      <div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+    <FramedProgressRow current={isCurrent} progress={<div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
         <span
           data-testid="milestone-mobile-fill"
           className={`block h-full ${fillClass(milestone, isCurrent, today)}`}
           style={{ width: percentStyle(clampPct(milestone.effective_pct)) }}
         />
-      </div>
-
+      </div>} actions={<>
+        {canDelete && <Button variant="ghost" size="sm" aria-label={`${t('projectDetail.milestones.deleteMilestone', 'Delete phase')} ${milestone.name}`} onClick={onDelete}>
+          {t('projectDetail.milestones.deleteMilestone', 'Delete phase')}
+        </Button>}
+        <span className="text-[14px] font-bold tabular text-foreground">{pct(milestone.effective_pct)}</span>
+        {canEdit && (
+          <button
+            type="button"
+            aria-label={t('projectDetail.milestones.editProgressForName', 'Edit progress for {{name}}', {
+              name: milestone.name,
+            })}
+            className="touch-target inline-flex min-h-8 items-center rounded-sm text-sm font-semibold text-primary-text hover:underline"
+            onClick={onEdit}
+          >
+            {t('projectDetail.milestones.edit', 'Edit')}
+          </button>
+        )}
+    </>}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className={`text-sm font-semibold ${overdue ? 'text-warning-foreground' : 'text-foreground'}`}>
@@ -450,26 +463,7 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
           )}
         </div>
       </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        {canDelete && <Button variant="ghost" size="sm" aria-label={`${t('projectDetail.milestones.deleteMilestone', 'Delete phase')} ${milestone.name}`} onClick={onDelete}>
-          {t('projectDetail.milestones.deleteMilestone', 'Delete phase')}
-        </Button>}
-        <span className="text-[14px] font-bold tabular text-foreground">{pct(milestone.effective_pct)}</span>
-        {canEdit && (
-          <button
-            type="button"
-            aria-label={t('projectDetail.milestones.editProgressForName', 'Edit progress for {{name}}', {
-              name: milestone.name,
-            })}
-            className="touch-target inline-flex min-h-8 items-center rounded-sm text-sm font-semibold text-primary-text hover:underline"
-            onClick={onEdit}
-          >
-            {t('projectDetail.milestones.edit', 'Edit')}
-          </button>
-        )}
-      </div>
-    </li>
+    </FramedProgressRow>
   );
 };
 

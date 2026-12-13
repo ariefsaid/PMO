@@ -27,3 +27,16 @@ export const FramedListItem = React.forwardRef<HTMLLIElement, React.LiHTMLAttrib
     className,
   )} {...props} />;
 });
+
+/** A progress row keeps its actions on a separate line where the label needs the space. */
+export function FramedProgressRow({ progress, actions, current = false, children, className, ...props }: React.LiHTMLAttributes<HTMLLIElement> & {
+  progress: React.ReactNode;
+  actions: React.ReactNode;
+  current?: boolean;
+}) {
+  return <li className={cn('grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3 px-3 py-3 sm:grid-cols-[64px_minmax(0,1fr)_auto]', current && 'bg-primary/[0.04] ring-1 ring-primary/15', className)} {...props}>
+    {progress}
+    {children}
+    <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-end gap-2 sm:col-span-1">{actions}</div>
+  </li>;
+}

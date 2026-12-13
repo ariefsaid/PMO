@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FramedList, FramedListItem } from './FramedList';
+import { FramedList, FramedListItem, FramedProgressRow } from './FramedList';
 
 describe('FramedList', () => {
   it('retains the list name, rows, responsive classes and ref', () => {
@@ -16,6 +16,14 @@ describe('FramedList', () => {
   it('keeps a progress row and its action in a labelled list', () => {
     render(<FramedList aria-label="Delivery phases"><li>Design <button>Edit progress</button></li></FramedList>);
     expect(screen.getByRole('list', { name: 'Delivery phases' })).toContainElement(screen.getByRole('button', { name: 'Edit progress' }));
+  });
+
+  it('gives progress details room above wrapping actions on a narrow row', () => {
+    render(<FramedList aria-label="Phases"><FramedProgressRow progress={<span>Half</span>} actions={<button>Edit</button>}>Delivery phase</FramedProgressRow></FramedList>);
+    const row = screen.getByRole('listitem');
+    expect(row).toHaveClass('grid-cols-[64px_minmax(0,1fr)]');
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText('Delivery phase')).toBeInTheDocument();
   });
 
   it('keeps separately framed rows and their actions as list items', () => {
