@@ -13,17 +13,13 @@ import { projectOverviewQuery } from '@/src/lib/projectRouteQueries';
  * The flags mirror what the page already asks for: money = may view invoices, commitments = may view procurement,
  * budget = not the delivery lens. The server re-checks every gate under the caller's real role.
  */
-export function useProjectOverviewRead(projectId: string, enabled: boolean, moneyInScope = true) {
+export function useProjectOverviewRead(projectId: string, enabled: boolean) {
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   const may = usePermission();
   const { realRole } = useEffectiveRole();
-  const access = projectOverviewFlags({ may, realRole });
-  // The aggregate calls money RPCs which reject a manager outside this project's existing scope.
-  // Keep its non-money sections available while leaving the server's permission checks unchanged.
-  const flags = moneyInScope ? access : { money: false, commitments: false, budget: false };
   return useQuery({
-    ...projectOverviewQuery(qc, orgId, projectId, flags),
+    ...projectOverviewQuery(qc, orgId, projectId, projectOverviewFlags({ may, realRole })),
     enabled: enabled && Boolean(orgId && projectId),
   });
 }

@@ -85,16 +85,6 @@ describe('useProjectOverviewRead', () => {
     expect(client.getQueryData(['fx-context', 'org-1'])).toBeUndefined();
   });
 
-  it('loads the non-money overview for a manager outside the project money scope', async () => {
-    h.role = 'Project Manager';
-    h.read.mockResolvedValue({ milestones: [], commentCount: 0, fxContext: null });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-    const overview = renderHook(() => useProjectOverviewRead('p1', true, false), { wrapper });
-    await waitFor(() => expect(overview.result.current.isSuccess).toBe(true));
-    expect(h.read).toHaveBeenCalledWith('p1', { money: false, commitments: false, budget: false });
-  });
-
   it('AC-PERF-007 a budget the server says is too big to aggregate is not seeded (the leaf reads it itself)', async () => {
     h.read.mockResolvedValue({ ...OVERVIEW, budgetVersions: null });
     const { client, overview } = setup();
