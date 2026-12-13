@@ -1,5 +1,4 @@
 import { projectsToolbar } from './projects/ProjectsToolbar';
-import { ProjectListActions } from './projects/ProjectListActions';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
@@ -24,7 +23,6 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { trackProjectDetailOpened } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-import ProjectCard from '../components/ProjectCard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { formatExactCents } from '@/src/lib/exactDecimal';
 import { overBudgetTotals } from './projects/overBudgetTotals';
@@ -41,6 +39,8 @@ import {
 } from '@/src/components/templates/table';
 const ProjectCalendarView = React.lazy(() => import('../components/ProjectCalendarView'));
 const ProjectKanbanBoard = React.lazy(() => import('../components/ProjectKanbanBoard'));
+const ProjectCard = React.lazy(() => import('../components/ProjectCard'));
+const ProjectListActions = React.lazy(() => import('./projects/ProjectListActions').then((module) => ({ default: module.ProjectListActions })));
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();
@@ -132,6 +132,7 @@ const Projects: React.FC = () => {
   const [editTarget, setEditTarget] = useState<ProjectWithRefs | null>(null);
   // null = closed; project = archive confirm open.
   const [archiveTarget, setArchiveTarget] = useState<ProjectWithRefs | null>(null);
+  const [actionsRequested, setActionsRequested] = useState(false);
 
   // Row/card drill captures the current list URL + scroll as validated return context
   // via `openRecord` (AC-LRC-003) — the canonical `/projects/:id` route is unchanged
@@ -149,11 +150,11 @@ const Projects: React.FC = () => {
   const rowMenu = (p: ProjectWithRefs): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
     if (canEdit)
-      items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => setEditTarget(p) });
+      items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => { setActionsRequested(true); setEditTarget(p); } });
     if (canArchive)
       items.push({
         label: t('projects.actions.archive', 'Archive'),
-        onClick: () => setArchiveTarget(p),
+        onClick: () => { setActionsRequested(true); setArchiveTarget(p); },
       });
     return items;
   };
@@ -422,7 +423,7 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
-        <CardGrid>
+        <React.Suspense fallback={<ListState variant="loading" shape="cards" />}><CardGrid>
           {pageRows.map((p) => (
             <div
               key={p.id}
@@ -436,14 +437,14 @@ const Projects: React.FC = () => {
                 projectMoney={projectMoney?.[p.id]}
                 moneyPending={moneyPending}
                 moneyError={moneyError}
-                onEdit={canEdit ? (proj) => setEditTarget(proj) : undefined}
+                onEdit={canEdit ? (proj) => { setActionsRequested(true); setEditTarget(proj); } : undefined}
               />
             </div>
           ))}
-        </CardGrid>
+        </CardGrid></React.Suspense>
       )}
 
-      <ProjectListActions
+      {actionsRequested && <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><ProjectListActions
         editTarget={editTarget}
         setEditTarget={setEditTarget}
         archiveTarget={archiveTarget}
@@ -459,7 +460,7 @@ const Projects: React.FC = () => {
           const { headline, detail } = classifyMutationError(err);
           toast(headline, detail, 'warning');
         }}
-      />
+      /></React.Suspense>}
       </ListBody>
     </ListPage>
   );

@@ -39,7 +39,6 @@ import {
   type WorkOrderGroupMode,
 } from './workOrdersListView';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { ListFilterChips } from '../lists/ListFilterChips';
 
 import {
   DataTable,
@@ -51,6 +50,7 @@ import {
   type SortState,
 } from '@/src/components/templates/table';
 const WorkOrderProjectPanels = React.lazy(() => import('./WorkOrderProjectPanels').then((m) => ({ default: m.WorkOrderProjectPanels })));
+const ListFilterChips = React.lazy(() => import('../lists/ListFilterChips').then((m) => ({ default: m.ListFilterChips })));
 const WorkOrderImport = React.lazy(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
 const NewWorkOrderModal = React.lazy(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy'] as const;
@@ -158,6 +158,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     orders: rows.map((row) => [row.id, row.wo_number ?? row.title] as [string, string]),
     showOrder: Boolean(projectId),
   });
+  const filterValues = workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project, discipline: values.discipline, wo: values.wo });
   const groupOptions = workOrderGroupOptions(t, {
     showProject: !projectId,
     showDiscipline: usedDisciplines.length > 0,
@@ -451,13 +452,17 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         resultCount: filtered.length,
       }}
       filterBuilder={filterDefs.length === 0 ? undefined : (
+        <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
         <ListFilterChips
           defs={filterDefs}
-          values={workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project, discipline: values.discipline, wo: values.wo })}
+          values={filterValues}
           onChange={(next) => setFilters({ project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '' })}
           testId="work-orders-filter-chips"
         />
+        </React.Suspense>
       )}
+      deferMobileFilterBuilder
+      activeFilterCount={filterDefs.filter(({ key }) => Boolean(filterValues[key])).length}
       groupConfig={{
         label: t('workOrders:projectBoard.groupBy.label', 'Group by'),
         value: groupMode,

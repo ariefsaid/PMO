@@ -9,8 +9,9 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, exceptionPending: false, exceptionError: false, costPending: false, detailsEnabled: [] as boolean[], retryFigures: vi.fn() }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, exceptionPending: false, exceptionError: false, costPending: false, detailsEnabled: [] as boolean[], retryFigures: vi.fn() }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
@@ -36,6 +37,7 @@ vi.mock('./NewWorkOrderModal', () => {
   return { NewWorkOrderModal: () => <div>Work order form ready</div> };
 });
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
+vi.mock('../lists/ListFilterChips', () => { h.filterLoads++; return { ListFilterChips: () => <div>Work order filters ready</div> }; });
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
@@ -71,6 +73,19 @@ beforeEach(() => {
 afterEach(() => { window.localStorage.clear(); });
 
 describe('the SPK list on the block', () => {
+  it('keeps a shared-link filter count while loading mobile filters only on request', async () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      h.rows[1] = { ...h.rows[1], project_id: 'p2', project_name: 'Tower B' };
+      render(<MemoryRouter initialEntries={['/work-orders?project=p1']}><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      expect(screen.getByTestId('mobile-toolbar-count')).toHaveTextContent('1');
+      expect(h.filterLoads).toBe(0);
+      await userEvent.click(screen.getByRole('button', { name: /Options/ }));
+      expect(await screen.findByText('Work order filters ready')).toBeInTheDocument();
+      expect(h.filterLoads).toBe(1);
+    } finally { window.matchMedia = old; }
+  });
   it('starts the secondary reads only after the rows have had a paint', () => {
     const frames = new Map<number, FrameRequestCallback>();
     let next = 0;

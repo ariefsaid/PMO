@@ -1,4 +1,3 @@
-import { ProjectFilterBuilder } from './ProjectFilterBuilder';
 import React from 'react';
 import type { TFunction } from 'i18next';
 import type { ListExportImportConfig, ListLayoutConfig, ListShowingConfig, ListSearchConfig, ListViewsConfig } from '@/src/components/templates/ListPage';
@@ -9,6 +8,8 @@ import type { useProjectListModel, StatusFilter } from './useProjectListModel';
 import type { ProjectView } from '@/src/hooks/useProjectView';
 
 import type { Column } from '@/src/components/templates/table';
+import { workingSetToQuery } from '@/src/lib/projects/projectFilterQuery';
+const ProjectFilterBuilder = React.lazy(() => import('./ProjectFilterBuilder').then((module) => ({ default: module.ProjectFilterBuilder })));
 const ProjectsTransferActions = React.lazy(() => import('./ProjectsTransferActions'));
 const FILTERS: StatusFilter[] = ['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk'];
 
@@ -27,6 +28,8 @@ export interface ProjectsListConfig {
   searchConfig: ListSearchConfig;
   viewsConfig: ListViewsConfig<StatusFilter>;
   filterBuilder: React.ReactNode;
+  activeFilterCount: number;
+  deferMobileFilterBuilder: boolean;
   showing: ListShowingConfig;
   mobileOptionsLabel: string;
   mobileToolbarTestId: string;
@@ -106,7 +109,9 @@ export function projectsToolbar({
       ariaLabel: t('projects.filters.ariaLabel', 'Status filter'),
       semantics: 'tabs',
     },
-    filterBuilder: <ProjectFilterBuilder model={model} t={t} canViewMoney={canViewMoney} />,
+    filterBuilder: <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><ProjectFilterBuilder model={model} t={t} canViewMoney={canViewMoney} /></React.Suspense>,
+    activeFilterCount: workingSetToQuery(model.workingSet ?? {}, canViewMoney).rules.length,
+    deferMobileFilterBuilder: true,
     showing: {
       shown: filtered.length,
       total: model.all.length,
