@@ -2,6 +2,7 @@
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   listProcurements,
+  getProcurementHeadline,
   listProcurementsByVendor,
   listProcurementsByProject,
   getProjectCommittedSpend,
@@ -95,7 +96,7 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
   }
 }
 
-export const sessionProcurementReads = { list: (client: typeof supabase, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)) };
+export const sessionProcurementReads = { list: (client: typeof supabase, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: typeof supabase) => wrap(() => getProcurementHeadline(client)) };
 
 export const procurementRepository: ProcurementRepository = {
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),

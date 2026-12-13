@@ -17,6 +17,7 @@ import { expensePageQuery } from './routeQueries/useExpenseClaims';
 import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
+import { canShowProcurementHeadline, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
 const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> = {
@@ -95,6 +96,11 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)
       || !can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })
       || (url.searchParams.get('tab') === 'orphans' && ['Admin', 'Finance'].includes(identity.profileRole))) return;
+    const fullQuery = client.getQueryState(procurementsKey(identity.orgId, true, true));
+    if (canShowProcurementHeadline(identity.profileRole, url.search) && !fullQuery?.data && fullQuery?.fetchStatus !== 'fetching') {
+      prefetch(client, identity, { queryKey: procurementHeadlineKey(identity.orgId), queryFn: () => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.headline(sessionClient())) });
+      return;
+    }
     const restricted = listsOwnProjectsOnly(identity.profileRole, identity.builtInRoleKey);
     const order = client.getQueryState<boolean>(['may-order-purchases', identity.orgId]);
     const caseRead = client.getQueryState<boolean>(['purchase-case-read', identity.orgId]);

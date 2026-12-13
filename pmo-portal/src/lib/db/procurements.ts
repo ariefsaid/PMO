@@ -1,6 +1,6 @@
 import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
-import { maskSelection, priceFn, priceSource } from '@/src/lib/priceReadPath';
+import { maskSelection, priceFn, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { fetchAllRowsByKeyset, fetchAllRowsByKeysetRanges } from '@/src/lib/pagedRead';
 import { attachApprovalRoutes } from './approvalRoutes';
@@ -266,6 +266,20 @@ async function ownAndManagedFilter(userId: string, client: typeof supabase = sup
  * scopes rows (FR-DAL-PROC-001). Reads every page by keyset (ordered by id) so the list is never cut at the row cap: the ⌘K CommandPalette record search indexes
  * the full cached list. `status` filters server-side (the approvals queue reads only `Requested`).
  */
+/** The unfiltered list header, using the same RLS-scoped source as the full list. */
+export async function getProcurementHeadline(client: typeof supabase = supabase): Promise<{ total: number; approval: number }> {
+  await waitForPriceVisibility(undefined, true);
+  const source = priceSource('procurements') as 'procurements';
+  const [all, requested] = await Promise.all([
+    client.from(source).select('id', { count: 'exact', head: true }),
+    client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested'),
+  ]);
+  if (all.error) throw toAppError(all.error);
+  if (requested.error) throw toAppError(requested.error);
+  if (all.count === null || requested.count === null) throw new Error('Procurement counts unavailable');
+  return { total: all.count, approval: requested.count };
+}
+
 export async function listProcurements(
   opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
   client: typeof supabase = supabase,
