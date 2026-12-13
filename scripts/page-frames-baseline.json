@@ -60,9 +60,6 @@
   "pmo-portal/pages/YourPlan.tsx": {
     "<div data-testid=\"your-plan-features-card\" className=\"rounded-lg border border-border bg-card\">": 1
   },
-  "pmo-portal/pages/admin/CostAttributionRuleForm.tsx": {
-    "<div className=\"mt-2 max-h-64 overflow-auto rounded-md border border-border\">": 1
-  },
   "pmo-portal/pages/admin/RenameRows.tsx": {
     "<div role=\"list\" aria-label={label} className=\"min-w-0 rounded-lg border border-border bg-card\">": 1
   },
@@ -134,9 +131,6 @@
   },
   "pmo-portal/pages/procurement/list/ProcurementGroupedView.tsx": {
     "<div className=\"overflow-hidden rounded-lg border border-border bg-card\" aria-label={t('grouped.label', 'Procurements grouped by next step')}>": 1
-  },
-  "pmo-portal/pages/project-budget/BudgetModeSwitchDialog.tsx": {
-    "<div className=\"max-h-[42vh] overflow-auto rounded-md border border-border\">": 1
   },
   "pmo-portal/pages/project-budget/BudgetPasteRowsDialog.tsx": {
     "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1,

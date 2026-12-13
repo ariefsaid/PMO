@@ -19,4 +19,9 @@ describe('TableFrame', () => {
     region.focus();
     expect(region).toHaveFocus();
   });
+
+  it('keeps a preview table and its caption together in an inset frame', () => {
+    render(<TableFrame inset className="max-h-64 overflow-auto"><table><caption>Cost preview</caption><tbody><tr><td>Materials</td></tr></tbody></table></TableFrame>);
+    expect(screen.getByRole('table', { name: 'Cost preview' })).toContainElement(screen.getByText('Materials'));
+  });
 });
