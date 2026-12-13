@@ -1,3 +1,4 @@
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -1148,8 +1149,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         </StatusNotice>
       )}
 
-      {canViewBudgetEnforcement && <details className="rounded-lg border border-border bg-card p-3 sm:p-4">
-        <summary className="touch-target cursor-pointer text-sm font-semibold">{t('projectDetail.budget.sourcesEnforcement', 'Sources and budget enforcement')}</summary>
+      {canViewBudgetEnforcement && <DisclosurePanel label={t('projectDetail.budget.sourcesEnforcement', 'Sources and budget enforcement')}>
         <div className="mt-3 space-y-3">
           <p className="text-sm text-muted-foreground">{t('projectDetail.budget.sourceDescription', 'Budget totals come from version line items. Spent comes from project finance. Commitments come from qualifying procurement records. Forecasts use the ERP ledger and estimates for the selected client fiscal year.')}</p>
           <BudgetErpNotice
@@ -1168,7 +1168,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
             }}
           />
         </div>
-      </details>}
+      </DisclosurePanel>}
 
       <Drawer
         open={Boolean(selectedCategory)}

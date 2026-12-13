@@ -1,3 +1,4 @@
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import React, { useMemo, useState } from 'react';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -188,15 +189,12 @@ const SalesPipeline: React.FC = () => {
         />
       </SalesKanbanBoardTaxBasisContext.Provider>
       {!m.isDesktop && ready && (
-        <details data-testid="sales-phone-summary-details" className="mt-4 rounded-lg border border-border bg-card px-4 py-3">
-          <summary className="min-h-11 cursor-pointer py-2 text-control font-semibold">
-            {t('sales:options.figuresLabel', 'Pipeline figures')}
-          </summary>
+        <DisclosurePanel spacious data-testid="sales-phone-summary-details" className="mt-4" label={t('sales:options.figuresLabel', 'Pipeline figures')}>
           <div className="mt-3 space-y-3">
             <PhoneFigures m={m} />
             <NeedsAttentionCard m={m} onOpen={setPreview} compact />
           </div>
-        </details>
+        </DisclosurePanel>
       )}
       <DealPreview m={m} deal={preview} onClose={() => setPreview(null)} />
     </ListPage>
