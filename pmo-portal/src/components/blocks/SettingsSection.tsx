@@ -36,7 +36,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, id, hea
       </div>
       <div data-slot="settings-page-notice" className="empty:hidden" />
       {notice != null && notice !== false && <div className="flex flex-col gap-3 border-b border-border px-4 py-3 empty:hidden">{notice}</div>}
-      {children != null && children !== false && <div data-slot="settings-rows" className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border">{children}</div>}
+      {children != null && children !== false && <div data-slot="settings-rows" className="overflow-hidden rounded-card border border-border bg-card divide-y divide-border">{children}</div>}
       <div data-slot="settings-footer" className="flex justify-end gap-2 px-2 py-2 empty:hidden">{action}</div>
     </section>
   );

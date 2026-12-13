@@ -15,7 +15,7 @@ export function SettingsGroup({ id, title, note, children }: { id: string; title
       tabIndex={-1}
       aria-labelledby={`${id}-title`}
       data-settings-group
-      className="scroll-mt-4 min-w-0 rounded-lg border border-border bg-card focus:outline-none"
+      className="scroll-mt-4 min-w-0 rounded-card border border-border bg-card focus:outline-none"
     >
       <h2 id={`${id}-title`} className="px-4 pt-4 text-group font-semibold tracking-[-0.01em] sm:px-6 sm:pt-5">
         {title}

@@ -302,7 +302,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   commitmentPending = false,
   commitmentError = false,
   onEditProject,
-  editIsPrimary = false,
   primaryAction,
   compact = false,
   editValueRequest = 0,
@@ -584,7 +583,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // Phone keeps the header to one row: Edit moves into the menu there.
   const editInMenu = canEdit && ((compact && !isDesktopHeader) || primaryRendered);
   const editButton = canEdit && !editInMenu ? (
-    <Button variant={editIsPrimary && !primaryRendered ? "primary" : "outline"} size="sm" className="touch-target" onClick={onEditProject}>
+    <Button variant="outline" size="sm" className="touch-target" onClick={onEditProject}>
       <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;

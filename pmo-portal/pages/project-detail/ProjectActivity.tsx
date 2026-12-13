@@ -62,10 +62,10 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
             className={
-              'touch-target touch-target-overlay inline-flex h-[var(--control-height-sm)] items-center whitespace-nowrap rounded-full border px-2.5 text-control font-medium transition-colors ' +
+              'touch-target touch-target-overlay inline-flex h-[var(--control-height-sm)] items-center whitespace-nowrap rounded-badge border px-2.5 text-control font-medium transition-colors ' +
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
               (filter === value
-                ? 'border-primary/30 bg-primary/10 text-nav-active-text'
+                ? 'border-border bg-secondary text-foreground'
                 : 'border-input bg-background text-muted-foreground hover:text-foreground')
             }
           >

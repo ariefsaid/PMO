@@ -128,7 +128,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
     return (
       <div data-skeleton-shape="cards" aria-hidden="true" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-          <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+          <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
             <Skeleton className="h-3 w-1/2" />
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-3 w-3/4" />
@@ -147,7 +147,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-            <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+            <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
               <Skeleton className="h-3 w-1/2" />
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-3 w-3/4" />
@@ -345,7 +345,7 @@ export const ListState: React.FC<ListStateProps> = ({
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
       </div>
     );
-    return framed ? <div data-testid={frameTestId} className={cn('rounded-lg border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
+    return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
   }
 
   if (variant === 'partial') {

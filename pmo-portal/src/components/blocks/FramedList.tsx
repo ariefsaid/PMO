@@ -17,7 +17,7 @@ export const FramedList = React.forwardRef<HTMLUListElement, React.HTMLAttribute
 /** A single surface for grouped lists and their headers or tables. */
 export const ListFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & { clip?: boolean }>(
   function ListFrame({ clip = false, className, ...props }, ref) {
-    return <div ref={ref} className={cn('rounded-lg border border-border bg-card', clip && 'overflow-hidden', className)} {...props} />;
+    return <div ref={ref} className={cn('rounded-card border border-border bg-card', clip && 'overflow-hidden', className)} {...props} />;
   },
 );
 

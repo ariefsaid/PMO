@@ -36,7 +36,7 @@ const LiveCount: React.FC<{ badge: boolean }> = ({ badge }) => {
     <span className={badge ? 'absolute -right-3 -top-1.5 inline-flex' : 'ml-auto inline-flex shrink-0 items-center gap-1.5'}>
       <span
         className={badge
-          ? 'tabular inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold leading-4 text-primary-foreground'
+          ? 'tabular inline-flex min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[0.6875rem] font-semibold leading-4 text-background'
           : 'tabular text-support text-muted-foreground'}
         aria-hidden="true"
       >

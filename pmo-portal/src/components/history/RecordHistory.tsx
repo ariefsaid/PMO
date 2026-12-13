@@ -403,10 +403,10 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
               aria-pressed={kindKey === k.key}
               onClick={() => setOwnKind(k.key)}
               className={
-                'inline-flex h-7 items-center rounded-full border px-2.5 text-sm font-medium transition-colors ' +
+                'inline-flex h-7 items-center rounded-badge border px-2.5 text-sm font-medium transition-colors ' +
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
                 (kindKey === k.key
-                  ? 'border-primary/30 bg-primary/10 text-nav-active-text'
+                  ? 'border-border bg-secondary text-foreground'
                   : 'border-input bg-background text-muted-foreground hover:text-foreground')
               }
             >

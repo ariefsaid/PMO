@@ -59,7 +59,7 @@ const AccessDeniedView: React.FC<AccessDeniedProps> = ({
     role="region"
     aria-label={title}
     className={cn(
-      'flex flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card px-6 py-14 text-center',
+      'flex flex-col items-center justify-center gap-3 rounded-card border border-border bg-card px-6 py-14 text-center',
       className,
     )}
   >

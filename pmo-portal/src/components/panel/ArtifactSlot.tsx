@@ -71,7 +71,7 @@ export const ArtifactSlot: React.FC<ArtifactSlotProps> = ({ payload, runId }) =>
     return (
       <section
         aria-label={composedLabel}
-        className="my-2 rounded-lg border border-border bg-card p-4"
+        className="my-2 rounded-card border border-border bg-card p-4"
       >
         <p className="text-sm text-destructive">
           {t('artifact.validationFailed', "The composed view couldn't be validated — try rephrasing your request.")}
@@ -96,7 +96,7 @@ export const ArtifactSlot: React.FC<ArtifactSlotProps> = ({ payload, runId }) =>
   return (
     <section
       aria-label={composedLabel}
-      className="my-2 rounded-lg border border-border bg-card p-4"
+      className="my-2 rounded-card border border-border bg-card p-4"
     >
       {/* Title heading (FR-CV-016) */}
       <h3 className="mb-3 text-[14px] font-semibold text-foreground">{payload.title}</h3>

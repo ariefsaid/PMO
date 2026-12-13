@@ -222,7 +222,7 @@ export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = f
   };
 
   return (
-    <section aria-label={t('dashboard.winRate.title', 'Win rate')} className={embedded ? 'grid gap-3' : 'rounded-lg border border-border bg-card p-4'}>
+    <section aria-label={t('dashboard.winRate.title', 'Win rate')} className={embedded ? 'grid gap-3' : 'rounded-card border border-border bg-card p-4'}>
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{t('dashboard.winRate.title', 'Win rate')}</h3>
         {!helpInPage && (

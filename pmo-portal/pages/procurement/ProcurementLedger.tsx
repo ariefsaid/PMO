@@ -637,10 +637,10 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
                 aria-pressed={active}
                 onClick={() => setFilter(chip.value)}
                 className={[
-                  'inline-flex h-7 items-center rounded-full border px-[10px] text-sm font-medium transition-colors',
+                  'inline-flex h-7 items-center rounded-badge border px-[10px] text-sm font-medium transition-colors',
                   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   active
-                    ? 'border-primary/30 bg-primary/10 text-[hsl(var(--nav-active-text))]'
+                    ? 'border-border bg-secondary text-foreground'
                     : 'border-input bg-background text-muted-foreground hover:text-foreground',
                 ]
                   .filter(Boolean)

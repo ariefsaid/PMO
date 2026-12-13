@@ -38,7 +38,7 @@ export const FigureCard: React.FC<FigureCardProps> = ({ label, tone = 'neutral',
       {caption && <span className="mt-0.5 block text-label text-muted-foreground">{caption}</span>}
     </>
   );
-  const frame = cn('block min-w-0 rounded-lg border border-border bg-card p-3 text-left', className);
+  const frame = cn('block min-w-0 rounded-card border border-border bg-card p-3 text-left', className);
   return onClick ? (
     <button
       type="button"

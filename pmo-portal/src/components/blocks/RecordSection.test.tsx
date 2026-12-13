@@ -6,7 +6,7 @@ describe('RecordSection', () => {
   it('keeps a flush tinted inset labelled and its action available', () => {
     render(<InsetSection variant="plain" flush tinted aria-label="Task groups"><button>Expand</button></InsetSection>);
     const panel = screen.getByRole('region', { name: 'Task groups' });
-    expect(panel).toHaveClass('rounded-lg', 'border', 'bg-surface');
+    expect(panel).toHaveClass('rounded-card', 'border', 'bg-surface');
     expect(panel).not.toHaveClass('p-4');
     expect(panel).toContainElement(screen.getByRole('button', { name: 'Expand' }));
   });

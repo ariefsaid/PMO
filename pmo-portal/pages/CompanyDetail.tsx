@@ -255,7 +255,7 @@ const CompanyDetail: React.FC = () => {
         icon={(companyDisplayName(company).trim().charAt(0) || '•').toUpperCase()}
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (
-          <Button variant="primary" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
+          <Button variant="outline" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
             <Icon name="pencil" />{t('companyDetail.edit', 'Edit')}
           </Button>
         ) : undefined}

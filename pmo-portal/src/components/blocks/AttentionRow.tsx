@@ -4,7 +4,7 @@ import { cn } from '@/src/lib/ui/cn';
 /** A compact row pairing a person's details with a status or recovery action. */
 export function AttentionRow({ layout = 'spread', justify = 'between', className, ...props }: React.HTMLAttributes<HTMLDivElement> & { layout?: 'spread' | 'inline'; justify?: 'between' | 'start' }) {
   return <div className={cn(
-    layout === 'inline' ? 'flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5' : 'flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5',
+    layout === 'inline' ? 'flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5' : 'flex flex-wrap items-center gap-2 rounded-card border border-border bg-card px-3 py-2.5',
     layout === 'spread' && justify === 'between' && 'justify-between',
     className,
   )} {...props} />;

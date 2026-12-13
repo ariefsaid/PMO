@@ -777,7 +777,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           figuresLabel={extractNodeText(title) ?? ''}
           tiles={[]}
           figureBandAfterOnPhone={dashboardFiguresAfterOnPhone}
-          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
+          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
         >
           {content}
         </DashboardPage>

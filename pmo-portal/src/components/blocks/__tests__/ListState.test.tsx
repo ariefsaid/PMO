@@ -81,7 +81,7 @@ describe('ListState', () => {
 
   it('loading: keeps a compact queue frame around its busy state', () => {
     render(<ListState variant="loading" rows={2} framed="compact" frameTestId="queue" />);
-    expect(screen.getByTestId('queue')).toHaveClass('rounded-lg', 'border-border/70');
+    expect(screen.getByTestId('queue')).toHaveClass('rounded-card', 'border-border/70');
     expect(screen.getByTestId('liststate-loading')).toHaveClass('p-0');
   });
 

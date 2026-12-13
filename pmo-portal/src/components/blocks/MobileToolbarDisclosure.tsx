@@ -210,7 +210,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       >
         <div
           className={cn(
-            'mt-2 w-full min-w-0 max-w-full rounded-lg border border-border bg-card p-3 text-foreground',
+            'mt-2 w-full min-w-0 max-w-full rounded-card border border-border bg-card p-3 text-foreground',
             panelClassName,
           )}
         >

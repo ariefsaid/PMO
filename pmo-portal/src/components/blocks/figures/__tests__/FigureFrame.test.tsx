@@ -13,6 +13,6 @@ describe('FigureFrame', () => {
 
   it('provides a surfaced variant for a responsive details grid', () => {
     render(<FigureFrame surface className="grid grid-cols-2" data-testid="details"><div><dt>Warehouse</dt><dd>Central</dd></div></FigureFrame>);
-    expect(screen.getByTestId('details')).toHaveClass('rounded-lg', 'bg-card', 'p-4', 'grid-cols-2');
+    expect(screen.getByTestId('details')).toHaveClass('rounded-card', 'bg-card', 'p-4', 'grid-cols-2');
   });
 });

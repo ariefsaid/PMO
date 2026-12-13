@@ -226,7 +226,7 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
       >
         <Toolbar scopeNote={scopeNote} />
         {emptyMonth && !emptyMonth.pending && !loading && <EmptyMonth action={emptyMonth.action} />}
-        <EventCalendarContent className="rounded-lg border border-border bg-card" />
+        <EventCalendarContent className="rounded-card border border-border bg-card" />
       </EventCalendar>
       <ConfirmDialog
         open={pendingMove !== null}

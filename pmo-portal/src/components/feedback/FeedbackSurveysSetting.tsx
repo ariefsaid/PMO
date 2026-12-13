@@ -34,7 +34,7 @@ export const FeedbackSurveysSetting: React.FC = () => {
   const pageSave = useSettingsSaveEntry(canAct('manage', 'orgFeedback') ? { dirty: draft !== null && draft !== on, busy: mutation.isPending, reset: () => setDraft(null), save: async () => { if (draft !== null) { await mutation.mutateAsync(draft); setDraft(null); } } } : null);
   const label = t('feedbackSurveys.title', 'Feedback and surveys');
   return (
-    <div className="mt-4 rounded-lg border border-border bg-card px-4 py-3">
+    <div className="mt-4 rounded-card border border-border bg-card px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className="text-control font-medium">{label}</span>
         {canAct('manage', 'orgFeedback') ? (

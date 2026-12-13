@@ -33,7 +33,7 @@ export const FeatureUnavailable: React.FC<FeatureUnavailableProps> = ({
     <div
       data-testid={isOff ? 'feature-unavailable' : 'feature-unavailable-error'}
       role={isOff ? undefined : 'alert'}
-      className="mx-auto flex max-w-[60ch] flex-col items-start gap-3 rounded-lg border border-border bg-card px-5 py-6"
+      className="mx-auto flex max-w-[60ch] flex-col items-start gap-3 rounded-card border border-border bg-card px-5 py-6"
     >
       <span className="grid size-9 place-items-center rounded-full bg-secondary text-muted-foreground">
         <Icon name={isOff ? 'lock' : 'alert'} />
