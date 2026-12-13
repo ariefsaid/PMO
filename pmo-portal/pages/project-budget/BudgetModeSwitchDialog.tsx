@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -136,12 +137,12 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
         <div className="space-y-3">
           <p>{description}</p>
           {stale && (
-            <div role="alert" className="rounded-md border border-warning/40 bg-warning/[0.07] px-3 py-2 text-sm text-foreground">
+            <StatusNotice tone="warning" flow role="alert">
               <p>{t('projectDetail.budget.modeReviewStale', 'The source lines, role, project dates, or fiscal-year calendar changed. Review the current lines before continuing.')}</p>
               <Button variant="outline" size="sm" className="mt-2" onClick={reviewCurrentLines}>
                 {t('projectDetail.budget.reviewCurrentLines', 'Review current lines')}
               </Button>
-            </div>
+            </StatusNotice>
           )}
           {witness.error && <p role="alert" className="text-sm text-destructive-text">{witness.error}</p>}
           {noCalendar && (

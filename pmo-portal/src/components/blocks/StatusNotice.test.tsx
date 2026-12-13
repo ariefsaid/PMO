@@ -27,4 +27,12 @@ describe('StatusNotice', () => {
     expect(notice).toHaveClass('border-destructive/25', 'bg-destructive/[0.04]');
   });
 
+
+  it('keeps a warning recovery action in the natural text flow', () => {
+    render(<StatusNotice tone="warning" flow role="alert"><p>Review the current data.</p><button>Review</button></StatusNotice>);
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveClass('block', 'overflow-visible');
+    expect(notice).toContainElement(screen.getByRole('button', { name: 'Review' }));
+  });
+
 });
