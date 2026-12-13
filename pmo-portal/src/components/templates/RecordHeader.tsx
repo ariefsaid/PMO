@@ -193,7 +193,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
           )}>
             <Heading
               className={cn(
-              'min-w-0 text-section font-semibold max-sm:whitespace-normal max-sm:break-words',
+              'min-w-0 text-page font-semibold max-sm:whitespace-normal max-sm:break-words',
               statusBelowMetaOnMobile
                 ? 'col-span-2 row-start-1 break-words sm:col-span-1 sm:row-start-auto sm:flex-[0_1_auto]'
                 : 'flex-[0_1_auto] truncate',

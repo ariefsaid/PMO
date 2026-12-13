@@ -399,7 +399,9 @@ export function DataTableGrid<Row>({
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
-        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_tbody_tr:not([data-row-id^=group])>td]:h-[53px] [&_tbody_tr[data-row-id^=group]>td]:h-[41px]',
+        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:h-10 [&_tbody_tr[data-row-id^=group]>td]:h-10',
+        // One row height per table: two lines when the first cell carries a name and a second line, else one.
+        columns.some((column) => column.kind === 'primary') ? '[&_tbody_tr:not([data-row-id^=group])>td]:h-14' : '[&_tbody_tr:not([data-row-id^=group])>td]:h-10',
         // Header: faint tint, muted regular type. Column rules are fainter than row rules. A group row takes the wash of its state.
         '[&_th]:font-normal [&_th]:text-muted-foreground [&_th]:border-border/60 [&_td]:border-e-border/60',
         '[&_tbody_tr[data-row-id^=group]>td]:bg-muted/50',

@@ -70,7 +70,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       {headingLevel === 2 ? (
         <h2 className="text-section font-semibold">{title}</h2>
       ) : (
-        <h1 className="text-section font-semibold">{title}</h1>
+        <h1 className="text-page font-semibold">{title}</h1>
       )}
       {count != null && count !== false && ((framed || countAsLine) ? (
         <span data-testid="list-page-count" className="text-xs text-muted-foreground tabular-nums">{count}</span>

@@ -13,10 +13,10 @@ const opts = [
 ];
 
 describe('ViewToggle group semantics (W2-10)', () => {
-  it('renders the underline look even when the segmented appearance is requested, keeping tab interaction', async () => {
+  it('renders the requested segmented appearance while keeping tab interaction', async () => {
     const onChange = vi.fn();
     render(<ViewToggle options={opts} value="count" onChange={onChange} ariaLabel="View" variant="segmented" />);
-    expect(screen.getByRole('tablist', { name: 'View' })).toHaveAttribute('data-variant', 'line');
+    expect(screen.getByRole('tablist', { name: 'View' })).toHaveAttribute('data-variant', 'default');
     await userEvent.click(screen.getByRole('tab', { name: 'By value' }));
     expect(onChange).toHaveBeenCalledWith('value');
   });
