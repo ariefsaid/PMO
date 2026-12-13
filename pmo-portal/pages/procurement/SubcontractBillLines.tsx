@@ -1,3 +1,4 @@
+import { Input } from '@/src/components/shadcn/input';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -82,11 +83,11 @@ export const SubcontractBillLines: React.FC<SubcontractBillLinesProps> = ({ poId
             <li key={r.boq_item_id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
               <label className="flex items-center gap-2">
                 <span className="w-56 truncate"><span className="record-id text-foreground">{r.item_code}</span> <span className="text-muted-foreground">{r.description}</span></span>
-                <input
+                <Input
                   type="text" inputMode="decimal" aria-label={`${r.item_code} ${r.description}`}
                   value={current[r.boq_item_id] ?? ''} disabled={max <= 0}
                   onChange={(e) => edit(r.boq_item_id, r.item_code, e.target.value)}
-                  className="h-8 w-24 rounded-md border border-input bg-background px-2 text-right tabular-nums text-sm outline-none disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="w-24 text-right tabular-nums"
                 />
                 <span className="text-muted-foreground">{r.unit}</span>
               </label>
