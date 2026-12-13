@@ -1,3 +1,4 @@
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
@@ -111,7 +112,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
         actions={
           <div className="flex gap-2">
             {issued && (
-              <Link to="/subcontract-certificates" className="inline-flex items-center rounded-md border px-3 py-1.5 text-sm text-primary-text hover:underline">
+              <Link to="/subcontract-certificates" className={buttonClasses('outline', 'sm')}>
                 {t('subcontract.certificates.link', 'Progress certificates')}
               </Link>
             )}
