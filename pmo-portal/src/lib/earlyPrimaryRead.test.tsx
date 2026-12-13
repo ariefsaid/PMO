@@ -131,17 +131,16 @@ it('uses URL filters for CRM and does not prefetch an unresolved or disabled fea
 });
 
 it('starts the same bounded timesheet window the screen uses after its feature resolves', async () => {
-  const { timesheetWindowFloor, timesheetWindowForWeek, timesheetsQuery } = await import('./routeQueries/useTimesheets');
+  const { timesheetsQuery } = await import('./routeQueries/useTimesheets');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
   reads.timesheets.mockReset().mockResolvedValue([]);
   prefetchPrimaryRoute(client, '/timesheets?week=2020-01-06', identity);
   expect(reads.timesheets).not.toHaveBeenCalled();
   client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { timesheets: true }, states: {} });
   prefetchPrimaryRoute(client, '/timesheets?week=2020-01-06', identity);
-  const floor = timesheetWindowForWeek(timesheetWindowFloor(new Date()), '2020-01-06', 12);
-  await waitFor(() => expect(reads.timesheets).toHaveBeenCalledWith('user-1', { fromWeek: floor }));
-  expect(client.getQueryState(['timesheets', 'org-1', 'user-1', 'from', floor])).toBeDefined();
-  await client.fetchQuery(timesheetsQuery('org-1', 'user-1', floor));
+  await waitFor(() => expect(reads.timesheets).toHaveBeenCalledWith('user-1', { fromWeek: '2019-12-30', toWeek: '2020-01-06' }));
+  expect(client.getQueryState(['timesheets', 'org-1', 'user-1', 'from', '2019-12-30', 'to', '2020-01-06'])).toBeDefined();
+  await client.fetchQuery(timesheetsQuery('org-1', 'user-1', '2019-12-30', '2020-01-06'));
   expect(reads.timesheets).toHaveBeenCalledTimes(1);
 });
 

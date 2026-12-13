@@ -21,6 +21,7 @@ const routeChunkState = vi.hoisted(() => {
     };
   });
   return {
+    realOverview: false,
     loads: {
       overview: 0,
       budget: 0,
@@ -53,9 +54,12 @@ vi.mock('@/src/hooks/useProjectMoneyScope', async (actual) => ({
 vi.mock('../../work-orders/WorkOrdersBoard', () => ({ WorkOrdersBoard: () => { throw routeChunkState.tasksContent; } }));
 
 vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
-vi.mock('../OverviewContent', () => {
+vi.mock('../OverviewContent', async (importOriginal) => {
   routeChunkState.loads.overview += 1;
-  return { default: () => <div data-testid="overview-content">Overview content</div> };
+  const actual = await importOriginal<typeof import('../OverviewContent')>();
+  const Actual = actual.default;
+  // Most tests only need to know the chunk loaded; the milestone-slot test needs the real overview.
+  return { default: (props: React.ComponentProps<typeof Actual>) => routeChunkState.realOverview ? <Actual {...props} /> : <div data-testid="overview-content">Overview content</div> };
 });
 vi.mock('@/src/hooks/useProjectStageEntries', () => ({
   useProjectStageEntries: () => ({ data: [], isLoading: false, error: null }),
@@ -295,6 +299,7 @@ describe('ProjectDetail route panel loading', () => {
   });
   it('waits to load the below-screen billing milestones until their slot approaches', async () => {
     routeChunkState.milestoneRenders = 0;
+    routeChunkState.realOverview = true;
     const oldObserver = globalThis.IntersectionObserver;
     const callbacks: IntersectionObserverCallback[] = [];
     globalThis.IntersectionObserver = class {
@@ -314,7 +319,7 @@ describe('ProjectDetail route panel loading', () => {
       expect(routeChunkState.milestoneRenders).toBe(0);
       act(() => callbacks.forEach((cb) => cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)));
       expect(await screen.findAllByText('Billing milestones ready')).not.toHaveLength(0);
-    } finally { globalThis.IntersectionObserver = oldObserver; }
+    } finally { globalThis.IntersectionObserver = oldObserver; routeChunkState.realOverview = false; }
   });
   it('loads the pipeline details when a pipeline project is opened', async () => {
     routeChunkState.ordersRead.mockClear();
