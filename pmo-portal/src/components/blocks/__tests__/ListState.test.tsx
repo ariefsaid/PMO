@@ -79,6 +79,12 @@ describe('ListState', () => {
     expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('loading: keeps a compact queue frame around its busy state', () => {
+    render(<ListState variant="loading" rows={2} framed="compact" frameTestId="queue" />);
+    expect(screen.getByTestId('queue')).toHaveClass('rounded-lg', 'border-border/70');
+    expect(screen.getByTestId('liststate-loading')).toHaveClass('p-0');
+  });
+
   it('loading: distinguishes the frame identifier from the skeleton identifier', () => {
     render(<ListState variant="loading" framed frameTestId="outer" testId="inner" />);
     expect(screen.getByTestId('outer')).toContainElement(screen.getByTestId('inner'));

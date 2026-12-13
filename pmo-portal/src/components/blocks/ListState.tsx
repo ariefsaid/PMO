@@ -45,8 +45,8 @@ interface ListStateBaseProps {
   actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
-  /** Put a loading silhouette in the standard card frame. */
-  framed?: boolean;
+  /** Put a loading silhouette in the standard card frame, or a compact queue frame. */
+  framed?: boolean | 'compact';
   /** Keep an existing test identifier on the loading frame. */
   frameTestId?: string;
   /** Number of skeleton rows for the loading variant. */
@@ -338,14 +338,14 @@ export const ListState: React.FC<ListStateProps> = ({
         aria-busy="true"
         aria-label={loadingAriaLabel}
         aria-live="polite"
-        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', className)}
+        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', className)}
         style={minHeight ? { minHeight } : undefined}
       >
         <span className="sr-only">{loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
       </div>
     );
-    return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;
+    return framed ? <div data-testid={frameTestId} className={cn('rounded-lg border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
   }
 
   if (variant === 'partial') {
