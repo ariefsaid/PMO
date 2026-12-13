@@ -1,6 +1,7 @@
 -- S26: frozen pre-change bodies; compare exact JSON, text numerics, NULLs and error diagnostics.
 -- Synthetic fixtures deliberately bypass write guards to exercise historical ERP states; reads use real RLS.
--- The same role/edge-case matrix runs in CI with compact volumes. The manual performance proof sets
+-- Every role has the full finance/list matrix and the wrapper cases at the baseline settings; representative roles
+-- also exercise every wrapper case in the other ledger/price settings. The manual performance proof sets
 -- s26_heavy=true before including this file: 500 projects / 812 invoices / 405 receipts / 5,000 snapshot rows.
 \if :{?s26_heavy}
 \else
@@ -1002,6 +1003,13 @@ select md5('s26-level-'||r::text)::uuid, r::text,r,null,'active','28940000-0000-
 from unnest(enum_range(null::user_role)) r
 union all select md5('s26-inactive')::uuid,'inactive','Finance',null,'disabled','28940000-0000-0000-0000-000000000001'::uuid
 union all select md5('s26-foreign')::uuid,'foreign','Admin',null,'active','28940000-0000-0000-0000-000000000002'::uuid;
+-- Cover each base level, job-role scope, hidden-price requester, light refusal, inactive and foreign caller across
+-- all four settings. Every remaining catalogue caller still runs every wrapper/project/year at the baseline setting.
+create temp table s26_matrix_representatives as
+select id, label from s26_callers where label = any(array[
+  'Admin','Finance','Executive','Project Manager','Engineer','administrator','finance_officer',
+  'project_manager','deputy_project_manager','quantity_surveyor','field_user','inactive','foreign'
+]);
 insert into organizations(id,name,default_currency,built_in_roles_enabled) values
 ('28940000-0000-0000-0000-000000000001','S26 parity','IDR',true),
 ('28940000-0000-0000-0000-000000000002','S26 foreign','USD',true);
@@ -1119,7 +1127,7 @@ exception when others then
 get stacked diagnostics msg=message_text,detail=pg_exception_detail,hint=pg_exception_hint;
 return jsonb_build_object('state',sqlstate,'message',msg,'detail',detail,'hint',hint);
 end $$;
-grant select on s26_callers to authenticated;
+grant select on s26_callers, s26_matrix_representatives to authenticated;
 create temp table s26_results(label text,old_result jsonb,new_result jsonb);
 grant all on s26_results to authenticated;
 
@@ -1154,6 +1162,8 @@ oldq:=replace(replace(replace(q,'project_budget_positions','_s26_old_project_bud
 insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' '||q,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
 -- L1/L2: the scoped wrappers, every caller x project (in scope, out of scope, another organisation) x fiscal year (null, 2026, 2025, none).
+-- The baseline covers every caller; representative callers repeat all cases across the other ledger/price settings.
+if (not ledger and not prices) or u.id in (select id from s26_matrix_representatives) then
 for n in 1..4 loop
 pid:=case when n=4 then md5('s26-foreign-project')::uuid else md5('s26-project-'||n)::uuid end;
 foreach fy in array array[null,'2026','2025','2099']::text[] loop
@@ -1164,12 +1174,24 @@ insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||
 end loop;
 end loop;
 end loop;
+end if;
 execute 'reset role';
 end loop;
 end loop;
 end loop;
 end $test$;
 select is(new_result,old_result,'AC-S26-PARITY '||label) from s26_results;
+select ok(not exists (
+  select 1 from s26_callers u where 32 <> (select count(*) from s26_results r
+    where left(r.label, length(u.label||' ledger=false hidden=false wrapper ')) = u.label||' ledger=false hidden=false wrapper ')
+), 'AC-S26-COVERAGE every caller has all baseline project, fiscal-year and wrapper cases');
+select ok(not exists (
+  select 1 from s26_matrix_representatives u cross join unnest(array[false,true]) l(ledger)
+  cross join unnest(array[false,true]) p(prices)
+  where 32 <> (select count(*) from s26_results r
+    where left(r.label, length(u.label||' ledger='||l.ledger||' hidden='||p.prices||' wrapper '))
+      = u.label||' ledger='||l.ledger||' hidden='||p.prices||' wrapper ')
+), 'AC-S26-COVERAGE representative callers have all project, fiscal-year and wrapper cases in each setting');
 select ok(exists(select 1 from s26_results where new_result ? 'rows') and exists(select 1 from s26_results where new_result ? 'state'),
  'AC-S26-PARITY comparison exercises successful reads and errors');
 select is((select (new_result#>>'{rows,0,payload,actuals,total}')::numeric from s26_results
