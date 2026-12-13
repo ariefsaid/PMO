@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ORG_ID, need, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupBilling, createBillingFixture, setStageTemplate, type BillingFixture } from './support/billingFixture';
+import { openContractWork } from './support/contractWork';
 
 test.setTimeout(180_000);
 
@@ -37,7 +38,7 @@ test('AC-BIS-006 the billing officer raises the invoice at its own step and comp
 
   // The billing officer makes the claim and attaches its evidence.
   await billing.signIn(page);
-  await page.goto(`/projects/${fx.projectId}/contract`);
+  await openContractWork(page, `/projects/${fx.projectId}/contract`);
   await page.getByRole('button', { name: /new claim|tagihan baru/i }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^(Bills|Menagih)$/i).selectOption(fx.workOrderId);

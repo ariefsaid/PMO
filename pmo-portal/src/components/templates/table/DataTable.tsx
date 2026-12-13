@@ -1,3 +1,4 @@
+import { TableFrame } from './TableFrame';
 import React, { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
 import { ListFooterContext } from './ListFooterContext';
@@ -571,10 +572,8 @@ export function DataTable<Row>({
   ) : null;
 
   return (
-    <div ref={rootRef} className={cn(
+    <TableFrame ref={rootRef} framed={!embedded} clip={!embedded} className={cn(
       'min-w-0 max-w-full',
-      !embedded && 'rounded-b-lg border border-border bg-card',
-      !embedded && 'overflow-hidden',
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',
       className,
     )}>
@@ -697,6 +696,6 @@ export function DataTable<Row>({
           } : undefined}
         />
       )}
-    </div>
+    </TableFrame>
   );
 }

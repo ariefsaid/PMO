@@ -123,7 +123,7 @@ describe('S01 budget figure agreement on real screens', () => {
     await waitFor(() => expect(overview.container.textContent).toContain('Budget used'));
     await waitFor(() => expect(overview.container.querySelector('[data-testid="project-budget-figures"]')).toHaveTextContent('50%'));
     expect(overview.container.textContent).not.toContain('Spent (% of budget before tax)');
-    expect(overview.container.textContent).toContain('Committed');
+    await waitFor(() => expect(overview.container.textContent).toContain('Committed'));
     expect(overview.container.textContent).toContain('Left after open orders');
     expect(overview.container.textContent).toContain('50%');
     expect(overview.container.textContent).toContain('$500');
@@ -156,7 +156,7 @@ describe('S01 budget figure agreement on real screens', () => {
     const { container } = await renderBudgetAgreementRoute();
     await waitFor(() => expect(container.textContent).toContain('Left after open orders'));
     expect(container.textContent).toContain('Budget used');
-    expect(container.textContent).toContain('50%');
+    await waitFor(() => expect(container.textContent).toContain('50%'));
     expect(container.textContent).not.toContain('Spent (% of budget before tax)');
     expect(container.textContent).toContain('50%');
     expect(container.textContent).toContain('$500');
@@ -291,10 +291,11 @@ describe('S01 budget figure agreement on real screens', () => {
     expect(card()).toHaveTextContent('Left after open orders $100');
     overview.unmount();
     const budget = await renderBudgetAgreementRoute();
-    const tiles = await screen.findByRole('region', { name: 'Budget figures' });
-    await waitFor(() => expect(tiles).toHaveTextContent('Left after open orders'));
-    expect(tiles).toHaveTextContent('$400');
-    expect(tiles).toHaveTextContent('$100');
+    const tiles = () => screen.getByRole('region', { name: 'Budget figures' });
+    await screen.findByRole('region', { name: 'Budget figures' });
+    await waitFor(() => expect(tiles()).toHaveTextContent('Left after open orders'));
+    await waitFor(() => expect(tiles()).toHaveTextContent('$400'));
+    expect(tiles()).toHaveTextContent('$100');
     budget.unmount();
   });
 
@@ -316,9 +317,10 @@ describe('S01 budget figure agreement on real screens', () => {
     else expect(card()).toHaveTextContent(`Left after open orders ${left}`);
     overview.unmount();
     const budget = await renderBudgetAgreementRoute();
-    const tiles = await screen.findByRole('region', { name: 'Budget figures' });
+    const tiles = () => screen.getByRole('region', { name: 'Budget figures' });
+    await screen.findByRole('region', { name: 'Budget figures' });
     if (left === null) await waitFor(() => expect(budget.container).toHaveTextContent('Open orders are unknown'));
-    else { await waitFor(() => expect(tiles).toHaveTextContent('Left after open orders')); expect(tiles).toHaveTextContent(left); expect(tiles).toHaveTextContent(committed); }
+    else { await waitFor(() => expect(tiles()).toHaveTextContent('Left after open orders')); await waitFor(() => expect(tiles()).toHaveTextContent(left)); expect(tiles()).toHaveTextContent(committed); }
     budget.unmount();
   });
 

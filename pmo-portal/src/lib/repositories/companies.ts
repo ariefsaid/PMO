@@ -45,6 +45,7 @@ import {
   deleteActivity,
 } from '@/src/lib/db/crmActivities';
 import { wrap } from './repositoryErrors';
+import type { AppSupabaseClient } from '@/src/lib/supabase/clientType';
 import { keyFor, dispatchCreate } from './repositoryDispatch';
 import type { CompanyRepository, ContactRepository } from './contracts/companies';
 
@@ -57,6 +58,11 @@ function erpPartyDocKind(type: CompanyType): 'supplier' | 'customer' | null {
   if (type === 'Client') return 'customer';
   return null;
 }
+
+export const sessionDirectoryReads = {
+  companies: (client: AppSupabaseClient, input: Parameters<typeof listCompaniesPage>[0]) => wrap(() => listCompaniesPage(input, client)),
+  contacts: (client: AppSupabaseClient, input: Parameters<typeof listContactsPage>[0]) => wrap(() => listContactsPage(input, client)),
+};
 
 export const companyRepository: CompanyRepository = {
   listClients: () => wrap(() => listClientCompanies()),

@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import {
-  PLATFORM_CURRENCY, completionPct, currencySymbol, formatCompactCurrency, formatCurrency, parseMoneyInput, pct, formatDate, formatRelativeTime, formatDayRange, formatDayRangeShort,
+  PLATFORM_CURRENCY, completionPct, currencySymbol, formatCompactCurrency, formatCurrency, parseMoneyInput, pct, formatDate, formatDayRange, formatDayRangeShort,
   formatCurrencyCents, formatCurrencyFine, formatNumber, formatNumberMax2, formatPercent,
   formatDateTime, formatDayMonth, formatExactMoney, formatMonthDay,
   formatMonthYear, formatUtcDayMonthYear, formatUtcMonthYear, formatUtcMonthYearFull, formatWeekday, formatWeekdayMonthDay,
 } from './format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 
 afterEach(() => resetActiveLocale());
 

@@ -30,8 +30,8 @@ export interface TimesheetRepository {
   confirmEmployeeLink: typeof confirmEmployeeLink;
   getPushState: typeof getPushState;
 
-  /** Own timesheets; `fromWeek` (Monday ISO) bounds the read to weeks on/after it, server-side. */
-  list(userId: string, opts?: { fromWeek?: string }): Promise<TimesheetWithEntries[]>;
+  /** Own timesheets; optional Monday ISO bounds are applied on the server. */
+  list(userId: string, opts?: { fromWeek?: string; toWeek?: string }): Promise<TimesheetWithEntries[]>;
   /** 1124d-rolescreens: read-only org timesheet list for HR Officer / Admin review. */
   listForReview(filters?: TimesheetReviewFilters): Promise<TimesheetForReview[]>;
   createDraft(weekStartDate: string, userId: string): Promise<TimesheetRow>;

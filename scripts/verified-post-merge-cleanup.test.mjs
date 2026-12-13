@@ -194,9 +194,10 @@ function createFixture(options = {}) {
   return {
     tempRoot, root, worktreePath, statePath, env,
     run(worktree = worktreePath) {
+      // The spawned script runs several git commands; on a loaded Mac it took over 10 s (13 Dec proof).
       return spawnSync(NODE, [
         SCRIPT, "--pr", "123", "--worktree", worktree, "--expected-head", HEAD, "--base", "dev",
-      ], { cwd: root, env, encoding: "utf8", timeout: 10000 });
+      ], { cwd: root, env, encoding: "utf8", timeout: 30000 });
     },
     state() { return JSON.parse(readFileSync(statePath, "utf8")); },
     cleanup() { rmSync(tempRoot, { recursive: true, force: true }); },

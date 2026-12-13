@@ -35,6 +35,7 @@ vi.mock('../ProjectActivity', () => ({
   ActivityFooter: () => <section aria-label="Project activity" />,
   MyOpenTasks: () => <section aria-label="My open tasks" />,
   ProjectActivity: () => <section aria-label="Project activity" />,
+  ProjectSideActivity: () => null,
 }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useOverdueReceivables: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }),
@@ -47,22 +48,25 @@ const project = {
   contract_value: 10_000, project_manager_id: 'u-pm', client_id: null,
 } as unknown as ProjectWithRefs;
 
-const renderOverview = (role = 'Finance', moneyInScope = true) => {
+const renderOverview = async (role = 'Finance', moneyInScope = true) => {
   h.role = role;
-  return render(
+  const view = render(
     <MemoryRouter>
       <ProjectMoneyScopeContext.Provider value={moneyInScope}>
         <ProjectSections project={project} area="overview" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} />
       </ProjectMoneyScopeContext.Provider>
     </MemoryRouter>,
   );
+  // The overview body is a lazy chunk: wait for it before asserting.
+  await screen.findByRole('region', { name: 'Project delivery' }, { timeout: 8000 });
+  return view;
 };
 
 beforeEach(() => { h.role = 'Finance'; });
 
 describe('active project Overview role composition', () => {
-  it('AC-PFIN-019: Finance sees the money cockpit alongside project costs and delivery', () => {
-    renderOverview();
+  it('AC-PFIN-019: Finance sees the money cockpit alongside project costs and delivery', async () => {
+    await renderOverview();
 
     const panel = screen.getByRole('tabpanel', { name: 'Overview' });
     const attention = within(panel).getByRole('region', { name: 'Project attention' });
@@ -78,8 +82,8 @@ describe('active project Overview role composition', () => {
     expect(screen.getByRole('region', { name: 'Project activity' })).toBeInTheDocument();
   });
 
-  it('AC-PFIN-019: an Engineer gets the delivery lens without finance figures', () => {
-    renderOverview('Engineer');
+  it('AC-PFIN-019: an Engineer gets the delivery lens without finance figures', async () => {
+    await renderOverview('Engineer');
 
     const panel = screen.getByRole('tabpanel', { name: 'Overview' });
     expect(within(panel).getByRole('region', { name: 'My open tasks' })).toBeInTheDocument();
@@ -87,16 +91,16 @@ describe('active project Overview role composition', () => {
     expect(within(panel).queryByRole('region', { name: 'Project finances' })).not.toBeInTheDocument();
   });
 
-  it('AC-PS1-001: a Project Manager sees the finances of their own project, not of another PM\'s', () => {
-    const { unmount } = renderOverview('Project Manager');
+  it('AC-PS1-001: a Project Manager sees the finances of their own project, not of another PM\'s', async () => {
+    const { unmount } = await renderOverview('Project Manager');
     expect(within(screen.getByRole('tabpanel', { name: 'Overview' })).getByRole('region', { name: 'Project finances' })).toBeInTheDocument();
     unmount();
-    renderOverview('Project Manager', false);
+    await renderOverview('Project Manager', false);
     expect(within(screen.getByRole('tabpanel', { name: 'Overview' })).queryByRole('region', { name: 'Project finances' })).not.toBeInTheDocument();
   });
 
-  it('AC-009: a Project Manager on another project gets no money tab or figure; the delivery areas stay', () => {
-    renderOverview('Project Manager', false);
+  it('AC-009: a Project Manager on another project gets no money tab or figure; the delivery areas stay', async () => {
+    await renderOverview('Project Manager', false);
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(tabs).not.toContain('Budget');
     expect(tabs).not.toContain('Contract');
@@ -108,14 +112,14 @@ describe('active project Overview role composition', () => {
     expect(within(panel).getByRole('region', { name: 'Project delivery' })).toBeInTheDocument();
   });
 
-  it('AC-009: on their own project the same Project Manager gets the money tabs', () => {
-    renderOverview('Project Manager');
+  it('AC-009: on their own project the same Project Manager gets the money tabs', async () => {
+    await renderOverview('Project Manager');
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(tabs).toEqual(expect.arrayContaining(['Budget', 'Contract', 'Procurement']));
   });
 
-  it('AC-WOMS-001 the Billing milestones block follows the Phase timeline on an active project', () => {
-    renderOverview();
+  it('AC-WOMS-001 the Billing milestones block follows the Phase timeline on an active project', async () => {
+    await renderOverview();
 
     const panel = screen.getByRole('tabpanel', { name: 'Overview' });
     const delivery = within(panel).getByRole('region', { name: 'Project delivery' });

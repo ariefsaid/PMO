@@ -152,7 +152,7 @@ describe('Projects floor', () => {
     expect(screen.queryByText('Alpha Works')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Export and import' }));
-    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
     await vi.waitFor(() => expect(exportSpy).toHaveBeenCalled());
     const rows = exportSpy.mock.calls[0]?.[0] as ProjectWithRefs[];
     expect(rows.map((r) => r.name)).toEqual(['Beta Works']);
@@ -162,7 +162,7 @@ describe('Projects floor', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Export and import' }));
-    await user.click(screen.getByRole('button', { name: /^Import$/ }));
+    await user.click(await screen.findByRole('button', { name: /^Import$/ }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText(/file/i)).toBeInTheDocument();
   });
@@ -171,7 +171,7 @@ describe('Projects floor', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Export and import' }));
-    await user.click(screen.getByRole('button', { name: 'Import budgets' }));
+    await user.click(await screen.findByRole('button', { name: 'Import budgets' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
@@ -193,7 +193,7 @@ describe('Projects floor', () => {
   it('floor: a calendar event chip opens the project record with calendar return context', async () => {
     const user = userEvent.setup();
     renderPage('/projects?view=calendar&month=2026-01');
-    const chip = screen.getByRole('button', { name: /Alpha Works — start/i });
+    const chip = await screen.findByRole('button', { name: /Alpha Works — start/i });
     await user.click(chip);
     expect(screen.getByTestId('route-dest')).toHaveTextContent('/projects/p1');
     const state = JSON.parse(screen.getByTestId('route-dest').dataset.state ?? '{}') as { pmoListReturn?: { list: string; path: string } };

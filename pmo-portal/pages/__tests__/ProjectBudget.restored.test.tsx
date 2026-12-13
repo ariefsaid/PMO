@@ -171,6 +171,8 @@ describe('the ERP Forecast is offered only where it can mean something (LOW-2, S
   });
 
   it('exports the active budget comparison using its all-years scope and truthful column set', async () => {
+    // The page loads its CSV writer on demand; load it before URL is replaced, so the module runner still has a real URL.
+    await import('@/src/lib/budget/budgetProjectionExport');
     const createObjectURL = vi.fn((_blob: Blob) => 'blob:budget-comparison');
     const revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
@@ -189,7 +191,8 @@ describe('the ERP Forecast is offered only where it can mean something (LOW-2, S
       );
       await userEvent.click(await screen.findByRole('button', { name: 'Export' }));
 
-      expect(click).toHaveBeenCalledOnce();
+      // The CSV writer loads on demand, so the download starts a moment after the click.
+      await waitFor(() => expect(click).toHaveBeenCalledOnce());
       const anchor = click.mock.instances[0] as HTMLAnchorElement;
       expect(anchor.download).toBe('ProjectBudgetComparison.csv');
       expect(anchor.href).toBe('blob:budget-comparison');

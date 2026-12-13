@@ -125,6 +125,13 @@ until their move lands.
 | `Checkbox` | Block | A checked, unchecked or mixed (`'mixed'`) checkbox built on Base UI `Checkbox`, icon-only or with inline copy | A form, filter or table row offers a boolean or select-all choice | `pages/Procurement.tsx` |
 | `FileInput` | Block | A localized file picker that hides the native file input behind a shared button and chosen-file label | A form or dialog lets the user attach one or more files | `pages/ExpenseClaimNew.tsx` |
 | `GateNotice` | Block | A readiness or separation-of-duties notice banner (`blocked` alert or `ready` advisory), full or inline | An action is withheld by a rule or ready to proceed | `pages/ProcurementDetails.tsx` |
+| `AttentionRow` | Block | A compact framed row pairing a person's details with a status or recovery action | An attention queue needs consistent rows with their actions | `pages/approvals/PushAttentionSection.tsx` |
+| `SelectableTile` | Block | A keyboard-accessible queue choice with an announced selected state | A queue opens the selected item beside or below its list | `pages/approvals/ApprovalQueue.tsx` |
+| `InlinePreviewPanel` | Block | A framed surface for details revealed beneath a list row | A disclosure opens a record or approval preview in place | `pages/procurement/ProcurementListRow.tsx` |
+| `DecisionNotice` | Block | An announced decision with its date or source and reason | A returned or withdrawn record explains the decision | `pages/quantityChanges/QuantityChangeDetail.tsx` |
+| `ActiveContextFilter` | Block | An announced contextual filter value with its clear action | A list is scoped to a customer, project or other context | `pages/sales-invoices/SalesInvoicesFilters.tsx` |
+| `FramedList` | Block | A divided list with a shared boundary | A short group of settings or record rows needs one frame | `pages/admin/OrderJobRolesSection.tsx` |
+| `StatusNotice` | Block | A framed neutral, warning or error message with caller-controlled announcement semantics | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
 | `AccessDenied` | Block | A centred page-level access-denied or not-found card with a single Back action | A role reaches a page it cannot open or a record is missing | `src/components/finance/FinanceAccessDenied.tsx` |
 | `HelpPopover` | Block | A `?` trigger button backed by shadcn `Popover` that opens a short explanation | A figure, column or setting needs an interactive help note | `pages/ExecutiveDashboard.tsx` |
 | `ErrBanner` | Block | A destructive-tinted polite status banner with title, supporting line and optional action button | A recoverable problem (such as a returned submission) sits inline in the page flow | `pages/Timesheets.tsx` |

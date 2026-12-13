@@ -63,6 +63,28 @@ describe('organisation setting reads in the same moment share one request', () =
     expect(h.from).toHaveBeenCalledTimes(1);
   });
 
+  it('serves the Home management switch from the shell read and refreshes it after five minutes', async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      h.state.rows = [{ default_currency: 'USD', management_views_enabled: true }];
+      await getOrgDefaultCurrency();
+      expect(await orgSwitchRepository.read('managementViews')).toBe(true);
+      expect(h.from).toHaveBeenCalledTimes(1);
+      expect(h.state.selects[0].split(',')).toContain('management_views_enabled');
+
+      clock.mockReturnValue(now + 5 * 60_000 + 1);
+      h.state.rows = [{ management_views_enabled: false }];
+      expect(await orgSwitchRepository.read('managementViews')).toBe(false);
+      expect(h.from).toHaveBeenCalledTimes(2);
+
+      invalidateOrgReads();
+      h.state.rows = [{ management_views_enabled: true }];
+      expect(await orgSwitchRepository.read('managementViews')).toBe(true);
+      expect(h.from).toHaveBeenCalledTimes(3);
+    } finally { clock.mockRestore(); }
+  });
+
   it('a shell bootstrap seed preserves a newer column from the shared shell read', async () => {
     h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true, clearance_checklist_enabled: true }];
     await getOrgDefaultCurrency();

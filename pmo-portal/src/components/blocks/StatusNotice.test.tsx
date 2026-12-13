@@ -1,0 +1,38 @@
+import React from 'react';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { StatusNotice } from './StatusNotice';
+
+describe('StatusNotice', () => {
+  it('keeps the requested announcement role and a focusable validation summary', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    render(<StatusNotice ref={ref} tone="error" role="alert" tabIndex={-1}>Review the values</StatusNotice>);
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('Review the values');
+    ref.current?.focus();
+    expect(notice).toHaveFocus();
+  });
+
+  it('keeps nested recovery actions accessible', () => {
+    render(<StatusNotice tone="warning" role="status">Needs attention <button>Retry</button></StatusNotice>);
+    expect(screen.getByRole('status')).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+  });
+
+  it('offers the same subdued error frame for multi-line failures', () => {
+    render(<StatusNotice tone="error" subtle role="alert" data-testid="save-failure"><p>Save failed</p><p>Try again.</p></StatusNotice>);
+    const notice = screen.getByTestId('save-failure');
+    expect(notice).toHaveAttribute('role', 'alert');
+    expect(notice).toHaveTextContent('Save failed');
+    expect(notice).toHaveTextContent('Try again.');
+    expect(notice).toHaveClass('border-destructive/25', 'bg-destructive/[0.04]');
+  });
+
+
+  it('keeps a warning recovery action in the natural text flow', () => {
+    render(<StatusNotice tone="warning" flow role="alert"><p>Review the current data.</p><button>Review</button></StatusNotice>);
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveClass('block', 'overflow-visible');
+    expect(notice).toContainElement(screen.getByRole('button', { name: 'Review' }));
+  });
+
+});

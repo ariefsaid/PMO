@@ -23,7 +23,7 @@ export interface TaskRepository {
   /** A single task by id, or null when not found / not readable. */
   get(id: string): Promise<TaskWithRefs | null>;
   /** Several tasks by id in ONE read (#2106): the minutes' action items. Unreadable ids are simply absent. */
-  listByIds(ids: readonly string[]): Promise<TaskWithRefs[]>;
+  listByIds(ids: readonly string[], projectId?: string): Promise<TaskWithRefs[]>;
   /** Create a task (org_id stamped by RLS, never sent). */
   create(input: TaskInput): Promise<TaskRow>;
   /** #2807: a task and its subtasks (or subtasks under `parentId`) in one save; see createTaskTree. */

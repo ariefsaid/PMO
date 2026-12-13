@@ -7,7 +7,6 @@ import {
 import { chartTheme, tintStatusFill } from '@/src/components/blocks/figures';
 import { Table } from '@/src/components/shadcn/table';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
-import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, tooltipCursorFill, axisTickStyle } from './chartChrome';
 
 export interface StatusDatum<S extends string> {
@@ -64,7 +63,6 @@ export function StatusBarChart<S extends string>({
   compactYAxis,
 }: StatusBarChartProps<S>) {
   const { t } = useTranslation();
-  const prefersReducedMotion = usePrefersReducedMotion();
   const isNarrow = useIsNarrow();
   const descriptionId = useId();
 
@@ -135,7 +133,7 @@ export function StatusBarChart<S extends string>({
             labelStyle={tooltipLabelStyle}
             cursor={tooltipCursorFill}
           />
-          <Bar dataKey="count" radius={[4, 4, 0, 0]} isAnimationActive={!prefersReducedMotion}>
+          <Bar dataKey="count" radius={[4, 4, 0, 0]} isAnimationActive={false}>
             {data.map((d) => (
               // Tinted status-hue fill (Tinted-Status Rule) — never a saturated
               // categorical fill. The solid hue is reserved for the legend dot.

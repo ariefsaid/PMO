@@ -187,7 +187,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
 
   const body = (
     <>
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={6} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')}
           onRetry={() => { void ledger.refetch(); void items.refetch(); void warehouses.refetch(); }} />

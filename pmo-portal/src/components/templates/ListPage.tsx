@@ -7,8 +7,8 @@ import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
+import { DashboardPage } from './DashboardPage';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
@@ -21,6 +21,8 @@ import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from 
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
+
+const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
 
 export type { ListSummaryConfig, ListSummaryFigure };
 
@@ -112,6 +114,8 @@ export interface ListShowingConfig {
 export interface ListPageProps {
   /** Dashboard pages place their common header and figure row above the list surface. */
   dashboard?: boolean;
+  /** On phones, put the work list before a dashboard summary. */
+  dashboardFiguresAfterOnPhone?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -172,6 +176,8 @@ export interface ListPageProps {
   filterBuilder?: React.ReactNode;
   /** Active filters outside the shared chip builders. */
   activeFilterCount?: number;
+  /** Defer the narrow-screen builder until Options opens; activeFilterCount must include its rules. */
+  deferMobileFilterBuilder?: boolean;
   /** Reserve the filter row with an inert placeholder until the filter block is ready. */
   filterBuilderPending?: boolean;
   /** Config-driven Group selector in the toolbar. */
@@ -253,6 +259,7 @@ const BARE = 'border-0 bg-transparent shadow-none ring-0';
 
 export const ListPage: React.FC<ListPageProps> = ({
   dashboard = false,
+  dashboardFiguresAfterOnPhone = false,
   title,
   headingLevel = 1,
   embedded = false,
@@ -276,6 +283,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   viewsConfig,
   filterBuilder,
   activeFilterCount = 0,
+  deferMobileFilterBuilder = false,
   filterBuilderPending = false,
   groupConfig,
   columnsConfig,
@@ -310,6 +318,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const { t } = useTranslation(['common', 'ui']);
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterDrawerRequested, setFilterDrawerRequested] = useState(false);
   const [tableFooters, setTableFooters] = useState(0);
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
@@ -329,6 +338,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     return () => setTableFooters((count) => count - 1);
   }, []);
   const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
+  const [optionsEverOpened, setOptionsEverOpened] = useState(false);
 
   const isAssembled = Boolean(
     layouts || exportImport || embeddedExportToHeader || headerSecondaryActions || summary
@@ -339,6 +349,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const isBelowLegacyMobileBreakpoint = !useIsDesktop(mobileToolbarBreakpoint);
 
   const optionsOpen = exportImport?.open !== undefined ? exportImport.open : internalOptionsOpen;
+  React.useEffect(() => { if (optionsOpen) setOptionsEverOpened(true); }, [optionsOpen]);
   const setOptionsOpen = (next: boolean) => {
     if (exportImport?.open === undefined) setInternalOptionsOpen(next);
     exportImport?.onOpenChange?.(next);
@@ -520,7 +531,11 @@ export const ListPage: React.FC<ListPageProps> = ({
           closeOnSelectChange={showGroup}
         >
           <div className="flex w-full min-w-0 flex-col gap-3">
-            {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">{renderFilterBuilder()}</div>}
+            {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">
+              {(!deferMobileFilterBuilder || optionsOpen || optionsEverOpened) && (deferMobileFilterBuilder
+                ? <ListFilterCountContext.Provider value={null}>{renderFilterBuilder()}</ListFilterCountContext.Provider>
+                : renderFilterBuilder())}
+            </div>}
             {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
@@ -623,10 +638,10 @@ export const ListPage: React.FC<ListPageProps> = ({
       return (
         <Toolbar flat data-testid="list-page-toolbar" className="flex items-center gap-2">
           {search && <div className="min-w-0 basis-full">{search}</div>}
-          <Button variant="outline" onClick={() => setFiltersOpen(true)}>
+          <Button variant="outline" onClick={() => { setFilterDrawerRequested(true); setFiltersOpen(true); }}>
             {t('ui:filters', 'Filters')}
           </Button>
-          <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
+          {filterDrawerRequested && <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
             <div className="space-y-4">
               {filters}
               {secondaryFilter}
@@ -636,7 +651,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {importAction}
               </div>
             </div>
-          </Drawer>
+          </Drawer></React.Suspense>}
         </Toolbar>
       );
     }
@@ -709,15 +724,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
-  return (
-    <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
-      {dashboard && header}
-      {dashboard && sectionNavigation}
-      {dashboard && summaryInCard && <div className="mb-4">{React.isValidElement(summaryInCard) ? summaryInCard : <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}</div>}
-      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
-          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
-          a card. Such a page puts each table in its own section card. */}
+  const content = (
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
@@ -756,6 +763,22 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+  );
+
+  return (
+    <div className={cnMerge('min-w-0', className)}>
+      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
+      {dashboard ? (
+        <DashboardPage
+          header={<>{header}{sectionNavigation}</>}
+          figuresLabel={extractNodeText(title) ?? ''}
+          tiles={[]}
+          figureBandAfterOnPhone={dashboardFiguresAfterOnPhone}
+          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
+        >
+          {content}
+        </DashboardPage>
+      ) : content}
     </div>
   );
 };

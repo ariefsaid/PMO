@@ -281,7 +281,7 @@ describe('AC-IXD-BUDGET-W5-C4: Update budget opens the new draft editor', () => 
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Manage versions' }));
-    const drawer = screen.getByRole('dialog', { name: 'Budget versions' });
+    const drawer = await screen.findByRole('dialog', { name: 'Budget versions' });
     expect(within(drawer).getByText('Version 1 (copy)')).toBeInTheDocument();
   });
 

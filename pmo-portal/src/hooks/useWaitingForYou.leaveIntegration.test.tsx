@@ -47,7 +47,7 @@ vi.mock('@/src/hooks/useWaitingDecisions', () => ({
 }));
 
 import { AuthContext } from '@/src/auth/AuthContext';
-import { useWaitingForYou } from './useWaitingForYou';
+import { useWaitingForYou } from './useWaitingForYouDetails';
 
 const idleRead = { data: [], isPending: false, isError: false, refetch: vi.fn() };
 const settingsKey = ['leave-settings', 'org-1'] as const;

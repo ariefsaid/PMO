@@ -25,6 +25,7 @@ import type { supabase } from '@/src/lib/supabase/client';
 /** The same project projections for an explicitly scoped read client. */
 export const sessionProjectReads = {
   list: (client: typeof supabase, orgId?: string) => wrap(() => listProjects(undefined, client, orgId)),
+  listPickerOptions: (client: typeof supabase) => wrap(() => listProjectPickerOptions(client)),
   getWithRefs: (client: typeof supabase, id: string, orgId?: string) => wrap(() => getProject(id, client, orgId)),
 };
 

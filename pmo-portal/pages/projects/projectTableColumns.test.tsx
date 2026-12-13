@@ -22,6 +22,15 @@ const columnsFor = (rows: ProjectWithRefs[], onOpen = vi.fn(), onPrefetch = vi.f
 });
 
 describe('Projects list columns', () => {
+  it('keeps pending health and money visible in the phone row', () => {
+    const { mobileCardDetails } = projectTableColumns({
+      filtered: [project], healthPending: true, deliverySummary: {}, deliveryPending: true, deliveryError: false,
+      projectMoney: {}, moneyPending: true, moneyError: false, canViewMoney: true,
+      isAtRiskActual: () => false, onOpen: vi.fn(), t,
+    });
+    render(<MemoryRouter>{mobileCardDetails(project)}</MemoryRouter>);
+    expect(screen.getAllByLabelText(/loading/i)).toHaveLength(4);
+  });
   it('keeps columns and the spending explanation when only an off-page project has data', () => {
     const other = { ...project, id: 'project-other', currency: 'IDR' } as ProjectWithRefs;
     const common = { filtered: [project, other], deliveryPending: false, deliveryError: false,

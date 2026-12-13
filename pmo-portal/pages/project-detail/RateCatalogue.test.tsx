@@ -1,13 +1,13 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const api = vi.hoisted(() => ({ listItems: vi.fn(), listRates: vi.fn(), listVariants: vi.fn(), addVariants: vi.fn(), setDefaultVariant: vi.fn() }));
+const api = vi.hoisted(() => ({ listPage: vi.fn(), listItems: vi.fn(), listRates: vi.fn(), listVariants: vi.fn(), addVariants: vi.fn(), setDefaultVariant: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { rateCatalogue: api } }));
 vi.mock('@/src/components/import', () => ({ ImportWizard: () => <div>Import wizard</div> }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback, i18n: { language: 'en' } }) }));
 import RateCatalogue from './RateCatalogue';
 describe('Rate catalogue', () => {
-  beforeEach(() => { vi.clearAllMocks(); api.listItems.mockResolvedValue([]); api.listRates.mockResolvedValue([]); api.listVariants.mockResolvedValue([]); });
+  beforeEach(() => { vi.clearAllMocks(); api.listPage.mockResolvedValue({ items: [], rates: [], hasMoreItems: false, hasMoreRates: false }); api.listItems.mockResolvedValue([]); api.listRates.mockResolvedValue([]); api.listVariants.mockResolvedValue([]); });
   it('shows an import action on the empty catalogue for a writer', async () => {
     api.listVariants.mockResolvedValue([{ id: 'v', name: 'Remote', is_default: true }]);
     render(<RateCatalogue projectId="p1" currency="USD" canWrite />);
@@ -16,7 +16,7 @@ describe('Rate catalogue', () => {
     expect(screen.getByText('Import wizard')).toBeInTheDocument();
   });
   it('shows rates without a write action for a reader', async () => {
-    api.listItems.mockResolvedValue([{ id: 'i', item_code: 'A', description: 'Weld', unit: 'm', category: '', class: '' }]);
+    api.listPage.mockResolvedValue({ items: [{ id: 'i', item_code: 'A', description: 'Weld', unit: 'm', category: '', class: '' }], rates: [{ item_id: 'i', variant_id: 'v', rate: 120, effective_from: '2026-01-01' }], hasMoreItems: false, hasMoreRates: false });
     api.listVariants.mockResolvedValue([{ id: 'v', name: 'Remote', is_default: true }]);
     api.listRates.mockResolvedValue([{ item_id: 'i', variant_id: 'v', rate: 120, effective_from: '2026-01-01' }]);
     render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
@@ -25,8 +25,26 @@ describe('Rate catalogue', () => {
     expect(screen.getByText('1 Jan 2026')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
   });
+  it('requests subsequent item and rate pages on demand', async () => {
+    api.listPage.mockImplementation(async (_project, itemPage, ratePage) => ({
+      items: [{ id: 'i', item_code: 'A', description: 'Weld', unit: 'm' }],
+      rates: [{ item_id: 'i', variant_id: 'v', rate: ratePage ? 200 : 100, effective_from: '2026-01-01' }],
+      hasMoreItems: itemPage === 0, hasMoreRates: ratePage === 0,
+    }));
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    expect(await screen.findByText(/100/)).toBeInTheDocument();
+    expect(api.listPage).toHaveBeenCalledWith('p1', 0, 0);
+    await userEvent.click(screen.getByRole('button', { name: 'Next rate history' }));
+    expect(await screen.findByText(/200/)).toBeInTheDocument();
+    expect(api.listPage).toHaveBeenCalledWith('p1', 0, 1);
+    await userEvent.click(screen.getByRole('button', { name: 'Next items' }));
+    await waitFor(() => expect(api.listPage).toHaveBeenCalledWith('p1', 1, 0));
+    expect(api.listRates).not.toHaveBeenCalled();
+    expect(api.listItems).not.toHaveBeenCalled();
+  });
+
   it('lets a writer retry an unsuccessful read', async () => {
-    api.listItems.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]);
+    api.listPage.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ items: [], rates: [], hasMoreItems: false, hasMoreRates: false });
     render(<RateCatalogue projectId="p1" currency="USD" canWrite />);
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.getByText('No locations yet. Add a location.')).toBeInTheDocument());

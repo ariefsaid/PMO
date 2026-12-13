@@ -102,15 +102,14 @@ export async function listTimesheetsForReview(
  */
 export async function listTimesheets(
   userId: string,
-  opts: { fromWeek?: string } = {},
+  opts: { fromWeek?: string; toWeek?: string } = {},
+  client: typeof supabase = supabase,
 ): Promise<TimesheetWithEntries[]> {
-  // Complete keyset scan (a capped single response would drop the oldest weeks silently). `fromWeek`
-  // (Monday ISO) bounds it server-side to weeks >= that date: the window is an explicit, caller-owned
-  // range — every week inside it is still returned, none dropped; weeks before it are the caller's
-  // to fetch on demand with an earlier `fromWeek`.
+  // Scan every sheet within the caller-owned date range; bounds are applied on the server.
   const data = await fetchAllRowsByKeyset<TimesheetWithEntries>(async (afterId, limit) => {
-    let q = supabase.from('timesheets').select(SELECT).eq('user_id', userId).order('id', { ascending: true });
+    let q = client.from('timesheets').select(SELECT).eq('user_id', userId).order('id', { ascending: true });
     if (opts.fromWeek) q = q.gte('week_start_date', opts.fromWeek);
+    if (opts.toWeek) q = q.lte('week_start_date', opts.toWeek);
     if (afterId !== null) q = q.gt('id', afterId);
     const res = await q.limit(limit);
     return { data: res.data as unknown as TimesheetWithEntries[] | null, error: res.error };

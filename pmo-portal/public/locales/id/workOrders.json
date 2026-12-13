@@ -406,6 +406,10 @@
     "importTakeoff": "Impor take-off"
   },
   "missing": {
+    "exportError": "Tidak dapat mengekspor item yang kurang. Coba lagi.",
+    "pageEmpty": "Tidak ada item yang kurang di halaman ini.",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
     "title": "Masih kurang",
     "export": "Ekspor CSV",
     "fileStem": "Kekurangan",

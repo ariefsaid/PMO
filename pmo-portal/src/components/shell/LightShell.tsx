@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { ToastProvider } from '@/src/components/ui/Toast';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { LoadingFallback } from '@/components/LoadingFallback';
 import { useAuth } from '@/src/auth/useAuth';

@@ -28,4 +28,12 @@ describe('RecordShell', () => {
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.getByRole('tabpanel', { name: 'Overview' })).toHaveTextContent('Claim content');
   });
+  it('keeps record work and Activity in the same body layout', () => {
+    render(<MemoryRouter><RecordShell trail={[{ label: 'Project' }]} header={<p>Project</p>} items={[{ value: 'tasks', label: 'Tasks' }]} value="tasks" onChange={() => {}} ariaLabel="Sections" idBase="project" sidePanel={<p>Activity</p>}><section role="tabpanel" aria-label="Tasks">Task timeline</section></RecordShell></MemoryRouter>);
+    const panel = screen.getByRole('tabpanel', { name: 'Tasks' });
+    const activity = screen.getByTestId('record-shell-side');
+    expect(panel).toHaveTextContent('Task timeline');
+    expect(activity).toHaveTextContent('Activity');
+    expect(panel.parentElement?.parentElement).toBe(activity.parentElement);
+  });
 });

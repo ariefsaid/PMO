@@ -19,7 +19,6 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
-import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 import { useModuleOn } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
@@ -140,15 +139,23 @@ const WorkOrderDetail: React.FC = () => {
     }
   }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
-  // Keep the lazy site-day panel's settings in the record's batch on Scope, while loading the shared
-  // module switch on other tabs for their safety links. The panels themselves still mount on demand.
-  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents';
-  const dsrStockSettingsNeeded = Boolean(id && wo.data) && area === 'scope';
+  // The record header is useful on its own. On Checks, let the browser paint it before
+  // starting the panels and the scope reads those panels need.
+  const [paintedChecksId, setPaintedChecksId] = useState<string | null>(null);
+  const checksReady = area !== 'checks' || Boolean(id && paintedChecksId === id);
+  useEffect(() => {
+    if (area !== 'checks' || !id || !wo.data || paintedChecksId === id) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setPaintedChecksId(id)); });
+    return () => { cancelAnimationFrame(first); if (second) cancelAnimationFrame(second); };
+  }, [area, id, wo.data, paintedChecksId]);
+  // The site-day switch starts with the record; Checks waits until the header paints. The location's settings load with its section.
+  // The panels themselves still mount on demand.
+  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents' && checksReady;
   useModuleOn('moduleSiteDay', siteDayModuleNeeded);
-  useDsrStockSettings(dsrStockSettingsNeeded);
-  // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
-  // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
-  const woSteps = useWorkOrderSteps(id, area === 'checks');
+  // Other areas keep their route-ID reads with the record; Checks starts its secondary reads after paint.
+  // Project-scoped reads also need the record's `project_id`.
+  const woSteps = useWorkOrderSteps(id, area === 'checks' && checksReady);
   const roleName = useBuiltInRoleName();
   // A Draft is ASSIGNED to the people 1560 puts on the waiting list for the issue step — never everyone the issue gate
   // would admit. 1560 only assigns a Draft while it carries priced money with a recorded author, so the read is gated
@@ -156,16 +163,16 @@ const WorkOrderDetail: React.FC = () => {
   const issueWaitingApplies = wo.data?.status === 'Draft'
     && Number(wo.data?.order_value ?? 0) > 0
     && Boolean(wo.data?.order_value_set_by);
-  const issueWaiting = useOperationalWaitingRoute('work_order_issue', id, issueWaitingApplies);
+  const issueWaiting = useOperationalWaitingRoute('work_order_issue', id, issueWaitingApplies && checksReady);
   const { label: roleLabel } = useRoleOptions();
   const projectId = wo.data?.project_id ?? '';
   // #3249: the project's own facts (its name, manager and client) ride the record read; there is no second project read.
   const project = wo.data?.project ?? null;
-  const allocations = useWorkOrderAllocations(id);
+  const allocations = useWorkOrderAllocations(checksReady ? id : undefined);
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
   // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
-  const boq = useWorkOrderBoq(id);
-  const bastList = useWorkOrderAcceptancesFor(projectId, id);
+  const boq = useWorkOrderBoq(checksReady ? id : undefined);
+  const bastList = useWorkOrderAcceptancesFor(checksReady ? projectId : '', checksReady ? id : undefined);
   const bastMutations = useWorkOrderAcceptanceMutations(projectId);
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -307,10 +314,10 @@ const WorkOrderDetail: React.FC = () => {
         <p data-testid="wo-cancel-reason" className="text-control text-foreground">{t('decision.cancelledBecause', 'Cancelled because: {{reason}}', { reason: row.cancel_reason })}</p>
       )}
       {decision.dialogs}
-      {area !== 'documents' && <SafetyTodayLink workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />}
+      {area !== 'documents' && checksReady && <SafetyTodayLink workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />}
       {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
-      <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />
-      {row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
+      {checksReady && <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />}
+      {checksReady && row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
     </>
   );
   return (
@@ -326,7 +333,7 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+          <div data-first-content={area === 'checks' ? 'ready' : undefined}><RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{row.title}</span>
@@ -346,7 +353,7 @@ const WorkOrderDetail: React.FC = () => {
               { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
               // How far it has got, value-weighted over its contract lines (the scope area lists each line).
               ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
-            ]} />
+            ]} /></div>
         }
         beforeTabs={
           <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
@@ -369,9 +376,13 @@ const WorkOrderDetail: React.FC = () => {
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
-            <SiteCheckpointFlag workOrderId={row.id} />
+            <React.Suspense fallback={<ListState variant="loading" rows={1} />}>
+              <SiteCheckpointFlag workOrderId={row.id} />
+            </React.Suspense>
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
-            <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+            <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
+              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+            </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
@@ -461,7 +472,7 @@ const WorkOrderDetail: React.FC = () => {
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
             {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
           </>}
-          {area === 'checks' && <>
+          {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} />
             <CloseoutSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
             <MissingSection actions={<MaterialCompletionLink workOrderId={row.id} />} workOrderId={row.id} projectId={row.project_id} status={row.status} canBilling={canBilling}

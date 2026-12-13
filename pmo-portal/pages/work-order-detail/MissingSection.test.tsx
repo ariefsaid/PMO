@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MissingStep } from '@/src/lib/workOrderMissing';
 
 const h = vi.hoisted(() => ({
   recon: { data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() },
   exportTable: vi.fn(),
+  reconciliation: vi.fn(),
+  pages: null as null | Array<{ data: unknown[]; hasMore: boolean; isLoading: boolean; isError: boolean; refetch: () => void }>,
 }));
-vi.mock('@/src/hooks/useBillingStages', () => ({ useBillingReconciliation: () => h.recon }));
+vi.mock('@/src/hooks/useBillingStages', () => ({ useBillingReconciliation: (_project: string, _order: string, page: number) => h.pages?.[page] ?? h.recon }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { billingStages: { reconciliation: h.reconciliation } } }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportTable: h.exportTable, busy: false }) }));
 import { MissingSection } from './MissingSection';
 
@@ -19,6 +22,8 @@ const props = { workOrderId: 'w1', projectId: 'p1', status: 'Issued', scopeLines
 beforeEach(() => {
   h.recon = { data: [], isLoading: false, isError: false, refetch: vi.fn() };
   h.exportTable.mockReset();
+  h.reconciliation.mockReset();
+  h.pages = null;
 });
 
 describe('MissingSection', () => {
@@ -57,6 +62,24 @@ describe('MissingSection', () => {
     const [table, , format] = h.exportTable.mock.calls[0];
     expect(format).toBe('csv');
     expect(table.body.map((r: string[]) => r[0])).toEqual(['Step one', 'Doc a']);
+  });
+
+  it('loads one reconciliation page at a time and exports all rows only on request', async () => {
+    const first = { boqItemId: 'b1', itemCode: 'A1', description: 'Pipe', unit: 'm', progressQty: 10, billedQty: 2 };
+    const second = { boqItemId: 'b2', itemCode: 'A2', description: 'Cable', unit: 'm', progressQty: 8, billedQty: 1 };
+    h.pages = [ { ...h.recon, data: [first], hasMore: true }, { ...h.recon, data: [second], hasMore: false } ];
+    h.reconciliation.mockResolvedValue([first, second]);
+    render(<MissingSection {...props} scopeLines={[line, { ...line, id: 'l2', boqItemId: 'b2', itemCode: 'A2', description: 'Cable' }]} />);
+    expect(screen.getByTestId('missing-list')).toHaveTextContent('Pipe');
+    expect(screen.getByTestId('missing-list')).not.toHaveTextContent('Cable');
+    expect(h.reconciliation).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('missing-list')).toHaveTextContent('Cable');
+    expect(screen.getByTestId('missing-list')).not.toHaveTextContent('Pipe');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(h.exportTable).toHaveBeenCalledTimes(1));
+    expect(h.reconciliation).toHaveBeenCalledWith('p1', 'w1');
+    expect(h.exportTable.mock.calls[0][0].body.map((r: string[]) => r[0])).toEqual(['A1 · Pipe', 'A2 · Cable', 'A1 · Pipe', 'A2 · Cable']);
   });
 
   it('AC-WML-006 empty says nothing is missing and offers no export', () => {

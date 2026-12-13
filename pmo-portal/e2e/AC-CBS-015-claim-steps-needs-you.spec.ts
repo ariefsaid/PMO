@@ -14,6 +14,7 @@ import { signIn, requireServiceRoleKey } from './helpers';
 import { userClient } from './support/stockFixture';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { openContractWork } from './support/contractWork';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const VITE_ENV = loadEnv('development', process.cwd(), 'VITE_');
@@ -133,7 +134,7 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   if (loaded.error) throw new Error(loaded.error.message);
 
   await signIn(page, 'finance@acme.test');
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
   await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);
@@ -153,7 +154,7 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   await expect(page.getByText(localized('billing step waiting on your role', 'langkah penagihan menunggu peran Anda'))).toBeVisible({ timeout: 15_000 });
 
   // Completing the step clears the pointer; nothing else is written for that.
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: /Open Progress claim|Buka tagihan progres/i }).click();
   const claim2 = page.getByRole('dialog');
   await claim2.getByRole('button', { name: 'Complete Survey report' }).click();
@@ -162,7 +163,7 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   await page.goto('/');
   await expect(page.getByText(localized('billing step waiting on your role', 'langkah penagihan menunggu peran Anda'))).toHaveCount(0, { timeout: 15_000 });
 
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: /Open Progress claim|Buka tagihan progres/i }).click();
   const claim3 = page.getByRole('dialog');
   await claim3.getByRole('button', { name: 'Complete Final check' }).click();

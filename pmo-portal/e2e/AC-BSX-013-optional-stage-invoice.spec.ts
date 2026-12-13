@@ -13,6 +13,7 @@ import { signIn, requireServiceRoleKey } from './helpers';
 import { userClient } from './support/stockFixture';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { openContractWork } from './support/contractWork';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const VITE_ENV = loadEnv('development', process.cwd(), 'VITE_');
@@ -130,7 +131,7 @@ test('AC-BSX-013 an optional stage is marked not needed with a reason, and the c
   if (set.error) throw new Error(set.error.message);
 
   await signIn(page, 'finance@acme.test');
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
   await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);

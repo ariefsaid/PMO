@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { SelectField } from '@/src/components/blocks/fields';
 import type { DocStatus } from '@/src/lib/db/documents';
 
 /** The selected-documents action bar (download, bulk status, export, clear). */
@@ -42,15 +43,16 @@ const DocumentsBulkBar: React.FC<{
       </Button>
       {bulkStatusOpen ? (
         <>
-          <select
-            aria-label={t('projectDetail.documents.bulk.changeStatus', 'Change status')}
+          <SelectField
+            hideLabel
+            label={t('projectDetail.documents.bulk.changeStatus', 'Change status')}
             value={bulkStatus}
-            onChange={(event) => setBulkStatus(event.target.value as DocStatus | '')}
-            className="h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground"
-          >
-            <option value="">{t('projectDetail.documents.bulk.chooseStatus', 'Choose status')}</option>
-            {bulkStatusTargets.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-          </select>
+            onChange={(value) => setBulkStatus(value as DocStatus | '')}
+            options={[
+              { value: '', label: t('projectDetail.documents.bulk.chooseStatus', 'Choose status') },
+              ...bulkStatusTargets.map((status) => ({ value: status, label: statusLabels[status] })),
+            ]}
+          />
           <Button size="sm" disabled={!bulkStatus} onClick={onReviewStatus}>
             {t('projectDetail.documents.bulk.reviewStatus', 'Review change')}
           </Button>

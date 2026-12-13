@@ -385,7 +385,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
   if (isStaging) {
     return (
       <div className='space-y-3' data-testid='connect-proposal-review'>
-        <p role='status' className='text-sm font-medium text-foreground animate-pulse'>
+        <p role='status' className='text-sm font-medium text-foreground'>
           {t('integrations.connect.readingRecords', 'Reading records from your connected system…')}
         </p>
         <ListState variant='loading' rows={3} />

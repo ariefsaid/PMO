@@ -177,7 +177,7 @@ describe('MilestoneStrip states (AC-DEL-014)', () => {
     ];
     render$();
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Engineering design' }));
-    fireEvent.click(screen.getByRole('button', { name: /edit phase/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /edit phase/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

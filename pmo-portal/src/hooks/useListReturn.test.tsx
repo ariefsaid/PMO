@@ -369,6 +369,22 @@ describe('useListReturn', () => {
     expect(trigger).not.toHaveFocus();
   });
 
+  it('waits for batched mobile cards before restoring a list position', async () => {
+    const state = { pmoListReturn: { list: 'companies', path: '/companies?type=Client&q=review', scrollTop: 320 } };
+    renderAt('/companies/company-1', true, state);
+    const main = sizeMainScroll({ scrollHeight: 650, clientHeight: 250 })!;
+    fireEvent.click(screen.getByRole('button', { name: 'Return to companies' }));
+    const cards = document.createElement('ul');
+    cards.setAttribute('data-dt-cards', '');
+    cards.setAttribute('aria-busy', 'true');
+    main.appendChild(cards);
+    fireEvent.click(screen.getByRole('button', { name: 'List ready' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(main.scrollTop).toBe(0);
+    cards.removeAttribute('aria-busy');
+    await waitFor(() => expect(main.scrollTop).toBe(320));
+  });
+
   it('FR-LRC-005: never scrolls before the list is ready and restores exactly once once it is', () => {
     vi.useFakeTimers();
     const state = {

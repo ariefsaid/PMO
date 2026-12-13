@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
-import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
+import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
 
 const dash = {
   active_projects: 2, active_delivery_projects: 2, risk_unchecked_projects: 0,
@@ -75,7 +75,7 @@ vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({
   },
 }));
 
-vi.mock('@/src/hooks/useWaitingForYou', () => ({
+vi.mock('@/src/hooks/useWaitingForYouDetails', () => ({
   useWaitingForYou: () => ({
     entries: [],
     count: 0,

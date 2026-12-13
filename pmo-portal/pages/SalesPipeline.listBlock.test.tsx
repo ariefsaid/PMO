@@ -94,7 +94,8 @@ it('shows open pipeline rows before starting the Won and Lost reads', async () =
   expect((await screen.findAllByText('Northwind ERP Rollout')).length).toBeGreaterThan(0);
   expect(h.wonEnabled).toBe(false);
   expect(h.lostEnabled).toBe(false);
-  expect(screen.queryByTestId('list-page-count')).toBeNull();
+  // No count is claimed yet, but the line keeps its height so the header does not grow when the reads land.
+  expect(screen.getByTestId('list-page-count').textContent?.trim()).toBe('');
   view.rerender(tree(true));
   expect(h.wonEnabled).toBe(true);
   expect(h.lostEnabled).toBe(true);
@@ -107,10 +108,12 @@ it('starts the requested Won scope even before secondary reads', () => {
 });
 
 describe('a Project Manager runs the sales pipeline list', () => {
-  it('keeps the pipeline title and list inside the same page card', async () => {
+  it('heads the dashboard page above the list card, which holds the table', async () => {
     mount();
     const table = await screen.findByRole('table');
-    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toContainElement(table);
+    // The sales pipeline is a dashboard page: its title and figures sit on the page, the list sits in a card.
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    expect(table.closest('[data-slot="card"]')).not.toBeNull();
   });
   it('finds a deal by what they know about it, and narrows the list to the deals waiting on them', async () => {
     mount();

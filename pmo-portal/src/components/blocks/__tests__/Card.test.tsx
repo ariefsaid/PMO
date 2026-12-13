@@ -2,9 +2,17 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CardHead } from '../Card';
+import { Card, CardHead } from '../Card';
 
 describe('Card', () => {
+
+  it('preserves the accessible region and controls inside a framed card', async () => {
+    const onChange = vi.fn();
+    render(<Card role="region" aria-label="Feature switches"><button onClick={onChange}>Change setting</button></Card>);
+    expect(screen.getByRole('region', { name: 'Feature switches' })).toContainElement(screen.getByRole('button', { name: 'Change setting' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Change setting' }));
+    expect(onChange).toHaveBeenCalledOnce();
+  });
 
   it('CardHead renders a titled header without a divider and keeps a navigable heading level', () => {
     render(<CardHead>Pipeline</CardHead>);

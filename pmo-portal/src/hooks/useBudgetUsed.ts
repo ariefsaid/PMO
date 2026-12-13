@@ -10,8 +10,8 @@ export type { BudgetUsed };
  * so they cannot disagree: known in both or "—" in both. It reads the position the header already fetches
  * (one request), plus the rupiah rate only when budget and spending are in different currencies.
  */
-export function useBudgetUsed(project: ProjectWithRefs): BudgetUsed {
-  const positions = useProjectBudgetPositions([project.id], { refetchOnMount: false });
+export function useBudgetUsed(project: ProjectWithRefs, enabled = true): BudgetUsed {
+  const positions = useProjectBudgetPositions(enabled ? [project.id] : [], { refetchOnMount: false });
   const position = positions.data?.[project.id];
   // Equal-currency ratios are exact; an unknown position cannot consume a rate either.
   const needsRate = Boolean(position && position.budgetCurrency !== position.currency

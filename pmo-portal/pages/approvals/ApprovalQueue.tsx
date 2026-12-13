@@ -1,3 +1,4 @@
+import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -41,15 +42,7 @@ export function QueueButton({
     const waitingDays = ageInDays(row.created_at);
     const overdue = emphasizeWait && urgencyOf(row.created_at) === 'overdue';
     const rowButton = (
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-pressed={selected}
-        className={[
-          'w-full min-w-0 flex-1 rounded-lg border px-3 py-3 text-left transition-colors',
-          selected ? 'border-foreground/20 bg-secondary/70' : 'border-transparent hover:border-border hover:bg-secondary/40',
-        ].join(' ')}
-      >
+      <SelectableTile fullWidth selected={selected} onClick={onSelect}>
         <div className="min-w-0">
           <div className="line-clamp-2 break-words text-sm font-medium" title={row.title}>{row.title}</div>
           {/* Every row here is awaiting a decision, so no status pill repeats it; only the wait is shown. */}
@@ -64,7 +57,7 @@ export function QueueButton({
           <span className="min-w-0 break-words">{row.project?.name ?? t('approvals.noProjectLinked', 'No project linked')}</span>
           <span className="ml-auto break-words text-right tabular text-foreground">{formatTableMoney(row.total_value, row.currency) ?? '—'}</span>
         </div>
-      </button>
+      </SelectableTile>
     );
     return procurementBulk?.selecting && canSelect ? (
       <div className="flex items-center gap-2">
@@ -82,15 +75,7 @@ export function QueueButton({
   const row = item.row;
   const canSelect = bulk?.approvableIds.has(row.id) ?? false;
   const rowButton = (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={[
-        'min-w-0 flex-1 rounded-lg border px-3 py-3 text-left transition-colors',
-        selected ? 'border-foreground/20 bg-secondary/70' : 'border-transparent hover:border-border hover:bg-secondary/40',
-      ].join(' ')}
-    >
+    <SelectableTile selected={selected} onClick={onSelect}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">
@@ -112,7 +97,7 @@ export function QueueButton({
         </span>
         <span className="ml-auto text-right tabular text-foreground">{t('timesheets:hoursTotal', '{{count}} hours', { count: sumHours(row), formatted: formatNumberExact(sumHours(row)) })}</span>
       </div>
-    </button>
+    </SelectableTile>
   );
   return bulk?.selecting && canSelect ? (
     <div className="flex items-center gap-2">

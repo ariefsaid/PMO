@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { repositories, type OrgLocaleDefaultsRow } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -20,16 +19,10 @@ const NO_ORG_DEFAULTS: OrgLocaleDefaultsRow = {
  * give the user; both read the SAME cached query.
  */
 function useOrgLocaleDefaultsQuery() {
-  const { currentUser, session } = useAuth();
+  const { currentUser } = useAuth();
   const readDefaults = () => repositories.orgDefaults.getLocaleDefaults();
-  // Warm the shared `organizations` read as soon as the session is known so it runs in parallel
-  // with `profiles` instead of waiting for `currentUser`. `readOrgSettings()` deduplicates calls
-  // within 5 s, so the query below adopts the already in-flight read under the same org_id key.
-  useEffect(() => {
-    if (session?.user && !currentUser) {
-      void readDefaults().catch(() => undefined);
-    }
-  }, [session?.user, currentUser]);
+  // The profile bootstrap seeds this key before publishing currentUser. When bootstrap falls back
+  // to the profile-only read, the enabled query below still fetches the defaults as before.
   return useQuery<OrgLocaleDefaultsRow>({
     queryKey: ['org-locale-defaults', currentUser?.org_id],
     queryFn: readDefaults,

@@ -10,6 +10,7 @@ import { signInJourneyActor } from './support/seedSession';
 import { createBillingFixture, cleanupBilling } from './support/billingFixture';
 import { ORG_ID, inDays, need, serviceClient } from './support/jobJourney';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
+import { openContractWork } from './support/contractWork';
 
 test.setTimeout(180_000);
 
@@ -93,7 +94,7 @@ for (const index of [0, 1]) {
     await prepareQualityEvidence(step, fixture, index === 0 ? 'attached' : 'firstClaim');
     // The billing officer makes each claim without attaching the document again.
     await signInJourneyActor(page, billingOfficer.email, billingOfficer.password);
-    await page.goto(`/projects/${fixture.projectId}/contract`);
+    await openContractWork(page, `/projects/${fixture.projectId}/contract`);
     const newClaim = page.getByRole('button', { name: 'New claim' });
     await expect(newClaim).toBeVisible({ timeout: 30_000 });
     await newClaim.click();

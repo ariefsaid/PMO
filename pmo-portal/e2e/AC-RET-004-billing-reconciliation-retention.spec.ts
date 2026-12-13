@@ -9,6 +9,7 @@ import { signIn, requireServiceRoleKey } from './helpers';
 import { orgToday } from './support/jobJourney';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { openContractWork } from './support/contractWork';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const VITE_ENV = loadEnv('development', process.cwd(), 'VITE_');
@@ -118,7 +119,7 @@ test.afterEach(async () => {
 
 /** The project's "Billed to date" figure in the Contract tab's claims card (a bare number, as the card prints it). */
 async function billedWork(page: Page): Promise<string> {
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   const details = page.getByText(localizedExact('Billing summary details', 'Rincian ringkasan penagihan'));
   await expect(details).toBeVisible({ timeout: 15_000 });
   await details.click();
@@ -188,7 +189,7 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   await signIn(page, 'finance@acme.test');
   expect(await billedWork(page)).toBe('200000');
 
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   await expect(reconciliation).toBeVisible();
   const recItem = reconciliation.getByRole('row').filter({ hasText: 'Route survey' });
   const cells = recItem.getByRole('cell');

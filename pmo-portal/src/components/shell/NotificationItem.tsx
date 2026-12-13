@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { notificationBody, notificationTitle } from '@/src/lib/i18n/notificationCopy';
 import { cn } from '@/src/lib/ui/cn';
 import type { NotificationListItem as NotificationRow } from '@/src/lib/db/notifications';
-import { formatRelativeTime } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { readMetadata } from './notificationEntity';
 
 /** Notification severity → { dot color token, AA label text class }. Mirrors the

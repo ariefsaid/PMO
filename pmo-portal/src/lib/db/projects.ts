@@ -252,9 +252,9 @@ const PROJECT_PICKER_COLUMNS = 'id,name,short_name,code,status,project_manager_i
  * Picker read: the same rows as `listProjects()` (active partition, unarchived, ordered by `id`
  * for total-order paging, #1774) but only the columns pickers use and none of the three joins.
  */
-export async function listProjectPickerOptions(): Promise<ProjectPickerOption[]> {
+export async function listProjectPickerOptions(client: typeof supabase = supabase): Promise<ProjectPickerOption[]> {
   return fetchAllPages<ProjectPickerOption>((from, to) =>
-    supabase
+    client
       .from('projects')
       .select(PROJECT_PICKER_COLUMNS)
       .in('status', ACTIVE_PROJECT_STATUSES)

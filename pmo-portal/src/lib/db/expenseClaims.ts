@@ -149,9 +149,10 @@ export async function listExpenseClaims(
 export async function listExpenseClaimsPage(
   filters: ExpenseClaimFilters = {},
   page = 1,
+  client: typeof supabase = supabase,
 ): Promise<{ rows: ExpenseClaimListRow[]; truncated: boolean }> {
   const offset = (Math.max(1, page) - 1) * EXPENSE_PAGE_SIZE;
-  const { data, error } = await applyFilters(supabase.from('expense_claims').select(LIST_COLUMNS), filters)
+  const { data, error } = await applyFilters(client.from('expense_claims').select(LIST_COLUMNS), filters)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(offset, offset + EXPENSE_PAGE_SIZE);

@@ -1,4 +1,3 @@
-import { FigureBandPanel } from '@/src/components/templates/ListFigureBand';
 import React, { useMemo, useState } from 'react';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -32,11 +31,11 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
 
 const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
   return (
-    <FigureBandPanel><KPIRow band>
+    <KPIRow dashboardCount={3} aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />} unavailableReason={figures.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} testId="pipeline-open-value" value={figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>} unavailableReason={figures.open === null ? unavailable : undefined} footerContent={<span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span>} />
       <KPITile icon="clock" tone="amber" label={t('sales:options.needsYou', 'Needs attention')} value={attentionCount} />
-    </KPIRow></FigureBandPanel>
+    </KPIRow>
   );
 };
 
@@ -98,9 +97,11 @@ const SalesPipeline: React.FC = () => {
     <div data-first-content={m.open.isPending || (m.scope === 'Won' && m.wonQ.isPending) || ((m.scope === 'Lost' || m.scope === 'Needs attention') && m.lostQ.isPending) ? 'pending' : 'ready'}>
     <FigureScope>
     <ListPage
+      dashboard
       forceFrame
       title={t('shell.nav.sales', 'Sales Pipeline')}
-      countLine={ready && m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
+      // While Won and Lost still load the line holds its one-line height, so the header does not grow when they land (AC-NBR-030).
+      countLine={ready ? (m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : '\u00A0') : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       headerSubtitle={<FigureHiddenLine compact />}
       primaryAction={<NewProjectButton m={m} />}
@@ -110,8 +111,8 @@ const SalesPipeline: React.FC = () => {
       summary={ready && m.isDesktop ? (
         <div className="space-y-4">
           {figures}
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount />
+          <div className="grid items-start gap-4">
+          <div className="min-w-0 xl:max-w-sm"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount /></div>
           <div className="min-w-0">
             <PipelineFunnel projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
             {m.view === 'kanban' && <p className="mt-2 text-control text-muted-foreground">{boardCaption}</p>}

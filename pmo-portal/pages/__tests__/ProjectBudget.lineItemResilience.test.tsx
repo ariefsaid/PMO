@@ -137,7 +137,7 @@ describe('AC-B-0-6: line-item update failure surfaces a warning toast', () => {
     await openDraftEditor(user);
 
     // Click Edit on the existing line item
-    const editBtn = screen.getByRole('button', { name: /Edit line item Labor/i });
+    const editBtn = await screen.findByRole('button', { name: /Edit line item Labor/i });
     await user.click(editBtn);
 
     // Save without changing anything — the Save button should be visible
@@ -158,7 +158,7 @@ describe('AC-B-0-6: line-item create failure surfaces a warning toast', () => {
     await openDraftEditor(user);
 
     // Open Add row
-    const addBtn = screen.getByRole('button', { name: /\+ Add line item/i });
+    const addBtn = await screen.findByRole('button', { name: /\+ Add line item/i });
     await user.click(addBtn);
 
     // Fill in amount and save
@@ -184,7 +184,7 @@ describe('AC-B-0-7: Save button disabled while mutation isPending', () => {
     renderPage();
     await openDraftEditor(user);
 
-    const editBtn = screen.getByRole('button', { name: /Edit line item Labor/i });
+    const editBtn = await screen.findByRole('button', { name: /Edit line item Labor/i });
     await user.click(editBtn);
 
     // The Save button must be disabled
@@ -199,7 +199,7 @@ describe('AC-B-0-7: Save button disabled while mutation isPending', () => {
     renderPage();
     await openDraftEditor(user);
 
-    const addBtn = screen.getByRole('button', { name: /\+ Add line item/i });
+    const addBtn = await screen.findByRole('button', { name: /\+ Add line item/i });
     await user.click(addBtn);
 
     // The add-row Save buttons — the last one is the Add form's save
@@ -216,13 +216,13 @@ describe('draft buffers', () => {
     versionState.includeArchived = true;
     renderPage();
     await openDraftEditor(user);
-    await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+    await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
     await user.clear(screen.getByRole('textbox', { name: 'Description' }));
     await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Edited draft');
     await user.clear(screen.getByRole('textbox', { name: 'Amount' }));
     await user.type(screen.getByRole('textbox', { name: 'Amount' }), '1234.56');
     await user.type(screen.getByRole('combobox', { name: 'Fiscal year' }), '2027');
-    await user.click(screen.getByRole('button', { name: /\+ Add line item/i }));
+    await user.click(await screen.findByRole('button', { name: /\+ Add line item/i }));
     await user.type(screen.getByRole('textbox', { name: 'Line item description' }), 'New draft');
     await user.type(screen.getByRole('textbox', { name: 'Line item amount' }), '234.56');
     await user.type(screen.getByRole('combobox', { name: 'Line item fiscal year' }), '2028');
@@ -273,11 +273,11 @@ it('retains an edited row when another row is opened', async () => {
   const user = userEvent.setup();
   renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   await user.clear(screen.getByRole('textbox', { name: 'Description' }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Retained');
-  await user.click(screen.getByRole('button', { name: /Edit line item Equipment/i }));
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Equipment/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('Retained');
 });
 
@@ -285,14 +285,14 @@ it('discards only the row explicitly cancelled while keeping the add draft', asy
   const user = userEvent.setup();
   renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   await user.clear(screen.getByRole('textbox', { name: 'Description' }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Discard me');
-  await user.click(screen.getByRole('button', { name: /\+ Add line item/i }));
+  await user.click(await screen.findByRole('button', { name: /\+ Add line item/i }));
   await user.type(screen.getByRole('textbox', { name: 'Line item description' }), 'Keep me');
   await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
   await user.click(screen.getByRole('button', { name: 'Discard' }));
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('Initial');
   expect(screen.getByRole('textbox', { name: 'Line item description' })).toHaveValue('Keep me');
 });
@@ -302,19 +302,19 @@ it('keeps another row from replacing an in-flight edit', async () => {
   mutations.updateLineItem.isPending = true;
   renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
-  expect(screen.getByRole('button', { name: /Edit line item Equipment/i })).toBeDisabled();
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
+  expect(await screen.findByRole('button', { name: /Edit line item Equipment/i })).toBeDisabled();
 });
 
 it('clears an explicitly cancelled new line when adding again', async () => {
   const user = userEvent.setup();
   renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /\+ Add line item/i }));
+  await user.click(await screen.findByRole('button', { name: /\+ Add line item/i }));
   await user.type(screen.getByRole('textbox', { name: 'Line item description' }), 'Discarded');
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   await user.click(screen.getByRole('button', { name: 'Discard' }));
-  await user.click(screen.getByRole('button', { name: /\+ Add line item/i }));
+  await user.click(await screen.findByRole('button', { name: /\+ Add line item/i }));
   expect(screen.getByRole('textbox', { name: 'Line item description' })).toHaveValue('');
 });
 
@@ -322,14 +322,14 @@ it('uses the same precision rule for new and edited amounts', async () => {
   const user = userEvent.setup();
   renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   const editAmount = screen.getByRole('textbox', { name: 'Amount' });
   await user.clear(editAmount);
   await user.type(editAmount, '12.345');
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(mutations.updateLineItem.mutateAsync).not.toHaveBeenCalled();
   expect(screen.getByText(/no more than 2 decimal places/i)).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: /\+ Add line item/i }));
+  await user.click(await screen.findByRole('button', { name: /\+ Add line item/i }));
   await user.type(screen.getByRole('textbox', { name: 'Line item amount' }), '34.567');
   const saveButtons = screen.getAllByRole('button', { name: 'Save' });
   await user.click(saveButtons[saveButtons.length - 1]);
@@ -344,10 +344,10 @@ it('blocks activation while add and multiple row drafts remain, then permits it 
   mutations.activate.mutateAsync.mockReset().mockResolvedValue({ pushState: 'success' });
   renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   await user.clear(screen.getByRole('textbox', { name: 'Description' }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), 'First unsaved');
-  await user.click(screen.getByRole('button', { name: /Edit line item Equipment/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Equipment/i }));
   await user.clear(screen.getByRole('textbox', { name: 'Description' }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Second unsaved');
   await user.click(screen.getByRole('button', { name: /Add line item/i }));
@@ -358,7 +358,7 @@ it('blocks activation while add and multiple row drafts remain, then permits it 
   expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('Second unsaved');
   await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
   await user.click(screen.getByRole('button', { name: 'Discard' }));
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('First unsaved');
   expect(screen.getByRole('textbox', { name: 'Line item description' })).toHaveValue('New unsaved');
   await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
@@ -380,7 +380,7 @@ it.each(['create', 'update'] as const)('locks only the %s fields until the submi
   mutations[kind === 'create' ? 'createLineItem' : 'updateLineItem'].mutateAsync.mockReturnValue(deferred);
   const { rerender } = renderPage();
   await openDraftEditor(user);
-  await user.click(screen.getByRole('button', { name: /Edit line item Labor/i }));
+  await user.click(await screen.findByRole('button', { name: /Edit line item Labor/i }));
   await user.clear(screen.getByRole('textbox', { name: 'Description' }));
   await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Edited');
   await user.click(screen.getByRole('button', { name: /Add line item/i }));

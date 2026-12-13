@@ -54,6 +54,7 @@
   "pinned": "Pinned",
   "noConversations": "No conversations yet.",
   "loadingConversations": "Loading conversations…",
+  "loadOlderConversations": "Load older conversations",
   "loadConversationsError": "Couldn't load your conversations.",
   "outOfCredits": "You've used up your assistant credits for now — contact your admin to request more.",
   "approvalAwaiting": "A write action awaits your decision",

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 
 /** The `sm` breakpoint edge (Tailwind default) — narrow below 640px, ≥640px above. */
-const NARROW_QUERY = '(max-width: 639px)';
+const DEFAULT_NARROW_MAX_WIDTH = 639;
 
 /**
- * Reads whether the viewport is BELOW the `sm` (640px) breakpoint.
+ * Reads whether the viewport is at or below `maxWidth` (639px by default).
  *
  * Used by the Project Gantt to swap the cramped MS-Project split layout for a
  * friendly "view on a wider screen" notice on phones (defect D1: at 390px the
@@ -21,22 +21,23 @@ const NARROW_QUERY = '(max-width: 639px)';
  * Guards `typeof window`/`matchMedia` undefined (SSR / non-DOM env) → defaults to
  * NOT narrow (`false`), i.e. assume desktop.
  */
-export function useIsNarrow(): boolean {
+export function useIsNarrow(maxWidth = DEFAULT_NARROW_MAX_WIDTH): boolean {
+  const query = `(max-width: ${maxWidth}px)`;
   const [isNarrow, setIsNarrow] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia(NARROW_QUERY).matches;
+    return window.matchMedia(query).matches;
   });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mql = window.matchMedia(NARROW_QUERY);
+    const mql = window.matchMedia(query);
     // Re-sync on mount in case the viewport changed between the initializer and
     // the effect (the initializer runs once; the effect runs after commit).
     setIsNarrow(mql.matches);
     const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
     mql.addEventListener('change', onChange);
     return () => mql.removeEventListener('change', onChange);
-  }, []);
+  }, [query]);
 
   return isNarrow;
 }

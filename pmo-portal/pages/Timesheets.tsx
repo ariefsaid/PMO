@@ -238,9 +238,7 @@ const TimesheetsPage: React.FC = () => {
     return (
       <div>
         {head}
-        <div className="rounded-lg border border-border bg-card" data-testid="timesheets-loading">
-          <ListState variant="loading" rows={5} />
-        </div>
+        <ListState variant="loading" rows={5} framed frameTestId="timesheets-loading" />
       </div>
     );
   }

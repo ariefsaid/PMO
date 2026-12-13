@@ -183,7 +183,7 @@ const StockReorder: React.FC = () => {
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
       <h2 className="mb-2 text-base font-semibold">{t('reorder.worklist.title')}</h2>
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={4} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void worklist.refetch()} />
       )}

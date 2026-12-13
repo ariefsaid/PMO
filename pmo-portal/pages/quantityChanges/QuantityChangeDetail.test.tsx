@@ -195,6 +195,13 @@ describe('quantity change request record', () => {
     expect(screen.getByTestId('qcr-withdrawn').textContent).toMatch(/No longer needed/);
   });
 
+  it('announces the reason a request was returned', () => {
+    h.detail = make('returned', { return_reason: 'Please revise the quantities', returned_at: '2026-03-12T00:00:00Z' });
+    renderPage();
+    expect(screen.getByTestId('qcr-returned')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('qcr-returned')).toHaveTextContent('Please revise the quantities');
+  });
+
   describe('who-next waiting line (FR-WAIT-006; QCR 1177: Admin, Executive, Finance)', () => {
     it('pending_approval QCR shows ONE truthful role-only line (roleFinanceExecAdmin), in EN and ID, never a duplicate header copy', () => {
       h.detail = make('pending_approval');

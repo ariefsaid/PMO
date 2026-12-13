@@ -10,16 +10,17 @@ import type { BoqItemRow, ProgressAssessmentInput, ProgressClaimInput, ProgressC
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import type { ProjectBillingSummary } from '@/src/lib/progressBilling';
 import { ClaimRaiseFigures } from '../ClaimRaiseFigures';
-import WorkOrderFormModal from '../WorkOrderFormModal';
-import WorkOrderValueModal from '../WorkOrderValueModal';
-import InvoiceWorkOrderModal from '../InvoiceWorkOrderModal';
-import WorkOrderLinesModal from '../WorkOrderLinesModal';
-import WorkOrderAcceptanceModal from '../WorkOrderAcceptanceModal';
-import ProgressClaimModalForOrg from '../ProgressClaimModalForOrg';
-import ProgressAssessmentModal from '../ProgressAssessmentModal';
-import { RecordProgressModal } from '@/src/components/reports/RecordProgressModal';
-import ClaimEvidenceModal from '../ClaimEvidenceModal';
 import { thisMonth, type PendingTransition } from './workOrdersTabFigures';
+
+const WorkOrderFormModal = React.lazy(() => import('../WorkOrderFormModal'));
+const WorkOrderValueModal = React.lazy(() => import('../WorkOrderValueModal'));
+const InvoiceWorkOrderModal = React.lazy(() => import('../InvoiceWorkOrderModal'));
+const WorkOrderLinesModal = React.lazy(() => import('../WorkOrderLinesModal'));
+const WorkOrderAcceptanceModal = React.lazy(() => import('../WorkOrderAcceptanceModal'));
+const ProgressClaimModalForOrg = React.lazy(() => import('../ProgressClaimModalForOrg'));
+const ProgressAssessmentModal = React.lazy(() => import('../ProgressAssessmentModal'));
+const RecordProgressModal = React.lazy(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
+const ClaimEvidenceModal = React.lazy(() => import('../ClaimEvidenceModal'));
 
 /** Every dialog the work-orders surface can open — rendered from the tab's own state, verbatim. */
 const WorkOrdersModals: React.FC<{
@@ -172,7 +173,7 @@ const WorkOrdersModals: React.FC<{
   };
 
   return (
-    <>
+    <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}>
       {assessOpen && summary && <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary.assessedByBoqItem} defaultMonth={thisMonth()}
         onClose={onCloseAssessment} onSave={onSaveAssessment} onError={onError} />}
 
@@ -391,7 +392,7 @@ const WorkOrdersModals: React.FC<{
           onCancel={onCloseOverCommit}
         />
       )}
-    </>
+    </React.Suspense>
   );
 };
 

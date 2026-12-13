@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
+import { Input } from '@/src/components/shadcn/input';
 import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { OdooTaxPicker } from '@/src/components/procurement/OdooDirectoryPickers';
 import { VI_FIELD_TEST_IDS } from './vendorInvoiceTestIds';
@@ -70,7 +71,7 @@ export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: Ven
           >
             {t('procurementDetail.vendorInvoice.taxAmount', 'Tax amount')}
           </label>
-          <input
+          <Input
             id={`${formId}-tax-amount`}
             type="text"
             inputMode="decimal"
@@ -81,7 +82,7 @@ export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: Ven
             placeholder="0"
             data-testid={VI_FIELD_TEST_IDS.taxAmount}
             aria-describedby={nativeTax.vatSuggestion ? `${formId}-tax-amount-basis` : undefined}
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="tabular-nums"
           />
           <TaxSuggestedFrom id={`${formId}-tax-amount-basis`} suggestion={nativeTax.vatSuggestion} />
         </div>

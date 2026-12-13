@@ -37,6 +37,34 @@ export async function listItems(projectId: string): Promise<CatalogueItem[]> {
       .eq('project_id', projectId).order('category').order('class').order('item_code').order('id').range(from, to));
 }
 
+export interface CataloguePage {
+  items: CatalogueItem[];
+  rates: CatalogueRate[];
+  hasMoreItems: boolean;
+  hasMoreRates: boolean;
+}
+
+/** One item page and one bounded history page per item, with the original order. */
+export async function listCataloguePage(projectId: string, itemPage: number, ratePage: number): Promise<CataloguePage> {
+  const itemFrom = Math.max(0, itemPage) * 20;
+  const rateFrom = Math.max(0, ratePage) * 10;
+  const { data, error } = await supabase.from('rate_catalogue_items')
+    .select('id, project_id, category, class, item_code, description, unit, work_method, test_type, rates:rate_catalogue_rates(item_id,variant_id,rate,effective_from)')
+    .eq('project_id', projectId)
+    .order('category').order('class').order('item_code').order('id')
+    .order('effective_from', { referencedTable: 'rates' }).order('id', { referencedTable: 'rates' })
+    .range(itemFrom, itemFrom + 20).range(rateFrom, rateFrom + 10, { referencedTable: 'rates' });
+  if (error) fail(error);
+  const received = (data ?? []) as Array<CatalogueItem & { rates: CatalogueRate[] }>;
+  const visible = received.slice(0, 20);
+  return {
+    items: visible.map(({ rates: _rates, ...item }) => item),
+    rates: visible.flatMap((item) => item.rates.slice(0, 10).map((r) => ({ ...r, rate: Number(r.rate) }))),
+    hasMoreItems: received.length > 20,
+    hasMoreRates: visible.some((item) => item.rates.length > 10),
+  };
+}
+
 /** Every rate of the contract's items, oldest first: the whole history, so a screen can show "as of" any date. */
 export async function listRates(projectId: string): Promise<CatalogueRate[]> {
   const rows = await fetchAllPages<CatalogueRate & { rate_catalogue_items: { project_id: string } }>((from, to) =>

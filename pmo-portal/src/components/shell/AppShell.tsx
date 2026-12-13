@@ -6,6 +6,7 @@ import { RailDrawerContext } from './railDrawerContext';
 import { useFocusTrap } from '@/src/hooks/useFocusTrap';
 import { isTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import {
   PANEL_DOCK_MIN_WIDTH,
   PANEL_PREFS_CHANGED_EVENT,
@@ -112,6 +113,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [assistant]);
 
   const roomToDock = useIsDesktop(PANEL_DOCK_MIN_WIDTH);
+  const showPersistentRail = !useIsNarrow(1100);
   const assistantDocked = Boolean(
     assistant && assistantOpen && roomToDock && assistantPrefs.mode === 'docked'
   );
@@ -262,10 +264,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           : '"rail header" "rail main"',
       }}
     >
-      {/* Persistent grid-area rail. Hidden ≤1100px by the SAME index.css media
-          query that zeroes --rail-w (single source of truth) via .rail-persistent.
-          The hide lives HERE, on the grid-area wrapper — never on the Rail
-          <aside> itself, so the drawer copy below stays visible.
+      {/* Persistent grid-area rail. Mount only above the breakpoint that zeroes
+          --rail-w in index.css; the drawer copy below remains available on smaller screens.
           C3: inert while the mobile drawer is open so keyboard/screen-reader
           users cannot escape into the persistent rail. */}
       <div
@@ -276,7 +276,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         // attribute; undefined removes it.
         inert={railOpen || undefined}
       >
-        {rail}
+        {showPersistentRail && rail}
       </div>
 
       <div

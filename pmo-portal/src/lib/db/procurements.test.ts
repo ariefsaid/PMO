@@ -64,6 +64,16 @@ describe('listProcurements scope', () => {
     expect(mockOr).toHaveBeenCalledWith('requested_by_id.eq.u1');
   });
 
+  it('uses the supplied session for the list and its approval routes', async () => {
+    makeBuilder({ data: [{ id: 'p1', status: 'Requested' }], error: null });
+    rpcSpy.mockClear();
+    const scoped = { from: vi.fn(mockFrom), rpc: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    await listProcurements({ withRefs: true, withSharedDetails: true }, scoped as never);
+    expect(scoped.from).toHaveBeenCalled();
+    expect(scoped.rpc).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['p1'] });
+    expect(rpcSpy).not.toHaveBeenCalled();
+  });
+
   it('PERF-1128: no scope sends no scope filter', async () => {
     makeBuilder({ data: [], error: null });
     await listProcurements({ withRefs: true, withSharedDetails: true });

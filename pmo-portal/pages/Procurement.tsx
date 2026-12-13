@@ -3,6 +3,7 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
@@ -27,6 +28,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
+import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
+import { canShowProcurementHeadline, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -197,9 +200,31 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const afterFirstData = useAfterFirstData();
   const loadProcurements = tab !== 'orphans' || afterFirstData;
 
+  // Show the exact unfiltered header first; the complete list and its accounting documents still load after it paints.
+  const queryClient = useQueryClient();
+  const orgId = currentUser?.org_id;
+  const cachedList = queryClient.getQueryState(procurementsKey(orgId, true, true));
+  const [fullListStarted, setFullListStarted] = useState(false);
+  const stageHeadline = !fixedProjectId && !embedded && canShowProcurementHeadline(realRole, location.search)
+    && (fullListStarted || (cachedList?.data === undefined && cachedList?.fetchStatus !== 'fetching'));
+  const headline = useQuery({
+    queryKey: procurementHeadlineKey(orgId),
+    queryFn: () => import('@/src/lib/db/procurements').then(({ getProcurementHeadline }) => getProcurementHeadline()),
+    enabled: Boolean(orgId) && stageHeadline,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!stageHeadline || fullListStarted) return;
+    if (headline.isError) { setFullListStarted(true); return; }
+    if (!headline.isSuccess) return;
+    let second: number | undefined;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setFullListStarted(true)); });
+    return () => { cancelAnimationFrame(first); if (second !== undefined) cancelAnimationFrame(second); };
+  }, [stageHeadline, fullListStarted, headline.isError, headline.isSuccess]);
+
   // A project's own list reads that project's procurements only and is not narrowed by the own-projects scope (PERF-1129).
   const listScope = useProcurementListScope(!fixedProjectId && ownProjectsOnly);
-  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && listScope.ready && loadProcurements });
+  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && listScope.ready && loadProcurements && (!stageHeadline || fullListStarted) });
   const projectProcurementsQuery = useProjectProcurements(fixedProjectId);
   const { data, isPending, isError, refetch } = fixedProjectId ? projectProcurementsQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
@@ -521,6 +546,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   );
   const linkedReady = isEngineer || (!linkedDocuments.isPending && !linkedDocuments.isError && linkedDocuments.data !== undefined);
   const ready = tab === 'orphans' || (!isPending && !isError && data !== undefined && linkedReady);
+  const initialHeadline = stageHeadline && !ready ? headline.data : undefined;
   useEffect(() => {
     onCountChange?.(ready && data !== undefined && linkedReady ? all.length : null);
   }, [all.length, data, linkedReady, onCountChange, ready]);
@@ -602,12 +628,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       title={title}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
-      count={ready && (tab !== 'orphans' || orphanQuery.data !== undefined) ? (tab === 'orphans' ? orphanRows.length : filtered.length) : undefined}
+      count={ready && (tab !== 'orphans' || orphanQuery.data !== undefined) ? (tab === 'orphans' ? orphanRows.length : filtered.length) : initialHeadline?.total}
       countLine={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
         count: filtered.length,
         approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
         defaultValue: '{{count}} purchases, {{approval}} need approval',
-      }) : undefined}
+      }) : initialHeadline ? tProcurement('listCountSummary', { count: initialHeadline.total, approval: initialHeadline.approval, defaultValue: '{{count}} purchases, {{approval}} need approval' }) : undefined}
       total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
       help={help}
       primaryAction={primaryAction}
@@ -675,7 +701,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       desktopToolbarTestId="procurement-toolbar-row"
       mobileCountTestId="procurement-mobile-count"
     >
-      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending) ? 'loading' : 'ready'}>
+      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
         <FigureHiddenLine />
         {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
           <p className="text-sm text-muted-foreground">
@@ -692,17 +718,17 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         <div>
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedDocuments.refetch()} />}
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isPending && <ListState variant="loading" rows={4} />}
-          {tab !== 'orphans' && isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" columns={6} rows={6} /></div>}
+          {tab !== 'orphans' && isPending && <ListState variant="loading" shape="table" columns={6} rows={6} framed />}
 
           {tab !== 'orphans' && (isError || (!isPending && !data)) && (
             <ListState variant="error" title={t('error.title', "Couldn't load procurements")} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void refetch()} />
           )}
 
           {ready && tab === 'orphans' && (
-            orphanQuery.isPending ? <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={5} /></div>
+            orphanQuery.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
               : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', "Couldn't load documents not in a procurement")} onRetry={() => void orphanQuery.refetch()} />
                 : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} />
-                  : projectQueryForOrphans.isPending ? <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={5} /></div>
+                  : projectQueryForOrphans.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
                     : projectQueryForOrphans.isError || projectQueryForOrphans.data === undefined
                       ? <ListState
                         variant="error"

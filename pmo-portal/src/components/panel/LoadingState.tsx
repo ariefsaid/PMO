@@ -1,7 +1,7 @@
 /**
- * LoadingState — a 3x3 pixel grid with a travelling wavefront and a shimmering label.
+ * LoadingState — a 3x3 pixel grid with a travelling wavefront and a label.
  * Presentation only: carries no live region and no counter, so a caller decides what a screen
- * reader hears (Thinking announces once; the grid and the shimmer are aria-hidden).
+ * reader hears (Thinking announces once; the grid is aria-hidden).
  * Adapted from MIT-licensed sources; notice in ./THIRD_PARTY_NOTICE.md.
  */
 import React from 'react';

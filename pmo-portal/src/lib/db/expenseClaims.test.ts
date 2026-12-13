@@ -103,6 +103,13 @@ beforeEach(() => {
 });
 
 describe('AC-EXP-050 create', () => {
+  it('uses the supplied session for the expense page', async () => {
+    h.result.value = { data: [], error: null };
+    const scoped = { from: vi.fn(h.from) };
+    await expect(listExpenseClaimsPage({}, 1, scoped as never)).resolves.toEqual({ rows: [], truncated: false });
+    expect(scoped.from).toHaveBeenCalledWith('expense_claims');
+  });
+
   it('AC-EXP-050 a claim sends only the granted body — no amount, org, claimant, status, number or currency', async () => {
     h.result.value = { data: { id: 'c1' }, error: null };
     await createExpenseClaim({ kind: 'claim', title: 'Site visit', purpose: null, projectId: 'p1', budgetCategory: 'Special expenses', advanceId: null });

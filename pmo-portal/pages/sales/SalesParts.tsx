@@ -8,6 +8,7 @@ import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { SelectField, Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
@@ -104,7 +105,7 @@ export const PhoneControls: React.FC<{ m: SalesModel; stage?: boolean; scope?: b
   </div>
 );
 
-/** Phone: the two money figures as one compact row (a second line per other currency; a hidden figure gets one line). */
+/** Phone: the two money figures, with a second line for any other currency. */
 export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
   if (m.isDesktop || m.state !== undefined) return null;
   const pf = pipelineFigures(m);
@@ -115,7 +116,7 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
     </span>
   );
   return (
-    <KPIRow band aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
+    <KPIRow dashboardCount={2} aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={pf.weighted === null ? null : view(pf.weighted)} exactValue={pf.weighted?.exact[0]} unavailableReason={pf.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} value={pf.open === null ? null : view(pf.open)} exactValue={pf.open?.exact[0]} unavailableReason={pf.open === null ? unavailable : undefined} caption={t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length })} />
     </KPIRow>
@@ -127,15 +128,13 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
   const deals = attentionDeals(m);
   const shown = deals.slice(0, 5);
   return (
-    <section aria-label={t('sales:options.needsYou', 'Needs attention')} className={compact ? "panel-card flex flex-wrap items-center gap-x-6 gap-y-2 px-[var(--panel-inset)] py-3" : "panel-card p-[var(--panel-inset)]"}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-group font-semibold">{omitCount ? t('sales:options.needsYou', 'Needs attention') : t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</h2>
-        {deals.length > shown.length && (
+    <Card role="region" aria-label={t('sales:options.needsYou', 'Needs attention')}>
+      <CardHead actions={deals.length > shown.length && (
           <button type="button" className="text-control font-medium text-primary-text hover:underline" onClick={() => m.setScope('Needs attention')}>
             {t('sales:options.showAllAttention', 'Show all {{n}}', { n: deals.length })}
           </button>
-        )}
-      </div>
+        )}>{omitCount ? t('sales:options.needsYou', 'Needs attention') : t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</CardHead>
+      <CardPad>
       {shown.length === 0 ? (
         <p className="text-control text-muted-foreground">{t('sales:options.nothingStale', 'Nothing is stale')}</p>
       ) : (
@@ -154,15 +153,16 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
           ))}
         </ul>
       )}
-      <div className={`${compact ? 'mt-2 flex gap-4 border-t border-border pt-2' : 'mt-2 grid grid-cols-1 divide-y divide-border/70 border-t border-border pt-2'} text-control`}>
-        <button type="button" className={`font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Won')}>
+      <div className={`${compact ? 'mt-2 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-2' : 'mt-2 grid grid-cols-1 divide-y divide-border/70 border-t border-border pt-2'} text-control`}>
+        <button type="button" className={`whitespace-nowrap font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Won')}>
           {compact && !m.isDesktop ? t('sales:options.wonCountShort', 'Won {{n}}', { n: m.wonState === 'ready' ? m.won.length : dash }) : t('sales:options.wonCount', 'Won {{n}} all time', { n: m.wonState === 'ready' ? m.won.length : dash })}
         </button>
-        <button type="button" className={`font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Lost')}>
+        <button type="button" className={`whitespace-nowrap font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Lost')}>
           {compact && !m.isDesktop ? t('sales:options.lostCountShort', 'Lost {{n}}', { n: m.lostState === 'ready' ? m.lost.length : dash }) : t('sales:options.lostCount', 'Lost {{n}} all time', { n: m.lostState === 'ready' ? m.lost.length : dash })}
         </button>
       </div>
-    </section>
+      </CardPad>
+    </Card>
   );
 };
 

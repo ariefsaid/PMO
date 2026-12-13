@@ -63,7 +63,10 @@ vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestones: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useMilestoneMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() }, remove: { mutateAsync: vi.fn() } }),
 }));
-vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useTasks', () => ({
+  useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useAssignableProfiles: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useOverdueReceivables: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }),
   useProjectAttention: () => ({ items: [], isPending: false, error: null, myVisibleTaskKeys: new Set() }),

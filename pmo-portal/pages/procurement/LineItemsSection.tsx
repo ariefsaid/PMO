@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMoneyInputMask } from '@/src/components/blocks/fields';
@@ -83,7 +84,7 @@ export interface LineItemsSectionProps {
 }
 const CellInput: React.FC<React.ComponentPropsWithRef<'input'> & { numeric?: boolean; createForm?: boolean }> = ({ numeric, createForm, className = '', ...rest }) => (
   <Input {...rest} type="text" inputMode={numeric ? 'decimal' : undefined}
-    className={(createForm ? 'h-[var(--control-height)] max-sm:min-h-11 max-sm:text-base ' : 'h-8 ') + 'w-full rounded-md border border-input bg-card px-2 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ' + (numeric ? 'tabular text-right ' : '') + className} />
+    className={(createForm ? 'max-sm:min-h-11 max-sm:text-base ' : '') + (numeric ? 'tabular text-right ' : '') + className} />
 );
 
 const CREATE_ADD_ROW_ID = '__create_line_item__' as const;
@@ -353,7 +354,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       </div>
       {addMutationError && <p role="alert" className="mt-2 text-sm text-destructive-text">{addMutationError.headline}. {addMutationError.detail}</p>}
     </CardPad>}
-    <ConfirmDialog open={!!deleteTarget} tone="destructive" title={deleteTarget ? `Remove ${deleteTarget.name}?` : 'Remove line item?'} description={<div className="space-y-2"><p>{t('lineItems.removeDescription', 'This removes the line item from procurement. You can add it again while the procurement is a draft.')}</p>{deleteMutationError && <p role="alert" className="rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">{deleteMutationError.headline}. {deleteMutationError.detail}</p>}</div>} confirmLabel={t('lineItems.removeItem', 'Remove item')} loading={busy} onConfirm={confirmDelete} onCancel={() => { setDeleteTarget(null); setDeleteMutationError(null); }} />
+    <ConfirmDialog open={!!deleteTarget} tone="destructive" title={deleteTarget ? `Remove ${deleteTarget.name}?` : 'Remove line item?'} description={<div className="space-y-2"><p>{t('lineItems.removeDescription', 'This removes the line item from procurement. You can add it again while the procurement is a draft.')}</p>{deleteMutationError && <StatusNotice tone="error" subtle role="alert">{deleteMutationError.headline}. {deleteMutationError.detail}</StatusNotice>}</div>} confirmLabel={t('lineItems.removeItem', 'Remove item')} loading={busy} onConfirm={confirmDelete} onCancel={() => { setDeleteTarget(null); setDeleteMutationError(null); }} />
   </Card>;
 });
 LineItemsSection.displayName = 'LineItemsSection';

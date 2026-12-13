@@ -1,3 +1,6 @@
+import { Menu } from '@/src/components/shadcn/menu';
+import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
+import { Input } from '@/src/components/shadcn/input';
 import React, { useState } from 'react';
 import { getYear } from 'date-fns/getYear';
 import { parseISO } from 'date-fns/parseISO';
@@ -580,63 +583,46 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
         </div>
 
         {(canEdit || canDelete) && (
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              aria-label={`${t(
-                'projectDetail.milestones.moreActionsFor',
-                'More actions for',
-              )} ${milestone.name}`}
-              className="touch-target inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-              onClick={() => setMenuOpen((open) => !open)}
+          <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
+            <Menu.Trigger
+              aria-label={`${t('projectDetail.milestones.moreActionsFor', 'More actions for')} ${milestone.name}`}
+              className="touch-target inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <span aria-hidden="true" className="text-[18px] leading-none">⋯</span>
-            </button>
-            {menuOpen && (
-              <div className="absolute right-0 top-9 z-10 min-w-[176px] rounded-md border border-border bg-card p-1 shadow-sm">
-                {canEdit && (
-                  <button
-                    type="button"
-                    className="flex w-full rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-accent"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onEditDetails();
-                    }}
-                  >
-                    {t('projectDetail.milestones.editMilestone', 'Edit phase')}
-                  </button>
-                )}
-                {canDelete && (
-                  <button
-                    type="button"
-                    className="flex w-full rounded-sm px-2.5 py-1.5 text-left text-sm text-destructive hover:bg-accent"
-                    aria-label={`${t(
-                      'projectDetail.milestones.deleteMilestone',
-                      'Delete phase',
-                    )} ${milestone.name}`}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onDelete();
-                    }}
-                  >
-                    {t('projectDetail.milestones.deleteMilestone', 'Delete phase')}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner align="end" sideOffset={4} className="z-10">
+                <Menu.Popup className={menuPopupClass} style={menuPopupOrigin}>
+                  {canEdit && (
+                    <Menu.Item className={menuItemClass} onClick={onEditDetails}>
+                      {t('projectDetail.milestones.editMilestone', 'Edit phase')}
+                    </Menu.Item>
+                  )}
+                  {canDelete && (
+                    <Menu.Item
+                      className={`${menuItemClass} ${menuItemDanger}`}
+                      aria-label={`${t('projectDetail.milestones.deleteMilestone', 'Delete phase')} ${milestone.name}`}
+                      onClick={onDelete}
+                    >
+                      {t('projectDetail.milestones.deleteMilestone', 'Delete phase')}
+                    </Menu.Item>
+                  )}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
         )}
       </div>
 
       {editing && (
         <div className="mt-2 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <input
+            <Input
               type="number"
               min={0}
               max={100}
               aria-label={t('projectDetail.milestones.editInputPct', 'Edit progress override')}
-              className="h-8 w-[72px] rounded-md border border-input bg-background px-2.5 text-sm tabular focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-8 w-[72px] tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               value={inputVal}
               onChange={(e) => {
                 setInputVal(e.target.value);

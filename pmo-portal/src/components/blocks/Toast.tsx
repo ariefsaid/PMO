@@ -183,8 +183,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     drawerInset: null,
   });
   useEffect(() => {
+    let openOverlays: Element[] = [];
     const sync = () => {
       const overlays = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
+      openOverlays = Array.from(overlays);
       const drawer = Array.from(overlays).find((candidate) => candidate.hasAttribute('data-drawer-panel'));
       let drawerInset: number | null = null;
       if (drawer) {
@@ -214,14 +216,18 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       sizeObserver ??= new ResizeObserver(sync);
       sizeObserver.observe(header);
     };
-    // With no overlay open, only a mutation that adds/removes (or re-marks) an aria-modal element can change the answer, so unrelated
-    // commits skip the whole-document scan; while one is open every mutation re-measures, exactly as before.
+    // Only changes to a modal, or a subtree containing one, can affect placement. Unrelated page
+    // commits skip the whole-document scan even while a drawer is open.
     const isModal = (node: Node) => node instanceof Element && (node.matches('[aria-modal="true"]') || node.querySelector('[aria-modal="true"]') !== null);
     let anyOpen = false;
     const onMutation = (records?: MutationRecord[]) => {
-      if (records && !anyOpen && !records.some((r) => r.type === 'attributes' || [...r.addedNodes, ...r.removedNodes].some(isModal))) return;
+      if (records && !records.some((r) =>
+        r.type === 'attributes'
+        || (anyOpen && r.target instanceof Element && r.target.closest('[aria-modal="true"]') !== null)
+        || [...r.addedNodes, ...r.removedNodes].some(isModal)
+      ) && !openOverlays.some((overlay) => !overlay.isConnected)) return;
       sync();
-      anyOpen = document.querySelector('[aria-modal="true"]') !== null;
+      anyOpen = openOverlays.length > 0;
       watchHeader();
     };
     onMutation();

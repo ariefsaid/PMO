@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActions } from '@/src/components/blocks/form/FormActions';
@@ -120,10 +121,10 @@ export const ProcurementHeaderEdit: React.FC<ProcurementHeaderEditProps> = ({
       <form onSubmit={handleSubmit}>
         <CardPad className="flex flex-col gap-4">
           {saveError && (
-            <div role="alert" className="rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+            <StatusNotice tone="error" subtle role="alert">
               <p className="font-semibold">{saveError.headline}</p>
               {saveError.detail && <p>{saveError.detail}</p>}
-            </div>
+            </StatusNotice>
           )}
           <FormGrid>
             <TextField

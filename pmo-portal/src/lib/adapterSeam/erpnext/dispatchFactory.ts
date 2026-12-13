@@ -155,8 +155,11 @@ export async function resolveErpDispatchAdapter(deps: ErpDispatchFactoryDeps): P
   // so a refused payment leaves no outbox row and touches no ERP.
   const { refs: paymentRefs } = await resolvePaymentRefs(deps);
   // #856: ordinary-invoice tax rows read ERPNext, so they wait for the project gate and the PMO source reads (all fail closed before any ERP call).
-  if (invoiceKind === 'ordinary') await resolveOrdinaryInvoiceCurrency(deps, binding, deps.command.record as Record<string, unknown>);
-  if (invoiceKind === 'ordinary') await resolveOrdinaryInvoiceTaxes(deps, binding, deps.command.record as Record<string, unknown>);
+  if (invoiceKind === 'ordinary') {
+    // The create path uses the same scoped project row for currency and VAT; the currency gate still runs first.
+    const projectContext = await resolveOrdinaryInvoiceCurrency(deps, binding, deps.command.record as Record<string, unknown>);
+    await resolveOrdinaryInvoiceTaxes(deps, binding, deps.command.record as Record<string, unknown>, projectContext);
+  }
   await resolvePurchaseInvoiceTaxes(deps, binding, resolvedItems);
   // Resolve authoring items before the outbox snapshot. Catalog validation belongs to the actual
   // adapter commit, so an already-committed recovery can converge its mirror without ERP reads.

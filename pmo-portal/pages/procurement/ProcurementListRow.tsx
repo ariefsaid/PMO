@@ -1,3 +1,4 @@
+import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
  * Fix #5 — Inline expand/preview for the procurement list (AC-FIX5-PREVIEW-*).
@@ -104,11 +105,10 @@ const ExpandedPanel: React.FC<{
   const maySeePrices = useMaySeePrices();
 
   return (
-    <div
+    <InlinePreviewPanel
       id={panelId}
       role="region"
       aria-label={t('procurement.preview.region', 'Preview for {{title}}', { title: row.title })}
-      className="mx-3.5 mb-3 rounded-lg border border-border bg-secondary/20 p-3"
     >
       {detail.isPending ? (
         <ListState variant="loading" rows={3} />
@@ -174,7 +174,7 @@ const ExpandedPanel: React.FC<{
           </div>
         </>
       ) : null}
-    </div>
+    </InlinePreviewPanel>
   );
 };
 

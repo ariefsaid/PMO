@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -227,14 +227,15 @@ describe('Finance hub', () => {
     expect(screen.getAllByText("Couldn't load balance ageings").length).toBeGreaterThan(0);
   });
 
-  it('lets receivables finish while linked supplier invoices are still loading', () => {
+  it('lets receivables finish while linked supplier invoices are still loading', async () => {
     state.erp.isPending = true;
     renderHub();
 
     const receivablesTile = screen.getByRole('link', { name: 'Open Receivables' }).parentElement as HTMLElement;
     expect(within(receivablesTile).getByText('IDR 83.2M')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Payables' })).not.toBeInTheDocument();
+    // The supplier invoices are read after the first paint: Payables holds back from then on.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Payables' })).not.toBeInTheDocument());
   });
 
   it('keeps receivables visible and reports the linked supplier invoice error on payables', () => {
@@ -250,9 +251,9 @@ describe('Finance hub', () => {
     expect(screen.getByRole('region', { name: 'Ageing' })).toHaveTextContent("Couldn't load balance ageings");
   });
 
-  it('I2 mounts the invoice pair review on the page Finance lands on, handing it the caller org', () => {
+  it('I2 mounts the invoice pair review on the page Finance lands on, handing it the caller org', async () => {
     renderHub('Finance');
-    expect(screen.getByTestId('invoice-pair-review')).toHaveTextContent('org-1');
+    expect(await screen.findByTestId('invoice-pair-review')).toHaveTextContent('org-1');
   });
 
   it('F1: shows only known receivable currencies beside the unknown invoice count', () => {
@@ -340,7 +341,7 @@ describe('Finance hub', () => {
     const earned = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
     expect(within(earned).getByText('Done, not yet billed')).toBeInTheDocument();
     const areas = screen.getByRole('region', { name: 'Finance areas' });
-    expect(areas).toHaveClass('min-[900px]:auto-cols-fr'); // the tiles fill the row evenly, like Home's
+    expect(areas).toHaveClass('min-[900px]:grid-cols-3'); // three tiles keep the width of three cells in the four-cell strip, like Home's
     expect(areas.children).toHaveLength(3);
   });
 

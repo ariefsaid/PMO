@@ -27,7 +27,7 @@ import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { ContextMenuItem } from '@/src/components/shadcn/context-menu';
 import { TooltipProvider } from '@/src/components/shadcn/tooltip';
 import { buildReuiGanttModel, taskPatchFromRange, type GanttTaskData } from '@/src/lib/gantt/reuiModel';
-import { getDateFnsLocale } from '@/src/lib/locale/activeLocale';
+import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { formatDay, formatDayRangeShort } from '@/src/lib/format';
 import type { TaskPatch, TaskWithRefs } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';

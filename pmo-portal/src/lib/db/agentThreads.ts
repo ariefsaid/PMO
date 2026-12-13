@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { AGENT_THREADS_PAGE_SIZE } from '@/src/lib/agentThreadsPage';
 import { toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
@@ -47,9 +47,8 @@ type AgentThreadRowWithRunsEmbed = AgentThreadRow & { agent_runs?: Array<{ id: s
  * entirely; a caller never receives another user's thread. Throws an `AppError` (code
  * preserved) on a genuine query error.
  */
-export async function listAgentThreads(): Promise<AgentThreadListItem[]> {
-  const data = await fetchAllPages<AgentThreadRowWithRunsEmbed>((from, to) =>
-    supabase
+export async function listAgentThreads(offset = 0): Promise<AgentThreadListItem[]> {
+  const { data, error } = await supabase
       .from('agent_threads')
       .select('*, agent_runs(id)')
       .is('archived_at', null)
@@ -58,9 +57,9 @@ export async function listAgentThreads(): Promise<AgentThreadListItem[]> {
       .order('id', { ascending: true })
       .order('created_at', { referencedTable: 'agent_runs', ascending: false })
       .limit(1, { referencedTable: 'agent_runs' })
-      .range(from, to),
-  );
-  return data.map((row: AgentThreadRowWithRunsEmbed) => {
+      .range(offset, offset + AGENT_THREADS_PAGE_SIZE - 1);
+  if (error) throw toAppError(error);
+  return ((data ?? []) as AgentThreadRowWithRunsEmbed[]).map((row) => {
     const { agent_runs, ...thread } = row;
     return { ...thread, latestRunId: agent_runs?.[0]?.id ?? null };
   });

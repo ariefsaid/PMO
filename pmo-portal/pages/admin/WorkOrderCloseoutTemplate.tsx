@@ -1,3 +1,4 @@
+import { FormSection } from '@/src/components/blocks/form';
 import React, { useEffect, useRef, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -107,7 +108,7 @@ export default function WorkOrderCloseoutTemplate() {
     {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('admin.empty', 'No items. Work orders issued now close without a checklist.')}</p>}
     <ol className="space-y-3">
       {rows.map((row, index) => <li key={row.key}>
-        <fieldset aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })} className="rounded-md border border-border p-3">
+        <FormSection framed aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })}>
           <div className="flex flex-wrap items-end gap-3">
             <TextField label={t('admin.name', 'Item name')} value={row.name} disabled={!canEdit} onChange={(v) => update(row.key, { name: v })}
               error={missing && row.name.trim() === '' ? t('admin.nameMissing', 'Name the item.') : undefined} />
@@ -134,7 +135,7 @@ export default function WorkOrderCloseoutTemplate() {
                 aria-label={t('admin.removeNamed', 'Remove {{item}}', { item: row.name || index + 1 })}>{t('admin.remove', 'Remove')}</Button>
             </span>}
           </div>
-        </fieldset>
+        </FormSection>
       </li>)}
     </ol>
     {canEdit

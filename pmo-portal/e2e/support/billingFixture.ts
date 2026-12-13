@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 import { e2eDbContainer, need, ok, ORG_ID } from './jobFixtures';
+import { openContractWork } from './contractWork';
 
 export interface BillingFixture {
   companyId: string; projectId: string; boqId: string; workOrderId: string; workOrderNumber: string; entryId: string; documentId: string; documentTitle: string;
@@ -74,7 +75,7 @@ export async function setStageTemplate(admin: SupabaseClient, projectId: string,
 
 /** Finance raises a progress claim for `qty` km of the line, from the contract area (the path AC-RET-004 proves), then opens its drawer. */
 export async function raiseClaimAndOpen(page: import('@playwright/test').Page, fx: BillingFixture, qty: string): Promise<void> {
-  await page.goto(`/projects/${fx.projectId}/contract`);
+  await openContractWork(page, `/projects/${fx.projectId}/contract`);
   await page.getByRole('button', { name: /new claim|tagihan baru/i }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^(Bills|Menagih)$/i).selectOption(fx.workOrderId);

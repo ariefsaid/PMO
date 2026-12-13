@@ -1,4 +1,4 @@
-import { DateField } from '@/src/components/blocks/fields';
+import { DateField, TextArea } from '@/src/components/blocks/fields';
 import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 /**
@@ -33,6 +33,7 @@ import { Card, CardPad } from '@/src/components/blocks/Card';
 import { FieldError, FormGrid } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Input } from '@/src/components/shadcn/input';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { purchaseAttribution } from './purchaseAttribution';
@@ -195,7 +196,7 @@ export const ProcurementDecisionZone: React.FC<ProcurementDecisionZoneProps> = (
   const [notesRevealed, setNotesRevealed] = React.useState(false);
 
   return (
-    <RecordActionZone className="sticky bottom-[var(--phone-nav-height)] z-10 bg-background/95 backdrop-blur-sm mb-4">
+    <RecordActionZone className="sticky bottom-[var(--phone-nav-height)] z-10 bg-background/95 mb-4">
       <Card data-testid="decision-card">
         <CardPad className="flex flex-col gap-2.5 py-3">
           {/* D6: SoD / readiness hint — co-located with the (absent or present) action
@@ -253,21 +254,17 @@ export const ProcurementDecisionZone: React.FC<ProcurementDecisionZoneProps> = (
           )}
 
           {showNotes && notesRevealed && (
-            <div className="flex max-w-md flex-col gap-1">
-              <label htmlFor="procurement-notes-input" className="text-sm font-semibold text-muted-foreground">
-                {tProcurement('decisionZone.notes', 'Notes')} <span className="font-normal">({tProcurement('decisionZone.optional', 'optional')})</span>
-              </label>
-              <textarea
+              <TextArea
                 id="procurement-notes-input"
                 data-testid="procurement-notes-input"
                 rows={2}
                 autoFocus
+                label={<>{tProcurement('decisionZone.notes', 'Notes')} <span className="font-normal">({tProcurement('decisionZone.optional', 'optional')})</span></>}
                 value={notesInput}
-                onChange={(e) => setNotesInput(e.target.value)}
+                onChange={setNotesInput}
                 placeholder={tProcurement('decisionZone.notePlaceholder', 'Add a note for the approval or rejection…')}
-                className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                wrapperClassName="max-w-md"
               />
-            </div>
           )}
 
           {/* O3 (AC-W3-O3): inline VI capture replaces the "Mark Vendor Invoiced" button
@@ -544,34 +541,34 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           {t('procurementDetail.vendorInvoice.invoiceNumber', 'Invoice #')} <span className="font-normal">({t('procurementDetail.vendorInvoice.optional', 'optional')})</span>
-          <input
+          <Input
             type="text"
             value={refNum}
             onChange={(e) => setRefNum(e.target.value)}
             placeholder={t('procurementDetail.vendorInvoice.invoicePlaceholder', 'e.g. INV-2291')}
             maxLength={64}
             data-testid={VI_FIELD_TEST_IDS.ref}
-            className="h-8 w-36 rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-36"
           />
         </label>
         {showGroupRef && (
           <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
             {t('procurementDetail.groupRef.label', 'Group ref')}{' '}
             <span className="font-normal">{t('procurementDetail.groupRef.optional', '(optional)')}</span>
-            <input
+            <Input
               type="text"
               value={groupRef}
               onChange={(e) => setGroupRef(e.target.value)}
               placeholder={t('procurementDetail.groupRef.placeholder', 'e.g. PRQ-0026100001')}
               maxLength={100}
               data-testid="vendor_invoice-group-ref-input"
-              className="h-8 w-36 rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-8 w-36"
             />
           </label>
         )}
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           {t('procurementDetail.vendorInvoice.amountOptional', 'Amount (optional)')}{currency ? ` · ${currency}` : null}
-          <input
+          <Input
             type="text"
             inputMode="decimal"
             ref={amtMask.ref}
@@ -582,22 +579,20 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
             aria-describedby={amtError ? amtErrorId : undefined}
             placeholder="0"
             data-testid={VI_FIELD_TEST_IDS.amount}
-            className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-28 tabular-nums"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
-          {t('procurementDetail.vendorInvoice.invoiceStatus', 'Invoice status')}
-          <select
-            value={viStatus}
-            onChange={(e) => setViStatus(e.target.value as 'Received' | 'Scheduled')}
-            data-testid={VI_FIELD_TEST_IDS.status}
-            className="h-8 w-40 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <option value="Received">{t('procurementDetail.vendorInvoice.received', 'Received')}</option>
-            <option value="Scheduled">{t('procurementDetail.vendorInvoice.scheduled', 'Scheduled')}</option>
-            {/* N1 (AC-W3-N1): Paid excluded — Mark as Paid is the sole PR→Paid authority. */}
-          </select>
-        </label>
+        <SelectField
+          label={t('procurementDetail.vendorInvoice.invoiceStatus', 'Invoice status')}
+          value={viStatus}
+          onChange={(value) => setViStatus(value as 'Received' | 'Scheduled')}
+          data-testid={VI_FIELD_TEST_IDS.status}
+          wrapperClassName="w-40"
+          options={[
+            { value: 'Received', label: t('procurementDetail.vendorInvoice.received', 'Received') },
+            { value: 'Scheduled', label: t('procurementDetail.vendorInvoice.scheduled', 'Scheduled') },
+          ]}
+        />
         <DateField
           compact
           label={t('procurementDetail.vendorInvoice.invoiceDate', 'Invoice date')}
@@ -634,7 +629,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
         </div>
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           {t('procurementDetail.vendorInvoice.taxAmount', 'Tax amount')}
-          <input
+          <Input
             type="text"
             inputMode="decimal"
             ref={taxAmtMask.ref}
@@ -644,7 +639,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
             placeholder="0"
             data-testid={VI_FIELD_TEST_IDS.taxAmount}
             aria-describedby={nativeTax.vatSuggestion ? 'vi-inline-tax-amount-basis' : undefined}
-            className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-28 tabular-nums"
           />
         </label>
         <TaxSuggestedFrom id="vi-inline-tax-amount-basis" suggestion={nativeTax.vatSuggestion} />

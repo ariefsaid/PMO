@@ -1,4 +1,3 @@
-import { FigureBandPanel } from '@/src/components/templates/ListFigureBand';
 import { ToolbarRow } from '@/src/components/templates/ToolbarRow';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -63,7 +62,7 @@ const SafetySummary: React.FC = () => {
   const label = (f: SafetyFigure) => t(`summary.figure.${f.key}`, FIGURE_LABEL[f.key]);
   const value = (f: SafetyFigure) => (f.value === null ? '—' : f.unit === 'minutes' ? formatSafetyMinutes(f.value) : String(f.value));
   const hidden = figures.filter((f) => f.hidden);
-  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow band stackCaptions className="sm:grid-flow-row sm:grid-cols-4 sm:auto-cols-auto xl:grid-flow-col xl:grid-cols-none xl:auto-cols-[minmax(0,1fr)]">
+  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow dashboardCount={figures.length} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-6 min-[900px]:auto-cols-auto min-[900px]:[&>*]:col-span-2 min-[900px]:[&>*:nth-child(n+7)]:col-span-3">
     {(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
       const kind = DETAIL_KIND[f.key];
       const drill = !client && kind && f.value !== null && f.value > 0;
@@ -81,7 +80,7 @@ const SafetySummary: React.FC = () => {
     <ListPage
       dashboard
       title={t('summary.title', 'Safety summary')}
-      summary={<FigureBandPanel>
+      summary={<div className="space-y-[var(--space-panel-gap)]">
         <ToolbarRow variant="filters">
           <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
           {!client && <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }}
@@ -89,7 +88,7 @@ const SafetySummary: React.FC = () => {
           {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
         </ToolbarRow>
         {tiles}
-      </FigureBandPanel>}
+      </div>}
       primaryAction={client
         ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
         : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}

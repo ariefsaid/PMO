@@ -306,17 +306,18 @@ export async function getTask(id: string): Promise<TaskWithRefs | null> {
  * truncated by PostgREST's max-rows and quietly render tombstones for real tasks. A real meeting's blocks fit one
  * chunk — one request. Throws an `AppError` (code preserved) on failure.
  */
-export async function listTasksByIds(ids: readonly string[]): Promise<TaskWithRefs[]> {
+export async function listTasksByIds(ids: readonly string[], projectId?: string): Promise<TaskWithRefs[]> {
   if (ids.length === 0) return [];
   const unique = [...new Set(ids)];
   const out: TaskWithRefs[] = [];
   for (let i = 0; i < unique.length; i += BY_IDS_CHUNK) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('tasks')
       .select(SELECT)
       .in('id', unique.slice(i, i + BY_IDS_CHUNK))
-      .is('tombstoned_at', null)
-      .limit(BY_IDS_CHUNK);
+      .is('tombstoned_at', null);
+    if (projectId) query = query.eq('project_id', projectId);
+    const { data, error } = await query.limit(BY_IDS_CHUNK);
     if (error) throwWrite(error);
     out.push(...(data as unknown as RawTask[]).map((t) => ({
       ...t,
@@ -661,8 +662,8 @@ export interface MyTask {
  * (`.is('tombstoned_at', null)`, AC-CUA-002/C5c) — a ClickUp-native delete (C3) must not
  * remain in the cross-project My Tasks list either.
  */
-export async function listMyTasks(userId: string): Promise<MyTask[]> {
-  const data = await fetchAllPages((from, to) => supabase
+export async function listMyTasks(userId: string, client: typeof supabase = supabase): Promise<MyTask[]> {
+  const data = await fetchAllPages((from, to) => client
     .from('tasks')
     .select('id, name, status, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
     .eq('assignee_id', userId)

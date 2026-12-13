@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 // Fresh real i18next instance so we exercise the shipped boot + preload + deferred-fallback paths.
@@ -70,9 +70,7 @@ afterEach(() => {
 });
 
 describe('cold lazy route catalogue readiness', () => {
-  // #3392: the fence used react-i18next's suspense promise, and `loadNamespaces` waits for EVERY
-  // namespace in i18next's `options.ns` — so one slow shell-only catalogue held the page. The fence
-  // must wait for the namespaces it is given, and only those.
+  // The page and its first data read must never wait for an unrelated or stalled catalogue.
   it('renders its page while a boot catalogue it never names is still pending (#3392)', async () => {
     let releaseCommon!: (value: unknown) => void;
     let releaseImprest!: (value: unknown) => void;
@@ -110,13 +108,13 @@ describe('cold lazy route catalogue readiness', () => {
     expect(await screen.findByText('page')).toBeVisible();
   });
 
-  it('does not hold a ready Projects route behind an unrelated shell catalogue', async () => {
+  it('does not request an unrelated shell catalogue on the Projects route', async () => {
     authState.loading = false;
     authState.session = { user: { id: 'u1' } };
     authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'en', timezone: 'Asia/Jakarta' };
-    let release!: (value: unknown) => void;
+    const requests: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith('/crews.json')) return new Promise((resolve) => { release = resolve; });
+      requests.push(String(input));
       return { ok: true, status: 200, json: async () => ({ title: 'Ready route' }) };
     }));
     const LazyRoute = React.lazy(async () => ({ default: function Projects() {
@@ -129,44 +127,66 @@ describe('cold lazy route catalogue readiness', () => {
         <RouteCatalogues namespaces={['projects']}><LazyRoute /></RouteCatalogues>
       </React.Suspense></I18nProvider>
     </QueryClientProvider>);
-    await waitFor(() => expect(release).toBeTypeOf('function'));
-    try {
-      expect(await screen.findByRole('heading', { name: 'ready route' })).toBeVisible();
-    } finally {
-      await act(async () => { release({ ok: true, status: 200, json: async () => ({}) }); });
-    }
+    expect(await screen.findByRole('heading', { name: 'ready route' })).toBeVisible();
+    await waitFor(() => expect(requests.some((url) => url.endsWith('/projects.json'))).toBe(true));
+    expect(requests.some((url) => url.endsWith('/crews.json'))).toBe(false);
   });
 
-  it.each([true, false])('holds an already downloaded lazy route until its catalogue attempt settles (success=%s)', async (success) => {
+  it('renders the English fallback while the route catalogue is pending, then shows its translation', async () => {
     authState.loading = false;
     authState.session = { user: { id: 'u1' } };
-    authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'en', timezone: 'Asia/Jakarta' };
+    authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'id', timezone: 'Asia/Jakarta' };
     let release!: (value: unknown) => void;
     const requests: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       requests.push(url);
-      if (url.endsWith('/waitingList.json')) return new Promise((resolve) => { release = resolve; });
+      if (url.endsWith('/id/waitingList.json')) return new Promise((resolve) => { release = resolve; });
       return { ok: true, status: 200, json: async () => ({}) };
     }));
-    const renders = vi.fn();
-    const downloaded = Promise.resolve({ default: function ReadyRoute() {
+    const LazyRoute = React.lazy(async () => ({ default: function ReadyRoute() {
       const { t } = useTranslation('waitingList');
-      renders();
-      return <h1>{t('title', 'Ready route').toLowerCase()}</h1>;
-    } });
-    const LazyRoute = React.lazy(() => downloaded);
+      return <h1>{t('title', 'Waiting for you')}</h1>;
+    } }));
     preloadForPath('/approvals');
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <I18nProvider><React.Suspense fallback={<p>Loading route</p>}>
         <RouteCatalogues namespaces={['waitingList']}><LazyRoute /></RouteCatalogues>
       </React.Suspense></I18nProvider>
     </QueryClientProvider>);
-    await waitFor(() => expect(requests.some((url) => url.endsWith('/waitingList.json'))).toBe(true));
-    expect(renders).not.toHaveBeenCalled();
-    expect(screen.getByText('Loading route')).toBeInTheDocument();
-    await act(async () => { release({ ok: success, status: success ? 200 : 503, json: async () => ({ title: 'Ready route' }) }); });
-    expect(await screen.findByRole('heading', { name: 'ready route' })).toBeVisible();
+    await waitFor(() => expect(requests.some((url) => url.endsWith('/id/waitingList.json'))).toBe(true));
+    expect(await screen.findByRole('heading', { name: 'Waiting for you' })).toBeVisible();
+    await act(async () => { release({ ok: true, status: 200, json: async () => ({ title: 'Menunggu Anda' }) }); });
+    expect(await screen.findByRole('heading', { name: 'Menunggu Anda' })).toBeVisible();
+  });
+
+  it('starts only the Budget route catalogues together while its first data read proceeds', async () => {
+    authState.loading = false;
+    authState.session = { user: { id: 'u1' } };
+    authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'id', timezone: 'Asia/Jakarta' };
+    const requests: string[] = [];
+    const releases: Array<(value: unknown) => void> = [];
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      requests.push(String(input));
+      return new Promise((resolve) => { releases.push(resolve); });
+    }));
+    const read = vi.fn(async () => 'Budget lines');
+    function Screen() {
+      const query = useQuery({ queryKey: ['budget-lines'], queryFn: read });
+      return <p>{query.data}</p>;
+    }
+    preloadForPath('/projects/project-1/budget');
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <I18nProvider><RouteCatalogues namespaces={['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders']}><Screen /></RouteCatalogues></I18nProvider>
+    </QueryClientProvider>);
+    try {
+      await waitFor(() => expect(read).toHaveBeenCalledOnce());
+      await waitFor(() => expect(requests).toHaveLength(10));
+      expect(requests.map((url) => url.split('/').at(-1)).sort()).toEqual(['common.json', 'commonPages.json', 'dashboard.json', 'finance.json', 'home.json', 'project.json', 'projects.json', 'recordFolders.json', 'status.json', 'ui.json'].sort());
+      expect(screen.getByText('Budget lines')).toBeVisible();
+    } finally {
+      await act(async () => { releases.forEach((release) => release({ ok: true, status: 200, json: async () => ({}) })); });
+    }
   });
 
   it('a person signing in adds a catalogue without React warning about a changing hook dependency list', async () => {

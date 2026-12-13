@@ -68,7 +68,8 @@ import {
 } from '@/src/components/shell';
 import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
-import { useOptionalRealRole } from '@/src/auth/impersonation';
+import { useEffectiveRole, useOptionalRealRole } from '@/src/auth/impersonation';
+import { usePrimaryRoutePrefetch } from '@/src/lib/usePrimaryRoutePrefetch';
 import { ShellSyncs, EligibleImpersonationProvider, AnalyticsPlanSync } from '@/src/components/shell/ShellSyncs';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { roleHasCapability } from '@/src/auth/builtInRoles';
@@ -104,6 +105,8 @@ import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContex
 import { AccountMenu } from '@/src/components/shell/AccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
+import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
 import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
@@ -123,7 +126,7 @@ interface RouteDataContext {
 
 interface PreloadRule {
   path: string;
-  data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
+  data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams, hash?: string) => void;
 }
 
 /** Activity opens with history; other tabs start their shared header reads. */
@@ -177,19 +180,23 @@ const PRELOAD_RULES: PreloadRule[] = [
             if (projectId)
                 preloadProjectOverview(client, orgId, projectId, overviewAccess);
         } },
-    { path: '/work-orders/:id/:area', data: ({ id }, { orgId, client }) => {
+    { path: '/work-orders/:id/:area', data: ({ id, area }, { orgId, client }) => {
             if (id)
-                preloadWorkOrder(client, orgId, id);
+                preloadWorkOrder(client, orgId, id, { primaryOnly: ['checks', 'inspections', 'closeout'].includes(area ?? '') });
         } },
-    { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => {
+    { path: '/work-orders/:id', data: ({ id }, { orgId, client }, _search, hash) => {
             if (id)
-                preloadWorkOrder(client, orgId, id);
+                preloadWorkOrder(client, orgId, id, { primaryOnly: isWorkOrderChecksHash(hash ?? '') });
         } },
     { path: '/tasks/:id', data: ({ id }, { orgId, client }) => {
             if (id)
                 preloadTask(client, orgId, id);
         } }
 ];
+
+const isWorkOrderChecksHash = (hash: string): boolean => /^#wo-(checks|inspections|closeout)$/.test(hash);
+const preloadHref = (pathname: string, search: string, hash: string): string =>
+  pathname + search + (/^\/work-orders\/[^/]+\/?$/.test(pathname) && isWorkOrderChecksHash(hash) ? hash : '');
 
 /** Start code immediately; identity-scoped data is available only inside the authenticated shell. */
 // eslint-disable-next-line react-refresh/only-export-components -- shared navigation entry point
@@ -200,7 +207,8 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
   if (context && rule?.data) {
     const match = matchPath(rule.path, normalizePath(pathname));
     const [, search] = pathname.split('#', 1)[0].split('?', 2);
-    if (match) rule.data(match.params, context, new URLSearchParams(search));
+    const hash = pathname.includes('#') ? `#${pathname.split('#', 2)[1]}` : '';
+    if (match) rule.data(match.params, context, new URLSearchParams(search), hash);
   }
 }
 
@@ -209,8 +217,8 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
 export function subscribeToRoutePreloads(router: DataRouter, preload: (href: string) => void): () => void {
   let previousHref: string | undefined;
   const onRoute = ({ navigation, location }: RouterState) => {
-    const { pathname, search } = navigation.location ?? location;
-    const href = pathname + search;
+    const { pathname, search, hash } = navigation.location ?? location;
+    const href = preloadHref(pathname, search, hash);
     if (href === previousHref) return;
     previousHref = href;
     preload(href);
@@ -550,10 +558,12 @@ const PalettePrefetch: React.FC = () => {
 
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
+  const { effectiveRole } = useEffectiveRole();
   const priceVisibilityReady = React.useSyncExternalStore(subscribeHidePrices, isPriceVisibilityResolved, () => false);
   const location = useLocation();
-  const { pathname, search } = location;
+  const { pathname, search, hash } = location;
   const router = React.useContext(AppRouterContext);
+  usePrimaryRoutePrefetch(router, effectiveRole);
   const { currentUser, session, loading } = useAuth();
   const orgId = currentUser?.org_id;
   const may = usePermission();
@@ -569,6 +579,12 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   // #3392: priceVisibilityReady stays a dependency though the body no longer reads it — its flip re-creates this callback so the subscription effect below re-fires the route preload and the masked reads start the moment the answer lands.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the deliberate retrigger above
   }, [orgId, canViewWorkOrderPlan, canReadClaims, canViewBilling, currentUser, may, realRole, loading, session, priceVisibilityReady]);
+  const firstContentReady = useAfterFirstData();
+  const preloadOnIntent = useDeferredRoutePreload(preload, firstContentReady);
+  useEffect(() => {
+    if (!firstContentReady || (pathname !== '/' && pathname !== '/approvals')) return;
+    return afterPaintIdle(() => { void import('@/src/lib/repositories/expenseClaims').catch(() => undefined); });
+  }, [pathname, firstContentReady]);
   const { t } = useTranslation();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSeen, setPaletteSeen] = useState(false);
@@ -582,8 +598,8 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
 
   // Standalone shell renders can still use a declarative router.
   useEffect(() => {
-    if (!router) preload(pathname + search);
-  }, [router, pathname, search, preload]);
+    if (!router) preload(preloadHref(pathname, search, hash));
+  }, [router, pathname, search, hash, preload]);
 
   // A2: Read panel open-state controls from AgentRuntimeProvider context.
   // These are stable callbacks (never change identity), safe to use here.
@@ -846,7 +862,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
         rail={
           <Rail
             onNavigate={closeRail}
-            onPreloadHref={preload}
+            onPreloadHref={preloadOnIntent}
             railActiveOverride={railActiveOverride}
             operatorAccessError={needsOperatorRecovery}
             // A2: pass openPanel so the Rail "Assistant" button opens the panel (FR-AP-005).
@@ -1007,8 +1023,9 @@ export interface AppProps {
 }
 
 export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, role } = useAuth();
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
+  usePrimaryRoutePrefetch(router, role, true);
   return (
     <>
       {/* Non-prod backend ribbon (renders null in prod) — see VITE_APP_ENV in docs/environments.md. */}

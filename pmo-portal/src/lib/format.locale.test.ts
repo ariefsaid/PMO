@@ -9,11 +9,11 @@ import {
   formatDayMonth,
   formatUtcDayMonthYear,
   formatUtcMonthYearFull,
-  formatRelativeTime,
   currencySymbol,
   parseMoneyInput,
   formatList,
 } from './format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 
 /** Intl inserts NBSP/narrow-NBSP between symbol and digits in several locales; assertions are
  *  about SEPARATORS and GLYPHS, not about which flavour of space Node's ICU chose. */

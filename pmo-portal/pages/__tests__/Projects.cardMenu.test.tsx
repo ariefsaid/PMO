@@ -27,6 +27,16 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import Projects from '../Projects';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
+const cardModule = vi.hoisted(() => ({ loads: 0, actions: 0 }));
+vi.mock('../../components/ProjectCard', async (actual) => {
+  cardModule.loads++;
+  return actual<typeof import('../../components/ProjectCard')>();
+});
+vi.mock('../projects/ProjectListActions', async (actual) => {
+  cardModule.actions++;
+  return actual<typeof import('../projects/ProjectListActions')>();
+});
+
 // ── hoisted mocks ────────────────────────────────────────────────────────────
 const { roleBox, projectMutations, deliverySummaryState } = vi.hoisted(() => ({
   roleBox: { value: 'Project Manager' },
@@ -132,6 +142,18 @@ beforeEach(() => {
 });
 
 describe('AC-PJ-CM-001: ProjectCard kebab/Edit affordance in Cards view', () => {
+  it('loads project cards only when the Cards view is selected', async () => {
+    renderPage('Project Manager');
+    expect(cardModule.loads).toBe(0);
+    expect(cardModule.actions).toBe(0);
+    await switchToCards();
+    expect(await screen.findByTestId('project-card')).toBeInTheDocument();
+    expect(cardModule.loads).toBe(1);
+    expect(cardModule.actions).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: /Edit/i }));
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(cardModule.actions).toBe(1);
+  });
   it('AC-PJ-CM-001a: PM sees an "Edit" button on project cards', async () => {
     renderPage('Project Manager');
     await switchToCards();
@@ -154,7 +176,7 @@ describe('AC-PJ-CM-001: ProjectCard kebab/Edit affordance in Cards view', () => 
     await switchToCards();
     await userEvent.click(screen.getByRole('button', { name: /Edit/i }));
     // Modal opens in editHeader mode
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Edit project/i })).toBeInTheDocument();
     // Pre-filled with the project name
     expect(screen.getByDisplayValue('Alpha Project')).toBeInTheDocument();
@@ -164,7 +186,7 @@ describe('AC-PJ-CM-001: ProjectCard kebab/Edit affordance in Cards view', () => 
     renderPage('Project Manager');
     await switchToCards();
     await userEvent.click(screen.getByRole('button', { name: /Edit/i }));
-    screen.getByRole('dialog'); // opens the edit modal
+    await screen.findByRole('dialog'); // opens the edit modal
     // The name field is pre-filled; save as-is (no change required for test)
     await userEvent.click(screen.getByRole('button', { name: /Save project/i }));
     await waitFor(() =>

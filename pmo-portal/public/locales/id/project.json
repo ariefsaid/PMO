@@ -575,6 +575,8 @@
         "title": "Rekonsiliasi penagihan",
         "unknown": "Tidak diketahui",
         "loading": "Memuat rekonsiliasi…",
+        "previous": "Sebelumnya",
+        "next": "Berikutnya",
         "error": "Rekonsiliasi tidak dapat dimuat.",
         "empty": "Tidak ada item kontrak untuk direkonsiliasi.",
         "item": "Item",
@@ -1645,6 +1647,10 @@
     "download": "Unduh berkas"
   },
   "rateCatalogue": {
+    "previousItems": "Item sebelumnya",
+    "nextItems": "Item berikutnya",
+    "previousRates": "Riwayat tarif sebelumnya",
+    "nextRates": "Riwayat tarif berikutnya",
     "title": "Daftar tarif",
     "loading": "Memuat tarif…",
     "loadError": "Tarif tidak dapat dimuat",

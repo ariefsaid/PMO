@@ -20,5 +20,6 @@ describe('toast placement under the navigation drawer', () => {
     const toast = document.querySelector<HTMLElement>('[data-toast-container]')!;
     await waitFor(() => expect(toast.style.getPropertyValue('--toast-top-inset')).toBe('108px'));
     expect(toast).toHaveAttribute('data-overlay-drawer', 'true');
+    expect(toast).toHaveAttribute('data-dialog-open', 'true');
   });
 });

@@ -8,6 +8,6 @@ import type { AgentRunRepository } from './contracts/agentRuns';
 export const agentRunRepository: AgentRunRepository = {
   listEvents: (runId) => wrap(() => listRunEvents(runId)),
   getHeartbeat: (runId) => wrap(() => getRunHeartbeat(runId)),
-  listThreads: () => wrap(() => listAgentThreads()),
+  listThreads: (offset) => wrap(() => listAgentThreads(offset)),
   rateEvent: (eventId, rating, reason) => wrap(() => rateAgentEvent(eventId, rating, reason)),
 };

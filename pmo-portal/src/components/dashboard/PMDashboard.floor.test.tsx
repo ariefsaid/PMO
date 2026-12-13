@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -8,6 +8,12 @@ import type { PMDashboardProject } from '@/src/lib/db/dashboard';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { openHiddenReasons } from '@/test/homeLayout';
 import { PMDashboard } from './PMDashboard';
+
+const chartModule = vi.hoisted(() => ({ loads: 0 }));
+vi.mock('./hub/company/PlanVsActualChart', () => {
+  chartModule.loads++;
+  return { PlanVsActualChart: () => <div>Plan chart loaded</div> };
+});
 
 const state = vi.hoisted(() => ({
   projects: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
@@ -131,6 +137,33 @@ beforeEach(() => {
 });
 
 describe('PM home — floor (floor-tests/home-pm.md)', () => {
+  it('loads the plan chart only when overview needs it', async () => {
+    const { unmount } = renderDashboard();
+    expect(chartModule.loads).toBe(0);
+    unmount();
+    overviewLayout();
+    renderDashboard();
+    expect(await screen.findByText('Plan chart loaded')).toBeInTheDocument();
+    expect(chartModule.loads).toBe(1);
+  });
+  it('keeps the overview chart below the viewport until its section approaches', async () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    });
+    try {
+      overviewLayout();
+      renderDashboard();
+      expect(screen.queryByText('Plan chart loaded')).not.toBeInTheDocument();
+      act(() => callbacks.forEach((callback) => callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)));
+      expect(await screen.findByText('Plan chart loaded')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('floor: a hidden contract figure says why', async () => {
     state.projects.data = [makeProject({ id: 'p1', name: 'Project One', status: 'Ongoing Project', contract_value: null })];
     renderDashboard();

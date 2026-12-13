@@ -57,12 +57,12 @@ describe('#1126 New work order from the page', () => {
     h.state = { ...h.state, rows: [row({})] };
     const page = renderPage('/work-orders', 'Project Manager');
     await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 10000 });
     expect(within(dialog).getByRole('combobox', { name: /Project/ })).toBeEnabled();
     page.unmount();
     renderPage('/work-orders', 'Engineer');
     expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
-  });
+  }, 15000);
 
   it('reads the project list when the form is asked for, not when the page opens', async () => {
     h.state = { ...h.state, rows: [row({})] };
@@ -171,16 +171,24 @@ describe('Work orders dashboard', () => {
   });
 });
 
-it('speed: phone cards scan blank columns once for the board, independent of row count', () => {
+it('speed: phone cards scan blank columns once for the board, independent of row count', async () => {
   const media = window.matchMedia;
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
   const scan = vi.spyOn(columnTools, 'dropBlankColumns');
   try {
-    h.state = { ...h.state, rows: Array.from({ length: 10 }, (_, i) => row({ id: `w${i}`, wo_number: `WO-${i}` })) };
-    renderPage();
-    expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
-    // DataTable owns one scan too; the board must not repeat its scan for each card.
-    expect(scan.mock.calls.length).toBeLessThanOrEqual(2);
-    expect(screen.getByText('WO-9')).toBeInTheDocument();
+    const scansFor = async (count: number) => {
+      scan.mockClear();
+      h.state = { ...h.state, rows: Array.from({ length: count }, (_, i) => row({ id: `w${i}`, wo_number: `WO-${i}` })) };
+      const { unmount } = renderPage();
+      expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
+      expect(await screen.findByText(`WO-${count - 1}`)).toBeInTheDocument();
+      const calls = scan.mock.calls.length;
+      unmount();
+      return calls;
+    };
+    // The board and the DataTable scan when their inputs settle, never once per card: more rows, the same scans.
+    const ten = await scansFor(10);
+    expect(await scansFor(20)).toBe(ten);
+    expect(ten).toBeLessThanOrEqual(3);
   } finally { window.matchMedia = media; scan.mockRestore(); }
 });

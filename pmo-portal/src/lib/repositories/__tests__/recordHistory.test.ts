@@ -5,6 +5,7 @@ const from = vi.fn();
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a), from: (...a: unknown[]) => from(...a) } }));
 
 import { recordHistoryRepository } from '../recordHistory';
+import { setHidePricesActive } from '@/src/lib/priceReadPath';
 
 const change = (seq: number, at: string, extra: Record<string, unknown> = {}) => ({
   source: 'change', seq, event_id: `e${seq}`, entity_type: 'project', entity_id: 'p1', parent_type: null,
@@ -63,6 +64,28 @@ describe('recordHistoryRepository.list', () => {
     expect(short.nextCursor).toBeNull();
   });
 
+  it('requests only the first 50 changes of a long record history and continues from its cursor', async () => {
+    const total = 5000;
+    rpc.mockImplementation(async (_fn: string, args: { p_before_seq?: number; p_limit: number }) => {
+      const end = args.p_before_seq ?? total + 1;
+      const data = Array.from({ length: Math.min(args.p_limit, end - 1) }, (_, i) =>
+        change(end - i - 1, '2026-10-06T10:00:00Z'));
+      return { data, error: null };
+    });
+
+    const first = await recordHistoryRepository.list({ entityType: 'project', entityId: 'p1' });
+    expect(first.events).toHaveLength(50);
+    expect(first.events[0].seq).toBe(5000);
+    expect(first.nextCursor?.seq).toBe(4951);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls[0][1].p_limit).toBe(50);
+
+    const second = await recordHistoryRepository.list({ entityType: 'project', entityId: 'p1', cursor: first.nextCursor });
+    expect(second.events).toHaveLength(50);
+    expect(second.events[0].seq).toBe(4950);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
   it('AC-CHG-016: the cursor is the MINIMUM seq of the page, not the last row in created_at order — paging never repeats or skips an event', async () => {
     // seq and created_at disagree (a backdated / clock-skewed write): created_at-desc order is 7, 9, 8, then 6, 5.
     const all = [
@@ -111,6 +134,66 @@ describe('recordHistoryRepository.list', () => {
     expect(requested.every((batch) => batch.length <= 50)).toBe(true);
     expect(names.purchase_request?.get('child-1')).toBe('PR-child-1');
     expect(names.purchase_request?.get('child-75')).toBe('PR-child-75');
+  });
+
+  it('limits history people lookups to the requested actor and reference IDs', async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [{ id: 'u1', full_name: 'Dana', role: null, built_in_role: null }], error: null }),
+    };
+    from.mockReturnValue(query);
+    const profiles = await recordHistoryRepository.lookupProfiles(['u1', 'u2', 'u1']);
+    expect(from).toHaveBeenCalledWith('profiles');
+    expect(query.in).toHaveBeenCalledWith('id', ['u1', 'u2']);
+    expect(profiles).toEqual([{ id: 'u1', full_name: 'Dana', role: null, built_in_role: null }]);
+  });
+
+  it('limits milestone names to referenced IDs within the project RPC', async () => {
+    const query = { select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [{ id: 'm1', name: 'Design' }], error: null }) };
+    rpc.mockReturnValue(query);
+    await expect(recordHistoryRepository.lookupMilestones('p1', ['m1', 'm2'])).resolves.toEqual([{ id: 'm1', name: 'Design' }]);
+    expect(rpc).toHaveBeenCalledWith('get_project_milestones', { p_project_id: 'p1' });
+    expect(query.in).toHaveBeenCalledWith('id', ['m1', 'm2']);
+    expect(query.limit).toHaveBeenCalledWith(50);
+  });
+
+  it('limits work-order names by project and the requested IDs', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [{ id: 'w1', wo_number: 'WO-1', title: 'Works' }], error: null }) };
+    from.mockReturnValue(query);
+    await expect(recordHistoryRepository.lookupWorkOrders('p1', ['w1'])).resolves.toEqual([{ id: 'w1', wo_number: 'WO-1', title: 'Works' }]);
+    expect(query.eq).toHaveBeenCalledWith('project_id', 'p1');
+    expect(query.in).toHaveBeenCalledWith('id', ['w1']);
+    expect(query.limit).toHaveBeenCalledWith(50);
+  });
+
+  it('limits procurement names by project and the requested IDs', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [{ id: 'pr1', code: 'PR-1', title: 'Valves' }], error: null }) };
+    from.mockReturnValue(query);
+    await expect(recordHistoryRepository.lookupProcurements('p1', ['pr1'])).resolves.toEqual([{ id: 'pr1', code: 'PR-1', title: 'Valves' }]);
+    expect(query.eq).toHaveBeenCalledWith('project_id', 'p1');
+    expect(query.in).toHaveBeenCalledWith('id', ['pr1']);
+    expect(query.limit).toHaveBeenCalledWith(50);
+  });
+
+  it('uses the masked procurement source when prices are hidden', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    from.mockReturnValue(query);
+    setHidePricesActive(true);
+    try {
+      await recordHistoryRepository.lookupProcurements('p1', ['pr1']);
+      expect(from).toHaveBeenCalledWith('procurements_masked');
+      expect(query.select).toHaveBeenCalledWith('id,code,title');
+    } finally { setHidePricesActive(null); }
+  });
+
+  it('limits budget labels by project and visible IDs without requesting amounts', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    from.mockReturnValue(query);
+    await recordHistoryRepository.lookupBudgetVersions('p1', ['bv1']);
+    await recordHistoryRepository.lookupBudgetLines('p1', ['li1']);
+    expect(query.eq.mock.calls).toEqual([['project_id', 'p1'], ['budget_versions.project_id', 'p1']]);
+    expect(query.in.mock.calls).toEqual([['id', ['bv1']], ['id', ['li1']]]);
+    expect(query.select.mock.calls.flat().join(' ')).not.toMatch(/amount|total|rate/);
   });
 
   it('deduplicates ids and leaves missing rows unresolved', async () => {

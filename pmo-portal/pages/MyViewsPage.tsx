@@ -7,7 +7,7 @@ import { AutoPagedDataTable as DataTable } from '@/src/components/templates/tabl
  */
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatRelativeTime } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { useNavigate, Link } from 'react-router';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';

@@ -3,6 +3,7 @@ import { projectKeys, invalidateProjectProjections } from './projectQueryKeys';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
+import { companiesPageQuery } from '@/src/lib/routeQueries/useDirectories';
 import type { CompanyDirectoryPage, CompanyOptionRow, CompanyRow, CompanyType, CompanyInput } from '@/src/lib/db/companies';
 import type { CompanyTypeFilter } from '@/src/lib/listWorkingSet';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -51,14 +52,7 @@ export function useCompaniesPage(input: {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<CompanyDirectoryPage>({
-    queryKey: ['companies', orgId, 'page', input.type, input.search, input.page, input.pageSize],
-    queryFn: () =>
-      repositories.company.listPage({
-        page: input.page,
-        pageSize: input.pageSize,
-        type: input.type === 'All' ? undefined : input.type,
-        search: input.search.trim() || undefined,
-      }),
+    ...companiesPageQuery(orgId, input),
     enabled: Boolean(orgId) && input.enabled !== false,
     placeholderData: keepPreviousData,
   });

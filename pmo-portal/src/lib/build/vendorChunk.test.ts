@@ -1,5 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { vendorChunkFor } from './vendorChunk';
+import { codeSplittingGroups, sharedChunkFor, vendorChunkFor } from './vendorChunk';
+
+describe('shared route modules', () => {
+  it('groups common interface pieces without grouping a route, repository, or node_modules lookalike', () => {
+    expect(sharedChunkFor('/repo/pmo-portal/src/components/blocks/Tabs.tsx')).toBe('app-shared');
+    expect(sharedChunkFor('/repo/pmo-portal/src/components/templates/table/RowMenu.tsx')).toBe('app-shared');
+    expect(sharedChunkFor('/repo/pmo-portal/src/hooks/useProjects.ts')).toBe('app-shared');
+    expect(sharedChunkFor('/repo/pmo-portal/pages/Procurement.tsx')).toBeUndefined();
+    expect(sharedChunkFor('/repo/pmo-portal/src/lib/repositories/projects.ts')).toBeUndefined();
+    expect(sharedChunkFor('/repo/node_modules/src/components/blocks/Tabs.tsx')).toBeUndefined();
+    expect(sharedChunkFor('C:\\repo\\pmo-portal\\src\\components\\blocks\\Tabs.tsx')).toBe('app-shared');
+    const group = codeSplittingGroups().at(-1);
+    expect(typeof group?.name).toBe('function');
+    if (typeof group?.name === 'function') expect(group.name('/repo/pmo-portal/src/hooks/useProjects.ts')).toBe('app-shared');
+  });
+});
 
 /**
  * The regression this suite exists for: the previous inline predicate matched the literal

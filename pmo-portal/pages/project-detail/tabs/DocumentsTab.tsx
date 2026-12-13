@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,7 +42,7 @@ import DocumentsBulkBar from './DocumentsBulkBar';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
-import { DataTable, type DataTableSelection, type SortState } from '@/src/components/templates/table';
+import { DataTable, TableFrame, type DataTableSelection, type SortState } from '@/src/components/templates/table';
 /** Rows per register page (the shared list pager's page size). */
 const DOCUMENT_PAGE_SIZE = 50;
 
@@ -583,10 +584,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
       {/* Selection actions and their failure report sit above the assembly, so the assembly stays one
           unbroken surface (toolbar seamed to its rows) whatever the selection is. */}
-      {bulkFailure && <div role="alert" className="mb-3 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+      {bulkFailure && <StatusNotice tone="error" subtle role="alert" className="mb-3">
         {bulkFailure.succeeded > 0 && <p>{t('projectDetail.documents.bulk.partialSuccess', 'Updated {{count}} document(s). Failed documents remain selected for retry.', { count: bulkFailure.succeeded })}</p>}
         <ul className="list-disc space-y-1 pl-5">{bulkFailure.failures.map((failure) => <li key={failure.id}>{failure.title}: {failure.headline}{failure.detail ? `. ${failure.detail}` : ''}</li>)}</ul>
-      </div>}
+      </StatusNotice>}
 
       {selectedDocuments.length > 0 && (
         <DocumentsBulkBar
@@ -624,9 +625,9 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         />
 
         {state === 'loading' && (
-          <div className="rounded-b-lg border border-border bg-card">
+          <TableFrame>
             <ListState variant="loading" rows={5} />
-          </div>
+          </TableFrame>
         )}
 
         {state === 'error' && (
@@ -644,7 +645,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         )}
 
         {documentsView === 'folders' && (state === undefined || state === 'empty') && (
-          <div className="overflow-hidden rounded-b-lg border border-border bg-card" data-testid="documents-folder-tree">
+          <TableFrame clip data-testid="documents-folder-tree">
             {folderRoots.length > 0 ? <LinkedFolderTree roots={folderRoots} /> : (
               // No linked folder: what is absent and the one control that fixes it (the same step as
               // the Add document menu's link option), on the heading's left edge.
@@ -657,20 +658,20 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
                 )}
               </div>
             )}
-          </div>
+          </TableFrame>
         )}
 
         {documentsView !== 'folders' && state === 'empty' && (
           // The empty register is one row in the same card, where the first row would be: what is
           // missing and how to start, on the heading's left edge. No second Add control (the toolbar's
           // is the one), no centred block floating in the card.
-          <div className="rounded-b-lg border border-border bg-card px-4 py-4" data-testid="documents-register-empty">
+          <TableFrame className="px-4 py-4" data-testid="documents-register-empty">
             <p className="text-control text-muted-foreground">{t('projectDetail.documents.emptyTitle', 'No documents yet')}</p>
-          </div>
+          </TableFrame>
         )}
 
         {documentsView !== 'folders' && state === undefined && (
-          <div className="overflow-hidden rounded-b-lg border border-border bg-card">
+          <TableFrame clip>
           <DataTable<ProjectDocumentRow>
             embedded
             rows={pagedRows}
@@ -691,7 +692,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             emptySub={t('projectDetail.documents.noSearchMatchSub', 'Try a different title, code, or category.')}
             tableId="project-detail-tabs-documentstab-table"
           />
-          </div>
+          </TableFrame>
         )}
       </div>
     </div>

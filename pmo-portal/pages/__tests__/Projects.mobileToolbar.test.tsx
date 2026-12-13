@@ -25,6 +25,7 @@ const chooseStatus = (user: ReturnType<typeof userEvent.setup>, label: string) =
 const expectStatus = (label: string) => expect(statusOption(label)).toHaveProperty('selected', true);
 
 const chipCount = () => document.querySelectorAll('[data-slot=filters] [data-rule-id]').length;
+const exportModule = vi.hoisted(() => ({ loads: 0 }));
 
 // list-working-set-return (#682): `client`/`pm` are URL-owned referenced-ID filters — the codec's
 // `referenceValue` accepts only a syntactically valid UUID (or a named sentinel), falling back to
@@ -54,7 +55,10 @@ const { projectsState, clientsState, managersState, roleBox } = vi.hoisted(() =>
   roleBox: { value: 'Project Manager' as string },
 }));
 
-vi.mock('../projects/projectExportData', () => ({ readProjectExportData: async () => ({ money: {}, delivery: {} }) }));
+vi.mock('../projects/projectExportData', () => {
+  exportModule.loads++;
+  return { readProjectExportData: async () => ({ money: {}, delivery: {} }) };
+});
 // This suite tests the mobile toolbar disclosure lifecycle (close + focus restore on Export),
 // not exceljs workbook serialization — mocking useExport avoids a ~930KB dynamic exceljs cold import in jsdom.
 vi.mock('@/src/components/export', async (importOriginal) => {
@@ -186,6 +190,14 @@ const renderPage = (role = 'Project Manager') => {
 beforeEach(() => sessionStorage.clear());
 
 describe('AC-PRJUX-001 — loaded mobile composition', () => {
+  it('loads the export data code only when export is requested', async () => {
+    renderPage();
+    expect(exportModule.loads).toBe(0);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Options$/i }));
+    await user.click(await screen.findByRole('button', { name: /^Export$/i }));
+    await waitFor(() => expect(exportModule.loads).toBe(1));
+  });
   beforeEach(() => {
     mockMobileViewport();
     projectsState.data = resets.data;
@@ -264,10 +276,10 @@ describe('AC-PRJUX-001 — loaded mobile composition', () => {
     const viewTabs = screen.getByRole('tablist', { name: /projects view/i });
     const board = within(viewTabs).getByRole('tab', { name: /^Board$/i });
     await user.click(board);
-    expect(screen.getByTestId('project-kanban-board')).toBeInTheDocument();
+    expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
-    expect(screen.getByRole('button', { name: /^Export$/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Export$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import$/i })).toBeInTheDocument();
   });
 
@@ -280,7 +292,7 @@ describe('AC-PRJUX-001 — loaded mobile composition', () => {
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
     const boardTab = within(screen.getByRole('tablist', { name: /projects view/i })).getByRole('tab', { name: /^Board$/i });
     await user.click(boardTab);
-    expect(screen.getByTestId('project-kanban-board')).toBeInTheDocument();
+    expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
 
     // Leave the persisted view at its default so later tests start from the same state.
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
@@ -376,7 +388,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     renderPage();
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
     await user.click(moreBtn);
-    expect(screen.getByRole('button', { name: /^Export$/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Export$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import budgets$/i })).toBeInTheDocument();
 
@@ -390,7 +402,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     renderPage();
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
     await user.click(moreBtn);
-    await user.click(screen.getByRole('button', { name: /^Export$/i }));
+    await user.click(await screen.findByRole('button', { name: /^Export$/i }));
     // The export reads its full set first (on demand), then closes the menu.
     await waitFor(() => expect(moreBtn).toHaveAttribute('aria-expanded', 'false'));
     expect(moreBtn).toHaveFocus();
@@ -406,7 +418,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     await user.keyboard('{Escape}');
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
     if (moreBtn.getAttribute('aria-expanded') !== 'true') await user.click(moreBtn);
-    expect(screen.getByRole('button', { name: /^Export$/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Export$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Import$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Import budgets$/i })).not.toBeInTheDocument();
   });

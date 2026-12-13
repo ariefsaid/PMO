@@ -1,0 +1,16 @@
+import React from 'react';
+import { cn } from '@/src/lib/ui/cn';
+
+/** The seamed surface beneath a list toolbar, shared by the table and its other states. */
+export const TableFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & {
+  framed?: boolean;
+  clip?: boolean;
+  /** Standalone table surfaces have a complete border rather than a toolbar seam. */
+  inset?: boolean;
+}>(function TableFrame({ framed = true, clip = false, inset = false, className, ...props }, ref) {
+  return <div ref={ref} className={cn(
+    className,
+    framed && (inset ? 'rounded-md border border-border' : 'rounded-b-lg border border-border bg-card'),
+    clip && 'overflow-hidden',
+  )} {...props} />;
+});
