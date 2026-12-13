@@ -32,16 +32,17 @@ import { completionPct, formatDay, formatDayRange, formatRelativeTime } from '@/
 import ProjectDetailHeader from './ProjectDetailHeader';
 import { ProjectBudgetFigures } from './ProjectBudgetFigures';
 import { HeaderFact } from './HeaderFact';
-import DealBand from '../sales/DealBand';
-import StageHistory from './StageHistory';
-import ProjectDetailRail from './ProjectDetailRail';
 import { ProjectIssuesLink } from './ProjectIssuesLink';
-import ProjectFormModal from '../../components/ProjectFormModal';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
-import { ProjectPerformancePrefetch } from './ProjectPerformance';
-import { ProjectActivityDrawer } from './ProjectActivity';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+
+const DealBand = React.lazy(() => import('../sales/DealBand'));
+const StageHistory = React.lazy(() => import('./StageHistory'));
+const ProjectFormModal = React.lazy(() => import('../../components/ProjectFormModal'));
+const ProjectDetailRail = React.lazy(() => import('./ProjectDetailRail'));
+const ProjectPerformancePrefetch = React.lazy(() => import('./ProjectPerformance').then((m) => ({ default: m.ProjectPerformancePrefetch })));
+const ProjectActivityDrawer = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivityDrawer })));
 
 const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
   const { ready: secondaryReady } = useBudgetFirstContent();
@@ -124,7 +125,7 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
       }}
     >
       <summary className="cursor-pointer text-sm font-semibold">{t('projectDetail.stageHistory.salesHistory', 'Sales history')}</summary>
-      <div className="pt-2">{opened && <StageHistory projectId={projectId} hideHeading />}</div>
+      <div className="pt-2">{opened && <React.Suspense fallback={<ListState variant="loading" rows={2} />}><StageHistory projectId={projectId} hideHeading /></React.Suspense>}</div>
     </details>
   );
 };
@@ -236,7 +237,7 @@ const ProjectDetailBody: React.FC = () => {
 
   const activityDrawer = activityEntry ? (
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
-      <ProjectActivityDrawer open={activityOpen} projectId={projectId} onClose={() => setActivityOpen(false)} referencesReady={afterFirstData && !overview.isLoading} />
+      <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectActivityDrawer open={activityOpen} projectId={projectId} onClose={() => setActivityOpen(false)} referencesReady={afterFirstData && !overview.isLoading} /></React.Suspense>
     </ProjectMoneyScopeContext.Provider>
   ) : null;
   const loadingView = (
@@ -301,7 +302,7 @@ const ProjectDetailBody: React.FC = () => {
         facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
         menuContent={(
           <>
-            <ProjectDetailRail project={project} detailsOnly />
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>
             {pipelineGroup === 'onHand' && <SalesHistoryDisclosure projectId={project.id} className="px-1 pt-3" />}
           </>
         )} />
@@ -312,7 +313,7 @@ const ProjectDetailBody: React.FC = () => {
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
     <div>
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
-      {!isPipelineRecord && showsOverview && <ProjectPerformancePrefetch projectId={project.id} />}
+      {!isPipelineRecord && showsOverview && <React.Suspense fallback={null}><ProjectPerformancePrefetch projectId={project.id} /></React.Suspense>}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
         <ContractBatchProvider projectId={project.id} enabled={area === 'contract'}><ProjectSections
           project={project}
@@ -320,7 +321,7 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><DealBand project={project} /></div> : undefined}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
@@ -328,6 +329,7 @@ const ProjectDetailBody: React.FC = () => {
       </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
+        <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <ProjectFormModal
           mode="editHeader"
           initial={{
@@ -351,6 +353,7 @@ const ProjectDetailBody: React.FC = () => {
           onSave={saveProjectHeader}
           onError={onProjectEditError}
         />
+        </React.Suspense>
       )}
     </div>
     </ProjectMoneyScopeContext.Provider>

@@ -22,7 +22,7 @@ import {
   IssuesTab, ProcurementTab, OverviewContent, TasksTab, WorkOrdersTab, preloadProjectTab,
 } from './lazyProjectChunks';
 import { useOverdueReceivables } from '@/src/hooks/useProjectPosition';
-import { ActivityFooter, ProjectActivity, ProjectSideActivity } from './ProjectActivity';
+import { useBudgetFirstContent } from './BudgetFirstContentContext';
 
 import { AREAS, type Area } from './projectDetailAreas';
 import { useTerms } from '@/src/lib/i18n/terms';
@@ -30,6 +30,10 @@ import { useTerms } from '@/src/lib/i18n/terms';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
+
+const ActivityFooter = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ActivityFooter })));
+const ProjectActivity = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivity })));
+const ProjectSideActivity = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectSideActivity })));
 
 type Lens = 'money' | 'delivery';
 
@@ -132,6 +136,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false, openExternalActivity }) => {
   const lens = useLens();
   const firstContentReady = useAfterFirstData();
+  const { ready: budgetContentReady } = useBudgetFirstContent();
   const preloadOnIntent = useDeferredRoutePreload(preloadProjectTab, firstContentReady);
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
@@ -158,9 +163,9 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   const panel: Area = (areas as Area[]).includes(area) ? area : 'overview';
   const [activityProject, setActivityProject] = useState<string | null>(null);
   useEffect(() => {
-    if (overviewPending && panel === 'overview') return;
+    if (!budgetContentReady || (overviewPending && panel === 'overview')) return;
     return afterPaintIdle(() => setActivityProject(project.id));
-  }, [overviewPending, panel, project.id]);
+  }, [overviewPending, panel, project.id, budgetContentReady]);
   useEffect(() => {
     if (!firstContentReady || overviewPending || panel !== 'overview') return;
     return afterPaintIdle(() => {
@@ -210,7 +215,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         tabsTestId="project-section-tabs"
         tabsInsetFirstTab="panel"
         onTabIntent={preloadTab}
-        sidePanel={<>{activityProject === project.id && <WhenNearViewport minHeight={0}><ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} /></WhenNearViewport>}</>}
+        sidePanel={<>{activityProject === project.id && <WhenNearViewport minHeight={0}><React.Suspense fallback={null}><ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} /></React.Suspense></WhenNearViewport>}</>}
       >
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">
         <Suspended>

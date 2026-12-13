@@ -23,6 +23,7 @@ const routeChunkState = vi.hoisted(() => {
   return {
     loads: {
       overview: 0,
+      projectEditor: 0,
       budget: 0,
       procurement: 0,
       tasks: 0,
@@ -173,15 +174,17 @@ vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: () => null }));
 vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: () => null }));
-vi.mock('../../../components/ProjectFormModal', () => ({
-  default: () => <div role="dialog" aria-label="Edit project form" />,
-}));
+vi.mock('../../../components/ProjectFormModal', () => {
+  routeChunkState.loads.projectEditor += 1;
+  return { default: () => <div role="dialog" aria-label="Edit project form" /> };
+});
 
 describe('ProjectDetail route panel loading', () => {
   it('keeps the project header and task action usable while loading only the selected panel', async () => {
     const { default: ProjectDetail } = await import('../ProjectDetail');
     expect(routeChunkState.loads).toMatchObject({
       overview: 0,
+      projectEditor: 0,
       budget: 0,
       procurement: 0,
       tasks: 0,
@@ -226,6 +229,7 @@ describe('ProjectDetail route panel loading', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit project' }));
     expect(await screen.findByRole('dialog', { name: 'Edit project form' })).toBeInTheDocument();
+    expect(routeChunkState.loads.projectEditor).toBe(1);
     expect(header).toBeInTheDocument();
     expect(screen.queryByTestId('whole-route-loading')).not.toBeInTheDocument();
 
