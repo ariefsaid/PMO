@@ -15,6 +15,7 @@ import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheets
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
 import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
+import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
@@ -53,6 +54,16 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/work-orders' && url.searchParams.get('view') === 'materials') {
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    const materialsOn = (features?.display.stock ?? FEATURE_ENV_DEFAULT.stock) || can('view', 'clientRequisition', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null });
+    if (materialsOn) {
+      if (!client.getQueryData(projectKeys.all(identity.orgId))) prefetch(client, identity, { queryKey: [...projectKeys.all(identity.orgId), 'picker'], queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.listPickerOptions(sessionClient())) });
+    } else {
+      prefetch(client, identity, { ...allWorkOrdersQuery(identity.orgId, identity.userId, identity.profileRole), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.listAll(sessionClient())) });
+    }
+    return;
+  }
   if (path === '/finance') {
     if (!can('view', 'finance', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     prefetch(client, identity, { queryKey: financeHubKey(identity.orgId), queryFn: () => import('./db/financeHub').then(({ getFinanceHubFigures }) => wrap(() => getFinanceHubFigures(sessionClient()))) });

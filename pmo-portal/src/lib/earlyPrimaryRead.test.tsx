@@ -4,11 +4,11 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), positions: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), projectPicker: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), positions: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
-vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
+vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), listPickerOptions: () => reads.projectPicker(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
 vi.mock('@/src/lib/repositories/companies', () => ({ sessionDirectoryReads: { companies: (_client: unknown, input: unknown) => reads.companies(input), contacts: (_client: unknown, input: unknown) => reads.contacts(input) } }));
 vi.mock('@/src/lib/repositories/timesheets', () => ({ sessionTimesheetReads: { list: (_client: unknown, user: string, opts: unknown) => reads.timesheets(user, opts) } }));
 vi.mock('@/src/lib/repositories/projectMoney', () => ({ sessionProjectMoneyReads: { budgetPositions: (_client: unknown, ids: string[]) => reads.positions(ids) } }));
@@ -311,4 +311,18 @@ it('starts the authorized budget position for project tabs once price visibility
   await waitFor(() => expect(reads.positions).toHaveBeenCalledWith(['project-1']));
   expect(client.getQueryState(['project-budget-positions', 'org-1', 'project-1'])).toBeDefined();
   setHidePricesActive(null);
+});
+
+
+it('starts the work-order Materials project picker and reuses its cache entry', async () => {
+  reads.projectPicker.mockReset().mockResolvedValue([{ id: 'p1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/work-orders?view=materials', identity);
+  await waitFor(() => expect(reads.projectPicker).toHaveBeenCalledTimes(1));
+  expect(client.getQueryData(['projects', 'org-1', 'picker'])).toEqual([{ id: 'p1' }]);
+  const warmed = new QueryClient();
+  warmed.setQueryData(['projects', 'org-1'], [{ id: 'p1' }]);
+  reads.projectPicker.mockClear();
+  prefetchPrimaryRoute(warmed, '/work-orders?view=materials', identity);
+  expect(reads.projectPicker).not.toHaveBeenCalled();
 });
