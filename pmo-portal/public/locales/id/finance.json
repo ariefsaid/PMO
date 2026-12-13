@@ -1220,10 +1220,11 @@
     "empty": "Tidak ada klaim untuk ditampilkan",
     "emptySub": "Klaim muncul di sini setelah memiliki langkah penagihan. Buka klaim di tab Kontrak proyek, lalu tambahkan langkahnya.",
     "entryLink": "Papan penagihan",
-    "columnTotal": "Total {{amount}}"
+    "columnTotal": "Total {{amount}}",
+    "countLine_other": "{{count}} klaim"
   },
   "billingPlan": {
-    "countLine": "{{count}} kandidat penagihan",
+    "countLine_other": "{{count}} baris untuk ditagih",
     "title": "Rencana penagihan",
     "entryLink": "Rencana penagihan",
     "statement": "Hanya kandidat. Tidak ada yang membuat klaim atau invoice dari sini.",
