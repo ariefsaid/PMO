@@ -435,12 +435,9 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
 
       {/* Save error banner */}
       {saveError && (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-[13px] text-destructive-text"
-        >
+        <StatusNotice tone="error" density="roomy" flow role="alert" className="mb-4">
           {saveError}
-        </div>
+        </StatusNotice>
       )}
 
       {hasCachedViewError && (
