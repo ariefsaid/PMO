@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { InsetSection, RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('keeps a labelled surface and its actions together at either inset size', () => {
+    render(<><InsetSection variant="surface" aria-label="Reorder"><button>Set level</button></InsetSection><InsetSection variant="surface" compact role="group" aria-label="Warehouse">Locations</InsetSection></>);
+    expect(screen.getByRole('region', { name: 'Reorder' })).toHaveClass('rounded-lg', 'bg-card', 'p-4');
+    expect(screen.getByRole('region', { name: 'Reorder' })).toContainElement(screen.getByRole('button', { name: 'Set level' }));
+    expect(screen.getByRole('group', { name: 'Warehouse' })).toHaveClass('rounded-lg', 'bg-card', 'p-3');
+  });
+
   it('preserves article semantics for a compact record inset', () => {
     render(<InsetSection as="article" variant="record" data-testid="order"><h3>Order</h3></InsetSection>);
     const article = screen.getByTestId('order');

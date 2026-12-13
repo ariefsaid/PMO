@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 /** FR-ODC-111: the Odoo directory pages: items, units, warehouses and locations, cost accounts, and (Admin, Executive, Finance) accounts and taxes, read from PMO's mirror. */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -165,14 +166,14 @@ export default function MasterDataPage() {
                   <div className="mt-3 space-y-3">
                     {locationsCut && <p role="status" className="text-control text-muted-foreground">{t('administration:odoo.master.locationsCut', 'Some locations are not shown.')}</p>}
                     {rows.map((w) => (
-                      <section key={w.id} role="group" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className="rounded-lg border border-border bg-card p-3">
+                      <InsetSection key={w.id} variant="surface" compact role="group" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`}>
                         <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">{w.name}{w.code && <span className="record-id">{w.code}</span>}{status(w)}</h2>
                         <ul className="mt-2 divide-y divide-border text-sm">
                           {locs.filter((l) => l.attrs.warehouse_id === w.external_id).map((l) => (
                             <li key={l.id} className="flex items-center justify-between gap-3 py-1.5"><span className="min-w-0 break-words">{l.name}</span><span className="text-control text-muted-foreground">{text(l.attrs.usage)}</span></li>
                           ))}
                         </ul>
-                      </section>
+                      </InsetSection>
                     ))}
                   </div>
                 ) : (
