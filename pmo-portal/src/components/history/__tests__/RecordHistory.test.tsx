@@ -15,7 +15,7 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
       recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn() },
       profile: { listOrgProfiles: vi.fn() },
       company: { listOptions: vi.fn(), getMany: vi.fn() },
-      task: { list: vi.fn() },
+      task: { list: vi.fn(), listByIds: vi.fn() },
       milestone: { list: vi.fn() },
       workOrder: { list: vi.fn() },
       // PR-2 (7b63bc389 "Refresh budget and timesheet query consumers") moved useBudgetVersions onto
@@ -78,6 +78,9 @@ beforeEach(() => {
   repo.task.list.mockResolvedValue([
     { id: 't1', name: 'Install pump' }, { id: 't2', name: 'Commission pump' },
   ]);
+  repo.task.listByIds.mockImplementation(async (ids: string[]) => [
+    { id: 't1', name: 'Install pump', project_id: 'p1' }, { id: 't2', name: 'Commission pump', project_id: 'p1' },
+  ].filter((task) => ids.includes(task.id)));
   repo.milestone.list.mockResolvedValue([{ id: 'm1', name: 'Design freeze' }, { id: 'm2', name: 'Handover' }]);
   repo.workOrder.list.mockResolvedValue([{ id: 'wo1', wo_number: 'WO-001', title: 'Phase 1' }]);
   listProcurementsByProject.mockResolvedValue([
@@ -599,7 +602,29 @@ describe('RecordHistory — child records and references on the project History 
     expect(await screen.findByText('Budget version · Baseline')).toBeInTheDocument();
     expect(screen.getByText('Task · Unavailable')).toBeInTheDocument();
     expect(listProcurementsByProject).toHaveBeenCalledWith('p1');
-    expect(repo.task.list).toHaveBeenCalledWith('p1');
+    expect(repo.task.list).not.toHaveBeenCalled();
+    expect(repo.task.listByIds).toHaveBeenCalledWith(['gone', 't1'], 'p1');
+  });
+
+  it('loads only task IDs mentioned on each project history page', async () => {
+    repo.recordHistory.list
+      .mockResolvedValueOnce({ events: [ev(2, { entityType: 'task', entityId: 't1', changes: {} })], nextCursor: { seq: 2, at: '2026-10-06T09:00:00Z' } })
+      .mockResolvedValueOnce({ events: [ev(1, { entityType: 'task', entityId: 't2', changes: {} })], nextCursor: null });
+    renderIt({ includeChildren: true });
+    expect(await screen.findByText('Task · Install pump')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load older' }));
+    expect(await screen.findByText('Task · Commission pump')).toBeInTheDocument();
+    expect(repo.task.list).not.toHaveBeenCalled();
+    expect(repo.task.listByIds.mock.calls.map(([ids]) => ids)).toEqual([['t1'], ['t2']]);
+  });
+
+  it('does not name a task outside this project even if a lookup returns it', async () => {
+    repo.task.listByIds.mockResolvedValue([{ id: 't1', name: 'Other project task', project_id: 'p2' }]);
+    repo.recordHistory.list.mockResolvedValue({ events: [ev(1, { entityType: 'task', entityId: 't1', changes: {} })], nextCursor: null });
+    renderIt({ includeChildren: true });
+    expect(await screen.findByText('Task · Unavailable')).toBeInTheDocument();
+    await waitFor(() => expect(repo.task.listByIds).toHaveBeenCalledWith(['t1'], 'p1'));
+    expect(screen.queryByText(/Other project task/)).not.toBeInTheDocument();
   });
 
   it('resolves milestone / procurement / parent-task refs from the project lists; refs it cannot resolve read "<Field> changed"', async () => {

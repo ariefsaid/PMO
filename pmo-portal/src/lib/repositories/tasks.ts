@@ -35,7 +35,7 @@ export const taskRepository: TaskRepository = {
   listDueRows: (projectIds) => wrap(() => listTaskDueRows(projectIds)),
   listCalendar: (opts) => wrap(() => listCalendarTasks(opts)),
   listByMeeting: (meetingId) => wrap(() => listTasksByMeeting(meetingId)),
-  listByIds: (ids) => wrap(() => listTasksByIds(ids)),
+  listByIds: (ids, projectId) => wrap(() => listTasksByIds(ids, projectId)),
   listByAssignee: (userId) => wrap(() => listMyTasks(userId)),
   get: (id) => wrap(() => getTask(id)),
   create: (input) => wrap(() => createTask(input)),
