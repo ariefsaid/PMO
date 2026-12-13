@@ -29,7 +29,7 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
 
   return (
     <header
-      className="z-30 flex items-center gap-3.5 border-b border-border bg-[hsl(var(--surface-panel))] px-5"
+      className="z-30 flex items-center gap-3 rounded-t-[var(--shell-radius)] border border-border bg-[hsl(var(--surface-panel))] px-4"
       style={{ height: 'var(--header-h)', gridArea: 'header' }}
     >
       <Breadcrumb parts={breadcrumb} className="min-w-0 flex-1 overflow-hidden" />
@@ -71,7 +71,8 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
 
       {/* The one responsive account menu owns identity, profile, theme, role-preview,
           legal and sign-out at every width (AC-ACCT-001). */}
-      <AccountMenu />
+      {/* From 1101px the sidebar foot carries the account menu; the bar keeps it below that. */}
+      <AccountMenu className="min-[1101px]:hidden" />
     </header>
   );
 });

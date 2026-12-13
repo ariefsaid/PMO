@@ -248,8 +248,12 @@ export const AppShell: React.FC<AppShellProps> = ({
       // Paint containment stops the main scroll content extending the document's scrollable
       // area beyond this viewport-sized shell, while leaving main as the page scroller.
       data-app-shell="root"
-      className="grid h-[calc(100dvh/var(--app-zoom,1))] w-full overflow-hidden [contain:paint]"
+      className="grid h-[calc(100dvh/var(--app-zoom,1))] w-full overflow-hidden bg-[hsl(var(--surface-canvas))] [contain:paint]"
       style={{
+        // The frame: a tinted canvas with the rail and the page as two rounded panels, a gap apart.
+        // The top bar sits inside the page panel (its top edge), `main` is the rest of it.
+        padding: 'var(--shell-pad) var(--shell-pad) var(--shell-pad-b, var(--shell-pad))',
+        columnGap: 'var(--shell-gap)',
         // minmax(0, 1fr) (not bare 1fr): a `1fr` track defaults to a min-content
         // MINIMUM, which lets a wide nowrap child (data table / toolbar) blow the
         // main column past the viewport at narrow widths — clipping right-edge
@@ -304,7 +308,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         // Companies toolbar search at 375px). min-w-0 lets the track constrain
         // the content so inner `overflow-x-auto` scrollers handle their own width.
         // C3: inert while the mobile drawer is open.
-        className={`${MAIN_SCROLL_CLASS} min-w-0 overflow-y-auto overflow-x-hidden bg-[hsl(var(--surface-canvas))] outline-none`}
+        className={`${MAIN_SCROLL_CLASS} min-w-0 overflow-y-auto overflow-x-hidden rounded-b-[var(--shell-radius)] border-x border-b border-border bg-[hsl(var(--surface-panel))] outline-none`}
         style={{ gridArea: 'main' }}
         inert={railOpen || undefined}
       >

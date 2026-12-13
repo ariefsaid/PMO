@@ -1,6 +1,6 @@
 import { RailDrawerContext } from './railDrawerContext';
 import { useAfterFirstData } from './afterFirstDataContext';
-import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -21,6 +21,7 @@ import { AuthContext } from '@/src/auth/AuthContext';
 import { useFeature } from '@/src/auth/useFeature';
 import { AppVersion } from '@/src/components/AppVersion';
 import { ApprovalsNavCount } from './ApprovalsNavCount';
+import { AccountMenu } from './AccountMenu';
 import {
   FEATURE_ENV_DEFAULT,
   type OrgFeatureKey,
@@ -90,29 +91,6 @@ export const ALL_ITEMS: NavItem[] = NAV_REGISTRY.filter(({ placement }) => place
  */
 const NAV_PERMISSION = new Map(NAV_REGISTRY.flatMap(({ path, permission }) => (permission ? [[path, permission] as const] : [])));
 
-const NAV_GROUPS: NavigationGroup[] = [...new Set(ALL_ITEMS.flatMap(({ group }) => group ? [group] : []))];
-const NAV_GROUPS_STORAGE_KEY = 'shell.navigation.collapsedGroups';
-const NAV_GROUPS_CHANGED_EVENT = 'navigationgroupschange';
-
-function readCollapsedGroups(): Set<NavigationGroup> {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY) ?? '[]') as unknown;
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((value): value is NavigationGroup => NAV_GROUPS.includes(value as NavigationGroup)));
-  } catch {
-    return new Set();
-  }
-}
-
-function saveCollapsedGroups(groups: Set<NavigationGroup>): void {
-  try {
-    window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify([...groups]));
-  } catch {
-    // The in-memory state still applies when storage is unavailable.
-  }
-  window.dispatchEvent(new Event(NAV_GROUPS_CHANGED_EVENT));
-}
-
 /** Whether `pathname` is inside the rail item `to` (query ignored; `/` and Finance match exactly). */
 const pathInItem = (pathname: string, to: string): boolean => {
   const base = to.split('?')[0];
@@ -125,7 +103,10 @@ const MAX_NAV_VIEWS = 8;
 
 /** Base classes shared by every nav anchor (primary items + Administration foot). */
 const NAV_LINK_BASE =
-  'touch-target flex h-[var(--control-height)] w-full items-center gap-3 rounded-md px-2.5 text-control font-medium [&_svg]:size-5 [&_svg]:shrink-0';
+  'touch-target flex h-8 w-full items-center gap-2 rounded-lg px-2 text-control font-medium [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
+/** The current item: a neutral grey pill, never the brand colour (DESIGN.md, Sidebar). */
+const NAV_ACTIVE = 'bg-accent text-foreground';
+const NAV_IDLE = NAV_IDLE;
 
 /** The two items that get stage-aware active-state overrides on `/projects/:id`. */
 const STAGE_AWARE_PATHS = new Set(['/projects', '/sales']);
@@ -287,9 +268,6 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   // The people-documents capability reaches the People register (the person list and their documents) from an officer level too.
   const holdsPersonDocuments = roleHasCapability(useBuiltInRoleKey(), 'people_documents_view');
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
-  const railId = useId().replaceAll(':', '');
-  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
-  const [openedForGroup, setOpenedForGroup] = useState<NavigationGroup | undefined>(undefined);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (viewsVisible || !userViewsEnabled || !role || typeof IntersectionObserver === 'undefined') return undefined;
@@ -336,7 +314,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   }, [listExists]);
 
   const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }) : [];
-  const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), [...collapsedGroups].sort(), functionKey, isOperator, holdsPersonDocuments]);
+  const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), functionKey, isOperator, holdsPersonDocuments]);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
@@ -370,42 +348,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     observer.observe(region);
     return () => observer.disconnect();
   }, [itemKey]);
-  useEffect(() => {
-    const onChange = () => setCollapsedGroups(readCollapsedGroups());
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === NAV_GROUPS_STORAGE_KEY) onChange();
-    };
-    window.addEventListener(NAV_GROUPS_CHANGED_EVENT, onChange);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(NAV_GROUPS_CHANGED_EVENT, onChange);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
-
   if (!role) return null;
 
-  const currentGroup = items.find((item) =>
-    item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to),
-  )?.group;
-  // Landing on a page inside a collapsed group opens that group once; after that every header
-  // toggles, the current page's group included, so the chevron always does what it shows.
-  if (currentGroup !== openedForGroup) {
-    setOpenedForGroup(currentGroup);
-    if (currentGroup && collapsedGroups.has(currentGroup)) {
-      const next = new Set(collapsedGroups);
-      next.delete(currentGroup);
-      setCollapsedGroups(next);
-      saveCollapsedGroups(next);
-    }
-  }
-  const toggleGroup = (group: NavigationGroup) => {
-    const next = new Set(collapsedGroups);
-    if (next.has(group)) next.delete(group);
-    else next.add(group);
-    setCollapsedGroups(next);
-    saveCollapsedGroups(next);
-  };
   // My Views group + the Assistant toggle follow BOTH the entitlement and their deployment kill
   // switch (resolved inside useFeature), not the env flag alone.
   const myViewsItems = (userViews ?? []).slice(0, MAX_NAV_VIEWS);
@@ -521,7 +465,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           aria-current={active ? 'page' : undefined}
           className={cn(
             NAV_LINK_BASE,
-            active ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover',
+            active ? NAV_ACTIVE : NAV_IDLE,
           )}
         >
           <Icon name={item.icon} />
@@ -543,8 +487,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           className={cn(
             NAV_LINK_BASE,
             overrideActive
-              ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
-              : 'text-foreground hover:bg-surface-hover',
+              ? NAV_ACTIVE
+              : NAV_IDLE,
           )}
         >
           <Icon name={item.icon} />
@@ -567,7 +511,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           onFocus={onFinanceFocus}
           onBlur={onFinanceBlur}
           aria-current={active ? 'page' : undefined}
-          className={cn(NAV_LINK_BASE, active ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover')}
+          className={cn(NAV_LINK_BASE, active ? NAV_ACTIVE : NAV_IDLE)}
         >
           <Icon name={item.icon} />
           {renderLabel(item)}
@@ -591,8 +535,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           return cn(
             NAV_LINK_BASE,
             active
-              ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
-              : 'text-foreground hover:bg-surface-hover',
+              ? NAV_ACTIVE
+              : NAV_IDLE,
           );
         }}
       >
@@ -613,11 +557,15 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
   return (
     <aside
-      className="flex min-h-0 flex-col border-r border-border bg-[hsl(var(--surface-panel))]"
+      className={cn(
+        'flex min-h-0 flex-col bg-[hsl(var(--surface-panel))]',
+        // A panel on the canvas on the desktop; inside the phone drawer it is the drawer's own surface.
+        !inDrawer && 'overflow-hidden rounded-[var(--shell-radius)] border border-border',
+      )}
       style={{ gridArea: 'rail' }}
     >
       <div
-        className="flex flex-shrink-0 items-center gap-2.5 border-b border-border px-4"
+        className="flex flex-shrink-0 items-center gap-2.5 px-4"
         style={{ height: 'var(--header-h)' }}
       >
         <span
@@ -647,12 +595,12 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         onFocusCapture={preloadFromEvent}
       >
         {items.filter((item) => item.to === '/approvals').map((item) => (
-          <div key={item.to} data-rail-pinned-approvals className={cn('shrink-0 border-b border-border p-2.5', inDrawer && 'pt-4')}>
+          <div key={item.to} data-rail-pinned-approvals className={cn('shrink-0 px-2 pt-1', inDrawer && 'pt-2')}>
             {renderItem(item)}
           </div>
         ))}
         <div className="relative min-h-0 flex-1">
-          <div ref={scrollRegionRef} data-rail-scroll-region onFocusCapture={event => event.target.scrollIntoView?.({ block: "nearest" })} className={cn('min-h-0 h-full overflow-y-auto p-2.5', inDrawer && 'pt-4')}>
+          <div ref={scrollRegionRef} data-rail-scroll-region onFocusCapture={event => event.target.scrollIntoView?.({ block: "nearest" })} className="min-h-0 h-full overflow-y-auto px-2 pb-2 pt-1">
             {items.filter((item) => item.to === '/').map(renderItem)}
             {/* #3275: the people register is a real HR destination now (People in the HR group), not a
                 shortcut pinned above the groups. */}
@@ -660,24 +608,12 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               const groupItems = items.filter((i) => i.group === group)
                 .sort((a, b) => functionItemRank(functionKey, a.to) - functionItemRank(functionKey, b.to));
               if (groupItems.length === 0) return null;
-              const expanded = !collapsedGroups.has(group);
-              const groupId = `${railId}-group-${group.toLowerCase().replaceAll(' ', '-')}`;
               return (
                 <div key={group} role="group" aria-label={groupLabels[group]}>
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    aria-controls={groupId}
-                    onClick={() => toggleGroup(group)}
-                    className={cn(
-                      'touch-target sticky top-0 z-10 flex min-h-11 w-full items-center gap-2 rounded-md bg-card px-2.5 text-left text-control font-normal text-muted-foreground hover:bg-surface-hover',
-                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    )}
-                  >
-                    <Icon name="chev" className={cn('transition-transform', expanded && 'rotate-90')} />
-                    <span>{groupLabels[group]}</span>
-                  </button>
-                  <div id={groupId} hidden={!expanded}>
+                  <div className="px-2 pb-1 pt-4 text-control text-muted-foreground">
+                    {groupLabels[group]}
+                  </div>
+                  <div>
                     {groupItems.map(renderItem)}
                   </div>
                 </div>
@@ -697,7 +633,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                         className={({ isActive }: { isActive: boolean }) =>
                           cn(
                             'touch-target flex min-h-11 w-full items-center rounded-md px-2 text-control',
-                            isActive ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover',
+                            isActive ? NAV_ACTIVE : NAV_IDLE,
                           )
                         }
                       >
@@ -720,7 +656,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           Not a NavLink (routes nowhere) — a <button> with aria-pressed (toggle
           semantics). Placed above the Administration footer. */}
       {agentAssistantEnabled && (
-        <div className="flex-shrink-0 border-t border-border p-2.5">
+        <div className="flex-shrink-0 px-2 pb-1">
           <button
             type="button"
             aria-pressed={assistantPanelOpen ?? false}
@@ -728,7 +664,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               onOpenAssistant?.();
               onNavigate?.();
             }}
-            className={cn(NAV_LINK_BASE, 'w-full text-foreground hover:bg-surface-hover aria-pressed:bg-nav-selected-surface aria-pressed:text-nav-active-text')}
+            className={cn(NAV_LINK_BASE, 'w-full text-foreground hover:bg-surface-hover aria-pressed:bg-accent')}
           >
             <Icon name="message" />
             <span>{t('shell.rail.assistant', 'Assistant')}</span>
@@ -737,15 +673,15 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       )}
 
       {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || isOperator) && (
-        <div className="flex-shrink-0 border-t border-border p-2.5">
+        <div className="flex-shrink-0 px-2 pb-1">
           <Link
             to={administrationPath}
             onClick={onNavigate}
             aria-current={railParentForPath(location.pathname) === '/administration' ? 'page' : undefined}
             className={cn(NAV_LINK_BASE,
               railParentForPath(location.pathname) === '/administration'
-                ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
-                : 'text-foreground hover:bg-surface-hover')}
+                ? NAV_ACTIVE
+                : NAV_IDLE)}
           >
             <Icon name="admin" />
             <span>{t('shell.nav.administration', 'Administration')}</span>
@@ -753,7 +689,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         </div>
       )}
       {operatorAccessError && role !== UserRole.Executive && role !== UserRole.Admin && !isOperator && (
-        <div className="flex-shrink-0 border-t border-border p-2.5">
+        <div className="flex-shrink-0 px-2 pb-1">
           <NavLink
             to="/administration/users"
             onClick={onNavigate}
@@ -768,9 +704,17 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       {/* Build version — a quiet sidebar footer. Moved here from a fixed bottom-left
           corner overlay that collided with this very nav; in normal flow it sits cleanly
           at the sidebar foot. Always visible, incl. prod (ADR-0042 §4). */}
-      <div className="flex-shrink-0 border-t border-border px-4 py-2">
+      <div className="flex-shrink-0 px-4 py-1">
         <AppVersion />
       </div>
+
+      {/* The signed-in person sits at the foot of the sidebar. In the phone drawer the drawer's own
+          account row does this job, so the foot renders only on the persistent desktop rail. */}
+      {!inDrawer && (
+        <div className="flex-shrink-0 border-t border-border p-2">
+          <AccountMenu placement="rail" />
+        </div>
+      )}
     </aside>
   );
 };
