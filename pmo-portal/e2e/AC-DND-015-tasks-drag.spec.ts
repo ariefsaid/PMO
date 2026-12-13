@@ -53,7 +53,7 @@ test('AC-DND-015 PM drags a task To Do → Done and it persists', async ({ page 
   await signIn(page, 'pm@acme.test');
   await page.goto(`/projects/${PROJECT_ID}`);
   await page.getByRole('tab', { name: /tasks/i }).click();
-  await page.getByRole('tab', { name: /^board$/i }).click();
+  await page.getByRole('button', { name: /^board$/i }).click();
   const toDo = page.getByTestId('task-col-To Do');
   const done = page.getByTestId('task-col-Done');
   const card = toDo.getByRole('button', { name: `Open task ${TASK}`, exact: true });

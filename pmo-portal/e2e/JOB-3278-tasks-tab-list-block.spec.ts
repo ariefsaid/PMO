@@ -68,7 +68,7 @@ test('JOB-3278 a project manager narrows the project tasks to the blocked ones, 
   await page.goto(`/projects/${projectId}/tasks`);
 
   // The layout switch keeps the accessible name three e2e specs already wait on.
-  await expect(page.getByRole('tablist', { name: 'Task view', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('group', { name: 'Task view', exact: true })).toBeVisible({ timeout: 20_000 });
   // Completed work is folded within its phase until the manager reveals it.
   await page.getByRole('button', { name: '1 done', exact: true }).click();
   for (const name of Object.values(names)) {

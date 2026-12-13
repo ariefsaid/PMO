@@ -37,7 +37,7 @@ async function gotoTasks(page: Page) {
   // so a page-global `liststate-loading` locator is ambiguous under CI timing.
   const tasksPanel = page.getByRole('tabpanel', { name: /tasks/i });
   await expect(
-    tasksPanel.getByRole('tablist', { name: 'Task view', exact: true }),
+    tasksPanel.getByRole('group', { name: 'Task view', exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   // The status-control hit test below measures geometry, so settle the web fonts first (#713).
   await waitForFonts(page);
