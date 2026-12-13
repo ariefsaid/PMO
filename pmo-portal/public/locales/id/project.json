@@ -1647,6 +1647,10 @@
     "download": "Unduh berkas"
   },
   "rateCatalogue": {
+    "previousItems": "Item sebelumnya",
+    "nextItems": "Item berikutnya",
+    "previousRates": "Riwayat tarif sebelumnya",
+    "nextRates": "Riwayat tarif berikutnya",
     "title": "Daftar tarif",
     "loading": "Memuat tarif…",
     "loadError": "Tarif tidak dapat dimuat",

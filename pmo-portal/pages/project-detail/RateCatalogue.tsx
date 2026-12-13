@@ -16,6 +16,11 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const [items, setItems] = useState<CatalogueItem[]>([]);
   const [rates, setRates] = useState<CatalogueRate[]>([]);
   const [variants, setVariants] = useState<CatalogueVariant[]>([]);
+  const [paging, setPaging] = useState({ projectId, items: 0, rates: 0 });
+  const itemPage = paging.projectId === projectId ? paging.items : 0;
+  const ratePage = paging.projectId === projectId ? paging.rates : 0;
+  const [hasMoreItems, setHasMoreItems] = useState(false);
+  const [hasMoreRates, setHasMoreRates] = useState(false);
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -30,10 +35,10 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const [nextItems, nextRates, nextVariants] = await Promise.all([repositories.rateCatalogue.listItems(projectId), repositories.rateCatalogue.listRates(projectId), repositories.rateCatalogue.listVariants(projectId)]);
-      setItems(nextItems); setRates(nextRates); setVariants(nextVariants); setState('ready');
+      const [nextPage, nextVariants] = await Promise.all([repositories.rateCatalogue.listPage(projectId, itemPage, ratePage), repositories.rateCatalogue.listVariants(projectId)]);
+      setItems(nextPage.items); setRates(nextPage.rates); setHasMoreItems(nextPage.hasMoreItems); setHasMoreRates(nextPage.hasMoreRates); setVariants(nextVariants); setState('ready');
     } catch { setState('error'); }
-  }, [projectId]);
+  }, [projectId, itemPage, ratePage]);
   useEffect(() => { void load(); }, [load]);
   const write = async (action: () => Promise<unknown>) => {
     setSaving(true); setError(false);
@@ -47,7 +52,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const dateLabel = t('rateCatalogue.effective', 'Effective from');
   const rows: RateRow[] = items.flatMap((item) => {
     const itemRates = ratesByItem.get(item.id) ?? [];
-    return (itemRates.length ? itemRates : [null]).map((rate) => ({
+    return (itemRates.length ? itemRates : ratePage === 0 ? [null] : []).map((rate) => ({
       key: rate ? `${item.id}-${rate.variant_id}-${rate.effective_from}` : item.id,
       item,
       rate,
@@ -80,6 +85,14 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
         tableId="project-rate-catalogue"
       />
     )}
+    {(itemPage > 0 || hasMoreItems) && <div className="flex gap-2">
+      <Button variant="outline" size="sm" disabled={itemPage === 0} onClick={() => setPaging({ projectId, items: itemPage - 1, rates: 0 })}>{t('rateCatalogue.previousItems', 'Previous items')}</Button>
+      <Button variant="outline" size="sm" disabled={!hasMoreItems} onClick={() => setPaging({ projectId, items: itemPage + 1, rates: 0 })}>{t('rateCatalogue.nextItems', 'Next items')}</Button>
+    </div>}
+    {(ratePage > 0 || hasMoreRates) && <div className="flex gap-2">
+      <Button variant="outline" size="sm" disabled={ratePage === 0} onClick={() => setPaging({ projectId, items: itemPage, rates: ratePage - 1 })}>{t('rateCatalogue.previousRates', 'Previous rate history')}</Button>
+      <Button variant="outline" size="sm" disabled={!hasMoreRates} onClick={() => setPaging({ projectId, items: itemPage, rates: ratePage + 1 })}>{t('rateCatalogue.nextRates', 'Next rate history')}</Button>
+    </div>}
     {canWrite && <div className="space-y-4 border-t border-border pt-4">
       <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
         <TextField id="catalogue-variant" label={t('rateCatalogue.newVariant', 'New location')} value={name} onChange={setName} />

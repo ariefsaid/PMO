@@ -1647,6 +1647,10 @@
     "download": "Download file"
   },
   "rateCatalogue": {
+    "previousItems": "Previous items",
+    "nextItems": "Next items",
+    "previousRates": "Previous rate history",
+    "nextRates": "Next rate history",
     "title": "Rate catalogue",
     "loading": "Loading rates…",
     "loadError": "Could not load rates",
