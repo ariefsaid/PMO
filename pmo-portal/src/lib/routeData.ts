@@ -1,5 +1,5 @@
 import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries/useWorkOrders';
-import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
+import { billingReconciliationPageQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
 import { taskQuery } from './routeQueries/useTasks';
@@ -88,5 +88,5 @@ export function preloadClaimDrawer(client: QueryClient, orgId: string, projectId
 
 export function preloadOrderReconciliation(client: QueryClient, orgId: string, projectId: string, workOrderId: string, viewer?: ProjectOrdersViewer): void {
   preloadProjectAndOrders(client, orgId, projectId, viewer);
-  void client.prefetchQuery(billingReconciliationQuery(orgId, projectId, workOrderId));
+  void client.prefetchQuery(billingReconciliationPageQuery(orgId, projectId, 0, workOrderId));
 }

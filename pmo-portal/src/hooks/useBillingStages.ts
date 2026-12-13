@@ -18,8 +18,8 @@ export function useClaimBillingTrace(claimId: string, projectId: string) {
 export function useBillingReconciliation(projectId: string, workOrderId: string | null, page?: number) {
   const orgId = useAuth().currentUser?.org_id;
   const fullOptions = billingReconciliationQuery(orgId, projectId, workOrderId);
-  const pageOptions = billingReconciliationPageQuery(orgId, projectId, page ?? 0);
-  const usePaged = page !== undefined && workOrderId === null;
+  const pageOptions = billingReconciliationPageQuery(orgId, projectId, page ?? 0, workOrderId);
+  const usePaged = page !== undefined;
   const full = useQuery({ ...fullOptions, enabled: fullOptions.enabled && !usePaged });
   const paged = useQuery({ ...pageOptions, enabled: pageOptions.enabled && usePaged });
   return !usePaged

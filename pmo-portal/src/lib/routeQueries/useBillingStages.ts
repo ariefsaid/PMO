@@ -8,10 +8,10 @@ export const billingReconciliationQuery = (orgId: string | undefined, projectId:
   enabled: Boolean(orgId) && Boolean(projectId),
 });
 
-export const billingReconciliationPageQuery = (orgId: string | undefined, projectId: string, page: number) => ({
-  queryKey: ['billing-reconciliation', orgId, projectId, null, 'page', page],
-  queryFn: () => repositories.billingStages.reconciliationPage(projectId, page),
-  staleTime: 0,
+export const billingReconciliationPageQuery = (orgId: string | undefined, projectId: string, page: number, workOrderId: string | null = null) => ({
+  queryKey: ['billing-reconciliation', orgId, projectId, workOrderId, 'page', page],
+  queryFn: () => repositories.billingStages.reconciliationPage(projectId, page, workOrderId),
+  staleTime: workOrderId ? MONEY_STALE_TIME : 0,
   enabled: Boolean(orgId) && Boolean(projectId),
 });
 

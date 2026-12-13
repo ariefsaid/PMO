@@ -85,6 +85,27 @@ describe('billing stages DAL', () => {
     expect(result.hasMore).toBe(false);
   });
 
+  it('bounds work-order reconciliation and detects shared progress outside the page', async () => {
+    const page = { order: () => page, range: vi.fn(() => Promise.resolve({ data: Array.from({ length: 51 }, (_, i) => ({ boq_item_id: `b${i}`, status: 'unbilled' })), error: null })) };
+    const summary = { select: () => summary, is: vi.fn(() => summary), limit: vi.fn(() => Promise.resolve({ data: [{ boq_item_id: 'later' }], error: null })) };
+    h.rpc.mockReturnValueOnce(page).mockReturnValueOnce(summary);
+    const result = await getBillingReconciliationPage('p1', 0, 'wo1');
+    expect(result.rows).toHaveLength(50);
+    expect(result.hasMore).toBe(true);
+    expect(result.hasSharedProgress).toBe(true);
+    expect(page.range).toHaveBeenCalledWith(0, 50);
+    expect(summary.is).toHaveBeenCalledWith('progress_qty', null);
+    expect(summary.limit).toHaveBeenCalledWith(1);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails rather than hiding the shared-progress warning when its lookup fails', async () => {
+    const page = { order: () => page, range: () => Promise.resolve({ data: [], error: null }) };
+    const summary = { select: () => summary, is: () => summary, limit: () => Promise.resolve({ data: null, error: { message: 'denied', code: '42501' } }) };
+    h.rpc.mockReturnValueOnce(page).mockReturnValueOnce(summary);
+    await expect(getBillingReconciliationPage('p1', 0, 'wo1')).rejects.toMatchObject({ code: '42501' });
+  });
+
 
   it('lists every retention release across multiple pages', async () => {
     h.results.retention_releases = { data: Array.from({ length: 1001 }, (_, i) => ({ id: String(i), amount: 1, due_on: '2026-01-01', note: null, released_on: null, reference_no: null, document_id: null })), error: null };

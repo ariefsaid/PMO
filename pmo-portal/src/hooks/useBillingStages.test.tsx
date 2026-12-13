@@ -43,7 +43,7 @@ it('refreshes reconciliation when returning to the screen after an invoice chang
   await waitFor(() => expect(h.reconciliation).toHaveBeenCalledTimes(2));
 });
 
-it('pages the reconciliation table while preserving the complete input for missing-work derivation', async () => {
+it('pages both project and work-order reconciliation when a page is requested', async () => {
   h.reconciliation.mockReset().mockResolvedValue([{ boqItemId: 'first' }, { boqItemId: 'later' }]);
   h.reconciliationPage.mockReset().mockResolvedValue({ rows: [{ boqItemId: 'later' }], hasMore: false, hasSharedProgress: true });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -53,8 +53,9 @@ it('pages the reconciliation table while preserving the complete input for missi
   const workOrderTable = renderHook(() => useBillingReconciliation('p1', 'wo1', 1), { wrapper });
   await waitFor(() => expect(full.result.current.data).toHaveLength(2));
   await waitFor(() => expect(page.result.current.data).toEqual([{ boqItemId: 'later' }]));
-  await waitFor(() => expect(workOrderTable.result.current.data).toHaveLength(2));
+  await waitFor(() => expect(workOrderTable.result.current.data).toEqual([{ boqItemId: 'later' }]));
   expect(page.result.current.hasSharedProgress).toBe(true);
   expect(h.reconciliation).toHaveBeenCalledWith('p1', 'wo1');
-  expect(h.reconciliationPage).toHaveBeenCalledWith('p1', 1);
+  expect(h.reconciliationPage).toHaveBeenCalledWith('p1', 1, null);
+  expect(h.reconciliationPage).toHaveBeenCalledWith('p1', 1, 'wo1');
 });
