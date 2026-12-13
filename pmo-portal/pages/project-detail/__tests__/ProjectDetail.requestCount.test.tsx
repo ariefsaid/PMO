@@ -421,6 +421,9 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
       ].sort(),
     );
     expect(endpointLabels()).toHaveLength(9);
+    for (const endpoint of ['read:sales_invoices', 'read:procurements', 'read:tasks', 'read:organizations']) {
+      expect(endpointLabels().filter((label) => label === endpoint)).toHaveLength(1);
+    }
   });
 
   it('starts no statement catalogue or ledger-mode reads on the Engineer delivery overview', async () => {

@@ -189,6 +189,7 @@ describe('FR-MRQ-019 list', () => {
   it('AC-1128-002 the list read carries each request\'s work order number and title, so a row needs no read of its own', async () => {
     h.result.value = { data: [{ id: 'r1', created_at: '2026-11-01T00:00:00Z', work_order: { wo_number: 'WO-7', title: 'Slab' } }, { id: 'r2', created_at: '2026-11-01T00:00:00Z', work_order: null }], error: null };
     const page = await dal.listMaterialRequests({});
+    expect(h.calls.from).toEqual(['material_requests']);
     expect(String(h.calls.select[0])).toContain('work_order:work_orders(wo_number, title)');
     expect(page.rows.map((r) => r.workOrder)).toEqual([{ wo_number: 'WO-7', title: 'Slab' }, null]);
   });

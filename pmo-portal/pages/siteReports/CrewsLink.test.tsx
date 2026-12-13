@@ -18,6 +18,7 @@ it('shows the doorway without an aggregate request when permission answers it', 
   h.punctuality.mockResolvedValue({ crews: [] });
   const client = view();
   expect(screen.getByTestId('crews-link')).toBeVisible();
+  expect(screen.getByTestId('crews-link')).toHaveAttribute('href', '/site-reports/crews');
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(h.punctuality).toHaveBeenCalledTimes(0);
   client.clear();

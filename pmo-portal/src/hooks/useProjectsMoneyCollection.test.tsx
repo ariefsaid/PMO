@@ -25,6 +25,8 @@ describe('useProjectsMoneyCollection', () => {
       initialProps: { ids: ['p1', 'p2'] }, wrapper: wrapper(client()),
     });
     await waitFor(() => expect(result.current.data).toHaveProperty('p2'));
+    expect(repo.collection).toHaveBeenCalledTimes(1);
+    expect(result.current.data).toEqual({ p1: { id: 'p1' }, p2: { id: 'p2' } });
     rerender({ ids: ['p2', 'p3'] });
     await waitFor(() => expect(result.current.data).toHaveProperty('p3'));
     expect(repo.collection.mock.calls.map(([ids]) => ids)).toEqual([['p1', 'p2'], ['p3']]);
