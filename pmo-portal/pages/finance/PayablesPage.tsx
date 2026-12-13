@@ -139,7 +139,7 @@ const PayablesPage: React.FC = () => {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
       kind: 'text',
-      size: 220,
+      size: 220, maxSize: 230,
       rowHeader: true,
       cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
@@ -148,7 +148,7 @@ const PayablesPage: React.FC = () => {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 180,
+      size: 160, maxSize: 190,
       cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
@@ -169,7 +169,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 125,
+      size: 110,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -178,7 +178,7 @@ const PayablesPage: React.FC = () => {
       key: 'status',
       header: t('financeHub:hub.fix.payables.statusHeader', 'Status'),
       kind: 'status',
-      size: 150,
+      size: 130,
       cell: (row) => {
         const status = statusOf(row);
         const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
