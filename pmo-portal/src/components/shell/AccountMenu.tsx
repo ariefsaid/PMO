@@ -206,9 +206,9 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
 
               {sep}
               <Menu.Group>
-                <Menu.GroupLabel className={groupLabelClass}>{t('profilePreferences:textSize.label', 'Text size')}</Menu.GroupLabel>
+                <Menu.GroupLabel className={groupLabelClass}>{menuOpen && t('profilePreferences:textSize.label', 'Text size')}</Menu.GroupLabel>
                 <Menu.RadioGroup value={textSize} onValueChange={(v) => setTextSize(v as TextSize)}>
-                  {TEXT_SIZES.map((size) => (
+                  {menuOpen && TEXT_SIZES.map((size) => (
                     <Menu.RadioItem key={size} value={size} closeOnClick={false} className={radioClass}>
                       {textSizeLabel(size)}
                     </Menu.RadioItem>

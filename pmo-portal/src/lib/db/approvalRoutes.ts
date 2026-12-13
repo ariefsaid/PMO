@@ -19,9 +19,9 @@ const num = (v: number | string | null): number | null => (v == null ? null : Nu
  * OE17R02-002: not a supported public entry point). org_id is NEVER sent: the RPC is SECURITY
  * INVOKER and procurements RLS is the org boundary.
  */
-async function getProcurementApprovalRoutes(ids: string[]): Promise<ApprovalRoute[]> {
+async function getProcurementApprovalRoutes(ids: string[], client: typeof supabase = supabase): Promise<ApprovalRoute[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase.rpc('get_procurement_approval_routes', { p_ids: ids });
+  const { data, error } = await client.rpc('get_procurement_approval_routes', { p_ids: ids });
   if (error) throw toAppError(error);
   return ((data ?? []) as RouteRpcRow[]).map(toApprovalRoute);
 }
@@ -55,12 +55,13 @@ export function attachRawApprovalRoutes<T extends { id: string }>(rows: T[], raw
  */
 export async function attachApprovalRoutes<T extends { id: string; status: string }>(
   rows: T[],
+  client: typeof supabase = supabase,
 ): Promise<(T & { approvalRoute?: ApprovalRoute })[]> {
   const ids = rows.filter((r) => r.status === 'Requested').map((r) => r.id);
   if (ids.length === 0) return rows;
   let routes: ApprovalRoute[];
   try {
-    routes = await getProcurementApprovalRoutes(ids);
+    routes = await getProcurementApprovalRoutes(ids, client);
   } catch {
     return rows;
   }

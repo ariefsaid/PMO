@@ -1,3 +1,4 @@
+import { useBudgetFirstContent } from './project-detail/BudgetFirstContentContext';
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
@@ -146,9 +147,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const canViewBudgetEnforcement = realRole === 'Admin' || realRole === 'Finance';
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
-  const usersQuery = useUsers({ enabled: useAfterFirstData() });
+  const { ready: budgetContentReady, markReady: markBudgetContentReady } = useBudgetFirstContent();
+  const usersQuery = useUsers({ enabled: useAfterFirstData() && budgetContentReady });
   // #1507 S7 (FR-ODA-052): an Odoo-ledger project with no linked cost account shows no actual cost rather than a zero.
-  const odooActuals = useOdooProjectActuals(projectId);
+  const odooActuals = useOdooProjectActuals(projectId, budgetContentReady);
   const currentUserId = currentUser?.id ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedForecast = searchParams.get('budgetView') === 'forecast';
@@ -173,21 +175,27 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
 
   const budgetQuery = useProjectBudget(projectId);
   const versionsQuery = useBudgetVersions(projectId);
+  React.useEffect(() => {
+    if (budgetContentReady || budgetQuery.isPending || versionsQuery.isPending) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(markBudgetContentReady); });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, [budgetContentReady, budgetQuery.isPending, versionsQuery.isPending, markBudgetContentReady]);
   const mutations = useBudgetMutations(projectId);
-  const position = useBudgetPosition(project, true, { refetchOnMount: false });
+  const position = useBudgetPosition(project, true, { refetchOnMount: false, secondaryEnabled: budgetContentReady });
   // The PMO ledger makes Forecast available independently of an ERP binding. If the position
   // fails or is not PMO, retain the binding read and its existing availability rule.
-  const erpBindingQuery = useErpnextBinding(!position.budgetPositionPending && position.ledgerBasis !== 'pmo');
+  const erpBindingQuery = useErpnextBinding(budgetContentReady && !position.budgetPositionPending && position.ledgerBasis !== 'pmo');
   const { t: tCommon } = useTranslation(['common', 'finance']);
   const idrRate = useFxIdrRate();
-  const budgetUsed = useBudgetUsed(project);
-  const procurementsQuery = useProjectProcurements(canReadProcurements ? projectId : null);
+  const budgetUsed = useBudgetUsed(project, budgetContentReady);
+  const procurementsQuery = useProjectProcurements(canReadProcurements && budgetContentReady ? projectId : null);
   const [versionsRef, versionsNear] = useNearViewport();
   const [enforcementOpened, setEnforcementOpened] = useState(false);
   const pushStatusQuery = useQuery<BudgetPushStatusRow[]>({
     queryKey: ['budget-push-status', projectId],
     queryFn: () => fetchBudgetPushStatus(projectId),
-    enabled: canViewBudgetEnforcement && Boolean(projectId) && versionsNear
+    enabled: budgetContentReady && canViewBudgetEnforcement && Boolean(projectId) && versionsNear
       && (versionsQuery.data ?? []).some((version) => version.status === 'Active'),
   });
 
@@ -222,16 +230,16 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const draftMode = draftVersion?.budget_mode === 'whole_project' ? 'whole_project' : 'per_year';
   const budgetDistributionQuery = useBudgetDistribution(
     projectId,
-    draftVersion?.budget_mode === 'whole_project' ? draftVersion.id : undefined,
+    budgetContentReady && draftVersion?.budget_mode === 'whole_project' ? draftVersion.id : undefined,
   );
   // FR-022: read-only look at the Active whole-project plan; nothing here writes or pushes.
   const activeDistributionQuery = useBudgetDistribution(
     projectId,
-    activeVersion?.budget_mode === 'whole_project' ? activeVersion.id : undefined,
+    budgetContentReady && activeVersion?.budget_mode === 'whole_project' ? activeVersion.id : undefined,
   );
   const archiveTargetsQuery = useBudgetArchiveTargets(
     versions.map((version) => version.id),
-    versions.some((version) => version.status === 'Archived'),
+    budgetContentReady && versions.some((version) => version.status === 'Archived'),
   );
   const archiveTargetsLoading = archiveTargetsQuery.isPending || (archiveTargetsQuery.isFetching && (archiveTargetsQuery.isError || !archiveTargetsQuery.data));
   const archiveTargets = archiveTargetsQuery.data ?? [];
@@ -266,7 +274,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const pmoSpendQuery = useQuery({
     queryKey: ['budget-comparison', currentUser?.org_id, projectId, activeVersion?.id, JSON.stringify({ kind: 'all' })],
     queryFn: () => fetchBudgetComparison(projectId, null),
-    enabled: Boolean(pmoBasis && currentUser?.org_id && activeVersion),
+    enabled: Boolean(budgetContentReady && pmoBasis && currentUser?.org_id && activeVersion),
   });
   const pmoSpendRows = pmoBasis && !pmoSpendQuery.isError && pmoSpendQuery.data?.length
     ? pmoSpendQuery.data.filter((row) => row.category !== null).map((row) => ({ category: row.category as string, actual: row.recorded }))
@@ -304,7 +312,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     onBlocked: (leave, stay) => setPendingLeave({ leave, stay }),
   });
 
-  const { readinessMessages, canConfirmActivation, canActivate, canReturn, activateBlockedReason, soleOperator, activationPrecheckQuery } = useBudgetReadiness(draftVersion, currentUserId, hasOpenLineBuffers, distributionReadinessStatus);
+  const { readinessMessages, canConfirmActivation, canActivate, canReturn, activateBlockedReason, soleOperator, activationPrecheckQuery } = useBudgetReadiness(draftVersion, currentUserId, hasOpenLineBuffers, distributionReadinessStatus, budgetContentReady);
 
   const { newVersionForm, showNewVersionForm, setShowNewVersionForm, pendingConfirm, budgetConfirm, requestActivate, requestReturn, requestResubmit, requestClone, requestArchive, requestDeleteDraft, requestDeleteLineItem } = useBudgetVersionActions({ projectId, versions, draftVersion, canActivate, canReturn, canConfirmActivation, hasOpenLineBuffers, soleOperator, activateBlockedReason, readinessMessages, archiveTargetsQuery, activationPrecheckQuery, mutations, setSelectedVersionId, setDraftEditorOpen, setBudgetView });
 
@@ -497,11 +505,11 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   ) : null;
 
   if (budgetQuery.isPending || versionsQuery.isPending) {
-    return <div data-testid="budget-loading" className="space-y-3">{authoringRecoveryNotice}<ListState variant="loading" shape="detail" rows={4} /></div>;
+    return <div data-first-content="pending" data-testid="budget-loading" className="space-y-3">{authoringRecoveryNotice}<ListState variant="loading" shape="detail" rows={4} /></div>;
   }
   if (budgetQuery.isError || versionsQuery.isError) {
     return (
-      <div className="space-y-3">
+      <div data-first-content="ready" className="space-y-3">
         {authoringRecoveryNotice}
         <ListState
           variant="error"
@@ -519,7 +527,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     );
   }
 
-  const canSeeActuals = canReadMoney && position.canSeeActual && !odooActuals.unlinked;
+  const canSeeActuals = budgetContentReady && canReadMoney && position.canSeeActual && !odooActuals.unlinked;
   const canSeeCommitments = canReadMoney && canReadProcurements && !procurementsQuery.isPending && !procurementsQuery.isError;
   const summaryRows = selectedVersion && canReadMoney ? buildBudgetSummaryRows({
     lines: selectedVersion.line_items,
@@ -660,7 +668,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     const exact = value !== null && value !== 0 && Math.abs(value) < 0.5 ? tile : formatTableMoney(value, currency);
     return exact && exact !== tile ? { value: tile, exactValue: exact } : { value: tile };
   };
-  const spendingSetupLink = canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projectDetail.cost.finishSetup', 'Finish spending setup') } : undefined;
+  const checkingSpending = !budgetContentReady || position.actualsPending || position.budgetPositionPending;
+  const spendingSetupLink = !checkingSpending && canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projectDetail.cost.finishSetup', 'Finish spending setup') } : undefined;
   const budgetUnit = <span className="inline-block whitespace-nowrap text-sm text-muted-foreground">{project.currency}{project.tax_treatment && <> · <TaxBasisLabel treatment={project.tax_treatment} showDetails={false} className="text-sm" /></>}</span>;
   // #2330: paid spending with no budget category sits in the Uncategorized row; the strip says so once, in full.
   const uncategorizedNote = position.uncategorized && canSeeActuals && totalSpent !== null
@@ -703,9 +712,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const equivalentNote = (amount: number | null, currency: string): string | undefined =>
     amount !== null && currency === 'USD' && fxMatch ? sourceNote : undefined;
   // A card that carries `≈ IDR … (using IDR … rate)` needs the whole line on one row, so the strip gives its cells that width.
-  const spentUnknownCaption = t('projectDetail.budget.captionSpendingUnlinked', 'Spending is not linked');
+  const spentUnknownCaption = checkingSpending ? t('projectDetail.cost.spendingChecking', 'Checking spending…') : t('projectDetail.budget.captionSpendingUnlinked', 'Spending is not linked');
   // The cause is said once, on the Spent card where it is fixed; the figures that depend on it say the same short thing.
-  const dependsOnSpending = t('projectDetail.budget.captionNeedsSpending', 'Shown once spending is linked');
+  const dependsOnSpending = checkingSpending ? t('projectDetail.cost.spendingChecking', 'Checking spending…') : t('projectDetail.budget.captionNeedsSpending', 'Shown once spending is linked');
   const noActiveBudgetCaption = t('projectDetail.budget.noActiveBudget', 'No active budget');
   const unknownCaption = !activeVersion ? undefined : totalSpent === null ? dependsOnSpending
     : totalCommitted === null ? t('projectDetail.budget.captionCommitmentsUnknown', 'Open orders are unknown')
@@ -971,7 +980,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
 
   if (!canReadMoney) {
     return (
-      <Card data-testid="budget-option-a">
+      <Card data-first-content="ready" data-testid="budget-option-a">
         <CardHead id="budget-title">{t('projectDetail.budget.title', 'Project budget')}</CardHead>
         <CardPad><p className="text-sm text-muted-foreground">{t('projectDetail.budget.noMoneyAccess', 'Budget details are available to project management and finance.')}</p></CardPad>
       </Card>
@@ -979,7 +988,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-testid={versions.length === 0 ? 'budget-empty' : 'budget-option-a'}>
+    <div data-first-content="ready" className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-testid={versions.length === 0 ? 'budget-empty' : 'budget-option-a'}>
 
       {authoringRecoveryNotice}
 
@@ -1072,7 +1081,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
           {draftEditor}
           {readonlyDistributionReadiness}
-          {view === 'actual' && selectedVersion && <BudgetOdooActuals projectId={projectId} />}
+          {budgetContentReady && view === 'actual' && selectedVersion && <BudgetOdooActuals projectId={projectId} />}
         </>}
         belowGrid={(position.actualsPending || position.actualsError) ? <>
           {position.actualsPending && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.cost.spendingChecking', 'Checking spending…')}</p>}

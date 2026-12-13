@@ -70,6 +70,7 @@ it('AC-008 keeps Periode when an older English switch finishes after the profile
   await waitFor(() => expect(document.documentElement.lang).toBe('id'));
   await act(async () => { releaseEnglish(); await namespaceLoad; });
   await waitFor(() => expect(screen.getByText('Periode')).toBeInTheDocument());
+  expect(screen.queryByText('Period')).not.toBeInTheDocument();
   expect(i18next.language).toBe('id');
   expect(document.documentElement.lang).toBe('id');
 });

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MonthColumns } from './charts';
 
 vi.mock('recharts', () => ({
-  Bar: ({ children }: { children?: React.ReactNode }) => <g>{children}</g>,
+  Bar: ({ children, isAnimationActive }: { children?: React.ReactNode; isAnimationActive?: boolean }) => <g data-animation={String(isAnimationActive)}>{children}</g>,
   BarChart: ({ children }: { children?: React.ReactNode }) => <g>{children}</g>,
   Cell: () => null,
   LabelList: ({ content, dataKey }: {
@@ -75,4 +75,12 @@ describe('MonthColumns value-axis labels', () => {
     expect(peakLabelIndexes(data)).toEqual({ peak: { index: 1, series: 'b' }, last: 3 });
     expect(peakLabelIndexes([{ a: 0, b: 0 }])).toEqual({ peak: null, last: -1 });
   });
+});
+
+it('draws new bar values immediately without a data-entry animation', () => {
+  const { container, rerender } = render(<MonthColumns ariaLabel="Trend" seriesNames={['First', 'Second']} points={[{ key: 'jan', tick: 'Jan', a: 1, b: 2 }]} />);
+  rerender(<MonthColumns ariaLabel="Trend" seriesNames={['First', 'Second']} points={[{ key: 'jan', tick: 'Jan', a: 100, b: 60 }]} />);
+  const bars = [...container.querySelectorAll('[data-animation]')];
+  expect(bars).toHaveLength(2);
+  expect(bars.every((bar) => bar.getAttribute('data-animation') === 'false')).toBe(true);
 });

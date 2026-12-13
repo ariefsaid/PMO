@@ -277,7 +277,10 @@ describe('shell perf: the record-list hook watches the query cache through one s
     let renders = 0;
     renderHook(() => { renders += 1; return useCachedRecordLists('/projects/p1'); }, { wrapper });
     const before = renders;
-    act(() => { qc.setQueryData(['something-else', 'org-1'], { a: 1 }); });
+    act(() => {
+      qc.setQueryData(['something-else', 'org-1'], { a: 1 });
+      qc.setQueryData(['another-unrelated-query', 'org-1'], { b: 2 });
+    });
     await act(async () => { await Promise.resolve(); });
     expect(renders).toBe(before);
   });

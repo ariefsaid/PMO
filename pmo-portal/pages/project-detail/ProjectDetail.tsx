@@ -1,3 +1,5 @@
+import { BudgetFirstContentProvider } from './BudgetFirstContent';
+import { useBudgetFirstContent } from './BudgetFirstContentContext';
 import { usePermission } from '@/src/auth/usePermission';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
@@ -51,9 +53,10 @@ const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) 
 };
 
 const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
+  const { ready: secondaryReady } = useBudgetFirstContent();
   const { t } = useTranslation('project');
   const canViewBudgetFigures = useMayViewProjectMoney();
-  const phases = useMilestones(project.id);
+  const phases = useMilestones(secondaryReady ? project.id : '');
   const milestones = phases.data ?? [];
   const totalWeight = milestones.reduce((sum, phase) => sum + phase.weight, 0);
   const progress = totalWeight > 0
@@ -86,7 +89,7 @@ const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures
     ),
     phases.isPending && <span key="progress-loading">{t('projectDetail.facts.progressLoading', 'Progress loading')}</span>,
     showBudgetFigures && canViewBudgetFigures && isDeliveryProject && (
-      <ProjectBudgetFigures key="budget" project={project} className="max-w-full" />
+      <ProjectBudgetFigures key="budget" project={project} enabled={secondaryReady} className="max-w-full" />
     ),
   ].filter(Boolean);
   return (
@@ -141,7 +144,8 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * Contract & billing · Documents. Old `work-orders`/`billing`/`history` links land on their merged area.
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
-const ProjectDetail: React.FC = () => {
+const ProjectDetailBody: React.FC = () => {
+  const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
@@ -181,8 +185,8 @@ const ProjectDetail: React.FC = () => {
   const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
   // The Tasks tab only needs the route ID, so start its shared read with the project record.
   useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
-  // Start the shared budget read with the project and overview reads, before their responses arrive.
-  useProjectBudgetPositions(projectId && secondaryReady ? [projectId] : []);
+  // Other tabs start the shared position with the project; Budget waits until its lines paint.
+  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
   const pipelineGroup = project ? projectStatusGroup(project.status as never) : null;
   const isPipelineRecord = pipelineGroup === 'pipeline' || pipelineGroup === 'lost';
@@ -363,6 +367,12 @@ const ProjectDetail: React.FC = () => {
     {activityDrawer}
     </>
   );
+};
+
+const ProjectDetail: React.FC = () => {
+  const { projectId, tab } = useParams<{ projectId: string; tab?: string }>();
+  const budget = areaFromParam(tab) === 'budget';
+  return <BudgetFirstContentProvider projectId={projectId ?? ''} budget={budget}><ProjectDetailBody /></BudgetFirstContentProvider>;
 };
 
 export default ProjectDetail;

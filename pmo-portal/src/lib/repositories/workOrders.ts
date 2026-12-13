@@ -58,9 +58,15 @@ import {
   confirmWorkOrderAcceptance,
 } from '@/src/lib/db/workOrderAcceptances';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import { listCandidateRecords } from '@/src/lib/db/workOrderCandidateRecords';
 import { dispatchCreate } from './repositoryDispatch';
 import type { MilestoneRepository, ProgressBillingRepository, WorkOrderAcceptanceRepository, WorkOrderRepository } from './contracts/workOrders';
+
+export const sessionWorkOrderReads = {
+  listAll: (client: typeof supabase) => wrap(() => listAllWorkOrders(client)),
+  get: (client: typeof supabase, id: string) => wrap(() => getWorkOrder(id, client)),
+};
 
 export const milestoneRepository: MilestoneRepository = {
   list: (projectId) => wrap(() => listMilestones(projectId)),

@@ -94,13 +94,13 @@ export function useSwitchOdooLedgerBasis() {
 }
 
 /** Project money screens: is the org on the Odoo ledger, and does this project have a linked cost account (FR-ODA-052). `linked` is unknown (`undefined`) until read. */
-export function useOdooProjectActuals(projectId: string | undefined) {
+export function useOdooProjectActuals(projectId: string | undefined, enabled = true) {
   const s = useScope();
-  const mode = useOdooLedgerMode();
+  const mode = useOdooLedgerMode(enabled);
   const link = useQuery({
     queryKey: [...s.key, 'project-link', projectId ?? null],
     queryFn: () => repositories.odooLedger.projectLinked(projectId as string),
-    enabled: s.ready && mode.onLedger && Boolean(projectId),
+    enabled: s.ready && enabled && mode.onLedger && Boolean(projectId),
   });
   return { onLedger: mode.onLedger, modeError: mode.error, retryMode: mode.retry, linked: link.data, linkError: link.isError, unlinked: mode.onLedger && link.data === false };
 }

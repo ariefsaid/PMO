@@ -2,6 +2,7 @@
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   listProcurements,
+  getProcurementHeadline,
   listProcurementsByVendor,
   listProcurementsByProject,
   getProjectCommittedSpend,
@@ -64,6 +65,7 @@ import { getPurchaseOrderSettings, setPurchaseOrderSettings } from '@/src/lib/db
 import { getMayReadPurchaseCases, getMayOrderPurchases, getOrderJobRoles, setOrderJobRoles } from '@/src/lib/db/orderJobRoles';
 import { getPoNeededByRequired, setPoNeededByRequired, getProcurementNeededBy, setProcurementNeededBy } from '@/src/lib/db/procurementNeededBy';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import { dispatchCreate } from './repositoryDispatch';
 import type { ProcurementFileRepository, ProcurementListOptions, ProcurementRepository } from './contracts/procurement';
 
@@ -93,6 +95,8 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
     throw err;
   }
 }
+
+export const sessionProcurementReads = { list: (client: typeof supabase, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: typeof supabase) => wrap(() => getProcurementHeadline(client)) };
 
 export const procurementRepository: ProcurementRepository = {
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),

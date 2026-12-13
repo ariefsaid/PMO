@@ -1,3 +1,4 @@
+import { expensePageFilters } from '@/src/lib/expenses/expensePageFilters';
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -21,7 +22,7 @@ import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency } from '@/src/lib/format';
 import {
-  type BudgetCategory, type ExpenseClaimFilters, type ExpenseClaimStatus,
+  type ExpenseClaimFilters,
   type ExpenseClaimListRow, type ExpenseKind,
 } from '@/src/lib/db/expenseClaims';
 import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoices';
@@ -57,12 +58,7 @@ const ExpenseClaims: React.FC = () => {
   const page = parsePageParam(values.page);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const filters = useMemo<ExpenseClaimFilters>(
-    () => ({
-      ...(status ? { status: status as ExpenseClaimStatus } : {}),
-      ...(kind ? { kind: kind as ExpenseKind } : {}),
-      ...(category ? { budgetCategory: category as BudgetCategory } : {}),
-      ...(search.trim() ? { search: search.trim() } : {}),
-    }),
+    () => expensePageFilters({ status, kind, category, search }),
     [status, kind, category, search],
   );
   const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page);

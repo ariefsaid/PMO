@@ -156,6 +156,15 @@ describe('reads', () => {
     await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ issue_eligibility: 'allowed' });
     expect(h.calls.rpc.filter(([name]) => name === 'work_order_issue_eligibility')).toHaveLength(1);
   });
+  it('uses the supplied session for both a draft record and its eligibility decision', async () => {
+    h.result.value = { data: { id: 'wo-1', status: 'Draft' }, error: null };
+    const scoped = { from: vi.fn(h.from), rpc: vi.fn().mockResolvedValue({ data: [{ work_order_id: 'wo-1', reason: 'allowed' }], error: null }) };
+    await expect(getWorkOrder('wo-1', scoped as never)).resolves.toMatchObject({ issue_eligibility: 'allowed' });
+    expect(scoped.from).toHaveBeenCalledWith('work_orders');
+    expect(scoped.rpc).toHaveBeenCalledWith('work_order_issue_eligibility', { p_ids: ['wo-1'] });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
   it('lists a project’s work orders newest first, sending no org_id', async () => {
     // served in keyset (id) order, i.e. NOT display order
     h.result.value = {

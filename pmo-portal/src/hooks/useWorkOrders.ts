@@ -1,4 +1,5 @@
 import { projectWorkOrdersQuery } from '@/src/lib/routeQueries/useWorkOrders';
+import { allWorkOrdersQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 export { projectWorkOrdersQuery, type ProjectOrdersViewer } from '@/src/lib/routeQueries/useWorkOrders';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
@@ -139,10 +140,10 @@ export function useWorkOrderMutations(projectId: string) {
 export function useAllWorkOrders(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const query = allWorkOrdersQuery(orgId, currentUser?.id, currentUser?.role);
   return useQuery({
-    queryKey: ['work-orders', orgId, 'all', currentUser?.id, currentUser?.role],
-    queryFn: () => repositories.workOrder.listAll(),
-    enabled: enabled && Boolean(orgId),
+    ...query,
+    enabled: enabled && query.enabled,
   });
 }
 

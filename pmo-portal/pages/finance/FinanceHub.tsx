@@ -58,7 +58,7 @@ const FinanceRevenueTrendFallback: React.FC<{ title: string; actions?: React.Rea
 );
 
 /** `noAccounting` (#2734) comes from the route wrapper, so this page stays free of the ownership reads; absent means today's behaviour. */
-const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false }) => {
+const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.ReactNode }> = ({ noAccounting = false, deferredAccounting }) => {
   const { t } = useTranslation();
   const may = usePermission();
   const navigate = useNavigate();
@@ -68,12 +68,20 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   const hasRevenue = useFeature('revenue');
   const hasProcurement = useFeature('procurement');
   const hasManagementPack = useFeature('management_pack');
+  const figures = useFinanceHubFigures(canView);
+  const [firstContentPainted, setFirstContentPainted] = React.useState(false);
+  React.useEffect(() => {
+    if (!canView || figures.isPending || firstContentPainted) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setFirstContentPainted(true)); });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, [canView, figures.isPending, firstContentPainted]);
   const currencyState = useOrgCurrencyState();
   const orgCurrency = currencyState.isResolved ? currencyState.currency : null;
-  const financePosition = useFinancePosition(canView);
-  const erpPurchases = useErpPurchases(undefined, { enabled: canView && hasProcurement });
+  const financePosition = useFinancePosition(canView && firstContentPainted);
+  const erpPurchases = useErpPurchases(undefined, { enabled: canView && hasProcurement && firstContentPainted });
   // L12: supplier invoices kept in the accounting system count here exactly as on the procurement record.
-  const { isPending: payablesPending, payablesUnknownAgeing, ...payables } = usePayablesPosition(financePosition.position, canView && hasProcurement);
+  const { isPending: payablesPending, payablesUnknownAgeing, ...payables } = usePayablesPosition(financePosition.position, canView && hasProcurement && firstContentPainted);
   const retryFinance = () => {
     financePosition.retry();
     void erpPurchases.refetch();
@@ -91,13 +99,12 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   const attentionPending = financePosition.isPending || payablesPending;
   const attentionError = financePosition.isError || erpPurchases.isError;
   // #1988: the Reports and Statements figures arrive from ONE narrow read, not the whole pack + P&L.
-  const figures = useFinanceHubFigures(canView);
-  const projects = useProjects({ enabled: canView });
+  const projects = useProjects({ enabled: canView && firstContentPainted });
   // fix-waiting item 2: what waits for Finance is the SAME list the home and the inbox show, never a second computation.
   // One database read gives that list (the home's own snapshot, waiting part only), not ten list reads; none for a login that cannot open this page.
-  const { waiting } = useHomeNeedsSnapshot(realRole, true, canView);
+  const { waiting } = useHomeNeedsSnapshot(realRole, true, canView && firstContentPainted);
   // Only a login that may open Opening balances needs to know whether setup workflows are on.
-  const setupWorkflows = useSetupWorkflows(may('view', 'openingBalance'));
+  const setupWorkflows = useSetupWorkflows(firstContentPainted && may('view', 'openingBalance'));
 
   if (!canView) return <FinanceAccessDenied />;
 
@@ -244,7 +251,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
     <DashboardPage
       figuresLabel={t('financeHub:hub.areas', 'Finance areas')}
       tiles={[]}
-      figureBand={tiles}
+      figureBand={<div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>}
       header={<><PageHeader
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
@@ -259,8 +266,9 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
         ) : undefined}
       />
       {/* ECA-5: Finance accepts invoice pairs here. Receivables is hidden while an ERP owns revenue, so this is the page Finance can always reach; self-hides when there is nothing to review. */}
-      <InvoicePairReview orgId={currentUser?.org_id} />
-      <BudgetDraftReview />
+      {firstContentPainted && <InvoicePairReview orgId={currentUser?.org_id} />}
+      {firstContentPainted && <BudgetDraftReview />}
+      {firstContentPainted && deferredAccounting}
       {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}</>}
     >
         {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
@@ -270,13 +278,13 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
             {attention}
           </div>
           <div className="min-w-0 space-y-[var(--space-panel-gap)]">
-            {hasRevenue ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} />}>
+            {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} />}>
               <FinanceRevenueTrend today={finance.today} enabled actions={billingLinks} />
-            </React.Suspense> : billingLinks && <Card><CardHead actions={billingLinks}>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead></Card>}
+            </React.Suspense> : hasRevenue ? <FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} /> : billingLinks && <Card><CardHead actions={billingLinks}>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead></Card>}
             {ageings}
           </div>
         </div>
-        <SetupWorkflowSetting />
+        {firstContentPainted && <SetupWorkflowSetting />}
     </DashboardPage>
     </FigureScope>
   );

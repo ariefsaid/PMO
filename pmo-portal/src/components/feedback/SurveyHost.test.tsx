@@ -59,11 +59,15 @@ afterEach(() => vi.useRealTimers());
 
 describe('AC-PHO-106 NPS for active users', () => {
   it('defers prompted survey lookups until first content', () => {
+    const intervals = vi.spyOn(globalThis, 'setInterval');
     const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}>{tree('/projects')}</AfterFirstDataContext.Provider>;
     const view = render(wrap(false));
     expect(h.wanted).toEqual({ firstFlow: false, nps: false });
+    expect(intervals.mock.calls.filter(([, delay]) => delay === 2000)).toHaveLength(0);
     view.rerender(wrap(true));
     expect(h.wanted).toEqual({ firstFlow: true, nps: true });
+    expect(intervals.mock.calls.filter(([, delay]) => delay === 2000)).toHaveLength(1);
+    intervals.mockRestore();
   });
   it('appears once, after a minute, for an active user past their first week at a calm moment', async () => {
     mount();
@@ -183,6 +187,7 @@ describe('#2105 the poll runs only while a survey could still appear', () => {
     h.createdAt = '2026-11-05T00:00:00Z';
     mount();
     expect(vi.getTimerCount()).toBe(polling - 1);
+    expect(h.wanted).toEqual({ firstFlow: false, nps: false });
   });
 
   it('stops polling once the survey is shown', async () => {

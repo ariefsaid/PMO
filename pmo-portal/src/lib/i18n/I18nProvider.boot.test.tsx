@@ -153,7 +153,7 @@ describe('P3 boot language ordering and single-wave overview catalogue preload',
     expect(screen.getByTestId('interp')).toHaveTextContent('Executive, exec@acme.test');
   });
 
-  it('counts catalogue request waves for the project overview: shell and overview namespaces load in one Indonesian wave', async () => {
+  it("starts the project overview catalogues in one Indonesian wave without unrelated shell catalogues", async () => {
     let currentWave = 0;
     let waveOpen = false;
     const waves: string[][] = [];
@@ -190,11 +190,15 @@ describe('P3 boot language ordering and single-wave overview catalogue preload',
     preloadForPath('/projects/41000000-0000-0000-0000-000000000001/overview');
     expect(waves.length).toBe(0);
 
+    function OverviewMain() {
+      const { t } = useTranslation('project');
+      return <span>{t('financialStatements.period', 'Period')}</span>;
+    }
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tree = () => (
       <QueryClientProvider client={client}>
         <I18nProvider>
-          <OverviewConsumers />
+          <OverviewMain />
         </I18nProvider>
       </QueryClientProvider>
     );
@@ -211,12 +215,14 @@ describe('P3 boot language ordering and single-wave overview catalogue preload',
     view.rerender(tree());
 
     await waitFor(() => expect(waves.length).toBe(1));
-    // Every required shell + overview namespace is already in flight in wave 1 before any response arrives.
-    for (const ns of ['common', 'project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'notifications', 'home']) {
+    // Every required overview namespace is already in flight in wave 1 before any response arrives.
+    for (const ns of ['common', 'project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages']) {
       expect(waves[0]).toContain(`/locales/id/${ns}.json`);
     }
+    expect(new Set(waves[0]).size).toBe(waves[0].length);
+    expect(waves[0]).not.toContain('/locales/id/crews.json');
 
-    // Complete wave 1 and verify mounted overview + shell consumers trigger ZERO further Indonesian waves.
+    // Complete wave 1 and verify mounted overview consumer trigger ZERO further Indonesian waves.
     await act(async () => {
       while (resolvers.length > 0) resolvers.shift()?.();
       await Promise.resolve();

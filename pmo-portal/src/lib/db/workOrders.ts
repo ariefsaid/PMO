@@ -171,7 +171,7 @@ export function isOverCommitmentRefusal(err: unknown): boolean {
 }
 
 /** Attach only the caller's advisory issue decision; unreadable decisions fail closed. */
-async function issueEligibilityMap(ids: string[]): Promise<Map<string, string>> {
+async function issueEligibilityMap(ids: string[], client: typeof supabase = supabase): Promise<Map<string, string>> {
   const decisions = new Map<string, string>();
   if (ids.length === 0) return decisions;
   // Chunked so no response passes db-max-rows; a failed chunk fails closed for its own ids only.
@@ -179,7 +179,7 @@ async function issueEligibilityMap(ids: string[]): Promise<Map<string, string>> 
   for (let i = 0; i < ids.length; i += ELIGIBILITY_CHUNK) chunks.push(ids.slice(i, i + ELIGIBILITY_CHUNK));
   await mapBounded(chunks, 4, async (chunk) => {
     try {
-      const { data, error } = await supabase.rpc('work_order_issue_eligibility', { p_ids: chunk });
+      const { data, error } = await client.rpc('work_order_issue_eligibility', { p_ids: chunk });
       if (!error) for (const item of data ?? []) decisions.set(item.work_order_id, item.reason);
     } catch {
       // Keep the register readable; missing eligibility never enables Issue.
@@ -231,10 +231,10 @@ export interface WorkOrderListRow {
  * Every work order the reader may see, across projects (the menu's front door). RLS scopes the rows — org_id is NEVER
  * sent. Newest first; money is not selected, so a screen built on this cannot show it.
  */
-export async function listAllWorkOrders(): Promise<WorkOrderListRow[]> {
+export async function listAllWorkOrders(client: typeof supabase = supabase): Promise<WorkOrderListRow[]> {
   type Raw = Omit<WorkOrderListRow, 'project_name'> & { created_at: string; project: { name: string } | null };
   const rows = await fetchAllRowsByKeyset<Raw>(async (afterId, limit) => {
-    let q = supabase
+    let q = client
       .from('work_orders')
       .select('id, wo_number, title, status, project_id, start_date, end_date, created_at, project:projects!work_orders_project_id_fkey(name)')
       .order('id', { ascending: true });
@@ -306,10 +306,10 @@ function toRecord({ project, tasks, incident_reports, material_installed_usage_a
 }
 
 /** One work order by id, or null when not found / not readable. RLS scopes the row and every embedded row. */
-export async function getWorkOrder(id: string): Promise<WorkOrderRecord | null> {
+export async function getWorkOrder(id: string, client: typeof supabase = supabase): Promise<WorkOrderRecord | null> {
   // Eligibility is used only by the Draft issue action. Wait for the row so an issued,
   // closed, cancelled or unreadable order does not start an unused decision read.
-  const row = await supabase.from('work_orders').select<string, RecordRow>(RECORD_SELECT).eq('id', id)
+  const row = await client.from('work_orders').select<string, RecordRow>(RECORD_SELECT).eq('id', id)
     // The three counts, each over the rows its own list would return (#3249).
     .neq('tasks.status', 'Done').is('tasks.archived_at', null).is('tasks.tombstoned_at', null)
     .eq('material_installed_usage_alerts.kind', 'issued_ahead').is('material_installed_usage_alerts.resolved_at', null)
@@ -318,7 +318,7 @@ export async function getWorkOrder(id: string): Promise<WorkOrderRecord | null> 
   if (!row.data) return null;
   const record = toRecord(row.data);
   if (record.status !== 'Draft') return record;
-  const decisions = await issueEligibilityMap([id]);
+  const decisions = await issueEligibilityMap([id], client);
   return { ...record, issue_eligibility: decisions.get(id) ?? null };
 }
 

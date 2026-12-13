@@ -10,10 +10,10 @@ export interface HomeNeedsSnapshot {
 }
 
 /** One caller-scoped snapshot; failed sources remain unknown rather than becoming zeroes. */
-export async function readHomeNeeds(homeRole?: Role, waitsOnly = false): Promise<HomeNeedsSnapshot> {
+export async function readHomeNeeds(homeRole?: Role, waitsOnly = false, client: typeof supabase = supabase): Promise<HomeNeedsSnapshot> {
   const { data, error } = homeRole || waitsOnly
-    ? await supabase.rpc('my_home_needs', { ...(homeRole ? { p_home_role: homeRole } : {}), ...(waitsOnly ? { p_waits_only: true } : {}) })
-    : await supabase.rpc('my_home_needs');
+    ? await client.rpc('my_home_needs', { ...(homeRole ? { p_home_role: homeRole } : {}), ...(waitsOnly ? { p_waits_only: true } : {}) })
+    : await client.rpc('my_home_needs');
   if (error) throw toAppError(error);
   if (!data || typeof data !== 'object' || Array.isArray(data)
     || !data.sources || typeof data.sources !== 'object' || Array.isArray(data.sources)

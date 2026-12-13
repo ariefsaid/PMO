@@ -48,7 +48,7 @@ export const MobileDecisionBar: React.FC<MobileDecisionBarProps> = ({ actions, c
       data-testid="mobile-decision-bar"
       role="group"
       aria-label={label ?? 'Record decisions'}
-      className="fixed inset-x-0 z-30 border-t border-border bg-card/95 px-3 pb-2 pt-2 backdrop-blur-sm"
+      className="fixed inset-x-0 z-30 border-t border-border bg-card/95 px-3 pb-2 pt-2"
       style={{ bottom: 'var(--phone-nav-height)' }}
     >
       {context && (

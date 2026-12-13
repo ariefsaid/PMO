@@ -12,7 +12,11 @@ vi.mock('react-router', async (importOriginal) => {
   return { ...real, useNavigate: () => vi.fn() };
 });
 
-const h = vi.hoisted(() => ({ unreadCalls: 0 }));
+const h = vi.hoisted(() => ({ unreadCalls: 0, namespaces: [] as unknown[] }));
+vi.mock('react-i18next', async (importOriginal) => {
+  const real = await importOriginal<typeof import('react-i18next')>();
+  return { ...real, useTranslation: (...args: Parameters<typeof real.useTranslation>) => { h.namespaces.push(args[0]); return real.useTranslation(...args); } };
+});
 vi.mock('@/src/lib/db/notifications', () => ({
   listUnreadCount: async () => { h.unreadCalls += 1; return 2; },
   listNotificationsPage: async () => ({ rows: [], nextCursor: null }),
@@ -44,6 +48,12 @@ describe('the bell count starts after the first screen settles', () => {
       </MemoryRouter>,
     ); });
     await waitFor(() => expect(h.unreadCalls).toBe(1));
+  });
+
+  it('does not load notification item catalogues until the inbox opens', () => {
+    h.namespaces.length = 0;
+    mountUnder(false);
+    expect(h.namespaces).not.toContainEqual(['common', 'incidents', 'notifications']);
   });
 
   it('a bare render (no gate provider) is unchanged: the read starts at once', async () => {

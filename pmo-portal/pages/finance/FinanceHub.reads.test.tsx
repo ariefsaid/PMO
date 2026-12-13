@@ -11,16 +11,17 @@ vi.mock('@/src/lib/supabase/client', async () => ({ supabase: (await import('@/s
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', role }, role, loading: false, session: {} }) }));
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { readLog, resetReads } from '@/src/test/readCounter';
+import { countingSupabase, readLog, resetReads } from '@/src/test/readCounter';
 import FinanceHub from './FinanceHub';
+import FinanceHubRoute from './FinanceHubRoute';
 
 const WAITING_LISTS = ['rpc:mrq_waiting_for_me', 'rpc:acceptances_awaiting_my_confirmation', 'imprest_plans', 'imprest_replenishments', 'timesheets', 'expense_claims'];
 
-function open(as: string) {
+function open(as: string, route = false) {
   role = as;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
   return render(
-    <QueryClientProvider client={client}><ImpersonationProvider realRole={as as never}><ToastProvider><MemoryRouter><FinanceHub /></MemoryRouter></ToastProvider></ImpersonationProvider></QueryClientProvider>,
+    <QueryClientProvider client={client}><ImpersonationProvider realRole={as as never}><ToastProvider><MemoryRouter>{route ? <FinanceHubRoute /> : <FinanceHub />}</MemoryRouter></ToastProvider></ImpersonationProvider></QueryClientProvider>,
   );
 }
 
@@ -28,6 +29,26 @@ beforeEach(resetReads);
 afterEach(cleanup);
 
 describe('Finance page reads', () => {
+  it('holds secondary finance and accounting reads until the first figures resolve', async () => {
+    let release!: (result: { data: null; error: { message: string } }) => void;
+    const original = countingSupabase.rpc;
+    const rpc = vi.spyOn(countingSupabase, 'rpc').mockImplementation((name) => {
+      if (name !== 'get_finance_hub_figures') return original(name);
+      readLog.push('rpc:get_finance_hub_figures');
+      return new Promise((resolve) => { release = resolve; });
+    });
+    try {
+      open('Finance', true);
+      await waitFor(() => expect(readLog).toContain('rpc:get_finance_hub_figures'));
+      expect(readLog).not.toContain('sales_invoices');
+      expect(readLog).not.toContain('budget_versions');
+      expect(readLog).not.toContain('rpc:my_home_needs');
+      release({ data: null, error: { message: 'offline' } });
+      await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));
+      await waitFor(() => expect(readLog).toContain('sales_invoices'));
+    } finally { rpc.mockRestore(); }
+  });
+
   it.each(['Finance', 'Admin', 'Executive'])('%s: what waits for them is one snapshot read, not the separate lists', async (as) => {
     open(as);
     await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));

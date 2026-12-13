@@ -38,7 +38,7 @@ type InboxState =
   | { status: 'ready'; rows: NotificationRow[]; nextCursor: NotificationCursor | null };
 
 export const NotificationBell: React.FC = () => {
-  const { t } = useTranslation(['common', 'incidents', 'notifications']);
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { openRun } = useAgentRuntimeContext();
   const [unread, setUnread] = useState(0);

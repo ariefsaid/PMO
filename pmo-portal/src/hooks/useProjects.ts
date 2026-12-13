@@ -1,4 +1,4 @@
-import { projectQuery } from '@/src/lib/routeQueries/useProjects';
+import { projectQuery, projectsQuery } from '@/src/lib/routeQueries/useProjects';
 export { projectQuery } from '@/src/lib/routeQueries/useProjects';
 import { useAssignableProfiles } from './useTasks';
 import { useCompanyOptions } from './useCompanies';
@@ -53,10 +53,10 @@ const toPickerOption = ({ id, name, short_name, code, status, project_manager_id
 export function useProjects(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const query = projectsQuery(orgId);
   return useQuery<ProjectWithRefs[]>({
-    queryKey: projectKeys.all(orgId),
-    queryFn: () => repositories.project.list(),
-    enabled: Boolean(orgId) && opts?.enabled !== false,
+    ...query,
+    enabled: query.enabled && opts?.enabled !== false,
   });
 }
 

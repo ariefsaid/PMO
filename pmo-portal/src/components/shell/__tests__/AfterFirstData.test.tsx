@@ -79,6 +79,15 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
+  it('holds the gate while a transform-only skeleton is visible', async () => {
+    mount(new QueryClient(), <><h1>Opening screen</h1><div data-slot="skeleton" className="skel" data-testid="placeholder" /></>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    act(() => screen.getByTestId('placeholder').remove());
+    await advance(30);
+    expect(reads.started).toBe(2);
+  });
+
   it('waits for every loading status, even after a preceding status is ready', async () => {
     mount(new QueryClient(), <><h1>Opening screen</h1><p role="status">Ready</p><p role="status">Items loading</p></>);
     await advance(400);
@@ -96,6 +105,21 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(0);
     await advance(200);
     expect(reads.started).toBe(0);
+  });
+
+  it('does not open on idle while the first screen is still loading', async () => {
+    vi.stubGlobal('requestIdleCallback', (callback: () => void) => window.setTimeout(callback, 0));
+    vi.stubGlobal('cancelIdleCallback', (id: number) => window.clearTimeout(id));
+    try {
+      mount(new QueryClient(), <><h1>Opening screen</h1><div data-first-content="pending" data-testid="pending">Loading</div></>);
+      await advance(4500);
+      expect(reads.started).toBe(0);
+      act(() => screen.getByTestId('pending').setAttribute('data-first-content', 'ready'));
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('a bare render (no gate provider) is unchanged: reads start at once', () => {

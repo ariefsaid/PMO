@@ -22,6 +22,7 @@ const routeChunkState = vi.hoisted(() => {
   });
   return {
     loads: {
+      overview: 0,
       budget: 0,
       procurement: 0,
       tasks: 0,
@@ -52,6 +53,10 @@ vi.mock('@/src/hooks/useProjectMoneyScope', async (actual) => ({
 vi.mock('../../work-orders/WorkOrdersBoard', () => ({ WorkOrdersBoard: () => { throw routeChunkState.tasksContent; } }));
 
 vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
+vi.mock('../OverviewContent', () => {
+  routeChunkState.loads.overview += 1;
+  return { default: () => <div data-testid="overview-content">Overview content</div> };
+});
 vi.mock('@/src/hooks/useProjectStageEntries', () => ({
   useProjectStageEntries: () => ({ data: [], isLoading: false, error: null }),
   useStageEntryMutations: () => ({ redate: { mutateAsync: vi.fn() }, addSkipped: { mutateAsync: vi.fn() } }),
@@ -216,6 +221,7 @@ describe('ProjectDetail route panel loading', () => {
     const { default: ProjectDetail } = await import('../ProjectDetail');
     expect(routeChunkState.formLoads).toBe(0);
     expect(routeChunkState.loads).toMatchObject({
+      overview: 0,
       budget: 0,
       procurement: 0,
       tasks: 0,
@@ -282,6 +288,10 @@ describe('ProjectDetail route panel loading', () => {
     expect(routeChunkState.loads.workOrders).toBe(1);
     expect(routeChunkState.loads.tasks).toBe(1);
     expect(header).toBeInTheDocument();
+    expect(routeChunkState.loads.overview).toBe(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(await screen.findByTestId('overview-content')).toBeInTheDocument();
+    expect(routeChunkState.loads.overview).toBe(1);
   });
   it('waits to load the below-screen billing milestones until their slot approaches', async () => {
     routeChunkState.milestoneRenders = 0;

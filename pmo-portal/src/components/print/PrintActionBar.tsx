@@ -34,7 +34,7 @@ export const PrintActionBar: React.FC<PrintActionBarProps> = ({
   return (
     <div
       data-testid="print-action-bar"
-      className="print-hide print:hidden sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-border bg-card/90 px-4 py-3 backdrop-blur-sm sm:px-8"
+      className="print-hide print:hidden sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-border bg-card/90 px-4 py-3 sm:px-8"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <Button

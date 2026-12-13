@@ -8,6 +8,7 @@ import {
 import { useAuth } from '@/src/auth/useAuth';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
+import { dashboardQuery } from '@/src/lib/routeQueries/useDashboard';
 
 /** Org-scoped executive dashboard aggregates. queryKey includes org_id so cache is tenant-scoped
  * (FR-QRY-DASH-001). Aggregates are computed in SQL (RPC) and RLS-scoped to the caller's org. */
@@ -25,11 +26,10 @@ export function usePMDashboardProjects(enabled = true) {
 export function useDashboard(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const query = dashboardQuery(orgId);
   return useQuery<ExecutiveDashboard>({
-    queryKey: ['dashboard', orgId],
-    queryFn: () => repositories.dashboard.executive(),
-    enabled: enabled && Boolean(orgId),
-    ...MONEY_QUERY_OPTIONS,
+    ...query,
+    enabled: enabled && query.enabled,
   });
 }
 

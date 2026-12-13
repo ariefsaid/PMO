@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
+import { contactsPageQuery } from '@/src/lib/routeQueries/useDirectories';
 import type { ContactDirectoryPage, ContactRow, ContactInput } from '@/src/lib/db/contacts';
 import type {
   CrmActivityRow,
@@ -50,14 +51,7 @@ export function useContactsPage(input: {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ContactDirectoryPage>({
-    queryKey: ['contacts', orgId, 'page', input.companyId, input.search, input.page, input.pageSize],
-    queryFn: () =>
-      repositories.contact.listPage({
-        page: input.page,
-        pageSize: input.pageSize,
-        companyId: input.companyId === 'All' ? undefined : input.companyId,
-        search: input.search.trim() || undefined,
-      }),
+    ...contactsPageQuery(orgId, input),
     enabled: Boolean(orgId),
     placeholderData: keepPreviousData,
   });

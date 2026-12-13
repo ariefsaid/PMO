@@ -1,3 +1,4 @@
+import { stockOnHandPageQuery } from '@/src/lib/routeQueries/useStockOnHand';
 import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
@@ -190,7 +191,7 @@ export function useStockOnHand(f: { warehouseId?: string; itemId?: string; inclu
 /** One server page of the on-hand list (2879). The previous page stays on screen while the next one loads, so paging and typing never blank the table. */
 export function useStockOnHandPage(f: StockOnHandPageFilter, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-on-hand', orgId, 'page', f], queryFn: () => repositories.stock.reports.onHandPage(f), enabled: Boolean(orgId) && enabled, placeholderData: keepPreviousData });
+  return useQuery({ ...stockOnHandPageQuery(orgId, f), enabled: Boolean(orgId) && enabled, placeholderData: keepPreviousData });
 }
 export function useStockLedger(f: StockLedgerFilters) {
   const readTags = useReadStockItemTags();

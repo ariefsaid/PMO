@@ -28,7 +28,12 @@ import {
   getPushState,
 } from '@/src/lib/db/timesheetPush';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import type { TimesheetRepository } from './contracts/timesheets';
+
+export const sessionTimesheetReads = {
+  list: (client: typeof supabase, userId: string, opts: { fromWeek?: string }) => wrap(() => listTimesheets(userId, opts, client)),
+};
 
 export const timesheetRepository: TimesheetRepository = {
   // Preserve the established error contracts for these existing timesheet operations.

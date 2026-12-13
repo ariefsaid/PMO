@@ -91,8 +91,8 @@ export async function getStockOnHand(f: { warehouseId?: string; itemId?: string;
 
 export interface StockOnHandPageFilter { warehouseId?: string; includeZero?: boolean; search?: string; tag?: string; page: number; pageSize: number }
 
-export async function getStockOnHandPage(f: StockOnHandPageFilter): Promise<StockOnHandPage> {
-  const { data, error } = await supabase.rpc('get_stock_on_hand_page', {
+export async function getStockOnHandPage(f: StockOnHandPageFilter, client: typeof supabase = supabase): Promise<StockOnHandPage> {
+  const { data, error } = await client.rpc('get_stock_on_hand_page', {
     p_warehouse_id: f.warehouseId, p_include_zero: f.includeZero, p_search: f.search, p_tag: f.tag, p_page: f.page, p_page_size: f.pageSize,
   });
   if (error) throw toAppError(error);

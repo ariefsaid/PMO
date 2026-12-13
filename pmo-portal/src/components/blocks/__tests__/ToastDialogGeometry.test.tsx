@@ -60,6 +60,7 @@ describe('Toast and dialog geometry', () => {
       </ToastProvider>,
     );
     await waitFor(() => expect(toast).not.toHaveAttribute('data-overlay-drawer'));
+    expect(toast).toHaveAttribute('data-dialog-open', 'false');
     expect(toast!.style.getPropertyValue('--toast-top-inset')).toBe('');
   });
 

@@ -24,8 +24,11 @@ import {
   sourceIssuesOfTasks,
 } from '@/src/lib/db/tasks';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import { listProjectTaskTab } from '@/src/lib/db/projectTaskTab';
 import type { TaskRepository } from './contracts/tasks';
+
+export const sessionTaskReads = { listByAssignee: (client: typeof supabase, userId: string) => wrap(() => listMyTasks(userId, client)) };
 
 export const taskRepository: TaskRepository = {
   listTab: (projectId) => wrap(() => listProjectTaskTab(projectId)),

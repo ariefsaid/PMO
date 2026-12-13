@@ -1,5 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { repositories } from '../repositories';
+import type { Role } from '@/src/auth/AuthContext';
+
+export const allWorkOrdersQuery = (orgId: string | undefined, userId: string | undefined, role: Role | undefined) => ({
+  queryKey: ['work-orders', orgId, 'all', userId, role] as const,
+  queryFn: () => repositories.workOrder.listAll(),
+  enabled: Boolean(orgId),
+});
 
 /** Writes made away from the page that change what its one record read shows — the open counts, the material
  * alerts and the site location (#3249) — invalidate the record prefix, so a mounted page refetches and shows the

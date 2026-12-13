@@ -76,10 +76,10 @@ export const SurveyHost: React.FC = () => {
     };
   }, []);
 
-  // The poll runs only while a survey could still appear: surveys on, past the first week, none shown yet (#2105).
+  // The poll runs only after first content and while a survey could still appear (#2105).
   const createdAt = currentUser?.created_at;
   useEffect(() => {
-    if (!enabled || !isPastFirstWeek(createdAt, Date.now())) return;
+    if (!afterFirstData || !enabled || !isPastFirstWeek(createdAt, Date.now())) return;
     let cancelled = false;
     const tick = setInterval(() => {
       const s = live.current;
@@ -125,7 +125,7 @@ export const SurveyHost: React.FC = () => {
       cancelled = true;
       clearInterval(tick);
     };
-  }, [enabled, createdAt]);
+  }, [afterFirstData, enabled, createdAt]);
 
   return null;
 };

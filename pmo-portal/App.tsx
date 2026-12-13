@@ -68,7 +68,8 @@ import {
 } from '@/src/components/shell';
 import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
-import { useOptionalRealRole } from '@/src/auth/impersonation';
+import { useEffectiveRole, useOptionalRealRole } from '@/src/auth/impersonation';
+import { usePrimaryRoutePrefetch } from '@/src/lib/usePrimaryRoutePrefetch';
 import { ShellSyncs, EligibleImpersonationProvider, AnalyticsPlanSync } from '@/src/components/shell/ShellSyncs';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { roleHasCapability } from '@/src/auth/builtInRoles';
@@ -104,6 +105,8 @@ import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContex
 import { AccountMenu } from '@/src/components/shell/AccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
+import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
 import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
@@ -555,10 +558,12 @@ const PalettePrefetch: React.FC = () => {
 
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
+  const { effectiveRole } = useEffectiveRole();
   const priceVisibilityReady = React.useSyncExternalStore(subscribeHidePrices, isPriceVisibilityResolved, () => false);
   const location = useLocation();
   const { pathname, search, hash } = location;
   const router = React.useContext(AppRouterContext);
+  usePrimaryRoutePrefetch(router, effectiveRole);
   const { currentUser, session, loading } = useAuth();
   const orgId = currentUser?.org_id;
   const may = usePermission();
@@ -574,6 +579,12 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   // #3392: priceVisibilityReady stays a dependency though the body no longer reads it — its flip re-creates this callback so the subscription effect below re-fires the route preload and the masked reads start the moment the answer lands.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the deliberate retrigger above
   }, [orgId, canViewWorkOrderPlan, canReadClaims, canViewBilling, currentUser, may, realRole, loading, session, priceVisibilityReady]);
+  const firstContentReady = useAfterFirstData();
+  const preloadOnIntent = useDeferredRoutePreload(preload, firstContentReady);
+  useEffect(() => {
+    if (!firstContentReady || (pathname !== '/' && pathname !== '/approvals')) return;
+    return afterPaintIdle(() => { void import('@/src/lib/repositories/expenseClaims').catch(() => undefined); });
+  }, [pathname, firstContentReady]);
   const { t } = useTranslation();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSeen, setPaletteSeen] = useState(false);
@@ -851,7 +862,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
         rail={
           <Rail
             onNavigate={closeRail}
-            onPreloadHref={preload}
+            onPreloadHref={preloadOnIntent}
             railActiveOverride={railActiveOverride}
             operatorAccessError={needsOperatorRecovery}
             // A2: pass openPanel so the Rail "Assistant" button opens the panel (FR-AP-005).
@@ -1012,8 +1023,9 @@ export interface AppProps {
 }
 
 export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, role } = useAuth();
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
+  usePrimaryRoutePrefetch(router, role, true);
   return (
     <>
       {/* Non-prod backend ribbon (renders null in prod) — see VITE_APP_ENV in docs/environments.md. */}

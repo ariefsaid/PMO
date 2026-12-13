@@ -1,6 +1,6 @@
 import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
-import { maskSelection, priceFn, priceSource } from '@/src/lib/priceReadPath';
+import { maskSelection, priceFn, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { fetchAllRowsByKeyset, fetchAllRowsByKeysetRanges } from '@/src/lib/pagedRead';
 import { attachApprovalRoutes } from './approvalRoutes';
@@ -253,8 +253,8 @@ const MAX_SCOPE_PROJECTS = 100;
  * authority on what is readable. Returns null (no narrowing; the browser filter still applies) when the
  * person manages more projects than fit a request URL.
  */
-async function ownAndManagedFilter(userId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('projects').select('id').eq('project_manager_id', userId).limit(MAX_SCOPE_PROJECTS + 1);
+async function ownAndManagedFilter(userId: string, client: typeof supabase = supabase): Promise<string | null> {
+  const { data, error } = await client.from('projects').select('id').eq('project_manager_id', userId).limit(MAX_SCOPE_PROJECTS + 1);
   if (error) throw toAppError(error);
   const ids = (data ?? []).map((p) => p.id);
   if (ids.length > MAX_SCOPE_PROJECTS) return null;
@@ -266,10 +266,25 @@ async function ownAndManagedFilter(userId: string): Promise<string | null> {
  * scopes rows (FR-DAL-PROC-001). Reads every page by keyset (ordered by id) so the list is never cut at the row cap: the ⌘K CommandPalette record search indexes
  * the full cached list. `status` filters server-side (the approvals queue reads only `Requested`).
  */
+/** The unfiltered list header, using the same RLS-scoped source as the full list. */
+export async function getProcurementHeadline(client: typeof supabase = supabase): Promise<{ total: number; approval: number }> {
+  await waitForPriceVisibility(undefined, true);
+  const source = priceSource('procurements') as 'procurements';
+  const [all, requested] = await Promise.all([
+    client.from(source).select('id', { count: 'exact', head: true }),
+    client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested'),
+  ]);
+  if (all.error) throw toAppError(all.error);
+  if (requested.error) throw toAppError(requested.error);
+  if (all.count === null || requested.count === null) throw new Error('Procurement counts unavailable');
+  return { total: all.count, approval: requested.count };
+}
+
 export async function listProcurements(
   opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
+  client: typeof supabase = supabase,
 ): Promise<ProcurementWithRefs[]> {
-  const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId) : null;
+  const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId, client) : null;
   const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
     let q = query;
@@ -284,17 +299,17 @@ export async function listProcurements(
     (afterId, limit, upToId, withCount) => {
       // The company list can be much larger than the planner's estimate. An exact count lets
       // the keyset reader split it into ranges instead of waiting for every page in sequence.
-      let query = filtered(supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: opts?.withSharedDetails ? 'exact' : 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
+      let query = filtered(client.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: opts?.withSharedDetails ? 'exact' : 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
       if (afterId !== null) query = query.gt('id', afterId);
       if (upToId !== null) query = query.lte('id', upToId);
       return query as unknown as PromiseLike<Page>;
     },
     // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
-    (offset) => filtered(supabase.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+    (offset) => filtered(client.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
   );
   // PERF-1130: no list screen reads `open_commitment` (budget and project money read the project's own list), so the
   // company list no longer asks the server for it: five 1,000-id uploads and replies on a 5,000-purchase organisation.
-  return attachApprovalRoutes(data);
+  return attachApprovalRoutes(data, client);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { financeHubKey } from '@/src/lib/finance/financeHubKey';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -12,7 +13,7 @@ export function useFinanceHubFigures(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<FinanceHubFigures, Error>({
-    queryKey: ['financeHubFigures', orgId],
+    queryKey: financeHubKey(orgId),
     queryFn: () => repositories.reports.figures(),
     enabled: Boolean(orgId) && enabled,
   });
