@@ -20,4 +20,10 @@ describe('FramedList', () => {
     expect(rows[0]).toContainElement(screen.getByRole('button', { name: 'Review draft' }));
     expect(rows[1]).toHaveClass('p-2.5', 'gap-2');
   });
+
+  it('supports the matching control and panel corner treatments', () => {
+    render(<><FramedList radius="control" surface aria-label="Groups" /><FramedList radius="panel" aria-label="Approvers" /></>);
+    expect(screen.getByRole('list', { name: 'Groups' })).toHaveClass('rounded-control', 'bg-card');
+    expect(screen.getByRole('list', { name: 'Approvers' })).toHaveClass('rounded-lg');
+  });
 });
