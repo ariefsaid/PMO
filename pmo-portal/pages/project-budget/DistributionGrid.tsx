@@ -1,5 +1,6 @@
 import { Table } from '@/src/components/shadcn/table';
 import { Input } from '@/src/components/shadcn/input';
+import { SelectField } from '@/src/components/blocks/fields';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -104,6 +105,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
   onSave,
 }) => {
   const { t } = useTranslation('finance');
+  const methodOptions = METHODS.map((value) => ({ value, label: t(`projectDetail.budget.distributionMethod_${value}`, value.replaceAll('_', ' ')) }));
   const [method, setMethod] = useState<BudgetDistributionMethod>('by_days');
   const [globalValues, setGlobalValues] = useState<Record<string, string>>({});
   const [overrideValues, setOverrideValues] = useState<Record<string, BudgetCategoryOverride>>({});
@@ -340,19 +342,14 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
           )}
           <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(14rem,20rem)_1fr] sm:items-end">
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor={`distribution-method-${versionId}`} className="text-sm font-medium text-foreground">
-                {t('projectDetail.budget.distributionMethod', 'Distribution method')}
-              </label>
-              <select
+              <SelectField
                 id={`distribution-method-${versionId}`}
-                aria-label={t('projectDetail.budget.distributionMethod', 'Distribution method')}
+                label={t('projectDetail.budget.distributionMethod', 'Distribution method')}
                 value={method}
                 disabled={controlsDisabled}
-                onChange={(event) => { setMethod(event.target.value as BudgetDistributionMethod); setLocalEdits(true); invalidatePreview(); }}
-                className="touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-control text-foreground"
-              >
-                {METHODS.map((value) => <option key={value} value={value}>{t(`projectDetail.budget.distributionMethod_${value}`, value.replaceAll('_', ' '))}</option>)}
-              </select>
+                onChange={(value) => { setMethod(value as BudgetDistributionMethod); setLocalEdits(true); invalidatePreview(); }}
+                options={methodOptions}
+              />
             </div>
             {method !== 'by_days' && (
               <p className="text-sm text-muted-foreground">
@@ -433,15 +430,15 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                           <span>{t('projectDetail.budget.customForCategoryLabel', 'Custom')}</span>
                         </label>
                         {override && (
-                          <select
-                            aria-label={t('projectDetail.budget.customMethodForCategory', 'Custom method for {{category}}', { category: budgetCategoryLabel(category.category, t) })}
+                          <SelectField
+                            label={t('projectDetail.budget.customMethodForCategory', 'Custom method for {{category}}', { category: budgetCategoryLabel(category.category, t) })}
+                            hideLabel
                             value={rowMethod}
                             disabled={controlsDisabled}
-                            onChange={(event) => setOverride(category.category, { method: event.target.value as BudgetDistributionMethod, inputs: override.inputs })}
-                            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
-                          >
-                            {METHODS.map((value) => <option key={value} value={value}>{t(`projectDetail.budget.distributionMethod_${value}`, value.replaceAll('_', ' '))}</option>)}
-                          </select>
+                            onChange={(value) => setOverride(category.category, { method: value as BudgetDistributionMethod, inputs: override.inputs })}
+                            options={methodOptions}
+                            wrapperClassName="mt-1"
+                          />
                         )}
                         {categoryGroupIssue && <p id={categoryGroupErrorId} className="mt-1 text-sm text-destructive-text">{validationMessage(categoryGroupIssue)}</p>}
                       </td>
@@ -522,15 +519,14 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                     <span>{t('projectDetail.budget.customForCategoryLabel', 'Custom')}</span>
                   </label>
                   {override && (
-                    <select
-                      aria-label={t('projectDetail.budget.customMethodForCategory', 'Custom method for {{category}}', { category: categoryName })}
+                    <SelectField
+                      label={t('projectDetail.budget.customMethodForCategory', 'Custom method for {{category}}', { category: categoryName })}
+                      hideLabel
                       value={rowMethod}
                       disabled={controlsDisabled}
-                      onChange={(event) => setOverride(category.category, { method: event.target.value as BudgetDistributionMethod, inputs: override.inputs })}
-                      className="touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-control text-foreground"
-                    >
-                      {METHODS.map((value) => <option key={value} value={value}>{t(`projectDetail.budget.distributionMethod_${value}`, value.replaceAll('_', ' '))}</option>)}
-                    </select>
+                      onChange={(value) => setOverride(category.category, { method: value as BudgetDistributionMethod, inputs: override.inputs })}
+                      options={methodOptions}
+                    />
                   )}
                   {categoryGroupIssue && <p id={phoneCategoryGroupErrorId} className="text-sm text-destructive-text">{validationMessage(categoryGroupIssue)}</p>}
 

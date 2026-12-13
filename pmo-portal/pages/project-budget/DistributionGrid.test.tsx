@@ -57,10 +57,13 @@ describe('DistributionGrid (#1472 B1)', () => {
     setActiveLocale(EN);
     const { onSave } = renderGrid();
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Distribution method' }), 'percent_by_year');
+    const method = screen.getByRole('combobox', { name: 'Distribution method' });
+    expect(method).toHaveClass('appearance-none');
+    await user.selectOptions(method, 'percent_by_year');
     const grid = screen.getByRole('table', { name: 'Category fiscal-year distribution' });
     const custom = within(grid).getByRole('checkbox', { name: 'Use custom distribution for Labor' });
     await user.click(custom);
+    expect(within(grid).getByRole('combobox', { name: 'Custom method for Labor' })).toHaveClass('appearance-none');
     await user.tab();
     expect(within(grid).getByRole('combobox', { name: 'Custom method for Labor' })).toHaveFocus();
     await user.tab();
@@ -83,6 +86,7 @@ describe('DistributionGrid (#1472 B1)', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Distribution method' }), 'percent_by_year');
     await userEvent.click(within(row).getByRole('checkbox', { name: 'Use custom distribution for Labor' }));
+    expect(within(row).getByRole('combobox', { name: 'Custom method for Labor' })).toHaveClass('appearance-none');
     await userEvent.click(within(row).getByText('Fiscal-year distribution'));
     const input = within(row).getByRole('textbox', { name: 'Labor input for 2026' });
     expect(input).toHaveAttribute('data-slot', 'input');
