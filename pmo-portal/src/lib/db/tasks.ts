@@ -306,17 +306,18 @@ export async function getTask(id: string): Promise<TaskWithRefs | null> {
  * truncated by PostgREST's max-rows and quietly render tombstones for real tasks. A real meeting's blocks fit one
  * chunk — one request. Throws an `AppError` (code preserved) on failure.
  */
-export async function listTasksByIds(ids: readonly string[]): Promise<TaskWithRefs[]> {
+export async function listTasksByIds(ids: readonly string[], projectId?: string): Promise<TaskWithRefs[]> {
   if (ids.length === 0) return [];
   const unique = [...new Set(ids)];
   const out: TaskWithRefs[] = [];
   for (let i = 0; i < unique.length; i += BY_IDS_CHUNK) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('tasks')
       .select(SELECT)
       .in('id', unique.slice(i, i + BY_IDS_CHUNK))
-      .is('tombstoned_at', null)
-      .limit(BY_IDS_CHUNK);
+      .is('tombstoned_at', null);
+    if (projectId) query = query.eq('project_id', projectId);
+    const { data, error } = await query.limit(BY_IDS_CHUNK);
     if (error) throwWrite(error);
     out.push(...(data as unknown as RawTask[]).map((t) => ({
       ...t,

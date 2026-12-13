@@ -178,18 +178,33 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     if (focus?.state !== 'located') return;
     const container = tableRef.current;
     if (!container) return;
-    const target = container.querySelector<HTMLElement>(`[id="${rowDomId(focus.userId)}"]`);
-    if (!target) return;
-    target.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
-    target.style.outline = '2px solid hsl(var(--primary))';
-    target.style.outlineOffset = '-2px';
-    target.style.borderRadius = '4px';
-    const timer = setTimeout(() => {
-      target.style.outline = '';
-      target.style.outlineOffset = '';
-      target.style.borderRadius = '';
-    }, 1600);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let observer: MutationObserver | undefined;
+    const highlight = () => {
+      const target = container.querySelector<HTMLElement>(`[id="${rowDomId(focus.userId)}"]`);
+      if (!target) return false;
+      observer?.disconnect();
+      target.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      target.style.outline = '2px solid hsl(var(--primary))';
+      target.style.outlineOffset = '-2px';
+      target.style.borderRadius = '4px';
+      timer = setTimeout(() => {
+        target.style.outline = '';
+        target.style.outlineOffset = '';
+        target.style.borderRadius = '';
+      }, 1600);
+      return true;
+    };
+    if (!highlight()) {
+      const pendingCards = container.querySelector('[data-dt-cards][aria-busy="true"]');
+      if (pendingCards) {
+        observer = new MutationObserver(() => {
+          if (!highlight() && pendingCards.getAttribute('aria-busy') !== 'true') observer?.disconnect();
+        });
+        observer.observe(pendingCards, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+      }
+    }
+    return () => { if (timer) clearTimeout(timer); observer?.disconnect(); };
   }, [focus?.state, focus?.userId, rows]);
 
   const filterCount = roleFilter.length;

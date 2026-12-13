@@ -1,5 +1,5 @@
 import {
-  attachBillingStageDocument, cancelRetentionRelease, completeBillingStage, getBillingReconciliation, getBillingStageTemplate,
+  attachBillingStageDocument, cancelRetentionRelease, completeBillingStage, getBillingReconciliation, getBillingReconciliationPage, getBillingStageTemplate,
   getClaimBillingTrace, getProjectBillingTerms, listRetentionReleases, noteBillingStage, skipBillingStage, releaseRetention, scheduleRetentionRelease, setBillingStageTemplate,
   setProjectInvoiceDeadline, setProjectRetention, setProjectBillingTerms,
 } from '@/src/lib/db/billingStages';
@@ -43,6 +43,7 @@ export const billingStagesRepository: BillingStagesRepository = {
   noteStage: (stageId, note) => wrap(() => noteBillingStage(stageId, note)),
   skipStage: (stageId, reason) => wrap(() => skipBillingStage(stageId, reason)),
   reconciliation: (projectId, workOrderId) => wrap(() => getBillingReconciliation(projectId, workOrderId)),
+  reconciliationPage: (projectId, page, workOrderId, includeSharedProgress) => wrap(() => getBillingReconciliationPage(projectId, page, workOrderId, includeSharedProgress)),
   listReleases: (claimId) => wrap(() => listRetentionReleases(claimId)),
   scheduleRelease: (input) => wrap(() => scheduleRetentionRelease(input)),
   release: (releaseId, releasedOn, reference, documentId) => wrap(() => releaseRetention(releaseId, releasedOn, reference, documentId)),

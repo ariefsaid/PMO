@@ -111,6 +111,7 @@ interface RenderPanelOptions {
   open?: boolean;
   /** Late-mount opener (AssistantPanelSlot) for when focus already left the trigger. */
   openerRef?: React.RefObject<HTMLElement | null>;
+  strict?: boolean;
 }
 
 function renderPanel(opts: RenderPanelOptions = {}) {
@@ -141,13 +142,14 @@ function renderPanel(opts: RenderPanelOptions = {}) {
     );
   };
 
-  const result = render(
+  const tree = (
     <Wrapper>
       <MemoryRouter>
         <AssistantPanel openerRef={opts.openerRef} />
       </MemoryRouter>
-    </Wrapper>,
+    </Wrapper>
   );
+  const result = render(opts.strict ? <React.StrictMode>{tree}</React.StrictMode> : tree);
 
   // Expose a way to change open state from outside
   const setOpen = (v: boolean) => {
@@ -1361,6 +1363,45 @@ describe('AssistantPanel', () => {
   });
 
   // ── ADR-0043 Phase D: ThreadList + StuckRunBanner wiring ──────────────────
+
+  it('opens conversation history with one request in Strict Mode', async () => {
+    const user = userEvent.setup();
+    renderPanel({ strict: true });
+    await user.click(screen.getByRole('button', { name: /history/i }));
+    await screen.findByRole('tablist', { name: /recent conversations/i });
+    expect(listAgentThreadsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads older conversations on demand without losing the first page', async () => {
+    const user = userEvent.setup();
+    const thread = (i: number) => ({ id: `thread-${i}`, title: `Conversation ${i}`, scope: null, pinned_at: null, latestRunId: null });
+    listAgentThreadsMock.mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => thread(i)))
+      .mockResolvedValueOnce([thread(50)]);
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: /history/i }));
+    expect(await screen.findByText('Conversation 0')).toBeInTheDocument();
+    expect(listAgentThreadsMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: /load older conversations/i }));
+    expect(await screen.findByText('Conversation 50')).toBeInTheDocument();
+    expect(screen.getByText('Conversation 0')).toBeInTheDocument();
+    expect(listAgentThreadsMock).toHaveBeenLastCalledWith(50);
+    expect(screen.queryByRole('button', { name: /load older conversations/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps loaded conversations and retries a failed older page', async () => {
+    const user = userEvent.setup();
+    const thread = (i: number) => ({ id: `thread-${i}`, title: `Conversation ${i}`, scope: null, pinned_at: null, latestRunId: null });
+    listAgentThreadsMock.mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => thread(i)))
+      .mockRejectedValueOnce(new Error('temporary error')).mockResolvedValueOnce([thread(50)]);
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(await screen.findByRole('button', { name: /load older conversations/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Conversation 0')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /load older conversations/i }));
+    expect(await screen.findByText('Conversation 50')).toBeInTheDocument();
+    expect(listAgentThreadsMock).toHaveBeenLastCalledWith(50);
+  });
 
   it('renders a History toggle that expands to a ThreadList region', async () => {
     const user = userEvent.setup();

@@ -406,6 +406,10 @@
     "importTakeoff": "Import take-off"
   },
   "missing": {
+    "exportError": "Could not export the missing items. Try again.",
+    "pageEmpty": "No missing items on this page.",
+    "previous": "Previous",
+    "next": "Next",
     "title": "Still missing",
     "export": "Export CSV",
     "fileStem": "Missing",

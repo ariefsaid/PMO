@@ -148,12 +148,15 @@ describe('createAgentThread', () => {
   });
 });
 
-describe('AC-AGP-019 paging past the row cap (T-10)', () => {
-  it('reads every page, not just the first 1000 rows', async () => {
-    const full = Array.from({ length: 1000 }, (_, i) => ({ id: `r${i}`, seq: i }));
-    h.pages.push({ data: full, error: null }, { data: [{ id: 'last', seq: 1000 }], error: null });
+describe('AC-AGP-019 bounded thread history', () => {
+  it('reads one page at a time and can continue to later conversations', async () => {
+    const full = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}` }));
+    h.pages.push({ data: full, error: null }, { data: [{ id: 'later' }], error: null });
     const rows = await listAgentThreads();
-    expect(rows).toHaveLength(1001);
-    expect(h.ranges).toEqual([[0, 999], [1000, 1999]]);
+    expect(rows).toHaveLength(50);
+    expect(h.ranges).toEqual([[0, 49]]);
+    const next = await listAgentThreads(50);
+    expect(next.map((row) => row.id)).toEqual(['later']);
+    expect(h.ranges).toEqual([[0, 49], [50, 99]]);
   });
 });

@@ -171,7 +171,7 @@ describe('Work orders dashboard', () => {
   });
 });
 
-it('speed: phone cards scan blank columns once for the board, independent of row count', () => {
+it('speed: phone cards scan blank columns once for the board, independent of row count', async () => {
   const media = window.matchMedia;
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
   const scan = vi.spyOn(columnTools, 'dropBlankColumns');
@@ -179,8 +179,8 @@ it('speed: phone cards scan blank columns once for the board, independent of row
     h.state = { ...h.state, rows: Array.from({ length: 10 }, (_, i) => row({ id: `w${i}`, wo_number: `WO-${i}` })) };
     renderPage();
     expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
+    expect(await screen.findByText('WO-9')).toBeInTheDocument();
     // DataTable owns one scan too; the board must not repeat its scan for each card.
     expect(scan.mock.calls.length).toBeLessThanOrEqual(2);
-    expect(screen.getByText('WO-9')).toBeInTheDocument();
   } finally { window.matchMedia = media; scan.mockRestore(); }
 });

@@ -54,6 +54,7 @@
   "pinned": "Disematkan",
   "noConversations": "Belum ada percakapan.",
   "loadingConversations": "Memuat percakapan…",
+  "loadOlderConversations": "Muat percakapan sebelumnya",
   "loadConversationsError": "Percakapan Anda tidak dapat dimuat.",
   "outOfCredits": "Kredit asisten Anda habis untuk saat ini — hubungi admin Anda untuk meminta tambahan.",
   "approvalAwaiting": "Satu tindakan tulis menunggu keputusan Anda",

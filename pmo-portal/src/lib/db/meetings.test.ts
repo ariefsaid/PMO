@@ -95,6 +95,20 @@ beforeEach(() => {
 });
 
 describe('listMeetings (FR-MTG-028/029/035)', () => {
+  it('reads a bounded first page and the next page from a 5,000-meeting list', async () => {
+    h.queue[0] = { data: Array.from({ length: 5000 }, (_, i) => ({ id: `m${i}` })), error: null };
+
+    const first = await listMeetingsPage(undefined, 0);
+    expect(first.rows).toHaveLength(MEETING_PAGE_SIZE);
+    expect(first.hasMore).toBe(true);
+    expect(h.calls.range).toEqual([[0, MEETING_PAGE_SIZE]]);
+
+    const second = await listMeetingsPage(undefined, MEETING_PAGE_SIZE);
+    expect(second.rows[0].id).toBe(`m${MEETING_PAGE_SIZE}`);
+    expect(second.rows).toHaveLength(MEETING_PAGE_SIZE);
+    expect(h.calls.range).toEqual([[0, MEETING_PAGE_SIZE], [MEETING_PAGE_SIZE, MEETING_PAGE_SIZE * 2]]);
+  });
+
   it('C8 meetings.ts:84,168,196 bounds non-paged reads to one page', async () => {
     h.queue[0] = { data: Array.from({ length: MEETING_PAGE_SIZE + 1 }, (_, i) => ({ id: `m${i}`, title: `Meeting ${i}` })), error: null };
 

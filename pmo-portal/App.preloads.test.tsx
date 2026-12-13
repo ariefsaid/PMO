@@ -232,6 +232,32 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
   });
 });
 
+it.each(['checks', 'inspections', 'closeout'])('starts only the work order for the %s entry', (area) => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue(undefined);
+  preloadForPath(`/work-orders/w1/${area}`, { orgId: 'o1', client });
+  expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([['work-order', 'o1', 'w1']]);
+  client.clear();
+});
+
+it.each(['checks', 'inspections', 'closeout'])('starts only the work order for a legacy %s hash link', (area) => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue(undefined);
+  preloadForPath(`/work-orders/w1#wo-${area}`, { orgId: 'o1', client });
+  expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([['work-order', 'o1', 'w1']]);
+  client.clear();
+});
+
+it('preserves a legacy Checks hash for the navigation preloader', async () => {
+  const router = createMemoryRouter([{ path: '/' }, { path: '/work-orders/:id' }]);
+  const calls: string[] = [];
+  const stop = subscribeToRoutePreloads(router, (href) => calls.push(href));
+  try {
+    await router.navigate('/work-orders/w1#wo-checks');
+    expect(calls).toContain('/work-orders/w1#wo-checks');
+  } finally { stop(); router.dispose(); }
+});
+
 it('#2919 starts the work order record and its allocations at route entry; #3079 the other tabs wait for their tab', () => {
   const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
   try {
@@ -319,18 +345,18 @@ it('#2819 starts one order’s reconciliation before the project or contract tab
   try {
     const href = '/projects/p1/contract?open=w1&openType=workOrder';
     preloadForPath(href, { orgId: 'o1', client: queryClient, canViewBilling: true });
-    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['billing-reconciliation', 'o1', 'p1', 'w1']);
+    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['billing-reconciliation', 'o1', 'p1', 'w1', 'page', 0]);
 
     prefetch.mockClear();
     preloadForPath(href, { orgId: 'o1', client: queryClient });
-    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).not.toContainEqual(['billing-reconciliation', 'o1', 'p1', 'w1']);
+    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).not.toContainEqual(['billing-reconciliation', 'o1', 'p1', 'w1', 'page', 0]);
   } finally {
     prefetch.mockRestore();
   }
 });
 
 it.each(['/projects/p1/contract?wo=w1', '/projects/p1/contract'])(
-  'preloads the contract project, work orders and project reconciliation at %s',
+  'preloads the contract project and work orders without the deferred reconciliation at %s',
   (href) => {
     const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
     try {
@@ -343,7 +369,7 @@ it.each(['/projects/p1/contract?wo=w1', '/projects/p1/contract'])(
       const queryKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
       expect(queryKeys).toContainEqual(['project', 'o1', 'p1']);
       expect(queryKeys).toContainEqual(['work-orders', 'o1', 'p1', 'u1', 'Finance', null]);
-      expect(queryKeys).toContainEqual(['billing-reconciliation', 'o1', 'p1', null]);
+      expect(queryKeys).not.toContainEqual(['billing-reconciliation', 'o1', 'p1', null, 'page', 0]);
     } finally {
       prefetch.mockRestore();
     }
@@ -359,7 +385,7 @@ it('does not preload project reconciliation when billing is not visible', () => 
       viewer: { org_id: 'o1', id: 'u1', role: 'Project Manager', manager_id: null },
     });
     expect(prefetch.mock.calls.map(([options]) => options.queryKey))
-      .not.toContainEqual(['billing-reconciliation', 'o1', 'p1', null]);
+      .not.toContainEqual(['billing-reconciliation', 'o1', 'p1', null, 'page', 0]);
   } finally {
     prefetch.mockRestore();
   }

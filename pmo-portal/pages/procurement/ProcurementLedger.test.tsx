@@ -336,6 +336,30 @@ describe('AC-PR-LEDGER-010: ProcurementLedger renders DataTable', () => {
     }
   });
 
+  it('focuses an invoice that mounts in a later phone-card batch', async () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let next = 0;
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })));
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { const id = ++next; frames.set(id, callback); return id; });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const scroll = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+    const laterInvoice = [...SAMPLE_ROWS.filter((row) => row.type !== 'Invoice'), SAMPLE_ROWS[1]];
+    const view = wrap(<ProcurementLedger {...BASE_PROPS} rows={laterInvoice} targetInvoiceId="vi-1" />);
+    try {
+      expect(document.getElementById('invoice-vi-1')).toBeNull();
+      for (let i = 0; frames.size && i < 30; i++) { const [id, callback] = [...frames.entries()][0]; frames.delete(id); act(() => callback(0)); }
+      const row = document.getElementById('invoice-vi-1');
+      expect(row).toBeInTheDocument();
+      await waitFor(() => expect(row).toHaveFocus());
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    } finally {
+      view.unmount(); vi.unstubAllGlobals();
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: original });
+    }
+  });
+
   it('AC-UXS-004 offers the existing vendor edit recovery instead of opening a slip form without a vendor', () => {
     const onSetVendor = vi.fn();
     setCoverage({ data: [{ invoice_id: 'vi-1', coverage_state: 'not-recorded', active_slip_id: null } as never] });

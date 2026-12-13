@@ -1,5 +1,5 @@
 import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries/useWorkOrders';
-import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
+import { billingReconciliationPageQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
 import { taskQuery } from './routeQueries/useTasks';
@@ -49,13 +49,14 @@ export function preloadTask(client: QueryClient, orgId: string, id: string): voi
   });
 }
 
-export function preloadWorkOrder(client: QueryClient, orgId: string, id: string): void {
-  // #3063: the page's own reads start WITH the navigation, not behind its mounts — the record, its
+export function preloadWorkOrder(client: QueryClient, orgId: string, id: string, options: { primaryOnly?: boolean } = {}): void {
+  // #3063: except on Checks, the page's own reads start WITH the navigation — the record, its
   // allocations with their contract lines in one read; the record names the project, so the BAST list starts
   // the moment it lands (still ahead of the page chunk), not one render behind the mounted page. Mounted
   // queries dedupe onto these cache entries. #3249: the record carries its project and its counts, so there
   // is no project read and no list read to start for them.
   void client.prefetchQuery(workOrderQuery(orgId, id));
+  if (options.primaryOnly) return;
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
   void client.fetchQuery(workOrderQuery(orgId, id)).then((row) => {
     if (!row) return;
@@ -88,5 +89,5 @@ export function preloadClaimDrawer(client: QueryClient, orgId: string, projectId
 
 export function preloadOrderReconciliation(client: QueryClient, orgId: string, projectId: string, workOrderId: string, viewer?: ProjectOrdersViewer): void {
   preloadProjectAndOrders(client, orgId, projectId, viewer);
-  void client.prefetchQuery(billingReconciliationQuery(orgId, projectId, workOrderId));
+  void client.prefetchQuery(billingReconciliationPageQuery(orgId, projectId, 0, workOrderId));
 }

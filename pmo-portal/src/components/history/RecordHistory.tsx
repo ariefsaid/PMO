@@ -273,6 +273,59 @@ function companyIdsOf(events: HistoryEvent[]): string[] {
   return [...ids].sort();
 }
 
+/** The visible actors and person-valued fields, without a scan of the organisation. */
+function profileIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.actorId) ids.add(event.actorId);
+    if (event.source === 'audit' && Array.isArray(event.detail?.acting_for)) {
+      for (const value of event.detail.acting_for) if (typeof value === 'string' && value) ids.add(value);
+    }
+    for (const [column, change] of Object.entries(event.changes)) {
+      if (REF_SOURCE[column] !== 'profiles') continue;
+      for (const value of [change.old, change.new]) if (typeof value === 'string' && value) ids.add(value);
+    }
+  }
+  return [...ids].sort();
+}
+
+function taskIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.entityType === 'task') ids.add(event.entityId);
+    const change = event.changes.parent_task_id;
+    for (const value of [change?.old, change?.new]) if (typeof value === 'string' && value) ids.add(value);
+  }
+  return [...ids].sort();
+}
+
+function milestoneIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    const change = event.changes.milestone_id;
+    for (const value of [change?.old, change?.new]) if (typeof value === 'string' && value) ids.add(value);
+  }
+  return [...ids].sort();
+}
+
+function workOrderIdsOf(events: HistoryEvent[]): string[] {
+  return [...new Set(events.filter((event) => event.entityType === 'work_order').map((event) => event.entityId))].sort();
+}
+
+function procurementIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.entityType === 'procurement') ids.add(event.entityId);
+    const change = event.changes.procurement_id;
+    for (const value of [change?.old, change?.new]) if (typeof value === 'string' && value) ids.add(value);
+  }
+  return [...ids].sort();
+}
+
+function entityIdsOf(events: HistoryEvent[], entityType: string): string[] {
+  return [...new Set(events.filter((event) => event.entityType === entityType).map((event) => event.entityId))].sort();
+}
+
 /**
  * Read-only change history of one record (spec D5 / FR-CHG-010..012): newest first, one group per save
  * (`Actor · time`, then `Label: old → new` per field), 50 per page with "Load older". Visibility is the
@@ -296,11 +349,17 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     () => q.data?.pages.flatMap((page) => groupHistoryEvents(page.events)) ?? [],
     [q.data],
   );
-  const companyIdsKey = companyIdsOf(events).join(',');
-  const companyIds = useMemo(() => (companyIdsKey ? companyIdsKey.split(',') : []), [companyIdsKey]);
-  const recordIdsByType = useMemo(() => {
+  const companyIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => companyIdsOf(page.events)), [q.data]);
+  const profileIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => profileIdsOf(page.events)), [q.data]);
+  const taskIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => taskIdsOf(page.events)), [q.data]);
+  const milestoneIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => milestoneIdsOf(page.events)), [q.data]);
+  const workOrderIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => workOrderIdsOf(page.events)), [q.data]);
+  const procurementIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => procurementIdsOf(page.events)), [q.data]);
+  const budgetVersionIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_version')), [q.data]);
+  const budgetLineIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_line_item')), [q.data]);
+  const recordIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => {
     const ids: Partial<Record<HistoryNameKind, string[]>> = {};
-    for (const event of events) {
+    for (const event of page.events) {
       if (event.entityType === 'sales_invoice') {
         const projectChange = event.changes.project_id;
         for (const id of [projectChange?.old, projectChange?.new]) {
@@ -313,7 +372,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
       }
     }
     return ids;
-  }, [events]);
+  }), [q.data]);
   // SUB-G: kind chips only earn their place when the loaded events span two kinds, or a filter is on
   // (a filtered list is one kind by construction, and the chips are the way back to "All"). A caller
   // that owns the one filter row (the Activity drawer) gets no chips here.
@@ -325,7 +384,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     return present.size;
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
-  const { refs, roles, nameLookupFailed } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIds, recordIdsByType });
+  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
 
@@ -352,7 +411,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           ))}
         </div>
       )}
-      {q.isPending ? (
+      {q.isPending || (!deferReferences && firstPageNamesLoading) ? (
         <ListState variant="loading" rows={4} />
       ) : q.isError ? (
         <ListState

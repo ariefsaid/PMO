@@ -6,12 +6,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // the builder for upsert/delete) resolves to the configured { data, error }.
 // ---------------------------------------------------------------------------
 
-const { mockFrom, mockSelect, mockEq, mockGte, mockOrder, mockRange, mockInsert, mockSingle, mockUpsert, mockDelete } =
+const { mockFrom, mockSelect, mockEq, mockGte, mockLte, mockOrder, mockRange, mockInsert, mockSingle, mockUpsert, mockDelete } =
   vi.hoisted(() => ({
     mockFrom: vi.fn(),
     mockSelect: vi.fn(),
     mockEq: vi.fn(),
     mockGte: vi.fn(),
+    mockLte: vi.fn(),
     mockOrder: vi.fn(),
     mockRange: vi.fn(),
     mockInsert: vi.fn(),
@@ -38,6 +39,7 @@ function builderResolving(resolved: { data: unknown; error: unknown }) {
   mockSelect.mockReturnValue(builder);
   mockEq.mockReturnValue(builder);
   mockGte.mockReturnValue(builder);
+  mockLte.mockReturnValue(builder);
   mockOrder.mockReturnValue(builder);
   builder.gt = () => builder;
   builder.limit = () => builder;
@@ -51,6 +53,7 @@ function builderResolving(resolved: { data: unknown; error: unknown }) {
   builder.select = mockSelect;
   builder.eq = mockEq;
   builder.gte = mockGte;
+  builder.lte = mockLte;
   builder.order = mockOrder;
   builder.range = mockRange;
   builder.insert = mockInsert;
@@ -69,6 +72,7 @@ beforeEach(() => {
   mockSelect.mockReset();
   mockEq.mockReset();
   mockGte.mockReset();
+  mockLte.mockReset();
   mockOrder.mockReset();
   mockRange.mockReset();
   mockInsert.mockReset();
@@ -139,6 +143,12 @@ describe('listTimesheets', () => {
     await listTimesheets('u1', { fromWeek: '2026-03-02' });
     expect(mockGte).toHaveBeenCalledWith('week_start_date', '2026-03-02');
     expect(mockOrder).toHaveBeenCalledWith('id', { ascending: true });
+  });
+
+  it('bounds a visible two-week window on both sides in the request', async () => {
+    await listTimesheets('u1', { fromWeek: '2026-05-25', toWeek: '2026-06-01' });
+    expect(mockGte).toHaveBeenCalledWith('week_start_date', '2026-05-25');
+    expect(mockLte).toHaveBeenCalledWith('week_start_date', '2026-06-01');
   });
 
   it('data-layer perf hardening #4: does NOT range-bound the query when called with no page params (opt-in pagination)', async () => {

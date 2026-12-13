@@ -54,7 +54,7 @@ export function useTimesheetEntryMutations(): {
     try {
       await queryClient.cancelQueries({ queryKey: ownTimesheetsKey(orgId, userId) });
       // Bounded read from the origin week: the sheet may sit outside the page's default window.
-      const sheets = await repositories.timesheet.list(userId, { fromWeek: origin.week });
+      const sheets = await repositories.timesheet.list(userId, { fromWeek: origin.week, toWeek: origin.week });
       const sheet = sheets.find((item) => item.id === origin.id && item.week_start_date === origin.week);
       if (!sheet) throw new Error('Timesheet unavailable');
       if (origin.failed) {

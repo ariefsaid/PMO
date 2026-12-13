@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -44,6 +44,22 @@ describe('ProcurementBlock company list is numbered pages of 50 over the whole s
     expect(openButtons()).toHaveLength(50);
     expect(screen.getAllByText(/Showing/)).toHaveLength(1);
     expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
+  });
+  it('shows the first phone cards promptly and mounts the rest of the same page', () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 0;
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })));
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { const id = ++nextFrame; frames.set(id, callback); return id; });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    try {
+      const view = renderBlock('/procurement');
+      expect(view.container.querySelectorAll('[data-record-row]')).toHaveLength(3);
+      expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
+      for (let i = 0; frames.size && i < 100; i++) { const [id, callback] = [...frames.entries()][0]; frames.delete(id); act(() => callback(0)); }
+      expect(view.container.querySelectorAll('[data-record-row]')).toHaveLength(50);
+      expect(screen.getByRole('button', { name: 'Open Purchase PR-050' })).toBeInTheDocument();
+      expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
   });
   it('Next goes to page 2, the address carries it, and Previous returns to page 1 without it', async () => {
     renderBlock();

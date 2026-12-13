@@ -40,11 +40,11 @@ vi.mock('@/src/components/documents/viewerContext', () => ({ useViewerOnDemand: 
 const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
   docs: null as unknown, issues: null as unknown, tasks: null as unknown, issuesOn: true, claimDocs: null as unknown, lines: null as unknown, money: null as unknown, links: null as unknown, discs: null as unknown, labels: null as unknown, project: null as unknown, canBilling: true, stock: false, pva: { data: undefined, isPending: true, isError: false, refetch: () => undefined } as unknown,
   on: {} as Record<string, boolean>,
-  reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[] } }));
+  reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[], acceptances: [] as unknown[] } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderTaskCount: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
-vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: () => h.basts, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
+vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: (project: string, id: string | undefined) => { h.reads.acceptances.push([project, id]); return h.basts; }, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-finance', org_id: h.orgId } }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string, _w: string | undefined, _l: string[], enabled = true) => { h.on.docs = enabled; return h.docs; } }));
@@ -340,6 +340,32 @@ describe('WorkOrderDetail', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('shows the work order header before starting the Checks detail reads', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    try {
+      const view = await renderPage('checks');
+      expect(screen.getByTestId('wo-order-value')).toBeInTheDocument();
+      expect(view.container.querySelector('[data-first-content="ready"]')).toHaveTextContent('WO-0007');
+      expect(h.reads.alloc.at(-1)).toBeUndefined();
+      expect(h.reads.boq.at(-1)).toBeUndefined();
+      expect(h.reads.acceptances.at(-1)).toEqual(['', undefined]);
+      expect(h.on.steps).toBe(false);
+      expect(screen.queryByTestId('inspections-section')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('safety-today-strip')).not.toBeInTheDocument();
+      act(() => { frames.shift()?.(0); });
+      expect(h.on.steps).toBe(false);
+      act(() => { frames.shift()?.(16); });
+      await waitFor(() => expect(screen.getByTestId('inspections-section')).toHaveTextContent('w1'));
+      expect(screen.getByTestId('safety-today-strip')).toBeInTheDocument();
+      expect(h.reads.alloc.at(-1)).toBe('w1');
+      expect(h.reads.boq.at(-1)).toBe('w1');
+      expect(h.reads.acceptances.at(-1)).toEqual(['p1', 'w1']);
+      expect(h.on.steps).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('#2919 every route prefetch is also read by the work order page on its first render', async () => {
     const record = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
     vi.mocked(useWorkOrder).mockImplementationOnce(record.useWorkOrder);
@@ -409,8 +435,7 @@ describe('WorkOrderDetail', () => {
   ])('#3079 opening %s starts exactly its own reads', async (name, expected) => {
     await renderPage();
     await openArea(new RegExp(`^${name}`));
-    const on = Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort();
-    expect(on).toEqual(Object.keys(expected).sort());
+    await waitFor(() => expect(Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(Object.keys(expected).sort()));
   });
   it('#3079 a deep link to a tab reads only that tab, and the first tab then reads nothing extra', async () => {
     await renderPage('cost');
@@ -464,7 +489,7 @@ describe('WorkOrderDetail', () => {
 
     const r3 = await renderEntry('/work-orders/w1#wo-closeout');
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('inspections-section')).toBeTruthy();
+    expect(await screen.findByTestId('inspections-section')).toBeTruthy();
     expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
     r3.unmount();
 
@@ -582,7 +607,7 @@ describe('WorkOrderDetail', () => {
   });
   it('FR-TPI-017 carries the third-party inspections section for this work order', async () => {
     await renderPage('checks');
-    expect(screen.getByTestId('inspections-section').textContent).toBe('w1');
+    expect((await screen.findByTestId('inspections-section')).textContent).toBe('w1');
   });
   it('PU16 a posted stock issue says it is not part of project cost, and a transfer that it is still on hand, never "Not yet costed"', async () => {
     const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');

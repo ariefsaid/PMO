@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -8,6 +8,7 @@ import { useExport } from '@/src/components/export/useExport';
 import { useBillingReconciliation } from '@/src/hooks/useBillingStages';
 import { deriveWorkOrderMissing, toMissingExport, type MissingRow, type MissingScopeLine, type MissingStep } from '@/src/lib/workOrderMissing';
 import { formatNumberExact } from '@/src/lib/format';
+import { repositories } from '@/src/lib/repositories';
 
 /**
  * "Still missing" (gap-billing, docs/specs/work-order-missing-list.spec.md): ONE advisory list derived from the work order's step
@@ -35,14 +36,18 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
   const { t } = useTranslation('workOrders');
   const { exportTable, busy } = useExport();
   const live = status !== 'Closed' && status !== 'Cancelled';
-  const recon = useBillingReconciliation(live && canBilling ? projectId : '', workOrderId);
+  const [paging, setPaging] = useState({ workOrderId, page: 0 });
+  const page = paging.workOrderId === workOrderId ? paging.page : 0;
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
+  const recon = useBillingReconciliation(live && canBilling ? projectId : '', workOrderId, page, false);
 
   const rows = useMemo(() => deriveWorkOrderMissing({
-    steps,
+    steps: page === 0 ? steps : [],
     scopeLines: scopeLines ?? [],
     reconciliation: (canBilling ? recon.data : undefined) ?? [],
     status,
-  }), [steps, scopeLines, recon.data, status, canBilling]);
+  }), [steps, scopeLines, recon.data, status, canBilling, page]);
 
   const title = t('missing.title', 'Still missing');
   const isPending = live && (stepsLoading || scopeLines === null || (canBilling && recon.isLoading));
@@ -64,11 +69,23 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
     step: 'Step', 'step-attachment': 'Step attachment', 'quantity-accept': 'Quantity to accept', 'quantity-claim': 'Quantity to claim',
   } as const)[r.kind]);
 
-  const doExport = () => {
-    void exportTable(toMissingExport(rows, {
-      header: [t('missing.col.item', 'Item'), t('missing.col.kind', 'Kind'), t('missing.col.reason', 'Why'), t('missing.col.who', 'Who adds it')],
-      describe: (r) => ({ kind: kindText(r), reason: reasonText(r), who: whoText(r) }),
-    }), t('missing.fileStem', 'Missing'), 'csv');
+  const doExport = async () => {
+    setExporting(true);
+    setExportError(false);
+    try {
+      const allReconciliation = canBilling && (page > 0 || recon.hasMore)
+        ? await repositories.billingStages.reconciliation(projectId, workOrderId)
+        : (canBilling ? recon.data : undefined) ?? [];
+      const allRows = deriveWorkOrderMissing({ steps, scopeLines: scopeLines ?? [], reconciliation: allReconciliation, status });
+      await exportTable(toMissingExport(allRows, {
+        header: [t('missing.col.item', 'Item'), t('missing.col.kind', 'Kind'), t('missing.col.reason', 'Why'), t('missing.col.who', 'Who adds it')],
+        describe: (r) => ({ kind: kindText(r), reason: reasonText(r), who: whoText(r) }),
+      }), t('missing.fileStem', 'Missing'), 'csv');
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (!live) {
@@ -78,12 +95,13 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
   }
   return (
     <RecordSection title={title}
-      actions={<>{actions}{rows.length > 0 && !isPending && !isError
-        ? <Button variant="outline" size="sm" disabled={busy} onClick={doExport}>{t('missing.export', 'Export CSV')}</Button> : null}</>}>
+      actions={<>{actions}{(rows.length > 0 || page > 0 || recon.hasMore) && !isPending && !isError
+        ? <Button variant="outline" size="sm" disabled={busy || exporting} onClick={() => void doExport()}>{t('missing.export', 'Export CSV')}</Button> : null}</>}>
+      {exportError && <p role="alert">{t('missing.exportError', 'Could not export the missing items. Try again.')}</p>}
       {isPending && <ListState variant="loading" rows={2} />}
       {!isPending && isError && <ListState variant="error" title={t('missing.error', "Couldn't load what this work order still lacks")} onRetry={retry} />}
       {!isPending && !isError && rows.length === 0 && (
-        <p className="text-control text-muted-foreground" data-testid="missing-empty">{canBilling && recon.data && recon.data.every((line) => line.progressQty !== null && line.progressQty === 0) && !(scopeLines ?? []).some((line) => line.accepted > 0) ? t('missing.noProgress', 'No work quantities have been reported yet.') : t('missing.empty', 'Nothing is missing: no open steps, and every reported quantity is accepted and claimed.')}</p>
+        <p className="text-control text-muted-foreground" data-testid="missing-empty">{(page > 0 || recon.hasMore) ? t('missing.pageEmpty', 'No missing items on this page.') : canBilling && recon.data && recon.data.every((line) => line.progressQty !== null && line.progressQty === 0) && !(scopeLines ?? []).some((line) => line.accepted > 0) ? t('missing.noProgress', 'No work quantities have been reported yet.') : t('missing.empty', 'Nothing is missing: no open steps, and every reported quantity is accepted and claimed.')}</p>
       )}
       {!isPending && !isError && rows.length > 0 && (
         <ul className="divide-y divide-border" data-testid="missing-list" aria-label={title}>
@@ -99,6 +117,10 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
           ))}
         </ul>
       )}
+      {!isPending && !isError && (page > 0 || recon.hasMore) && <div className="mt-3 flex gap-2">
+        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPaging({ workOrderId, page: page - 1 })}>{t('missing.previous', 'Previous')}</Button>
+        <Button variant="outline" size="sm" disabled={!recon.hasMore} onClick={() => setPaging({ workOrderId, page: page + 1 })}>{t('missing.next', 'Next')}</Button>
+      </div>}
     </RecordSection>
   );
 };
