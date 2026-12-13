@@ -54,7 +54,14 @@ const MyIntegrationsItem: React.FC<{ className: string }> = ({ className }) => {
  */
 const TEXT_SIZES: TextSize[] = ['default', 'large', 'larger'];
 
-export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity = false }) => {
+export const AccountMenu: React.FC<{
+  showIdentity?: boolean;
+  /** `rail`: the sidebar foot. The trigger spans the rail and the menu opens upward. */
+  placement?: 'bar' | 'rail';
+  className?: string;
+}> = ({ showIdentity = false, placement = 'bar', className }) => {
+  const inRail = placement === 'rail';
+  if (inRail) showIdentity = true;
   const { t } = useTranslation();
   const { currentUser, signOut } = useAuth();
   const { realRole, effectiveRole, canImpersonate, viewAs } = useEffectiveRole();
@@ -144,21 +151,21 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
     size === 'default' ? t('profilePreferences:textSize.default', 'Default') : size === 'large' ? t('profilePreferences:textSize.large', 'Large') : t('profilePreferences:textSize.larger', 'Larger');
 
   return (
-    <div ref={rootRef} className="relative flex shrink-0 items-center">
+    <div ref={rootRef} className={cn('relative flex shrink-0 items-center', inRail && 'w-full', className)}>
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger
           aria-label={t('shell.contextBar.accountMenu', 'Account menu')}
-          className={cn('touch-target inline-flex h-auto min-h-11 min-w-11 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-transparent bg-card py-1 pl-1.5 pr-2.5 hover:bg-accent', showIdentity && 'w-full max-w-full')}
+          className={cn('touch-target inline-flex h-auto min-h-11 min-w-11 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-transparent bg-card py-1 pl-1.5 pr-2.5 hover:bg-accent', showIdentity && 'w-full max-w-full', inRail && 'bg-transparent hover:bg-accent')}
         >
           <Avatar name={currentUser?.full_name} decorative fallback="U" />
           <span className={cn('min-w-0 flex-col items-start leading-tight', showIdentity ? 'flex flex-1' : 'hidden max-w-[160px] sm:flex')}>
             <span className="block max-w-full break-words text-control font-semibold">{currentUser?.full_name}</span>
             <span className="break-words text-control leading-tight text-muted-foreground">{chipRole}</span>
           </span>
-          <Icon name="chev" className={cn('rotate-90 text-muted-foreground [&_svg]:size-3.5', showIdentity ? 'block' : 'hidden sm:block')} />
+          <Icon name="chev" className={cn(inRail ? '-rotate-90' : 'rotate-90', 'text-muted-foreground [&_svg]:size-3.5', showIdentity ? 'block' : 'hidden sm:block')} />
         </Menu.Trigger>
         <Menu.Portal container={portalContainer}>
-          <Menu.Positioner ref={positionerRef} side="bottom" align="end" sideOffset={8} collisionPadding={12} collisionAvoidance={{ align: 'shift' }} className="z-50">
+          <Menu.Positioner ref={positionerRef} side={inRail ? 'top' : 'bottom'} align={inRail ? 'start' : 'end'} sideOffset={8} collisionPadding={12} collisionAvoidance={{ align: 'shift' }} className="z-50">
             <Menu.Popup
               ref={menuRef}
               aria-label={t('shell.contextBar.accountMenu', 'Account menu')}

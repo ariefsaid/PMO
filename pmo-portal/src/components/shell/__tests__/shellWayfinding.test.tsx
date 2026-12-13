@@ -80,7 +80,7 @@ describe('shell wayfinding', () => {
   it('puts money first for Finance and site work first for an Engineer', () => {
     roleState.role = 'Finance';
     const { unmount } = renderRail();
-    const groups = () => screen.getAllByRole('button', { expanded: true }).map((button) => button.textContent);
+    const groups = () => [...document.querySelectorAll('[data-rail-group-label]')].map((label) => label.textContent);
     expect(groups()[0]).toBe('Finance');
     unmount();
     roleState.role = 'Engineer';
