@@ -40,6 +40,13 @@ describe('StatusNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Payment is held. Review the receipt.');
   });
 
+  it('offers a plain result surface with an accessible link', () => {
+    render(<StatusNotice tone="plain" flow role="status">Added to <a href="/purchase/1">purchase</a></StatusNotice>);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveClass('bg-card', 'text-foreground');
+    expect(notice).toContainElement(screen.getByRole('link', { name: 'purchase' }));
+  });
+
   it('supports a roomy warning with a retry action and a clear announcement', () => {
     render(<StatusNotice tone="warning" density="roomy" role="status"><span>Calendar incomplete</span><button>Retry</button></StatusNotice>);
     const notice = screen.getByRole('status');
