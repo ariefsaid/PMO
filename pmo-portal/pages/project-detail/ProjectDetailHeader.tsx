@@ -45,11 +45,12 @@ import { OtherCurrencyCommitments } from './OtherCurrencyCommitments';
 import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { projectIconColor } from '../../components/projects';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
-import ProjectStatusControl from '../../components/ProjectStatusControl';
-import { ProjectErpLink } from './ProjectErpLink';
-import { ProjectApprovalPins } from './ProjectApprovalPins';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
+
+const ProjectStatusControl = React.lazy(() => import('../../components/ProjectStatusControl'));
+const ProjectErpLink = React.lazy(() => import('./ProjectErpLink').then((m) => ({ default: m.ProjectErpLink })));
+const ProjectApprovalPins = React.lazy(() => import('./ProjectApprovalPins').then((m) => ({ default: m.ProjectApprovalPins })));
 
 /**
  * Finance-forward roles: Admin · Executive · Finance · Project Manager (the PM owns the P&L).
@@ -619,13 +620,13 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               <p className="mb-2 text-sm font-medium text-muted-foreground">
                 {t('projectDetail.header.changeDeliveryStatus', 'Change delivery status')}
               </p>
-              <ProjectStatusControl project={project} triggerVariant="outline" triggerSize="sm" />
+              <React.Suspense fallback={null}><ProjectStatusControl project={project} triggerVariant="outline" triggerSize="sm" /></React.Suspense>
             </div>}
             <div className="border-b border-border px-3 py-3">
-              <ProjectErpLink projectId={project.id} managerId={project.project_manager_id ?? null} />
+              <React.Suspense fallback={null}><ProjectErpLink projectId={project.id} managerId={project.project_manager_id ?? null} /></React.Suspense>
             </div>
             <div className="border-b border-border px-3 py-3 empty:hidden">
-              <ProjectApprovalPins projectId={project.id} managerId={project.project_manager_id ?? null} />
+              <React.Suspense fallback={null}><ProjectApprovalPins projectId={project.id} managerId={project.project_manager_id ?? null} /></React.Suspense>
             </div>
           </>
         )}

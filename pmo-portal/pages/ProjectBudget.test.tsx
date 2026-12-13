@@ -14,6 +14,14 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { BudgetActivationPrecheckResult } from '@/src/lib/budget/budgetGate';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 const userReadGate = vi.hoisted(() => ({ enabled: true }));
+const optionalLoads = vi.hoisted(() => ({ history: 0, forecast: 0, editor: 0, paste: 0, mode: 0, distribution: 0, erpNotice: 0 }));
+vi.mock('./project-detail/budget/BudgetVersionsDrawer', async (original) => { optionalLoads.history += 1; return original(); });
+vi.mock('./BudgetProjection', async (original) => { optionalLoads.forecast += 1; return original(); });
+vi.mock('./project-budget/BudgetLineItemEditor', async (original) => { optionalLoads.editor += 1; return original(); });
+vi.mock('./project-budget/BudgetPasteRowsDialog', async (original) => { optionalLoads.paste += 1; return original(); });
+vi.mock('./project-budget/BudgetModeSwitchDialog', async (original) => { optionalLoads.mode += 1; return original(); });
+vi.mock('./project-budget/DistributionGrid', async (original) => { optionalLoads.distribution += 1; return original(); });
+vi.mock('./project-detail/budget/BudgetErpNotice', async (original) => { optionalLoads.erpNotice += 1; return original(); });
 
 // ---------------------------------------------------------------------------
 // Mutable mock state (mirrors Procurement.test.tsx pattern)
@@ -337,6 +345,17 @@ beforeEach(async () => {
   await financeTestI18n.changeLanguage('en');
 });
 afterEach(() => resetActiveLocale());
+
+it('renders budget lines before loading optional panels, and loads version history when opened', async () => {
+  versionsState.data = [activeVersion];
+  budgetState.data = activeVersion.total;
+  renderPage();
+  expect(screen.getByText('Project budget')).toBeVisible();
+  expect(optionalLoads).toEqual({ history: 0, forecast: 0, editor: 0, paste: 0, mode: 0, distribution: 0, erpNotice: 0 });
+  await userEvent.click(screen.getByRole('button', { name: /manage versions/i }));
+  expect(await screen.findByRole('dialog', { name: /budget versions/i })).toBeVisible();
+  expect(optionalLoads).toEqual({ history: 1, forecast: 0, editor: 0, paste: 0, mode: 0, distribution: 0, erpNotice: 0 });
+});
 
 it('defers budget version author names until the opening screen is ready', () => {
   const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><FinanceI18nTestProvider><QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ProjectBudget projectId="p-1" project={project} /></ToastProvider></MemoryRouter></QueryClientProvider></FinanceI18nTestProvider></AfterFirstDataContext.Provider>;

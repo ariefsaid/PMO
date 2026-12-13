@@ -44,29 +44,32 @@ import { useBudgetUsed } from '@/src/hooks/useBudgetUsed';
 import { useFxIdrRate } from '@/src/hooks/useFxIdrRate';
 import { idrPosition } from '@/src/lib/budget/idrPosition';
 import { formatFxEquivalent, formatIdrApprox, fxRateCaption, fxRateSourceNote } from '@/src/lib/fxEquivalent';
-import BudgetVersionsDrawer from './project-detail/budget/BudgetVersionsDrawer';
-import BudgetErpNotice from './project-detail/budget/BudgetErpNotice';
-import { BudgetOdooActuals, BudgetOdooCategoryLines } from './project-detail/budget/BudgetOdooActuals';
 import { useOdooProjectActuals } from '@/src/hooks/useOdooLedger';
 import { buildBudgetSummaryRows, resolveProjectCommitment, UNCATEGORIZED, type BudgetSummaryRow } from '@/src/lib/budget/budgetModel';
-import BudgetProjection from './BudgetProjection';
-import { buildBudgetProjectionCsv, type BudgetProjectionExport } from '@/src/lib/budget/budgetProjectionExport';
-import { AttributedSpendingNote } from './project-detail/AttributedSpendingNote';
+import type { BudgetProjectionExport } from '@/src/lib/budget/budgetProjectionExport';
 import { PiggyBankIcon, ReceiptIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
 import BudgetBoard, { type BudgetBoardRow, type BudgetTile } from './project-budget/BudgetBoard';
 import { leftTileTone } from './project-budget/leftTileTone';
-import BudgetLineItemEditor from './project-budget/BudgetLineItemEditor';
-import BudgetPasteRowsDialog from './project-budget/BudgetPasteRowsDialog';
-import DistributionGrid, { type DistributionReadinessStatus, type DistributionSourceWitness } from './project-budget/DistributionGrid';
-import BudgetModeSwitchDialog, { type BudgetModeSwitchRequest } from './project-budget/BudgetModeSwitchDialog';
+import type { DistributionReadinessStatus, DistributionSourceWitness } from './project-budget/DistributionGrid';
+import type { BudgetModeSwitchRequest } from './project-budget/BudgetModeSwitchDialog';
 import { useBudgetReadiness } from './project-budget/BudgetReadiness';
 import { useBudgetVersionActions } from './project-budget/BudgetVersionActions';
-import { fetchBudgetComparison, fetchBudgetPushStatus, type BudgetPushStatusRow } from '@/src/lib/repositories/budgetProjection';
+import type { BudgetPushStatusRow } from '@/src/lib/repositories/budgetProjection';
 import { repositories } from '@/src/lib/repositories';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
 import { DataTable, type Column, type RowMenuItem, MenuButton } from '@/src/components/templates/table';
+const BudgetVersionsDrawer = React.lazy(() => import('./project-detail/budget/BudgetVersionsDrawer'));
+const BudgetErpNotice = React.lazy(() => import('./project-detail/budget/BudgetErpNotice'));
+const BudgetProjection = React.lazy(() => import('./BudgetProjection'));
+const AttributedSpendingNote = React.lazy(() => import('./project-detail/AttributedSpendingNote').then((m) => ({ default: m.AttributedSpendingNote })));
+const BudgetLineItemEditor = React.lazy(() => import('./project-budget/BudgetLineItemEditor'));
+const BudgetPasteRowsDialog = React.lazy(() => import('./project-budget/BudgetPasteRowsDialog'));
+const BudgetModeSwitchDialog = React.lazy(() => import('./project-budget/BudgetModeSwitchDialog'));
+const DistributionGrid = React.lazy(() => import('./project-budget/DistributionGrid'));
+const BudgetOdooActuals = React.lazy(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooActuals })));
+const BudgetOdooCategoryLines = React.lazy(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooCategoryLines })));
 // ---------------------------------------------------------------------------
 // Main page component (NFR-BV-UI-001)
 // ---------------------------------------------------------------------------
@@ -194,14 +197,18 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const [enforcementOpened, setEnforcementOpened] = useState(false);
   const pushStatusQuery = useQuery<BudgetPushStatusRow[]>({
     queryKey: ['budget-push-status', projectId],
-    queryFn: () => fetchBudgetPushStatus(projectId),
+    queryFn: () => import('@/src/lib/repositories/budgetProjection').then((m) => m.fetchBudgetPushStatus(projectId)),
     enabled: budgetContentReady && canViewBudgetEnforcement && Boolean(projectId) && versionsNear
       && (versionsQuery.data ?? []).some((version) => version.status === 'Active'),
   });
 
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [versionsSeen, setVersionsSeen] = useState(false);
+  React.useEffect(() => { if (versionsOpen) setVersionsSeen(true); }, [versionsOpen]);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [draftEditorOpen, setDraftEditorOpen] = useState(false);
+  const [editorSeen, setEditorSeen] = useState(false);
+  React.useEffect(() => { if (draftEditorOpen) setEditorSeen(true); }, [draftEditorOpen]);
   const [hasOpenEditorBuffers, setHasOpenEditorBuffers] = useState(false);
   const [hasUnsavedEditorChanges, setHasUnsavedEditorChanges] = useState(false);
   const [pasteDirty, setPasteDirty] = useState(false);
@@ -273,7 +280,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const pmoBasis = position.ledgerBasis === 'pmo';
   const pmoSpendQuery = useQuery({
     queryKey: ['budget-comparison', currentUser?.org_id, projectId, activeVersion?.id, JSON.stringify({ kind: 'all' })],
-    queryFn: () => fetchBudgetComparison(projectId, null),
+    queryFn: () => import('@/src/lib/repositories/budgetProjection').then((m) => m.fetchBudgetComparison(projectId, null)),
     enabled: Boolean(budgetContentReady && pmoBasis && currentUser?.org_id && activeVersion),
   });
   const pmoSpendRows = pmoBasis && !pmoSpendQuery.isError && pmoSpendQuery.data?.length
@@ -915,7 +922,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           })}>{t('common.close', 'Close')}</Button>
         </div>
       </div>
-      <BudgetLineItemEditor
+      {(draftEditorOpen || editorSeen) && <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetLineItemEditor
         key={draftVersion.id}
         lineItems={draftVersion.line_items}
         currency={draftVersion.currency || project.currency}
@@ -935,8 +942,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         // budget_mode is DB-check-constrained to 'whole_project' | 'per_year'; anything else (a
         // legacy fixture without the column) must behave per_year — the historic default.
         budgetMode={draftMode}
-      />
+      /></React.Suspense>}
       {draftMode === 'whole_project' && (
+        <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <DistributionGrid
           versionId={draftVersion.id}
           lines={draftVersion.line_items}
@@ -954,12 +962,14 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           onReadinessChange={acceptDistributionReadiness}
           onSave={saveDistribution}
         />
+        </React.Suspense>
       )}
       </fieldset>
     </section>
   ) : null;
   const readonlyDistributionReadiness = draftVersion && draftMode === 'whole_project' && !canWrite ? (
     <div hidden aria-hidden="true">
+      <React.Suspense fallback={null}>
       <DistributionGrid
         versionId={draftVersion.id}
         lines={draftVersion.line_items}
@@ -975,6 +985,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         onReadinessChange={acceptDistributionReadiness}
         onSave={async () => false}
       />
+      </React.Suspense>
     </div>
   ) : null;
 
@@ -1081,7 +1092,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
           {draftEditor}
           {readonlyDistributionReadiness}
-          {budgetContentReady && view === 'actual' && selectedVersion && <BudgetOdooActuals projectId={projectId} />}
+          {budgetContentReady && view === 'actual' && selectedVersion && <React.Suspense fallback={null}><BudgetOdooActuals projectId={projectId} /></React.Suspense>}
         </>}
         belowGrid={(position.actualsPending || position.actualsError) ? <>
           {position.actualsPending && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.cost.spendingChecking', 'Checking spending…')}</p>}
@@ -1089,7 +1100,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         </> : undefined}
         noVersion={versions.length === 0 ? undefined : <ListState variant="empty" title={t('projectDetail.budget.noActiveBudget', 'No active budget')} sub={t('financeCopy.createADraftVersionToStartPlanningTheProjectBudget', 'Create a Draft version to start planning the project budget.')} />}
         forecast={
-        activeVersion ? <><AttributedSpendingNote projectId={projectId} /><BudgetProjection projectId={projectId} orgId={currentUser?.org_id} budgetVersionId={activeVersion.id} projectStartDate={project.start_date ?? null} projectEndDate={project.end_date ?? null} budgetMode={activeVersion.budget_mode} approvedBudgetYears={approvedBudgetYears} currency={project.currency} budgetCurrency={activeBudgetCurrency} canEdit={canWrite} committedByCategory={Object.fromEntries(summaryRows.map((row) => [row.category, canSeeCommitments ? row.committed : null]))} canReadCommitments={canSeeCommitments} ledgerBasis={position.ledgerBasis} onAdjustInDraft={adjustInDraft} onExport={(payload: BudgetProjectionExport) => {
+        activeVersion ? <React.Suspense fallback={<ListState variant="loading" rows={3} />}><AttributedSpendingNote projectId={projectId} /><BudgetProjection projectId={projectId} orgId={currentUser?.org_id} budgetVersionId={activeVersion.id} projectStartDate={project.start_date ?? null} projectEndDate={project.end_date ?? null} budgetMode={activeVersion.budget_mode} approvedBudgetYears={approvedBudgetYears} currency={project.currency} budgetCurrency={activeBudgetCurrency} canEdit={canWrite} committedByCategory={Object.fromEntries(summaryRows.map((row) => [row.category, canSeeCommitments ? row.committed : null]))} canReadCommitments={canSeeCommitments} ledgerBasis={position.ledgerBasis} onAdjustInDraft={adjustInDraft} onExport={async (payload: BudgetProjectionExport) => {
+          const { buildBudgetProjectionCsv } = await import('@/src/lib/budget/budgetProjectionExport');
           const csv = buildBudgetProjectionCsv(payload, {
             locale: i18n.resolvedLanguage ?? i18n.language,
             allYearsLabel: t('projectDetail.budget.allYearsProjectToDate', 'All years (project to date)'),
@@ -1100,7 +1112,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           });
           const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
           const link = document.createElement('a'); link.href = url; link.download = payload.scope.kind === 'all' ? 'ProjectBudgetComparison.csv' : 'ProjectBudgetForecast.csv'; link.click(); URL.revokeObjectURL(url);
-        }} /></> : <ListState variant="empty" title={t('projectDetail.budget.forecastNeedsActive', 'Activate a budget to view its forecast')} />
+        }} /></React.Suspense> : <ListState variant="empty" title={t('projectDetail.budget.forecastNeedsActive', 'Activate a budget to view its forecast')} />
         }
       />
 
@@ -1168,7 +1180,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         <summary className="touch-target cursor-pointer text-sm font-semibold" onClick={() => setEnforcementOpened(true)}>{t('projectDetail.budget.sourcesEnforcement', 'Sources and budget enforcement')}</summary>
         <div className="mt-3 space-y-3">
           <p className="text-sm text-muted-foreground">{t('projectDetail.budget.sourceDescription', 'Budget totals come from version line items. Spent comes from project finance. Commitments come from qualifying procurement records. Forecasts use the ERP ledger and estimates for the selected client fiscal year.')}</p>
-          {enforcementOpened && <BudgetErpNotice
+          {enforcementOpened && <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetErpNotice
             projectId={projectId}
             activeVersion={activeVersion}
             hasDraft={Boolean(draftVersion)}
@@ -1182,7 +1194,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
                 requestClone(activeVersion.id);
               }
             }}
-          />}
+          /></React.Suspense>}
         </div>
       </details>}
 
@@ -1223,9 +1235,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           {selectedCategory.used !== null && <div className="flex flex-col items-start gap-1.5"><Tooltip content={categoryUtilizationFormula}><span tabIndex={0} className="text-sm font-medium">{t('projectDetail.budget.percentUsed', '% used')}</span></Tooltip><ProgressBar value={Math.round(selectedCategory.used)} showValue aria-label={t('projectDetail.budget.percentUsedFor', '{{category}} percent used', { category: budgetCategoryLabel(selectedCategory.category, t) })} /></div>}
           <section aria-labelledby="budget-records-heading" className="space-y-2">
             <h2 id="budget-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h2>
-            <BudgetOdooCategoryLines projectId={projectId} category={selectedCategory.category} fallback={
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetOdooCategoryLines projectId={projectId} category={selectedCategory.category} fallback={
               <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>
-            } />
+            } /></React.Suspense>
           </section>
           <section aria-labelledby="budget-category-lines-heading" className="space-y-2">
             <h2 id="budget-category-lines-heading" className="text-sm font-semibold">{t('projectDetail.budget.budgetLineItems', 'Budget line items')}</h2>
@@ -1241,7 +1253,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         </div>}
       </Drawer>
 
-      <BudgetVersionsDrawer
+      {(versionsOpen || versionsSeen) && <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetVersionsDrawer
         open={versionsOpen}
         onClose={() => setVersionsOpen(false)}
         versions={versions}
@@ -1257,8 +1269,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         onArchive={requestArchive}
         onClone={requestClone}
         onDeleteDraft={requestDeleteDraft}
-      />
-      {draftVersion && (
+      /></React.Suspense>}
+      {draftVersion && modeSwitchOpen && !authoringRefreshNeeded && (
+        <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <BudgetModeSwitchDialog
           open={modeSwitchOpen && !authoringRefreshNeeded}
           versionId={draftVersion.id}
@@ -1271,8 +1284,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           onConfirm={changeDraftMode}
           onCancel={() => setModeSwitchOpen(false)}
         />
+        </React.Suspense>
       )}
       {pasteOpen && !pasteTargetChanged && draftVersion?.id === pasteTargetId && canPaste && !authoringRefreshNeeded && (
+        <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <BudgetPasteRowsDialog
           key={draftVersion.id}
           onClose={() => setPasteTargetId(null)}
@@ -1286,6 +1301,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           currency={draftVersion.currency || project.currency}
           versionLabel={`${draftVersion.name} · v${draftVersion.version}`}
         />
+        </React.Suspense>
       )}
       {!authoringRefreshNeeded && budgetConfirm}
       <UnsavedChangesDialog
