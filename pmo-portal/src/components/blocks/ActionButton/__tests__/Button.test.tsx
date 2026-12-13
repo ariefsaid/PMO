@@ -7,6 +7,15 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('Button', () => {
 
+  it('activates a compact outline action from the keyboard', async () => {
+    const onClick = vi.fn();
+    render(<Button variant="outline" size="sm" onClick={onClick}>Re-open for correction</Button>);
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Re-open for correction' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
   it('disabled is non-interactive and carries the disabled affordance', async () => {
     const onClick = vi.fn();
     render(

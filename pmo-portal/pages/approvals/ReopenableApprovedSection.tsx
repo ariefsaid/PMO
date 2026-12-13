@@ -1,3 +1,4 @@
+import { Button } from '@/src/components/blocks/ActionButton';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -148,9 +149,9 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                     )}
                   </span>
                   {offerAttest && (
-                    <button
+                    <Button
                       type="button"
-                      className="h-8 rounded-md border border-border px-3 text-control font-medium hover:bg-accent"
+                      variant="outline" size="sm"
                       onClick={() => {
                         setAttestReason('');
                         setAttestFor({
@@ -160,7 +161,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                       }}
                     >
                       {t('approvals.reopen.confirmErpButton', 'Confirm what ERPNext holds')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : inFlight ? (
@@ -168,9 +169,9 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                   {t('approvals.reopen.pushInProgress', 'Push in progress')}
                 </span>
               ) : (
-                <button
+                <Button
                   type="button"
-                  className="h-8 rounded-md border border-border px-3 text-control font-medium hover:bg-accent disabled:opacity-50"
+                  variant="outline" size="sm"
                   disabled={reopeningId === row.id && reopenApproved.isPending}
                   onClick={() => {
                     setReopeningId(row.id);
@@ -231,7 +232,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                   }}
                 >
                   {t('approvals.reopen.action', 'Re-open for correction')}
-                </button>
+                </Button>
               )}
             </AttentionRow>
           );
