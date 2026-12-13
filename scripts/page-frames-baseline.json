@@ -23,9 +23,6 @@
   "pmo-portal/pages/ProcurementDetails.tsx": {
     "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1
   },
-  "pmo-portal/pages/SalesInvoices.tsx": {
-    "<div role=\"alert\" className=\"mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm\">": 1
-  },
   "pmo-portal/pages/ViewBuilderPage.tsx": {
     "className=\"mb-4 rounded-md border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-[13px] text-destructive-text\"": 1
   },

@@ -5,6 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { AttentionRow, QueueSummary } from './AttentionRow';
 
 describe('AttentionRow', () => {
+  it('announces a recovery row and keeps its retry action', () => {
+    render(<AttentionRow role="alert"><span>Options unavailable</span><button>Retry</button></AttentionRow>);
+    expect(screen.getByRole('alert')).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+  });
+
   it('keeps an inline status and its action together', () => {
     render(<AttentionRow layout="inline" data-testid="inline"><span>Waiting</span><button>Confirm</button></AttentionRow>);
     expect(screen.getByTestId('inline')).toHaveClass('rounded-md', 'border', 'p-2.5');
