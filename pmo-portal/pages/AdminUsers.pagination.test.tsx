@@ -185,7 +185,7 @@ const openRowMenu = async (email: string) => {
 const openManagerModal = async (email: string) => {
   await openRowMenu(email);
   await userEvent.click(screen.getByRole('menuitem', { name: /Change manager/i }));
-  return screen.getByRole('dialog');
+  return screen.findByRole('dialog');
 };
 
 beforeEach(() => {
