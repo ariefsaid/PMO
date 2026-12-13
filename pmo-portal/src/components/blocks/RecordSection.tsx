@@ -2,6 +2,11 @@ import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Card } from '@/src/components/shadcn/card';
 
+/** A labelled inset for an editor or other group inside a record. */
+export const InsetSection: React.FC<React.HTMLAttributes<HTMLElement>> = ({ className, ...props }) => (
+  <section className={cn('space-y-3 rounded-lg border border-border p-4', className)} {...props} />
+);
+
 /**
  * RecordSection: the ONE section of a record page. A record page is a header panel plus these panels;
  * nothing sits bare on the page background.

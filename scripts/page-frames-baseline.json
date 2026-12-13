@@ -241,9 +241,6 @@
     "<div className=\"rounded-lg border border-border bg-card p-3\">": 1,
     "{kind === 'count' && <p role=\"note\" className=\"rounded-lg border border-border bg-card p-3 text-control\" data-testid=\"stock-count-who-posts\">{t('count.whoPosts')}</p>}": 1
   },
-  "pmo-portal/pages/stock/StockDocumentAttachments.tsx": {
-    "return <section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.files.title')}>": 1
-  },
   "pmo-portal/pages/stock/StockDocumentDetail.tsx": {
     "<dl className=\"grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-4 text-sm md:grid-cols-4\">": 1
   },
@@ -256,14 +253,8 @@
   "pmo-portal/pages/stock/StockReorder.tsx": {
     "<section aria-labelledby=\"reorder-panel-title\" className=\"mt-6 rounded-lg border border-border bg-card p-4\">": 1
   },
-  "pmo-portal/pages/stock/StockTagsPanel.tsx": {
-    "return <section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.tags.manage')}>": 1
-  },
   "pmo-portal/pages/stock/StockTransferDetail.tsx": {
     "<div className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
-  },
-  "pmo-portal/pages/stock/StockTransferSettings.tsx": {
-    "<section className=\"mt-2 space-y-4 rounded-lg border border-border p-4\" aria-label={t('transferSettings.manage')}>": 1
   },
   "pmo-portal/pages/stock/StockWorkOrderTransfer.tsx": {
     "<li key={l.key} className=\"grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end\">": 1
@@ -271,9 +262,6 @@
   "pmo-portal/pages/stock/StockWorkOrderTransferDetail.tsx": {
     "{ret && <li className=\"rounded-lg border border-border p-3\"><Link className=\"font-medium hover:underline\" to={`/stock/documents/${ret.id}`}>{ret.number}</Link><span className=\"block text-sm text-muted-foreground\">{t('workOrderTransfer.returnHalf')}</span></li>}": 1,
     "{iss && <li className=\"rounded-lg border border-border p-3\"><Link className=\"font-medium hover:underline\" to={`/stock/documents/${iss.id}`}>{iss.number}</Link><span className=\"block text-sm text-muted-foreground\">{t('workOrderTransfer.issueHalf')}</span></li>}": 1
-  },
-  "pmo-portal/pages/stock/WorkOrderIssueThresholdPanel.tsx": {
-    "<section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.materialProgress.setting.manage')}>": 1
   },
   "pmo-portal/pages/stock/WorkOrderMaterialProgressBanner.tsx": {
     "<div role=\"status\" className=\"rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control text-warning-foreground\">": 1
