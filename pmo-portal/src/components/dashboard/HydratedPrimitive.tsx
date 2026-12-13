@@ -76,7 +76,7 @@ export function HydratedPrimitive({
 }: {
   panel: CompiledPanel;
   data: unknown[];
-  listFrame?: { title: string; description?: string; action?: React.ReactNode };
+  listFrame?: { title: string; description?: string; action?: React.ReactNode; emptyTitle?: string };
 }): React.ReactElement | null {
   const { t } = useTranslation();
   const statusLabel = useProjectStatusLabel();
@@ -217,22 +217,23 @@ export function HydratedPrimitive({
   }
 }
 
-function SavedViewTable({ rows, columns, panelId, title, description, action }: {
+function SavedViewTable({ rows, columns, panelId, title, description, action, emptyTitle }: {
   rows: Record<string, unknown>[];
   columns: Column<Record<string, unknown>>[];
   panelId: string;
   title: string;
   description?: string;
   action?: React.ReactNode;
+  emptyTitle?: string;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = React.useState('');
   const query = search.trim().toLocaleLowerCase();
-  const filtered = query ? rows.filter((row) => columns.some((column) => String(row[column.key] ?? '').toLocaleLowerCase().includes(query))) : rows;
+  const filtered = query ? rows.filter((row) => columns.some((column) => formatPrimitiveCellValue(row[column.key]).toLocaleLowerCase().includes(query))) : rows;
   const label = t('viewBuilder:renderer.searchRows', 'Search results');
   return <ListPage title={title} count={filtered.length} countLine={t('viewBuilder:renderer.resultCount', { count: filtered.length })} headerSubtitle={description} primaryAction={action}
     searchConfig={{ value: search, onChange: setSearch, ariaLabel: label, placeholder: label }}>
-    <AutoPagedDataTable rows={filtered} columns={columns} rowKey={(row) => String(row.id ?? JSON.stringify(row))}
+    <AutoPagedDataTable rows={filtered} columns={columns} state={rows.length === 0 ? 'empty' : undefined} emptyTitle={emptyTitle} rowKey={(row) => String(row.id ?? JSON.stringify(row))}
       tableId={`dashboard-${panelId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-table`} />
   </ListPage>;
 }

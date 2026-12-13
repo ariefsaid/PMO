@@ -357,6 +357,31 @@ describe('UserViewRenderer — data states (AC-VR-006..010)', () => {
     }]);
   }
 
+  it('a single-table view keeps the author emptyTitle, and search matches the text the cell shows', async () => {
+    const dtView = {
+      id: 'abc', name: 'Companies', description: null,
+      spec: { version: 1, panels: [{ id: 'p1', primitive: 'DataTable', querySpec: { entity: 'companies', select: ['id', 'name'] } }] },
+      archived_at: null, scope: 'private', org_id: 'org1', user_id: 'u1',
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    };
+    mockUseUserView.mockReturnValue({ data: dtView, isPending: false, isError: false });
+    mockCompile.mockReturnValue([{
+      id: 'p1', primitive: 'DataTable',
+      compiledQuery: { entity: 'companies', resolvedFilters: [], resolvedSelect: ['id', 'name'] },
+      props: { emptyTitle: 'No companies on file' },
+    }]);
+    mockExecute.mockResolvedValue([]);
+    const first = renderRenderer();
+    expect(await screen.findByText('No companies on file')).toBeInTheDocument();
+    first.unmount();
+    mockExecute.mockResolvedValue([{ id: 'c1', name: 1200 }, { id: 'c2', name: 55 }]);
+    renderRenderer();
+    const box = await screen.findByRole('searchbox', { name: /search/i });
+    await userEvent.type(box, '1,200');
+    expect(screen.getByText('1,200')).toBeInTheDocument();
+    expect(screen.queryByText('55')).not.toBeInTheDocument();
+  });
+
   it('AC-VR-011b: StatTiles hydrates one tile per grouped row (label + metric)', async () => {
     setupGrouped('StatTiles');
     mockExecute.mockResolvedValue([{ status: 'Active', cnt: 5 }, { status: 'Closed', cnt: 2 }]);

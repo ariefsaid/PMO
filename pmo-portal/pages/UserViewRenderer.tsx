@@ -222,7 +222,7 @@ const UserViewRenderer: React.FC = () => {
   if (singleTable && singleTableState && !singleTableState.loading && !singleTableState.error) {
     return <div className="flex min-w-0 flex-col gap-4">
       {back}
-      <HydratedPrimitive panel={singleTable} data={singleTableState.data ?? []} listFrame={{ title: view.name, description: view.description ?? undefined, action: viewActions }} />
+      <HydratedPrimitive panel={singleTable} data={singleTableState.data ?? []} listFrame={{ title: view.name, description: view.description ?? undefined, action: viewActions, emptyTitle: singleTable.props?.emptyTitle as string | undefined }} />
     </div>;
   }
 
