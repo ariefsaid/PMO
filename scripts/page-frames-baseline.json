@@ -5,10 +5,6 @@
   "pmo-portal/pages/AdministrationCredits.tsx": {
     "<div className=\"flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-4\">": 1
   },
-  "pmo-portal/pages/Approvals.tsx": {
-    "className=\"space-y-2 rounded-lg border border-border bg-card p-4\"": 1,
-    "className=\"mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-waiting-surface px-4 py-3\"": 1
-  },
   "pmo-portal/pages/BillingBoard.tsx": {
     "className=\"block min-h-11 rounded-md border border-border bg-card p-3 text-control hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2\"": 1
   },

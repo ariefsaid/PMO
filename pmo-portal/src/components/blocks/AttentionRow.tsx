@@ -8,3 +8,18 @@ export function AttentionRow({ className, ...props }: React.HTMLAttributes<HTMLD
     className,
   )} {...props} />;
 }
+
+/** A queue's waiting count or caught-up state, with room for its own actions. */
+export function QueueSummary({ tone, layout = 'split', className, ...props }: React.HTMLAttributes<HTMLDivElement> & {
+  tone: 'waiting' | 'empty';
+  layout?: 'split' | 'inline';
+}) {
+  return <div className={cn(
+    'rounded-lg',
+    tone === 'empty' ? 'space-y-2 border border-border bg-card p-4' : 'bg-waiting-surface',
+    tone === 'waiting' && (layout === 'split'
+      ? 'flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3'
+      : 'flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 p-4'),
+    className,
+  )} {...props} />;
+}

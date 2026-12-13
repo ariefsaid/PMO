@@ -1,3 +1,4 @@
+import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -432,7 +433,7 @@ const MyTasks: React.FC = () => {
     }}>{tasksT('myTasks.clearFilters', 'Clear filters')}</Button>}
   </>;
   const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
-    <div data-testid="my-tasks-waiting-summary" className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-waiting-surface p-4">
+    <QueueSummary tone="waiting" layout="inline" data-testid="my-tasks-waiting-summary">
       <span data-testid="my-tasks-open-count" aria-label={`${openTaskCount} ${t('myTasks.openTasks', 'Open tasks')}`} className="text-metric font-semibold tabular-nums text-foreground">{openTaskCount}</span>{' '}
       <span aria-hidden="true" className="text-control font-medium text-foreground">{t('tasks:myTasks.openTasksShort', 'Open')}</span>
       {lateTasks.length > 0 && <>{' '}<span aria-hidden="true" className="text-muted-foreground">·</span>{' '}
@@ -440,7 +441,7 @@ const MyTasks: React.FC = () => {
           aria-label={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`} title={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`}>
           {lateTasks.length} {t('myTasks.overdue', 'Overdue')}
         </StatusPill></>}
-    </div>
+    </QueueSummary>
   ) : undefined;
   const noProjectGroupKey = '__no-project__';
   const groupKey = (task: MyTask) => groupBy === 'project'

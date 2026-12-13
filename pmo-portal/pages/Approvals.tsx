@@ -1,3 +1,4 @@
+import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -388,17 +389,14 @@ const ApprovalsPageBody: React.FC = () => {
     <div className="min-w-0 p-3">
 
       {allCaughtUp ? (
-        <div
-          className="space-y-2 rounded-lg border border-border bg-card p-4"
-          data-testid="approvals-caught-up"
-        >
+        <QueueSummary tone="empty" data-testid="approvals-caught-up">
           <div className="text-[16px] font-semibold">
             {t('approvals.caughtUp.title', 'You’re all caught up')}
           </div>
           <p className="max-w-[60ch] text-control text-muted-foreground">
             {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
           </p>
-        </div>
+        </QueueSummary>
       ) : activeScope !== 'all' && activeScope !== 'procurement' && activeScope !== 'timesheets' ? (
         <div className="space-y-5">
           {activeScope === 'expense' && canShowExpenses && <ExpenseClaimApprovalSection />}
@@ -450,10 +448,7 @@ const ApprovalsPageBody: React.FC = () => {
             className="min-w-0"
           >
             {/* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */}
-            <div
-              data-testid="approvals-waiting-summary"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-waiting-surface px-4 py-3"
-            >
+            <QueueSummary tone="waiting" data-testid="approvals-waiting-summary" className="mb-4">
               <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
                 <span data-testid="approvals-waiting-count" className="text-metric font-semibold tabular-nums">
                   {activeScope === 'all'
@@ -466,7 +461,7 @@ const ApprovalsPageBody: React.FC = () => {
                 {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && <TimesheetBulkSelect controller={timesheetBulk} />}
                 {(activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement && <ProcurementBulkSelect controller={procurementBulk} />}
               </div>
-            </div>
+            </QueueSummary>
 
             {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && (
               <>
