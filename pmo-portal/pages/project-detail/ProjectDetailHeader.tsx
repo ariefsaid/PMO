@@ -317,6 +317,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const { archive, remove, setContractValue } = useProjectMutations();
   const navigate = useNavigate();
   const isDesktopHeader = useIsDesktop();
+  const showInlineFacts = useIsDesktop(640);
   const detailsPopupRef = useRef<HTMLDivElement>(null);
   // Below this width the actions leave the name too little room beside its status, so the status drops under the name.
   const isWideHeader = useIsDesktop(1280);
@@ -676,7 +677,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
           <span className="-my-3 -mr-1.5 ml-auto shrink-0">{detailsPanel}</span>
         </span>
       ) : identityLine}
-      <div className="max-sm:hidden">{facts}</div>
+      {showInlineFacts && <div className="max-sm:hidden">{facts}</div>}
     </div>
   );
   const actions = compact ? (

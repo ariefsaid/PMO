@@ -30,14 +30,12 @@ import ProjectGantt from '../ProjectGantt';
 // The ReUI calendar is ~100 KB; only the Calendar view pays for it.
 const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
 import TaskBoard from './TaskBoard';
-import TaskFormModal from './TaskFormModal';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import MilestoneGroupedList, { type TaskRowMenuItem, type TaskSelection } from './MilestoneGroupedList';
 import TasksGrid from './TasksGrid';
 import { ListFilterChips } from '../../lists/ListFilterChips';
 import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
-import TaskRecordDrawer from './TaskRecordDrawer';
 import type { TaskTreeView } from './TaskList';
 import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus } from './TasksToolbar';
 import { tasksToolbar } from './tasksBlockConfig';
@@ -51,6 +49,8 @@ import {
 } from './tasksListView';
 
 import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
+const TaskRecordDrawer = React.lazy(() => import('./TaskRecordDrawer'));
+const TaskFormModal = React.lazy(() => import('./TaskFormModal'));
 /** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
 const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 
@@ -825,7 +825,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         </div>
       )}
 
-      <TaskRecordDrawer
+      {selectedTask && <React.Suspense fallback={null}><TaskRecordDrawer
         task={selectedTask}
         allTasks={all}
         projectId={projectId}
@@ -847,11 +847,12 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canSetStatus: canSetStatus(selectedTask),
           onMarkDone: async (task) => { await onStatusChange(task, 'Done'); },
         } : undefined}
-      />
+      /></React.Suspense>}
 
       {/* Create / edit modal */}
       {fromTemplate && <CreateFromTemplateDialog projectId={projectId} onClose={() => setFromTemplate(false)} />}
       {formTarget && (formTarget.task ? canEditTask(formTarget.task) : canCreate) && (
+        <React.Suspense fallback={null}>
         <TaskFormModal
           key={formTarget.task?.id ?? 'new'}
           task={formTarget.task}
@@ -899,6 +900,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             toast(headline, detail, 'warning');
           }}
         />
+        </React.Suspense>
       )}
 
       {moveTarget && canEditTask(moveTarget) && (
