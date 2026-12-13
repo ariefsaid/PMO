@@ -32,7 +32,7 @@ describe('KPITile', () => {
   });
 
   it('opens the figure explanation without following the tile link', async () => {
-    render(<MemoryRouter><KPITile label="Pipeline" value="$1" to="/projects" help="Weighted opportunities." /></MemoryRouter>);
+    render(<MemoryRouter><KPITile tone="blue" label="Pipeline" value="$1" to="/projects" help="Weighted opportunities." /></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: /help: pipeline/i }));
     expect(await screen.findByText('Weighted opportunities.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/projects');
