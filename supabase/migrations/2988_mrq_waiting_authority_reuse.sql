@@ -1,3 +1,8 @@
+-- drops: mrq_waiting_for_me() | "declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid();" | the step authority is computed once per distinct step and reused
+-- drops: mrq_waiting_for_me() | "select r.id as request_id, s.position, s.role, s.job_role, s.label, a.acting_for, r.submitted_at, r.round, s.id as step_id" | the step authority is computed once per distinct step and reused
+-- drops: mrq_waiting_for_me() | "cross join lateral public.mrq_step_authority(v_org, v_uid, s.role, s.job_role, r.created_by," | the step authority is computed once per distinct step and reused
+-- drops: mrq_waiting_for_me() | "public.mrq_pinned_to(r.project_id, s.position, s.role, s.job_role)) a" | the step authority is computed once per distinct step and reused
+-- drops: mrq_waiting_for_me() | "where r.org_id = v_org and r.status = 'pending' and r.created_by <> v_uid and a.ok" | the step authority is computed once per distinct step and reused
 -- Material-request queue: reuse identical pin and authority lookups across open requests.
 -- When the caller has any unrevoked stand-in, the author remains part of the authority key.
 -- Rollback: rollback/2988_mrq_waiting_authority_reuse_down.sql.

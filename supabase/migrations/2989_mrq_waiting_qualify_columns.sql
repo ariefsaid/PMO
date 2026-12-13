@@ -1,3 +1,6 @@
+-- drops: mrq_waiting_for_me() | "from (select distinct project_id, position, role, job_role from candidates) d" | columns are qualified to remove an ambiguous reference; same rows
+-- drops: mrq_waiting_for_me() | "select distinct role, job_role, pin, case when v_has_stand_ins then created_by end as author" | columns are qualified to remove an ambiguous reference; same rows
+-- drops: mrq_waiting_for_me() | "from inputs" | columns are qualified to remove an ambiguous reference; same rows
 -- Qualify queue columns that share output parameter names.
 -- Material-request queue: reuse identical pin and authority lookups across open requests.
 -- When the caller has any unrevoked stand-in, the author remains part of the authority key.

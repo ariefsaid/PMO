@@ -1,3 +1,4 @@
+-- drops: my_home_needs(user_role,boolean) | "select array_agg(p.id) into v_ids from public.procurements p" | the candidate ids are read from the shared candidate source
 -- Keep home candidate rows consistent with the existing procurement view.
 -- Rollback: rollback/2991_home_procurement_candidates_down.sql.
 create or replace function public.my_home_needs(p_home_role user_role default null, p_waits_only boolean default false)

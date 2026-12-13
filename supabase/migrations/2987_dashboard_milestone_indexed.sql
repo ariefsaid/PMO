@@ -1,3 +1,10 @@
+-- drops: get_executive_dashboard() | "left join public.tasks t on (" | the milestone task join is rewritten to an indexed form with the same rows
+-- drops: get_executive_dashboard() | "t.milestone_id = m.id" | the milestone task join is rewritten to an indexed form with the same rows
+-- drops: get_executive_dashboard() | "or exists (" | the milestone task join is rewritten to an indexed form with the same rows
+-- drops: get_executive_dashboard() | "select 1 from public.task_groups g" | the milestone task join is rewritten to an indexed form with the same rows
+-- drops: get_executive_dashboard() | "where g.id = t.task_group_id and g.milestone_id = m.id and g.archived_at is null" | the milestone task join is rewritten to an indexed form with the same rows
+-- drops: get_executive_dashboard() | ") and t.archived_at is null" | the milestone task join is rewritten to an indexed form with the same rows
+-- drops: get_executive_dashboard() | ")" | the milestone task join is rewritten to an indexed form with the same rows
 -- Avoid comparing each visible task against every milestone. Both paths retain caller RLS,
 -- and UNION counts a task linked both directly and through its group once.
 -- Rollback: rollback/2987_dashboard_milestone_indexed_down.sql.
