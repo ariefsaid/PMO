@@ -54,6 +54,13 @@ describe('StatusNotice', () => {
     expect(notice).toContainElement(screen.getByRole('link', { name: 'purchase' }));
   });
 
+  it('keeps a plain inset announcement and its role together', () => {
+    render(<StatusNotice tone="plain" density="inset" flow role="note">Another person posts this count.</StatusNotice>);
+    const notice = screen.getByRole('note');
+    expect(notice).toHaveClass('rounded-lg', 'p-3', 'bg-card');
+    expect(notice).toHaveTextContent('Another person posts this count.');
+  });
+
   it('supports a roomy warning with a retry action and a clear announcement', () => {
     render(<StatusNotice tone="warning" density="roomy" role="status"><span>Calendar incomplete</span><button>Retry</button></StatusNotice>);
     const notice = screen.getByRole('status');
