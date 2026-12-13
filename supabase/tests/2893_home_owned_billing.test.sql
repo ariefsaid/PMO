@@ -490,17 +490,39 @@ begin
   return jsonb_build_object('sources', v_sources, 'failed', v_failed, 'counts', v_counts);
 end $$;
 
+-- Many eligible invoices on a different PM's project make an unscoped billed-work read observable without timing it.
+set local session_replication_role=replica;
+insert into sales_invoices(id,org_id,project_id,status,pmo_native,tax_treatment,tax_amount,amount,currency,native_lines)
+select md5('s23-other-invoice-'||n)::uuid,'00000000-0000-0000-0000-000000000001',
+ '26800000-0000-0000-0000-0000000000c2','Paid',true,'exclusive',0,100,'IDR','[]'::jsonb
+from generate_series(1,2000) n;
+set local session_replication_role=origin;
 select set_config('request.jwt.claims','{"sub":"26800000-0000-0000-0000-0000000000b4","role":"authenticated"}',true);
 set local role authenticated;
 create function pg_temp.check_home() returns setof text language plpgsql as $$
-declare t timestamptz; result jsonb;
+declare result jsonb; current_plan jsonb; previous_plan jsonb; current_blocks bigint; previous_blocks bigint;
 begin
- t:=clock_timestamp(); result:=public.my_home_needs();
- return next ok(clock_timestamp()-t < interval '1800 milliseconds','S23 live PM snapshot completes within 1800ms');
+ -- Warm both bodies first; shared hits plus reads count logical buffer work independently of I/O and wall time.
+ perform public.my_home_needs();
+ perform public.s23_previous_home();
+ execute 'explain (analyze,buffers,format json) select public.my_home_needs()' into current_plan;
+ execute 'explain (analyze,buffers,format json) select public.s23_previous_home()' into previous_plan;
+ current_blocks:=coalesce((current_plan#>>'{0,Plan,Shared Hit Blocks}')::bigint,0)
+   + coalesce((current_plan#>>'{0,Plan,Shared Read Blocks}')::bigint,0);
+ previous_blocks:=coalesce((previous_plan#>>'{0,Plan,Shared Hit Blocks}')::bigint,0)
+   + coalesce((previous_plan#>>'{0,Plan,Shared Read Blocks}')::bigint,0);
+ return next diag(format('S23 PM snapshot buffer work: scoped %s, previous %s',current_blocks,previous_blocks));
+ return next ok(current_blocks * 2 < previous_blocks,'S23 PM snapshot uses less than half the previous buffer work');
+ result:=public.my_home_needs();
  return next is(jsonb_array_length(result->'sources'->'billingSteps'),1,'S23 owner receives the waiting billing step');
  return next is(result,public.s23_previous_home(),'S23 complete snapshot equals previous body with live stages and attachment');
 end $$;
 select * from pg_temp.check_home();
+reset role;
+set local session_replication_role=replica;
+delete from sales_invoices where id in (select md5('s23-other-invoice-'||n)::uuid from generate_series(1,2000) n);
+set local session_replication_role=origin;
+set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"26800000-0000-0000-0000-0000000000b9","role":"authenticated"}',true);
 select is(public.my_home_needs()->'sources'->'billingSteps','[]'::jsonb,'S23 another organization sees no billing pointer');
 reset role;
