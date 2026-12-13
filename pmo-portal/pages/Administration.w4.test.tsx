@@ -22,12 +22,13 @@ describe('locked administration page', () => {
     expect(screen.getByText('Exchange rates are available to Finance and Admin.')).toBeInTheDocument();
   });
 
-  it('keeps the current section and All settings in the phone picker', () => {
+  it('shows the current section and keeps All settings in the phone picker', () => {
     viewport.desktop = false;
     render(<MemoryRouter initialEntries={['/administration/exchange-rates']}><Administration /></MemoryRouter>);
     const picker = screen.getByRole('combobox', { name: 'Administration sections' });
-    expect(picker).toHaveValue('');
-    expect(within(picker).queryByRole('option', { name: 'Exchange rates' })).not.toBeInTheDocument();
+    // The picker shows the page the person is on, even when the section is not in the offered list.
+    expect(picker).toHaveValue('exchange-rates');
+    expect(within(picker).getByRole('option', { name: 'Exchange rates' })).toBeInTheDocument();
     expect(within(picker).getByRole('option', { name: 'All settings' })).toHaveValue('all-settings');
     expect(screen.queryByRole('link', { name: 'All settings' })).not.toBeInTheDocument();
     viewport.desktop = true;

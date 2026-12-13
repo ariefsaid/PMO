@@ -892,7 +892,6 @@ describe('MeetingDetail — states', () => {
 
   it.each([
     ['loading', { isPending: true, isError: false, data: null }],
-    ['not-found', { isPending: false, isError: false, data: null }],
     ['error', { isPending: false, isError: true, data: null }],
   ])('#707: the %s state shows the Back bar only at phone width (hidden on desktop)', (_n, s) => {
     Object.assign(meetingState, s);
@@ -900,6 +899,14 @@ describe('MeetingDetail — states', () => {
     const bar = screen.getByRole('button', { name: /^back to /i }).parentElement!;
     expect(bar.className).toContain('hidden');
     expect(bar.className).toContain('max-[1100px]:flex');
+  });
+
+  it('the not-found state is the shared framed empty state with one control that names where it goes', () => {
+    Object.assign(meetingState, { isPending: false, isError: false, data: null });
+    renderPage('Engineer');
+    const back = screen.getByRole('button', { name: /^back to /i });
+    expect(screen.getByTestId('meeting-not-found').firstElementChild!.className).toContain('min-h-64');
+    expect(back.parentElement!.className).not.toContain('hidden');
   });
 
   it('Admin header menu carries Archive + Delete', async () => {

@@ -41,7 +41,8 @@ const SafetyDayForm: React.FC = () => {
   const back = <div className="mb-3.5 hidden max-[920px]:block"><Button variant="outline" onClick={() => navigate(-1)}>{t('form.back', 'Back')}</Button></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('form.error', "Couldn't load this safety day")} onRetry={() => void query.refetch()} /></>);
-  if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('form.notFound', 'Safety day not found')} /></>);
+  if (!query.data) return <ListState variant="empty" framed icon="reports" title={t('form.notFound', 'Safety day not found')}
+    action={{ label: t('common:shell.backBar.label', 'Back to {{label}}', { label: t('summary.title', 'Safety summary') }), onClick: () => navigate('/safety') }} />;
   return <SafetyDayRecord detail={query.data} />;
 };
 
