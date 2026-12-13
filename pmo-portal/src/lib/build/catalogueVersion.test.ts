@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { catalogueBase, catalogueHash } from './catalogueVersion';
+import { catalogueBase, catalogueHash, versionedCatalogues } from './catalogueVersion';
 import { catalogueBackend } from '../i18n';
 
 function tmpLocales(files: Record<string, string>): string {
@@ -35,6 +35,23 @@ describe('versioned language catalogues', () => {
     expect(catalogueBase(a)).not.toBe(catalogueBase(changed));
     expect(catalogueBase(a)).not.toBe(catalogueBase(changedIndonesian));
     expect(catalogueBase(a)).toMatch(/^\/catalogues\/[0-9a-f]{12}$/);
+  });
+
+  it('publishes versioned catalogues in the configured build output', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-output-'));
+    try {
+      const locales = path.join(root, 'public/locales');
+      fs.mkdirSync(path.join(locales, 'en'), { recursive: true });
+      fs.writeFileSync(path.join(locales, 'en/common.json'), '{"hello":"Hello"}');
+      const out = path.join(root, 'custom-output');
+      fs.mkdirSync(out);
+      const plugin = versionedCatalogues(root);
+      (plugin.configResolved as (config: unknown) => void)({ root, build: { outDir: out } });
+      (plugin.closeBundle as () => void)();
+      expect(fs.readFileSync(path.join(out, catalogueBase(locales), 'en/common.json'), 'utf8')).toBe('{"hello":"Hello"}');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('the shipped catalogues hash to a stable non-empty address', () => {

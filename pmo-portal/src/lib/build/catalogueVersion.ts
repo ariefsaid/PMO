@@ -38,8 +38,10 @@ export function catalogueBase(localesDir: string): string {
  */
 export function versionedCatalogues(root: string): Plugin {
   const localesDir = path.join(root, 'public/locales');
+  let outDir = path.join(root, 'dist');
   return {
     name: 'versioned-catalogues',
+    configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         const match = req.url?.match(new RegExp(`^${CATALOGUE_PREFIX}/[0-9a-f]+/(.*)$`));
@@ -48,7 +50,6 @@ export function versionedCatalogues(root: string): Plugin {
       });
     },
     closeBundle() {
-      const outDir = path.join(root, 'dist');
       if (!fs.existsSync(outDir)) return;
       fs.cpSync(localesDir, path.join(outDir, catalogueBase(localesDir)), { recursive: true });
     },
