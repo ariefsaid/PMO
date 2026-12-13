@@ -25,7 +25,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
   const orgName = useOrgName();
   const validId = Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
   const wo = useWorkOrder(validId ? id : undefined);
-  const q = useWorkOrderMaterialCompletion(id, validId && Boolean(wo.data));
+  const q = useWorkOrderMaterialCompletion(id, validId);
   const loc = getNumberLocale();
   const back = () => navigate(id ? `/work-orders/${id}` : '/projects');
   const notFound = <AccessDenied variant="notFound" title={t('materialCompletion.notFound')} sub={t('materialCompletion.notFoundSub')} backLabel={t('materialCompletion.backToOrders')} onBack={() => navigate('/work-orders')} />;
