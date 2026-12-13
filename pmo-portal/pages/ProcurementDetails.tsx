@@ -1199,7 +1199,7 @@ const ProcurementDetails: React.FC = () => {
       />}
 
       {mainAction && isNarrow && (
-        <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-40 border-t border-border bg-card p-3 shadow-[0_-2px_10px_hsl(var(--foreground)/0.06)] sm:hidden">
+        <MobileActionBar dock="phone">
           <div className="mx-auto flex max-w-3xl gap-2">
             {returnAction && mainAction.to === 'Approved' && (
               <Button variant="outline" className="min-h-11 flex-1" onClick={() => onActionClick(returnAction)}>{returnAction.label}</Button>

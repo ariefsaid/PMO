@@ -35,9 +35,6 @@
     "<div role=\"status\" className=\"mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control\">": 1,
     "<section key={w.id} role=\"group\" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className=\"rounded-lg border border-border bg-card p-3\">": 1
   },
-  "pmo-portal/pages/MaterialRequestDetail.tsx": {
-    "primaryAction={canDecide ? <MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex gap-2 border-t border-border bg-card p-3 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0\"><Button variant=\"primary\" onClick={() => setDialog({ kind: 'approve' })}><Icon name=\"check\" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>": 1
-  },
   "pmo-portal/pages/MaterialRequestNew.tsx": {
     "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1,
     "<div key={l.key} className=\"space-y-2 rounded-md border border-border p-3\" data-testid=\"mrq-line\">": 1
@@ -46,8 +43,7 @@
     "headerSecondaryActions={<Link to=\"/material-requests/settings\" className=\"inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-control text-primary-text hover:bg-accent\"><Icon name=\"admin\" />{t('list.settings', 'Approval settings')}</Link>}": 1
   },
   "pmo-portal/pages/ProcurementDetails.tsx": {
-    "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1,
-    "<MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-40 border-t border-border bg-card p-3 shadow-[0_-2px_10px_hsl(var(--foreground)/0.06)] sm:hidden\">": 1
+    "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1
   },
   "pmo-portal/pages/ProjectBudget.tsx": {
     "{canViewBudgetEnforcement && <details className=\"rounded-lg border border-border bg-card p-3 sm:p-4\">": 1
@@ -252,9 +248,6 @@
   },
   "pmo-portal/pages/stock/StockReorder.tsx": {
     "<section aria-labelledby=\"reorder-panel-title\" className=\"mt-6 rounded-lg border border-border bg-card p-4\">": 1
-  },
-  "pmo-portal/pages/stock/StockTransferDetail.tsx": {
-    "<div className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
   },
   "pmo-portal/pages/stock/StockWorkOrderTransfer.tsx": {
     "<li key={l.key} className=\"grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end\">": 1
