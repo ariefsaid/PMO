@@ -914,7 +914,7 @@ describe('AC-805: Approve/Reject notes input (OD-PROC-1 optional Notes)', () => 
   it('AC-805 / IxD: an approver can enter an optional note beside the approval action', () => {
     detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-other' };
     renderPage();
-    expect(screen.getByTestId('procurement-notes-input')).toBeInTheDocument();
+    expect(screen.getByLabelText(/approval note \(optional\)/i)).toBe(screen.getByTestId('procurement-notes-input'));
   });
 });
 

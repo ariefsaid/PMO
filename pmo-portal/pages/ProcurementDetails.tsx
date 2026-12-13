@@ -25,7 +25,7 @@ import { RecordMenu, type RecordMenuItem } from '@/src/components/templates/Reco
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
-import { Combobox } from '@/src/components/blocks/fields';
+import { Combobox, TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -792,9 +792,7 @@ const ProcurementDetails: React.FC = () => {
   // The approver's decision: the limit and separation-of-duties facts read as one line, then the optional note.
   const decidesHere = mainAction?.to === 'Approved';
   const decisionLine = [approverLimitLine, budgetUsedLine, decisionContextNote].filter(Boolean);
-  const approvalNote = mainAction?.to === 'Approved' && <label key="approval-note" className="block max-w-xl text-control font-medium text-foreground">{t('procurementRecord:approval.note', 'Approval note (optional)')}
-    <textarea data-testid="procurement-notes-input" value={notesInput} onChange={(event) => setNotesInput(event.target.value)} rows={2} className="mt-1 block w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" />
-  </label>;
+  const approvalNote = mainAction?.to === 'Approved' && <TextArea key="approval-note" label={t('procurementRecord:approval.note', 'Approval note (optional)')} data-testid="procurement-notes-input" value={notesInput} onChange={setNotesInput} rows={2} wrapperClassName="max-w-xl" />;
   const headerNotes = [
     mutationError && <StatusNotice tone="error" subtle role="alert" key="error" data-testid="procurement-mutation-error">{mutationError}</StatusNotice>,
     waitingNote && <p key="waiting" data-testid="procurement-waiting" className="text-control text-muted-foreground">{waitingNote}</p>,
