@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { FilterBar } from '@/src/components/blocks/FilterBar';
+import { ActiveContextFilter } from '@/src/components/blocks/ActiveContextFilter';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { salesInvoiceStatusLabel, type StatusFilter } from './salesInvoiceListModel';
@@ -116,35 +117,20 @@ const SalesInvoicesFilters: React.FC<{
       />}
       <div data-testid="invoice-filter-group" className={embedded ? (isDesktop ? 'flex shrink-0 items-center gap-2' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2') : 'mt-2 flex flex-wrap items-end gap-2'}>
         {requestedCustomerId && (
-          <div data-testid="customer-filter" className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5">
-            <span role="status" className="min-w-0 break-words text-sm">
-              {t('dashboard.uxs36CustomerFilterLabel', 'Customer')}: <span className="font-medium">
-                {selectedCustomerLabel ?? (customerOptionsPending
-                  // #1175: a still-loading option request has not decided anything yet — claim
-                  // "loading", not "unavailable", until it resolves.
-                  ? t('dashboard.uxs36CustomerFilterLoading', 'Loading customer…')
-                  : t('dashboard.uxs36CustomerFilterUnavailable', 'Selected customer is unavailable'))}
-              </span>
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClearCustomer}
-            >{t('dashboard.uxs36CustomerFilterClear', 'Clear customer filter')}</Button>
-          </div>
+          <ActiveContextFilter data-testid="customer-filter"
+            label={t('dashboard.uxs36CustomerFilterLabel', 'Customer')}
+            value={selectedCustomerLabel ?? (customerOptionsPending
+              ? t('dashboard.uxs36CustomerFilterLoading', 'Loading customer…')
+              : t('dashboard.uxs36CustomerFilterUnavailable', 'Selected customer is unavailable'))}
+            clearLabel={t('dashboard.uxs36CustomerFilterClear', 'Clear customer filter')}
+            onClear={onClearCustomer} />
         )}
         {contextualProjectId && (
-          <div data-testid="project-filter" className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5">
-            <span role="status" className="min-w-0 break-words text-sm">
-              {t('financeCopy.project', 'Project')}: <span className="font-medium">
-                {selectedProjectLabel ?? t('financeCopy.projectUnavailable', 'Project details unavailable')}
-              </span>
-            </span>
-            <Button type="button" variant="ghost" size="sm" onClick={onClearProject}>
-              {t('finance:invoices.clearProject', 'Clear project filter')}
-            </Button>
-          </div>
+          <ActiveContextFilter data-testid="project-filter"
+            label={t('financeCopy.project', 'Project')}
+            value={selectedProjectLabel ?? t('financeCopy.projectUnavailable', 'Project details unavailable')}
+            clearLabel={t('finance:invoices.clearProject', 'Clear project filter')}
+            onClear={onClearProject} />
         )}
         <Button
           type="button"

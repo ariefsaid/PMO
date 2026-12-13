@@ -8,11 +8,15 @@ import { I18nextProvider } from 'react-i18next';
 const analytics = vi.hoisted(() => ({ trackEmptyStateSeen: vi.fn() }));
 vi.mock('@/src/lib/analytics', () => ({ trackEmptyStateSeen: analytics.trackEmptyStateSeen }));
 
-import { ListState, type ListStateProps } from '../ListState';
+import { InlineEmptyState, ListState, type ListStateProps } from '../ListState';
 import enCommon from '../../../../public/locales/en/common.json';
 import idCommon from '../../../../public/locales/id/common.json';
 
 describe('ListState', () => {
+  it('renders an inline empty message without losing its content', () => {
+    render(<InlineEmptyState>No activity logged yet.</InlineEmptyState>);
+    expect(screen.getByText('No activity logged yet.')).toHaveClass('border-dashed', 'text-center');
+  });
   it('partial: announces an incomplete result and keeps its recovery action available', async () => {
     const onLoadMore = vi.fn();
     render(

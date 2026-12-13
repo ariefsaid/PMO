@@ -13,6 +13,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
@@ -336,10 +337,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
         {report.status === 'returned' && (
-          <div role="status" className="rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3" data-testid="dsr-returned">
-            <div className="font-semibold text-warning-foreground">{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</div>
-            <div className="text-foreground">{report.returned_reason}</div>
-          </div>
+          <DecisionNotice tone="returned" data-testid="dsr-returned"
+            title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
+            reason={report.returned_reason} />
         )}
 
         <RecordSection title={t('progress.title', 'Progress')} data-testid="dsr-progress">

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Input } from '@/src/components/shadcn/input';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useBudgetArchiveTargets, useBudgetMutations, useBudgetActivationPrecheck } from '@/src/hooks/useBudget';
 import { repositories } from '@/src/lib/repositories';
@@ -333,13 +334,13 @@ const renderNewVersionForm = ({ onSubmit, onCancel, value, onChange, t }: {
 }) => {
   return (
     <Toolbar standalone className="items-center">
-    <input
+    <Input
       type="text"
       aria-label={t('financeCopy.versionName', "Version name")}
       placeholder={t('financeCopy.versionNameEGBudgetV1', "Version name (e.g. Budget v1)")}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-8 flex-1 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="min-w-56 flex-1"
       autoFocus
     />
     <Button variant="primary" onClick={() => value.trim() && onSubmit(value.trim())} disabled={!value.trim()}>

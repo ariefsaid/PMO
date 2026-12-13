@@ -1,3 +1,4 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -80,7 +81,7 @@ const MaterialAllowanceModal: React.FC<MaterialAllowanceModalProps> = ({ project
       {list.data && (mine.length === 0
         ? <p className="text-sm text-muted-foreground">{t('allowance.none')}</p>
         : (
-          <ul aria-label={t('allowance.title')} className="divide-y divide-border rounded-md border border-border">
+          <FramedList aria-label={t('allowance.title')}>
             {mine.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate">{label(a.itemId)}</span>
@@ -90,7 +91,7 @@ const MaterialAllowanceModal: React.FC<MaterialAllowanceModalProps> = ({ project
                   onClick={() => setClearFor({ id: a.id, item: label(a.itemId) })}>{t('allowance.clear')}</Button>
               </li>
             ))}
-          </ul>
+          </FramedList>
         ))}
       <FormGrid>
         <ItemPicker label={t('allowance.item')} value={itemId} onChange={pickItem} required />

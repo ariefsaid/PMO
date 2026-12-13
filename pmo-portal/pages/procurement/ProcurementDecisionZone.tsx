@@ -1,4 +1,4 @@
-import { DateField } from '@/src/components/blocks/fields';
+import { DateField, TextArea } from '@/src/components/blocks/fields';
 import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 /**
@@ -254,21 +254,17 @@ export const ProcurementDecisionZone: React.FC<ProcurementDecisionZoneProps> = (
           )}
 
           {showNotes && notesRevealed && (
-            <div className="flex max-w-md flex-col gap-1">
-              <label htmlFor="procurement-notes-input" className="text-sm font-semibold text-muted-foreground">
-                {tProcurement('decisionZone.notes', 'Notes')} <span className="font-normal">({tProcurement('decisionZone.optional', 'optional')})</span>
-              </label>
-              <textarea
+              <TextArea
                 id="procurement-notes-input"
                 data-testid="procurement-notes-input"
                 rows={2}
                 autoFocus
+                label={<>{tProcurement('decisionZone.notes', 'Notes')} <span className="font-normal">({tProcurement('decisionZone.optional', 'optional')})</span></>}
                 value={notesInput}
-                onChange={(e) => setNotesInput(e.target.value)}
+                onChange={setNotesInput}
                 placeholder={tProcurement('decisionZone.notePlaceholder', 'Add a note for the approval or rejection…')}
-                className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                wrapperClassName="max-w-md"
               />
-            </div>
           )}
 
           {/* O3 (AC-W3-O3): inline VI capture replaces the "Mark Vendor Invoiced" button

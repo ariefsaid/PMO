@@ -84,7 +84,7 @@ export interface LineItemsSectionProps {
 }
 const CellInput: React.FC<React.ComponentPropsWithRef<'input'> & { numeric?: boolean; createForm?: boolean }> = ({ numeric, createForm, className = '', ...rest }) => (
   <Input {...rest} type="text" inputMode={numeric ? 'decimal' : undefined}
-    className={(createForm ? 'h-[var(--control-height)] max-sm:min-h-11 max-sm:text-base ' : 'h-8 ') + 'w-full rounded-md border border-input bg-card px-2 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ' + (numeric ? 'tabular text-right ' : '') + className} />
+    className={(createForm ? 'max-sm:min-h-11 max-sm:text-base ' : '') + (numeric ? 'tabular text-right ' : '') + className} />
 );
 
 const CREATE_ADD_ROW_ID = '__create_line_item__' as const;

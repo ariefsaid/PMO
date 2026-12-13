@@ -1,3 +1,4 @@
+import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -251,7 +252,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
                 {(acceptances.data ?? []).map((a) => {
                   const isDraft = a.status === 'Draft';
                   return (
-                    <li key={a.id} className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
+                    <FramedListItem key={a.id} compact className="text-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold tabular">{formatDay(a.acceptance_date)}</span>
                         <StatusPill record="acceptance" state={a.status} />
@@ -270,7 +271,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
                           </Button>
                         </div>
                       )}
-                    </li>
+                    </FramedListItem>
                   );
                 })}
               </ul>

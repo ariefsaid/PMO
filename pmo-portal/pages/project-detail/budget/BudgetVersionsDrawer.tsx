@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { SelectField } from '@/src/components/blocks/fields';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { BudgetDocumentLinks } from '@/src/components/m365/BudgetDocumentLinks';
 import type { BudgetVersionWithItems } from '@/src/lib/db/budgets';
@@ -127,18 +128,18 @@ export default function BudgetVersionsDrawer({
             {comparing && (
               <div className="mt-3 space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-                    {t('projectDetail.budget.versionA', 'Version A')}
-                    <select aria-label={t('projectDetail.budget.versionA', 'Version A')} value={versionAId} onChange={(event) => setVersionA(event.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground">
-                      {versions.map((version) => <option key={version.id} value={version.id}>v{version.version} · {version.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1 text-sm font-medium text-muted-foreground">
-                    {t('projectDetail.budget.versionB', 'Version B')}
-                    <select aria-label={t('projectDetail.budget.versionB', 'Version B')} value={versionBId} onChange={(event) => setVersionB(event.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground">
-                      {versions.map((version) => <option key={version.id} value={version.id}>v{version.version} · {version.name}</option>)}
-                    </select>
-                  </label>
+                  <SelectField
+                    label={t('projectDetail.budget.versionA', 'Version A')}
+                    value={versionAId}
+                    onChange={setVersionA}
+                    options={versions.map((version) => ({ value: version.id, label: `v${version.version} · ${version.name}` }))}
+                  />
+                  <SelectField
+                    label={t('projectDetail.budget.versionB', 'Version B')}
+                    value={versionBId}
+                    onChange={setVersionB}
+                    options={versions.map((version) => ({ value: version.id, label: `v${version.version} · ${version.name}` }))}
+                  />
                 </div>
                 {a && b && (
                   <DataTable

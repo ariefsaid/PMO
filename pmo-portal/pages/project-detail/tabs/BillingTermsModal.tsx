@@ -1,3 +1,4 @@
+import { FormSection } from '@/src/components/blocks/form';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -126,7 +127,7 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
     <ol className="mt-3 space-y-4">
       {(rows ?? []).map((row, index) => (
         <li key={row.key}>
-          <fieldset aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })} className="rounded-md border border-border p-3">
+          <FormSection framed aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })}>
             <div className="flex flex-wrap items-end gap-3">
               <TextField label={t('projectDetail.billing.terms.stageName', 'Stage name')} value={row.name} onChange={(v) => update(row.key, { name: v })}
                 error={errors.names && row.name.trim() === '' ? t('projectDetail.billing.terms.nameMissing', 'Name the stage.') : undefined} />
@@ -161,7 +162,7 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
               <TextArea rows={2} label={t('projectDetail.billing.terms.required', 'Required documents, one per line')} value={row.required} onChange={(v) => update(row.key, { required: v })} />
               <TextArea rows={2} label={t('projectDetail.billing.terms.optional', 'Optional documents, one per line')} value={row.optional} onChange={(v) => update(row.key, { optional: v })} />
             </div>
-          </fieldset>
+          </FormSection>
         </li>
       ))}
     </ol>

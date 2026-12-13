@@ -1,4 +1,6 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import { Table } from '@/src/components/shadcn/table';
+import { TableFrame } from '@/src/components/templates/table';
 import { Input } from '@/src/components/shadcn/input';
 import { SelectField } from '@/src/components/blocks/fields';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -395,7 +397,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
             </p>
           )}
 
-          <div className="hidden max-w-full overflow-x-auto rounded-md border border-border sm:block">
+          <TableFrame inset className="hidden max-w-full overflow-x-auto sm:block">
             <Table containerClassName="contents" className="min-w-[42rem] w-full border-collapse text-sm" aria-label={t('projectDetail.budget.distributionGridLabel', 'Category fiscal-year distribution')}>
               <thead className="bg-muted text-sm text-muted-foreground">
                 <tr>
@@ -489,8 +491,8 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                 </tfoot>
               )}
             </Table>
-          </div>
-          <ul className="divide-y divide-border rounded-md border border-border bg-card sm:hidden" data-testid="budget-distribution-phone-rows">
+          </TableFrame>
+          <FramedList surface className="sm:hidden" data-testid="budget-distribution-phone-rows">
             {resolved.categories.map((category) => {
               const override = overrideValues[category.category];
               const rowMethod = override?.method ?? method;
@@ -584,7 +586,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                 </li>
               );
             })}
-          </ul>
+          </FramedList>
 
           {error && <StatusNotice tone="error" role="alert">{error}</StatusNotice>}
           {review && (

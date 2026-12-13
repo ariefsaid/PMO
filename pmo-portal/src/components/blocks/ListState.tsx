@@ -5,6 +5,11 @@ import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 
+/** A compact empty message inside an existing activity panel. */
+export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
+  <p className={cn('rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground', className)} {...props} />
+);
+
 /** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
 export type ListStateIcon = IconName;
 

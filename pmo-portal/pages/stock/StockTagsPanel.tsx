@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +29,7 @@ export function StockTagsPanel() {
   }, onSuccess: async () => { setEditing(null); setName(''); setZeroCost(false); setPaperRequired(false); setError(''); await refresh(); }, onError: (err) => setError(errorText(err)) });
   const archive = useMutation({ mutationFn: ({ id, archived }: { id: string; archived: boolean }) => stockSiteWorkRepository.tags.archive(id, archived), onSuccess: async () => { setArchiveTarget(null); await refresh(); }, onError: (err) => setError(errorText(err)) });
   const startEdit = (tag: StockTagRow) => { setEditing(tag); setName(tag.name); setZeroCost(tag.zero_cost); setPaperRequired(tag.paper_required); };
-  return <section className="space-y-3 rounded-lg border border-border p-4" aria-label={t('siteWork.tags.manage')}>
+  return <InsetSection aria-label={t('siteWork.tags.manage')}>
     {query.isError ? <p role="alert">{t('siteWork.tags.loadError')}</p> : query.isPending ? <p>{t('siteWork.tags.loading')}</p> :
       <ul className="space-y-2">{(query.data ?? []).map((tag) => <li key={tag.id} className="flex flex-wrap items-center gap-2">
         <span>{tag.name}{tag.archived_at ? ` · ${t('setup.archivedBadge')}` : ''}</span>
@@ -44,5 +45,5 @@ export function StockTagsPanel() {
       <Button variant="primary" type="submit" disabled={!name.trim() || save.isPending}>{editing ? t('siteWork.tags.save') : t('siteWork.tags.add')}</Button>
       {editing && <Button variant="ghost" onClick={() => { setEditing(null); setName(''); setZeroCost(false); setPaperRequired(false); }}>{t('actions.cancel')}</Button>}
     </form>
-  </section>;
+  </InsetSection>;
 }

@@ -13,6 +13,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ListState } from '@/src/components/blocks/ListState';
+import { SelectField } from '@/src/components/blocks/fields';
 import type { TFunction } from 'i18next';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { SETTINGS_GROUPS, settingsGroupLabel } from './admin/settingsGroups';
@@ -93,20 +94,19 @@ export const AdministrationNavigation: React.FC<{
     // A phone shows every section in one control instead of a strip that scrolls out of sight.
     return (
       <nav aria-label={ariaLabel} data-tab-kind="section" className="mb-4 min-w-0">
-        <label htmlFor="administration-section-picker" className="mb-1 block text-control font-medium text-muted-foreground">{ariaLabel}</label>
-        <select id="administration-section-picker"
+        <SelectField id="administration-section-picker"
+          label={ariaLabel}
           aria-label={ariaLabel}
           value={section && (section === 'all-settings' ? showAllSettings : [...listed, ...operatorListed].includes(section)) ? section : ''}
-          onChange={(event) => { const value = event.target.value; if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
-          className="h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold"
-        >
-          <option value="" disabled>{ariaLabel}</option>
-          {[...listed, ...operatorListed].map((id) => (
-            <option key={id} value={id}>{label(id)}</option>
-          ))}
-          {showAllSettings && <option value="all-settings">{t('allSettings.title', 'All settings')}</option>}
-          {section === 'all-settings' && ORG_SETTING_GROUPS.map((group) => <option key={group} value={`#all-settings-${group}`}>{orgSettingGroupLabels(t)[group]}</option>)}
-        </select>
+          onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
+          placeholder={ariaLabel}
+          options={[
+            ...[...listed, ...operatorListed].map((id) => ({ value: id, label: label(id) })),
+            ...(showAllSettings ? [{ value: 'all-settings', label: t('allSettings.title', 'All settings') }] : []),
+            ...(section === 'all-settings' ? ORG_SETTING_GROUPS.map((group) => ({ value: `#all-settings-${group}`, label: orgSettingGroupLabels(t)[group] })) : []),
+          ]}
+          className="min-h-11 text-base font-semibold"
+        />
       </nav>
     );
   }

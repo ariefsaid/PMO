@@ -1,3 +1,4 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import { useMemo, useState } from 'react';
 import { usePageAdminNotice } from '@/src/components/admin/pageAdminNotice';
 import { useTranslation } from 'react-i18next';
@@ -84,7 +85,7 @@ export default function OrderJobRolesSection() {
             {current.length === 0 ? (
               <p className="text-control text-muted-foreground">{t('orderRoles.none', 'No built-in role is named, so only the access levels above can order.')}</p>
             ) : (
-              <ul className="divide-y divide-border rounded-md border border-border">
+              <FramedList>
                 {current.map((key) => (
                   <li key={key} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-control">
                     <span className="font-medium">{roleName(key)}</span>
@@ -97,7 +98,7 @@ export default function OrderJobRolesSection() {
                     )}
                   </li>
                 ))}
-              </ul>
+              </FramedList>
             )}
             <p className="text-control text-muted-foreground">
               {t('orderRoles.heldOnlyNote', 'Only people who hold a named built-in role can order. An access level alone is not enough, even when the role is built on it.')}

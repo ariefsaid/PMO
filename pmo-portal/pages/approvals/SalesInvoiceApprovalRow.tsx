@@ -1,3 +1,4 @@
+import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
@@ -171,7 +172,7 @@ export const SalesInvoiceApprovalRow: React.FC<{ inv: SalesInvoiceRow; onApprove
         className="border-b-0 px-4"
       />
       {expanded && (
-        <div id={panelId} className="mx-3.5 mb-3 rounded-lg border border-border bg-secondary/20 p-3">
+        <InlinePreviewPanel id={panelId}>
           <SalesInvoiceApprovalPreview inv={inv} />
           <div className="mt-3 flex justify-end">
             <Button variant="primary" size="sm" className="max-sm:min-h-11" onClick={() => onApprove(inv)}>
@@ -179,7 +180,7 @@ export const SalesInvoiceApprovalRow: React.FC<{ inv: SalesInvoiceRow; onApprove
               {t('financeCopy.approve', 'Approve')}
             </Button>
           </div>
-        </div>
+        </InlinePreviewPanel>
       )}
     </>
   );

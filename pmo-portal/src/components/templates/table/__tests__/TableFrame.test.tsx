@@ -11,4 +11,12 @@ describe('TableFrame', () => {
     expect(screen.getByTestId('document-rows')).toContainElement(screen.getByRole('button', { name: 'Open record' }));
     expect(screen.getByTestId('document-rows')).toHaveClass('rounded-b-lg', 'border', 'overflow-hidden');
   });
+
+  it('keeps standalone table regions scrollable and keyboard focusable', () => {
+    render(<TableFrame inset role="region" aria-label="Preview" tabIndex={0} className="max-h-72 overflow-auto">Rows</TableFrame>);
+    const region = screen.getByRole('region', { name: 'Preview' });
+    expect(region).toHaveClass('rounded-md', 'border', 'overflow-auto');
+    region.focus();
+    expect(region).toHaveFocus();
+  });
 });

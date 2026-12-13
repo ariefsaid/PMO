@@ -91,9 +91,9 @@ describe('MilestoneStrip inline input-% edit (AC-DEL-012)', () => {
 
     expect(screen.getAllByRole('button', { name: /Edit progress/i })).toHaveLength(2);
     const inputEl = await openEdit();
-    expect(inputEl.className).toContain('h-8');
-    expect(inputEl.className).toContain('rounded-md');
-    expect(inputEl.className).toContain('border-input');
+    expect(inputEl).toHaveAttribute('type', 'number');
+    expect(inputEl).toHaveAttribute('min', '0');
+    expect(inputEl).toHaveAttribute('max', '100');
   });
 
   it('AC-DEL-012: Engineer viewer — no phase exposes an "Edit progress" affordance', () => {

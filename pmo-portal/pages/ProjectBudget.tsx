@@ -1,4 +1,5 @@
 import { useBudgetFirstContent } from './project-detail/BudgetFirstContentContext';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
@@ -492,7 +493,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     }
   })() : null;
   const authoringRecoveryNotice = authoringRecovery && authoringRecoveryMessage ? (
-    <div role="alert" className="rounded-md border border-warning/40 bg-warning/[0.07] px-3 py-3 text-sm text-foreground" data-testid="budget-authoring-recovery">
+    <StatusNotice tone="warning" flow role="alert" data-testid="budget-authoring-recovery">
       <p>{authoringRecoveryMessage}</p>
       {['saved-read-failed', 'stale-read-failed', 'uncertain'].includes(authoringRecovery.kind) ? (
         <Button variant="outline" size="sm" className="mt-2" onClick={() => void retryAuthoringRefresh()} disabled={authoringRefreshPending}>
@@ -508,7 +509,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           {t('projectDetail.budget.reviewCurrentDraft', 'Review current draft')}
         </Button>
       )}
-    </div>
+    </StatusNotice>
   ) : null;
 
   if (budgetQuery.isPending || versionsQuery.isPending) {
@@ -1143,13 +1144,13 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         <p role="status" className="text-sm text-muted-foreground">{t('budgetArchive.checkingArchivedBudget', 'Checking archived budget status…')}</p>
       )}
       {versions.some((version) => version.status === 'Archived') && !archiveTargetsLoading && archiveTargetsQuery.isError && (
-        <div role="alert" className="rounded-lg border border-warning/30 bg-warning/[0.07] px-3.5 py-3 text-sm text-foreground">
+        <StatusNotice tone="warning" flow role="alert">
           <p>{t('budgetArchive.archivedBudgetStatusError', 'Could not check archived budget status.')}</p>
           <Button variant="ghost" size="sm" onClick={() => void archiveTargetsQuery.refetch()}>{t('budgetArchive.retryArchivedBudget', 'Retry archived budget check')}</Button>
-        </div>
+        </StatusNotice>
       )}
       {!archiveTargetsLoading && !archiveTargetsQuery.isError && archivedLiveTargets.length > 0 && (
-        <div role="alert" className="rounded-lg border border-warning/30 bg-warning/[0.07] px-3.5 py-3 text-sm text-foreground">
+        <StatusNotice tone="warning" flow role="alert">
           {t('budgetArchive.archivedBudgetStillLiveInErp')}
           <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground" aria-label={t('budgetArchive.stillLiveListAria', 'ERPNext Budget documents that may still be live')}>
             {archivedLiveTargets.map((target, index) => {
@@ -1173,7 +1174,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
               );
             })}
           </ul>
-        </div>
+        </StatusNotice>
       )}
 
       {canViewBudgetEnforcement && <details className="rounded-lg border border-border bg-card p-3 sm:p-4">

@@ -1,8 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RecordSection, RecordStack } from './RecordSection';
+import { InsetSection, RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('keeps a named inset editor and its controls together', () => {
+    render(<InsetSection aria-label="Files"><button>Upload</button></InsetSection>);
+    expect(screen.getByRole('region', { name: 'Files' })).toContainElement(screen.getByRole('button', { name: 'Upload' }));
+  });
   it('keeps an optional section badge beside its title without changing the region name', () => {
     render(<RecordSection title="Lines" badge={<span>4 lines</span>}>body</RecordSection>);
     const region = screen.getByRole('region', { name: 'Lines' });

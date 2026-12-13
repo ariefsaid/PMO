@@ -1,3 +1,4 @@
+import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -147,7 +148,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
           const canIssue = variation.status === 'Approved' && !isApprover && may('revise', 'poVariation', { currentUserId });
           const selection = linkChoices[variation.id] ?? variation.work_order_id ?? (variation.not_passed_reason ? 'not-passed' : '');
           const notPassed = selection === 'not-passed';
-          return <li key={variation.id} data-testid={`po-variation-${variation.id}`} className="flex flex-col gap-2 rounded-md border border-border p-2.5 text-sm">
+          return <FramedListItem key={variation.id} data-testid={`po-variation-${variation.id}`} roomy className="text-sm">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-semibold">{variation.number}</span>
               <StatusPill record="costVariation" state={variation.status} />
@@ -190,7 +191,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
               {variation.work_order_id ? t('subcontract.variations.linkedReadOnly', 'Linked to a client work order') : variation.not_passed_reason
                 ? t('subcontract.variations.notPassedReadOnly', 'Not passed on: {{reason}}', { reason: variation.not_passed_reason }) : ''}
             </p>}
-          </li>;
+          </FramedListItem>;
         })}
       </ul>}
     <ConfirmDialog open={approving !== null} title={t('subcontract.variations.approveTitle', 'Approve this variation?')}
