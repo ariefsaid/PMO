@@ -101,6 +101,11 @@ export function FormPanel(props: FormPanelProps) {
   return <div className={cn(formFrameClass, surface && 'bg-card', className)} {...rest} />;
 }
 
+/** The selected linked record inside a form, with optional room for a change action. */
+export const FormReference: React.FC<React.HTMLAttributes<HTMLDivElement> & { compact?: boolean }> = ({ compact = false, className, ...props }) => (
+  <div className={cn('min-w-0 border', compact ? 'rounded-md border-border/60 bg-muted/30 p-2' : 'flex items-center gap-2 rounded-lg border-border px-3 py-2 text-sm', className)} {...props} />
+);
+
 export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLFieldSetElement> {
   legend?: React.ReactNode;
   children: React.ReactNode;

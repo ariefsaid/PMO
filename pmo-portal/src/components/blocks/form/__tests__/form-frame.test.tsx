@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { FieldError, FormGrid, FormLine, FormPanel, FormSection } from '../index';
+import { FieldError, FormGrid, FormLine, FormPanel, FormReference, FormSection } from '../index';
 
 describe('form frame', () => {
+  it('keeps a linked record and its change action together', () => {
+    render(<FormReference data-testid="reference"><span>Contract</span><button>Change</button></FormReference>);
+    expect(screen.getByTestId('reference')).toHaveClass('rounded-lg', 'border');
+    expect(screen.getByTestId('reference')).toContainElement(screen.getByRole('button', { name: 'Change' }));
+  });
+
   it('keeps a framed editor and a submitting form accessible', () => {
     const submit = vi.fn((event) => event.preventDefault());
     render(<><FormPanel role="group" aria-label="Edit steps"><button>Edit</button></FormPanel><FormPanel as="form" surface aria-label="Add step" onSubmit={submit}><button type="submit">Add</button></FormPanel></>);

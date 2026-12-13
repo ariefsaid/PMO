@@ -1,3 +1,4 @@
+import { FormReference } from '@/src/components/blocks/form';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { isMicrosoftFolder } from './documentUtils';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -181,7 +182,7 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
       errorSummary={errorSummary.length ? errorSummary : undefined}
     >
       {reference && (
-        <div data-testid="document-linked-item" className="mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+        <FormReference data-testid="document-linked-item" className="mb-3">
           <Icon name={reference.item_kind === 'folder' ? 'folder' : 'doc'} className="shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 break-words font-medium text-foreground" title={reference.name}>{reference.name}</span>
           {onChangeReference && (
@@ -189,7 +190,7 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
               {t('m365Documents.docsTab.change', 'Change')}
             </Button>
           )}
-        </div>
+        </FormReference>
       )}
       <FormSection legend={t('projectDetail.documents.form.legend', 'Document')}>
         <FormGrid>

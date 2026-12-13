@@ -5,9 +5,6 @@
   "pmo-portal/pages/finance/receivables/ReceivablesLayout.tsx": {
     "<div className={cn('flex min-w-0 flex-col', framed && 'md:rounded-xl md:border md:border-border md:bg-card md:px-5 md:pt-5 md:[--data-grid-surface:var(--card)]')}>": 1
   },
-  "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
-    "<div data-testid=\"payment-selected-invoice-identity\" className=\"mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2\">": 1
-  },
   "pmo-portal/pages/procurement/RecordCaptureForm.tsx": {
     "<div role=\"status\" className=\"flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2\">": 1
   },
@@ -25,9 +22,6 @@
   },
   "pmo-portal/pages/project-detail/TimeAndMaterials.tsx": {
     "&& <div className=\"mt-3 rounded-md border border-border bg-secondary/40 p-3\">": 1
-  },
-  "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
-    "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/TasksGrid.tsx": {
     "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
