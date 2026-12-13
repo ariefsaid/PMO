@@ -24,7 +24,7 @@ export function useUnwrappedColumnWidths(
           if (!column.unwrapped) {
             // A text column may wrap, but a button in it never does: its natural width is the least the column needs.
             const inset = (parseFloat(getComputedStyle(cell).paddingLeft) || 0) + (parseFloat(getComputedStyle(cell).paddingRight) || 0);
-            for (const control of cell.querySelectorAll<HTMLElement>('button, [role=button]')) {
+            for (const control of cell.querySelectorAll<HTMLElement>('button, [role=button], [data-slot=progress-cell]')) {
               if (index === 0 || control.closest('.sr-only')) continue;
               const natural = Math.max(control.scrollWidth, control.offsetWidth);
               if (natural > 0 && natural < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(natural + inset));

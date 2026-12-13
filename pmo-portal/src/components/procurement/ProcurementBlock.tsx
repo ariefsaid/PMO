@@ -124,7 +124,7 @@ export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: str
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
   <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
-    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border sm:auto-cols-[minmax(max-content,1fr)]! [&>*]:bg-card`}>{children}</div>
+    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border sm:grid-flow-row! sm:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]! [&>*]:bg-card`}>{children}</div>
   </section>
 );
 
@@ -964,11 +964,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   type="button"
                   aria-pressed={selectedStage === key}
                   onClick={() => setSelectedStage(selectedStage === key ? null : key)}
-                  className={`relative flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center overflow-x-auto py-1.5 pl-12 pr-3 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
+                  className={`relative flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center py-1.5 pl-12 pr-3 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
                   <span aria-hidden className={`absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4 ${ICON_TONE[STAGE_ICON[key].tone]}`}><Icon name={STAGE_ICON[key].name} /></span>
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
-                  <span className="flex w-max min-w-full items-baseline gap-x-2 whitespace-nowrap">
+                  <span className="flex min-w-0 w-full flex-wrap items-baseline gap-x-2">
                     <span className={LIST_BAND_VALUE_CLASS}>{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
                       {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}

@@ -50,8 +50,8 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
   if (isPipeline) {
     if (lens === 'delivery') {
       return (
-        <div className="flex min-w-0 flex-col gap-[var(--space-section)]">
-          <div className={`grid min-w-0 gap-[var(--space-section)] ${showDeliveryAttention ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
+        <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
+          <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
             <MyOpenTasks projectId={project.id} />
             {showDeliveryAttention && <ProjectAttention {...attentionProps} className="min-w-0" />}
           </div>
@@ -61,7 +61,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
       );
     }
     return (
-      <div className="grid min-w-0 gap-[var(--space-section)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:grid-cols-2">
         <details className="min-w-0 xl:col-span-2">
           <summary className="cursor-pointer py-2 text-control font-semibold">{t('executionPlan', 'Execution plan')}</summary>
           <div className="mt-3 grid min-w-0 gap-4 xl:grid-cols-2">
@@ -79,8 +79,8 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
   return (
     lens === 'delivery' ? (
       // Nothing assigned and no phases yet: the two one-line panels share a row instead of stacking as near-empty cards.
-      <div className={`grid min-w-0 gap-[var(--space-section)] ${showDeliveryAttention ? '' : 'xl:[&:has(>:nth-child(1)_[data-empty]):has(>:nth-child(2)_[data-empty])]:grid-cols-2 [&>:nth-child(n+3)]:col-[1/-1]'}`}>
-        <div className={`grid min-w-0 gap-[var(--space-section)] ${showDeliveryAttention ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
+      <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? '' : 'xl:[&:has(>:nth-child(1)_[data-empty]):has(>:nth-child(2)_[data-empty])]:grid-cols-2 [&>:nth-child(n+3)]:col-[1/-1]'}`}>
+        <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
           <MyOpenTasks projectId={project.id} />
           {showDeliveryAttention && <ProjectAttention {...attentionProps} className="min-w-0" />}
         </div>
@@ -89,7 +89,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
             where IntersectionObserver is absent, so unit tests and old browsers are unchanged).
             A short list takes a third beside the wide timeline, not a full-width card. */}
         {/* A role that cannot see the milestones leaves the slot empty: it takes no gap, and the timeline spans the row like its neighbours. */}
-        <div className="grid min-w-0 items-start gap-[var(--space-section)] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:has-[>[data-near-viewport=seen]:empty]:grid-cols-1 [&>[data-near-viewport=seen]:empty]:hidden">
+        <div className="grid min-w-0 items-start gap-[var(--space-panel-gap)] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:has-[>[data-near-viewport=seen]:empty]:grid-cols-1 [&>[data-near-viewport=seen]:empty]:hidden">
           {delivery}
           <WhenNearViewport>
             <BillingMilestonesBlock projectId={project.id} />
@@ -101,10 +101,10 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
       // One question: is this project OK, and what needs me now? Needs attention leads; the money figures answer
       // contracted, billed, paid and spent; then Budget and the Phase timeline. A panel whose data does not exist yet
       // (no active budget, no phases) is one line: two of those share a row rather than stacking as near-empty cards.
-      <div className="grid min-w-0 gap-[var(--space-section)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1] [&>[data-near-viewport=seen]:empty]:hidden">
+      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1] [&>[data-near-viewport=seen]:empty]:hidden">
         {/* Needs attention leads as a full-width band, its rows two abreast on a wide screen; Money position spans the row
             under it. Neither panel is ever stretched to the other's height, in either language (Bahasa rows wrap taller). */}
-        <div className="grid min-w-0 gap-[var(--space-section)]">
+        <div className="grid min-w-0 gap-[var(--space-panel-gap)]">
           <ProjectAttention items={attention.items} isPending={attention.isPending} pendingSources={attention.pendingSources} error={attention.error} band className="min-w-0" />
           {canSeeMoney && <div className="min-w-0"><MoneyBlock project={project} footer={<WhenNearViewport minHeight={0} rootMargin="0px"><BillingMilestonesBlock projectId={project.id} empty="line" /></WhenNearViewport>} /></div>}
         </div>

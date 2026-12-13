@@ -108,6 +108,7 @@ const Toolbar: React.FC<{ scopeNote?: string }> = ({ scopeNote }) => {
       <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-foreground" aria-live="polite">{title}</h2>
       <ViewToggle<WorkView>
         ariaLabel={t('viewAria', 'Calendar view')}
+        variant="segmented"
         value={VIEWS.includes(view as WorkView) ? (view as WorkView) : 'month'}
         onChange={(next) => setView(next)}
         options={[

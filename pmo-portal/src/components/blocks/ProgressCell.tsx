@@ -18,7 +18,7 @@ export interface ProgressCellProps {
 export const ProgressCell: React.FC<ProgressCellProps> = ({ value, tone = 'neutral', children, label, title, className }) => {
   const width = Math.max(0, Math.min(100, value));
   return (
-    <span data-slot="progress-cell" title={title} className={cn('inline-flex items-center justify-end gap-2', className)}>
+    <span data-slot="progress-cell" title={title} className={cn('inline-flex items-center justify-end gap-2 whitespace-nowrap', className)}>
       <span
         role="progressbar"
         aria-label={label}
