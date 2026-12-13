@@ -1,9 +1,17 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FramedList, FramedListItem, FramedProgressRow, ListFrame, RemovableListItem } from './FramedList';
+import { FramedList, FramedListItem, FramedProgressRow, ListFrame, RemovableListItem, LinkedListTile } from './FramedList';
 
 describe('FramedList', () => {
+  it('keeps a linked record tile and its destination accessible', () => {
+    render(<MemoryRouter><LinkedListTile surface to="/records/1">Open record</LinkedListTile></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Open record' });
+    expect(link).toHaveAttribute('href', '/records/1');
+    expect(link).toHaveClass('min-h-11', 'border', 'bg-card');
+  });
+
   it('keeps removable entries and their actions in the list', () => {
     render(<ul><RemovableListItem><span>Task A</span><button>Remove task</button></RemovableListItem><RemovableListItem compact><span>Finance</span><button>Remove role</button></RemovableListItem></ul>);
     const rows = screen.getAllByRole('listitem');
