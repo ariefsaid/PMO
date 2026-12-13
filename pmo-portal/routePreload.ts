@@ -130,7 +130,7 @@ const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   budget: ['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders'],
   procurement: ['project', 'procurement', 'commonPages'],
   materials: ['project', 'stock', 'commonPages'],
-  tasks: ['project', 'commonPages'],
+  tasks: ['project', 'commonPages', 'tasks'],
   documents: ['project', 'documentViewer', 'commonPages'],
   contract: ['project', 'projectTabs', 'stock', 'timeAndMaterials', 'commonPages'],
 };
