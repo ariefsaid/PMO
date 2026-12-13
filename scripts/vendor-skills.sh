@@ -84,6 +84,20 @@ printf '%s\n' "$STAGESHOW_REV" > "$DEST/stageshow/.upstream-revision"
 mkdir -p "$ROOT/.claude/skill-original"
 rm -rf "${ROOT:?}/.claude/skill-original/stageshow"
 cp -R "$DEST/stageshow" "$ROOT/.claude/skill-original/stageshow"
+echo "==> Emil Kowalski's design-engineering skills (emilkowalski/skills, MIT): motion, taste, layout shift"
+# Web-app subset. Left out: prototype (name taken by ours), native and Swift ones, ask-* greeters.
+EMIL_REV="8660acef2380863cd8a6f40febd208e4f396d0d2"
+EMIL_SKILLS="emil-design-eng learn-taste animate animation-vocabulary animation-performance review-animations improve-animations find-animation-opportunities remove-animations choreograph gestures fix-layout-shift break-ui interrupt-ui pick-ui-library"
+git clone --depth 1 --filter=blob:none https://github.com/emilkowalski/skills.git "$TMP/emil"
+git -C "$TMP/emil" fetch --depth 1 origin "$EMIL_REV"
+git -C "$TMP/emil" checkout --detach "$EMIL_REV"
+for s in $EMIL_SKILLS; do
+  rm -rf "${DEST:?}/$s"
+  cp -R "$TMP/emil/skills/$s" "$DEST/$s"
+  cp "$TMP/emil/LICENSE" "$DEST/$s/LICENSE"
+  printf '%s\n' "$EMIL_REV" > "$DEST/$s/.upstream-revision"
+  [ -s "$DEST/$s/SKILL.md" ] || { echo "ERROR: pinned emilkowalski/skills is missing $s; vendoring stopped." >&2; exit 1; }
+done
 fi # REUSE
 
 # --- Project overrides (OVERLAY, not replace) — ported from the MOS convention 2026-08-06 ---
@@ -119,5 +133,5 @@ if [ -n "$MISSING" ]; then
   exit 1
 fi
 
-echo "Cloned: impeccable taste stageshow. Tracked skills: $(ls "$OVERRIDES" 2>/dev/null | tr '\n' ' ')"
+echo "Cloned: impeccable taste stageshow and Emil's skills. Tracked skills: $(ls "$OVERRIDES" 2>/dev/null | tr '\n' ' ')"
 node "$ROOT/scripts/sync-agent-surfaces.mjs" --write --skills-only
