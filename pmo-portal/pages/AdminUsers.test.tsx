@@ -9,6 +9,11 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
+const userFormsModule = vi.hoisted(() => ({ loaded: false }));
+vi.mock('./admin-users/UserForms', async (importOriginal) => {
+  userFormsModule.loaded = true;
+  return importOriginal<typeof import('./admin-users/UserForms')>();
+});
 
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test. ──
 const { listState, mutations, isOperatorState } = vi.hoisted(() => ({
@@ -122,6 +127,11 @@ beforeEach(() => {
 });
 
 describe('Admin Users — directory (AC-AU-001)', () => {
+  it('opens the directory without loading the edit and invite forms', () => {
+    renderPage();
+    expect(screen.getAllByText('Renata Halloway').length).toBeGreaterThan(0);
+    expect(userFormsModule.loaded).toBe(false);
+  });
   it('AC-AU-001: renders each user with name, email and role', () => {
     renderPage();
     // Renata is both a user row and (as u1) the manager of three others, so her name
@@ -237,7 +247,7 @@ describe('Admin Users — edit role (AC-AU-003)', () => {
       within(screen.getByText('Desmond Achebe').closest('tr')!).getByRole('button', { name: /Row actions/i }),
     );
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit access level/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).toBeInTheDocument();
     // change role PM -> Executive and submit
     await userEvent.selectOptions(within(dialog).getByLabelText(/Access level/i), 'Executive');
@@ -258,7 +268,7 @@ describe('Admin Users — edit role (AC-AU-003)', () => {
       within(screen.getByText('Desmond Achebe').closest('tr')!).getByRole('button', { name: /Row actions/i }),
     );
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit access level/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText(/Access level/i), 'Admin');
     await userEvent.click(within(dialog).getByRole('button', { name: /Save access level/i }));
     await userEvent.click(screen.getByRole('button', { name: /Change role/i }));
@@ -274,7 +284,7 @@ describe('Admin Users — assign manager (AC-AU-004)', () => {
       within(screen.getByText('Desmond Achebe').closest('tr')!).getByRole('button', { name: /Row actions/i }),
     );
     await userEvent.click(screen.getByRole('menuitem', { name: /Change manager/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).toBeInTheDocument();
     // open the manager combobox
     await userEvent.click(within(dialog).getByRole('combobox', { name: /Manager/i }));
@@ -290,7 +300,7 @@ describe('Admin Users — assign manager (AC-AU-004)', () => {
       within(screen.getByText('Tobias Lindqvist').closest('tr')!).getByRole('button', { name: /Row actions/i }),
     );
     await userEvent.click(screen.getByRole('menuitem', { name: /Change manager/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: /Manager/i }));
     const listbox = await screen.findByRole('listbox');
     await userEvent.click(within(listbox).getByText('Desmond Achebe'));
@@ -305,7 +315,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
   it('AC-AU-005 (superseded by FR-INV-004): "Invite user" opens the invite modal and submits via useUserMutations().invite', async () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'new.person@example.com');
     await userEvent.selectOptions(within(dialog).getByLabelText(/access level/i), 'Finance');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
@@ -326,7 +336,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockRejectedValue(new AppError('conflict', 'DUPLICATE_EMAIL'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'existing@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /already in your workspace/i);
@@ -337,7 +347,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockRejectedValue(new AppError('Edge Function returned a non-2xx status code'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /could not confirm the invitation/i);
@@ -361,7 +371,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockRejectedValue(new AppError('PROFILE_CREATE_FAILED', 'PROFILE_CREATE_FAILED'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'pending@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /invitation email sent, account setup incomplete/i);
@@ -383,7 +393,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockRejectedValue(new AppError('INVITE_FAILED', 'INVITE_FAILED'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /the invitation was not sent/i);
@@ -396,7 +406,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockRejectedValue(new AppError('INVITE_NOT_ADDABLE', 'INVITE_NOT_ADDABLE'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /this address can't be invited/i);
@@ -411,7 +421,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockResolvedValue(outcome);
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('status', headline);
@@ -422,7 +432,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     mutations.invite.mutateAsync.mockRejectedValue(new AppError('INVITE_RETRY', 'INVITE_RETRY'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /already being invited/i);
@@ -436,7 +446,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     );
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'one.more@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /no seats left/i);
@@ -508,7 +518,7 @@ describe('Admin Users — dialog error scoping (role confirm retry, no stale sub
       within(screen.getByText('Desmond Achebe').closest('tr')!).getByRole('button', { name: /Row actions/i }),
     );
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit access level/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText(/Access level/i), 'Executive');
     await userEvent.click(within(dialog).getByRole('button', { name: /Save access level/i }));
     await userEvent.click(screen.getByRole('button', { name: /Change role/i }));
@@ -524,7 +534,7 @@ describe('Admin Users — dialog error scoping (role confirm retry, no stale sub
       within(screen.getByText('Desmond Achebe').closest('tr')!).getByRole('button', { name: /Row actions/i }),
     );
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit access level/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText(/Access level/i), 'Executive');
     await userEvent.click(within(dialog).getByRole('button', { name: /Save access level/i }));
     await userEvent.click(screen.getByRole('button', { name: /Change role/i }));
@@ -550,7 +560,7 @@ describe('Admin Users — dialog error scoping (role confirm retry, no stale sub
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Cancel/i }));
     await userEvent.click(screen.getByRole('button', { name: /Discard/i }));
     await userEvent.click(screen.getByRole('button', { name: /Invite user/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText(/already in your workspace/i)).not.toBeInTheDocument();
   });
 });

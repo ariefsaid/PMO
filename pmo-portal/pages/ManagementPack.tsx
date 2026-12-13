@@ -1,5 +1,5 @@
 import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { EarnedAgainstContract, EarnedInvoicedTrend } from '@/src/components/reports/ReportCharts';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +20,6 @@ import { useProjectsDelivery } from '@/src/hooks/useProjectsDelivery';
 import { useProjects } from '@/src/hooks/useProjects';
 import { useRevenuePerProject } from '@/src/hooks/useRevenue';
 import { useExport } from '@/src/components/export/useExport';
-import { RecordProgressModal } from '@/src/components/reports/RecordProgressModal';
 import { BoardPackAction } from '@/src/components/reports/BoardPackAction';
 import ManagementPackEarned from '@/pages/ManagementPackEarned';
 import { leftToBillNoValueNote } from '@/src/lib/reports/leftToBillNoValueNote';
@@ -50,6 +49,7 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { PROGRESS_RECORDABLE_PROJECT_STATUSES } from '@/src/lib/dashboardConstants';
 
 import { DataTable, MenuButton, Toolbar, type Column } from '@/src/components/templates/table';
+const RecordProgressModal = lazy(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
 type Measure = 'recognisedToDate' | 'invoicedToDate' | 'unbilled' | 'leftToBill';
 type TotalsMeasure = 'planned' | 'recognised' | 'invoiced' | 'unbilled' | 'leftToBill';
 type TotalsRow = PackTotalsMonth & { currency: string };
@@ -732,7 +732,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       )}
 
       {progressFor && progressFor.projectId && pack && (
-        <RecordProgressModal
+        <Suspense fallback={null}><RecordProgressModal
           open
           onClose={() => setProgressFor(null)}
           projectId={progressFor.projectId}
@@ -740,7 +740,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           defaultMonth={pack.to}
           deliveryPct={delivery?.[progressFor.projectId] ?? null}
           reserveDeliveryLine
-        />
+        /></Suspense>
       )}
     </ListPage>
     </FigureScope>

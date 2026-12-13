@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import type { SubmitError } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -18,8 +18,11 @@ import { baseLevelOf } from '@/src/auth/builtInRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useTranslation } from 'react-i18next';
 import { UserDirectory } from './admin-users/UserDirectory';
-import { InviteFormModal, RoleFormModal, ManagerFormModal } from './admin-users/UserForms';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
+
+const InviteFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.InviteFormModal })));
+const RoleFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.RoleFormModal })));
+const ManagerFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.ManagerFormModal })));
 
 /**
  * Administration › Users (CRUD+RBAC program, plan §9.10; rbac-visibility §J; ops-admin-surface
@@ -490,20 +493,20 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
 
       {/* Edit-role modal */}
       {editTarget?.mode === 'role' && (
-        <RoleFormModal
+        <Suspense fallback={null}><RoleFormModal
           user={editTarget.user}
           submitError={roleError}
           onClose={() => setEditTarget(null)}
           onSubmit={submitRole}
           builtInEnabled={builtInRolesEnabled}
           onSubmitBuiltIn={submitBuiltInRole}
-        />
+        /></Suspense>
       )}
 
       {/* Change-manager modal — the people list is complete but minimal and read only while this
           dialog is open; its loading/failure state is the form's, never an empty picker. */}
       {editTarget?.mode === 'manager' && (
-        <ManagerFormModal
+        <Suspense fallback={null}><ManagerFormModal
           user={editTarget.user}
           choices={managerChoices.data ?? []}
           choicesState={managerChoices.isPending ? 'loading' : managerChoices.isError ? 'error' : 'ready'}
@@ -511,7 +514,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
           loading={assignManager.isPending}
           onClose={() => setEditTarget(null)}
           onSubmit={submitManager}
-        />
+        /></Suspense>
       )}
 
       {/* High-impact role-change confirm (default tone, names the impact) */}
@@ -566,14 +569,14 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
 
       {/* Invite modal (FR-INV-004/005/006) */}
       {inviteOpen && (
-        <InviteFormModal
+        <Suspense fallback={null}><InviteFormModal
           isOperator={isOperator}
           loading={invite.isPending}
           submitError={inviteError}
           onClose={() => setInviteOpen(false)}
           onSubmit={submitInvite}
           builtInEnabled={builtInRolesEnabled}
-        />
+        /></Suspense>
       )}
     </div>
   );
