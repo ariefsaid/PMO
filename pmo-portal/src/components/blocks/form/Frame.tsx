@@ -87,6 +87,20 @@ export const FormLine: React.FC<React.HTMLAttributes<HTMLDivElement> & { surface
   <div className={cn(formFrameClass, surface === 'card' && 'rounded-lg bg-card', className)} {...props} />
 );
 
+/** A framed editor, optionally providing its own submit form. */
+type FormPanelProps = { surface?: boolean } & (
+  | ({ as: 'form' } & React.FormHTMLAttributes<HTMLFormElement>)
+  | ({ as?: 'div' } & React.HTMLAttributes<HTMLDivElement>)
+);
+export function FormPanel(props: FormPanelProps) {
+  if (props.as === 'form') {
+    const { as: _as, surface, className, ...rest } = props;
+    return <form className={cn(formFrameClass, surface && 'bg-card', className)} {...rest} />;
+  }
+  const { as: _as, surface, className, ...rest } = props;
+  return <div className={cn(formFrameClass, surface && 'bg-card', className)} {...rest} />;
+}
+
 export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLFieldSetElement> {
   legend?: React.ReactNode;
   children: React.ReactNode;

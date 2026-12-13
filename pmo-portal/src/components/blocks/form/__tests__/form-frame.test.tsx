@@ -1,8 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { FieldError, FormGrid, FormLine, FormSection } from '../index';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { FieldError, FormGrid, FormLine, FormPanel, FormSection } from '../index';
 
 describe('form frame', () => {
+  it('keeps a framed editor and a submitting form accessible', () => {
+    const submit = vi.fn((event) => event.preventDefault());
+    render(<><FormPanel role="group" aria-label="Edit steps"><button>Edit</button></FormPanel><FormPanel as="form" surface aria-label="Add step" onSubmit={submit}><button type="submit">Add</button></FormPanel></>);
+    expect(screen.getByRole('group', { name: 'Edit steps' })).toHaveClass('rounded-md', 'border', 'p-3');
+    expect(screen.getByRole('form', { name: 'Add step' })).toHaveClass('bg-card');
+    fireEvent.submit(screen.getByRole('form', { name: 'Add step' }));
+    expect(submit).toHaveBeenCalledOnce();
+  });
+
   it('keeps the field group and inline error accessible', () => {
     render(<FormSection legend="Details"><FormGrid><FieldError id="error">Required</FieldError></FormGrid></FormSection>);
     expect(screen.getByRole('group', { name: 'Details' })).toContainElement(screen.getByRole('alert'));
