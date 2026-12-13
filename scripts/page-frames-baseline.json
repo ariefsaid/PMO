@@ -1,7 +1,4 @@
 {
-  "pmo-portal/pages/project-detail/ProjectGantt.tsx": {
-    "<span className=\"sticky start-3 whitespace-nowrap text-xs font-medium tabular text-foreground @min-[6rem]:rounded-sm @min-[6rem]:border @min-[6rem]:border-border @min-[6rem]:bg-card @min-[6rem]:px-1 @min-[6rem]:leading-4\">": 1
-  },
   "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
     "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
   }

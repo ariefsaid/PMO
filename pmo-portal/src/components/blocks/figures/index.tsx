@@ -18,3 +18,4 @@ export { WithheldPrice } from './WithheldPrice';
 export { chartTheme, tintStatusFill } from './chartTheme';
 export { KPITile, KPIRow, KPITileError, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
 export { FigureFrame } from './FigureFrame';
+export { ChartFigureLabel } from './ChartFigureLabel';

@@ -1,3 +1,4 @@
+import { ChartFigureLabel } from '@/src/components/blocks/figures';
 /**
  * Project task Gantt (#1980): the ReUI gantt (src/components/reui/gantt, owned source) behind the
  * same props the old hand-rolled timeline took, plus drag / edge-resize rescheduling.
@@ -87,9 +88,9 @@ const SummaryBar: React.FC<{ pct: number | null }> = ({ pct }) => (
     {pct !== null && (
       // Wide bar: the % rides on it and sticks to the visible edge while the timeline scrolls. Narrow: beside it.
       <div className="absolute start-full top-1/2 ms-2 flex -translate-y-1/2 items-center @min-[6rem]:inset-x-3 @min-[6rem]:ms-0">
-        <span className="sticky start-3 whitespace-nowrap text-xs font-medium tabular text-foreground @min-[6rem]:rounded-sm @min-[6rem]:border @min-[6rem]:border-border @min-[6rem]:bg-card @min-[6rem]:px-1 @min-[6rem]:leading-4">
+        <ChartFigureLabel>
           {Math.round(pct)}%
-        </span>
+        </ChartFigureLabel>
       </div>
     )}
   </div>
