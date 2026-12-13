@@ -4,7 +4,7 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
@@ -15,6 +15,7 @@ vi.mock('@/src/lib/repositories/tasks', () => ({ sessionTaskReads: { listByAssig
 vi.mock('@/src/lib/repositories/dashboard', () => ({ sessionDashboardReads: { executive: () => reads.dashboard() } }));
 vi.mock('@/src/lib/repositories/workOrders', () => ({ sessionWorkOrderReads: { listAll: () => reads.workOrders(), get: (_client: unknown, id: string) => reads.workOrder(id) } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => auth.value }));
+vi.mock('@/src/lib/db/approvalsInbox', () => ({ readApprovalsInbox: reads.approvals }));
 vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: reads.home }));
 
 import { prefetchPrimaryRoute } from './earlyPrimaryRead';
@@ -238,4 +239,13 @@ it('starts Engineer Home tasks before route catalogues and shares the result', a
   const { myTasksQuery } = await import('./routeQueries/useMyTasks');
   await client.fetchQuery(myTasksQuery('org-1', 'user-1'));
   expect(reads.myTasks).toHaveBeenCalledTimes(1);
+});
+
+
+it('starts the approvals inbox before the page mounts with the real role and session', async () => {
+  reads.approvals.mockReset().mockResolvedValue({ failed: [], decisions: [] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/approvals', identity);
+  await waitFor(() => expect(reads.approvals).toHaveBeenCalledWith('Admin', {}));
+  expect(client.getQueryData(['approvals-inbox', 'org-1', 'user-1', 'Admin'])).toEqual({ failed: [], decisions: [] });
 });

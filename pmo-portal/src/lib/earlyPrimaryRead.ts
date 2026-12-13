@@ -5,6 +5,7 @@ import { createSessionReadClient } from './supabase/client';
 import { projectQuery, projectsQuery } from './routeQueries/useProjects';
 import { dashboardQuery } from './routeQueries/useDashboard';
 import { homeNeedsQuery } from './routeQueries/useHomeNeeds';
+import { inboxKey } from './approvals/inboxKey';
 import { myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
@@ -47,6 +48,10 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/approvals') {
+    prefetch(client, identity, { queryKey: inboxKey(identity.orgId, identity.userId, identity.profileRole), queryFn: () => import('./db/approvalsInbox').then(({ readApprovalsInbox }) => readApprovalsInbox(identity.profileRole, sessionClient())) });
+    return;
+  }
   if (path === '/timesheets') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
     if (!features || !(features.display.timesheets ?? FEATURE_ENV_DEFAULT.timesheets)
