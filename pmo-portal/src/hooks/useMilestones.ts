@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { MilestoneInput, MilestonePatch } from '@/src/lib/db/milestones';
 import { useAuth } from '@/src/auth/useAuth';
+import { useContractBatchPending } from './useContractBatch';
 
 /**
  * Org-scoped, per-project milestone list over the repository seam (ADR-0017).
@@ -13,10 +14,11 @@ import { useAuth } from '@/src/auth/useAuth';
 export function useMilestones(projectId: string) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const batchPending = useContractBatchPending(projectId);
   return useQuery({
     queryKey: ['milestones', orgId, projectId],
     queryFn: () => repositories.milestone.list(projectId),
-    enabled: Boolean(orgId) && Boolean(projectId),
+    enabled: Boolean(orgId) && Boolean(projectId) && !batchPending,
   });
 }
 

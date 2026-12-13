@@ -22,6 +22,7 @@ import { useMilestones } from '@/src/hooks/useMilestones';
 import { useProjectOverviewRead } from '@/src/hooks/useProjectOverviewRead';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { ContractBatchProvider } from '@/src/hooks/useContractBatch';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney, useProjectMoneyInScope } from '@/src/hooks/useProjectMoneyScope';
 import { completionPct, formatDay, formatDayRange, formatRelativeTime } from '@/src/lib/format';
@@ -306,7 +307,7 @@ const ProjectDetail: React.FC = () => {
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       {!isPipelineRecord && showsOverview && <ProjectPerformancePrefetch projectId={project.id} />}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
-        <ProjectSections
+        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'}><ProjectSections
           project={project}
           area={area}
           setArea={setArea}
@@ -316,7 +317,7 @@ const ProjectDetail: React.FC = () => {
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
-        />
+        /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
