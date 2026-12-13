@@ -60,10 +60,6 @@
   "pmo-portal/pages/contact/ContactActivityPanel.tsx": {
     "<form onSubmit={onSubmit} className=\"mt-5 flex flex-col gap-3 rounded-md border border-border bg-card p-3\">": 1
   },
-  "pmo-portal/pages/equipment/EquipmentAvailability.tsx": {
-    "<summary className=\"touch-target inline-flex cursor-pointer items-center rounded-md border border-border px-3\">{metricAssets.length ? t('equipment:availability.metricAssetsCount', 'Machines: {{count}}', { count: metricAssets.length }) : t('equipment:availability.metricAssets', 'Assets for metrics')}</summary>": 1,
-    "<div className=\"mt-2 grid gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-2\">": 1
-  },
   "pmo-portal/pages/equipment/RentalCheckHistory.tsx": {
     "{query.data.map((check) => <article key={check.id} role={check.state === 'disputed' ? 'alert' : undefined} className=\"rounded-md border border-border bg-card p-3 text-sm\">": 1
   },

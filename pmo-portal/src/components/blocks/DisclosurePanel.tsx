@@ -12,3 +12,11 @@ export const DisclosurePanel: React.FC<React.DetailsHTMLAttributes<HTMLDetailsEl
     {children}
   </details>
 );
+
+/** A native disclosure with a compact trigger and an inline grid of choices. */
+export const DisclosurePicker: React.FC<React.DetailsHTMLAttributes<HTMLDetailsElement> & { label: React.ReactNode }> = ({ label, className, children, ...props }) => (
+  <details className={cn('relative min-h-10 self-end', className)} {...props}>
+    <summary className="touch-target inline-flex cursor-pointer items-center rounded-md border border-border px-3">{label}</summary>
+    <div className="mt-2 grid gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-2">{children}</div>
+  </details>
+);
