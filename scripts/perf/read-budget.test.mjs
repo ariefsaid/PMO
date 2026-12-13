@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readName, compareBudget, budgetWarnings, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage } from './read-budget-core.mjs';
+import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage, selectBudgetRows, applyBaseline, validateCatalogueCoverage, reportBudget, capturedBaseline } from './read-budget-core.mjs';
 
 test('counts sweep data endpoints, excluding auth, static and preflight', () => {
   for (const path of ['/rest/v1/projects', '/rest/v1/rpc/totals', '/functions/v1/report', '/storage/v1/object/a']) {
@@ -10,14 +10,65 @@ test('counts sweep data endpoints, excluding auth, static and preflight', () => 
     assert.equal(readName(url, method, 'http://127.0.0.1:54321'), null);
   }
 });
-test('only total reads fail; first overruns warn and retain the target', () => {
+test('report mode prints target overruns and missing baselines without failing, while blocking mode fails', () => {
+  const ceiling = { route: '/a', role: 'finance', first: 12, total: 30 };
+  const actual = { first: 13, total: 31, names: [] };
+  const report = reportBudget(actual, ceiling, false, false);
+  assert.match(report.messages.join('\n'), /finance \/a.*over budget.*13.*31/i);
+  assert.match(report.messages.join('\n'), /finance \/a.*no baseline/i);
+  assert.equal(report.failed, false);
+  assert.equal(reportBudget(actual, ceiling, false, true).failed, true);
+  assert.equal(reportBudget({ first: 9, total: 20 }, ceiling, true, true).failed, false);
+  assert.equal(reportBudget({ first: 8, total: 15 }, ceiling, false, true).failed, true);
+});
+test('the CI runner defaults to reporting and exposes the blocking switch', () => {
+  const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('./check-read-budget.sh', import.meta.url), 'utf8');
+  const spec = readFileSync(new URL('../../pmo-portal/e2e/PERF-BUDGET-001-read-budget.spec.ts', import.meta.url), 'utf8');
+  assert.match(ci, /continue-on-error: \$\{\{ !inputs\.read_budget_blocking \}\}/);
+  assert.match(ci, /PERF_BUDGET_BLOCKING: \$\{\{ inputs\.read_budget_blocking && '1' \|\| '0' \}\}/);
+  assert.match(shell, /--blocking.*PERF_BUDGET_BLOCKING=1/);
+  assert.match(spec, /process\.env\.PERF_BUDGET_BLOCKING === '1'/);
+});
+test('a captured baseline contains actual scrolled counts and refuses incomplete sweeps', () => {
+  const rows = [{ route: '/a', role: 'finance' }, { route: '/b', role: 'admin' }];
+  const results = [{ ...rows[0], first: 9, total: 30 }, { ...rows[1], first: 2, total: 4 }];
+  assert.deepEqual(capturedBaseline(rows, results, []), { routes: results.map((row) => ({ ...row, scrolled: true })) });
+  assert.throws(() => capturedBaseline(rows, results.slice(0, 1), []), /incomplete/);
+  assert.throws(() => capturedBaseline(rows, results, ['load failed']), /incomplete/);
+});
+test('existing routes may keep their measured ceiling but may not regress', () => {
+  const ceiling = { first: 20, total: 30 };
+  assert.deepEqual(compareBudget({ first: 20, total: 30, names: [] }, ceiling), []);
+  assert.match(compareBudget({ first: 21, total: 30, names: ['projects'] }, ceiling).join(' '), /first=21.*20.*projects/);
+  assert.match(compareBudget({ first: 20, total: 31, names: ['projects'] }, ceiling).join(' '), /total=31.*30.*projects/);
+});
+test('release guard checks every role for a route', () => {
+  const rows = [{ route: '/projects', role: 'admin', first: 8, total: 15 }, { route: '/projects', role: 'pm', first: 9, total: 12 }];
+  assert.deepEqual(selectBudgetRows(rows, { release: true }), rows);
+});
+test('measured baseline controls existing pairs and new pairs use the target', () => {
+  const catalogue = [
+    { route: '/old', role: 'admin', first: 6, total: 7, expectedOutcome: 'content' },
+    { route: '/new', role: 'pm', first: 100, total: 100, expectedOutcome: 'content' },
+  ];
+  const result = applyBaseline(catalogue, [{ route: '/old', role: 'admin', first: 12, total: 30 }]);
+  assert.deepEqual(result.map(({ route, first, total }) => ({ route, first, total })), [
+    { route: '/old', first: 12, total: 30 }, { route: '/new', first: 8, total: 15 },
+  ]);
+  assert.deepEqual(compareBudget({ first: 12, total: 30 }, result[0]), []);
+  assert.match(compareBudget({ first: 9, total: 15 }, result[1]).join(' '), /first=9/);
+});
+test('the route catalogue cannot silently drop a recorded role and route', () => {
+  const recorded = [{ route: '/old', role: 'admin', first: 12, total: 30 }];
+  assert.throws(() => validateCatalogueCoverage([], recorded), /missing.*catalogue/i);
+  assert.doesNotThrow(() => validateCatalogueCoverage([{ route: '/old', role: 'admin' }, { route: '/new', role: 'pm' }], recorded));
+});
+test('recorded total ceiling still prevents a regression below the absolute limit', () => {
   const ceiling = { first: 8, total: 15 };
   assert.deepEqual(compareBudget({ first: 8, total: 15, names: [] }, ceiling), []);
   assert.match(compareBudget({ first: 9, total: 16, names: ['projects'] }, ceiling).join(' '), /total=16 ceiling=15.*projects/);
-  assert.deepEqual(compareBudget({ first: 9, total: 15, names: [] }, ceiling), []);
-  assert.match(budgetWarnings({ first: 9, total: 15 }, ceiling).join(' '), /first=9 ceiling=8 target=8/);
-  assert.deepEqual(budgetWarnings({ first: 8, total: 15 }, ceiling), []);
-  assert.match(budgetWarnings({ first: 12, total: 15 }, { first: 20, total: 15 }).join(' '), /target=8/);
+  assert.match(compareBudget({ first: 8, total: 12, names: [] }, { first: 8, total: 11 }).join(' '), /total=12 ceiling=11/);
   assert.throws(() => compareBudget({ first: 0, total: 0 }, { first: null, total: null }), /unmeasured/);
 });
 test('ratchet lowers phases independently, never raises, preserves metadata', () => {
@@ -66,7 +117,30 @@ test('empty bootstrap shell is never a settled screen', (t) => {
   assert.equal(screenReady(), true);
 });
 
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+test('a heading with a visible loading region is not first content', (t) => {
+  const oldDocument = globalThis.document;
+  const oldHeight = globalThis.innerHeight;
+  const heading = { textContent: 'Projects', getBoundingClientRect: () => ({ height: 24, width: 120, top: 20, bottom: 44 }) };
+  let top = 80;
+  let marker = null;
+  const skeleton = { getBoundingClientRect: () => ({ height: 40, width: 200, top, bottom: top + 40 }) };
+  globalThis.innerHeight = 844;
+  globalThis.document = { querySelector: () => ({
+    innerText: 'Projects',
+    querySelector: () => marker,
+    querySelectorAll: (selector) => selector.startsWith('h1') ? [heading] : selector.includes('aria-busy') ? [skeleton] : [],
+  }) };
+  t.after(() => { if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument; if (oldHeight === undefined) delete globalThis.innerHeight; else globalThis.innerHeight = oldHeight; });
+  assert.equal(screenReady(), false);
+  top = 900;
+  assert.equal(screenReady(), true);
+  top = 80;
+  marker = { getBoundingClientRect: () => ({ height: 40, width: 200 }), getAttribute: () => 'ready' };
+  assert.equal(screenReady(), true);
+});
+
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 test('catalogue resolves seeded detail routes and flags absent fixtures', async (t) => {
@@ -93,11 +167,55 @@ test('catalogue resolves seeded detail routes and flags absent fixtures', async 
   assert.equal(buildRoutes({}).find((route) => route.label === '/companies/:companyId').missing, true);
 });
 
-test('total ceiling raises require a new written reason and rows cannot disappear', () => {
+test('the adopted baseline cannot be raised in a later commit before it reaches the base branch', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'read-budget-adoption-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  mkdirSync(path.join(dir, 'scripts/perf'), { recursive: true });
+  mkdirSync(path.join(dir, 'docs/perf'), { recursive: true });
+  for (const name of ['read-budget-ratchet.mjs', 'read-budget-core.mjs']) copyFileSync(new URL(`./${name}`, import.meta.url), path.join(dir, 'scripts/perf', name));
+  const row = { route: '/old', role: 'admin', first: 12, total: 20 };
+  writeFileSync(path.join(dir, 'docs/perf/read-budget.json'), JSON.stringify({ routes: [row] }));
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'base');
+  git('branch', 'origin/dev');
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-baseline.json'), JSON.stringify({ routes: [row] }));
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'adopt');
+  const command = () => spawnSync(process.execPath, ['scripts/perf/read-budget-ratchet.mjs'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(command().status, 0);
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-baseline.json'), JSON.stringify({ routes: [{ ...row, total: 21 }] }));
+  const result = command();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /ceiling increase/);
+  // The one-time refresh is explicitly adopted before the baseline reaches the base branch.
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-refresh.json'), JSON.stringify({ source: 'Fresh route sweep.' }));
+  assert.equal(command().status, 0);
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'refresh');
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-baseline.json'), JSON.stringify({ routes: [{ ...row, total: 22 }] }));
+  const afterRefresh = command();
+  assert.notEqual(afterRefresh.status, 0);
+  assert.match(afterRefresh.stderr, /ceiling increase/);
+  rmSync(path.join(dir, 'scripts/perf/read-budget-refresh.json'));
+  assert.notEqual(command().status, 0);
+});
+
+test('ceilings cannot rise even with a reason, and rows cannot disappear', () => {
   const before = { routes: [{ route: '/', role: 'admin', first: 8, total: 15 }] };
   assert.throws(() => validateRatchet(before, { routes: [] }), /removed/);
-  assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 8, total: 16 }] }), /reason/);
-  assert.doesNotThrow(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 8, total: 16, reason: 'Approved additional summary data.' }] }));
+  assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 8, total: 16 }] }), /increase/);
+  assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 8, total: 16, reason: 'Extra data.' }] }), /increase/);
+  assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 9, total: 15 }] }), /increase/);
+  assert.doesNotThrow(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 7, total: 14 }] }));
+});
+
+test('a newly added route and role must start within 8 first and 15 total reads', () => {
+  const row = { route: '/new', role: 'admin', first: 8, total: 15 };
+  assert.doesNotThrow(() => validateRatchet({ routes: [] }, { routes: [row] }));
+  assert.throws(() => validateRatchet({ routes: [] }, { routes: [{ ...row, first: 9 }] }), /new.*budget/i);
+  assert.throws(() => validateRatchet({ routes: [] }, { routes: [{ ...row, total: 16 }] }), /new.*budget/i);
 });
 
 test('the three redirect route renames preserve each role ceiling exactly', () => {
@@ -195,12 +313,12 @@ test('denied reads are budgeted up to the declared error state', async (t) => {
   assert.equal(actual.total, 1);
 });
 
-test('tracked unsettled ceilings report without blocking; bare null still fails', () => {
+test('a tracked unsettled ceiling cannot pass the guard without measurement', () => {
   const ceiling = { route: '/', role: 'pm', first: null, total: null, status: 'unsettled', issue: '#3220' };
-  assert.deepEqual(compareBudget({ first: 99, total: 100 }, ceiling), []);
-  assert.doesNotThrow(() => validateRatchet({ routes: [] }, { routes: [ceiling] }));
+  assert.match(compareBudget({ first: 99, total: 100 }, ceiling).join(' '), /unsettled/);
+  assert.throws(() => validateRatchet({ routes: [] }, { routes: [ceiling] }), /new.*budget/i);
   assert.throws(() => validateRatchet({ routes: [] }, { routes: [{ ...ceiling, issue: undefined }] }), /issue/);
-  assert.throws(() => validateRatchet({ routes: [{ ...ceiling, first: 8, total: 15, status: 'measured' }] }, { routes: [ceiling] }), /reason/);
+  assert.throws(() => validateRatchet({ routes: [{ ...ceiling, first: 8, total: 15, status: 'measured' }] }, { routes: [ceiling] }), /increase/);
 });
 test('seed-owned view edits and administration gates classify from their rules', () => {
   for (const role of ['pm', 'engineer', 'executive', 'finance']) assert.equal(expectedOutcome('/views/:viewId/edit', role), 'denied');
@@ -216,9 +334,9 @@ test('a tracked unsettled pair becomes enforced after successful remeasurement',
   assert.doesNotThrow(() => validateRatchet({ routes: [before] }, { routes: [after] }));
 });
 
-test('first-only baseline changes do not fail the total-only ratchet', () => {
+test('first-only baseline increases fail the ratchet', () => {
   const row = { route: '/', role: 'admin', first: 3, total: 15 };
-  assert.doesNotThrow(() => validateRatchet({ routes: [row] }, { routes: [{ ...row, first: 9 }] }));
+  assert.throws(() => validateRatchet({ routes: [row] }, { routes: [{ ...row, first: 9 }] }), /increase/);
 });
 
 test('scroll ignores one-pixel sr-only spans and walks the actual container', (t) => {

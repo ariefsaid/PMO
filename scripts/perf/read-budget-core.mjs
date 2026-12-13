@@ -1,4 +1,4 @@
-/* global document, location, window, MutationObserver, requestAnimationFrame, XMLHttpRequest */
+/* global document, location, window, innerHeight, MutationObserver, requestAnimationFrame, XMLHttpRequest */
 /** Count the sweep's data endpoints, including RPC POSTs, excluding auth/static/preflight. */
 export function readName(url, method, origin) {
   const u = new URL(url);
@@ -10,18 +10,58 @@ export function isUnsettled(ceiling) {
   return ceiling.status === 'unsettled' && ceiling.first === null && ceiling.total === null && /^#\d+$/u.test(ceiling.issue ?? '');
 }
 
+export function selectBudgetRows(rows, { full = false, release = false } = {}) {
+  const ranked = [...rows].sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || (b.first ?? 0) - (a.first ?? 0));
+  return full || release ? ranked : ranked.filter((row) => !row.route.includes(':') && row.role !== 'field').slice(0, 20);
+}
+
+/** Existing pairs use their measured ceilings; pairs absent from the baseline start at the target. */
+export function applyBaseline(catalogue, baseline) {
+  const byPair = new Map(baseline.map((row) => [JSON.stringify([row.route, row.role]), row]));
+  return catalogue.map((row) => {
+    const recorded = byPair.get(JSON.stringify([row.route, row.role]));
+    return { ...row, first: recorded?.first ?? 8, total: recorded?.total ?? 15, status: 'measured' };
+  });
+}
+
+export function validateCatalogueCoverage(catalogue, baseline) {
+  const keys = new Set(catalogue.map((row) => JSON.stringify([row.route, row.role])));
+  for (const row of baseline) {
+    if (!keys.has(JSON.stringify([row.route, row.role]))) throw new Error(`missing from route catalogue: ${row.route} ${row.role}`);
+  }
+}
+
 export function compareBudget(actual, ceiling) {
-  if (isUnsettled(ceiling)) return [];
+  if (isUnsettled(ceiling)) return [`unsettled: ${ceiling.issue}; measurement required`];
   if (![ceiling.first, ceiling.total].every(Number.isInteger)) throw new Error('unmeasured ceiling');
-  const failures = ['total'].filter((phase) => actual[phase] > ceiling[phase])
-    .map((phase) => `${phase}=${actual[phase]} ceiling=${ceiling[phase]}`);
+  const limits = { first: ceiling.first, total: ceiling.total };
+  const failures = ['first', 'total'].filter((phase) => actual[phase] > limits[phase])
+    .map((phase) => `${phase}=${actual[phase]} ceiling=${limits[phase]}`);
   return failures.length ? [...failures, `reads: ${(actual.names ?? []).join(', ')}`] : [];
 }
 
-/** First content is timing-sensitive: retain its measurement and target as warnings. */
-export function budgetWarnings(actual, ceiling) {
-  if (isUnsettled(ceiling) || (actual.first <= ceiling.first && actual.first <= 8)) return [];
-  return [`first=${actual.first} ceiling=${ceiling.first} target=8 (warning only)`];
+/** Report target gaps separately from the adopted ceiling; blocking enforces the ceiling. */
+export function reportBudget(actual, ceiling, hasBaseline, blocking = false) {
+  const label = `${ceiling.role} ${ceiling.route}`;
+  const messages = [];
+  if (actual.first > 8 || actual.total > 15) messages.push(`${label}: over budget first=${actual.first} total=${actual.total} target=8/15`);
+  if (!hasBaseline) messages.push(`${label}: no baseline`);
+  const regressions = compareBudget(actual, ceiling);
+  if (regressions.length) messages.push(`${label}: ${regressions.join('; ')}`);
+  return { messages, failed: blocking && (!hasBaseline || regressions.length > 0) };
+}
+
+/** A baseline is usable only if every selected role and route was measured exactly once. */
+export function capturedBaseline(selected, results, failures) {
+  const key = (row) => JSON.stringify([row.route, row.role]);
+  const byPair = new Map(results.map((row) => [key(row), row]));
+  if (failures.length || results.length !== selected.length || byPair.size !== selected.length
+      || selected.some((row) => !byPair.has(key(row)))) throw new Error('incomplete baseline sweep');
+  return { routes: selected.map((row) => {
+    const result = byPair.get(key(row));
+    if (![result.first, result.total].every((value) => Number.isInteger(value) && value >= 0)) throw new Error('incomplete baseline sweep');
+    return { route: row.route, role: row.role, first: result.first, total: result.total, scrolled: true };
+  }) };
 }
 
 export function lowerBudget(ceiling, actual) {
@@ -41,9 +81,18 @@ const redirectBudgetRenames = new Map([
 ]);
 
 export function validateRatchet(before, after) {
+  const keys = new Set();
   for (const row of after.routes) {
     if (row.status === 'unsettled' && !isUnsettled(row)) throw new Error(`unsettled requires null ceilings and an issue: ${row.route} ${row.role}`);
     if (!isUnsettled(row) && ![row.first, row.total].every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`unmeasured: ${row.route} ${row.role}`);
+    const key = `${row.route}\u0000${row.role}`;
+    if (keys.has(key)) throw new Error(`duplicate budget: ${row.route} ${row.role}`);
+    keys.add(key);
+    const existed = before.routes.some((previous) => previous.role === row.role
+      && (previous.route === row.route || redirectBudgetRenames.get(previous.route) === row.route));
+    if (!existed && (isUnsettled(row) || row.first > 8 || row.total > 15)) {
+      throw new Error(`new route over budget: ${row.route} ${row.role}`);
+    }
   }
   for (const previous of before.routes) {
     const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role)
@@ -55,9 +104,10 @@ export function validateRatchet(before, after) {
     if (renamed && (current.first !== previous.first || current.total !== previous.total || current.expectedOutcome !== previous.expectedOutcome)) {
       throw new Error(`redirect rename changed ceiling: ${previous.route} -> ${current.route} ${previous.role}`);
     }
-    if (((Number.isInteger(previous.total) && current.total > previous.total) || (!isUnsettled(previous) && isUnsettled(current)))
-      && (!current.reason?.trim() || current.reason === previous.reason)) {
-      throw new Error(`ceiling increase requires a new written reason: ${previous.route} ${previous.role}`);
+    if ((Number.isInteger(previous.first) && current.first > previous.first)
+      || (Number.isInteger(previous.total) && current.total > previous.total)
+      || (!isUnsettled(previous) && isUnsettled(current))) {
+      throw new Error(`ceiling increase: ${previous.route} ${previous.role}`);
     }
   }
 }
@@ -87,9 +137,16 @@ export function screenReady(outcome = 'content') {
   if (headings.some((el) => /^(something went wrong|ada yang salah|terjadi kesalahan)$/iu.test((el.textContent ?? '').trim()))) return false;
   const denied = /you cannot edit this view|you don't have access|access denied|operator-only access|work in hand is available to finance, executive, admin,\s+and project managers|tidak.*akses|anda tidak dapat mengedit/iu.test(text);
   if (outcome === 'denied') return alert || denied;
-  // A ready page may contain a failed or lazily deferred card. Those states are content,
-  // not outstanding network work; first-content and data quiet are separate signals.
-  return headings.length > 0 || alert || denied || text.length > 80;
+  if (alert || denied) return true;
+  const firstContent = root.querySelector?.('[data-first-content]');
+  if (firstContent) return visible(firstContent) && firstContent.getAttribute('data-first-content') === 'ready';
+  const inView = (el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.height > 0 && rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight;
+  };
+  const loading = [...root.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(inView)
+    || [...root.querySelectorAll('[role="status"]')].some((el) => inView(el) && /loading|memuat/iu.test(el.textContent ?? ''));
+  return !loading && (headings.length > 0 || text.length > 80);
 }
 
 /** Installed before navigation. The mutation callback snapshots started reads at first content,

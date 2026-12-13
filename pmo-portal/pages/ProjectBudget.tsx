@@ -2,6 +2,7 @@ import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -146,7 +147,6 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const usersQuery = useUsers({ enabled: useAfterFirstData() });
-  const erpBindingQuery = useErpnextBinding();
   // #1507 S7 (FR-ODA-052): an Odoo-ledger project with no linked cost account shows no actual cost rather than a zero.
   const odooActuals = useOdooProjectActuals(projectId);
   const currentUserId = currentUser?.id ?? null;
@@ -175,14 +175,20 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const versionsQuery = useBudgetVersions(projectId);
   const mutations = useBudgetMutations(projectId);
   const position = useBudgetPosition(project, true, { refetchOnMount: false });
+  // The PMO ledger makes Forecast available independently of an ERP binding. If the position
+  // fails or is not PMO, retain the binding read and its existing availability rule.
+  const erpBindingQuery = useErpnextBinding(!position.budgetPositionPending && position.ledgerBasis !== 'pmo');
   const { t: tCommon } = useTranslation(['common', 'finance']);
   const idrRate = useFxIdrRate();
   const budgetUsed = useBudgetUsed(project);
   const procurementsQuery = useProjectProcurements(canReadProcurements ? projectId : null);
+  const [versionsRef, versionsNear] = useNearViewport();
+  const [enforcementOpened, setEnforcementOpened] = useState(false);
   const pushStatusQuery = useQuery<BudgetPushStatusRow[]>({
     queryKey: ['budget-push-status', projectId],
     queryFn: () => fetchBudgetPushStatus(projectId),
-    enabled: canViewBudgetEnforcement && Boolean(projectId),
+    enabled: canViewBudgetEnforcement && Boolean(projectId) && versionsNear
+      && (versionsQuery.data ?? []).some((version) => version.status === 'Active'),
   });
 
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -1089,6 +1095,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         }
       />
 
+      <div ref={versionsRef}>
       <Card role="region" aria-label={t('projectDetail.budget.versionsTitle', 'Budget versions')} className="min-w-0">
         <CardHead actions={<>
             {canWrite && !authoringRefreshNeeded && versions.length > 0 && !draftVersion && <Button variant="outline" size="sm" onClick={() => setShowNewVersionForm(true)}>{t('projectDetail.budget.newVersion', 'New version')}</Button>}
@@ -1109,6 +1116,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           cardBelow={600}
         /> : null}
       </Card>
+      </div>
 
       {versions.some((version) => version.status === 'Archived') && archiveTargetsLoading && (
         <p role="status" className="text-sm text-muted-foreground">{t('budgetArchive.checkingArchivedBudget', 'Checking archived budget status…')}</p>
@@ -1147,11 +1155,12 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         </div>
       )}
 
-      {canViewBudgetEnforcement && <details className="rounded-lg border border-border bg-card p-3 sm:p-4">
+      {canViewBudgetEnforcement && <details className="rounded-lg border border-border bg-card p-3 sm:p-4"
+        onToggle={(event) => { if (event.currentTarget.open) setEnforcementOpened(true); }}>
         <summary className="touch-target cursor-pointer text-sm font-semibold">{t('projectDetail.budget.sourcesEnforcement', 'Sources and budget enforcement')}</summary>
         <div className="mt-3 space-y-3">
           <p className="text-sm text-muted-foreground">{t('projectDetail.budget.sourceDescription', 'Budget totals come from version line items. Spent comes from project finance. Commitments come from qualifying procurement records. Forecasts use the ERP ledger and estimates for the selected client fiscal year.')}</p>
-          <BudgetErpNotice
+          {enforcementOpened && <BudgetErpNotice
             projectId={projectId}
             activeVersion={activeVersion}
             hasDraft={Boolean(draftVersion)}
@@ -1165,7 +1174,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
                 requestClone(activeVersion.id);
               }
             }}
-          />
+          />}
         </div>
       </details>}
 

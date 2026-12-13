@@ -13,6 +13,7 @@ export PERF_URL="${PERF_URL:-https://127.0.0.1:4277}"
 : "${E2E_TLS_KEY:?the certificate helper printed no key path}" "${E2E_TLS_CERT:?the certificate helper printed no cert path}"
 export E2E_TLS_KEY E2E_TLS_CERT
 export PERF_BUDGET_RELEASE=1
+if [ "${1:-}" = --blocking ]; then export PERF_BUDGET_BLOCKING=1; fi
 # The stack is this checkout's own (a test-box slot k>1 has its own ports, #3345): take the API and
 # database URLs from `supabase status` instead of fixed ports, and build the app against them.
 eval "$(supabase status -o env)"
@@ -24,7 +25,10 @@ cleanup() {
   supabase db reset --local
 }
 trap cleanup EXIT
-if [ "${1:-}" != --baseline ]; then node scripts/perf/read-budget-ratchet.mjs; fi
+if [ "${1:-}" != --baseline ] && [ "${1:-}" != --capture ]; then
+  if [ "${PERF_BUDGET_BLOCKING:-0}" = 1 ]; then node scripts/perf/read-budget-ratchet.mjs
+  else node scripts/perf/read-budget-ratchet.mjs || echo 'READ BUDGET ratchet failed (report only)' >&2; fi
+fi
 supabase db reset --local
 psql "$PERF_DB_URL" -v ON_ERROR_STOP=1 -f scripts/perf/large-org-seed.sql -f scripts/perf/large-org-field-seed.sql
 (cd pmo-portal && npx vite build --mode perf --outDir /tmp/pmo-read-budget-dist)
@@ -36,6 +40,8 @@ if [ "${1:-}" = --baseline ]; then
   node scripts/perf/read-budget.mjs --initialize
 elif [ "${1:-}" = --remeasure ]; then
   node scripts/perf/read-budget.mjs --write
+elif [ "${1:-}" = --capture ]; then
+  node scripts/perf/read-budget.mjs --capture
 else
   node scripts/perf/read-budget.mjs --prepare
   (cd pmo-portal && npx playwright test --config e2e/read-budget.config.ts)

@@ -17,6 +17,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -371,7 +372,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
 
       {afterFirstData && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
 
-      {(afterFirstData || openWorkOrder || workOrderStarted) && !isCascadeError && children}
+      {(afterFirstData || openWorkOrder || workOrderStarted) && !isCascadeError && children && (
+        <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
+      )}
 
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {
         const columns: Column<UnorderedLine>[] = [
@@ -417,7 +420,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         );
       })()}
 
-      {(afterFirstData || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials}
+      {(afterFirstData || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials && (
+        <WhenNearViewport force={openBillingRecord || billingStarted}>{timeAndMaterials}</WhenNearViewport>
+      )}
 
       {!isCascadeError && selectedUnorderedLine && <Drawer open width="lg" title={selectedUnorderedLine.item.description}
         subtitle={`${selectedUnorderedLine.item.item_code} · ${selectedUnorderedLine.item.unit}`}
