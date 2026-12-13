@@ -300,27 +300,25 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   const historyRequest = useRef(0);
 
   const toggleHistory = useCallback(() => {
-    setHistoryOpen((wasOpen) => {
-      const next = !wasOpen;
-      const request = ++historyRequest.current;
-      if (next) {
-        setThreadsLoading(true);
-        setThreadsError(false);
-        setThreadsLoadingMore(false);
-        setThreadsMoreError(false);
-        void repositories.agentRun.listThreads(0)
-          .then((rows) => {
-            if (request !== historyRequest.current) return;
-            setThreads(rows);
-            setThreadsHaveMore(rows.length === AGENT_THREADS_PAGE_SIZE);
-            setActiveThreadId(runId ? rows.find((thread) => thread.latestRunId === runId)?.id ?? null : null);
-          })
-          .catch(() => { if (request === historyRequest.current) setThreadsError(true); })
-          .finally(() => { if (request === historyRequest.current) setThreadsLoading(false); });
-      }
-      return next;
-    });
-  }, [runId]);
+    const next = !historyOpen;
+    const request = ++historyRequest.current;
+    setHistoryOpen(next);
+    if (next) {
+      setThreadsLoading(true);
+      setThreadsError(false);
+      setThreadsLoadingMore(false);
+      setThreadsMoreError(false);
+      void repositories.agentRun.listThreads(0)
+        .then((rows) => {
+          if (request !== historyRequest.current) return;
+          setThreads(rows);
+          setThreadsHaveMore(rows.length === AGENT_THREADS_PAGE_SIZE);
+          setActiveThreadId(runId ? rows.find((thread) => thread.latestRunId === runId)?.id ?? null : null);
+        })
+        .catch(() => { if (request === historyRequest.current) setThreadsError(true); })
+        .finally(() => { if (request === historyRequest.current) setThreadsLoading(false); });
+    }
+  }, [historyOpen, runId]);
 
   const loadOlderThreads = useCallback(() => {
     if (threadsLoadingMore || !threadsHaveMore) return;
