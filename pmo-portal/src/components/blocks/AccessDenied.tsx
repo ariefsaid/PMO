@@ -65,12 +65,12 @@ const AccessDeniedView: React.FC<AccessDeniedProps> = ({
     <h1 className="text-group font-semibold">{title}</h1>
     <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>
     {backTo ? (
-      <Link to={backTo} className={cn(cn('touch-target', buttonVariants({ variant: 'default', size: 'default' })), 'mt-1 pointer-coarse:min-h-11')}>
+      <Link to={backTo} className={cn(cn('touch-target', buttonVariants({ variant: 'outline', size: 'default' })), 'mt-1 pointer-coarse:min-h-11')}>
         <Icon name="back" className="size-4" />
         {backLabel}
       </Link>
     ) : (
-      <Button type="button" variant="default" onClick={onBack} className="touch-target mt-1">
+      <Button type="button" variant="outline" onClick={onBack} className="touch-target mt-1">
         <Icon name="back" />
         {backLabel}
       </Button>

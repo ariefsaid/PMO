@@ -27,11 +27,11 @@ export const CompanyCollections: React.FC<CompanyCollectionsProps> = ({ companyI
         </h2>
         <div className="flex flex-wrap gap-2">
           <Link
-            className="inline-flex min-h-8 items-center rounded-lg border border-input px-3 text-sm font-medium text-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-8 items-center rounded-lg border border-border px-3 text-sm font-medium text-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             to={invoiceUrl}
           >{t('dashboard.uxs36OpenInvoices', 'Open invoices')}</Link>
           <Link
-            className="inline-flex min-h-8 items-center rounded-lg border border-input px-3 text-sm font-medium text-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-8 items-center rounded-lg border border-border px-3 text-sm font-medium text-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             to={overdueUrl}
           >{t('dashboard.uxs36OverdueInvoicesFirst', 'Overdue invoices first')}</Link>
         </div>

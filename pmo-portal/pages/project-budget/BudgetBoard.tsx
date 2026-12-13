@@ -270,7 +270,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
     >{Math.round(row.used)}%</ProgressCell>
   );
   const statusBadge = (row: BudgetBoardRow) => row.status && row.openable
-    ? <StatusBadge tone={STATUS_TONE[row.status.tone]}>{row.status.label}</StatusBadge>
+    ? <StatusBadge tone={row.status.tone === 'neutral' ? 'neutral' : STATUS_TONE[row.status.tone]}>{row.status.label}</StatusBadge>
     : null;
   const rowMenu = (row: BudgetBoardRow) => row.menu.length === 0 ? null : (
     <DropdownMenu>

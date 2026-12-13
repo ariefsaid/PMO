@@ -6,7 +6,6 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
-import type { Tone } from '@/src/components/blocks/tone';
 import { FunnelIcon, FunnelXIcon } from 'lucide-react';
 import { Badge } from '@/src/components/reui/badge';
 import { Button } from '@/src/components/shadcn/button';
@@ -87,14 +86,6 @@ export interface UserDirectoryProps {
 
 const NO_ROLES: UserRole[] = [];
 const noop = () => {};
-
-/** One colour per access level, so a column of roles reads at a glance. */
-const ROLE_TONE: Record<string, Tone> = {
-  Admin: 'danger',
-  Executive: 'info',
-  Finance: 'warning',
-  'Project Manager': 'positive',
-};
 
 export const UserDirectory: React.FC<UserDirectoryProps> = ({
   rows,
@@ -219,7 +210,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       header: t('admin.users.columns.role', 'Access level'),
       cell: (u) => (
         <span>
-          <StatusBadge tone={ROLE_TONE[u.role] ?? 'neutral'}>{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</StatusBadge>
+          <StatusBadge tone="neutral">{u.built_in_role ? roleDisplayName(u.built_in_role) : roleNames.label(u.role)}</StatusBadge>
           {u.built_in_role && <span className="ml-2 text-muted-foreground">{roleNames.label(u.role)}</span>}
           {isSoleAdmin(u) && <span className="ml-2 text-muted-foreground">{t('administration:onlyActiveAdmin', 'The only active Admin cannot be disabled')}</span>}
           {setupGap(u) === 'unknown' && (
@@ -246,7 +237,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       key: 'status',
       header: t('admin.users.columns.status', 'Status'),
       cell: (u: UserDirectoryRow) => (
-        <StatusBadge tone={u.status === 'disabled' ? 'neutral' : 'positive'}>
+        <StatusBadge tone="neutral">
           {u.status === 'disabled' ? t('admin.users.status.disabled', 'Disabled') : t('admin.users.status.active', 'Active')}
         </StatusBadge>
       ),

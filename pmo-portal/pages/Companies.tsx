@@ -185,7 +185,7 @@ const Companies: React.FC = () => {
       header: t('companies.columns.type', 'Type'),
       cell: (c) => (
         <span className="inline-flex flex-wrap items-center gap-1">
-          <StatusBadge tone={c.type === 'Client' ? 'info' : c.type === 'Vendor' ? 'warning' : 'neutral'}>{typeLabel[c.type]}</StatusBadge>
+          <StatusBadge tone="neutral">{typeLabel[c.type]}</StatusBadge>
           {/* #2583: a supplier flagged at risk or inactive shows it in the directory (status only, no computation). */}
           {c.type === 'Vendor' && (c.supply_risk_status === 'at_risk' || c.supply_risk_status === 'inactive') && (
             <StatusPill variant={supplyRiskPillVariant(c.supply_risk_status)}>{supplyRiskLabel(t as never, c.supply_risk_status)}</StatusPill>

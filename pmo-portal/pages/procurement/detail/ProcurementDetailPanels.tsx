@@ -504,7 +504,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               active
                 ? 'border-border bg-secondary text-foreground'
-                : 'border-input bg-background text-muted-foreground hover:text-foreground',
+                : 'border-border bg-background text-muted-foreground hover:text-foreground',
             ].join(' ')}
           >
             {value === 'all' ? t('timeline.all', 'All') : value === 'financial' ? t('timeline.financial', 'Financial') : t('timeline.hasFile', 'Has file')}

@@ -67,7 +67,7 @@ const DOT: Record<QueueGroup<unknown>['tone'], string> = {
   grey: 'bg-muted-foreground/50',
 };
 /** The next-step button takes the colour of its group's state. */
-const GROUP_TONE: Record<QueueGroup<unknown>['tone'], Tone> = { amber: 'warning', violet: 'accent', green: 'positive', grey: 'neutral' };
+const GROUP_TONE: Record<QueueGroup<unknown>['tone'], Tone> = { amber: 'warning', violet: 'neutral', green: 'positive', grey: 'neutral' };
 const SELECT = '__select';
 const STEP = '__next-step';
 const MENU = '__row-menu';
