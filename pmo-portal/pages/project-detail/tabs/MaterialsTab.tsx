@@ -17,7 +17,7 @@ const MaterialsTab: React.FC<{ projectId: string }> = ({ projectId }) => {
   const { t } = useTranslation('stock');
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
-  const isKeeper = useMyStockLocations().keepsAny;
+  const isKeeper = useMyStockLocations(true, { skipAdmin: true }).keepsAny;
   const afterFirstData = useAfterFirstData();
   const canIssue = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
   return (

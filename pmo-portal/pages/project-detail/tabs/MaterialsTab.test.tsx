@@ -9,9 +9,9 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
-const { master, reports, consumption } = vi.hoisted(() => ({ master: { listKeepers: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn() }, reports: { ledgerPage: vi.fn() }, consumption: { report: vi.fn() } }));
+const { master, reports, consumption } = vi.hoisted(() => ({ master: { listKeepers: vi.fn(), listMyDefaultKept: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn() }, reports: { ledgerPage: vi.fn() }, consumption: { report: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports, consumption } } }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', role } }) }));
 let role: Role = 'Engineer';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: role, effectiveRole: role }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
@@ -29,11 +29,20 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => {
   vi.clearAllMocks();
   master.listItems.mockResolvedValue([]); master.listWarehouses.mockResolvedValue([]);
+  master.listMyDefaultKept.mockResolvedValue([]);
   reports.ledgerPage.mockResolvedValue({ rows: [], nextBeforeSeq: null });
   consumption.report.mockResolvedValue({ from: 'a', to: 'b', months: [], allowances: [], unplanned: [] });
 });
 
 describe('Project Materials tab', () => {
+  it('shows the Admin issue action without reading keeper lists', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderTab('Admin');
+    expect(await screen.findByRole('link', { name: /Issue material/ })).toBeInTheDocument();
+    await screen.findByText('No material issued to this project in these months');
+    expect(master.listKeepers).not.toHaveBeenCalled();
+    expect(master.listMyDefaultKept).not.toHaveBeenCalled();
+  });
   it('puts consumption, movements and the issue action in one record section', async () => {
     master.listKeepers.mockResolvedValue([]);
     renderTab('Admin');
