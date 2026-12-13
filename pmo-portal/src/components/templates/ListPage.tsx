@@ -430,15 +430,19 @@ export const ListPage: React.FC<ListPageProps> = ({
           role="group"
           aria-label={`${viewsConfig.ariaLabel} loading`}
           aria-busy="true"
-          className="flex h-8 min-w-full items-center gap-4 overflow-hidden"
+          // The height of the tab strip and select that replace it, and no more width than they take (the real strip
+          // is about 420px for seven English statuses), so the filters beside it keep their row when it lands.
+          className="flex h-11 min-w-0 items-center gap-3 overflow-hidden"
         >
-          {viewsConfig.options.map((_, index) => (
-            <span
-              key={index}
-              aria-hidden="true"
-              className={cn('h-4 shrink-0 rounded-md bg-muted', index === 0 ? 'w-12' : 'w-16')}
-            />
-          ))}
+          {compact
+            ? <span aria-hidden="true" className="h-8 w-32 shrink-0 rounded-md bg-muted" />
+            : viewsConfig.options.map((_, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={cn('h-4 shrink-0 rounded-md bg-muted', index === 0 ? 'w-10' : 'w-12')}
+              />
+            ))}
         </div>
       );
     }
