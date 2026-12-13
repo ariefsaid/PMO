@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -833,7 +834,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
 
       {/* UIP-006: one compact read strip, with the explicit edit/lock next to Contract.
           The editor and its confirm remain unchanged; no finance or authority changes. */}
-      {compact && valueEditing && isFinanceForward && <div className="mb-4 rounded-lg border border-border p-4">{sodRow}</div>}
+      {compact && valueEditing && isFinanceForward && <InsetSection as="div" variant="plain" className="mb-4">{sodRow}</InsetSection>}
       {!compact && isDelivery && isFinanceForward && (
         <>
           <ProjectFinancialSummary

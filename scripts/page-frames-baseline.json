@@ -20,9 +20,6 @@
   "pmo-portal/pages/project-detail/ProjectAttention.tsx": {
     ": <span tabIndex={0} data-testid=\"project-attention-count\" className=\"inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground\">{visibleItems.length}</span>}": 1
   },
-  "pmo-portal/pages/project-detail/ProjectDetailHeader.tsx": {
-    "{compact && valueEditing && isFinanceForward && <div className=\"mb-4 rounded-lg border border-border p-4\">{sodRow}</div>}": 1
-  },
   "pmo-portal/pages/project-detail/ProjectGantt.tsx": {
     "<span className=\"sticky start-3 whitespace-nowrap text-xs font-medium tabular text-foreground @min-[6rem]:rounded-sm @min-[6rem]:border @min-[6rem]:border-border @min-[6rem]:bg-card @min-[6rem]:px-1 @min-[6rem]:leading-4\">": 1
   },
@@ -32,16 +29,10 @@
   "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
     "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1
   },
-  "pmo-portal/pages/project-detail/tabs/TaskGroupsPanel.tsx": {
-    "className=\"mx-[var(--panel-inset)] mb-3 rounded-lg border border-border bg-surface\"": 1
-  },
   "pmo-portal/pages/project-detail/tabs/TasksGrid.tsx": {
     "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
   },
   "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
     "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
-  },
-  "pmo-portal/pages/work-order-detail/DocumentsSection.tsx": {
-    "banner={slot.folderTree ? <div className=\"rounded-lg border border-border\">{slot.folderTree}</div> : undefined}": 1
   }
 }

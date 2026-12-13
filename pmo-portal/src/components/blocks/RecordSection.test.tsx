@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { InsetSection, RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('keeps a flush tinted inset labelled and its action available', () => {
+    render(<InsetSection variant="plain" flush tinted aria-label="Task groups"><button>Expand</button></InsetSection>);
+    const panel = screen.getByRole('region', { name: 'Task groups' });
+    expect(panel).toHaveClass('rounded-lg', 'border', 'bg-surface');
+    expect(panel).not.toHaveClass('p-4');
+    expect(panel).toContainElement(screen.getByRole('button', { name: 'Expand' }));
+  });
+
   it('keeps a labelled surface and its actions together at either inset size', () => {
     render(<><InsetSection variant="surface" aria-label="Reorder"><button>Set level</button></InsetSection><InsetSection variant="surface" compact role="group" aria-label="Warehouse">Locations</InsetSection></>);
     expect(screen.getByRole('region', { name: 'Reorder' })).toHaveClass('rounded-lg', 'bg-card', 'p-4');
