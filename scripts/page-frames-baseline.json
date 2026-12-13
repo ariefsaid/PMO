@@ -83,9 +83,6 @@
   "pmo-portal/pages/siteReports/SiteReportStock.tsx": {
     "<div role=\"alert\" className=\"mt-2 rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"dsr-stock-warning\">": 1
   },
-  "pmo-portal/pages/stock/StockOpeningHistory.tsx": {
-    "<span className=\"touch-target inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border px-3 text-sm font-medium text-foreground focus-within:outline focus-within:outline-2 focus-within:outline-ring\">": 1
-  },
   "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
     "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
   },

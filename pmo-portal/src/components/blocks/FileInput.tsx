@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/shadcn/button';
 import { cn } from '@/src/components/shadcn/cn';
 
-export type FileInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>;
+export type FileInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { chooseLabel?: string; hideFileName?: boolean };
 
 /** File chooser for form and upload surfaces; preserves the browser FileList API and the input's id, label and ref. The native
  *  control's own words ("Choose file", "No file chosen") follow the browser's language, not the app's, so the input is hidden
  *  (still the focusable, labelled control) and the app draws the button and the chosen name in the reader's language. */
 export const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
-  ({ className, onChange, disabled, multiple, ...props }, forwardedRef) => {
+  ({ className, onChange, disabled, multiple, chooseLabel, hideFileName = false, ...props }, forwardedRef) => {
     const { t } = useTranslation();
     const inner = useRef<HTMLInputElement | null>(null);
     const [chosen, setChosen] = React.useState('');
@@ -36,9 +36,9 @@ export const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
         />
         <Button type="button" variant="outline" size="sm" tabIndex={-1} disabled={disabled}
           className="touch-target peer-focus-visible:ring-2 peer-focus-visible:ring-ring" onClick={() => inner.current?.click()}>
-          {t('fileInput.choose', 'Choose file')}
+          {chooseLabel ?? t('fileInput.choose', 'Choose file')}
         </Button>
-        <span className="min-w-0 truncate text-control text-muted-foreground">{chosen || t('fileInput.none', 'No file chosen')}</span>
+        {!hideFileName && <span className="min-w-0 truncate text-control text-muted-foreground">{chosen || t('fileInput.none', 'No file chosen')}</span>}
       </span>
     );
   },

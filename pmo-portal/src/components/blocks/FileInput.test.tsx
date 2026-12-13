@@ -5,6 +5,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { FileInput } from './FileInput';
 
 describe('FileInput', () => {
+  it('lets a caller supply its own chooser label and file summary', async () => {
+    const changed = vi.fn();
+    render(<FileInput aria-label="Opening file" chooseLabel="Change file" hideFileName onChange={changed} />);
+    const input = screen.getByLabelText('Opening file');
+    expect(screen.getByRole('button', { name: 'Change file' })).toBeInTheDocument();
+    expect(screen.queryByText('No file chosen')).not.toBeInTheDocument();
+    await userEvent.upload(input, new File(['data'], 'history.xlsx'));
+    expect(changed).toHaveBeenCalledOnce();
+    expect(screen.queryByText('history.xlsx')).not.toBeInTheDocument();
+  });
+
   it('keeps the labelled file, accepted types, change event and chosen name', async () => {
     const onChange = vi.fn();
     render(<><label htmlFor="proof">Proof</label><FileInput id="proof" accept="image/png" onChange={onChange} /></>);
