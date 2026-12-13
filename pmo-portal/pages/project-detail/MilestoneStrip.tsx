@@ -1,3 +1,4 @@
+import { LifecycleStepCard } from '@/src/components/blocks/LifecycleStepper';
 import { Menu } from '@/src/components/shadcn/menu';
 import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import { Input } from '@/src/components/shadcn/input';
@@ -544,12 +545,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
   };
 
   return (
-    <section
-      aria-current={isCurrent ? 'step' : undefined}
-      className={`relative min-w-0 rounded-md border bg-background/60 p-3 ${
-        isCurrent ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border'
-      }`}
-    >
+    <LifecycleStepCard current={isCurrent}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <MilestonePhaseHeader
@@ -659,7 +655,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
           {inputError && <span className="text-sm text-destructive">{inputError}</span>}
         </div>
       )}
-    </section>
+    </LifecycleStepCard>
   );
 };
 
