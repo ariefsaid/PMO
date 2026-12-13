@@ -12,7 +12,11 @@ it('initializes translation calls before the full shell wave finishes, while pre
     return { ok: true, json: async () => ({ title: 'Ready route' }) };
   }));
   let complete = false;
+  preloadNamespaces([]);
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toEqual(['/locales/en/common.json']);
   preloadNamespaces(['projects']);
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)))
+    .toEqual(['/locales/en/common.json', '/locales/en/projects.json']);
   const boot = initI18n('en', ['crews']).then(() => { complete = true; });
   try {
     await vi.waitFor(() => expect(release).toBeTypeOf('function'));

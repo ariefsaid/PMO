@@ -3,6 +3,7 @@ import { I18nextProvider } from 'react-i18next';
 import { DEFAULT_NS, initI18n, i18next, scheduleEnglishFallback } from './index';
 import { setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { FALLBACK_LOCALE } from '@/src/lib/locale/resolveLocale';
+import { rememberCatalogueLanguage } from './bootstrapLocale';
 import { useHasSignedInShell, useLocaleReady, useOrgBusinessTimezone, useResolvedLocale } from '@/src/hooks/useResolvedLocale';
 import { useApplyOrgTerminology } from '@/src/hooks/useOrgTerminology';
 import { useApplyOrgRoleNames } from '@/src/hooks/useOrgRoleNames';
@@ -14,16 +15,9 @@ import { useApplyOrgStageNames } from '@/src/hooks/useOrgStageNames';
  * Sits between `<AuthProvider>` and the router in `App.tsx`: it needs the profile (above it)
  * and every string-rendering subtree sits below it.
  *
- * ⚑ BOOT ORDERING. The FIRST catalogue fetch is made in the resolved locale when there is one (a
- * cached session resolves the profile before this provider's first render), so an Indonesian user
- * starts in Indonesian instead of downloading English and switching (#2097). When the profile lands
- * later, this component re-runs, re-sets both the language and the number locale, and re-renders its
- * subtree — so nothing keeps rendering English digits under an Indonesian UI. There is no memoised
- * formatter to invalidate: `format.ts` keys its cache BY LOCALE, so the switch misses into a fresh
- * entry instead of reusing a stale one.
- *
- * ⛔ The language is SET here from `resolveLocale`'s output and is never detected. No
- * `navigator.language`, no `localStorage`, no detector plugin (FR-L10N-003).
+ * The route may fetch catalogue files using a last-session or browser-language hint while the
+ * profile is loading. The hint never selects the UI language: this provider applies the resolved
+ * profile and organisation preferences to both translations and formatting.
  */
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const resolved = useResolvedLocale();
@@ -60,8 +54,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     // Document metadata follows the resolved profile without waiting for feature catalogues.
     if (typeof document !== 'undefined') document.documentElement.lang = stable.locale;
-    // Do not fetch any catalogue while a signed-in user's profile language is still unknown.
+    // Do not select a display language while the signed-in profile is still unknown.
     if (!localeReady) return;
+    if (hasSignedInShell) rememberCatalogueLanguage(stable.locale);
     let active = true;
     let cancelFallback: (() => void) | undefined;
     // Start the singleton bootstrap in the resolved locale immediately (#2097, P3).

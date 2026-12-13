@@ -40,3 +40,10 @@ it('starts the project task catalogue with the route rather than waiting for tas
   expect(preload).toHaveBeenCalledWith(expect.arrayContaining(['tasks']));
   preload.mockRestore();
 });
+
+it('starts the common catalogue for a route without feature catalogues', () => {
+  const preload = vi.spyOn(i18n, 'preloadNamespaces').mockImplementation(() => undefined);
+  preloadForPath('/views/example');
+  expect(preload).toHaveBeenCalledWith([]);
+  preload.mockRestore();
+});
