@@ -156,11 +156,11 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     expect(screen.getByText('Acme Internal')).toBeInTheDocument();
   });
 
-  it('blocks both exports for failed cached assignments and restores fresh ownership on recovery', () => {
+  it('blocks both exports for failed cached assignments and restores fresh ownership on recovery', async () => {
     myTasksState.isError = true;
     const { rerender } = renderAsEngineer();
     fireEvent.click(screen.getByRole('button', { name: /^(export and import|options)$/i }));
-    const exports = screen.getAllByRole('button', { name: /^export$/i });
+    const exports = await screen.findAllByRole('button', { name: /^export$/i }, { timeout: 10000 });
     expect(exports).toHaveLength(1);
     exports.forEach((button) => expect(button).toBeDisabled());
     myTasksState.isError = false;
@@ -169,7 +169,7 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     expect(screen.getByText('Acme Internal')).toBeInTheDocument();
     expect(screen.queryByText('Northwind ERP')).not.toBeInTheDocument();
     screen.getAllByRole('button', { name: /^export$/i }).forEach((button) => expect(button).toBeEnabled());
-  });
+  }, 15000);
 
   it('allows retry when assignments cannot be read', () => {
     myTasksState.isError = true;
@@ -191,17 +191,17 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     expect(screen.queryByText(/no events this month/i)).not.toBeInTheDocument();
   });
 
-  it('shows the empty calendar when no projects match and the dates query is disabled', () => {
+  it('shows the empty calendar when no projects match and the dates query is disabled', async () => {
     milestoneState.isPending = true;
     renderAsPM('/projects?view=calendar&q=unmatched');
-    expect(screen.getByText(/no events this month/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no events this month/i)).toBeInTheDocument();
     expect(screen.queryByTestId('liststate-loading')).not.toBeInTheDocument();
   });
 
-  it('shows recovered calendar dates after retry', () => {
+  it('shows recovered calendar dates after retry', async () => {
     milestoneState.isError = true;
     const { rerender } = renderAsPM('/projects?view=calendar&month=2026-10');
-    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /retry/i }));
     expect(milestoneState.refetch).toHaveBeenCalledOnce();
     milestoneState.isError = false;
     milestoneState.data = [{ id: 'm1', projectId: 'p1', name: 'Design review', targetDate: '2026-10-15' }];

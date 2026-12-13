@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
-const { state } = vi.hoisted(() => ({
+const { state, healthState, moneyState } = vi.hoisted(() => ({
   state: {
     data: [
       {
@@ -38,10 +38,12 @@ const { state } = vi.hoisted(() => ({
     isError: false,
     refetch: vi.fn(),
   },
+  healthState: { data: undefined as Record<string, unknown> | undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: vi.fn() },
+  moneyState: { data: {} as Record<string, unknown>, isPending: false, isError: false, refetch: vi.fn() },
 }));
 
 vi.mock('@/src/hooks/useProjectListHealth', () => ({
-  useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }),
+  useProjectListHealth: () => healthState,
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProjects', () => ({
@@ -55,7 +57,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [
 vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDeliverySummary: () => ({ data: {} }) }));
 vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({
-  useProjectsMoneyCollection: () => ({ data: {}, isPending: false, isError: false, refetch: vi.fn() }),
+  useProjectsMoneyCollection: () => moneyState,
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ role: 'Project Manager', currentUser: { id: 'pm-viewer' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: 'Project Manager', realRole: 'Project Manager' }) }));
@@ -64,6 +66,8 @@ vi.mock('../../components/ProjectStatusControl', () => ({ default: () => null })
 import Projects from '../Projects';
 
 beforeEach(() => {
+  Object.assign(healthState, { data: undefined, isPending: false, isError: false, fetchStatus: 'idle' });
+  Object.assign(moneyState, { data: {}, isPending: false, isError: false });
   window.localStorage.clear();
   window.sessionStorage.clear();
   vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
@@ -78,9 +82,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderProjects() {
+function renderProjects(route = '/projects?view=table') {
   return render(
-    <MemoryRouter initialEntries={['/projects?view=table']}>
+    <MemoryRouter initialEntries={[route]}>
       <ToastProvider>
         <Projects />
       </ToastProvider>
@@ -89,6 +93,36 @@ function renderProjects() {
 }
 
 describe('Projects on assembled ListPage block (#3278)', () => {
+  it('shows project rows while health is in flight, with individual pending cells that resolve in place', () => {
+    Object.assign(healthState, { isPending: true, fetchStatus: 'fetching' });
+    const { rerender } = renderProjects();
+    const table = screen.getByTestId('projects-table-container');
+    expect(within(table).getByText('Zulu Pipeline')).toBeInTheDocument();
+    expect(within(table).getByText('Alpha Terminal')).toBeInTheDocument();
+    const row = within(table).getByText('Zulu Pipeline').closest('tr')!;
+    expect(within(row).getAllByLabelText(/loading/i).length).toBeGreaterThanOrEqual(2);
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+
+    Object.assign(healthState, { isPending: false, fetchStatus: 'idle', data: {
+      p1: { currency: 'USD', budgetCurrency: 'USD', atRisk: true, overBudget: false, hasBudget: true, hasBudgetUsed: true, hasActual: true, hasDelivery: false },
+      p2: { currency: 'USD', budgetCurrency: 'USD', atRisk: false, overBudget: false, hasBudget: true, hasBudgetUsed: true, hasActual: true, hasDelivery: false },
+    } });
+    Object.assign(moneyState, { data: { p1: { hasActiveBudget: true, activeBudgetAmount: '1000', activeBudgetCurrency: 'USD', actuals: { currency: 'USD', total: '950', complete: true, categories: [], excludesRestrictedRows: false }, budgetPosition: { currency: 'USD', budgetCurrency: 'USD', activeBudgetAmount: '1000', spent: '950', usedPercent: '95', atRisk: true } } } });
+    rerender(<MemoryRouter initialEntries={['/projects?view=table']}><ToastProvider><Projects /></ToastProvider></MemoryRouter>);
+    expect(within(table).getByText('Zulu Pipeline')).toBeInTheDocument();
+    expect(within(table).getByText('Alpha Terminal')).toBeInTheDocument();
+    expect(within(row).queryByLabelText(/loading/i)).not.toBeInTheDocument();
+    expect(within(table).getByText(/over budget|at risk/i)).toBeInTheDocument();
+    expect(within(row).getByText(/950/)).toBeInTheDocument();
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(headers);
+  });
+
+  it('does not show unconfirmed rows in a risk-filtered list while health is pending', () => {
+    Object.assign(healthState, { isPending: true, fetchStatus: 'fetching' });
+    renderProjects('/projects?view=table&filter=at-risk');
+    expect(screen.getByTestId('projects-table-container')).toBeInTheDocument();
+    expect(screen.queryByText('Zulu Pipeline')).not.toBeInTheDocument();
+  });
   it('sorts rows when clicking any column header and hides/shows columns via Columns chooser with persistence', async () => {
     const user = userEvent.setup();
     const { unmount } = renderProjects();

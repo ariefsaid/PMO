@@ -12,7 +12,7 @@ import { useEntityForm } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
 import { useM365OrgApp } from '@/src/hooks/useM365OrgApp';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatRelativeTime } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { knownM365ErrorReason } from '@/src/lib/m365/errorCopy';
 import type { M365OrgAppInfo, M365OrgAppInput } from '@/src/lib/m365/connectClient';
 

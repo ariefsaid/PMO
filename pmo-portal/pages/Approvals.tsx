@@ -27,7 +27,7 @@ import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection
 import { QueueGroup, type QueueItem } from './approvals/ApprovalQueue';
 import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
-import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
+import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
 import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type DatabaseListedKind } from '@/src/lib/approvals/waitingKinds';
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';

@@ -6,7 +6,7 @@ import { I18nextProvider } from 'react-i18next';
 import enProcurement from '@/public/locales/en/procurement.json';
 import idProcurement from '@/public/locales/id/procurement.json';
 
-vi.mock('@/src/lib/format', async (orig) => ({ ...(await orig<typeof import('@/src/lib/format')>()), formatRelativeTime: (iso: string | null) => (iso ? '3 minutes ago' : '—') }));
+vi.mock('@/src/lib/relativeTime', async (orig) => ({ ...(await orig<typeof import('@/src/lib/relativeTime')>()), formatRelativeTime: (iso: string | null) => (iso ? '3 minutes ago' : '—') }));
 import { OdooOutcome } from './OdooOutcome';
 
 afterEach(cleanup);

@@ -4,19 +4,21 @@
  * component, so the reference composition is asserted once here.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[] }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, exceptionPending: false, exceptionError: false, costPending: false, detailsEnabled: [] as boolean[], retryFigures: vi.fn() }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
-  useWorkOrderDashboard: () => ({
+  useWorkOrderDashboard: (_project: unknown, _cost: unknown, enabled: boolean) => (h.detailsEnabled.push(enabled), {
     rows: h.rows, disciplines: [{ id: 'd1', name: 'Civil' }], isPending: false, isError: false, refetch: vi.fn(),
-    figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: true, costState: 'shown',
+    figuresPending: h.exceptionPending || h.costPending, exceptionPending: h.exceptionPending, costPending: h.costPending, exceptionError: h.exceptionError,
+    figuresError: false, retryFigures: h.retryFigures, canBilling: true, costState: 'shown',
   }),
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
@@ -30,8 +32,12 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'vie
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
-vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
+vi.mock('./NewWorkOrderModal', () => {
+  h.modalLoads++;
+  return { NewWorkOrderModal: () => <div>Work order form ready</div> };
+});
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
+vi.mock('../lists/ListFilterChips', () => { h.filterLoads++; return { ListFilterChips: () => <div>Work order filters ready</div> }; });
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
@@ -55,6 +61,10 @@ const visibleTitles = () => ['Bridge work', 'Pump work'].filter((title) => scree
 
 beforeEach(() => {
   window.localStorage.clear();
+  h.exceptionPending = false;
+  h.exceptionError = false;
+  h.costPending = false;
+  h.detailsEnabled = [];
   h.rows = [
     row('wo-1', 'Bridge work', 'Draft', 2),
     row('wo-2', 'Pump work', 'Issued', 0),
@@ -63,6 +73,66 @@ beforeEach(() => {
 afterEach(() => { window.localStorage.clear(); });
 
 describe('the SPK list on the block', () => {
+  it('keeps a shared-link filter count while loading mobile filters only on request', async () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      h.rows[1] = { ...h.rows[1], project_id: 'p2', project_name: 'Tower B' };
+      render(<MemoryRouter initialEntries={['/work-orders?project=p1']}><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      expect(screen.getByTestId('mobile-toolbar-count')).toHaveTextContent('1');
+      expect(h.filterLoads).toBe(0);
+      await userEvent.click(screen.getByRole('button', { name: /Options/ }));
+      expect(await screen.findByText('Work order filters ready')).toBeInTheDocument();
+      expect(h.filterLoads).toBe(1);
+    } finally { window.matchMedia = old; }
+  });
+  it('starts the secondary reads only after the rows have had a paint', () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let next = 0;
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { frames.set(++next, callback); return next; });
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => { frames.delete(id); });
+    try {
+      renderBoard();
+      expect(screen.getByText('Bridge work')).toBeInTheDocument();
+      expect(h.detailsEnabled.at(-1)).toBe(false);
+      const advance = () => { const pending = [...frames.values()]; frames.clear(); act(() => pending.forEach((callback) => callback(0))); };
+      advance();
+      expect(h.detailsEnabled.at(-1)).toBe(false);
+      advance();
+      expect(h.detailsEnabled.at(-1)).toBe(true);
+    } finally { request.mockRestore(); cancel.mockRestore(); }
+  });
+  it('shows the rows and marks unresolved exception counts as pending', () => {
+    h.exceptionPending = true;
+    h.costPending = true;
+    h.rows = [row('wo-1', 'Bridge work', 'Issued', 0)];
+    renderBoard();
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    expect(screen.getByTestId('work-orders-tile-late')).toHaveTextContent('…');
+    expect(screen.getByTestId('work-orders-tile-over')).toHaveTextContent('…');
+    expect(screen.getByRole('row', { name: /Bridge work/ })).toHaveTextContent('…');
+  });
+  it('waits for exception figures before claiming a late-filtered list is empty', () => {
+    h.exceptionPending = true;
+    h.rows = [row('wo-1', 'Bridge work', 'Issued', 0)];
+    renderBoard('/work-orders?status=late');
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('No work order matches your search')).not.toBeInTheDocument();
+  });
+  it('retries the exception reads when a late-filtered list cannot be checked', async () => {
+    h.exceptionError = true;
+    renderBoard('/work-orders?status=late');
+    expect(screen.queryByText('No work order matches your search')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.retryFigures).toHaveBeenCalledOnce();
+  });
+  it('loads the new work order form when requested', async () => {
+    renderBoard();
+    expect(h.modalLoads).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    expect(await screen.findByText('Work order form ready')).toBeInTheDocument();
+    expect(h.modalLoads).toBe(1);
+  });
   it('offers the header controls, the view pills, Export & import and the summary figures', () => {
     renderBoard();
     const header = screen.getByTestId('list-page-header');

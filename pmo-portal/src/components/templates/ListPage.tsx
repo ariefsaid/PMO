@@ -8,7 +8,6 @@ import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
@@ -21,6 +20,8 @@ import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from 
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
+
+const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
 
 export type { ListSummaryConfig, ListSummaryFigure };
 
@@ -172,6 +173,8 @@ export interface ListPageProps {
   filterBuilder?: React.ReactNode;
   /** Active filters outside the shared chip builders. */
   activeFilterCount?: number;
+  /** Defer the narrow-screen builder until Options opens; activeFilterCount must include its rules. */
+  deferMobileFilterBuilder?: boolean;
   /** Reserve the filter row with an inert placeholder until the filter block is ready. */
   filterBuilderPending?: boolean;
   /** Config-driven Group selector in the toolbar. */
@@ -276,6 +279,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   viewsConfig,
   filterBuilder,
   activeFilterCount = 0,
+  deferMobileFilterBuilder = false,
   filterBuilderPending = false,
   groupConfig,
   columnsConfig,
@@ -310,6 +314,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const { t } = useTranslation(['common', 'ui']);
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterDrawerRequested, setFilterDrawerRequested] = useState(false);
   const [tableFooters, setTableFooters] = useState(0);
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
@@ -329,6 +334,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     return () => setTableFooters((count) => count - 1);
   }, []);
   const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
+  const [optionsEverOpened, setOptionsEverOpened] = useState(false);
 
   const isAssembled = Boolean(
     layouts || exportImport || embeddedExportToHeader || headerSecondaryActions || summary
@@ -339,6 +345,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const isBelowLegacyMobileBreakpoint = !useIsDesktop(mobileToolbarBreakpoint);
 
   const optionsOpen = exportImport?.open !== undefined ? exportImport.open : internalOptionsOpen;
+  React.useEffect(() => { if (optionsOpen) setOptionsEverOpened(true); }, [optionsOpen]);
   const setOptionsOpen = (next: boolean) => {
     if (exportImport?.open === undefined) setInternalOptionsOpen(next);
     exportImport?.onOpenChange?.(next);
@@ -520,7 +527,11 @@ export const ListPage: React.FC<ListPageProps> = ({
           closeOnSelectChange={showGroup}
         >
           <div className="flex w-full min-w-0 flex-col gap-3">
-            {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">{renderFilterBuilder()}</div>}
+            {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">
+              {(!deferMobileFilterBuilder || optionsOpen || optionsEverOpened) && (deferMobileFilterBuilder
+                ? <ListFilterCountContext.Provider value={null}>{renderFilterBuilder()}</ListFilterCountContext.Provider>
+                : renderFilterBuilder())}
+            </div>}
             {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
@@ -623,10 +634,10 @@ export const ListPage: React.FC<ListPageProps> = ({
       return (
         <Toolbar flat data-testid="list-page-toolbar" className="flex items-center gap-2">
           {search && <div className="min-w-0 basis-full">{search}</div>}
-          <Button variant="outline" onClick={() => setFiltersOpen(true)}>
+          <Button variant="outline" onClick={() => { setFilterDrawerRequested(true); setFiltersOpen(true); }}>
             {t('ui:filters', 'Filters')}
           </Button>
-          <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
+          {filterDrawerRequested && <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
             <div className="space-y-4">
               {filters}
               {secondaryFilter}
@@ -636,7 +647,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {importAction}
               </div>
             </div>
-          </Drawer>
+          </Drawer></React.Suspense>}
         </Toolbar>
       );
     }

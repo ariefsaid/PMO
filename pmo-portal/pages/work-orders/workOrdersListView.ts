@@ -192,6 +192,10 @@ export function workOrderSummaryConfig(
   options: {
     canBilling: boolean;
     costShown: boolean;
+    exceptionPending?: boolean;
+    costPending?: boolean;
+    exceptionError?: boolean;
+    costError?: boolean;
     /** The view in force, so the figure that is applied reads as pressed. */
     activeView: string;
     onView: (view: string) => void;
@@ -217,18 +221,22 @@ export function workOrderSummaryConfig(
     ...(options.costShown
       ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
       : []),
-  ].map((figure) => ({
-    key: figure.key,
-    label: figure.label,
-    value: figure.value,
-    sub: context,
-    testId: `work-orders-tile-${figure.key}`,
-    active: options.activeView === figure.view,
-    ariaLabel: figure.key === 'late'
-      ? t('workOrders:all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.value })
-      : t('workOrders:all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.value }),
-    onClick: () => options.onView(options.activeView === figure.view ? ALL_VIEW : figure.view),
-  }));
+  ].map((figure) => {
+    const pending = figure.key === 'late' ? options.exceptionPending : options.costPending;
+    const error = figure.key === 'late' ? options.exceptionError : options.costError;
+    return {
+      key: figure.key,
+      label: figure.label,
+      value: pending ? '…' : error ? '—' : figure.value,
+      sub: context,
+      testId: `work-orders-tile-${figure.key}`,
+      active: options.activeView === figure.view,
+      ariaLabel: figure.key === 'late'
+        ? t('workOrders:all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.value })
+        : t('workOrders:all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.value }),
+      onClick: pending || error ? undefined : () => options.onView(options.activeView === figure.view ? ALL_VIEW : figure.view),
+    };
+  });
 
   return { exceptions, figures };
 }

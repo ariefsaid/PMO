@@ -2,8 +2,7 @@
 // nearly every test file's module graph, and the `date-fns` root barrel costs
 // ~770 ms/file under Vitest per-file isolation (measured 2026-10-31, #1584).
 import { parseISO } from 'date-fns/parseISO';
-import { formatDistanceToNow } from 'date-fns/formatDistanceToNow';
-import { getActiveLocale, getDateFnsLocale, getDateLocale, getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { getActiveLocale, getDateLocale, getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
  * The app's SINGLE display-formatting seam (#468/#477, FR-L10N-010/011). Every Intl formatter in
@@ -955,18 +954,6 @@ export function firstInstantOfZonedCalendarDay(
     }
   }
   return null;
-}
-
-/**
- * Human relative timestamp ("5 minutes ago") for the notifications inbox (FR-AAN-035).
- * Non-string / blank / unparseable input → an em-dash `—` (never a raw ISO string or
- * "Invalid Date" — same never-throws contract as `formatDate`).
- */
-export function formatRelativeTime(iso: string | null | undefined): string {
-  if (!iso || typeof iso !== 'string') return '—';
-  const parsed = parseISO(iso);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return formatDistanceToNow(parsed, { addSuffix: true, locale: getDateFnsLocale() });
 }
 
 /** Compact currency: "$1.5M" / "$200.0K" / "$500" — space-constrained surfaces (FR-L10N-022:

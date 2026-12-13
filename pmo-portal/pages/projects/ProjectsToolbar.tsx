@@ -1,15 +1,16 @@
-import { ProjectFilterBuilder } from './ProjectFilterBuilder';
+import React from 'react';
 import type { TFunction } from 'i18next';
 import type { ListExportImportConfig, ListLayoutConfig, ListShowingConfig, ListSearchConfig, ListViewsConfig } from '@/src/components/templates/ListPage';
 import type { IconName } from '@/src/components/blocks/Icon';
-import { ProjectsExportButton } from './ProjectsExportButton';
-import { ImportButton } from '@/src/components/import';
 import { trackFilterApplied } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { useProjectListModel, StatusFilter } from './useProjectListModel';
 import type { ProjectView } from '@/src/hooks/useProjectView';
 
 import type { Column } from '@/src/components/templates/table';
+import { workingSetToQuery } from '@/src/lib/projects/projectFilterQuery';
+const ProjectFilterBuilder = React.lazy(() => import('./ProjectFilterBuilder').then((module) => ({ default: module.ProjectFilterBuilder })));
+const ProjectsTransferActions = React.lazy(() => import('./ProjectsTransferActions'));
 const FILTERS: StatusFilter[] = ['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk'];
 
 interface ProjectsToolbarInputs {
@@ -27,6 +28,8 @@ export interface ProjectsListConfig {
   searchConfig: ListSearchConfig;
   viewsConfig: ListViewsConfig<StatusFilter>;
   filterBuilder: React.ReactNode;
+  activeFilterCount: number;
+  deferMobileFilterBuilder: boolean;
   showing: ListShowingConfig;
   mobileOptionsLabel: string;
   mobileToolbarTestId: string;
@@ -56,9 +59,6 @@ export function projectsToolbar({
     onViewChange,
     filtered,
     filterLabels,
-    importDescriptor,
-    budgetImportDescriptor,
-    refetch,
     tasksPending,
     tasksError,
   } = model;
@@ -71,31 +71,10 @@ export function projectsToolbar({
     { value: 'kanban', label: t('projects.view.board', 'Board'), icon: 'cols' },
   ];
 
-  const exportImportContent = (
-    <>
-      <ProjectsExportButton
-        prepare={prepareExport}
-        disabled={exportDisabled || filtered.length === 0}
-        entity={t('projects.title', 'Projects')}
-        label={t('projects.export', 'Export')}
-        onExport={() => setMoreOpen(false)}
-      />
-      {/* ImportButton is internally permission-gated (returns null for a non-create real role).
-          Opening its wizard must NOT close/unmount this disclosure — DD-BIMP-3. */}
-      <ImportButton
-        entity="project"
-        descriptor={importDescriptor}
-        onImported={() => void refetch()}
-        label={t('projects.import', 'Import')}
-      />
-      <ImportButton
-        entity="budgetLine"
-        label={t('projects.importBudgets', 'Import budgets')}
-        descriptor={budgetImportDescriptor}
-        onImported={() => void refetch()}
-      />
-    </>
-  );
+  // Keep this disclosure open while an import wizard is active (DD-BIMP-3).
+  const exportImportContent = moreOpen ? <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}>
+    <ProjectsTransferActions model={model} prepareExport={prepareExport} t={t} disabled={exportDisabled || filtered.length === 0} onExport={() => setMoreOpen(false)} />
+  </React.Suspense> : null;
 
   return {
     layouts: {
@@ -130,7 +109,9 @@ export function projectsToolbar({
       ariaLabel: t('projects.filters.ariaLabel', 'Status filter'),
       semantics: 'tabs',
     },
-    filterBuilder: <ProjectFilterBuilder model={model} t={t} canViewMoney={canViewMoney} />,
+    filterBuilder: <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><ProjectFilterBuilder model={model} t={t} canViewMoney={canViewMoney} /></React.Suspense>,
+    activeFilterCount: workingSetToQuery(model.workingSet ?? {}, canViewMoney).rules.length,
+    deferMobileFilterBuilder: true,
     showing: {
       shown: filtered.length,
       total: model.all.length,

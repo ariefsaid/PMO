@@ -19,7 +19,7 @@ vi.mock('@/src/hooks/useOdooPurchase', () => ({
   useOdooUnreachable: () => ({ unreachable: false, lastOkAt: null }),
   useResolveHeldPayment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock('@/src/lib/format', async (orig) => ({ ...(await orig<typeof import('@/src/lib/format')>()), formatRelativeTime: (iso: string | null) => (iso ? '4 minutes ago' : '—') }));
+vi.mock('@/src/lib/relativeTime', async (orig) => ({ ...(await orig<typeof import('@/src/lib/relativeTime')>()), formatRelativeTime: (iso: string | null) => (iso ? '4 minutes ago' : '—') }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: {} } }));
 
 import { ProcurementLedger } from './ProcurementLedger';

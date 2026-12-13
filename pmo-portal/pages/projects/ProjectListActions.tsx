@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { pickClassification } from '@/src/lib/projectClassification';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-import ProjectFormModal from '../../components/ProjectFormModal';
+const ProjectFormModal = React.lazy(() => import('../../components/ProjectFormModal'));
 
 interface ProjectListActionsProps {
   editTarget: ProjectWithRefs | null;
@@ -22,6 +22,7 @@ export function ProjectListActions({ editTarget, setEditTarget, archiveTarget, s
   return <>
       {/* Edit-header modal (Admin·Exec·PM) — opened from the row menu */}
       {editTarget && (
+        <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}>
         <ProjectFormModal
           mode="editHeader"
           initial={{
@@ -44,6 +45,7 @@ export function ProjectListActions({ editTarget, setEditTarget, archiveTarget, s
           onSave={onSave}
           onError={onError}
         />
+        </React.Suspense>
       )}
 
       {/* Archive confirm (default tone) */}

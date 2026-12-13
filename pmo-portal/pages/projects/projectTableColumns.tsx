@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
 import { ProgressBar, TaxBasisLabel, type ProgressTone } from '@/src/components/blocks/figures';
 import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
-import { withCurrencyColumn } from '@/src/components/export';
+import { withCurrencyColumn } from '@/src/components/export/withCurrencyColumn';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { formatCurrency } from '@/src/lib/format';
@@ -19,6 +19,7 @@ import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { type Column } from '@/src/components/templates/table';
 interface ProjectTableColumnInputs {
   filtered: ProjectWithRefs[];
+  healthPending?: boolean;
   availability?: Record<string, { hasBudget: boolean; hasBudgetUsed: boolean; hasDelivery: boolean; hasActual: boolean; restricted: boolean }>;
   deliverySummary: ReturnType<typeof useProjectsDeliverySummary>['data'];
   deliveryPending: boolean;
@@ -39,7 +40,7 @@ interface ProjectTableColumnInputs {
   t: TFunction;
 }
 
-export function projectTableColumns({ filtered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney,
+export function projectTableColumns({ filtered, availability, healthPending = false, deliverySummary, deliveryPending, deliveryError, projectMoney,
   moneyPending, moneyError, canViewMoney, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
   viewerId, onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
   // An internal project has no customer contract: its Contract cell is absent (—), never a figure.
@@ -270,6 +271,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       cell: (p) => (
         <ProjectStatusCell
           state={p.status as string}
+          healthPending={healthPending}
           exception={isOverBudget(p) ? 'overBudget' : isAtRiskActual(p) ? 'atRisk' : null}
           lateDays={lateDays(p)}
         />
@@ -301,7 +303,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       // one the Cards view renders; where it is withheld the cell says so — the em dash — instead
       // of a blank that reads as broken data. The table caveat carries the reason, once.
       cell: (p) => {
-        if (moneyPending) return <span className="text-sm text-muted-foreground">…</span>;
+        if (moneyPending) return <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-sm text-muted-foreground">…</span>;
         const position = actualPosition(p);
         if (position.text) return <span className="text-muted-foreground">{position.text}</span>;
         // Restricted rows have a distinct row-level cause, so the tag names it and the numeric slot is omitted.
@@ -325,7 +327,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
         // A failed read keeps the column (an element, not the bare marker) so it is not read as "no phases".
         if (deliveryError) return <span className="text-muted-foreground">—</span>;
         if (deliveryPending) {
-          return <span className="text-sm text-muted-foreground">…</span>;
+          return <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-sm text-muted-foreground">…</span>;
         }
         const summary = deliverySummary?.[p.id];
         if (summary?.deliveryPct == null) {
@@ -355,7 +357,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       minSize: 128,
       maxSize: 320,
       cell: (p) => {
-        if (moneyPending) return <span className="text-sm text-muted-foreground">…</span>;
+        if (moneyPending) return <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-sm text-muted-foreground">…</span>;
         const percent = budgetExport(p);
         // Absent is one mark in every column: the dash, with its reason for assistive tech and on hover.
         if (typeof percent === 'string') {
@@ -460,10 +462,12 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
       <div className="flex min-w-0 flex-col gap-1.5">
         {!pmIsViewer && !sharedManager && <div>{t('projects.columns.pm', 'PM')}: {pmOf(p)}</div>}
         <div>{cellOf('status', p)}</div>
-        {(progress !== null || budgetUsed !== null) && (
+        {(progress !== null || budgetUsed !== null || deliveryPending || moneyPending) && (
           <div className="flex flex-col gap-1">
             {progress !== null && share(progress, t('projects:card.progressShare', '{{percent}}% done', { percent: progress }), progress >= 100 ? 'success' : 'primary', t('projects.card.deliveryPercent', 'Delivery {{percent}}%', { percent: progress }))}
+            {deliveryPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-control text-muted-foreground">…</span>}
             {budgetUsed !== null && share(budgetUsed, t('projects:card.budgetShare', '{{percent}}% of budget', { percent: budgetUsed }), isAtRiskActual(p) ? 'destructive' : budgetUsed >= 70 ? 'warning' : undefined, t('uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent: budgetUsed }), budgetTitle(p))}
+            {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-control text-muted-foreground">…</span>}
           </div>
         )}
         {canViewMoney && (
@@ -471,6 +475,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
             <span className="whitespace-nowrap tabular-nums">{contractAbsent(p) ? '—' : t('projects:card.contractInline', '{{amount}} contract', { amount: formatCurrency(p.contract_value, p.currency) })}</span>
             {!contractAbsent(p) && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
             {actual && <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t('projects:card.spentInline', '{{amount}} spent', { amount: actual })}</span>}
+            {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>}
           </div>
         )}
       </div>

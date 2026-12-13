@@ -8,7 +8,8 @@ import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
-import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber, formatRelativeTime } from '@/src/lib/format';
+import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { fieldLabels, filterLabels, filteredEmptyLabels, kindLabels, projectCodeLabel } from './historyLabels';
 import {
   KIND_FILTERS, RECORD_NAME_SOURCE, REF_SOURCE, fieldKind, humanizeColumn,

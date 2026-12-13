@@ -1,7 +1,84 @@
 import { describe, expect, it } from 'vitest';
-import { collectPages, proposeCapture, reconcileCapture, revisionsMatch } from './captureHistory';
+import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, indexCaptureById, proposeCapture, reconcileCapture, revisionsMatch } from './captureHistory';
 
 const source = (id: string, extra = {}) => ({ id, sourceId: 'binding', version: 'v1', kind: 'supplier_invoice' as const, state: 'invoiced' as const, projectIds: ['p'], supplierId: 's', currency: 'USD', faceMinor: '100', faceScale: 2, lines: [], familyId: 'f', purchaseId: null, ...extra });
+
+describe('#2286 purchase-source account classification', () => {
+  it('preserves classification precedence, including missing and unrelated ledger evidence', () => {
+    const sources = ['unknown', 'mapped', 'capital', 'unmapped', 'absent'].map(id => ({ id }));
+    const lines = [
+      { documentId: 'unknown', classification: 'mapped' as const },
+      { documentId: 'unknown', classification: 'unknown' as const },
+      { documentId: 'mapped', classification: 'capital_spending' as const },
+      { documentId: 'mapped', classification: 'mapped' as const },
+      { documentId: 'capital', classification: 'overhead' as const },
+      { documentId: 'capital', classification: 'capital_spending' as const },
+      { documentId: 'unmapped', classification: 'overhead' as const },
+      { documentId: null, classification: 'unknown' as const },
+      { documentId: 'other', classification: 'mapped' as const },
+    ];
+    expect(classifyCaptureSources(sources, lines)).toEqual({
+      unknown: 'unknown', mapped: 'mapped', capital: 'capital_spending', unmapped: 'unmapped', absent: 'unknown',
+    });
+  });
+
+  it('reads 15,000 ledger identities a bounded number of times for 1,000 sources', () => {
+    let identityReads = 0;
+    const sources = Array.from({ length: 1000 }, (_, id) => ({ id: String(id) }));
+    const lines = Array.from({ length: 15000 }, (_, index) => ({
+      get documentId() { identityReads += 1; return String(index % 1000); },
+      classification: 'mapped' as const,
+    }));
+    const classifications = classifyCaptureSources(sources, lines);
+    expect(Object.values(classifications)).toHaveLength(1000);
+    expect(Object.values(classifications).every(value => value === 'mapped')).toBe(true);
+    expect(identityReads).toBeLessThanOrEqual(30_000);
+  });
+});
+
+describe('#2286 purchase report project lines', () => {
+  it('keeps each project’s lines in input order and leaves unrelated lines out', () => {
+    const lines = [
+      { id: 'first', projectId: 'p' }, { id: 'other', projectId: 'q' },
+      { id: 'second', projectId: 'p' }, { id: 'unassigned', projectId: null },
+    ];
+    const groups = groupCaptureLinesByProject(['p', 'q', 'empty'], lines);
+    expect(groups.get('p')).toEqual([lines[0], lines[2]]);
+    expect(groups.get('q')).toEqual([lines[1]]);
+    expect(groups.get('empty')).toEqual([]);
+  });
+
+  it('does not re-scan 15,000 lines for each of 1,000 projects', () => {
+    let reads = 0;
+    const projects = Array.from({ length: 1000 }, (_, id) => String(id));
+    const lines = Array.from({ length: 15000 }, (_, index) => ({
+      get projectId() { reads += 1; return String(index % 1000); },
+    }));
+    const groups = groupCaptureLinesByProject(projects, lines);
+    expect(groups.get('0')).toHaveLength(15);
+    expect(reads).toBeLessThanOrEqual(30_000);
+  });
+});
+
+describe('#2286 purchase report identity lookup', () => {
+  it('keeps the first matching row, like a direct lookup', () => {
+    const first = { id: 'a', value: 'first' };
+    const rows = [first, { id: 'a', value: 'later' }, { id: 'b', value: 'other' }];
+    const index = indexCaptureById(rows);
+    expect(index.get('a')).toBe(first);
+    expect(index.get('missing')).toBeUndefined();
+  });
+
+  it('reads each of 1,000 source identities a bounded number of times', () => {
+    let reads = 0;
+    const rows = Array.from({ length: 1000 }, (_, id) => ({
+      get id() { reads += 1; return String(id); },
+    }));
+    const index = indexCaptureById(rows);
+    expect(index.size).toBe(1000);
+    expect(reads).toBeLessThanOrEqual(2000);
+  });
+});
 
 describe('AC-ROP-018 signed reconciliation', () => {
   it('separates face evidence from represented and signed remainder, and retains excluded reasons', () => {

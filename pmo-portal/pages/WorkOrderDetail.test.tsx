@@ -27,6 +27,11 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
 });
 const viewerOpen = vi.hoisted(() => vi.fn());
 const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
+const delayedCheckpoint = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
+vi.mock('./work-order-detail/SiteCheckpointFlag', () => ({ SiteCheckpointFlag: () => {
+  if (delayedCheckpoint.pending) throw delayedCheckpoint.wait;
+  return <div data-testid="checkpoint-flag-stub" />;
+} }));
 vi.mock('./work-order-detail/SurveySection', () => ({ SurveySection: () => {
   if (delayedSurvey.pending) throw delayedSurvey.wait;
   return null;
@@ -162,6 +167,7 @@ const openArea = async (name: RegExp) => {
 
 beforeEach(async () => {
   delayedSurvey.pending = false;
+  delayedCheckpoint.pending = false;
   await i18n.changeLanguage('en');
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   h.canBilling = true;
@@ -188,6 +194,69 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/work-orders/w1']}>
+          <Routes><Route path="/work-orders/:id" element={<WorkOrderDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    try {
+      expect(await screen.findByTestId('scope-lines', {}, { timeout: 10_000 })).toBeVisible();
+      expect(siteDaySettings.dsr).toEqual([]);
+      act(() => callbacks.forEach(callback => callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)));
+      await waitFor(() => expect(siteDaySettings.dsr).toContain(true), { timeout: 10_000 });
+    } finally {
+      view.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('#3088 opens a direct site-location link without waiting for scrolling', async () => {
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      disconnect() {}
+    });
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/work-orders/w1#site-location']}>
+          <Routes><Route path="/work-orders/:id" element={<WorkOrderDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    try {
+      await waitFor(() => expect(siteDaySettings.dsr).toContain(true), { timeout: 10_000 });
+    } finally {
+      view.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('#3088 shows the scope while the independent checkpoint flag loads', async () => {
+    delayedCheckpoint.pending = true;
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/work-orders/w1']}>
+          <Routes><Route path="/work-orders/:id" element={<WorkOrderDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    try {
+      expect(await screen.findByTestId('scope-lines', {}, { timeout: 10_000 })).toBeVisible();
+      expect(screen.queryByTestId('checkpoint-flag-stub')).not.toBeInTheDocument();
+    } finally {
+      delayedCheckpoint.pending = false;
+      view.unmount();
+    }
+  });
+
   it('shows billing figures while a later survey section is still loading', async () => {
     delayedSurvey.pending = true;
     const view = render(
@@ -204,7 +273,7 @@ describe('WorkOrderDetail', () => {
       view.unmount();
     }
   });
-  it('joins lazy site-day settings to the record batch and skips them on Documents', async () => {
+  it('loads site-location settings when the section mounts and skips them on Documents', async () => {
     const scope = await renderPage();
     expect(siteDaySettings.modules[0]).toBe(true);
     expect(siteDaySettings.dsr[0]).toBe(true);
@@ -214,13 +283,13 @@ describe('WorkOrderDetail', () => {
     siteDaySettings.dsr.length = 0;
     await renderPage('documents');
     expect(siteDaySettings.modules).toEqual([false]);
-    expect(siteDaySettings.dsr).toEqual([false]);
+    expect(siteDaySettings.dsr).toEqual([]);
   });
 
   it('loads the DSR settings only for the scope panel while sharing module settings with other panels', async () => {
     await renderPage('material');
     expect(siteDaySettings.modules[0]).toBe(true);
-    expect(siteDaySettings.dsr[0]).toBe(false);
+    expect(siteDaySettings.dsr).toEqual([]);
   });
 
   it('does not load the issue and task list modules when opening scope', async () => {
@@ -255,15 +324,18 @@ describe('WorkOrderDetail', () => {
       expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
-      expect(observers).toHaveLength(3);
-      expect(margins).toEqual(['0px', '0px', '0px']);
+      expect(observers).toHaveLength(4);
+      expect(margins).toEqual(['0px', '0px', '0px', '0px']);
       act(() => observers[0]());
+      await waitFor(() => expect(siteDaySettings.dsr).toContain(true), { timeout: 10_000 });
+      expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
+      act(() => observers[1]());
       expect(screen.getByTestId('sections-stub')).toHaveTextContent('w1');
       expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
-      act(() => observers[1]());
-      expect(screen.getByTestId('crew-stub')).toBeInTheDocument();
       act(() => observers[2]());
+      expect(screen.getByTestId('crew-stub')).toBeInTheDocument();
+      act(() => observers[3]());
       expect(screen.getByTestId('site-reports-stub')).toBeInTheDocument();
     } finally { vi.unstubAllGlobals(); }
   });

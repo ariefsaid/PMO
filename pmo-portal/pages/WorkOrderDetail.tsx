@@ -19,7 +19,6 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
-import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 import { useModuleOn } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
@@ -140,12 +139,9 @@ const WorkOrderDetail: React.FC = () => {
     }
   }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
-  // Keep the lazy site-day panel's settings in the record's batch on Scope, while loading the shared
-  // module switch on other tabs for their safety links. The panels themselves still mount on demand.
+  // Load the shared site-day switch for the safety link; the location's settings load with its section.
   const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents';
-  const dsrStockSettingsNeeded = Boolean(id && wo.data) && area === 'scope';
   useModuleOn('moduleSiteDay', siteDayModuleNeeded);
-  useDsrStockSettings(dsrStockSettingsNeeded);
   // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
   // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks');
@@ -369,9 +365,13 @@ const WorkOrderDetail: React.FC = () => {
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
-            <SiteCheckpointFlag workOrderId={row.id} />
+            <React.Suspense fallback={<ListState variant="loading" rows={1} />}>
+              <SiteCheckpointFlag workOrderId={row.id} />
+            </React.Suspense>
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
-            <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+            <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
+              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+            </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />

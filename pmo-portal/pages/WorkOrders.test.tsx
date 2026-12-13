@@ -57,12 +57,12 @@ describe('#1126 New work order from the page', () => {
     h.state = { ...h.state, rows: [row({})] };
     const page = renderPage('/work-orders', 'Project Manager');
     await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 10000 });
     expect(within(dialog).getByRole('combobox', { name: /Project/ })).toBeEnabled();
     page.unmount();
     renderPage('/work-orders', 'Engineer');
     expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
-  });
+  }, 15000);
 
   it('reads the project list when the form is asked for, not when the page opens', async () => {
     h.state = { ...h.state, rows: [row({})] };

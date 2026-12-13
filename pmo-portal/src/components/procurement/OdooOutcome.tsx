@@ -2,7 +2,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { formatRelativeTime } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { matchRefusalReasonKey, type OdooOutcome as Outcome, type OdooOutcomeClass } from '@/src/lib/procurement/odooOutcome';
 
 /** The copy key of each state (the pill's own name comes from the shared status map). */

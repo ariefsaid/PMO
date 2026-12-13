@@ -36,7 +36,7 @@ vi.mock('@/src/hooks/useImprest', () => ({ useImprestAwaiting: (canDecide?: bool
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useAcceptancesAwaitingConfirmation: () => h.bast }));
 vi.mock('@/src/hooks/useWaitingDecisions', () => ({ useDatabaseWaiting: () => h.database, useDecisionStanding: () => ({ data: false, isPending: false, isError: false }) }));
 
-import { useWaitingForYou } from './useWaitingForYou';
+import { useWaitingForYou } from './useWaitingForYouDetails';
 
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 const dbRow = (kind: string, id: string, createdAt: string) => ({ kind, recordId: id, projectId: null, title: id, createdAt });
