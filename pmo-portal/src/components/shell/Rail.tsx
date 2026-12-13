@@ -103,10 +103,10 @@ const MAX_NAV_VIEWS = 8;
 
 /** Base classes shared by every nav anchor (primary items + Administration foot). */
 const NAV_LINK_BASE =
-  'touch-target flex h-8 w-full items-center gap-2 rounded-lg px-2 text-control font-medium [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
+  'touch-target flex h-8 w-full items-center gap-2 rounded-lg px-2 text-control font-normal [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
 /** The current item: a neutral grey pill, never the brand colour (DESIGN.md, Sidebar). */
 const NAV_ACTIVE = 'bg-accent text-foreground';
-const NAV_IDLE = NAV_IDLE;
+const NAV_IDLE = 'text-foreground hover:bg-surface-hover';
 
 /** The two items that get stage-aware active-state overrides on `/projects/:id`. */
 const STAGE_AWARE_PATHS = new Set(['/projects', '/sales']);
@@ -610,7 +610,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               if (groupItems.length === 0) return null;
               return (
                 <div key={group} role="group" aria-label={groupLabels[group]}>
-                  <div className="px-2 pb-1 pt-4 text-control text-muted-foreground">
+                  <div data-rail-group-label className="px-2 pb-1 pt-4 text-control text-muted-foreground">
                     {groupLabels[group]}
                   </div>
                   <div>
@@ -710,7 +710,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
       {/* The signed-in person sits at the foot of the sidebar. In the phone drawer the drawer's own
           account row does this job, so the foot renders only on the persistent desktop rail. */}
-      {!inDrawer && (
+      {!inDrawer && authCtx && (
         <div className="flex-shrink-0 border-t border-border p-2">
           <AccountMenu placement="rail" />
         </div>

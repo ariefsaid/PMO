@@ -173,26 +173,27 @@ describe('Rail role-gating (preserves getNavItems — AC-AUTH-003/009/010/011, A
     effectiveRole = 'Executive';
     renderRail();
     for (const group of ['My work', 'Delivery', 'Sales', 'Finance']) {
-      expect(screen.getByRole('button', { name: group })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: group })).toBeInTheDocument();
     }
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Approvals' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Overview' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'CRM' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Workforce' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'CRM' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Workforce' })).not.toBeInTheDocument();
   });
 
-  it('keeps group headers at 14px with muted regular text while retaining their chevrons', () => {
+  it('shows group labels as plain 14px muted text with no fold arrow, every item reachable', () => {
     effectiveRole = 'Executive';
     renderRail();
     for (const group of ['My work', 'Delivery', 'Sales', 'Finance']) {
-      const header = screen.getByRole('button', { name: group });
-      expect(header.className).toContain('text-control');
-      expect(header.className).toContain('text-muted-foreground');
-      expect(header.className).toContain('font-normal');
-      expect(header.className).not.toContain('font-semibold');
-      expect(header.querySelector('svg')).toHaveAttribute('data-icon', 'chev');
+      const label = screen.getByRole('group', { name: group }).querySelector('[data-rail-group-label]')!;
+      expect(label.tagName).toBe('DIV');
+      expect(label.className).toContain('text-control');
+      expect(label.className).toContain('text-muted-foreground');
+      expect(label.querySelector('svg')).toBeNull();
     }
+    expect(screen.queryByRole('button', { expanded: true })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Procurement' })).toBeInTheDocument();
   });
 
   // AC-AUTH-003: nav items MUST be anchors (role=link) so e2e getByRole('link') works
