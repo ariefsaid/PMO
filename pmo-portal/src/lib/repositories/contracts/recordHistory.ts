@@ -46,4 +46,5 @@ export interface RecordHistoryRepository {
   lookupProfiles(ids: string[]): Promise<Array<Pick<ProfileRow, 'id' | 'full_name' | 'role' | 'built_in_role'>>>;
   lookupMilestones(projectId: string, ids: string[]): Promise<Array<{ id: string; name: string }>>;
   lookupWorkOrders(projectId: string, ids: string[]): Promise<Array<{ id: string; wo_number: string | null; title: string }>>;
+  lookupProcurements(projectId: string, ids: string[]): Promise<Array<{ id: string; code: string | null; title: string }>>;
 }

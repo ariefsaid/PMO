@@ -4,7 +4,6 @@ import { useQueries } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { repositories } from '@/src/lib/repositories';
-import { useProjectProcurements } from '@/src/hooks/useProcurements';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import { useBudgetVersions } from '@/src/hooks/useBudget';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -27,8 +26,8 @@ const joinName = (...parts: (string | null | undefined)[]) => parts.filter(Boole
 
 /**
  * The name lookups the History view needs, from the SAME cached queries the pickers and project tabs
- * use: the project's procurements and budget versions/lines only on a project History.
- * Referenced people, companies, tasks, milestones and work orders are fetched by the IDs on each
+ * use: the project's budget versions/lines only on a project History.
+ * Referenced people, companies, tasks, milestones, work orders and procurements are fetched by the IDs on each
  * loaded page; archived companies remain available by ID.
  */
 export function useHistoryRefs(args: {
@@ -40,9 +39,10 @@ export function useHistoryRefs(args: {
   taskIdsByPage: string[][];
   milestoneIdsByPage: string[][];
   workOrderIdsByPage: string[][];
+  procurementIdsByPage: string[][];
   recordIdsByPage?: Array<Partial<Record<HistoryNameKind, string[]>>>;
 }): HistoryRefsResult {
-  const { entityType, entityId, enabled, companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, recordIdsByPage = [] } = args;
+  const { entityType, entityId, enabled, companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, recordIdsByPage = [] } = args;
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
@@ -94,7 +94,17 @@ export function useHistoryRefs(args: {
   });
   const workOrderNames = useMemo(() => new Map(workOrderPages.flatMap((rows) => (rows ?? [])
     .map((order) => [order.id, joinName(order.wo_number, order.title)] as [string, string]))), [workOrderPages]);
-  const procurements = useProjectProcurements(projectId || null);
+  const procurementPages = useQueries({
+    queries: procurementIdsByPage.map((ids, page) => ({
+      queryKey: ['history-procurement-ids', orgId, projectId, page, ids],
+      queryFn: () => repositories.recordHistory.lookupProcurements(projectId, ids),
+      enabled: Boolean(orgId && projectId) && ids.length > 0,
+      staleTime: 5 * 60_000,
+    })),
+    combine: (results) => results.map((query) => query.data),
+  });
+  const procurementNames = useMemo(() => new Map(procurementPages.flatMap((rows) => (rows ?? [])
+    .map((purchase) => [purchase.id, joinName(purchase.code, purchase.title)] as [string, string]))), [procurementPages]);
   const budgetVersions = useBudgetVersions(projectId);
   // #878: on a procurement History the four purchase documents are named from the SAME cached detail
   // query the page itself uses; the hook stays idle (undefined id → disabled) off a procurement.
@@ -144,7 +154,7 @@ export function useHistoryRefs(args: {
         companies: companyNames,
         tasks: taskNames,
         milestones: milestoneNames,
-        procurements: new Map((procurements.data ?? []).map((p) => [p.id, joinName(p.code, p.title)])),
+        procurements: procurementNames,
         workOrders: workOrderNames,
         budgetVersions: new Map(versions.map((v) => [v.id, v.name || `v${v.version}`])),
         budgetLines: new Map(
@@ -169,7 +179,7 @@ export function useHistoryRefs(args: {
       firstPageNamesLoading,
     };
   }, [
-    t, companyNames, profiles, taskNames, milestoneNames, procurements.data,
+    t, companyNames, profiles, taskNames, milestoneNames, procurementNames,
     workOrderNames, budgetVersions.data, procDetail.data, eventNamesData, nameLookupFailed, firstPageNamesLoading, roleName,
   ]);
 }

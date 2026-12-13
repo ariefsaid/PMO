@@ -1,6 +1,7 @@
 import { listRecordHistory } from '@/src/lib/db/recordChanges';
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { priceSource } from '@/src/lib/priceReadPath';
 import type {
   FieldChange,
   HistoryEvent,
@@ -42,6 +43,16 @@ async function runNameLookupTasks(tasks: NameLookupTask[]): Promise<void> {
 }
 
 export const recordHistoryRepository: RecordHistoryRepository = {
+  async lookupProcurements(projectId, ids) {
+    const purchases: Awaited<ReturnType<RecordHistoryRepository['lookupProcurements']>> = [];
+    for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
+      const { data, error } = await supabase.from(priceSource('procurements') as 'procurements').select('id,code,title')
+        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+      if (error) throw toAppError(error);
+      purchases.push(...(data ?? []));
+    }
+    return purchases;
+  },
   async lookupWorkOrders(projectId, ids) {
     const orders: Awaited<ReturnType<RecordHistoryRepository['lookupWorkOrders']>> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {

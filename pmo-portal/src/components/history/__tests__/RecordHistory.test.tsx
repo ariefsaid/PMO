@@ -12,7 +12,7 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
   const listProcurementsByProject = vi.fn();
   return {
     repo: {
-      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn(), lookupWorkOrders: vi.fn() },
+      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn(), lookupWorkOrders: vi.fn(), lookupProcurements: vi.fn() },
       profile: { listOrgProfiles: vi.fn() },
       company: { listOptions: vi.fn(), getMany: vi.fn() },
       task: { list: vi.fn(), listByIds: vi.fn() },
@@ -74,6 +74,9 @@ beforeEach(() => {
   repo.recordHistory.lookupWorkOrders.mockImplementation(async (_projectId: string, ids: string[]) => [
     { id: 'wo1', wo_number: 'WO-001', title: 'Phase 1' },
   ].filter((order) => ids.includes(order.id)));
+  repo.recordHistory.lookupProcurements.mockImplementation(async (_projectId: string, ids: string[]) => [
+    { id: 'pr1', code: 'PR-0007', title: 'Valves' }, { id: 'pr2', code: null, title: 'Gaskets' },
+  ].filter((purchase) => ids.includes(purchase.id)));
   repo.profile.listOrgProfiles.mockResolvedValue([
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
   ]);
@@ -609,7 +612,8 @@ describe('RecordHistory — child records and references on the project History 
     expect(await screen.findByText('Budget line · Site crew')).toBeInTheDocument();
     expect(await screen.findByText('Budget version · Baseline')).toBeInTheDocument();
     expect(screen.getByText('Task · Unavailable')).toBeInTheDocument();
-    expect(listProcurementsByProject).toHaveBeenCalledWith('p1');
+    expect(listProcurementsByProject).not.toHaveBeenCalled();
+    expect(repo.recordHistory.lookupProcurements).toHaveBeenCalledWith('p1', ['pr1']);
     expect(repo.task.list).not.toHaveBeenCalled();
     expect(repo.task.listByIds).toHaveBeenCalledWith(['gone', 't1'], 'p1');
   });
@@ -663,6 +667,7 @@ describe('RecordHistory — child records and references on the project History 
     expect(repo.milestone.list).not.toHaveBeenCalled();
     expect(await screen.findByText('empty → Install pump')).toBeInTheDocument();
     expect(await screen.findByText('Gaskets → PR-0007 Valves')).toBeInTheDocument();
+    expect(repo.recordHistory.lookupProcurements).toHaveBeenCalledWith('p1', ['pr1', 'pr2']);
     expect(screen.getByText('Meeting changed')).toBeInTheDocument();
     expect(screen.getByText('Invoice changed')).toBeInTheDocument();
     expect(screen.getByText('Budget version changed')).toBeInTheDocument();

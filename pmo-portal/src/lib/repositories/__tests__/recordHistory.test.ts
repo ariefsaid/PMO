@@ -165,6 +165,15 @@ describe('recordHistoryRepository.list', () => {
     expect(query.limit).toHaveBeenCalledWith(50);
   });
 
+  it('limits procurement names by project and the requested IDs', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [{ id: 'pr1', code: 'PR-1', title: 'Valves' }], error: null }) };
+    from.mockReturnValue(query);
+    await expect(recordHistoryRepository.lookupProcurements('p1', ['pr1'])).resolves.toEqual([{ id: 'pr1', code: 'PR-1', title: 'Valves' }]);
+    expect(query.eq).toHaveBeenCalledWith('project_id', 'p1');
+    expect(query.in).toHaveBeenCalledWith('id', ['pr1']);
+    expect(query.limit).toHaveBeenCalledWith(50);
+  });
+
   it('deduplicates ids and leaves missing rows unresolved', async () => {
     const requested: string[][] = [];
     from.mockReturnValue({ select: () => ({ in: (_column: string, values: string[]) => {
