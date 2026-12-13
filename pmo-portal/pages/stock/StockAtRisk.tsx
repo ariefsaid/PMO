@@ -181,7 +181,7 @@ const StockAtRisk: React.FC = () => {
           </span>
         </p>
       )}
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={4} framed />}
       {state === 'error' && (
         <ListState
           variant="error"

@@ -230,7 +230,7 @@ const StockDocumentDetail: React.FC = () => {
   return (
     <div>
       {d && <StockTabs />}
-      {doc.isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={5} /></div>}
+      {doc.isPending && <ListState variant="loading" rows={5} framed />}
       {doc.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void doc.refetch()} />}
       {!doc.isPending && !doc.isError && !d && (
         <AccessDenied variant="notFound" title={t('detail.notFound.title')} sub={t('detail.notFound.sub')} backLabel={t('detail.backToList')} onBack={() => navigate('/stock/documents')} />

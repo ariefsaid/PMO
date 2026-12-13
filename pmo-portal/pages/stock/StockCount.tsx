@@ -106,7 +106,7 @@ const StockCount: React.FC = () => {
   const existing = useStockDocument(documentId);
   const costs = useStockDocumentCosts(documentId);
   if (documentId) {
-    if (existing.isPending || costs.isPending) return <Shell title={t('kinds.count')}><div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div></Shell>;
+    if (existing.isPending || costs.isPending) return <Shell title={t('kinds.count')}><ListState variant="loading" rows={4} framed /></Shell>;
     if (existing.isError || costs.isError) return <Shell title={t('kinds.count')}><ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => { void existing.refetch(); void costs.refetch(); }} /></Shell>;
     const d = existing.data;
     if (!d || d.status !== 'Draft' || (d.kind !== 'adjustment' && d.kind !== 'count')) {
@@ -323,7 +323,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       {draft && <p className="mb-4 text-control text-muted-foreground">{t('count.editingDraft', 'Editing a saved draft: nothing changes in stock until you post it.')}</p>}
       {draft && draft.created_by !== me && <p className="mb-3 text-sm text-muted-foreground">{t('count.otherAuthorDraft', 'This draft was created by {{name}}. Only its author can save changes.', { name: draft.author?.full_name || t('count.anotherPersonName', 'another person') })}</p>}
 
-      {headerPending && <div data-testid="stock-header-region" className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
+      {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />}
       {!headerPending && !headerError && usable.length > 0 && (

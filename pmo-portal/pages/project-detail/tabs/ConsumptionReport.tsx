@@ -107,7 +107,7 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
       </div>}
 
       {reversed && <p role="alert" className="text-sm text-destructive-text">{t('consumption.rangeReversed')}</p>}
-      {(!range || (!reversed && q.isPending)) && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
+      {(!range || (!reversed && q.isPending)) && <ListState variant="loading" rows={4} framed />}
       {!reversed && q.isError && (
         <ListState variant="error" title={t('consumption.errorTitle')} sub={t('consumption.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void q.refetch()} />
       )}
