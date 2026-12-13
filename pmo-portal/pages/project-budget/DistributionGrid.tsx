@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatExactMoney, numberSymbols } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -311,34 +312,34 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
       </div>
 
       {savedPlanError ? (
-        <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-3 text-sm text-destructive-text" role="alert">
+        <StatusNotice tone="error" className="space-y-2 py-3" role="alert">
           <p>{t('projectDetail.budget.distributionReadFailed', "Couldn't load the saved distribution. Your entered values are still here; retry before editing or saving.")}</p>
           {onRetryRead && (
             <Button variant="outline" size="sm" onClick={onRetryRead}>
               {t('projectDetail.budget.retryDistributionRead', 'Retry saved distribution read')}
             </Button>
           )}
-        </div>
+        </StatusNotice>
       ) : savedPlanLoading || !savedInputsInitialized ? (
-        <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+        <StatusNotice tone="neutral" role="status">
           {t('projectDetail.budget.distributionLoading', 'Loading the saved distribution…')}
-        </p>
+        </StatusNotice>
       ) : resolved.error ? (
-        <p role="status" className="rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground">{resolved.error}</p>
+        <StatusNotice tone="warning" role="status">{resolved.error}</StatusNotice>
       ) : (
         <>
           {staleReview && (
-            <p role="status" className="rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground">
+            <StatusNotice tone="warning" role="status">
               {t('projectDetail.budget.distributionPreviewStale', 'The source lines, your role, project dates, or fiscal-year calendar changed. Review a new preview before saving.')}
-            </p>
+            </StatusNotice>
           )}
           {validationIssues.length > 0 && (
-            <div ref={validationSummaryRef} role="alert" tabIndex={-1} aria-labelledby={`distribution-validation-title-${versionId}`} data-testid="distribution-validation-summary" className="rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive-text">
+            <StatusNotice tone="error" ref={validationSummaryRef} role="alert" tabIndex={-1} aria-labelledby={`distribution-validation-title-${versionId}`} data-testid="distribution-validation-summary">
               <p id={`distribution-validation-title-${versionId}`} className="font-medium">{t('projectDetail.budget.distributionValidationSummary', 'Review the distribution inputs before previewing.')}</p>
               <ul className="mt-1 list-disc pl-5">
                 {validationIssues.map((issue, index) => <li key={`${issue.scope}:${issue.category ?? ''}:${issue.year ?? ''}:${issue.code}:${index}`}>{issue.category ? `${budgetCategoryLabel(issue.category, t)}: ` : ''}{validationMessage(issue)}</li>)}
               </ul>
-            </div>
+            </StatusNotice>
           )}
           <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(14rem,20rem)_1fr] sm:items-end">
             <div className="min-w-0 space-y-1.5">
@@ -585,7 +586,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
             })}
           </ul>
 
-          {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive-text">{error}</p>}
+          {error && <StatusNotice tone="error" role="alert">{error}</StatusNotice>}
           {review && (
             <p role="status" className="text-sm text-muted-foreground" data-testid="budget-distribution-preview-status">
               {t('projectDetail.budget.distributionPreviewReady', 'Preview ready. The displayed row and column totals reconcile to the source budget.')}

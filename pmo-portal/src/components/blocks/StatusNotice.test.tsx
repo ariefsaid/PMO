@@ -1,0 +1,20 @@
+import React from 'react';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { StatusNotice } from './StatusNotice';
+
+describe('StatusNotice', () => {
+  it('keeps the requested announcement role and a focusable validation summary', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    render(<StatusNotice ref={ref} tone="error" role="alert" tabIndex={-1}>Review the values</StatusNotice>);
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('Review the values');
+    ref.current?.focus();
+    expect(notice).toHaveFocus();
+  });
+
+  it('keeps nested recovery actions accessible', () => {
+    render(<StatusNotice tone="warning" role="status">Needs attention <button>Retry</button></StatusNotice>);
+    expect(screen.getByRole('status')).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+  });
+});

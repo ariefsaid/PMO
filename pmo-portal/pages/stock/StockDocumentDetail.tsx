@@ -14,6 +14,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockFailureNotice } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
@@ -57,11 +58,11 @@ const OverAllowanceNotice: React.FC<{ projectId: string; on: string; lines: Stoc
   const over = (report.data?.allowances ?? []).filter((a) => a.overAllowance && lines.some((l) => l.boq_item_id === a.boqItemId && l.item_id === a.itemId));
   if (over.length === 0) return null;
   return (
-    <div role="status" className="space-y-1 rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground">
+    <StatusNotice tone="warning" role="status" className="space-y-1">
       {over.map((a) => (
         <p key={a.id}>{t('issueOverAllowance', { workItem: a.boqItemCode, used: formatQuantity(a.netToDate, loc), planned: formatQuantity(a.plannedQuantity, loc), unit: a.unitCode })}</p>
       ))}
-    </div>
+    </StatusNotice>
   );
 };
 
@@ -259,28 +260,28 @@ const StockDocumentDetail: React.FC = () => {
           idBase="stock-document"
         >
         <div className="max-w-5xl space-y-4">
-          {d.status === 'Draft' && settling && <p role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">{t('detail.erp.settling')}</p>}
+          {d.status === 'Draft' && settling && <StatusNotice tone="neutral" role="status">{t('detail.erp.settling')}</StatusNotice>}
           {d.status === 'Draft' && refusal && !settling && !held && (
-            <p role="alert" className="rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground">
+            <StatusNotice tone="warning" role="alert">
               {t('detail.erp.refused', { reason: refusalFact })}{refusalIsSetup && (
                 <>{' '}{canOpenSetup ? <Link className="font-medium underline" to="/administration/integrations">{t('detail.erp.checkSetup')}</Link> : t('detail.erp.askAdmin')}</>
               )}
-            </p>
+            </StatusNotice>
           )}
           {d.status === 'Draft' && held && (
-            <div role="alert" className="space-y-2 rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground">
+            <StatusNotice tone="warning" role="alert" className="space-y-2">
               <p>{evidence?.exception ?? t('detail.erp.heldNoReason')}</p>
               <p>{canRelease ? t('detail.erp.heldAdmin') : t('detail.erp.heldOther')}</p>
               {canRelease && command && <Button variant="outline" size="sm" loading={m.releaseHold.isPending} onClick={() => setConfirmRelease(true)}>{t('detail.erp.release')}</Button>}
-            </div>
+            </StatusNotice>
           )}
           {postedFromOdoo && (
-            <p role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+            <StatusNotice tone="neutral" role="status">
               {evidence.externalReference ? t('detail.erp.fromOdoo', { ref: evidence.externalReference, moved }) : t('detail.erp.fromOdooNoRef', { moved })}{' '}
               {d.kind === 'transfer' || (value !== null && /^-?0(\.0+)?$/.test(value))
                 ? t('detail.erp.noValueChange')
                 : value !== null && t('detail.erp.value', { value: formatStockValue(value.replace(/^-/, ''), evidence.currency ?? currency, loc) })}
-            </p>
+            </StatusNotice>
           )}
           {keeperReadBlocksPost && <ListState
             variant="error"

@@ -266,15 +266,9 @@
   },
   "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
     "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1,
-    "<div className=\"space-y-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-3 text-sm text-destructive-text\" role=\"alert\">": 1,
-    "<p role=\"status\" className=\"rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground\">": 1,
-    "<p role=\"status\" className=\"rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">{resolved.error}</p>": 1,
-    "<p role=\"status\" className=\"rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
-    "<div ref={validationSummaryRef} role=\"alert\" tabIndex={-1} aria-labelledby={`distribution-validation-title-${versionId}`} data-testid=\"distribution-validation-summary\" className=\"rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive-text\">": 1,
     "<div className=\"hidden max-w-full overflow-x-auto rounded-md border border-border sm:block\">": 1,
     "<th scope=\"row\" className=\"sticky left-0 z-[1] bg-card px-3 py-2 text-left font-medium text-foreground\">{budgetCategoryLabel(category.category, t)}</th>": 1,
-    "<ul className=\"divide-y divide-border rounded-md border border-border bg-card sm:hidden\" data-testid=\"budget-distribution-phone-rows\">": 1,
-    "{error && <p role=\"alert\" className=\"rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive-text\">{error}</p>}": 1
+    "<ul className=\"divide-y divide-border rounded-md border border-border bg-card sm:hidden\" data-testid=\"budget-distribution-phone-rows\">": 1
   },
   "pmo-portal/pages/project-detail/ClaimRaiseFigures.tsx": {
     "<dl data-testid=\"raise-figures\" className=\"rounded-md border border-border text-sm\">": 1
@@ -408,12 +402,7 @@
     "return <section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.files.title')}>": 1
   },
   "pmo-portal/pages/stock/StockDocumentDetail.tsx": {
-    "<div role=\"status\" className=\"space-y-1 rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
     "{doc.isPending && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={5} /></div>}": 1,
-    "{d.status === 'Draft' && settling && <p role=\"status\" className=\"rounded-md border border-border bg-muted px-3 py-2 text-sm\">{t('detail.erp.settling')}</p>}": 1,
-    "<p role=\"alert\" className=\"rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
-    "<div role=\"alert\" className=\"space-y-2 rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
-    "<p role=\"status\" className=\"rounded-md border border-border bg-muted px-3 py-2 text-sm\">": 1,
     "<dl className=\"grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-4 text-sm md:grid-cols-4\">": 1
   },
   "pmo-portal/pages/stock/StockDocuments.tsx": {
