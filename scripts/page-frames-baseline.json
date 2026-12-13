@@ -35,9 +35,6 @@
   "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
     "<div data-testid=\"payment-selected-invoice-identity\" className=\"mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2\">": 1
   },
-  "pmo-portal/pages/procurement/ProcurementProgressionTimeline.tsx": {
-    "className={[\n                    'relative z-10 mt-0.5 size-4 rounded-full border-2 box-border',\n                    isCurrent\n                      ? 'border-primary bg-background shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]'\n                      : 'border-success bg-success',\n                  ].join(' ')}": 1
-  },
   "pmo-portal/pages/procurement/RecordCaptureForm.tsx": {
     "<div role=\"status\" className=\"flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2\">": 1
   },
@@ -82,9 +79,6 @@
   },
   "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
     "<p className=\"rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground\" data-testid=\"qcr-billing-note\">": 1
-  },
-  "pmo-portal/pages/sales-invoices/InvoiceStatusTimeline.tsx": {
-    "className={`absolute -left-7 top-0.5 size-4 rounded-full border-2 ${step.state === 'done' ? 'border-[hsl(var(--success))] bg-[hsl(var(--success))]' : step.state === 'current' ? 'border-[hsl(var(--warning))] bg-[hsl(var(--warning))]' : 'border-muted-foreground bg-card'}`}": 1
   },
   "pmo-portal/pages/siteReports/SiteReportStock.tsx": {
     "<div role=\"alert\" className=\"mt-2 rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"dsr-stock-warning\">": 1
