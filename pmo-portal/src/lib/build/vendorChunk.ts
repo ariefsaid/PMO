@@ -57,6 +57,50 @@ export function vendorChunkFor(id: string): VendorChunk | undefined {
   return undefined;
 }
 
+// These interface components and hooks occur in the opening Budget, Home, and Procurement graphs.
+// Keep the explicit list narrow: grouping every shared descendant can pull whole other routes in.
+const SHARED_ROUTE_MODULES = [
+  'src/components/blocks/Checkbox.tsx',
+  'src/components/blocks/HelpPopover.tsx',
+  'src/components/blocks/StatusPill.tsx',
+  'src/components/blocks/Tabs.tsx',
+  'src/components/blocks/ViewToggle.tsx',
+  'src/components/blocks/form/Frame.tsx',
+  'src/components/blocks/form/FormActions.tsx',
+  'src/components/blocks/form/FormFooter.tsx',
+  'src/components/blocks/form/useEntityForm.ts',
+  'src/components/blocks/tone.ts',
+  'src/components/reui/badge.tsx',
+  'src/components/shadcn/dropdown-menu.tsx',
+  'src/components/shadcn/input.tsx',
+  'src/components/shadcn/native-select.tsx',
+  'src/components/shadcn/tabs.tsx',
+  'src/components/templates/PageHeader.tsx',
+  'src/components/templates/table/DataTable.tsx',
+  'src/components/templates/table/RowMenu.tsx',
+  'src/hooks/procurementQueryKeys.ts',
+  'src/hooks/recordFolderState.ts',
+  'src/hooks/useCompanies.ts',
+  'src/hooks/useOrgCurrency.ts',
+  'src/hooks/useProjectBudgetPositions.ts',
+  'src/hooks/useProjects.ts',
+  'src/hooks/useStartRecordFolder.ts',
+  'src/hooks/useTasks.ts',
+  'src/lib/classifyMutationError.ts',
+  'src/lib/dashboardConstants.ts',
+  'src/lib/status/statusMap.ts',
+  'src/lib/status/statusVariants.ts',
+  'src/lib/stockFormat.ts',
+  'src/lib/projectManagerDefault.mjs',
+  'src/lib/ui/tabIds.ts',
+] as const;
+
+export function sharedChunkFor(id: string): 'app-shared' | undefined {
+  const normalized = id.replaceAll('\\', '/');
+  if (normalized.includes('/node_modules/')) return undefined;
+  return SHARED_ROUTE_MODULES.some((file) => normalized.endsWith('/' + file)) ? 'app-shared' : undefined;
+}
+
 /**
  * The production build's `output.codeSplitting.groups` (#3428). A cold open used to fetch 135 files for
  * the app's own startup graph (226 on /finance), and the renderer pays loader, module-map and compile
@@ -66,14 +110,14 @@ export function vendorChunkFor(id: string): VendorChunk | undefined {
  * 2. `app-entry`: what the entry statically imports; evaluated eagerly anyway;
  * 3. `app-startup`: the rest of startupApp's static graph. Kept apart from the entry so the entry still
  *    evaluates before the app does (the login page paints without running the routed app).
- * Byte-neutral on every route (all of it is already preloaded); lazy pages keep rolldown's default split.
- * Do NOT merge lazy route-shared code into these (app-shared arms grew the up-front set 458 -> 677+ KB)
- * and do NOT add `maxSize` (it broke sign-in).
+ * 4. a narrow shared-route chunk; route entry modules remain separate.
+ * Do not add `maxSize` (it broke sign-in); changes to the shared set need byte and route measurements.
  */
 export function codeSplittingGroups() {
   return [
     { name: (id: string) => vendorChunkFor(id) ?? null },
     { name: 'app-entry', tags: ['$initial' as const] },
     { name: 'app-startup', test: isStartupModule },
+    { name: (id: string) => sharedChunkFor(id) ?? null },
   ];
 }
