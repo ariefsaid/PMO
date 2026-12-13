@@ -1,9 +1,16 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FramedList, FramedListItem, FramedProgressRow } from './FramedList';
+import { FramedList, FramedListItem, FramedProgressRow, ListFrame } from './FramedList';
 
 describe('FramedList', () => {
+  it('keeps grouped list content and its accessible name in one surface', () => {
+    render(<ListFrame clip role="list" aria-label="Names"><div role="listitem">Engineer</div></ListFrame>);
+    const list = screen.getByRole('list', { name: 'Names' });
+    expect(list).toHaveClass('rounded-lg', 'border', 'bg-card', 'overflow-hidden');
+    expect(list).toContainElement(screen.getByRole('listitem'));
+  });
+
   it('retains the list name, rows, responsive classes and ref', () => {
     const ref = React.createRef<HTMLUListElement>();
     render(<FramedList ref={ref} surface aria-label="Budget categories" className="sm:hidden"><li>Materials</li></FramedList>);
