@@ -19,7 +19,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { can } from '@/src/auth/policy';
-import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
+import { useDashboard, useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import type { BudgetReviewRow } from '@/src/lib/repositories';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -97,10 +97,12 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [portfolioRef, portfolioNear] = useNearViewport();
   const [readyRef, readyNear] = useNearViewport();
   const near = (seen: boolean) => !overview || seen;
-  // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
+  // First show the dashboard, then reuse the waiting snapshot's facts in the later figures.
+  const firstDashboard = useDashboard();
   // The shell gate is sticky across navigation, so also wait for this Home's own first read.
-  const needs = useNeedsYou(role, afterFirstData && !figures.dashboardPending);
+  const needs = useNeedsYou(role, afterFirstData && !firstDashboard.isPending);
+  // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead, firstDashboard);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import { homeNeedsSnapshot, homeNeedsHookFixture } from '@/src/test/homeNeedsSnapshot';
 import { useCompanyFigures } from './useCompanyFigures';
+import { useDashboard } from '@/src/hooks/useDashboard';
 
 const h = vi.hoisted(() => ({ executive: vi.fn(), invoices: vi.fn(), suppliers: vi.fn(), workOrders: vi.fn(), payments: vi.fn() }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' }, role: 'Executive' }) }));
@@ -36,6 +37,39 @@ it('AC-S21-011 the company figures reuse the snapshot without starting their fou
   expect(h.invoices).not.toHaveBeenCalled();
   expect(h.suppliers).not.toHaveBeenCalled();
   expect(h.workOrders).not.toHaveBeenCalled();
+});
+
+it('uses the first dashboard read and the snapshot invoice facts without making duplicate reads', async () => {
+  const dashboard = { active_projects: 1, projects_by_status: [{ status: 'Ongoing Project', count: 1 }], procurements_by_status: [] };
+  h.executive.mockReset().mockResolvedValue(dashboard);
+  h.invoices.mockReset(); h.suppliers.mockReset(); h.workOrders.mockReset();
+  const invoice = { id: 'i1', status: 'Unpaid', currency: 'USD', invoice_date: '2026-01-01', erp_due_date: '2026-10-01', received_date: null, erp_outstanding_amount: 100, erp_payment_terms_days: 30, retention_held: 0 };
+  const { read } = homeNeedsHookFixture(homeNeedsSnapshot({ salesInvoices: [invoice] }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result } = renderHook(() => {
+    const first = useDashboard();
+    return useCompanyFigures({ key: 'month', label: 'October', from: '2026-10', to: '2026-10' }, { figures: false, trend: false, sales: false }, read, first);
+  }, { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(result.current.dashboard).toEqual(dashboard));
+  expect(result.current.receivables).toMatchObject({ count: 1, overdueCount: 1, overdue: [{ currency: 'USD', amount: 100 }] });
+  expect(h.executive).toHaveBeenCalledTimes(1);
+  expect(h.invoices).not.toHaveBeenCalled();
+  expect(h.suppliers).not.toHaveBeenCalled();
+  expect(h.workOrders).not.toHaveBeenCalled();
+});
+
+it('keeps supplier figures loading while their deferred snapshot has not started', () => {
+  const fixture = homeNeedsHookFixture(homeNeedsSnapshot(), ['supplierTotals']);
+  const read: typeof fixture.read = (key) => {
+    const source = fixture.read(key);
+    return key === 'supplierTotals' ? { ...source, fetchStatus: 'idle' } : source;
+  };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result } = renderHook(() => useCompanyFigures(
+    { key: 'month', label: 'October', from: '2026-10', to: '2026-10' },
+    { figures: false, trend: false, sales: false }, read,
+  ), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  expect(result.current.figureStatus('supplier-payables').pending).toBe(true);
 });
 
 it('starts secondary figure reads after the first dashboard content, and still loads them', async () => {

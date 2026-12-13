@@ -282,10 +282,10 @@ export function exactFromDashboard(rows: Array<{ currency: string; contract_valu
 export interface FigureReads { figures: boolean; trend: boolean; sales: boolean }
 const ALL_READS: FigureReads = { figures: true, trend: true, sales: true };
 
-export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: HomeNeedsReader): CompanyFiguresResult {
+export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: HomeNeedsReader, firstDashboard?: ReturnType<typeof useDashboard>): CompanyFiguresResult {
   const { t } = useTranslation('dashboard');
   const standaloneDashboard = useDashboard(!sourceRead);
-  const dashboard = sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard;
+  const dashboard = firstDashboard ?? (sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard);
   // The shell gate can already be open when navigating back to Home; wait for this dashboard too.
   const secondaryReady = useAfterFirstData() && !dashboard.isPending;
   // An organisation with no projects or purchases may be empty: the empty page needs every read to settle, so none is held back.
@@ -304,7 +304,7 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const supplierTotals = sourceRead ? sourceRead<ReturnType<typeof useSupplierPayablesTotals>['data']>('supplierTotals') : standaloneSupplierTotals;
   // Waiting on the organisation day is pending; a day that failed leaves the read idle, and the error is the day's.
   const supplierPending = orgDay.isPending || (!sourceRead && !secondaryReady && supplierTotals.data === undefined && !supplierTotals.isError)
-    || (supplierTotals.isPending && supplierTotals.fetchStatus !== 'idle');
+    || (supplierTotals.isPending && (Boolean(sourceRead) || supplierTotals.fetchStatus !== 'idle'));
   const supplierError = supplierTotals.isError || orgDay.isError;
   const supplierRetry = () => { void supplierTotals.refetch(); orgDay.retry(); };
   const standaloneWorkOrders = useUnbilledWorkOrders(!sourceRead && secondaryReady);
