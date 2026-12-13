@@ -6,12 +6,6 @@
   "pmo-portal/pages/AdministrationCredits.tsx": {
     "<div className=\"flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-4\">": 1
   },
-  "pmo-portal/pages/AdministrationFeatures.tsx": {
-    "<div className=\"hidden overflow-x-auto rounded-lg border border-border bg-card @min-[722px]:block\">": 1,
-    "<section key={group.id} aria-label={groupLabel(t, group.id)} className=\"min-w-0 overflow-hidden rounded-lg border border-border bg-card\">": 1,
-    "<section aria-label={t('console.coreHeading', 'Core modules (never switchable)')} className=\"rounded-lg border border-border bg-card p-3\">": 1,
-    "<div className=\"rounded-lg border border-border bg-card\">": 1
-  },
   "pmo-portal/pages/Approvals.tsx": {
     "className=\"space-y-2 rounded-lg border border-border bg-card p-4\"": 1,
     "className=\"mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-waiting-surface px-4 py-3\"": 1
