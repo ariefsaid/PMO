@@ -28,8 +28,7 @@
     "<section key={w.id} role=\"group\" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className=\"rounded-lg border border-border bg-card p-3\">": 1
   },
   "pmo-portal/pages/MaterialRequestNew.tsx": {
-    "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1,
-    "<div key={l.key} className=\"space-y-2 rounded-md border border-border p-3\" data-testid=\"mrq-line\">": 1
+    "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1
   },
   "pmo-portal/pages/ProcurementDetails.tsx": {
     "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1
@@ -173,9 +172,6 @@
   },
   "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
     "<p className=\"rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground\" data-testid=\"qcr-billing-note\">": 1
-  },
-  "pmo-portal/pages/quantityChanges/RaiseQuantityChangeDialog.tsx": {
-    "<fieldset key={r.boq_item_id} className=\"space-y-2 rounded-lg border border-border p-3\" data-testid=\"qcr-raise-line\">": 1
   },
   "pmo-portal/pages/sales-invoices/InvoiceStatusTimeline.tsx": {
     "className={`absolute -left-7 top-0.5 size-4 rounded-full border-2 ${step.state === 'done' ? 'border-[hsl(var(--success))] bg-[hsl(var(--success))]' : step.state === 'current' ? 'border-[hsl(var(--warning))] bg-[hsl(var(--warning))]' : 'border-muted-foreground bg-card'}`}": 1

@@ -80,6 +80,13 @@ export const FormGrid: React.FC<FormGridProps> = ({ children, className }) => (
   </div>
 );
 
+const formFrameClass = 'rounded-md border border-border p-3';
+
+/** A repeatable line in a form whose enclosing fieldset supplies its label. */
+export const FormLine: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, ...props }) => (
+  <div className={cn(formFrameClass, className)} {...props} />
+);
+
 export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLFieldSetElement> {
   legend?: React.ReactNode;
   children: React.ReactNode;
@@ -89,7 +96,7 @@ export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLField
 
 /** `fieldset`/`legend` group with a subheading title (`field-grouping`). */
 export const FormSection: React.FC<FormSectionProps> = ({ legend, children, framed = false, className, ...props }) => (
-  <fieldset className={cn(framed ? 'rounded-md border border-border p-3' : 'm-0 mb-4 border-0 p-0 last:mb-0', className)} {...props}>
+  <fieldset className={cn(framed ? formFrameClass : 'm-0 mb-4 border-0 p-0 last:mb-0', className)} {...props}>
     {legend && (
       <legend className="mb-2 p-0 text-group font-semibold text-foreground">
         {legend}

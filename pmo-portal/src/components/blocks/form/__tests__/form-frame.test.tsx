@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { FieldError, FormGrid, FormSection } from '../index';
+import { FieldError, FormGrid, FormLine, FormSection } from '../index';
 
 describe('form frame', () => {
   it('keeps the field group and inline error accessible', () => {
@@ -14,6 +14,20 @@ describe('form frame', () => {
     const group = screen.getByRole('group', { name: 'Stage 1' });
     expect(group).toContainElement(screen.getByRole('textbox', { name: 'Stage name' }));
     expect(group).toHaveClass('rounded-md', 'border', 'p-3');
+  });
+
+  it('keeps repeatable lines under their enclosing form group', () => {
+    render(<FormSection legend="Items"><FormLine data-testid="line"><label>Item<input /></label></FormLine></FormSection>);
+    expect(screen.getByRole('group', { name: 'Items' })).toContainElement(screen.getByRole('textbox', { name: 'Item' }));
+    expect(screen.getByTestId('line').tagName).toBe('DIV');
+    expect(screen.getByTestId('line')).toHaveClass('rounded-md', 'border', 'p-3');
+  });
+
+  it('keeps repeatable line controls inside their named group', () => {
+    render(<FormSection framed legend="Excavation"><label>Quantity<input /></label><button type="button">Remove</button></FormSection>);
+    const line = screen.getByRole('group', { name: 'Excavation' });
+    expect(line).toContainElement(screen.getByRole('textbox', { name: 'Quantity' }));
+    expect(line).toContainElement(screen.getByRole('button', { name: 'Remove' }));
   });
 
 });

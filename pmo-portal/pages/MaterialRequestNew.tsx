@@ -7,7 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { FormErrorStrip } from '@/src/components/blocks/form';
+import { FormErrorStrip, FormLine } from '@/src/components/blocks/form';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addDays } from '@/src/lib/reports/months';
@@ -201,7 +201,7 @@ const MaterialRequestNewPage: React.FC = () => {
             const overPlan = Boolean(st?.overPlan) && !noPlan;
             const item = items?.find((x) => x.id === l.itemId);
             return (
-              <div key={l.key} className="space-y-2 rounded-md border border-border p-3" data-testid="mrq-line">
+              <FormLine key={l.key} className="space-y-2" data-testid="mrq-line">
                 <SelectField label={t('form.item', 'Item')} required value={l.itemId} onChange={(v) => patch(l.key, { itemId: v })}
                   error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined}
                   options={[{ value: '', label: t('form.chooseItem', 'Choose an item') }, ...itemOptions]} fullWidth />
@@ -224,7 +224,7 @@ const MaterialRequestNewPage: React.FC = () => {
                     error={err === 'reasonRequired' ? t('form.reasonRequired', 'Give a reason (up to 500 characters).') : err === 'reasonTooLong' ? t('form.reasonTooLong', 'Keep the reason under 500 characters.') : undefined} />
                 )}
                 {lines.length > 1 && <Button variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine', 'Remove item')}</Button>}
-              </div>
+              </FormLine>
             );
           })}
           <Button variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}>{t('form.addLine', 'Add item')}</Button>
