@@ -73,6 +73,28 @@ test('empty bootstrap shell is never a settled screen', (t) => {
   assert.equal(screenReady(), true);
 });
 
+test('a heading with a visible loading region is not first content', (t) => {
+  const oldDocument = globalThis.document;
+  const oldHeight = globalThis.innerHeight;
+  const heading = { textContent: 'Projects', getBoundingClientRect: () => ({ height: 24, width: 120, top: 20, bottom: 44 }) };
+  let top = 80;
+  let marker = null;
+  const skeleton = { getBoundingClientRect: () => ({ height: 40, width: 200, top, bottom: top + 40 }) };
+  globalThis.innerHeight = 844;
+  globalThis.document = { querySelector: () => ({
+    innerText: 'Projects',
+    querySelector: () => marker,
+    querySelectorAll: (selector) => selector.startsWith('h1') ? [heading] : selector.includes('aria-busy') ? [skeleton] : [],
+  }) };
+  t.after(() => { if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument; if (oldHeight === undefined) delete globalThis.innerHeight; else globalThis.innerHeight = oldHeight; });
+  assert.equal(screenReady(), false);
+  top = 900;
+  assert.equal(screenReady(), true);
+  top = 80;
+  marker = { getBoundingClientRect: () => ({ height: 40, width: 200 }), getAttribute: () => 'ready' };
+  assert.equal(screenReady(), true);
+});
+
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

@@ -1,4 +1,4 @@
-/* global document, location, window, MutationObserver, requestAnimationFrame, XMLHttpRequest */
+/* global document, location, window, innerHeight, MutationObserver, requestAnimationFrame, XMLHttpRequest */
 /** Count the sweep's data endpoints, including RPC POSTs, excluding auth/static/preflight. */
 export function readName(url, method, origin) {
   const u = new URL(url);
@@ -87,9 +87,16 @@ export function screenReady(outcome = 'content') {
   if (headings.some((el) => /^(something went wrong|ada yang salah|terjadi kesalahan)$/iu.test((el.textContent ?? '').trim()))) return false;
   const denied = /you cannot edit this view|you don't have access|access denied|operator-only access|work in hand is available to finance, executive, admin,\s+and project managers|tidak.*akses|anda tidak dapat mengedit/iu.test(text);
   if (outcome === 'denied') return alert || denied;
-  // A ready page may contain a failed or lazily deferred card. Those states are content,
-  // not outstanding network work; first-content and data quiet are separate signals.
-  return headings.length > 0 || alert || denied || text.length > 80;
+  if (alert || denied) return true;
+  const firstContent = root.querySelector?.('[data-first-content]');
+  if (firstContent) return visible(firstContent) && firstContent.getAttribute('data-first-content') === 'ready';
+  const inView = (el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.height > 0 && rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight;
+  };
+  const loading = [...root.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(inView)
+    || [...root.querySelectorAll('[role="status"]')].some((el) => inView(el) && /loading|memuat/iu.test(el.textContent ?? ''));
+  return !loading && (headings.length > 0 || text.length > 80);
 }
 
 /** Installed before navigation. The mutation callback snapshots started reads at first content,
