@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -79,7 +80,8 @@ const StockDocumentDetail: React.FC = () => {
   const loc = getNumberLocale();
   const notify = useStockFailureNotice();
   const doc = useStockDocument(documentId);
-  const entries = useStockDocumentEntries(documentId);
+  const afterFirstData = useAfterFirstData();
+  const entries = useStockDocumentEntries(documentId, afterFirstData && Boolean(doc.data));
   const m = useStockDocumentMutations();
   const [filesOpen, setFilesOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -227,7 +229,7 @@ const StockDocumentDetail: React.FC = () => {
   };
 
   return (
-    <div>
+    <div data-first-content={d ? 'ready' : undefined}>
       {d && <StockTabs />}
       {doc.isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={5} /></div>}
       {doc.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void doc.refetch()} />}

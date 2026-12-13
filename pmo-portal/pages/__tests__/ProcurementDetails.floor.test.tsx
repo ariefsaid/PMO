@@ -69,7 +69,7 @@ const detailState = {
   error: null as (Error & { code?: string }) | null,
   refetch: vi.fn(),
 };
-const linkedDocsState = vi.hoisted(() => ({ data: [] as Record<string, unknown>[] }));
+const linkedDocsState = vi.hoisted(() => ({ data: [] as Record<string, unknown>[], isPending: false }));
 const erpState = vi.hoisted(() => ({ data: [] as Record<string, unknown>[] }));
 const purchaseChoices = vi.hoisted(() => ({ data: [{ id: 'pur-1', title: 'Steel procurement', status: 'Ordered', project_id: 'proj-1', currency: 'USD', vendor: { name: 'Apex Supply' } }] as Record<string, unknown>[] }));
 const fileState = vi.hoisted(() => ({ files: [] as Record<string, unknown>[] }));
@@ -211,7 +211,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 
 const mockLinkErpDocuments = vi.fn().mockResolvedValue({ results: [] });
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({
-  useLinkedErpDocuments: () => ({ data: linkedDocsState.data, isError: false, isPending: false }),
+  useLinkedErpDocuments: () => ({ data: linkedDocsState.data, isError: false, isPending: linkedDocsState.isPending }),
   useLinkErpDocuments: () => ({ mutateAsync: mockLinkErpDocuments, isPending: false }),
   useUnlinkErpDocument: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -411,11 +411,20 @@ beforeEach(() => {
   mockDeleteItem.mockReset().mockResolvedValue(undefined);
   mockLinkErpDocuments.mockReset().mockResolvedValue({ results: [] });
   linkedDocsState.data = [];
+  linkedDocsState.isPending = false;
   erpState.data = [];
   fileState.files = [];
   recordPush.status = 'idle';
   sessionStorage.clear();
   window.matchMedia = ((query: string) => ({ matches: query.includes('min-width'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+});
+
+it.each(['quotes', 'files'])('shows the purchase identity on %s while linked documents are loading', (tab) => {
+  linkedDocsState.isPending = true;
+  renderPage('proc-001', tab);
+  expect(screen.getByRole('heading', { level: 1, name: String(baseProcurement.title) })).toBeInTheDocument();
+  expect(document.querySelector('[data-first-content="ready"]')).not.toBeNull();
+  expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
 });
 
 describe('Procurement record floor controls', () => {

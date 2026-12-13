@@ -61,35 +61,35 @@ export function useMeeting(id: string | undefined) {
 }
 
 /** A meeting's attendees (visible iff the meeting is). */
-export function useMeetingAttendees(meetingId: string | undefined) {
+export function useMeetingAttendees(meetingId: string | undefined, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<MeetingAttendeeWithRefs[]>({
     queryKey: ['meeting-attendees', orgId, meetingId],
     queryFn: () => repositories.meeting.listAttendees(meetingId!),
-    enabled: Boolean(orgId && meetingId),
+    enabled: enabled && Boolean(orgId && meetingId),
   });
 }
 
 /** A meeting's view grants (OD-MTG-2 — the share panel's list). */
-export function useMeetingGrants(meetingId: string | undefined) {
+export function useMeetingGrants(meetingId: string | undefined, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<MeetingGrantWithRefs[]>({
     queryKey: ['meeting-grants', orgId, meetingId],
     queryFn: () => repositories.meeting.listGrants(meetingId!),
-    enabled: Boolean(orgId && meetingId),
+    enabled: enabled && Boolean(orgId && meetingId),
   });
 }
 
 /** The tasks minuted out of this meeting (the /action seam, migration 0206). */
-export function useMeetingActionItems(meetingId: string | undefined) {
+export function useMeetingActionItems(meetingId: string | undefined, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<TaskWithRefs[]>({
     queryKey: ['meeting-action-items', orgId, meetingId],
     queryFn: () => repositories.task.listByMeeting(meetingId!),
-    enabled: Boolean(orgId && meetingId),
+    enabled: enabled && Boolean(orgId && meetingId),
   });
 }
 

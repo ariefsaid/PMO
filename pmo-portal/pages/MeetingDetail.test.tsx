@@ -8,10 +8,12 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
-const { meetingState, attendeesState, grantsState, actionItemsState, profilesState, mutations, routeTaskWriteMock, tabState } =
+const { meetingState, attendeesState, grantsState, actionItemsState, profilesState, mutations, routeTaskWriteMock, tabState, readEnabled } =
   vi.hoisted(() => ({
     tabState: { tab: undefined as string | undefined },
+    readEnabled: { attendees: undefined as boolean | undefined, grants: undefined as boolean | undefined, actions: undefined as boolean | undefined },
     meetingState: {
       data: null as unknown,
       isPending: false,
@@ -46,9 +48,9 @@ const { meetingState, attendeesState, grantsState, actionItemsState, profilesSta
 
 vi.mock('@/src/hooks/useMeetings', () => ({
   useMeeting: () => meetingState,
-  useMeetingAttendees: () => attendeesState,
-  useMeetingGrants: () => grantsState,
-  useMeetingActionItems: () => actionItemsState,
+  useMeetingAttendees: (_id: string, enabled?: boolean) => { readEnabled.attendees = enabled; return attendeesState; },
+  useMeetingGrants: (_id: string, enabled?: boolean) => { readEnabled.grants = enabled; return grantsState; },
+  useMeetingActionItems: (_id: string, enabled?: boolean) => { readEnabled.actions = enabled; return actionItemsState; },
   useMeetingMutations: () => mutations,
 }));
 
@@ -291,6 +293,7 @@ const renderRoutedWithBreadcrumb = (role: Role = 'Engineer') => {
 };
 
 beforeEach(() => {
+  readEnabled.attendees = undefined; readEnabled.grants = undefined; readEnabled.actions = undefined;
   projectPickerRead.mockClear();
   meetingState.data = { ...baseMeeting };
   meetingState.isPending = false;
@@ -322,6 +325,28 @@ beforeEach(() => {
   routeTaskWriteMock.mockReturnValue('pmo');
   currentUserId = 'author-1';
   realRole = 'Engineer';
+});
+
+it('shows the meeting before starting its secondary reads, then starts them together', () => {
+  const tree = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}>{pageTree('Project Manager')}</AfterFirstDataContext.Provider>;
+  const view = render(tree(false));
+  expect(screen.getByRole('heading', { level: 1, name: 'Kickoff with Acme' })).toBeInTheDocument();
+  expect(readEnabled).toEqual({ attendees: false, grants: false, actions: false });
+  view.rerender(tree(true));
+  expect(readEnabled).toEqual({ attendees: true, grants: true, actions: true });
+});
+
+it('does not show an action item count before the read completes', () => {
+  actionItemsState.isPending = true;
+  render(<AfterFirstDataContext.Provider value={false}>{pageTree('Project Manager')}</AfterFirstDataContext.Provider>);
+  expect(screen.getByRole('tab', { name: 'Action items' })).toBeInTheDocument();
+});
+
+it('does not start meeting secondary reads for a record that is still loading', () => {
+  meetingState.isPending = true;
+  render(<AfterFirstDataContext.Provider value={true}>{pageTree('Project Manager')}</AfterFirstDataContext.Provider>);
+  expect(screen.getByTestId('meeting-loading')).toBeInTheDocument();
+  expect(readEnabled).toEqual({ attendees: false, grants: false, actions: false });
 });
 
 it('keeps project choices idle until the author opens Edit details', async () => {
