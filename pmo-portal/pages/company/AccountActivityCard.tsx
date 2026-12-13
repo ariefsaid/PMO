@@ -9,7 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
+import { InlineEmptyState, ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { ContactNameLink } from '@/src/components/blocks/ContactNameLink';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -275,9 +275,9 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
         )}
 
         {!isPending && !isError && activities.length === 0 && (
-          <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground">
+          <InlineEmptyState>
             {t('companyDetail.activity.empty', 'No activity logged yet.')}
-          </p>
+          </InlineEmptyState>
         )}
 
         {!isPending && !isError && activities.length > 0 && (
