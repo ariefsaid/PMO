@@ -147,7 +147,6 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const usersQuery = useUsers({ enabled: useAfterFirstData() });
-  const erpBindingQuery = useErpnextBinding();
   // #1507 S7 (FR-ODA-052): an Odoo-ledger project with no linked cost account shows no actual cost rather than a zero.
   const odooActuals = useOdooProjectActuals(projectId);
   const currentUserId = currentUser?.id ?? null;
@@ -176,6 +175,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const versionsQuery = useBudgetVersions(projectId);
   const mutations = useBudgetMutations(projectId);
   const position = useBudgetPosition(project, true, { refetchOnMount: false });
+  // The PMO ledger makes Forecast available independently of an ERP binding. If the position
+  // fails or is not PMO, retain the binding read and its existing availability rule.
+  const erpBindingQuery = useErpnextBinding(!position.budgetPositionPending && position.ledgerBasis !== 'pmo');
   const { t: tCommon } = useTranslation(['common', 'finance']);
   const idrRate = useFxIdrRate();
   const budgetUsed = useBudgetUsed(project);

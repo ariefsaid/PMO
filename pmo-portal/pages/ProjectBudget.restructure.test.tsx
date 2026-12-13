@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   position: {
-    actualsPending: false, actualsError: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [] as unknown[], unknown: 0,
+    actualsPending: false, actualsError: false, budgetPositionPending: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [] as unknown[], unknown: 0,
     ledgerBasis: 'erp' as 'erp' | 'pmo' | null, spent: null as number | null, openCommitment: null as string | null,
     consumption: null as string | null, consumptionVariance: null as string | null, budgetComparisonKnown: false,
     usedPercent: null as number | null, atRisk: false,
@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   releaseHold: vi.fn().mockResolvedValue(undefined),
   role: 'Project Manager',
   binding: { status: 'active' } as { status: string } | null,
+  bindingEnabled: vi.fn(),
   activate: vi.fn().mockResolvedValue({ pushState: 'pushed' }),
   archive: vi.fn().mockResolvedValue(undefined),
   clone: vi.fn().mockResolvedValue('v-clone'),
@@ -73,7 +74,7 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => stat
 vi.mock('@/src/hooks/useBudgetUsed', () => ({ useBudgetUsed: () => state.budgetUsed }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
-vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: state.binding, isPending: false }) }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: (enabled?: boolean) => { state.bindingEnabled(enabled); return { data: enabled === false ? undefined : state.binding, isPending: false }; } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role, canImpersonate: false, viewAs: vi.fn() }),
@@ -175,7 +176,7 @@ beforeEach(() => {
     refetch: vi.fn(),
   };
   state.position = {
-    actualsPending: false, actualsError: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [], unknown: 0,
+    actualsPending: false, actualsError: false, budgetPositionPending: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [], unknown: 0,
     ledgerBasis: 'erp', spent: null, openCommitment: null, consumption: null, consumptionVariance: null,
     budgetComparisonKnown: false, usedPercent: null, atRisk: false,
   };
@@ -191,6 +192,25 @@ beforeEach(() => {
 });
 
 describe('ProjectBudget Option A', () => {
+  it('does not read the ERP binding when the PMO ledger already enables forecast', () => {
+    state.position.ledgerBasis = 'pmo';
+    state.versions.data = [active()];
+    renderPage();
+    expect(state.bindingEnabled).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('tab', { name: 'Forecast' })).not.toBeDisabled();
+  });
+  it('reads the ERP binding if the budget position cannot establish a PMO ledger', () => {
+    state.position.ledgerBasis = null;
+    state.versions.data = [active()];
+    renderPage();
+    expect(state.bindingEnabled).toHaveBeenLastCalledWith(true);
+  });
+  it('waits for the budget position before deciding whether the binding is needed', () => {
+    state.position.ledgerBasis = null;
+    state.position.budgetPositionPending = true;
+    renderPage();
+    expect(state.bindingEnabled).toHaveBeenLastCalledWith(false);
+  });
   it('waits to read accounting status until the versions card approaches the viewport', async () => {
     let notify: IntersectionObserverCallback | undefined;
     class Observer {
