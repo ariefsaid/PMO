@@ -8,9 +8,11 @@ export const billingReconciliationQuery = (orgId: string | undefined, projectId:
   enabled: Boolean(orgId) && Boolean(projectId),
 });
 
-export const billingReconciliationPageQuery = (orgId: string | undefined, projectId: string, page: number, workOrderId: string | null = null) => ({
-  queryKey: ['billing-reconciliation', orgId, projectId, workOrderId, 'page', page],
-  queryFn: () => repositories.billingStages.reconciliationPage(projectId, page, workOrderId),
+export const billingReconciliationPageQuery = (orgId: string | undefined, projectId: string, page: number, workOrderId: string | null = null, includeSharedProgress = true) => ({
+  queryKey: ['billing-reconciliation', orgId, projectId, workOrderId, 'page', page, ...(includeSharedProgress ? [] : ['without-shared'])],
+  queryFn: () => includeSharedProgress
+    ? repositories.billingStages.reconciliationPage(projectId, page, workOrderId)
+    : repositories.billingStages.reconciliationPage(projectId, page, workOrderId, false),
   staleTime: workOrderId ? MONEY_STALE_TIME : 0,
   enabled: Boolean(orgId) && Boolean(projectId),
 });

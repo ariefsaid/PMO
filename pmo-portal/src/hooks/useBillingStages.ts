@@ -15,10 +15,10 @@ export function useClaimBillingTrace(claimId: string, projectId: string) {
 
 /** Per-item reconciliation of progress, measured and billed quantities (the server's one derivation). */
 
-export function useBillingReconciliation(projectId: string, workOrderId: string | null, page?: number) {
+export function useBillingReconciliation(projectId: string, workOrderId: string | null, page?: number, includeSharedProgress = true) {
   const orgId = useAuth().currentUser?.org_id;
   const fullOptions = billingReconciliationQuery(orgId, projectId, workOrderId);
-  const pageOptions = billingReconciliationPageQuery(orgId, projectId, page ?? 0, workOrderId);
+  const pageOptions = billingReconciliationPageQuery(orgId, projectId, page ?? 0, workOrderId, includeSharedProgress);
   const usePaged = page !== undefined;
   const full = useQuery({ ...fullOptions, enabled: fullOptions.enabled && !usePaged });
   const paged = useQuery({ ...pageOptions, enabled: pageOptions.enabled && usePaged });

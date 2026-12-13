@@ -267,7 +267,7 @@ export async function getBillingReconciliation(projectId: string, workOrderId: s
 }
 
 /** One stable page of the server's existing reconciliation derivation. */
-export async function getBillingReconciliationPage(projectId: string, page = 0, workOrderId: string | null = null): Promise<ReconciliationPage> {
+export async function getBillingReconciliationPage(projectId: string, page = 0, workOrderId: string | null = null, includeSharedProgress = true): Promise<ReconciliationPage> {
   const args = { p_project: projectId, ...(workOrderId ? { p_work_order: workOrderId } : {}) };
   const from = Math.max(0, page) * RECONCILIATION_PAGE_SIZE;
   const pageRead = supabase.rpc('billing_reconciliation', args)
@@ -275,7 +275,7 @@ export async function getBillingReconciliationPage(projectId: string, page = 0, 
     .order('item_code', { ascending: true })
     .order('boq_item_id', { ascending: true })
     .range(from, from + RECONCILIATION_PAGE_SIZE);
-  const sharedRead = workOrderId ? supabase.rpc('billing_reconciliation', args).select('boq_item_id').is('progress_qty', null).limit(1) : null;
+  const sharedRead = workOrderId && includeSharedProgress ? supabase.rpc('billing_reconciliation', args).select('boq_item_id').is('progress_qty', null).limit(1) : null;
   const [pageResult, sharedResult] = await Promise.all([pageRead, sharedRead]);
   if (pageResult.error) fail(pageResult.error);
   if (sharedResult?.error) fail(sharedResult.error);

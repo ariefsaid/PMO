@@ -40,7 +40,7 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
   const page = paging.workOrderId === workOrderId ? paging.page : 0;
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
-  const recon = useBillingReconciliation(live && canBilling ? projectId : '', workOrderId, page);
+  const recon = useBillingReconciliation(live && canBilling ? projectId : '', workOrderId, page, false);
 
   const rows = useMemo(() => deriveWorkOrderMissing({
     steps: page === 0 ? steps : [],

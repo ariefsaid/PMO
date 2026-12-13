@@ -51,11 +51,14 @@ it('pages both project and work-order reconciliation when a page is requested', 
   const full = renderHook(() => useBillingReconciliation('p1', 'wo1'), { wrapper });
   const page = renderHook(() => useBillingReconciliation('p1', null, 1), { wrapper });
   const workOrderTable = renderHook(() => useBillingReconciliation('p1', 'wo1', 1), { wrapper });
+  const missing = renderHook(() => useBillingReconciliation('p1', 'wo1', 1, false), { wrapper });
   await waitFor(() => expect(full.result.current.data).toHaveLength(2));
   await waitFor(() => expect(page.result.current.data).toEqual([{ boqItemId: 'later' }]));
   await waitFor(() => expect(workOrderTable.result.current.data).toEqual([{ boqItemId: 'later' }]));
+  await waitFor(() => expect(missing.result.current.data).toEqual([{ boqItemId: 'later' }]));
   expect(page.result.current.hasSharedProgress).toBe(true);
   expect(h.reconciliation).toHaveBeenCalledWith('p1', 'wo1');
   expect(h.reconciliationPage).toHaveBeenCalledWith('p1', 1, null);
   expect(h.reconciliationPage).toHaveBeenCalledWith('p1', 1, 'wo1');
+  expect(h.reconciliationPage).toHaveBeenCalledWith('p1', 1, 'wo1', false);
 });

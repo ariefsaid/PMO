@@ -99,6 +99,15 @@ describe('billing stages DAL', () => {
     expect(h.rpc).toHaveBeenCalledTimes(2);
   });
 
+  it('omits the shared-progress lookup where the caller does not display that warning', async () => {
+    const page = { order: () => page, range: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    h.rpc.mockReturnValue(page);
+    const result = await getBillingReconciliationPage('p1', 0, 'wo1', false);
+    expect(result.rows).toEqual([]);
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(page.range).toHaveBeenCalledWith(0, 50);
+  });
+
   it('fails rather than hiding the shared-progress warning when its lookup fails', async () => {
     const page = { order: () => page, range: () => Promise.resolve({ data: [], error: null }) };
     const summary = { select: () => summary, is: () => summary, limit: () => Promise.resolve({ data: null, error: { message: 'denied', code: '42501' } }) };
