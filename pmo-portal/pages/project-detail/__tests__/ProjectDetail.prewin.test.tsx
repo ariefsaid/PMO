@@ -20,6 +20,12 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { ProjectFinances } from '@/src/lib/projectFinances';
 import { repositories } from '@/src/lib/repositories';
 
+import { OverviewContent, ProjectSCurve } from '../lazyProjectChunks';
+
+// The record's lazily loaded parts: load them before the tests so the first render is not cold (#3524).
+await Promise.all([import('../../sales/DealBand'), import('../StageHistory'), import('../ProjectDetailRail'), import('../ProjectActivity'), OverviewContent.preload(), ProjectSCurve.preload()]);
+
+
 // ── shared mutable state ─────────────────────────────────────────────────────
 const projectsState = {
   data: [] as ProjectWithRefs[],
@@ -211,7 +217,7 @@ describe('AC-IFW-RECORD-01: pre-win detail layout — sales levers above deliver
     await renderAt('/projects/opp1');
 
     // The DealBand "Project stage journey" stepper must be in the DOM (CW-1: "Deal" → "Project")
-    const projectJourney = screen.getByLabelText('Project stage journey');
+    const projectJourney = await screen.findByLabelText('Project stage journey');
     // The "Project journey" heading in DealBand card (CW-1: "Opportunity journey" → "Project journey")
     const projectJourneyHeading = screen.getByText('Project journey');
 
