@@ -831,6 +831,8 @@ export interface DataGridProps<
   recordCount: number
   children?: ReactNode
   onRowClick?: (row: TData) => void
+  /** Whether this particular row can be opened. */
+  canClickRow?: (row: TData) => boolean
   /** pmo: DOM id for a body row (list return-to-row and prefetch read `tr[id]`). */
   getRowDomId?: (row: TData) => string | undefined
   /** pmo: the table's accessible name (a page with one grid names it, e.g. "Project tasks"). */

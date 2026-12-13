@@ -1,3 +1,4 @@
+import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
 import React, { useMemo } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
@@ -5,6 +6,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -94,12 +96,14 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
   ) : null;
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
+    <main className="w-full">
       <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
         <Icon name="back" className="size-4" />
         {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
       </Button>
       <RecordShell
+        headerCard
+        sidePanel={<RecordDateActivity title={t('finance:record.activity')} description={t('finance:receiptActivity.description')} label={t('finance:receiptActivity.date')} date={receipt.date ? formatDay(receipt.date) : '—'} />}
         parentInBreadcrumb={canOpenBreadcrumbParent('/finance/receivables', breadcrumbRole)}
         trail={[{ label: t('uxs06.backToReceipts', 'Back to Incoming Payments'), href: '/finance/receivables' }, { label: title }]}
         items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}
@@ -124,14 +128,14 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
       />}
       >
       <RecordSection title={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')} actions={allocations && allocations.length > 0 ? invoicesLink : undefined}>
-      {facts.length > 0 && <dl className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      {facts.length > 0 && <FigureDetailsGrid variant="receipt">
         {facts.map((f) => (
           <div key={f.label}>
             <dt className="text-control text-muted-foreground">{f.label}</dt>
             <dd data-testid={f.testId} className="mt-0.5 text-control">{f.value}</dd>
           </div>
         ))}
-      </dl>}
+      </FigureDetailsGrid>}
       {allocations === null ? (
         <RecordEmptyState title={t('finance:receipts.allocationsUnavailable', 'Allocation details unavailable')} description={t('uxs06.coverageUnknown', 'The accounting system has not reported which invoices this receipt settled.')} action={invoicesLink} />
       ) : allocations.length === 0 ? (

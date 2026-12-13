@@ -264,7 +264,7 @@ describe('Receivables page', () => {
     const noDueDate = within(ageing).getByTestId('ageing-bucket-IDR-noDueDate');
     expect(noDueDate).toHaveTextContent('No due date');
     expect(noDueDate).toHaveTextContent('1 invoice');
-    expect(noDueDate.querySelector('.tabular')).toHaveTextContent(/IDR\s?100\b/);
+    expect(noDueDate.querySelector('.tabular-nums')).toHaveTextContent(/IDR\s?100\b/);
     expect(within(ageing).getByTestId('ageing-bucket-IDR-notDue')).toHaveTextContent(/IDR\s?0\b/);
     expect(tile('Owed to you')).toHaveTextContent(/IDR\s?100/);
   });

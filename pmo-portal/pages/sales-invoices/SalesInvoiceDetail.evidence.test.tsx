@@ -29,6 +29,8 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: h.projectOptions }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'author-1', full_name: 'Rina Author' }] }) }));
+const nameLookup = vi.hoisted(() => vi.fn(() => ({ data: [{ id: 'author-1', full_name: 'Rina Author' }] })));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: nameLookup }));
 vi.mock('@/src/hooks/useOdooRevenue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/hooks/useOdooRevenue')>()),
   useOdooRevenueCommands: () => ({ data: [] }),
@@ -134,6 +136,7 @@ describe('SalesInvoiceDetail invoice evidence', () => {
 
     expect(await screen.findByText('Tax')).toBeInTheDocument();
     await waitFor(() => expect(h.getEvidence).toHaveBeenCalledTimes(1));
+    expect(nameLookup).toHaveBeenCalledWith(false);
   });
 
   it('keeps the approvals preview facts and rows unchanged when called without record-only props', () => {

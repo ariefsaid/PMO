@@ -98,7 +98,6 @@ describe('Rail navigation groups', () => {
       renderRail('/contacts');
       expect(screen.getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-disabled', 'true');
       // The reveal runs after paint (#3392), so the link is still brought into view — just later.
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
     } finally {
@@ -127,11 +126,13 @@ describe('Rail navigation groups', () => {
     expect(screen.getByRole('button', { name: 'Delivery' })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('does not let the current group collapse', async () => {
+  it('collapses the current group when its header is clicked, so the chevron always works', async () => {
     renderRail('/projects');
     const delivery = screen.getByRole('button', { name: 'Delivery' });
     expect(delivery).toHaveAttribute('aria-expanded', 'true');
-    expect(delivery).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(delivery);
+    expect(delivery).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument();
     await userEvent.click(delivery);
     expect(screen.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
   });

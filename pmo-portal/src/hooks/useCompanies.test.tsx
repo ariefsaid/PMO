@@ -251,4 +251,5 @@ it('AC-PERF-2975: name and type-filtered company views share one read across mou
   await waitFor(() => expect(second.result.current.isSuccess).toBe(true));
   expect(second.result.current.data?.map((row) => row.id)).toEqual(['vendor']);
   expect(company.listOptions).toHaveBeenCalledTimes(1);
+  expect(client.getQueryCache().findAll({ queryKey: ['companies', 'org-1', 'options'] })).toHaveLength(1);
 });

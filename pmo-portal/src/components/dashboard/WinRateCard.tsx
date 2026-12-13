@@ -6,9 +6,8 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { toIso, parseLocalDate } from '@/src/lib/calendar/monthMatrix';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { useFigureReport } from '@/src/components/blocks/figures';
-import { Icon } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 import {
   calculateBidRates,
@@ -227,9 +226,7 @@ export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = f
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{t('dashboard.winRate.title', 'Win rate')}</h3>
         {!helpInPage && (
-          <Tooltip content={winRateHelp}>
-            <button type="button" aria-label={t('dashboard:hub.company.aboutWinRate', 'About win rate')} className="touch-target grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><Icon name="help" className="size-3.5" /></button>
-          </Tooltip>
+          <HelpPopover subject={t('dashboard.winRate.title', 'Win rate')} ariaLabel={t('dashboard:hub.company.aboutWinRate', 'About win rate')}>{winRateHelp}</HelpPopover>
         )}
         <span className="flex-1" />
         <ViewToggle<'count' | 'value'> options={basisOptions} value={mode} onChange={setMode} ariaLabel={t('dashboard.winRate.basis', 'Win-rate basis')} semantics="toggle" />

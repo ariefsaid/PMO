@@ -127,7 +127,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(page.getByRole('button', { name: localized('Continue to approve', 'Lanjutkan untuk menyetujui') })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: /Draft invoice|Draf invoice/ })).toContainText(tag);
-  await page.getByRole('button', { name: localized('Back to Receivables', 'Kembali ke Piutang') }).click();
+  await page.getByRole('navigation', { name: localized('Breadcrumb', 'Jejak navigasi') }).getByRole('link', { name: localized('Receivables', 'Piutang') }).click();
   await expect(page).toHaveURL(/\/finance\/receivables\?q=/);
   await expect(page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'))).toHaveValue(`${tag} Client`);
 

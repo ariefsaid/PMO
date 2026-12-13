@@ -1,3 +1,4 @@
+import { FigureBandPanel } from '@/src/components/templates/ListFigureBand';
 import React, { useMemo, useState } from 'react';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -31,11 +32,11 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
 
 const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card"><KPIRow band>
+    <FigureBandPanel><KPIRow band>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />} unavailableReason={figures.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} testId="pipeline-open-value" value={figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>} unavailableReason={figures.open === null ? unavailable : undefined} footerContent={<span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span>} />
       <KPITile icon="clock" tone="amber" label={t('sales:options.needsYou', 'Needs attention')} value={attentionCount} />
-    </KPIRow></div>
+    </KPIRow></FigureBandPanel>
   );
 };
 
@@ -94,11 +95,12 @@ const SalesPipeline: React.FC = () => {
     : t('sales:boardChanceCaption', '% = chance to win');
   const figures = <PipelineFigures figures={pf} openCount={m.openProjects.length} attentionCount={attentionDeals(m).length} unavailable={unavailable} t={t} />;
   return (
+    <div data-first-content={m.open.isPending || (m.scope === 'Won' && m.wonQ.isPending) || ((m.scope === 'Lost' || m.scope === 'Needs attention') && m.lostQ.isPending) ? 'pending' : 'ready'}>
     <FigureScope>
     <ListPage
-      dashboard
+      forceFrame
       title={t('shell.nav.sales', 'Sales Pipeline')}
-      countLine={ready ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
+      countLine={ready && m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       headerSubtitle={<FigureHiddenLine compact />}
       primaryAction={<NewProjectButton m={m} />}
@@ -127,7 +129,7 @@ const SalesPipeline: React.FC = () => {
         ariaLabel: t('sales.viewToggleLabel', 'Pipeline view'),
         variant: 'segmented',
       }}
-      exportImport={m.state !== 'loading' ? { content: <SalesExport m={m} /> } : undefined}
+      exportImport={m.state !== 'loading' && m.resultsComplete ? { content: <SalesExport m={m} /> } : undefined}
       searchConfig={m.state !== 'loading' ? {
         value: m.search,
         onChange: m.setSearch,
@@ -174,7 +176,7 @@ const SalesPipeline: React.FC = () => {
         ],
       } : undefined}
       columnsConfig={m.state !== 'loading' && m.view === 'table' ? columnVisibility.columnsConfig : undefined}
-      showing={m.state !== 'loading' ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
+      showing={m.state !== 'loading' && m.allResultsComplete ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
     >
       <SalesKanbanBoardTaxBasisContext.Provider value={summarizesOpenExclusiveTaxBasis}>
         <DealResults
@@ -200,6 +202,7 @@ const SalesPipeline: React.FC = () => {
       <DealPreview m={m} deal={preview} onClose={() => setPreview(null)} />
     </ListPage>
     </FigureScope>
+    </div>
   );
 };
 

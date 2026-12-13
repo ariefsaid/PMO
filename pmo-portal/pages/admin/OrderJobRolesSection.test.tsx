@@ -42,6 +42,7 @@ describe('AC-RTD-015 who can order purchases', () => {
     expect(screen.getByText(/Only people who hold a named built-in role can order/)).toBeInTheDocument();
     expect(screen.queryByText(/People who have no built-in role yet count/)).not.toBeInTheDocument();
     const select = screen.getByLabelText('Add a built-in role') as HTMLSelectElement;
+    expect(select).toBeEnabled();
     expect(Array.from(select.options).some((o) => o.value === 'field_user')).toBe(false); // a field role never orders
     await userEvent.selectOptions(select, 'buyer');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));

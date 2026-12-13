@@ -24,6 +24,20 @@ beforeEach(() => {
 });
 
 describe('HistorySection — collapsed card for company / contact pages (AC-CHG-018)', () => {
+  it.each(['click', 'Enter', 'Space'] as const)('opens the contact history with %s', async (action) => {
+    const user = userEvent.setup();
+    render(<QueryClientProvider client={new QueryClient()}><HistorySection entityType="contact" entityId="ct1" /></QueryClientProvider>);
+    const toggle = screen.getByRole('button', { name: /History/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    if (action === 'click') await user.click(toggle);
+    else {
+      toggle.focus();
+      await user.keyboard(action === 'Enter' ? '{Enter}' : ' ');
+    }
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText('No changes recorded yet')).toBeVisible();
+    expect(repo.recordHistory.list).toHaveBeenCalledWith(expect.objectContaining({ entityType: 'contact', entityId: 'ct1' }));
+  });
   it('AC-CHG-018: starts collapsed with no fetch; opening it loads that record\'s history', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

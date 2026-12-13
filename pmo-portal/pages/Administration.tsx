@@ -1,3 +1,4 @@
+import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,7 +10,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOperatorMembership } from '@/src/auth/useIsOperator';
 import { cn } from '@/src/lib/ui/cn';
-import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { TFunction } from 'i18next';
@@ -192,7 +193,7 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
     return () => observer.disconnect();
   }, [section]);
   const save = <SettingsSaveAction />;
-  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<div ref={contentRef} className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</div></div>;
+  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</SettingsContentFrame></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 
@@ -233,9 +234,10 @@ const OperatorMembershipPending: React.FC = () => {
 };
 
 /** A locked section retains the same single surface as an editable settings section. */
-const LockedNotice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <GateNotice variant="blocked" className="border-border bg-card p-4 text-foreground [&_svg]:text-muted-foreground">{children}</GateNotice>
-);
+const LockedNotice: React.FC<{ title: string; children: string }> = ({ title, children }) => {
+  const { t } = useTranslation();
+  return <div role="alert"><AccessDenied title={title} sub={children} backTo="/administration" parent={t('shell.nav.administration', 'Administration')} /></div>;
+};
 
 /**
  * Brings a deep link's target into view. It sits INSIDE the Suspense boundary, so its layout effect runs
@@ -334,33 +336,33 @@ const Administration: React.FC = () => {
           />
         </AdministrationFrame>
       ) : !canEnterAdministration ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><LockedNotice title={label(section)}>
           {t(
             'admin.access.denied',
             "Administration is an Admin, Executive, or platform Operator area. You don't have access.",
           )}
         </LockedNotice></AdministrationFrame>
       ) : fxRoute && !canFx ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t('fx.denied', 'Exchange rates are available to Finance and Admin.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'documentCategories' && !canManageDocumentCategories ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t('administration:documentCategories.denied', 'Document categories are managed by an Admin.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t('emailNotifications:scheduled.denied', 'Scheduled reports are managed by an Admin or an enabled Project Control Manager.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : operatorRoute && !isOperator ? (
-        <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}>
-          <LockedNotice>
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
             {t(
               'admin.access.operatorOnly',
               'Operator-only access: Usage and Features are available to platform Operators.',

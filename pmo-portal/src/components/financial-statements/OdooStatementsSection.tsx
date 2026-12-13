@@ -97,7 +97,7 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
 
   return (
     <div className="min-w-0" data-testid="odoo-statements">
-      {!projectId && <KPIRow className="mb-4 grid-cols-1 sm:grid-cols-3"><KPITile icon="cal" tone="blue" label={t('statements.availablePeriods', 'Available periods')} value={catalogue.periods.length} testId="odoo-statement-period-count" /></KPIRow>}
+      {!projectId && <KPIRow band framed className="mb-4"><KPITile icon="cal" tone="blue" label={t('statements.availablePeriods', 'Available periods')} value={catalogue.periods.length} testId="odoo-statement-period-count" /></KPIRow>}
       <FormGrid className="mb-4 min-w-0">
         <StatementPeriodPicker
           kind={periodKind}

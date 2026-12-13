@@ -41,6 +41,7 @@ describe('OrgSwitchSetting (#2746)', () => {
     card();
     expect(screen.getByRole('switch', { name: 'Transfer stock to work orders' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByText(/Stock is managed in your accounting system/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Stock is managed in your accounting system/);
   });
 
   it('AC-OSM-004 an Admin flipping the switch sends the new value once', async () => {

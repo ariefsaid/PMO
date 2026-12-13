@@ -99,4 +99,10 @@ describe('AC-ROWCLICK-DATATABLE: whole-row activation', () => {
     await userEvent.click(screen.getByText('980'));
     expect(onActivate).not.toHaveBeenCalled();
   });
+  it('does not paint a hover affordance for a non-opening row', () => {
+    render(<DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />);
+    const row = screen.getByText('Alpha').closest('tr');
+    expect(row).not.toHaveClass('cursor-pointer');
+    expect(row).not.toHaveClass('hover:bg-muted/40');
+  });
 });

@@ -43,6 +43,9 @@ const h = vi.hoisted(() => ({
   checkIns: { status: 'success', count: 0 },
   snapshotPending: false,
   snapshotEnabled: false,
+  taskReadsEnabled: [] as Array<boolean | undefined>,
+  invoiceReadsEnabled: [] as Array<boolean | undefined>,
+  unbilledReadsEnabled: [] as Array<boolean | undefined>,
 }));
 const read = (name: string) => {
   const result = h.reads[name] ?? ok({});
@@ -85,17 +88,17 @@ vi.mock('@/src/hooks/useWaitingForYou', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useMyTasks: (enabled?: boolean) => { h.taskReadsEnabled.push(enabled); return { data: [], isPending: false, isError: false, refetch: vi.fn() }; },
 }));
 
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => ({ data: [], isPending: false, isError: false }) }));
-vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useUnbilledWorkOrders: () => ({ data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useUnbilledWorkOrders: (enabled?: boolean) => { h.unbilledReadsEnabled.push(enabled); return { data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD', useOrgCurrencyState: () => ({ currency: 'USD', isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-27', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useRevenue', () => ({
   useSalesInvoices: () => read('salesInvoices'),
   useIncomingPayments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
-  useOverdueInvoiceFacts: () => read('invoices'),
+  useOverdueInvoiceFacts: (enabled?: boolean) => { h.invoiceReadsEnabled.push(enabled); return read('invoices'); },
   usePaidPaymentFacts: () => read('payments'),
   useHasAnySalesInvoice: () => ({ data: true, isPending: false, isLoading: false, isError: false, refetch: vi.fn() }),
   useHasAnyIncomingPayment: () => ({ data: true, isPending: false, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -196,7 +199,29 @@ beforeEach(() => {
   h.checkIns = { status: 'success', count: 0 };
   h.snapshotPending = false;
   h.snapshotEnabled = false;
+  h.taskReadsEnabled = [];
+  h.invoiceReadsEnabled = [];
+  h.unbilledReadsEnabled = [];
   h.reads = { dashboard: ok(dash), pack: ok(pack), invoices: ok([invoice]), salesInvoices: ok([]), payments: ok([]), procurements: ok([]) };
+});
+
+it('reuses the waiting snapshot for company invoice and unbilled facts while keeping the dashboard first', () => {
+  renderAdmin();
+  expect(tile('Contract on hand')).toHaveTextContent('$8M');
+  expect(screen.getByTestId('owed-to-us')).toHaveTextContent('$40K');
+  expect(h.invoiceReadsEnabled.at(-1)).toBe(false);
+  expect(h.unbilledReadsEnabled.at(-1)).toBe(false);
+});
+
+it('defers the company waiting panel task read until this dashboard has its first content', () => {
+  h.reads.dashboard = pending;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <AfterFirstDataContext.Provider value={true}><QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider></AfterFirstDataContext.Provider>;
+  const view = render(tree());
+  expect(h.taskReadsEnabled.at(-1)).toBe(false);
+  h.reads.dashboard = ok(dash);
+  view.rerender(tree());
+  expect(h.taskReadsEnabled.at(-1)).toBe(true);
 });
 
 it('does not start the waiting snapshot before the first dashboard read settles, even if the shell gate is open', () => {

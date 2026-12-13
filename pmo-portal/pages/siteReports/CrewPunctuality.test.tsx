@@ -49,6 +49,7 @@ describe('CrewPunctuality', () => {
   it('renders inside the list page template', () => {
     view();
     expect(screen.getByTestId('list-page-header')).toHaveTextContent('Crews on time');
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toHaveClass('bg-transparent');
     expect(within(screen.getByTestId('list-page-header').parentElement as HTMLElement).getByTestId('crew-punctuality')).toBeInTheDocument();
   });
 

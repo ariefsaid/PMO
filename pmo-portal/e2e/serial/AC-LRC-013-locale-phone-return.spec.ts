@@ -75,7 +75,7 @@ test(
     await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/i, { timeout: 15_000 });
     await expect(page.getByTestId('record-header')).toContainText('CableCore Electrical');
 
-    const backBtnEn = page.getByRole('button', { name: 'Back to Companies', exact: true });
+    const backBtnEn = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Companies', exact: true });
     await expect(backBtnEn).toBeVisible();
     await backBtnEn.focus();
     await expect(backBtnEn).toBeFocused();
@@ -114,7 +114,7 @@ test(
     await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/i, { timeout: 15_000 });
     await expect(page.getByTestId('record-header')).toContainText('CableCore Electrical');
 
-    const backBtnId = page.getByRole('button', { name: 'Kembali ke Perusahaan', exact: true });
+    const backBtnId = page.getByRole('navigation', { name: 'Jejak navigasi' }).getByRole('link', { name: 'Perusahaan', exact: true });
     await expect(backBtnId).toBeVisible();
     await backBtnId.tap();
     await expect(page).toHaveURL(/[?&]type=Vendor/, { timeout: 10_000 });

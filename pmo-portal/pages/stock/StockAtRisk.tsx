@@ -57,7 +57,9 @@ const StockAtRisk: React.FC = () => {
 
   const totalAtRisk = showCost ? sumDecimal(rows.flatMap((r) => (r.atRisk === undefined ? [] : [r.atRisk]))) : null;
   const totalHeld = showCost ? sumDecimal(rows.flatMap((r) => (r.stockValue === undefined ? [] : [r.stockValue]))) : null;
-  const exposedCount = rows.filter((r) => isNonZero(r.atRisk)).length;
+  const exposedCount = rows.filter((r) => r.coverValue != null && isNonZero(r.atRisk)).length;
+  const noCoverCount = showCost ? rows.filter((r) => r.coverValue == null).length : 0;
+  const hasRecordedCover = showCost && rows.some((r) => r.coverValue != null);
 
   const columns: Column<StockAtRiskRow>[] = useMemo(() => {
     const cols: Column<StockAtRiskRow>[] = [
@@ -165,14 +167,15 @@ const StockAtRisk: React.FC = () => {
       showing={{ shown: rows.length, total: all.length }}
     >
       {!maySeePrices && state === undefined && <WithheldPrice />}
-      <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}</p>
+      <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}{noCoverCount > 0 && <span> {t('atRisk.noCoverRiskBasis')}</span>}</p>
       {state === undefined && (
         /* The two data findings that sit under the figures: how many locations are above cover, and
            how many the list holds. They read the data, they are not list controls. */
         <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-          <span className="tabular-nums">
+          {hasRecordedCover && <span className="tabular-nums">
             {exposedCount === 1 ? t('atRisk.summary.exposedOne') : t('atRisk.summary.exposed', { count: exposedCount })}
-          </span>
+          </span>}
+          {noCoverCount > 0 && <span className="tabular-nums">{t('atRisk.summary.noCover', { count: noCoverCount })}</span>}
           <span className="tabular-nums">
             {rows.length === 1 ? t('atRisk.countOne') : t('atRisk.count', { count: rows.length })}
           </span>

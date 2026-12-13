@@ -16,6 +16,7 @@ describe('#2092 Connect credentials: the instance URL is typed as a URL', () => 
   it('#2092 AC3: the instance URL opens the URL keyboard', () => {
     mount();
     const url = screen.getByLabelText(/Instance URL/);
+    expect(url).toBeRequired();
     expect(url).toHaveAttribute('type', 'url');
   });
 

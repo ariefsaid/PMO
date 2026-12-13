@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -153,7 +154,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
             </p>
           )}
           <div className="max-h-[42vh] overflow-auto rounded-md border border-border">
-            <table className="min-w-full border-collapse text-sm" aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')}>
+            <Table containerClassName="contents" className="min-w-full border-collapse text-sm" aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')}>
               <thead className="sticky top-0 bg-muted text-left text-sm text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-3 py-2">{t('financeCopy.category', 'Category')}</th>
@@ -199,7 +200,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
                   <tr><td colSpan={targetMode === 'per_year' ? 4 : 4} className="px-3 py-3 text-muted-foreground">{t('projectDetail.budget.noBudgetLinesForMode', 'This Draft has no budget lines.')}</td></tr>
                 )}
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
       )}

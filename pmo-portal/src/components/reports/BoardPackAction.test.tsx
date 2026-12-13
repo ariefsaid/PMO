@@ -29,6 +29,14 @@ const renderAt = () =>
   );
 
 describe('AC-MMP-015 dashboard Board pack', () => {
+  it('exports the current report when an export action is supplied', async () => {
+    h.revenue = true;
+    h.role = 'Executive';
+    const onExport = vi.fn();
+    render(<MemoryRouter><BoardPackAction onExport={onExport} /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Board pack' }));
+    expect(onExport).toHaveBeenCalledOnce();
+  });
   it('AC-MMP-015: opens the management pack when it is available', async () => {
     h.revenue = true;
     h.role = 'Executive';

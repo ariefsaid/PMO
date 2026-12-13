@@ -40,18 +40,19 @@ describe('list summary band', () => {
     expect(ordered).toHaveTextContent('Ordered$1002 orders');
     expect(within(ordered).getByText('$100')).toHaveClass('text-xl');
     expect(within(ordered).getByText('$100').parentElement).toHaveClass('items-baseline');
+    expect(within(ordered).getByText('$100').parentElement).toHaveClass('flex-wrap');
     await userEvent.click(late);
     expect(onClick).toHaveBeenCalledOnce();
   });
-  it('keeps figure cells in one scrollable row on a phone', () => {
+  it('wraps figure cells into two columns on a phone', () => {
     render(<ListPageSummary summary={{ exceptions: [
       { key: 'one', label: 'One', value: 1 },
       { key: 'two', label: 'Two', value: 2 },
       { key: 'three', label: 'Three', value: 3 },
     ] }} />);
     const band = screen.getByTestId('list-figure-band');
-    expect(band).toHaveClass('grid-flow-col');
-    expect(band).toHaveClass('overflow-x-auto');
+    expect(band).toHaveClass('grid-cols-2');
+    expect(band).toHaveClass('sm:grid-flow-col');
     expect(within(band).getByText('Three')).toBeInTheDocument();
   });
 

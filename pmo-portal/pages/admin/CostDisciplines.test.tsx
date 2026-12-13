@@ -42,6 +42,7 @@ describe('AC-WCA-017 cost disciplines (Admin settings)', () => {
     const section = screen.getByRole('region', { name: 'Cost disciplines' });
     expect(within(section).getByText('CIV')).toBeVisible();
     expect(within(section).getByText('Civil')).toBeVisible();
+    expect(within(within(section).getByRole('table')).getByRole('columnheader', { name: 'Code' })).toBeVisible();
   });
 
   it('an Admin adds a discipline with a trimmed code and name', async () => {

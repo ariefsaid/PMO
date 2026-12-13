@@ -330,7 +330,7 @@ it('#2819 starts one order’s reconciliation before the project or contract tab
 });
 
 it.each(['/projects/p1/contract?wo=w1', '/projects/p1/contract'])(
-  'preloads the contract project, work orders and project reconciliation at %s',
+  'preloads the contract project and work orders, and leaves reconciliation to the section that shows it, at %s',
   (href) => {
     const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
     try {
@@ -343,7 +343,7 @@ it.each(['/projects/p1/contract?wo=w1', '/projects/p1/contract'])(
       const queryKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
       expect(queryKeys).toContainEqual(['project', 'o1', 'p1']);
       expect(queryKeys).toContainEqual(['work-orders', 'o1', 'p1', 'u1', 'Finance', null]);
-      expect(queryKeys).toContainEqual(['billing-reconciliation', 'o1', 'p1', null]);
+      expect(queryKeys.map((key) => key[0])).not.toContain('billing-reconciliation');
     } finally {
       prefetch.mockRestore();
     }

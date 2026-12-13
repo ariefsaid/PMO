@@ -62,7 +62,7 @@ describe('record frame', () => {
   });
 
   it('uses one frame for a settings section', () => {
-    render(<SettingsPage title="Settings" navLabel="Sections"><SettingsSection title="Preferences"><SettingRow label="Language"><input aria-label="Language" /></SettingRow></SettingsSection></SettingsPage>);
+    render(<MemoryRouter><SettingsPage title="Settings" navLabel="Sections"><SettingsSection title="Preferences"><SettingRow label="Language"><input aria-label="Language" /></SettingRow></SettingsSection></SettingsPage></MemoryRouter>);
     const section = screen.getByRole('region', { name: 'Preferences' });
     expect(section.querySelectorAll('[data-slot="card"]')).toHaveLength(0);
     expect(within(section).getByLabelText('Language')).toBeInTheDocument();

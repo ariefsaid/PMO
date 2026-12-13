@@ -22,6 +22,7 @@ describe('#2092 Invite user: the email field is somebody else’s address', () =
   it('#2092 AC3: the email field is typed email with no spellcheck', () => {
     mount();
     const input = screen.getByLabelText(/Email/);
+    expect(input).toBeRequired();
     expect(input).toHaveAttribute('type', 'email');
     expect(input).toHaveAttribute('spellcheck', 'false');
   });

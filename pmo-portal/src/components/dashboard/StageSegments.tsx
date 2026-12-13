@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { tintStatusFill } from '@/src/components/blocks/figures';
+import { Table } from '@/src/components/shadcn/table';
 import type { StatusDatum } from './StatusBarChart';
 
 export interface StageSegmentsProps<S extends string> {
@@ -38,7 +39,7 @@ export function StageSegments<S extends string>({
     : `${label}, ${total} ${noun}, most in ${topStatus}.`;
   const chartDataDescription = t('dashboard:executive.chartDataTableDescription', 'The chart values are listed in the following data table.');
   const chartDataTable = (
-    <table className="sr-only" aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
+    <div className="sr-only"><Table aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
       <thead>
         <tr>
           <th scope="col">{t('dashboard:executive.chartTableStatus', 'Status')}</th>
@@ -59,7 +60,7 @@ export function StageSegments<S extends string>({
           <td className="text-right tabular tabular-nums">{total}</td>
         </tr>
       </tfoot>
-    </table>
+    </Table></div>
   );
 
   return (

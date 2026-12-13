@@ -1,3 +1,4 @@
+import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
 import { LIST_BAND_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
@@ -704,7 +705,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         // The one flexible column; the others hold their widest value whole at 1440.
         minSize: 180,
         sortKey: 'title',
-        lead: () => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground"><Icon name="procurement" /></span>,
+        lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (
           <TwoLineCell
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-1 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}

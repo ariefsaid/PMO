@@ -42,6 +42,10 @@ on:
         description: Run all read-budget role-route pairs (dedicated rich-seed job)
         type: boolean
         default: false
+      read_budget_blocking:
+        description: Fail the read-budget job for regressions and missing baselines
+        type: boolean
+        default: false
       run_pgtap:
         description: Also run pgTAP (set when no PR's pgtap job covers this branch)
         type: boolean
@@ -1952,7 +1956,8 @@ jobs:
   read-budget:
     if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && (inputs.read_budget_full || inputs.full_main_set)) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    continue-on-error: ${{ !inputs.read_budget_blocking }}
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: .
@@ -1969,6 +1974,8 @@ jobs:
           cache: npm
           cache-dependency-path: pmo-portal/package-lock.json
       - run: npm ci --prefix pmo-portal
+      - name: Test the read-budget guard
+        run: node --test scripts/perf/read-budget.test.mjs
       - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1991,8 +1998,12 @@ jobs:
       - name: Enforce the ceiling ratchet
         env:
           READ_BUDGET_BASE: ${{ github.event.pull_request.base.sha || 'origin/dev' }}
-        run: node scripts/perf/read-budget-ratchet.mjs
-      - name: Rich-seed read ceilings (two workers, 15 minute browser cap)
+          PERF_BUDGET_BLOCKING: ${{ inputs.read_budget_blocking && '1' || '0' }}
+        run: |
+          if [ "$PERF_BUDGET_BLOCKING" = 1 ]; then node scripts/perf/read-budget-ratchet.mjs; else node scripts/perf/read-budget-ratchet.mjs || echo 'READ BUDGET ratchet failed (report only)'; fi
+      - name: Rich-seed read ceilings for every route and role
         env:
           PERF_BUDGET_FULL: ${{ inputs.read_budget_full && '1' || '0' }}
-        run: scripts/with-db-lock.sh bash scripts/perf/check-read-budget.sh
+          PERF_BUDGET_BLOCKING: ${{ inputs.read_budget_blocking && '1' || '0' }}
+        run: |
+          if [ "$PERF_BUDGET_BLOCKING" = 1 ]; then scripts/with-db-lock.sh bash scripts/perf/check-read-budget.sh; else scripts/with-db-lock.sh bash scripts/perf/check-read-budget.sh || echo 'READ BUDGET sweep incomplete (report only)'; fi

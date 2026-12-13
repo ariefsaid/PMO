@@ -428,6 +428,20 @@ describe('Administration route-backed shell', () => {
     }
   });
 
+  it.each([
+    ['exchange-rates', 'Exchange rates', 'Executive'],
+    ['features', 'Features', 'Admin'],
+    ['usage', 'Usage', 'Admin'],
+    ['document-categories', 'Document categories', 'Executive'],
+    ['scheduled-reports', 'Scheduled reports', 'Executive'],
+  ] as const)('names the locked %s page and returns to Administration', async (section, title, role) => {
+    renderShell(`/administration/${section}`, role, false);
+    const card = await screen.findByRole('region', { name: title });
+    expect(within(card).getByRole('heading', { name: title })).toBeVisible();
+    expect(within(card).getByRole('link', { name: /back to administration/i })).toHaveAttribute('href', '/administration');
+    expect(screen.getAllByRole('heading', { level: 1, name: title })).toHaveLength(1);
+  });
+
   it('explains who can change the tax settings to a read-only viewer', async () => {
     renderShell('/administration/accounting', 'Executive');
     const taxSettings = await screen.findByRole('region', { name: 'Tax and fiscal year' });

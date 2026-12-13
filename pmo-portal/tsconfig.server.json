@@ -103,6 +103,7 @@
     "src/components/ui/menuStyles.ts",
     "src/components/ui/pageWindow.ts",
     "src/components/ui/useColumnVisibility.ts",
+    "src/components/ui/useEntityForm.ts",
     "src/components/ui/useExitPresence.ts",
     "src/components/ui/useIsNarrow.ts",
     "src/components/ui/useLiveRowProps.ts",

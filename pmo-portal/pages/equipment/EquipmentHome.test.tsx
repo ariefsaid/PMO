@@ -57,13 +57,13 @@ beforeEach(() => {
 });
 
 describe('Equipment home', () => {
-  it('keeps the empty equipment action and footer in the list frame', () => {
+  it('keeps the empty equipment action in the list frame and shows no pager', () => {
     const rows = h.assetRows;
     h.assetRows = [];
     try {
       renderAt();
       expect(screen.getByText('No machines registered')).toBeInTheDocument();
-      expect(screen.getByText('Rows per page')).toBeInTheDocument();
+      expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'New equipment' })).toHaveLength(2);
     } finally { h.assetRows = rows; }
   });

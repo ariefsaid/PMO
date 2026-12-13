@@ -8,6 +8,8 @@ export const SettingsReadOnlyNotice: React.FC<{ children: React.ReactNode; class
 
 export interface SettingsSectionProps {
   title: React.ReactNode;
+  /** Stable key for `?section=` links on a tabbed settings page. Never the translated title. */
+  id?: string;
   /** Optional stable id for the section heading (defaults to a generated id). */
   headingId?: string;
   /** Keep the section name accessible when the page title already names it. */
@@ -23,11 +25,11 @@ export interface SettingsSectionProps {
 }
 
 /** A group of settings: a title and description on the page frame, then `SettingRow`s divided by a line in a white card. */
-export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, headingId: headingIdProp, hideTitle = false, description, notice, children, action, className }) => {
+export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, id, headingId: headingIdProp, hideTitle = false, description, notice, children, action, className }) => {
   const generatedId = React.useId();
   const headingId = headingIdProp ?? generatedId;
   return (
-    <section data-settings-section="" aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-muted/40 p-1', className)}>
+    <section data-settings-section={id ?? ''} aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-muted/40 p-1', className)}>
       <div data-slot="settings-header" className="rounded-md bg-muted/70 px-2 pb-3 pt-2">
         <h2 id={headingId} className={hideTitle ? 'sr-only' : 'text-section font-semibold text-foreground'}>{title}</h2>
         {description != null && description !== false && <p className="mt-0.5 max-w-prose text-control text-muted-foreground">{description}</p>}

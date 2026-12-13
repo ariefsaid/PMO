@@ -289,6 +289,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
   const railId = useId().replaceAll(':', '');
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
+  const [openedForGroup, setOpenedForGroup] = useState<NavigationGroup | undefined>(undefined);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (viewsVisible || !userViewsEnabled || !role || typeof IntersectionObserver === 'undefined') return undefined;
@@ -387,8 +388,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const currentGroup = items.find((item) =>
     item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to),
   )?.group;
+  // Landing on a page inside a collapsed group opens that group once; after that every header
+  // toggles, the current page's group included, so the chevron always does what it shows.
+  if (currentGroup !== openedForGroup) {
+    setOpenedForGroup(currentGroup);
+    if (currentGroup && collapsedGroups.has(currentGroup)) {
+      const next = new Set(collapsedGroups);
+      next.delete(currentGroup);
+      setCollapsedGroups(next);
+      saveCollapsedGroups(next);
+    }
+  }
   const toggleGroup = (group: NavigationGroup) => {
-    if (group === currentGroup) return;
     const next = new Set(collapsedGroups);
     if (next.has(group)) next.delete(group);
     else next.add(group);
@@ -469,6 +480,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Finance: t('shell.rail.group.finance', 'Finance'),
     HR: t('administration:people.navGroup', 'HR'),
   };
+  const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration';
   const renderLabel = (item: NavItem) => {
     const label = navLabels[item.to] ?? item.text;
     if (item.to === '/approvals') {
@@ -489,6 +501,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     const isStageAware = railActiveOverride != null && STAGE_AWARE_PATHS.has(item.to);
     const isCompanyDirectoryLink = item.to === '/companies';
     const isEquipmentLink = item.to === '/equipment';
+    const routeOwner = railParentForPath(location.pathname);
     const onFinanceHover = item.to === '/finance' ? () => setFinanceHovered(true) : undefined;
     const onFinanceLeave = item.to === '/finance' ? () => setFinanceHovered(false) : undefined;
     const onFinanceFocus = item.to === '/finance' ? () => setFinanceFocused(true) : undefined;
@@ -498,7 +511,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       // A company record lives under Companies, so its page keeps Companies lit like its breadcrumb.
       // Assets is its own rail item under /equipment/assets (#3269): Equipment is current everywhere else under /equipment.
       const active = isEquipmentLink
-        ? pathInItem(location.pathname, '/equipment') && !pathInItem(location.pathname, '/equipment/assets')
+        ? routeOwner ? routeOwner === item.to : pathInItem(location.pathname, '/equipment') && !pathInItem(location.pathname, '/equipment/assets')
         : pathInItem(location.pathname, '/companies');
       return (
         <Link
@@ -542,7 +555,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
     // Child routes outside the parent's URL (e.g. /erp-purchases under Procurement)
     // use the parent decision for both the selected treatment and its accessible state.
-    if (railParentForPath(location.pathname) === item.to) {
+    if (routeOwner) {
+      const active = routeOwner === item.to;
       return (
         <Link
           key={item.to}
@@ -552,8 +566,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           onMouseLeave={onFinanceLeave}
           onFocus={onFinanceFocus}
           onBlur={onFinanceBlur}
-          aria-current="page"
-          className={cn(NAV_LINK_BASE, 'bg-nav-selected-surface font-semibold text-nav-active-text')}
+          aria-current={active ? 'page' : undefined}
+          className={cn(NAV_LINK_BASE, active ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover')}
         >
           <Icon name={item.icon} />
           {renderLabel(item)}
@@ -646,19 +660,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               const groupItems = items.filter((i) => i.group === group)
                 .sort((a, b) => functionItemRank(functionKey, a.to) - functionItemRank(functionKey, b.to));
               if (groupItems.length === 0) return null;
-              const expanded = group === currentGroup || !collapsedGroups.has(group);
+              const expanded = !collapsedGroups.has(group);
               const groupId = `${railId}-group-${group.toLowerCase().replaceAll(' ', '-')}`;
               return (
                 <div key={group} role="group" aria-label={groupLabels[group]}>
                   <button
                     type="button"
                     aria-expanded={expanded}
-                    aria-disabled={group === currentGroup || undefined}
                     aria-controls={groupId}
                     onClick={() => toggleGroup(group)}
                     className={cn(
                       'touch-target sticky top-0 z-10 flex min-h-11 w-full items-center gap-2 rounded-md bg-card px-2.5 text-left text-control font-normal text-muted-foreground hover:bg-surface-hover',
-                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:hover:bg-transparent',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     )}
                   >
                     <Icon name="chev" className={cn('transition-transform', expanded && 'rotate-90')} />
@@ -725,21 +738,18 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
       {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || isOperator) && (
         <div className="flex-shrink-0 border-t border-border p-2.5">
-          <NavLink
-            to={role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration'}
+          <Link
+            to={administrationPath}
             onClick={onNavigate}
-            className={({ isActive }: { isActive: boolean }) =>
-              cn(
-                NAV_LINK_BASE,
-                (isActive || location.pathname.startsWith('/master-data/'))
-                  ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
-                  : 'text-foreground hover:bg-surface-hover',
-              )
-            }
+            aria-current={railParentForPath(location.pathname) === '/administration' ? 'page' : undefined}
+            className={cn(NAV_LINK_BASE,
+              railParentForPath(location.pathname) === '/administration'
+                ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
+                : 'text-foreground hover:bg-surface-hover')}
           >
             <Icon name="admin" />
             <span>{t('shell.nav.administration', 'Administration')}</span>
-          </NavLink>
+          </Link>
         </div>
       )}
       {operatorAccessError && role !== UserRole.Executive && role !== UserRole.Admin && !isOperator && (

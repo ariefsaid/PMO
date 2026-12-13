@@ -5,11 +5,13 @@ import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import type { BoqItemInput, ProgressAssessmentInput, ProgressClaimInput } from '@/src/lib/db/progressBilling';
 import type { CommandIntent } from '@/src/lib/repositories/types';
+import { useContractBatchPending } from './useContractBatch';
 
 /** Progress billing reads + writes for one project (#766). Keys carry org_id + project_id. */
 export function useBoqItems(projectId: string) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['boq-items', orgId, projectId], queryFn: () => repositories.progressBilling.listBoq(projectId), enabled: Boolean(orgId) && Boolean(projectId) });
+  const batchPending = useContractBatchPending(projectId);
+  return useQuery({ queryKey: ['boq-items', orgId, projectId], queryFn: () => repositories.progressBilling.listBoq(projectId), enabled: Boolean(orgId) && Boolean(projectId) && !batchPending });
 }
 
 export function useProjectClaims(projectId: string) {
@@ -19,7 +21,8 @@ export function useProjectClaims(projectId: string) {
 /** Resolves to null for an invisible project — the card renders that as an error, never as zeros. */
 export function useProjectBilling(projectId: string) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['project-billing', orgId, projectId], queryFn: () => repositories.progressBilling.summary(projectId), enabled: Boolean(orgId) && Boolean(projectId) });
+  const batchPending = useContractBatchPending(projectId);
+  return useQuery({ queryKey: ['project-billing', orgId, projectId], queryFn: () => repositories.progressBilling.summary(projectId), enabled: Boolean(orgId) && Boolean(projectId) && !batchPending });
 }
 
 /**

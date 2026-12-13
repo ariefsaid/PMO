@@ -96,7 +96,7 @@ test(
     const mobileScrolledTop = await main.evaluate((el) => el.scrollTop);
     await page.getByRole('link', { name: 'PV Modules — Meridian 4.2 MW' }).click();
     await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Back to Procurement', exact: true }).click();
+    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^procurement$/i }).click();
     await expect(page).toHaveURL(/[?&]status=Paid/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Meridian/);
     await waitReady(page);

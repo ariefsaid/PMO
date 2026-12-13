@@ -1,3 +1,4 @@
+import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import type { TFunction } from 'i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -46,7 +47,7 @@ export function incidentColumns(input: {
       size: 220, minSize: 160,
       header: t('col.incident', 'Incident'),
       sortKey: 'type',
-      lead: () => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground"><Icon name="alert" /></span>,
+      lead: () => <RecordHeaderIcon variant="quiet"><Icon name="alert" /></RecordHeaderIcon>,
       cell: (i) => (
         <span className="block min-w-0" title={i.description ?? i.type}>
           <span className="block truncate font-semibold">{t(`type.${i.type}`, i.type)}</span>

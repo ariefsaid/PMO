@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { formatDateTime } from '@/src/lib/format';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
@@ -11,7 +11,7 @@ import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 export function StockDocumentAttachments({ orgId, documentId, canWrite, status }: { orgId: string; documentId: string; canWrite: boolean; status: string }) {
   const { t } = useTranslation('stock');
   const qc = useQueryClient();
-  const profiles = useAssignableProfiles();
+  const profiles = useProfileNames();
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState('');
   const [reasonFor, setReasonFor] = useState<string | null>(null);

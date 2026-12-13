@@ -108,7 +108,7 @@ export interface WorkOrdersTabProps {
   projectStatus?: string | null;
 }
 
-const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null, showOrderList = true }) => {
+const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => void }> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null, showOrderList = true, onNeedLists }) => {
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
   const may = usePermission();
@@ -128,6 +128,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
   const [deliverySelectorOpen, setDeliverySelectorOpen] = useState(false);
   const [lineDrawerFor, setLineDrawerFor] = useState<OrderLineView | null>(null);
   const [poDrawerFor, setPoDrawerFor] = useState<WorkOrderRow | null>(null);
+  useEffect(() => { if (formFor || poDrawerFor) onNeedLists(); }, [formFor, poDrawerFor, onNeedLists]);
   const [invoiceDrawerFor, setInvoiceDrawerFor] = useState<InvoiceWithWorkOrder | null>(null);
   const [claimDrawerFor, setClaimDrawerFor] = useState<ProgressClaimWithInvoice | null>(null);
   const [newClaimOpen, setNewClaimOpen] = useState(false);
@@ -161,7 +162,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
   const openClaimDrawer = (claim: ProgressClaimWithInvoice) => { updateOpenRecord(claim.id, 'workOrderClaim'); };
 
   const rows = useMemo(() => data ?? [], [data]);
-  const alertCountIds = useMemo(() => rows.filter((row) => row.status !== 'Draft').map((row) => row.id), [rows]);
+  // These three batched reads feed only the order cards, which the Contract tab does not render.
+  const alertCountIds = useMemo(() => showOrderList ? rows.filter((row) => row.status !== 'Draft').map((row) => row.id) : [], [rows, showOrderList]);
   const canIssue = (id: string) => !isPending && !isFetching && !isError && rows.some((row) => row.id === id && row.status === 'Draft' && row.issue_eligibility === 'allowed');
   const requestIssue = (row: WorkOrderRow) => {
     if (canIssue(row.id) && may('transition', 'workOrder')) setPending({ row, to: 'Issued' });
@@ -266,7 +268,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
     return grouped;
   }, [invoiceRows]);
   const billing = useWorkOrderBilling(projectId, canViewBilling);
-  const acceptanceAge = useWorkOrderAcceptanceAge(projectId, canViewBilling);
+  const acceptanceAge = useWorkOrderAcceptanceAge(projectId, canViewBilling && showOrderList);
   const ageById = useMemo(() => new Map((acceptanceAge.data ?? []).map((a) => [a.workOrderId, a.days] as const)), [acceptanceAge.data]);
   const billingById = useMemo(
     () => new Map((billing.data ?? []).map((b) => [b.workOrderId, b] as const)),
@@ -1035,6 +1037,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
 };
 
 /** #2668: the organisation's area and group lists load once for the tab, its cards and its form. */
-const WorkOrdersTab: React.FC<WorkOrdersTabProps> = (props) => <WorkOrderListsProvider><WorkOrdersTabInner {...props} /></WorkOrderListsProvider>;
+const WorkOrdersTab: React.FC<WorkOrdersTabProps> = (props) => {
+  const [listsNeeded, setListsNeeded] = useState(false);
+  const onNeedLists = React.useCallback(() => setListsNeeded(true), []);
+  return <WorkOrderListsProvider enabled={props.showOrderList !== false || listsNeeded}><WorkOrdersTabInner {...props} onNeedLists={onNeedLists} /></WorkOrderListsProvider>;
+};
 
 export default WorkOrdersTab;

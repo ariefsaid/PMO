@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 describe('F18 — the awaiting-approval count never prints while unknown', () => {
-  it('defers the team review count until the opening screen is ready', () => {
+  it('defers the approvals count until the opening screen is ready', () => {
     const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><ImpersonationProvider realRole="Project Manager"><MemoryRouter><ToastProvider><Timesheets /></ToastProvider></MemoryRouter></ImpersonationProvider></AfterFirstDataContext.Provider>;
     const view = render(wrap(false));
     expect(approvalState.enabled).toBe(false);
@@ -87,20 +87,20 @@ describe('F18 — the awaiting-approval count never prints while unknown', () =>
   it('while the awaiting read has not landed, the badge shows no count (never a fabricated 0)', () => {
     approvalState.awaiting = undefined;
     renderPage();
-    const link = screen.getByRole('link', { name: /Team review/ });
-    expect(link).toHaveAccessibleName('Team review');
+    const link = screen.getByRole('link', { name: /Timesheet approvals/ });
+    expect(link).toHaveAccessibleName('Timesheet approvals');
     expect(link).not.toHaveAccessibleName(/awaiting/);
   });
 
   it('a loaded count prints exactly once it is known', () => {
     approvalState.awaiting = [{ id: 'ts-1' }, { id: 'ts-2' }, { id: 'ts-3' }];
     renderPage();
-    expect(screen.getByRole('link', { name: 'Team review · 3 awaiting' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Timesheet approvals · 3 awaiting' })).toBeInTheDocument();
   });
 
   it('a loaded genuine zero keeps the plain label', () => {
     approvalState.awaiting = [];
     renderPage();
-    expect(screen.getByRole('link', { name: 'Team review' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Timesheet approvals' })).toBeInTheDocument();
   });
 });

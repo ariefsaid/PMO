@@ -19,7 +19,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { can } from '@/src/auth/policy';
-import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
+import { useDashboard, useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import type { BudgetReviewRow } from '@/src/lib/repositories';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -97,10 +97,12 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [portfolioRef, portfolioNear] = useNearViewport();
   const [readyRef, readyNear] = useNearViewport();
   const near = (seen: boolean) => !overview || seen;
-  // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
+  // First show the dashboard, then reuse the waiting snapshot's facts in the later figures.
+  const firstDashboard = useDashboard();
   // The shell gate is sticky across navigation, so also wait for this Home's own first read.
-  const needs = useNeedsYou(role, afterFirstData && !figures.dashboardPending);
+  const needs = useNeedsYou(role, afterFirstData && !firstDashboard.isPending);
+  // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead, firstDashboard);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
@@ -390,7 +392,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const portfolioError = projects.isError || (portfolioIds.length > 0 && (portfolioMilestones.isError || portfolioDelivery.isError || budgetReview.isError));
   const retryPortfolio = () => { void projects.refetch(); void portfolioMilestones.refetch(); void portfolioDelivery.refetch(); void budgetReview.refetch(); };
 
-  const waitsEl = <DashboardWaitsOnYou rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />;
+  const waitsEl = <DashboardWaitsOnYou rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} tasksEnabled={afterFirstData && !figures.dashboardPending} />;
   const overdueCard = (
     <Card id="client-overdue">
       <CardHead level={2} actions={cardLink('/finance/receivables?overdue=true', t('home.allOverdue', 'All overdue'))}>{t('home.overdueFromClients', 'Client overdue')}</CardHead>
@@ -481,7 +483,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits}
+      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || needs.approvalsPendingKinds?.length ? <>
           {availableApprovals && <ApprovalItems entries={availableApprovals} />}

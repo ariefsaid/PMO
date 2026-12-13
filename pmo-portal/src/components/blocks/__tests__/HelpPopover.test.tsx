@@ -2,9 +2,18 @@ import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HelpPopover } from '../HelpPopover';
+import { HelpPopover, TextHelp } from '../HelpPopover';
 
 describe('HelpPopover', () => {
+  it('opens a value explanation with click and keyboard', async () => {
+    const user = userEvent.setup();
+    render(<TextHelp content="Source explanation"><span>Value 42</span></TextHelp>);
+    await user.click(screen.getByRole('button', { name: 'Value 42' }));
+    expect(await screen.findByText('Source explanation')).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Source explanation')).toBeVisible();
+  });
   it('forwards an optional side while keeping the existing bottom default', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<HelpPopover subject="Budget category">Approval rule.</HelpPopover>);

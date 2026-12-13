@@ -27,8 +27,7 @@ const current = (path: string): string[] => {
       <MemoryRouter initialEntries={[path]}><RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider></MemoryRouter>
     </AuthContext.Provider>,
   );
-  const hrefs = [...container.querySelectorAll('a[aria-current="page"]')].map((a) => a.getAttribute('href') as string)
-    .filter((h) => h.startsWith('/equipment'));
+  const hrefs = [...container.querySelectorAll('a[aria-current="page"]')].map((a) => a.getAttribute('href') as string);
   unmount();
   return hrefs;
 };
@@ -39,7 +38,10 @@ describe('#3269 equipment rail ownership', () => {
   it.each(['/equipment/assets', '/equipment/assets/a1'])('only Assets is current on %s', (path) => {
     expect(current(path)).toEqual(['/equipment/assets']);
   });
-  it.each(['/equipment', '/equipment?view=hours', '/equipment/availability', '/equipment/expiring'])('only Equipment is current on %s', (path) => {
+  it.each(['/equipment', '/equipment?view=hours', '/equipment/availability'])('only Equipment is current on %s', (path) => {
     expect(current(path)).toEqual(['/equipment']);
+  });
+  it('selects HR Expiring documents for the equipment expiring redirect', () => {
+    expect(current('/equipment/expiring')).toEqual(['/expiring-documents']);
   });
 });

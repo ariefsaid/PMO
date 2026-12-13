@@ -53,7 +53,7 @@ test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', asyn
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     // The group, its tasks, owners by name and computed dates are on the Tasks tab.
-    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.getByTestId('tasks-toolbar-row').getByRole('button', { name: 'All', exact: true }).click();
     await expect(page.getByText(`${woNumber}: ${templateName}`).first()).toBeVisible({ timeout: 20_000 });
     for (const task of ['mobilise crew', 'site permit', 'first coat']) {
       await expect(page.getByRole('button', { name: `Open task ${run} ${task}` })).toBeVisible();

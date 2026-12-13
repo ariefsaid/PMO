@@ -1,10 +1,43 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import { RecordHeader } from '../RecordHeader';
+import { RecordHeader, RecordHeaderIcon } from '../RecordHeader';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('renders a quiet decorative icon for a record identity', () => {
+    const { container } = render(<RecordHeaderIcon variant="quiet">C</RecordHeaderIcon>);
+    expect(container.firstElementChild).toHaveClass('size-8', 'rounded-md', 'border', 'bg-card');
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('can render the quiet icon treatment in the header itself', () => {
+    const { container } = render(<RecordHeader icon="C" iconVariant="quiet" name="Acme" status="Active" />);
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveClass('size-8', 'rounded-md', 'border', 'bg-card');
+  });
+  it('keeps the title and badges in one flexible identity row on a phone', () => {
+    render(<RecordHeader name="Pump" recordNumber="EQ-1" status={<span>Owned</span>} clampNameOnMobile statusNoShrinkOnMobile />);
+    const title = screen.getByRole('heading', { name: 'Pump' });
+    expect(title.parentElement).toContainElement(screen.getByText('Owned'));
+    expect(title.parentElement).not.toHaveClass('max-sm:flex-col');
+    expect(title).not.toHaveClass('max-sm:basis-full');
+    expect(screen.getByText('Owned').parentElement).toHaveClass('max-sm:shrink-0');
+  });
+  it('shows a clamped name as plain heading text, with no focus stop, at desktop width', () => {
+    render(<RecordHeader name="A long asset name" status="Owned" clampNameOnMobile />);
+    expect(screen.queryByRole('button', { name: 'A long asset name' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'A long asset name' })).toBeInTheDocument();
+  });
+  it('makes a clamped name keyboard accessible for expansion', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+    render(<RecordHeader name="A long asset name" status="Owned" clampNameOnMobile />);
+    const name = screen.getByRole('button', { name: 'A long asset name' });
+    expect(name).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(name);
+    expect(name).toHaveAttribute('aria-expanded', 'true');
+    } finally { window.matchMedia = original; }
+  });
   it('allows a long status to wrap without squeezing the record title', () => {
     render(<RecordHeader name="Invoice INV-1" status={<span>Waiting for a long list of approvers</span>} />);
     const status = screen.getByText('Waiting for a long list of approvers').parentElement;

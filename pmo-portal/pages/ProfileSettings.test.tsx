@@ -509,6 +509,7 @@ describe('ProfileSettings localized labels (AC-ACCT-006)', () => {
     expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
     expect(container.querySelectorAll('[data-settings-section]').length).toBeGreaterThanOrEqual(2);
     expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(5);
-    expect(await screen.findByRole('button', { name: 'Language and format' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Language and format' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'On this device' })).toBeInTheDocument();
   });
 });

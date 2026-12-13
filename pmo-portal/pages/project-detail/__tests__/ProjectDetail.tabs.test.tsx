@@ -165,14 +165,14 @@ beforeEach(() => window.history.replaceState({}, '', '/'));
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
-  it('places pipeline sections directly after the header and before the stage band', async () => {
+  it('places the stage band directly after the header and before the section tabs', async () => {
     const previous = projectRows[0].status;
     projectRows[0].status = 'Negotiation' as ProjectWithRefs['status'];
     try {
       await renderAt('/projects/p1');
       const tabs = screen.getByTestId('project-section-tabs');
       const band = screen.getByTestId('pipeline-lens');
-      expect(tabs.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(tabs.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     } finally {
       projectRows[0].status = previous;
     }

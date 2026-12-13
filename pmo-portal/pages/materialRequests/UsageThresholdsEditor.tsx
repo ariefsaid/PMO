@@ -41,7 +41,7 @@ export const UsageThresholdsEditor: React.FC = () => {
   const orderError = dirty && !parsed.ok && parsed.error === 'order' ? t('usage.invalidOrder', 'The second warning must be higher than the first.') : undefined;
   const pageSave = useSettingsSaveEntry({ dirty, invalid: unavailable || !parsed.ok, busy: saving, save, reset: () => { setFirst(null); setSecond(null); setError(null); } });
   return (
-    <SettingsSection title={t('usage.title', 'Usage warnings')} description={t('usage.sub', "Warn when a work order's material use reaches these percentages of plan. Leave a field empty to switch that warning off. Warnings never block a request. The first warning also tells the work order's site engineer when installed material reaches it.")}
+    <SettingsSection id="usage-warnings" title={t('usage.title', 'Usage warnings')} description={t('usage.sub', "Warn when a work order's material use reaches these percentages of plan. Leave a field empty to switch that warning off. Warnings never block a request. The first warning also tells the work order's site engineer when installed material reaches it.")}
       notice={<>
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
         {isError && <ListState variant="error" quiet title={t('usage.thresholdLoadError', 'Could not load usage warning thresholds.')} onRetry={reload} />}

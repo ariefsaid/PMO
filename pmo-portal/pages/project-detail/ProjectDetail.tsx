@@ -20,8 +20,10 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { trackProjectTabViewed } from '@/src/lib/analytics';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useProjectOverviewRead } from '@/src/hooks/useProjectOverviewRead';
+import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { ContractBatchProvider } from '@/src/hooks/useContractBatch';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney, useProjectMoneyInScope } from '@/src/hooks/useProjectMoneyScope';
 import { completionPct, formatDay, formatDayRange, formatRelativeTime } from '@/src/lib/format';
@@ -168,6 +170,8 @@ const ProjectDetail: React.FC = () => {
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  // The Tasks tab only needs the route ID, so start its shared read with the project record.
+  useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
   // Start the shared budget read with the project and overview reads, before their responses arrive.
   useProjectBudgetPositions(projectId && secondaryReady ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
@@ -306,7 +310,7 @@ const ProjectDetail: React.FC = () => {
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       {!isPipelineRecord && showsOverview && <ProjectPerformancePrefetch projectId={project.id} />}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
-        <ProjectSections
+        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'}><ProjectSections
           project={project}
           area={area}
           setArea={setArea}
@@ -316,7 +320,7 @@ const ProjectDetail: React.FC = () => {
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
-        />
+        /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (

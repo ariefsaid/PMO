@@ -1,3 +1,4 @@
+import { ToolbarPanel, ToolbarRow } from '@/src/components/templates/ToolbarRow';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
@@ -36,7 +37,6 @@ import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } fro
 import { useRefusalText } from '@/src/lib/refusals';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { StockTabs } from '@/src/components/stock/StockTabs';
-import { Card } from '@/src/components/shadcn/card';
 import { categoryVariant } from '@/src/lib/status/statusVariants';
 import type {
   StockUnitRow, StockWarehouseRow, StockUnitInput, StockWarehouseInput,
@@ -215,8 +215,8 @@ const StockSetup: React.FC = () => {
         </div>}
         {canKeepers && tagsEnabled && <div className="has-[[aria-expanded=true]]:basis-full [&>div]:my-0"><StockTransferSettings /></div>}
       </div>}
-      <Card className="gap-0 overflow-hidden bg-card py-0">
-      <div className="flex flex-col items-stretch border-b border-border px-3 py-2 sm:flex-row sm:items-center">
+      <ToolbarPanel>
+      <ToolbarRow variant="tabs">
         <Tabs<Tab>
           kind="view"
           controlsPanel
@@ -234,7 +234,7 @@ const StockSetup: React.FC = () => {
           <Checkbox checked={showArchived} onChange={setShowArchived} label={t('setup.showArchived')} />
           <span aria-hidden onClick={() => setShowArchived(!showArchived)}>{t('setup.showArchived')}</span>
         </label>
-      </div>
+      </ToolbarRow>
       {!canCreate && state === undefined && (
         <p className="mt-3 text-sm text-muted-foreground">{t('setup.states.readOnlyHint', 'You can view stock setup. Finance, Project Managers, Executives, and Admins can change it.')}</p>
       )}
@@ -269,7 +269,7 @@ const StockSetup: React.FC = () => {
           />} />
         )}
       </div>
-      </Card>
+      </ToolbarPanel>
 
       {form && (
         <MasterFormModal

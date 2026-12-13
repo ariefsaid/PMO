@@ -16,6 +16,16 @@ function renderPaged(page: number, total = 205, onPageChange = vi.fn()) {
 }
 
 describe('DataTable pagination (#843)', () => {
+  it('does not show a footer or rows-per-page control for an empty list', () => {
+    renderPaged(1, 0);
+    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+  });
+  it('keeps the footer when a filter leaves no visible rows but the total is above zero', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(r: Row) => r.id}
+      total={100} pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
+  });
   it('names the visible range at the left and marks the current page', () => {
     renderPaged(1);
     expect(screen.getByText('Showing 1–50 of 205')).toBeInTheDocument();

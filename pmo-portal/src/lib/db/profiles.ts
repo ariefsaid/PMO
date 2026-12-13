@@ -25,3 +25,10 @@ export async function listOrgProfiles(): Promise<ProfileRow[]> {
     supabase.from('profiles').select(PROFILE_LOOKUP_COLUMNS).order('full_name').order('id').range(from, to),
   );
 }
+
+/** Display names only; RLS scopes the complete lookup to the viewer's organisation. */
+export async function listOrgProfileNames(): Promise<Array<Pick<ProfileRow, 'id' | 'full_name'>>> {
+  return fetchAllPages((from, to) =>
+    supabase.from('profiles').select('id,full_name').order('full_name').order('id').range(from, to),
+  );
+}

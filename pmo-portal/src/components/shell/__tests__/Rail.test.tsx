@@ -72,6 +72,27 @@ const renderRail = () =>
   );
 
 describe('Rail role-gating (preserves getNavItems — AC-AUTH-003/009/010/011, AC-NAV-008/009)', () => {
+  it.each([
+    ['/administration/plan', '/administration'],
+    ['/equipment-plans', '/procurement'],
+    ['/equipment-plans/settings', '/administration'],
+    ['/purchase-types/settings', '/administration'],
+    ['/material-requests/settings', '/administration'],
+    ['/equipment/availability', '/equipment'],
+    ['/equipment/expiring', '/expiring-documents'],
+    ['/equipment/assets', '/equipment/assets'],
+    ['/sales', '/sales'],
+    ['/finance/billing-board', '/finance/billing-board'],
+    ['/finance/opening-balances', '/finance'],
+  ])('selects only the route owner for %s', (path, selected) => {
+    effectiveRole = 'Admin';
+    featureOverrides = { revenue: true, sales_pipeline: true };
+    render(<MemoryRouter initialEntries={[path]}><RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider></MemoryRouter>);
+    const rail = screen.getByRole('complementary');
+    const current = within(rail).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.getAttribute('href'))).toEqual([selected]);
+    featureOverrides = {};
+  });
   it('places brand, navigation, and footer within one complementary landmark', () => {
     effectiveRole = 'Executive';
     renderRail();

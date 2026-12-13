@@ -12,6 +12,15 @@ import { Figure } from '@/src/components/blocks/figures';
 
 export type { RecordMenuItem };
 
+/** The decorative record icon, also used beside identities in list rows. */
+export function RecordHeaderIcon({ children, variant = 'primary', color }: { children: React.ReactNode; variant?: 'primary' | 'quiet'; color?: string }) {
+  return <span aria-hidden="true" className={cn(
+    variant === 'quiet'
+      ? 'grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground'
+      : 'grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-primary-foreground [&_svg]:size-4',
+  )} style={variant === 'primary' ? { background: color ?? 'hsl(var(--primary-text))' } : undefined}>{children}</span>;
+}
+
 /** One fact in the key-facts row: a short label over its value. */
 export interface PageStat {
   label: string;
@@ -28,6 +37,8 @@ export interface RecordHeaderProps {
   /** Leading icon tile glyph or node; omit (or null) inside drawers, where the tile is decoration. */
   icon?: React.ReactNode;
   iconColor?: string;
+  /** Quiet outlined icon for a compact record identity. */
+  iconVariant?: 'primary' | 'quiet';
   /** The record's title (an h1; 24px on a page). */
   name: React.ReactNode;
   /** Record number shown between the title and its status. */
@@ -36,9 +47,11 @@ export interface RecordHeaderProps {
   headingLevel?: 1 | 2;
   /** Status pill, mandatory on every record. Use `<StatusPill record=... state=... />` so the colour comes from the shared map. */
   status: React.ReactNode;
+  /** Keep short status badges legible beside the title on a phone. */
+  statusNoShrinkOnMobile?: boolean;
   /** Keep a long record name full width on mobile, with status below its identity line. */
   statusBelowMetaOnMobile?: boolean;
-  /** Phone: the name takes at most two lines with the status under it; a tap on a cut name shows it whole. */
+  /** Phone: the name takes at most two lines; a tap on a cut name shows it whole. */
   clampNameOnMobile?: boolean;
   /** Quiet identity line under the title (reference number, client). Not a sentence. */
   meta?: React.ReactNode;
@@ -96,10 +109,12 @@ export interface RecordHeaderProps {
 export const RecordHeader: React.FC<RecordHeaderProps> = ({
   icon,
   iconColor,
+  iconVariant,
   name,
   recordNumber,
   headingLevel = 1,
   status,
+  statusNoShrinkOnMobile = false,
   statusBelowMetaOnMobile = false,
   clampNameOnMobile = false,
   meta,
@@ -167,35 +182,28 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       {/* Narrow widths: the record name gets width priority; the action zone can wrap below. */}
       <div className="flex flex-wrap items-start gap-3">
         {icon && (
-          <span
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-primary-foreground [&_svg]:size-4"
-            style={{ background: iconColor ?? 'hsl(var(--primary-text))' }}
-          >
-            {icon}
-          </span>
+          <RecordHeaderIcon color={iconColor} variant={iconVariant}>{icon}</RecordHeaderIcon>
         )}
         <div className={cn('flex-1', actionsOnTitleRow ? 'min-w-0' : 'min-w-[min(100%,18rem)]', !isDrawer && (icon ? 'max-sm:basis-[calc(100%-3rem)]' : 'max-sm:basis-full'), !isDrawer && zone && 'max-sm:pr-12')}>
           <div className={cn(
             'min-w-0 gap-2',
             statusBelowMetaOnMobile
               ? 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline sm:flex sm:flex-nowrap'
-              : 'flex flex-nowrap items-baseline max-sm:flex-wrap',
-            clampNameOnMobile && 'max-sm:flex-col max-sm:items-start max-sm:gap-1',
+              : 'flex flex-nowrap items-baseline',
           )}>
             <Heading
-              title={clampNameOnMobile && typeof name === 'string' ? name : undefined}
-              onClick={clampNameOnMobile ? () => setNameOpen((open) => !open) : undefined}
               className={cn(
-              'min-w-0 text-page font-semibold max-sm:basis-full max-sm:whitespace-normal max-sm:break-words',
+              'min-w-0 text-page font-semibold max-sm:whitespace-normal max-sm:break-words',
               statusBelowMetaOnMobile
                 ? 'col-span-2 row-start-1 break-words sm:col-span-1 sm:row-start-auto sm:flex-[0_1_auto]'
                 : 'flex-[0_1_auto] truncate',
-              clampNameOnMobile && cn('max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7', !nameOpen && 'max-sm:line-clamp-2'),
+              clampNameOnMobile && 'max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7',
               !isDrawer && 'sm:truncate',
-            )}>{name}</Heading>
+            )}>{clampNameOnMobile && !desktop ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'line-clamp-2')}>{name}</button> : name}</Heading>
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               'min-w-0 self-baseline [overflow-wrap:anywhere]',
+              statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}>{status}</span>}
           </div>

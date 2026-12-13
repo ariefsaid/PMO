@@ -1,4 +1,5 @@
 {
+  "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "reported": "Incident date" },
   "recordFrame": {
     "next": "The next step and who can close this issue.",
     "details": "Status, location and responsibility.",

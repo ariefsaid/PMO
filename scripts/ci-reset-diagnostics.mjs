@@ -150,7 +150,8 @@ export function parseInspect(output, limits = DEFAULT_LIMITS) {
 function defaultExec(args) {
   return spawnSync('docker', args, {
     encoding: 'utf8',
-    timeout: DEFAULT_LIMITS.execTimeoutMs,
+    // ponytail: tests raise this; a fresh fake docker in a temp dir can take over 5 s to start on a loaded Mac
+    timeout: Number(process.env.CI_DIAG_EXEC_TIMEOUT_MS) || DEFAULT_LIMITS.execTimeoutMs,
     maxBuffer: 1024 * 1024,
   });
 }

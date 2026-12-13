@@ -16,6 +16,7 @@ import { SALES_COLUMNS, openOpportunity, type OpenFunnelStage } from '../../comp
 import { DEAL_SCOPES, filterPipelineBoard, filterPipelineTable, type DealScope } from '../sales-pipeline/pipelineListModel';
 import { OPEN_COLUMNS, projectFunnelModel } from '../sales-pipeline/pipelineFunnelModel';
 import { buildPipelineColumns } from '../sales-pipeline/pipelineColumns';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 export function useSalesModel() {
   const { t } = useTranslation();
@@ -28,14 +29,16 @@ export function useSalesModel() {
   const canViewSales = may('transition', 'project');
   const canCreate = may('create', 'project');
 
-  const open = useSalesPipeline();
-  const lostQ = useLostDeals();
-  const wonQ = useWonDeals();
   const { workingSet, setWorkingSet } = useListWorkingSet('sales', { sessionView: readPipelineView() });
+  const scope = workingSet.scope as DealScope;
+  const open = useSalesPipeline();
+  const afterFirstData = useAfterFirstData();
+  const secondaryReady = afterFirstData && !open.isPending;
+  const lostQ = useLostDeals(secondaryReady || scope === 'Lost' || scope === 'Needs attention');
+  const wonQ = useWonDeals(secondaryReady || scope === 'Won');
   const [search, setSearch] = useUrlSearchInput(workingSet.q, (q) => setWorkingSet((ws) => ({ ...ws, q })));
   const { openRecord } = useListReturn({ list: 'sales', contentReady: !open.isPending && !open.isError });
 
-  const scope = workingSet.scope as DealScope;
   const view: PipelineView = isDesktop ? workingSet.view : 'kanban';
   const setView = (v: PipelineView) => {
     writePipelineView(v);
@@ -104,6 +107,9 @@ export function useSalesModel() {
     q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
   const wonState = sourceState(wonQ);
   const lostState = sourceState(lostQ);
+  const resultsComplete = (scope !== 'All' && scope !== 'Won' || wonState === 'ready')
+    && (scope !== 'All' && scope !== 'Lost' && scope !== 'Needs attention' || lostState === 'ready');
+  const allResultsComplete = wonState === 'ready' && lostState === 'ready';
   // "Nothing here" still concludes from all three reads having settled.
   const allSettledEmpty = wonState === 'ready' && lostState === 'ready'
     && openProjects.length === 0 && lost.length === 0 && won.length === 0;
@@ -125,7 +131,7 @@ export function useSalesModel() {
 
   return {
     t, isDesktop, navigate, canViewSales, canCreate, orgCurrency,
-    open, lostQ, wonQ, state, wonState, lostState,
+    open, lostQ, wonQ, state, wonState, lostState, resultsComplete, allResultsComplete,
     workingSet, setWorkingSet, search, setSearch, openRecord,
     scope, setScope, scopeLabels, DEAL_SCOPES, view, setView,
     selectedStatus, stageIndex, selectStage,

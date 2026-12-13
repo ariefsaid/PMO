@@ -7,13 +7,14 @@ import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';
 import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
 import { ICON_TONE } from './iconTone';
 import { LIST_BAND_CLASS, LIST_BAND_CELL_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
+import { DASHBOARD_TILE_ROW_CLASS } from '@/src/components/templates/DashboardPage';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
@@ -126,6 +127,7 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
 
 /** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
 const KPIRowContext = React.createContext<false | 'tile' | 'panel' | 'band'>(false);
+const StackCaptionsContext = React.createContext(false);
 /** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
 export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-1.5';
 
@@ -141,6 +143,12 @@ export interface KPIRowProps {
   panelInset?: boolean;
   /** Compact figure band joined to a list. */
   band?: boolean;
+  /** Give a standalone band its own outer frame. */
+  framed?: boolean;
+  /** Place captions and footer content beneath band values rather than beside them. */
+  stackCaptions?: boolean;
+  /** Size dashboard tiles for the number of figures that are visible. */
+  dashboardCount?: number;
 }
 
 /**
@@ -148,16 +156,19 @@ export interface KPIRowProps {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false, framed = false, stackCaptions = false, dashboardCount }) => (
   <section
     aria-label={ariaLabel}
     tabIndex={band ? 0 : undefined}
     className={cn(
       band ? LIST_BAND_CLASS : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-      !band && className,
+      band && framed && 'rounded-lg border border-border',
+      dashboardCount !== undefined && DASHBOARD_TILE_ROW_CLASS,
+      dashboardCount !== undefined && (dashboardCount <= 1 ? 'grid-cols-1' : dashboardCount === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'),
+      className,
     )}
   >
-    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
+    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}><StackCaptionsContext.Provider value={stackCaptions}>{children}</StackCaptionsContext.Provider></KPIRowContext.Provider>
   </section>
 );
 
@@ -195,6 +206,7 @@ export function KPITile({
 }: KPITileProps) {
   const { t } = useTranslation();
   const row = React.useContext(KPIRowContext);
+  const stackCaptions = React.useContext(StackCaptionsContext);
   const inRow = row !== false;
   const caption = captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
@@ -209,7 +221,7 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    row === 'band' ? LIST_BAND_CELL_CLASS : cn(
+    row === 'band' ? cn(LIST_BAND_CELL_CLASS, icon && 'pl-12') : cn(
       'relative flex min-w-0 flex-col',
       'h-full gap-2 rounded-xl border border-border p-3',
       tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
@@ -225,9 +237,10 @@ export function KPITile({
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
     <div className={cn('flex items-center gap-2', icon && row !== 'band' && 'min-h-8 items-start min-[900px]:min-h-10', row === 'panel' && 'min-[900px]:self-start')}>
-      {icon && row !== 'band' && <span aria-hidden
+      {icon && <span aria-hidden
         className={cn(
-          'grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
+          'grid shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
+          row === 'band' ? 'absolute left-3 top-1/2 size-7 -translate-y-1/2' : 'size-8',
           ICON_TONE[TONE_ROLE[tone]]
         )}
       >
@@ -236,15 +249,7 @@ export function KPITile({
       <span className="min-w-0"><span className={cn('block', row === 'band' ? 'text-label font-normal text-muted-foreground' : 'text-control font-semibold text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
-        <Tooltip content={help} title={helpLabel}>
-          <button
-            type="button"
-            aria-label={helpLabel ? `${helpLabel}: ${label}` : t('dashboard.kpi.helpLabel', 'Help: {{label}}', { label })}
-            className="touch-target pointer-events-auto relative z-10 ml-auto grid size-[15px] cursor-help place-items-center text-muted-foreground [&_svg]:size-3.5"
-          >
-            <Icon name="help" />
-          </button>
-        </Tooltip>
+        <HelpPopover subject={label} ariaLabel={helpLabel ? `${helpLabel}: ${label}` : t('dashboard.kpi.helpLabel', 'Help: {{label}}', { label })} className="pointer-events-auto relative z-10 ml-auto">{helpLabel && <strong className="mb-1 block">{helpLabel}</strong>}{help}</HelpPopover>
       )}
     </div>
   );
@@ -273,7 +278,7 @@ export function KPITile({
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
-    ? <div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{footerContent}</div>
+    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}

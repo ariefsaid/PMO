@@ -282,7 +282,7 @@ const FinancialStatements: React.FC = () => {
     ? detailRead.result.payload.current.rows.filter((row) => Object.keys(row).length > 0).length
     : undefined;
   // This is the number of period choices actually supplied by the catalogue, not a ledger balance.
-  const statementFigures = catalogue ? <KPIRow className="grid-cols-1 sm:grid-cols-3">
+  const statementFigures = catalogue ? <KPIRow band framed>
     <KPITile icon="cal" tone="blue" label={tf('statements.availablePeriods', 'Available periods')} value={catalogue.periods.length} testId="statement-period-count" />
     {lineCount !== undefined && <KPITile icon="statements" tone="violet" label={tf('statements.statementLines', 'Statement lines')} value={lineCount} testId="statement-line-count" />}
   </KPIRow> : undefined;

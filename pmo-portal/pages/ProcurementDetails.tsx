@@ -830,8 +830,14 @@ const ProcurementDetails: React.FC = () => {
     currency={p.currency}
   /> : null;
 
-  if (linkedErpQuery.isError) return <ListState variant="error" title={t('procurement:linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedErpQuery.refetch()} />;
-  if (linkedErpQuery.isPending) return <ListState variant="loading" rows={4} />;
+  if (linkedErpQuery.isError || linkedErpQuery.isPending) return (
+    <div data-first-content="ready">
+      <RecordHeader name={p.title} status={<ProcurementStatusPill status={p.status} />} />
+      {linkedErpQuery.isError
+        ? <ListState variant="error" title={t('procurement:linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedErpQuery.refetch()} />
+        : <ListState variant="loading" rows={4} />}
+    </div>
+  );
 
   const trail = p.project && p.project_id
     ? [
@@ -850,6 +856,7 @@ const ProcurementDetails: React.FC = () => {
   const inspectionTab: ProcTab = tab === 'files' ? 'files' : 'overview';
   if (inspectionOnly) return <FigureScope>
     <RecordShell
+      headerCard
       parentInBreadcrumb
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
@@ -973,6 +980,7 @@ const ProcurementDetails: React.FC = () => {
       parentInBreadcrumb
       trail={trail}
       header={procurementHeader}
+      headerCard
       back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       items={procTabs}
       value={tab}

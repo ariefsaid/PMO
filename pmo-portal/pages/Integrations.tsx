@@ -30,6 +30,7 @@ const IntegrationsPage: React.FC = () => {
       navLabel={t('administration:integrationsPersonal.navLabel', 'On this page')}
     >
       <SettingsSection
+        id="microsoft-365"
         title={t('administration:integrationsPersonal.section', 'Microsoft 365')}
         description={t('integrations.personal.description', 'Your own Microsoft 365 account, so PMO Portal can reach the content it has access to. Separate from the organization setup under Administration.')}
       >

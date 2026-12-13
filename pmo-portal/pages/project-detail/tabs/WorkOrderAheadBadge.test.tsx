@@ -96,6 +96,7 @@ describe('WorkOrderAheadBadge', () => {
     expect((await screen.findByTestId('wo-ahead-badge-wo3')).textContent).toBe('1 item ahead of progress');
     expect(screen.queryByTestId('wo-ahead-badge-wo2')).toBeNull();
     expect(h.openCounts).toHaveBeenCalledTimes(1);
+    expect(h.openCounts).toHaveBeenCalledWith(['wo1', 'wo2', 'wo3']);
     expect(h.openCount).not.toHaveBeenCalled();
   });
 

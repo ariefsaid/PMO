@@ -37,6 +37,9 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   const pageCount = pagination.pageCount ?? Math.max(1, Math.ceil(total / pageSize));
   const from = shown === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = shown === 0 ? 0 : (page - 1) * pageSize + shown;
+  // A list with a total of zero needs no footer. A list that has a total but an empty
+  // window (a filter over one server page) keeps its pager so the user can move on.
+  if (total <= 0 && page === 1 && !pagination.allowEmpty) return null;
   // A dead end (Previous on page 1, Next on the last) wears the disabled ink, not the live one (#843).
   const dead = 'text-text-disabled disabled:text-text-disabled';
   const cell = 'min-h-11 min-w-11 px-2 sm:min-h-8 sm:min-w-8 tabular-nums';
@@ -83,13 +86,14 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
 };
 
 /** Footer for an offset window where the server may not provide an exact total. */
-export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, onPageChange, disabled, sequential, statusTestId }: {
+export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, onPageChange, onPageSizeChange, disabled, sequential, statusTestId }: {
   page: number;
   pageSize: number;
   shown: number;
   hasMore: boolean;
   total?: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
   disabled?: boolean;
   sequential?: boolean;
   statusTestId?: string;
@@ -97,7 +101,7 @@ export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, 
   const { t } = useTranslation('ui');
   const partial = hasMore && (total === undefined || total <= page * pageSize);
   const known = partial ? (page - 1) * pageSize + shown : total ?? (page - 1) * pageSize + shown;
-  return <PaginationFooter total={known} shown={shown} pagination={{ page, pageSize, onPageChange, disabled, statusTestId,
+  return <PaginationFooter total={known} shown={shown} pagination={{ page, pageSize, onPageChange, onPageSizeChange, disabled, statusTestId,
     pageCount: sequential ? page + (hasMore ? 1 : 0) : Math.max(page + (hasMore ? 1 : 0), total === undefined ? 1 : Math.ceil(total / pageSize)),
     rangeLabel: partial ? ({ from, to }) => t('listPage.showingWindowMore', {
       from, to, count: shown, defaultValue: 'Showing {{from}}–{{to}} · {{count}} loaded, more available',

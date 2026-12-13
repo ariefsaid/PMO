@@ -63,6 +63,9 @@
     "errorClientValidation": "Tampilan hasil susunan gagal diperiksa di aplikasi ini. Coba tulis ulang permintaannya."
   },
   "renderer": {
+    "searchRows": "Cari hasil",
+    "resultCount_one": "{{count}} hasil",
+    "resultCount_other": "{{count}} hasil",
     "loadErrorTitle": "Tampilan ini tidak bisa dimuat.",
     "loadErrorSub": "Terjadi gangguan jaringan atau server. Coba lagi.",
     "notFoundTitle": "Tampilan ini tidak ditemukan.",
@@ -86,6 +89,7 @@
     "contacts": "Kontak"
   },
   "fieldLabels": {
+    "code": "Kode",
     "id": "Referensi",
     "name": "Nama",
     "status": "Tahap"

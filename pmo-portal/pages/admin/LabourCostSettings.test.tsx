@@ -104,6 +104,7 @@ describe('AC-LCM-018 labour cost settings', () => {
     const user = setup();
     expect(within(screen.getByTestId('labour-classes')).getByText('Guard')).toBeVisible();
     expect(within(screen.getByTestId('labour-rates')).getByText('Engineer')).toBeVisible();
+    expect(within(screen.getByTestId('labour-rates')).getByRole('columnheader', { name: 'Rate' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Rename Guard' }));
     const dialog = screen.getByRole('dialog');
     const name = within(dialog).getByLabelText(/Name/);

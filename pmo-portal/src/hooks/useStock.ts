@@ -222,9 +222,9 @@ export function useStockDocuments(f: Omit<StockDocumentFilters, 'before' | 'limi
   const total = count.data ?? (loadedAll ? pages.data.pages.reduce((n, page) => n + page.length, 0) : undefined);
   return { ...pages, total, countError: count.isError, retryCount: count.refetch };
 }
-export function useStockDocumentEntries(documentId: string | undefined) {
+export function useStockDocumentEntries(documentId: string | undefined, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-ledger', orgId, 'document', documentId], queryFn: () => repositories.stock.reports.ledgerAll({ documentId }), enabled: Boolean(orgId && documentId) });
+  return useQuery({ queryKey: ['stock-ledger', orgId, 'document', documentId], queryFn: () => repositories.stock.reports.ledgerAll({ documentId }), enabled: enabled && Boolean(orgId && documentId) });
 }
 export function useStockDocument(id: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;

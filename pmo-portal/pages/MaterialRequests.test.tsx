@@ -115,7 +115,7 @@ describe('material requests list', () => {
     renderPage();
     const empty = screen.getByText('Nothing is waiting for you').parentElement!;
     expect(within(empty).getByRole('button', { name: /New request/ })).toBeInTheDocument();
-    expect(screen.getByText('Rows per page')).toBeInTheDocument();
+    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
   });
 
   it('every member can raise a request (FR-MRQ-016)', () => {
