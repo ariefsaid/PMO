@@ -28,8 +28,9 @@ test('AC-CODE-003: PMO Project Number and Client Project Code are separately vis
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 15_000 });
   // PD-A: the codes live once, in the header's Project details popover.
   await page.getByRole('button', { name: 'Project details', exact: true }).click();
-  await expect(page.getByText('PMO Project Number', { exact: true }).locator('..')).toContainText(pmoNumber);
-  await expect(page.getByText('Client Project Code', { exact: true }).locator('..')).toContainText(clientCode);
+  // The popover body is a lazy chunk: on a cold dev server it shows a skeleton for longer than the 5 s default.
+  await expect(page.getByText('PMO Project Number', { exact: true }).locator('..')).toContainText(pmoNumber, { timeout: 20_000 });
+  await expect(page.getByText('Client Project Code', { exact: true }).locator('..')).toContainText(clientCode, { timeout: 20_000 });
 
   const findProjectBy = async (value: string) => {
     await page.goto('/projects');
@@ -39,7 +40,8 @@ test('AC-CODE-003: PMO Project Number and Client Project Code are separately vis
     const search = page.getByLabel('Search projects');
     await search.fill(value);
     await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(value);
-    const projectCard = page.getByTestId('projects-table-container').getByRole('listitem')
+    // At 1280px the Table view is a real table (cards only below a 900px container), so the project is a row.
+    const projectCard = page.getByTestId('projects-table-container').getByRole('row')
       .filter({ has: page.getByRole('link', { name: projectName, exact: true }) });
     await expect(projectCard).toBeVisible({ timeout: 15_000 });
     await expect(projectCard).toContainText(pmoNumber);

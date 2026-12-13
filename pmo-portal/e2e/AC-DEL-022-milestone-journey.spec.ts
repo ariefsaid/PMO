@@ -153,8 +153,8 @@ test('AC-DEL-022: a PM creates a milestone, adds a task under it, marks it Done 
   await page.goto('/projects');
   await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 15_000 });
 
-  // The Seabridge project card exposes its current delivery progress.
-  const seabridgeCard = page.getByTestId('projects-table-container').getByRole('listitem')
+  // The Seabridge project row exposes its current delivery progress (the list is a table from a 900px container up).
+  const seabridgeCard = page.getByTestId('projects-table-container').getByRole('row')
     .filter({ has: page.getByRole('link', { name: PROJECT_NAME, exact: true }) });
   await expect(seabridgeCard).toBeVisible({ timeout: 15_000 });
   await expect(seabridgeCard).toContainText('100%', { timeout: 20_000 });
