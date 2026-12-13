@@ -5,10 +5,12 @@ import { cn } from '@/src/lib/ui/cn';
 export const TableFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & {
   framed?: boolean;
   clip?: boolean;
-}>(function TableFrame({ framed = true, clip = false, className, ...props }, ref) {
+  /** Standalone table surfaces have a complete border rather than a toolbar seam. */
+  inset?: boolean;
+}>(function TableFrame({ framed = true, clip = false, inset = false, className, ...props }, ref) {
   return <div ref={ref} className={cn(
     className,
-    framed && 'rounded-b-lg border border-border bg-card',
+    framed && (inset ? 'rounded-md border border-border' : 'rounded-b-lg border border-border bg-card'),
     clip && 'overflow-hidden',
   )} {...props} />;
 });

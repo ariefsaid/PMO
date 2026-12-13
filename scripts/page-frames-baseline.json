@@ -179,7 +179,6 @@
   },
   "pmo-portal/pages/project-budget/BudgetPasteRowsDialog.tsx": {
     "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1,
-    "<div tabIndex={0} role=\"region\" aria-label={t('budgetPaste.previewLabel', 'Preview')} className=\"max-h-72 overflow-auto rounded-md border border-border\">": 1,
     "<thead className=\"sticky top-0 bg-card\">": 1
   },
   "pmo-portal/pages/project-budget/BudgetVersionActions.tsx": {
@@ -187,7 +186,6 @@
   },
   "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
     "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1,
-    "<div className=\"hidden max-w-full overflow-x-auto rounded-md border border-border sm:block\">": 1,
     "<th scope=\"row\" className=\"sticky left-0 z-[1] bg-card px-3 py-2 text-left font-medium text-foreground\">{budgetCategoryLabel(category.category, t)}</th>": 1,
     "<ul className=\"divide-y divide-border rounded-md border border-border bg-card sm:hidden\" data-testid=\"budget-distribution-phone-rows\">": 1
   },
