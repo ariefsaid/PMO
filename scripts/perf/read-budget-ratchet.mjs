@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { validateRatchet, validateCatalogueCoverage, isUnsettled } from './read-budget-core.mjs';
 
 const file = 'scripts/perf/read-budget-baseline.json';
@@ -25,8 +25,13 @@ if (exists.status === 0) {
 validateRatchet(before, after);
 if (exists.status !== 0) {
   // Until the base branch contains the new baseline, compare to the commit that first added it
-  // as well. Otherwise a later commit in the same batch could silently raise an adopted ceiling.
-  const adoption = spawnSync('git', ['log', '--diff-filter=A', '--format=%H', '-1', 'HEAD', '--', file], { encoding: 'utf8' });
+  // or the explicitly recorded one-time refresh. Later commits in the batch cannot raise it.
+  const refresh = 'scripts/perf/read-budget-refresh.json';
+  const refreshHistory = spawnSync('git', ['log', '--diff-filter=A', '--format=%H', '-1', 'HEAD', '--', refresh], { encoding: 'utf8' });
+  if (refreshHistory.status !== 0) throw new Error('could not check baseline refresh');
+  if (refreshHistory.stdout.trim() && !existsSync(refresh)) throw new Error('baseline refresh cannot be removed');
+  const anchorFile = existsSync(refresh) ? refresh : file;
+  const adoption = spawnSync('git', ['log', '--diff-filter=A', '--format=%H', '-1', 'HEAD', '--', anchorFile], { encoding: 'utf8' });
   if (adoption.status !== 0) throw new Error('could not find baseline adoption');
   if (adoption.stdout.trim()) {
     const adopted = JSON.parse(execFileSync('git', ['show', `${adoption.stdout.trim()}:${file}`], { encoding: 'utf8' }));

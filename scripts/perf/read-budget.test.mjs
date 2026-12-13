@@ -162,6 +162,17 @@ test('the adopted baseline cannot be raised in a later commit before it reaches 
   const result = command();
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /ceiling increase/);
+  // The one-time refresh is explicitly adopted before the baseline reaches the base branch.
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-refresh.json'), JSON.stringify({ source: 'Fresh route sweep.' }));
+  assert.equal(command().status, 0);
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'refresh');
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-baseline.json'), JSON.stringify({ routes: [{ ...row, total: 22 }] }));
+  const afterRefresh = command();
+  assert.notEqual(afterRefresh.status, 0);
+  assert.match(afterRefresh.stderr, /ceiling increase/);
+  rmSync(path.join(dir, 'scripts/perf/read-budget-refresh.json'));
+  assert.notEqual(command().status, 0);
 });
 
 test('ceilings cannot rise even with a reason, and rows cannot disappear', () => {
