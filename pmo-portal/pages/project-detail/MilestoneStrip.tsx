@@ -301,13 +301,14 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
                     breakpoint, so the name column always gets >= `MIN_CARD_WIDTH` regardless of the
                     record layout it's embedded in — DESIGN.md "narrow cards: stack secondary metrics
                     rather than squeezing the title" (this file's card keeps % beside the name, so the
-                    floor guarantees room for both instead of stacking). `MIN_CARD_WIDTH` (220px) covers
+                    floor guarantees room for both instead of stacking). The card floor (264px, wider than the 220px the
+                    older, narrower type needed: Inter's "100%" at 23px bold and its words run wider) covers
                     card padding (24px) + the ⋯ menu column (40px) + the reserved % column (52px),
                     leaving >=100px for the name — enough for the longest seeded word
                     ("Commissioning", ~95px at 12px font-semibold) to never need a mid-word break. */}
                 <div
                   data-testid="milestone-card-grid"
-                  className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3"
+                  className="grid grid-cols-[repeat(auto-fit,minmax(264px,1fr))] gap-3"
                 >
                   {all.map((milestone) => (
                     <MilestonePhaseCard

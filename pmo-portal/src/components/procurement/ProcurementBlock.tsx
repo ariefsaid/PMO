@@ -797,7 +797,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         key: 'next-step',
         header: t('projectDetail.procurement.table.nextStep', 'Next step'),
         kind: 'text',
-        size: 160,
+        // The step's words are long in Bahasa ("Minta penawaran atau pesan"): the column prefers room for one line, and
+        // the button wraps to two lines rather than push the table past its card when the page is tight.
+        size: 250,
         minSize: 140,
         cell: (row) => {
           const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
@@ -805,7 +807,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           const mine = canDecideRow(row);
           // The step this person takes is a button; a step that waits on someone else reads as grey text.
           return mine || row.status !== 'Requested'
-            ? <Button variant="outline" size="sm" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
+            ? <Button variant="outline" size="sm" className="h-auto min-h-7 whitespace-normal py-1 text-left" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
             : <span className="text-muted-foreground">{next}</span>;
         },
         exportValue: (row) => nextStepText(row.status, canDecideRow(row), t),

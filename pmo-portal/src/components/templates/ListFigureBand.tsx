@@ -43,12 +43,15 @@ export function ListFigureBand({ items, className, framed = false }: { items: Li
   const visible = inScope ? items.filter((item) => !unknown(item)) : items;
   if (!visible.length) return null;
   // Cells never cut their text and never leave one cell alone on a row: the columns are chosen from the count.
-  // Phone: two columns for an even count, one for an odd count. Wide: one row up to six cells, then even rows.
+  // Phone: always two columns, so the figures stay short and the first record stays on screen; an odd count lets
+  // the last cell span both columns instead of standing alone. Wide: one row up to six cells, then even rows.
   const count = visible.length;
   const wideColumns = count <= 6 ? count : Math.ceil(count / 2);
-  const phoneColumns = count % 2 === 0 ? 2 : 1;
+  const phoneColumns = 2;
+  const lastSpansPhone = count % 2 === 1;
   return <ListFigureBandFrame data-testid="list-figure-band" className={cn('border-b-0 grid-cols-[repeat(var(--band-phone),minmax(0,1fr))]! sm:grid-flow-row! sm:grid-cols-[repeat(var(--band-wide),minmax(0,1fr))]!', className)} style={{ '--band-phone': phoneColumns, '--band-wide': wideColumns } as React.CSSProperties} framed={framed}>
-    {visible.map((item) => {
+    {visible.map((item, index) => {
+      const span = lastSpansPhone && index === count - 1 && 'max-sm:col-span-2';
       const content = <>
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
@@ -58,8 +61,8 @@ export function ListFigureBand({ items, className, framed = false }: { items: Li
           {item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
         </span>
       </>;
-      return item.onClick ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
-        : <div key={item.key} data-testid={item.testId} className={cn(LIST_BAND_CELL_CLASS, 'border-b', item.iconName && 'pl-12')}>{content}</div>;
+      return item.onClick ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
+        : <div key={item.key} data-testid={item.testId} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, item.iconName && 'pl-12')}>{content}</div>;
     })}
   </ListFigureBandFrame>;
 }
