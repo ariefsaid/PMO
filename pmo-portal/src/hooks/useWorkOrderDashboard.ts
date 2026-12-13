@@ -12,6 +12,7 @@ import { useWorkOrderBilling } from './useWorkOrderBilling';
 import { useDashboardOpenSteps } from './useBillingSteps';
 import { useOpenCloseoutDue } from './useCloseoutChecklist';
 import { useCostDisciplines } from './useWorkOrderCosts';
+import { useProjectOrdersTable } from './useProjectOrdersTable';
 import { workOrderDashboardRepository } from '@/src/lib/repositories/workOrderDashboard';
 import type { WorkOrderBoardProgress } from '@/src/lib/db/workOrderDashboard';
 import { buildDashboardRows, type DashboardRow, type DashboardWorkOrder } from '@/src/lib/workOrderDashboard';
@@ -37,11 +38,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
   const moneyInScope = useContext(ProjectMoneyScopeContext);
   const canBilling = may('view', 'salesInvoice') && moneyInScope;
   const canPlan = may('view', 'workOrderPlan') && moneyInScope;
-  const projectTable = useQuery({
-    queryKey: ['work-order-plan-vs-actual', orgId, 'project-table', pid, currentUser?.id, currentUser?.role, canBilling, canPlan],
-    queryFn: () => workOrderDashboardRepository.project(pid, canBilling, canPlan),
-    enabled: Boolean(orgId) && scoped,
-  });
+  const projectTable = useProjectOrdersTable(pid, scoped);
 
   const allOrders = useAllWorkOrders(!scoped);
   const projectOrders = useProjectWorkOrders(pid, false);

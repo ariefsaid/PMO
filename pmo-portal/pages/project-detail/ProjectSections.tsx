@@ -158,7 +158,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
             under it. Neither panel is ever stretched to the other's height, in either language (Bahasa rows wrap taller). */}
         <div className="grid min-w-0 gap-[var(--space-section)]">
           <ProjectAttention items={attention.items} isPending={attention.isPending} pendingSources={attention.pendingSources} error={attention.error} band className="min-w-0" />
-          {canSeeMoney && <div className="min-w-0"><MoneyBlock project={project} footer={<BillingMilestonesBlock projectId={project.id} empty="line" />} /></div>}
+          {canSeeMoney && <div className="min-w-0"><MoneyBlock project={project} footer={<WhenNearViewport minHeight={0} rootMargin="0px"><BillingMilestonesBlock projectId={project.id} empty="line" /></WhenNearViewport>} /></div>}
         </div>
         <CostBlock project={project} onOpenBudget={openBudget} showUnit={!canSeeMoney} />
         {delivery}
