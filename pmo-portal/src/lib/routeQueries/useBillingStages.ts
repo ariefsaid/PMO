@@ -8,6 +8,13 @@ export const billingReconciliationQuery = (orgId: string | undefined, projectId:
   enabled: Boolean(orgId) && Boolean(projectId),
 });
 
+export const billingReconciliationPageQuery = (orgId: string | undefined, projectId: string, page: number) => ({
+  queryKey: ['billing-reconciliation', orgId, projectId, null, 'page', page],
+  queryFn: () => repositories.billingStages.reconciliationPage(projectId, page),
+  staleTime: 0,
+  enabled: Boolean(orgId) && Boolean(projectId),
+});
+
 export const claimBillingTraceQuery = (orgId: string | undefined, claimId: string, projectId: string) => ({
   queryKey: claimBillingTraceKey(orgId, claimId, projectId),
   queryFn: () => repositories.billingStages.trace(claimId, projectId),

@@ -3,6 +3,7 @@ import type {
   ClaimBillingTrace,
   ProjectBillingTerms,
   CompleteStageInput,
+  ReconciliationPage,
   ReconciliationRow,
   RetentionReleaseInput,
   RetentionReleaseRow,
@@ -41,6 +42,7 @@ export interface BillingStagesRepository {
   noteStage(stageId: string, note: string): Promise<void>;
   skipStage(stageId: string, reason: string): Promise<void>;
   reconciliation(projectId: string, workOrderId: string | null): Promise<ReconciliationRow[]>;
+  reconciliationPage(projectId: string, page: number): Promise<ReconciliationPage>;
   listReleases(claimId: string): Promise<RetentionReleaseRow[]>;
   scheduleRelease(input: RetentionReleaseInput): Promise<string>;
   release(releaseId: string, releasedOn: string, reference: string | null, documentId: string | null): Promise<void>;

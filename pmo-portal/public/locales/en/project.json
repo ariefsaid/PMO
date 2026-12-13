@@ -575,6 +575,8 @@
         "title": "Billing reconciliation",
         "unknown": "Unknown",
         "loading": "Loading reconciliation…",
+        "previous": "Previous",
+        "next": "Next",
         "error": "Reconciliation could not be loaded.",
         "empty": "No contract items to reconcile.",
         "item": "Item",

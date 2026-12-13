@@ -1,4 +1,4 @@
-import { billingReconciliationQuery, claimBillingTraceQuery, claimBillingTraceKey } from '@/src/lib/routeQueries/useBillingStages';
+import { billingReconciliationPageQuery, billingReconciliationQuery, claimBillingTraceQuery, claimBillingTraceKey } from '@/src/lib/routeQueries/useBillingStages';
 export { billingReconciliationQuery, claimBillingTraceQuery } from '@/src/lib/routeQueries/useBillingStages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
@@ -15,8 +15,16 @@ export function useClaimBillingTrace(claimId: string, projectId: string) {
 
 /** Per-item reconciliation of progress, measured and billed quantities (the server's one derivation). */
 
-export function useBillingReconciliation(projectId: string, workOrderId: string | null) {
-  return useQuery(billingReconciliationQuery(useAuth().currentUser?.org_id, projectId, workOrderId));
+export function useBillingReconciliation(projectId: string, workOrderId: string | null, page?: number) {
+  const orgId = useAuth().currentUser?.org_id;
+  const fullOptions = billingReconciliationQuery(orgId, projectId, workOrderId);
+  const pageOptions = billingReconciliationPageQuery(orgId, projectId, page ?? 0);
+  const usePaged = page !== undefined && workOrderId === null;
+  const full = useQuery({ ...fullOptions, enabled: fullOptions.enabled && !usePaged });
+  const paged = useQuery({ ...pageOptions, enabled: pageOptions.enabled && usePaged });
+  return !usePaged
+    ? { ...full, hasMore: undefined, hasSharedProgress: undefined }
+    : { ...paged, data: paged.data?.rows, hasMore: paged.data?.hasMore, hasSharedProgress: paged.data?.hasSharedProgress };
 }
 
 /**

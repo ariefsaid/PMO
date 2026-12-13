@@ -252,11 +252,37 @@ export async function noteBillingStage(stageId: string, note: string): Promise<v
   if (error) fail(error);
 }
 
-/** The one server derivation (FR-BST-040, NFR-BST-003); every page, since a bill of quantities can pass 1,000 lines. */
+export interface ReconciliationPage {
+  rows: ReconciliationRow[];
+  hasMore: boolean;
+  hasSharedProgress: boolean;
+}
+const RECONCILIATION_PAGE_SIZE = 50;
+
+/** The complete result is still used by the work order's derived missing-work list. */
 export async function getBillingReconciliation(projectId: string, workOrderId: string | null): Promise<ReconciliationRow[]> {
   const rows = await fetchAllPages((from, to) =>
     supabase.rpc('billing_reconciliation', { p_project: projectId, ...(workOrderId ? { p_work_order: workOrderId } : {}) }).range(from, to));
-  return rows.map((r) => ({
+  return rows.map(mapReconciliationRow);
+}
+
+/** One stable page of the server's existing reconciliation derivation. */
+export async function getBillingReconciliationPage(projectId: string, page = 0): Promise<ReconciliationPage> {
+  const args = { p_project: projectId };
+  const from = Math.max(0, page) * RECONCILIATION_PAGE_SIZE;
+  const pageRead = supabase.rpc('billing_reconciliation', args)
+    .order('line_no', { ascending: true, nullsFirst: false })
+    .order('item_code', { ascending: true })
+    .order('boq_item_id', { ascending: true })
+    .range(from, from + RECONCILIATION_PAGE_SIZE);
+  const pageResult = await pageRead;
+  if (pageResult.error) fail(pageResult.error);
+  const rows = pageResult.data ?? [];
+  return { hasMore: rows.length > RECONCILIATION_PAGE_SIZE, hasSharedProgress: false, rows: rows.slice(0, RECONCILIATION_PAGE_SIZE).map(mapReconciliationRow) };
+}
+
+function mapReconciliationRow(r: import('@/src/lib/supabase/database.types').Database['public']['Functions']['billing_reconciliation']['Returns'][number]): ReconciliationRow {
+  return {
     boqItemId: r.boq_item_id,
     itemCode: r.item_code,
     description: r.description,
@@ -270,7 +296,7 @@ export async function getBillingReconciliation(projectId: string, workOrderId: s
     unbilledQty: numOrNull(r.unbilled_qty),
     surplusQty: num(r.surplus_qty),
     status: r.status as ReconciliationStatus,
-  }));
+  };
 }
 
 export async function listRetentionReleases(claimId: string): Promise<RetentionReleaseRow[]> {

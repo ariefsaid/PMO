@@ -9,7 +9,10 @@ import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 /** The server owns the quantities; unknown work-order progress remains unknown. */
 export const BillingReconciliation: React.FC<{ projectId: string; workOrderId: string | null; currency: string }> = ({ projectId, workOrderId, currency }) => {
   const { t } = useTranslation('project');
-  const query = useBillingReconciliation(projectId, workOrderId);
+  const scope = `${projectId}:${workOrderId ?? ''}`;
+  const [paging, setPaging] = React.useState({ scope, page: 0 });
+  const page = paging.scope === scope ? paging.page : 0;
+  const query = useBillingReconciliation(projectId, workOrderId, page);
   const title = t('projectDetail.billing.reconciliation.title', 'Billing reconciliation');
   const statusLabels = { unbilled: t('projectDetail.billing.reconciliation.statusUnbilled', 'Unbilled'), partly_billed: t('projectDetail.billing.reconciliation.statusPartly', 'Partly billed'), fully_billed: t('projectDetail.billing.reconciliation.statusFully', 'Fully billed'), surplus: t('projectDetail.billing.reconciliation.statusSurplus', 'Surplus') };
   const quantity = (value: number | null) => value === null ? t('projectDetail.billing.reconciliation.unknown', 'Unknown') : formatNumberExact(value);
@@ -33,8 +36,8 @@ export const BillingReconciliation: React.FC<{ projectId: string; workOrderId: s
     <h3 className="text-group font-semibold">{title}</h3>
     {query.isPending || query.isFetching ? <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.loading', 'Loading reconciliation…')}</p>
       : query.isError ? <div role="alert" className="mt-2 text-sm"><p>{t('projectDetail.billing.reconciliation.error', 'Reconciliation could not be loaded.')}</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>{t('projectDetail.billing.stages.retry', 'Retry')}</Button></div>
-      : !query.data?.length ? <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.empty', 'No contract items to reconcile.')}</p>
       : <div className="mt-3 min-w-0">
+        {!query.data?.length ? <p className="text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.empty', 'No contract items to reconcile.')}</p> :
         <DataTable<ReconciliationRow> tableId="billing-reconciliation"
           embedded
           sortable={false}
@@ -42,8 +45,12 @@ export const BillingReconciliation: React.FC<{ projectId: string; workOrderId: s
           columns={columns}
           rowKey={(row) => row.boqItemId}
           accessibleName={title}
-        />
-        {query.data.some(row => row.progressQty === null) && <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.sharedProgress', 'Progress for shared items is recorded at project level.')}</p>}
+        />}
+        {(query.hasSharedProgress ?? query.data?.some((row) => row.progressQty === null)) && <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.sharedProgress', 'Progress for shared items is recorded at project level.')}</p>}
+        {(page > 0 || query.hasMore) && <div className="mt-3 flex gap-2">
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPaging({ scope, page: page - 1 })}>{t('projectDetail.billing.reconciliation.previous', 'Previous')}</Button>
+          <Button variant="outline" size="sm" disabled={!query.hasMore} onClick={() => setPaging({ scope, page: page + 1 })}>{t('projectDetail.billing.reconciliation.next', 'Next')}</Button>
+        </div>}
       </div>}
   </section>;
 };

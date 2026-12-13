@@ -575,6 +575,8 @@
         "title": "Rekonsiliasi penagihan",
         "unknown": "Tidak diketahui",
         "loading": "Memuat rekonsiliasi…",
+        "previous": "Sebelumnya",
+        "next": "Berikutnya",
         "error": "Rekonsiliasi tidak dapat dimuat.",
         "empty": "Tidak ada item kontrak untuk direkonsiliasi.",
         "item": "Item",

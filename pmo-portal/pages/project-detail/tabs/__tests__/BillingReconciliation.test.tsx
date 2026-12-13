@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const state = vi.hoisted(() => ({ result: { data: [{ boqItemId: 'b1', itemCode: 'A', description: 'Pipe', unit: 'm', scopeQty: 10, progressQty: null, measuredQty: 7, billedQty: 4, billedAmount: 400, unbilledQty: null, surplusQty: 0, status: 'partly_billed' }], isError: false, isPending: false, isFetching: false, refetch: vi.fn() } }));
-vi.mock('@/src/hooks/useBillingStages', () => ({ useBillingReconciliation: () => state.result }));
+const state = vi.hoisted(() => ({ result: { data: [{ boqItemId: 'b1', itemCode: 'A', description: 'Pipe', unit: 'm', scopeQty: 10, progressQty: null, measuredQty: 7, billedQty: 4, billedAmount: 400, unbilledQty: null, surplusQty: 0, status: 'partly_billed' }], hasMore: false, hasSharedProgress: true, isError: false, isPending: false, isFetching: false, refetch: vi.fn() }, pages: [] as number[] }));
+vi.mock('@/src/hooks/useBillingStages', () => ({ useBillingReconciliation: (_p: string, _w: string | null, page: number) => { state.pages.push(page); return state.result; } }));
 import { BillingReconciliation } from '../BillingReconciliation';
 
-beforeEach(() => { state.result.isError = false; state.result.isPending = false; state.result.isFetching = false; state.result.refetch.mockReset(); });
+beforeEach(() => { state.result.isError = false; state.result.isPending = false; state.result.isFetching = false; state.result.hasMore = false; state.result.refetch.mockReset(); state.pages.length = 0; });
 
 describe('BillingReconciliation', () => {
   it('offers retry after the reconciliation read fails', async () => {
@@ -32,6 +32,14 @@ describe('BillingReconciliation', () => {
     expect(screen.getByText('4')).toBeInTheDocument();
     expect(screen.getAllByText('Unknown')).toHaveLength(2);
     expect(screen.getByText('Partly billed')).toBeInTheDocument();
+    expect(screen.getByText('Progress for shared items is recorded at project level.')).toBeInTheDocument();
+  });
+  it('moves the project reconciliation to the next server page', async () => {
+    state.result.hasMore = true;
+    render(<BillingReconciliation projectId="p1" workOrderId={null} currency="IDR" />);
+    expect(screen.getByText('Progress for shared items is recorded at project level.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(state.pages.at(-1)).toBe(1);
     expect(screen.getByText('Progress for shared items is recorded at project level.')).toBeInTheDocument();
   });
 });
