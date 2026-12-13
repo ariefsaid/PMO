@@ -186,6 +186,7 @@ const BillingBoard: React.FC = () => {
       dashboard
       title={t('billingBoard.title', 'Billing board')}
       count={query.isSuccess ? total : undefined}
+      countLine={query.isSuccess ? t('billingBoard.countLine', { count: total, defaultValue_one: '{{count}} claim', defaultValue_other: '{{count}} claims' }) : undefined}
       summary={query.isSuccess ? <KPIRow band framed><KPITile icon="invoices" tone="blue" label={t('billingBoard.claimCount', 'Claims')} value={total} testId="billing-claim-count" /></KPIRow> : undefined}
       headerSecondaryActions={<BillingPlanLink />}
       banner={query.isSuccess && query.data.truncated ? (

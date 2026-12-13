@@ -35,6 +35,8 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
   // The drawer has ONE filter row: the comment view is a chip in it beside the recorded-change kinds,
   // so the two filter sets no longer stack. 'changes' is the whole recorded history (every kind).
   const [filter, setFilter] = useState('all');
+  // The side card holds the empty comments text until the history above it has loaded: one state at a time.
+  const [historyLoading, setHistoryLoading] = useState(true);
   const kindChips = useMemo(() => {
     const labels = filterLabels(tCommon);
     return KIND_FILTERS
@@ -91,9 +93,9 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
         ]}
       />
       {(view === 'all' || view === 'changes') && (
-        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} deferReferences={deferSecondary} referencesReady={referencesReady} />
+        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} onLoadingChange={setHistoryLoading} deferReferences={deferSecondary} referencesReady={referencesReady} />
       )}
-      {showComments && (view === 'all' || view === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
+      {showComments && (view === 'comments' || (view === 'all' && !historyLoading)) && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
 
     </>
   );

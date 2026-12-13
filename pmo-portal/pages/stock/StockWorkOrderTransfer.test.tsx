@@ -60,7 +60,8 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     const header = screen.getByRole('heading', { level: 1, name: 'Move leftover between work orders' });
     const frame = header.closest('[data-slot="card"]');
     expect(frame).toContainElement(screen.getByRole('combobox', { name: /Project/ }));
-    expect(within(frame as HTMLElement).getByRole('link', { name: 'Move leftover between work orders' })).toHaveAttribute('aria-current', 'page');
+    expect(within(frame as HTMLElement).getByRole('link', { name: 'On hand' })).toBeInTheDocument();
+    expect(within(frame as HTMLElement).queryByRole('link', { name: 'Move leftover between work orders' })).not.toBeInTheDocument();
   });
   it('AC-WOT-019 while the setting is off the page shows that transfers are off, not a form', () => {
     h.enabled = false;

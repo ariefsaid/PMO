@@ -7,22 +7,15 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
-  it('lets a narrow band caption wrap without overlapping its figure', () => {
-    render(<KPIRow band><KPITile tone="blue" label="Owed" value="$1.15M" caption="tax included" testId="owed" /></KPIRow>);
-    const tile = screen.getByTestId('owed');
-    const line = tile.querySelector('[data-band-value-line]')!;
-    expect(line).toHaveClass('flex-wrap', 'sm:flex-nowrap', 'whitespace-normal');
-    expect(within(tile).getByText('$1.15M').closest('[data-band-figure]')).toHaveClass('shrink-0');
-    expect(line).toContainElement(within(tile).getByText('tax included'));
-  });
-
-  it('keeps fewer than four dashboard figures at four-column cell width', () => {
+  it('keeps one dashboard figure at cell width and lets two or three share the row', () => {
     const { rerender } = render(<KPIRow dashboardCount={1} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
     expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'w-full', 'sm:w-1/2', 'min-[900px]:w-1/4');
     rerender(<KPIRow dashboardCount={2} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /><KPITile tone="blue" label="Two" value="2" /></KPIRow>);
-    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('min-[900px]:w-1/2', 'sm:grid-cols-2');
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('w-full', 'sm:grid-cols-2');
+    expect(screen.getByRole('region', { name: 'Figures' })).not.toHaveClass('min-[900px]:w-1/2');
     rerender(<KPIRow dashboardCount={3} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
-    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'min-[640px]:max-[899px]:grid-cols-2', 'min-[900px]:grid-cols-3', 'min-[900px]:w-3/4');
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'min-[640px]:max-[899px]:grid-cols-2', 'min-[900px]:grid-cols-3');
+    expect(screen.getByRole('region', { name: 'Figures' })).not.toHaveClass('min-[900px]:w-3/4');
   });
 
   it('can place a band caption below the value without losing the value or its action', () => {

@@ -96,6 +96,8 @@
     "sections": "Asset sections"
   },
   "availability": {
+    "countLine_one": "{{count}} machine",
+    "countLine_other": "{{count}} machines",
     "loadedCount": "{{count}} machines loaded, more available",
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
     "noProof": "No proof",

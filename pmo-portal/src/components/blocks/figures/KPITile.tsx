@@ -257,7 +257,7 @@ export function KPITile({
   const figure = loading && !error ? (
     <Skeleton data-testid="kpi-skeleton" className="h-7 w-2/3" />
   ) : error ? null : (
-    <div data-band-figure={row === 'band' ? '' : undefined} className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2", row === 'band' && 'shrink-0')}>
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <div className={cn(FIGURE_LINE_CLASS, negative ? 'text-destructive' : 'text-foreground')}>
         {row === 'band' ? <span className={LIST_BAND_VALUE_CLASS}><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></span> : <Figure tier="tile" className={negative ? 'text-destructive' : undefined}><FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} /></Figure>}
       </div>
@@ -278,7 +278,7 @@ export function KPITile({
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
-    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 flex-wrap items-baseline gap-x-2 overflow-x-auto whitespace-normal sm:flex-nowrap sm:whitespace-nowrap">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
+    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
