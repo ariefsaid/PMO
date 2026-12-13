@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { DateField } from '@/src/components/blocks/fields';

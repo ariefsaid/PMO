@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { chartTheme } from '@/src/components/blocks/figures';
+import { Table } from '@/src/components/shadcn/table';
 import { tooltipContentStyle, tooltipCursorFill, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { formatCompactCurrency, formatCurrency, formatTileMoney } from '@/src/lib/format';
@@ -170,14 +171,14 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
           ].filter(Boolean).join(' · ')}
         </p>
       )}
-      <table aria-label={name} className="sr-only table-fixed">
+      <div className="sr-only"><Table aria-label={name} className="table-fixed">
         <thead><tr><th>{t('hub.company.project', 'Project')}</th><th className="text-right tabular tabular-nums">{planLabel}</th><th className="text-right tabular tabular-nums">{budgetLabel}</th><th className="text-right tabular tabular-nums">{actualLabel}</th><th className="text-right tabular tabular-nums">{t('hub.company.planVsActual.share', 'Spent of contract')}</th></tr></thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}><th scope="row">{row.name}</th><td className="text-right tabular tabular-nums">{formatCurrency(row.plan, currency)}</td><td className="text-right tabular tabular-nums">{row.budget == null ? t('dashboard:executive.noActiveBudget', 'No active budget') : formatCurrency(row.budget, currency)}</td><td className="text-right tabular tabular-nums">{row.actual == null ? '—' : formatCurrency(row.actual, currency)}</td><td className="text-right tabular tabular-nums">{row.percent == null ? '—' : `${row.percent}%`}</td></tr>
           ))}
         </tbody>
-      </table>
+      </Table></div>
     </div>
   );
 };

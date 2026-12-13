@@ -59,6 +59,7 @@ describe('AC-TX-008 role names screen', () => {
     const row = await screen.findByTestId('role-name-row-storekeeper-en');
     const input = row.querySelector('input') as HTMLInputElement;
     await waitFor(() => expect(input.value).toBe('Yard Lead'));
+    expect(input).toBeEnabled();
     await userEvent.clear(input);
     await userEvent.type(input, 'Yard Chief');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

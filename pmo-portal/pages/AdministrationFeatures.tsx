@@ -1,9 +1,10 @@
+import { Table } from '@/src/components/shadcn/table';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { SelectField, TextField } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Switch } from '@/src/components/blocks/Switch';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -365,7 +366,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
           })}
         />
         <div className="hidden overflow-x-auto rounded-lg border border-border bg-card @min-[722px]:block">
-          <table className="w-full min-w-[720px] border-collapse text-control">
+          <Table containerClassName="contents" className="w-full min-w-[720px] border-collapse text-control">
             <caption className="sr-only">
               {t('console.switchesCaption', 'Effective switch state, its source, the plan default, the per-organisation override and the all-organisations switch.')}
             </caption>
@@ -481,7 +482,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
                 </td>
               </tr>
             </tbody>
-          </table>
+          </Table>
         </div>
         <div className="space-y-4 @min-[722px]:hidden" data-testid="feature-phone-rows">
           {FEATURE_GROUPS.map((group) => (

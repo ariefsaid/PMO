@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';

@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardPad } from '@/src/components/blocks/Card';
@@ -100,7 +101,7 @@ export const EffectiveHoursPanel: React.FC<{ from?: string; to?: string }> = ({ 
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-control" data-testid="effective-hours-table">
+            <Table containerClassName="contents" className="w-full text-control" data-testid="effective-hours-table">
               <thead>
                 <tr className="text-left text-muted-foreground">
                   <th scope="col" className="py-2 pr-4 font-medium">{t('effectiveHours.col.day', 'Day')}</th>
@@ -136,7 +137,7 @@ export const EffectiveHoursPanel: React.FC<{ from?: string; to?: string }> = ({ 
                   <td className="tabular py-2 text-right">{hours(totals.effective)}</td>
                 </tr>
               </tfoot>
-            </table>
+            </Table>
           </div>
         )}
       </CardPad>

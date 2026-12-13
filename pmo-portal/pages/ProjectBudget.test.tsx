@@ -2237,6 +2237,7 @@ describe('budget draft mode switching (#1472 B2/B3)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change budget mode' }));
     const dialog = await screen.findByRole('dialog', { name: 'Change budget mode' });
     const review = within(dialog).getByRole('table', { name: 'Budget line review' });
+    expect(within(review).getByRole('columnheader', { name: 'Amount' })).toBeVisible();
     expect(within(review).getByRole('row', { name: /Labor Developers 2026/ })).toHaveTextContent(/200,000\.00/);
     expect(within(review).getByRole('row', { name: /Travel Travel 2027/ })).toHaveTextContent(/1,000\.25/);
     expect(mockSwitchBudgetDraftMode).not.toHaveBeenCalled();
@@ -2401,6 +2402,7 @@ describe('budget paste rows dialog (#1473 C)', () => {
     await paste(dialog, tsv(['Labor', 'Dev work', '1,200.50'], ['Hardware', 'Servers', '300'], ['Materials', 'Bad', '12.345'], ['', 'No category', '5']));
 
     expect(within(dialog).getByTestId('paste-summary')).toHaveTextContent('1 valid, 3 invalid');
+    expect(within(dialog).getByRole('region', { name: 'Preview' })).toHaveAttribute('tabindex', '0');
     expect(within(dialog).getByText(/Unknown category/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Amount is not a valid positive number/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Category is required/)).toBeInTheDocument();

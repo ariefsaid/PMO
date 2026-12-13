@@ -1,7 +1,7 @@
 import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError, FormGrid, type SubmitError } from '@/src/components/blocks/form';

@@ -208,6 +208,7 @@ describe('NativeStatementPair — statement format (AC-008)', () => {
   it('renders the trial balance as ONE table for the current period with the native money columns', async () => {
     const { container } = renderPair();
     const table = screen.getByRole('table', { name: /Trial Balance/ });
+    expect(table.closest('[role="region"]')).toHaveAttribute('tabindex', '0');
 
     expect(screen.getAllByRole('table')).toHaveLength(1);
     expect(table).toHaveAccessibleName(/Sample organization/);

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { Table } from '@/src/components/shadcn/table';
 import { Card } from '@/src/components/blocks/Card';
 import { DateField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -60,7 +61,7 @@ const SafetySummary: React.FC = () => {
   const label = (f: SafetyFigure) => t(`summary.figure.${f.key}`, FIGURE_LABEL[f.key]);
   const value = (f: SafetyFigure) => (f.value === null ? '—' : f.unit === 'minutes' ? formatSafetyMinutes(f.value) : String(f.value));
   const hidden = figures.filter((f) => f.hidden);
-  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow band>
+  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow band stackCaptions className="sm:grid-flow-row sm:grid-cols-4 sm:auto-cols-auto xl:grid-flow-col xl:grid-cols-none xl:auto-cols-[minmax(0,1fr)]">
     {(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
       const kind = DETAIL_KIND[f.key];
       const drill = !client && kind && f.value !== null && f.value > 0;
@@ -106,7 +107,7 @@ const SafetySummary: React.FC = () => {
                     : detail.isError ? <ListState variant="error" title={t('summary.detailError', "Couldn't load the rows")} onRetry={() => void detail.refetch()} />
                     : (
                       <div className="relative mt-4 overflow-x-auto" role="region" aria-label={t(`summary.figure.${open}`, FIGURE_LABEL[open])} tabIndex={0}>
-                        <table className="w-full text-control">
+                        <Table containerClassName="contents" className="w-full text-control">
                           <thead className="text-left text-muted-foreground">
                             <tr>
                               <th scope="col" className="py-2 pr-4 font-medium">{t('day.date', 'Date')}</th>
@@ -123,7 +124,7 @@ const SafetySummary: React.FC = () => {
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </Table>
                       </div>
                     )}
                 </div>

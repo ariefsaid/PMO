@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +81,7 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
         {addButton}
       </div>
     ) : (
-      <table className="w-full text-sm">
+      <Table containerClassName="contents" className="w-full text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrders:lists.code', 'Code')}</th>
@@ -102,7 +103,7 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     )}
     </div>
     {form && <EntryForm kind={kind} target={form} pending={save.isPending} refusals={refusals}

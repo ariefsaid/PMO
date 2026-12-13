@@ -5,6 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import { chartTheme, tintStatusFill } from '@/src/components/blocks/figures';
+import { Table } from '@/src/components/shadcn/table';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, tooltipCursorFill, axisTickStyle } from './chartChrome';
@@ -70,7 +71,7 @@ export function StatusBarChart<S extends string>({
   const total = useMemo(() => data.reduce((amount, datum) => amount + datum.count, 0), [data]);
   const chartDataDescription = t('dashboard:executive.chartDataTableDescription', 'The chart values are listed in the following data table.');
   const chartDataTable = (
-    <table className="sr-only" aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
+    <div className="sr-only"><Table aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
       <thead>
         <tr>
           <th scope="col">{t('dashboard:executive.chartTableStatus', 'Status')}</th>
@@ -91,7 +92,7 @@ export function StatusBarChart<S extends string>({
           <td className="text-right tabular tabular-nums">{total}</td>
         </tr>
       </tfoot>
-    </table>
+    </Table></div>
   );
 
   return (

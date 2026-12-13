@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUILT_IN_ROLES, BUILT_IN_ROLE_TIERS, type BuiltInRoleTier } from '@/src/auth/builtInRoles';
-import type { SelectOption } from '@/src/components/ui/FormFields';
+import type { SelectOption } from '@/src/components/blocks/fields/SelectField';
 import { useBuiltInRoleName } from './useOrgRoleNames';
 
 /**

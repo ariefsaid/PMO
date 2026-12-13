@@ -64,6 +64,7 @@ describe('Administration › Validate daily site reports (AC-DRVR-004..006)', ()
     expect(setting.children[1]).toContainElement(screen.getByText('No role chosen'));
     await user.click(screen.getByRole('button', { name: 'Choose roles' }));
     const box = await screen.findByRole('checkbox', { name: 'Field Superintendent' });
+    expect(box).toBeEnabled();
     expect(box).not.toBeChecked();
     expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
     // Field roles cannot validate site reports in the database, so they are never offered.

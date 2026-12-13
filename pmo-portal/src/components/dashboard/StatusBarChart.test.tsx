@@ -29,6 +29,7 @@ describe('StatusBarChart (new AC — status-toned procurement chart)', () => {
     expect(region).toHaveAccessibleDescription('The chart values are listed in the following data table.');
 
     const table = screen.getByRole('table', { name: 'Data for Procurement by status' });
+    expect(table.closest('.sr-only')).not.toBeNull();
     expect(within(table).getByText('Draft')).toBeInTheDocument();
     expect(within(table).getByText('9')).toBeInTheDocument();
     expect(within(table).getByText('Paid')).toBeInTheDocument();

@@ -2,7 +2,7 @@ import HourlyRentalCheck from './HourlyRentalCheck';
 import React, { useEffect, useState } from 'react';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextField } from '@/src/components/blocks/fields';

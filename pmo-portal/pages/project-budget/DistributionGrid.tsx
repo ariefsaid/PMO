@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -396,7 +397,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
           )}
 
           <div className="hidden max-w-full overflow-x-auto rounded-md border border-border sm:block">
-            <table className="min-w-[42rem] w-full border-collapse text-sm" aria-label={t('projectDetail.budget.distributionGridLabel', 'Category fiscal-year distribution')}>
+            <Table containerClassName="contents" className="min-w-[42rem] w-full border-collapse text-sm" aria-label={t('projectDetail.budget.distributionGridLabel', 'Category fiscal-year distribution')}>
               <thead className="bg-muted text-sm text-muted-foreground">
                 <tr>
                   <th scope="col" className="sticky left-0 z-[1] bg-muted px-3 py-2 text-left">{t('financeCopy.category', 'Category')}</th>
@@ -488,7 +489,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                   </tr>
                 </tfoot>
               )}
-            </table>
+            </Table>
           </div>
           <ul className="divide-y divide-border rounded-md border border-border bg-card sm:hidden" data-testid="budget-distribution-phone-rows">
             {resolved.categories.map((category) => {

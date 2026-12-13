@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { usePageAdminNotice } from '@/src/components/admin/pageAdminNotice';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import { SelectField } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
 import { FieldError } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';

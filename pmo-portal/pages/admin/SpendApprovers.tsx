@@ -4,13 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Combobox,
-  FormGrid,
-  FormSection,
   SelectField,
   TextField,
-  useEntityForm,
   type ComboboxOption,
-} from '@/src/components/ui';
+} from '@/src/components/blocks/fields';
+import { FormGrid, FormSection, useEntityForm } from '@/src/components/blocks/form';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal, type SubmitError } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';

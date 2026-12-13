@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -84,7 +85,7 @@ export default function CostDisciplines() {
         {canCreate && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
       </div>
     ) : (
-      <table className="w-full text-sm">
+      <Table containerClassName="contents" className="w-full text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrderCost:disciplines.code', 'Code')}</th>
@@ -106,7 +107,7 @@ export default function CostDisciplines() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     )}
     {!canCreate && <AdminOnlyNotice className="text-sm text-muted-foreground">{t('workOrderCost:disciplines.adminOnly', 'Only an Admin can change the discipline list.')}</AdminOnlyNotice>}
     </div>
