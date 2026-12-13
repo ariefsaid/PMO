@@ -159,6 +159,11 @@ vi.mock('../ProjectDetailHeader', () => ({
 // ── Render helper ─────────────────────────────────────────────────────────────
 
 import ProjectDetail from '../ProjectDetail';
+// The page's lazy parts load before the tests: on a slow runner a cold one suspended the page after its first paint (#3524).
+await Promise.all([
+  import('../../sales/DealBand'), import('../StageHistory'), import('../../../components/ProjectFormModal'),
+  import('../ProjectDetailRail'), import('../ProjectPerformance'), import('../ProjectActivity'),
+]);
 
 vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: () => null }));
 // ProjectErpLink reads the org's ERP binding through react-query; it has its own test (AC-SETUP-001).
