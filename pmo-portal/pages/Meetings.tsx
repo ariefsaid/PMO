@@ -251,9 +251,7 @@ const Meetings: React.FC = () => {
       mobileCountTestId="meetings-mobile-count"
     >
       {(state === 'loading' || (state === undefined && awaitingRows)) && (
-        <div className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" shape="table" columns={6} rows={6} />
-        </div>
+        <ListState variant="loading" shape="table" columns={6} rows={6} framed />
       )}
 
       {state === 'error' && (

@@ -215,9 +215,7 @@ const BudgetAccountMap: React.FC = () => {
   // native costing repainted the whole page and flashed a map a native org never uses.
   if (isPending || basisPending) {
     return (
-      <div className="rounded-lg border border-border bg-card">
-        <ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" />
-      </div>
+      <ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" framed />
     );
   }
 

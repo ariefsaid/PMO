@@ -290,9 +290,7 @@ export const ApprovalsQueue: React.FC = () => {
 
   if (isPending) {
     return (
-      <div className="rounded-lg border border-border bg-card" data-testid="approvals-loading">
-        <ListState variant="loading" shape="table" rows={4} />
-      </div>
+      <ListState variant="loading" shape="table" rows={4} framed frameTestId="approvals-loading" />
     );
   }
 

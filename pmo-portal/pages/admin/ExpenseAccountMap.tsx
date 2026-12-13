@@ -78,9 +78,7 @@ const ExpenseAccountMap: React.FC = () => {
 
   if (isPending) {
     return (
-      <div className="rounded-lg border border-border bg-card">
-        <ListState variant="loading" rows={EXPENSE_ACCOUNT_KEYS.length} testId="expense-account-map-loading" />
-      </div>
+      <ListState variant="loading" rows={EXPENSE_ACCOUNT_KEYS.length} testId="expense-account-map-loading" framed />
     );
   }
   if (isError) {

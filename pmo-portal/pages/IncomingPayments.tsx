@@ -420,9 +420,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         onRetry={() => void refetchInvoiceList()}
       />}
       {state === 'loading' && (
-        <div className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" rows={6} />
-        </div>
+        <ListState variant="loading" rows={6} framed />
       )}
 
       {state === 'error' && (

@@ -308,9 +308,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     >
       {/* Body */}
       {state === 'loading' && (
-        <div className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" shape="table" columns={5} rows={6} />
-        </div>
+        <ListState variant="loading" shape="table" columns={5} rows={6} framed />
       )}
 
       {state === 'error' && (

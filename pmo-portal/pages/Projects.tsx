@@ -226,9 +226,7 @@ const Projects: React.FC = () => {
         title={t('projects.title', 'Projects')}
         primaryAction={primaryAction}
       >
-        <div data-testid="projects-loading" className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" shape="table" columns={6} rows={6} />
-        </div>
+        <ListState variant="loading" shape="table" columns={6} rows={6} framed frameTestId="projects-loading" />
       </ListPage>
     );
   }
