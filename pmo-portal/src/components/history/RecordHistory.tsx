@@ -43,6 +43,8 @@ interface RecordHistoryProps {
   activity?: boolean;
   /** Number loaded, with whether older pages remain; null means the read is not available yet. */
   onCountChange?: (count: number | null, hasMore: boolean) => void;
+  /** True while the loading skeleton is drawn, so a host can hold its own empty text until history has settled. */
+  onLoadingChange?: (loading: boolean) => void;
 }
 
 type EnumLabel = ReturnType<typeof useHistoryEnumLabel>;
@@ -332,7 +334,7 @@ function entityIdsOf(events: HistoryEvent[], entityType: string): string[] {
  * record's own RLS (the RPC); the FE filters nothing on its behalf and sends no org_id.
  */
 export const RecordHistory: React.FC<RecordHistoryProps> = ({
-  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, deferReferences = false, referencesReady = true,
+  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, onLoadingChange, deferReferences = false, referencesReady = true,
 }) => {
   const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
@@ -385,6 +387,8 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
   const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
+  const showLoading = q.isPending || (!deferReferences && firstPageNamesLoading);
+  useEffect(() => { onLoadingChange?.(showLoading); }, [onLoadingChange, showLoading]);
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
 
@@ -411,7 +415,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           ))}
         </div>
       )}
-      {q.isPending || (!deferReferences && firstPageNamesLoading) ? (
+      {showLoading ? (
         <ListState variant="loading" rows={4} />
       ) : q.isError ? (
         <ListState

@@ -127,7 +127,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   return (
     <ListPage title={t('equipment:availability.title', 'Availability')} help={help}
       count={!assets.isPending && !assets.isError && !assets.hasNextPage ? loaded.length : undefined}
-      countLine={!assets.isPending && !assets.isError && assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : undefined}
+      countLine={assets.isPending || assets.isError ? undefined : assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : t('equipment:availability.countLine', { count: loaded.length, defaultValue_one: '{{count}} machine', defaultValue_other: '{{count}} machines' })}
       filters={canCheck ? <ViewToggle semantics="toggle" ariaLabel={t('equipment:availability.views', 'Availability views')} value={view} onChange={setView}
         options={[{ value: 'status', label: t('equipment:availability.statusHeading', 'Equipment status') }, { value: 'check', label: t('equipment:availability.checkHeading', 'Rental invoice check') }]} /> : undefined}>
       <RecordStack>

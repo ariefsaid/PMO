@@ -1,6 +1,8 @@
 import React from 'react';
 import { cn } from '@/src/lib/ui/cn';
 import { type StatTile } from '@/src/components/blocks/figures';
+import type { IconName } from '@/src/components/blocks/Icon';
+import type { Tone } from '@/src/components/blocks/tone';
 import { ListFigureBand, type ListBandItem } from './ListFigureBand';
 import { type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
@@ -15,6 +17,8 @@ export interface ListSummaryFigure {
   onClick?: () => void;
   ariaLabel?: string;
   testId?: string;
+  iconName?: IconName;
+  iconTone?: Tone;
 }
 
 export interface ListSummaryConfig {

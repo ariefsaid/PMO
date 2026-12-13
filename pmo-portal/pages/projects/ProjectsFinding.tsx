@@ -34,7 +34,7 @@ export const ProjectsFinding: React.FC<{
   }
   if (clauses.length === 0) return null;
   return <div data-testid="projects-finding"><ListFigureBand className="border-b-0" items={clauses.map((clause) => ({
-    key: clause.key, label: clause.label, value: clause.value, sub: clause.sub, ariaLabel: clause.text,
+    key: clause.key, iconName: clause.key === 'late' ? 'clock' : 'alert', iconTone: clause.key === 'at-risk' ? 'warning' : 'danger', label: clause.label, value: clause.value, sub: clause.sub, ariaLabel: clause.text,
     active: filter === clause.key, onClick: () => onFilter(filter === clause.key ? 'All' : clause.key),
   }))} /></div>;
 };

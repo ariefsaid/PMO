@@ -198,7 +198,7 @@ export const WorkOrdersOrderlessInvoices: React.FC<{
 }> = ({ orderlessInvoices, currency, invoicesRead, openInvoiceDrawer }) => {
   const { t } = useTranslation('project');
   const orderlessColumns: Column<InvoiceWithWorkOrder>[] = [
-    { key: 'invoice', header: t('projectDetail.cascade.invoiceNumber', 'Invoice'), kind: 'primary', rowHeader: true,
+    { key: 'invoice', header: t('projectDetail.cascade.invoiceNumber', 'Invoice'), kind: 'text', minSize: 150, rowHeader: true,
       cell: (invoice) => <span className="font-medium">{invoice.si_number ?? t('projectDetail.cascade.invoiceDraft', 'Invoice draft')}</span>,
       exportValue: (invoice) => invoice.si_number ?? '' },
     { key: 'date', header: t('projectDetail.cascade.invoiceDate', 'Date'), kind: 'date',

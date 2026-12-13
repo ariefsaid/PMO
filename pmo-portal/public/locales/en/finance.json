@@ -1220,10 +1220,13 @@
     "empty": "No claims to show",
     "emptySub": "Claims appear here once they have billing steps. Open a claim on the project's Contract tab and add its steps.",
     "entryLink": "Billing board",
-    "columnTotal": "{{amount}} total"
+    "columnTotal": "{{amount}} total",
+    "countLine_one": "{{count}} claim",
+    "countLine_other": "{{count}} claims"
   },
   "billingPlan": {
-    "countLine": "{{count}} billing candidates",
+    "countLine_one": "{{count}} line to claim",
+    "countLine_other": "{{count}} lines to claim",
     "title": "Billing plan",
     "entryLink": "Billing plan",
     "statement": "Candidates only. Nothing here raises a claim or an invoice.",

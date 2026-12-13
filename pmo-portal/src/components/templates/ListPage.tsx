@@ -172,6 +172,8 @@ export interface ListPageProps {
   searchConfig?: ListSearchConfig;
   /** Config-driven view pills (All / My… / presets) + savedViewsSlot seam for #3280. */
   viewsConfig?: ListViewsConfig<string>;
+  /** Draw the status views on their own row above the other controls, so the layout switch stays on the controls' row. */
+  viewsOwnRow?: boolean;
   /** Config-driven `+ Add filter` chips and Clear all control. */
   filterBuilder?: React.ReactNode;
   /** Active filters outside the shared chip builders. */
@@ -281,6 +283,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryFlush = false,
   searchConfig,
   viewsConfig,
+  viewsOwnRow = false,
   filterBuilder,
   activeFilterCount = 0,
   deferMobileFilterBuilder = false,
@@ -594,7 +597,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         {hasControls && (
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-              {viewsConfig && renderViewPills()}
+              {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
               {renderSearchField('w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row

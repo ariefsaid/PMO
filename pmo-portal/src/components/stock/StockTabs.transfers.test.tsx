@@ -35,9 +35,9 @@ describe('StockTabs Transfers tab (AC-TST-027)', () => {
     render(wrap(<StockTabs />));
     expect(screen.getByRole('link', { name: 'Stock transfers' })).toHaveAttribute('href', '/stock/transfers');
   });
-  it('identifies the current Transfers page even when two-step transfers are off', () => {
+  it('adds no Transfers tab on the Transfers page when two-step transfers are off', () => {
     h.twoStep = false;
     render(<QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={{} as AuthContextValue}><MemoryRouter initialEntries={['/stock/transfers']}><StockTabs /></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
-    expect(screen.getByRole('link', { name: 'Stock transfers' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Stock transfers' })).not.toBeInTheDocument();
   });
 });
