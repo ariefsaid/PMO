@@ -7,6 +7,7 @@ import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
+import { DashboardPage } from './DashboardPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
@@ -709,15 +710,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
-  return (
-    <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
-      {dashboard && header}
-      {dashboard && sectionNavigation}
-      {dashboard && summaryInCard && <div className="mb-4">{React.isValidElement(summaryInCard) ? summaryInCard : <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}</div>}
-      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
-          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
-          a card. Such a page puts each table in its own section card. */}
+  const content = (
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
@@ -756,6 +749,21 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+  );
+
+  return (
+    <div className={cnMerge('min-w-0', className)}>
+      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
+      {dashboard ? (
+        <DashboardPage
+          header={<>{header}{sectionNavigation}</>}
+          figuresLabel={extractNodeText(title) ?? ''}
+          tiles={[]}
+          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
+        >
+          {content}
+        </DashboardPage>
+      ) : content}
     </div>
   );
 };

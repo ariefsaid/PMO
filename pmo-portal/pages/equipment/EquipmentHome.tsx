@@ -5,6 +5,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';
@@ -36,6 +37,7 @@ const MachinesView: React.FC = () => {
 
   return (
     <ListPage
+      dashboard
       forceFrame
       title={t('equipment:usage.title', 'Equipment')}
       sectionNavigation={<EquipmentNavigation hours={false} />}
@@ -44,7 +46,7 @@ const MachinesView: React.FC = () => {
       pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {} } : undefined}
       paginationTotal={!assets.isPending && !assets.isError && rows.length === 0 ? 0 : undefined}
       paginationShown={0}
-      summary={!assets.isError ? { figures: [{ label: t('equipment:home.machines', "Machines and today's status"), value: assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null, testId: 'equipment-machine-total' }] } : undefined}
+      summary={!assets.isError ? <KPIRow dashboardCount={1} aria-label={t('equipment:home.machines', "Machines and today's status")}><KPITile icon="equipment" tone="blue" label={t('equipment:home.machines', "Machines and today's status")} value={assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null} testId="equipment-machine-total" /></KPIRow> : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>

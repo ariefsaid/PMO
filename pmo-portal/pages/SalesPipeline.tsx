@@ -1,4 +1,3 @@
-import { FigureBandPanel } from '@/src/components/templates/ListFigureBand';
 import React, { useMemo, useState } from 'react';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -32,11 +31,11 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
 
 const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
   return (
-    <FigureBandPanel><KPIRow band>
+    <KPIRow dashboardCount={3} aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />} unavailableReason={figures.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} testId="pipeline-open-value" value={figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>} unavailableReason={figures.open === null ? unavailable : undefined} footerContent={<span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span>} />
       <KPITile icon="clock" tone="amber" label={t('sales:options.needsYou', 'Needs attention')} value={attentionCount} />
-    </KPIRow></FigureBandPanel>
+    </KPIRow>
   );
 };
 
@@ -97,6 +96,7 @@ const SalesPipeline: React.FC = () => {
   return (
     <FigureScope>
     <ListPage
+      dashboard
       forceFrame
       title={t('shell.nav.sales', 'Sales Pipeline')}
       countLine={ready ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}

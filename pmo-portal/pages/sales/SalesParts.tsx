@@ -8,6 +8,7 @@ import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { SelectField, Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
@@ -127,15 +128,13 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
   const deals = attentionDeals(m);
   const shown = deals.slice(0, 5);
   return (
-    <section aria-label={t('sales:options.needsYou', 'Needs attention')} className={compact ? "panel-card flex flex-wrap items-center gap-x-6 gap-y-2 px-[var(--panel-inset)] py-3" : "panel-card p-[var(--panel-inset)]"}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-group font-semibold">{omitCount ? t('sales:options.needsYou', 'Needs attention') : t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</h2>
-        {deals.length > shown.length && (
+    <Card role="region" aria-label={t('sales:options.needsYou', 'Needs attention')}>
+      <CardHead actions={deals.length > shown.length && (
           <button type="button" className="text-control font-medium text-primary-text hover:underline" onClick={() => m.setScope('Needs attention')}>
             {t('sales:options.showAllAttention', 'Show all {{n}}', { n: deals.length })}
           </button>
-        )}
-      </div>
+        )}>{omitCount ? t('sales:options.needsYou', 'Needs attention') : t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</CardHead>
+      <CardPad>
       {shown.length === 0 ? (
         <p className="text-control text-muted-foreground">{t('sales:options.nothingStale', 'Nothing is stale')}</p>
       ) : (
@@ -162,7 +161,8 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
           {compact && !m.isDesktop ? t('sales:options.lostCountShort', 'Lost {{n}}', { n: m.lostState === 'ready' ? m.lost.length : dash }) : t('sales:options.lostCount', 'Lost {{n}} all time', { n: m.lostState === 'ready' ? m.lost.length : dash })}
         </button>
       </div>
-    </section>
+      </CardPad>
+    </Card>
   );
 };
 

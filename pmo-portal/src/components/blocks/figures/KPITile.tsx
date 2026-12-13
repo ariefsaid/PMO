@@ -161,7 +161,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
     aria-label={ariaLabel}
     tabIndex={band ? 0 : undefined}
     className={cn(
-      band ? LIST_BAND_CLASS : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+      band ? LIST_BAND_CLASS : cn('grid min-w-0 items-stretch max-sm:[&>*:last-child:nth-child(odd)]:col-span-full', dashboardCount === undefined && 'gap-4'),
       band && framed && 'rounded-lg border border-border',
       dashboardCount !== undefined && DASHBOARD_TILE_ROW_CLASS,
       dashboardCount !== undefined && (dashboardCount <= 1 ? 'grid-cols-1' : dashboardCount === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'),
