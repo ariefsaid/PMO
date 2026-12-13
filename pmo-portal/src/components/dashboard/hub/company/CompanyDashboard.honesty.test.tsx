@@ -13,6 +13,7 @@ import idDashboard from '../../../../../public/locales/id/dashboard.json';
 import idFinanceHub from '../../../../../public/locales/id/financeHub.json';
 import { buildManagementPack } from '@/src/lib/reports/managementPack';
 import type { ManagementPackFacts, PackFactsProject } from '@/src/lib/db/managementPack';
+import { getActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const base = {
   active_projects: 2,
@@ -247,6 +248,27 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(tile('Kontrak berjalan')).toHaveTextContent('di luar pajak');
     expect(tile('Kontrak berjalan')).toHaveTextContent('2 dengan kontrak ditandatangani');
     expect(within(figures()).getByRole('link', { name: /Kontrak berjalan · di luar pajak/ })).toHaveAttribute('href', '/projects?filter=on-hand');
+  });
+
+  it('AC-FAA-010 keeps a long Indonesian contract figure, its tax basis and exact amount together', async () => {
+    const previous = getActiveLocale();
+    i18next.addResourceBundle('id', 'dashboard', idDashboard, true, true);
+    await act(async () => { await i18next.changeLanguage('id'); });
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
+    try {
+      h.dash = {
+        ...base,
+        on_hand_value: 33_050_000,
+        on_hand_value_by_currency: [{ ...base.on_hand_value_by_currency[0], contract_value: 33_050_000 }],
+      };
+      renderExec();
+      const label = within(figures()).getByText('Kontrak berjalan', { exact: true });
+      const contractTile = label.closest('[data-kpi-tile]');
+      expect(contractTile).not.toBeNull();
+      expect(within(contractTile as HTMLElement).getByText('di luar pajak', { exact: true })).toBeVisible();
+      expect(within(contractTile as HTMLElement).getByRole('link', { name: 'Kontrak berjalan · di luar pajak' })).toHaveAttribute('href', '/projects?filter=on-hand');
+      expect(within(contractTile as HTMLElement).getByTitle('US$33.050.000')).toHaveTextContent('US$33,1 jt');
+    } finally { setActiveLocale(previous); }
   });
 
   it('AC-RD-RISK-001: unbudgeted active projects are named once, in the page\'s Why list with a link, so no off-track project is not read as all clear', async () => {

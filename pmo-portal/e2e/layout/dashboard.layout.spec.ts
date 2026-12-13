@@ -46,14 +46,19 @@ test('@layout AC-FAA-010: long Indonesian money values stay fully visible in Exe
   const expectedShortAmount = expectedShortIdUsd(33_050_000);
   const expectedExactAmount = formatExactMoney('33050000', 'USD', 'id-ID', { wholeUnits: true })!;
   const companyFigures = page.getByRole('region', { name: 'Angka perusahaan' });
-  const desktopTile = companyFigures.getByText('Kontrak berjalan · di luar pajak', { exact: true }).locator('xpath=../..');
-  const visibleAmount = desktopTile.locator('div.tabular > span[aria-hidden="true"]');
+  await expect(companyFigures).toBeVisible();
+  await expect(companyFigures.getByTestId('kpi-skeleton')).toHaveCount(0);
+  const contractLink = companyFigures.getByRole('link', { name: 'Kontrak berjalan · di luar pajak', exact: true });
+  const desktopTile = contractLink.locator('xpath=..');
+  const visibleAmount = desktopTile.locator('div.tabular span[aria-hidden="true"][title]');
   await expect(desktopTile).toBeVisible();
+  await expect(desktopTile.getByText('Kontrak berjalan', { exact: true })).toBeVisible();
+  await expect(desktopTile.getByText('di luar pajak', { exact: true })).toBeVisible();
   await expectMoneyFits(desktopTile, visibleAmount, expectedShortAmount, expectedExactAmount);
 
   await page.setViewportSize({ width: 390, height: 844 });
   // #1403: KPITile keeps its full-surface link beside the content wrapper, so scope to the tile root.
-  const phoneSpendLink = desktopTile.locator('..').getByRole('link');
+  const phoneSpendLink = desktopTile.getByRole('link', { name: 'Kontrak berjalan · di luar pajak', exact: true });
   await expect(phoneSpendLink).toBeVisible();
   await waitForFonts(page);
   await expectMoneyFits(desktopTile, visibleAmount, expectedShortAmount, expectedExactAmount);
