@@ -6,7 +6,7 @@ import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
 import { Combobox, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -64,7 +64,7 @@ const CountLineCard = React.memo(function CountLineCard({
   const needsCost = kind === 'count' ? system === '0' && variance !== undefined && variance !== '0' : line.direction === 'in';
   const costLabel = `${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${number}`;
   return (
-    <div className="rounded-lg border border-border bg-card p-3">
+    <FormLine surface="card">
       <FormGrid>
         <ItemPicker label={`${t('form.item')}${number}`} required value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
         {kind === 'adjustment' && (
@@ -91,7 +91,7 @@ const CountLineCard = React.memo(function CountLineCard({
       {showRemove && (
         <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => onRemove(line.key)}>{t('form.removeLine')}</Button>
       )}
-    </div>
+    </FormLine>
   );
 });
 

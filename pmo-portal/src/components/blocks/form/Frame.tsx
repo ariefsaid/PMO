@@ -83,8 +83,8 @@ export const FormGrid: React.FC<FormGridProps> = ({ children, className }) => (
 const formFrameClass = 'rounded-md border border-border p-3';
 
 /** A repeatable line in a form whose enclosing fieldset supplies its label. */
-export const FormLine: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, ...props }) => (
-  <div className={cn(formFrameClass, className)} {...props} />
+export const FormLine: React.FC<React.HTMLAttributes<HTMLDivElement> & { surface?: 'card' }> = ({ surface, className, ...props }) => (
+  <div className={cn(formFrameClass, surface === 'card' && 'rounded-lg bg-card', className)} {...props} />
 );
 
 export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLFieldSetElement> {

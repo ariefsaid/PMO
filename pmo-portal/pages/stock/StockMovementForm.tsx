@@ -6,7 +6,7 @@ import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -305,7 +305,7 @@ const StockMovementForm: React.FC = () => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
                 const src = sourceById.get(l.sourceLineId);
                 return (
-                  <div key={l.key} className="rounded-lg border border-border bg-card p-3">
+                  <FormLine key={l.key} surface="card">
                     <FormGrid>
                       {kind === 'return' ? (
                         <SelectField
@@ -364,7 +364,7 @@ const StockMovementForm: React.FC = () => {
                         {t('form.removeLine')}
                       </Button>
                     )}
-                  </div>
+                  </FormLine>
                 );
               })}
               <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, blankLine(nextKey.current++)])}>

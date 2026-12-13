@@ -23,6 +23,12 @@ describe('form frame', () => {
     expect(screen.getByTestId('line')).toHaveClass('rounded-md', 'border', 'p-3');
   });
 
+  it('offers a card surface for stock lines and retains their controls', () => {
+    render(<FormLine surface="card" data-testid="stock-line"><label>Quantity<input /></label></FormLine>);
+    expect(screen.getByTestId('stock-line')).toHaveClass('rounded-lg', 'bg-card');
+    expect(screen.getByTestId('stock-line')).toContainElement(screen.getByRole('textbox', { name: 'Quantity' }));
+  });
+
   it('keeps repeatable line controls inside their named group', () => {
     render(<FormSection framed legend="Excavation"><label>Quantity<input /></label><button type="button">Remove</button></FormSection>);
     const line = screen.getByRole('group', { name: 'Excavation' });
