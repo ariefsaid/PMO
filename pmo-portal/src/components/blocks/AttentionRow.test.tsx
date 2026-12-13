@@ -5,6 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { AttentionRow, QueueSummary } from './AttentionRow';
 
 describe('AttentionRow', () => {
+  it('keeps a group of selected actions aligned together', () => {
+    render(<AttentionRow justify="start" role="group" aria-label="Selected actions"><button>Download</button><button>Export</button></AttentionRow>);
+    const row = screen.getByRole('group', { name: 'Selected actions' });
+    expect(row).not.toHaveClass('justify-between');
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Export' }));
+  });
+
   it('announces a recovery row and keeps its retry action', () => {
     render(<AttentionRow role="alert"><span>Options unavailable</span><button>Retry</button></AttentionRow>);
     expect(screen.getByRole('alert')).toContainElement(screen.getByRole('button', { name: 'Retry' }));

@@ -53,9 +53,6 @@
   "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
     "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1
   },
-  "pmo-portal/pages/project-detail/tabs/DocumentsBulkBar.tsx": {
-    "<div role=\"group\" aria-label={t('projectDetail.documents.bulk.ariaLabel', 'Selected document actions')} className=\"mb-3.5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5\">": 1
-  },
   "pmo-portal/pages/project-detail/tabs/TaskFormModal.tsx": {
     "className=\"flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm\"": 1
   },
