@@ -5,6 +5,8 @@ import { createSessionReadClient } from './supabase/client';
 import { projectQuery, projectsQuery } from './routeQueries/useProjects';
 import { dashboardQuery } from './routeQueries/useDashboard';
 import { homeNeedsQuery } from './routeQueries/useHomeNeeds';
+import { wrap } from './repositories/repositoryErrors';
+import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
 import { myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheetsQuery } from './routeQueries/useTimesheets';
@@ -49,6 +51,11 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/finance') {
+    if (!can('view', 'finance', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    prefetch(client, identity, { queryKey: financeHubKey(identity.orgId), queryFn: () => import('./db/financeHub').then(({ getFinanceHubFigures }) => wrap(() => getFinanceHubFigures(sessionClient()))) });
+    return;
+  }
   if (path === '/procurement') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
     if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)

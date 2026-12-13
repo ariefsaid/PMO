@@ -4,7 +4,7 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
@@ -16,6 +16,7 @@ vi.mock('@/src/lib/repositories/tasks', () => ({ sessionTaskReads: { listByAssig
 vi.mock('@/src/lib/repositories/dashboard', () => ({ sessionDashboardReads: { executive: () => reads.dashboard() } }));
 vi.mock('@/src/lib/repositories/workOrders', () => ({ sessionWorkOrderReads: { listAll: () => reads.workOrders(), get: (_client: unknown, id: string) => reads.workOrder(id) } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => auth.value }));
+vi.mock('@/src/lib/db/financeHub', () => ({ getFinanceHubFigures: reads.finance }));
 vi.mock('@/src/lib/db/approvalsInbox', () => ({ readApprovalsInbox: reads.approvals }));
 vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: reads.home }));
 
@@ -279,4 +280,15 @@ it('waits for both procurement rights and uses the manager scope if neither gran
   prefetchPrimaryRoute(client, '/procurement', manager);
   await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ withRefs: true, withSharedDetails: true, scope: { userId: 'user-1' } }));
   expect(client.getQueryState(['procurements', 'org-1', 'shared-list', 'scope', 'user-1'])).toBeDefined();
+});
+
+
+it('prefetches Finance figures only for a role allowed to view Finance', async () => {
+  reads.finance.mockReset().mockResolvedValue({ pack: {}, statement: {} });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/finance', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  expect(reads.finance).not.toHaveBeenCalled();
+  prefetchPrimaryRoute(client, '/finance', identity);
+  await waitFor(() => expect(reads.finance).toHaveBeenCalledWith({}));
+  expect(client.getQueryState(['financeHubFigures', 'org-1'])).toBeDefined();
 });
