@@ -1,3 +1,4 @@
+import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -143,10 +144,10 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
         <span className="text-muted-foreground">{approvalMessage}</span>
       </div>}
       {p.outOfDate && (
-        <p role="status" className="mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control" data-testid="consumable-out-of-date">
+        <DecisionSurface as="p" tone="caution" role="status" className="mb-3" data-testid="consumable-out-of-date">
           {t('plan.outOfDate', 'The work or the usage standards changed since this plan was made. Material requests use the allowance until the plan is regenerated and approved.')}
           {canGenerate ? ` ${t('plan.outOfDateAction', 'Regenerate to bring it up to date, then request approval.')}` : ''}
-        </p>
+        </DecisionSurface>
       )}
       {!hasPlan && p.unplanned.length === 0 && (
         <p className="text-control text-muted-foreground">{open ? t('plan.empty', 'No consumable plan yet. Generate one from the usage standards.') : t('plan.emptyClosed', 'No consumable plan was made for this work order.')}</p>

@@ -4,6 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { DecisionNotice, DecisionSurface } from './DecisionNotice';
 
 describe('DecisionNotice', () => {
+  it('announces a compact caution in its original paragraph', () => {
+    render(<DecisionSurface as="p" tone="caution" role="status">The plan needs an update.</DecisionSurface>);
+    const notice = screen.getByRole('status');
+    expect(notice.tagName).toBe('P');
+    expect(notice).toHaveClass('bg-warning-subtle', 'rounded-md', 'p-3');
+  });
+
   it('keeps a neutral decision explanation as a paragraph', () => {
     render(<DecisionSurface as="p" tone="neutral" data-testid="explanation">The work order is issued.</DecisionSurface>);
     const explanation = screen.getByTestId('explanation');

@@ -2,8 +2,8 @@ import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 
 /** A waiting or neutral decision surface, with the caller owning any announcement role. */
-export const DecisionSurface: React.FC<React.HTMLAttributes<HTMLElement> & { as?: 'div' | 'p'; tone: 'waiting' | 'neutral'; roomy?: boolean }> = ({ as: Element = 'div', tone, roomy = false, className, ...props }) => (
-  <Element className={cn(tone === 'waiting'
+export const DecisionSurface: React.FC<React.HTMLAttributes<HTMLElement> & { as?: 'div' | 'p'; tone: 'waiting' | 'neutral' | 'caution'; roomy?: boolean }> = ({ as: Element = 'div', tone, roomy = false, className, ...props }) => (
+  <Element className={cn(tone === 'caution' ? 'rounded-md border border-warning/40 bg-warning-subtle p-3 text-control' : tone === 'waiting'
     ? roomy ? 'rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4' : 'rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3'
     : 'rounded-lg border border-border bg-surface px-3.5 py-3', className)} {...props} />
 );

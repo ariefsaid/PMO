@@ -1,5 +1,1 @@
-{
-  "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
-    "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
-  }
-}
+{}
