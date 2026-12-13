@@ -6,7 +6,6 @@ import { taskQuery } from './routeQueries/useTasks';
 import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
-import { moneyScoped, projectMoneyInScope } from '@/src/auth/policy';
 import type { QueryClient } from '@tanstack/react-query';
 import { projectBudgetPositionsQuery, projectOverviewQuery } from './projectRouteQueries';
 import { recordHistoryQuery } from './recordHistoryQuery';
@@ -33,14 +32,6 @@ export function preloadProjectOverview(client: QueryClient, orgId: string, proje
   // moment it resolves, so they start without a navigation).
   void client.prefetchQuery(projectQuery(orgId, projectId));
   if (!isPriceVisibilityResolved()) return;
-  if (moneyScoped(access.realRole, access.builtInRoleKey)) {
-    // The screen evaluates this same policy from the project and its cached stand-in list.
-    // A cold or unresolved scope cannot safely start a money-bearing overview on navigation;
-    // the mounted screen will read the appropriate overview once it knows the project.
-    const project = client.getQueryData<{ id: string; project_manager_id?: string | null; deputy_manager_id?: string | null }>(projectQuery(orgId, projectId).queryKey) ?? { id: projectId };
-    const ownProjects = access.userId ? client.getQueryData<string[]>(['money-projects', access.userId]) : undefined;
-    if (!projectMoneyInScope(access.realRole, access.builtInRoleKey, access.userId, project, ownProjects)) return;
-  }
   void client.prefetchQuery(projectOverviewQuery(client, orgId, projectId, projectOverviewFlags(access)));
   if (access.may('view', 'salesInvoice')) {
     void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));

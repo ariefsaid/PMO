@@ -575,7 +575,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     // starts at the page commit instead of behind the answer. The price-bearing reads stay gated on the
     // resolved answer inside the preloaders; priceVisibilityReady re-fires this preload for the current
     // route the moment the answer lands, so those reads still start without a navigation.
-    preloadForPath(href, orgId && currentUser ? { orgId, client: queryClient, canViewWorkOrderPlan, canReadClaims, canViewBilling, viewer: currentUser, overviewAccess: !loading && session ? { may, realRole, userId: currentUser.id, builtInRoleKey: currentUser.built_in_role } : undefined } : undefined);
+    preloadForPath(href, orgId && currentUser ? { orgId, client: queryClient, canViewWorkOrderPlan, canReadClaims, canViewBilling, viewer: currentUser, overviewAccess: !loading && session ? { may, realRole } : undefined } : undefined);
   // #3392: priceVisibilityReady stays a dependency though the body no longer reads it — its flip re-creates this callback so the subscription effect below re-fires the route preload and the masked reads start the moment the answer lands.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the deliberate retrigger above
   }, [orgId, canViewWorkOrderPlan, canReadClaims, canViewBilling, currentUser, may, realRole, loading, session, priceVisibilityReady]);
