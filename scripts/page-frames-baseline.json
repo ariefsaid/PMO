@@ -90,9 +90,6 @@
   "pmo-portal/pages/admin/SpendApprovers.tsx": {
     "<ul className=\"divide-y divide-border rounded-lg border border-border\">": 1
   },
-  "pmo-portal/pages/admin/WorkOrderCloseoutTemplate.tsx": {
-    "<fieldset aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })} className=\"rounded-md border border-border p-3\">": 1
-  },
   "pmo-portal/pages/approvals/ApprovalQueue.tsx": {
     "className={[\n          'w-full min-w-0 flex-1 rounded-lg border px-3 py-3 text-left transition-colors',\n          selected ? 'border-foreground/20 bg-secondary/70' : 'border-transparent hover:border-border hover:bg-secondary/40',\n        ].join(' ')}": 1,
     "className={[\n        'min-w-0 flex-1 rounded-lg border px-3 py-3 text-left transition-colors',\n        selected ? 'border-foreground/20 bg-secondary/70' : 'border-transparent hover:border-border hover:bg-secondary/40',\n      ].join(' ')}": 1,
@@ -242,11 +239,7 @@
     "<select aria-label={t('projectDetail.budget.versionB', 'Version B')} value={versionBId} onChange={(event) => setVersionB(event.target.value)} className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
-    "<fieldset aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })} className=\"rounded-md border border-border p-3\">": 1,
     "{row.hiddenFrom.map((k) => <li key={k} className=\"flex items-center gap-1 rounded-md border border-border px-2 py-1\">": 1
-  },
-  "pmo-portal/pages/project-detail/tabs/BillingTermsModal.tsx": {
-    "<fieldset aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })} className=\"rounded-md border border-border p-3\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/ClaimStepsPanel.tsx": {
     "{expanded && <div className=\"mt-3 rounded-md border border-border p-3\" role=\"group\" aria-label={t('projectDetail.billing.steps.editorLabel', 'Edit billing steps')}>": 1
