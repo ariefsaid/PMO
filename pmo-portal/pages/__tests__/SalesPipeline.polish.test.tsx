@@ -38,6 +38,8 @@ it('shows the pipeline figures and filters the sales table from Needs attention'
   expect(screen.getByText('Open value')).toBeInTheDocument();
   expect(screen.getByText(deal)).toBeInTheDocument();
   expect(attention.getByRole('button', { name: 'Lost 0 all time' })).toBeInTheDocument();
+  expect(attention.getByRole('button', { name: 'Lost 0 all time' })).toHaveClass('whitespace-nowrap');
+  expect(attention.getByRole('button', { name: 'Won 0 all time' }).parentElement).toHaveClass('flex-wrap');
 
   await userEvent.click(attention.getByRole('button', { name: 'Won 0 all time' }));
   expect(screen.queryByText(deal)).not.toBeInTheDocument();
@@ -83,6 +85,8 @@ it.each(['kanban', 'table'])('UIP-004 phone %s keeps a single search/core scope,
   const summary = screen.getByTestId('sales-phone-summary-details');
   expect(summary).not.toHaveAttribute('open');
   expect(stageList.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await user.click(within(summary).getByText('Pipeline figures'));
+  expect(within(summary).getByRole('region', { name: 'Pipeline figures' })).toHaveClass('grid-cols-1');
   await addBuilderFilter(user, 'Sector', { value: 'Energy' });
   expect(builderChips().getByText('Energy')).toBeVisible();
   expect(screen.queryByText(state.data.projects[1].name)).not.toBeInTheDocument();

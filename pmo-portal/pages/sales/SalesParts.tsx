@@ -105,7 +105,7 @@ export const PhoneControls: React.FC<{ m: SalesModel; stage?: boolean; scope?: b
   </div>
 );
 
-/** Phone: the two money figures as one compact row (a second line per other currency; a hidden figure gets one line). */
+/** Phone: the two money figures, with a second line for any other currency. */
 export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
   if (m.isDesktop || m.state !== undefined) return null;
   const pf = pipelineFigures(m);
@@ -116,7 +116,7 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
     </span>
   );
   return (
-    <KPIRow band aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
+    <KPIRow dashboardCount={2} aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={pf.weighted === null ? null : view(pf.weighted)} exactValue={pf.weighted?.exact[0]} unavailableReason={pf.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} value={pf.open === null ? null : view(pf.open)} exactValue={pf.open?.exact[0]} unavailableReason={pf.open === null ? unavailable : undefined} caption={t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length })} />
     </KPIRow>
@@ -153,11 +153,11 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
           ))}
         </ul>
       )}
-      <div className={`${compact ? 'mt-2 flex gap-4 border-t border-border pt-2' : 'mt-2 grid grid-cols-1 divide-y divide-border/70 border-t border-border pt-2'} text-control`}>
-        <button type="button" className={`font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Won')}>
+      <div className={`${compact ? 'mt-2 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-2' : 'mt-2 grid grid-cols-1 divide-y divide-border/70 border-t border-border pt-2'} text-control`}>
+        <button type="button" className={`whitespace-nowrap font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Won')}>
           {compact && !m.isDesktop ? t('sales:options.wonCountShort', 'Won {{n}}', { n: m.wonState === 'ready' ? m.won.length : dash }) : t('sales:options.wonCount', 'Won {{n}} all time', { n: m.wonState === 'ready' ? m.won.length : dash })}
         </button>
-        <button type="button" className={`font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Lost')}>
+        <button type="button" className={`whitespace-nowrap font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Lost')}>
           {compact && !m.isDesktop ? t('sales:options.lostCountShort', 'Lost {{n}}', { n: m.lostState === 'ready' ? m.lost.length : dash }) : t('sales:options.lostCount', 'Lost {{n}} all time', { n: m.lostState === 'ready' ? m.lost.length : dash })}
         </button>
       </div>

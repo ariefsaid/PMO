@@ -62,7 +62,7 @@ const SafetySummary: React.FC = () => {
   const label = (f: SafetyFigure) => t(`summary.figure.${f.key}`, FIGURE_LABEL[f.key]);
   const value = (f: SafetyFigure) => (f.value === null ? '—' : f.unit === 'minutes' ? formatSafetyMinutes(f.value) : String(f.value));
   const hidden = figures.filter((f) => f.hidden);
-  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow dashboardCount={figures.length} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-4 min-[900px]:auto-cols-auto">
+  const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow dashboardCount={figures.length} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-6 min-[900px]:auto-cols-auto min-[900px]:[&>*]:col-span-2 min-[900px]:[&>*:nth-child(n+7)]:col-span-3">
     {(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
       const kind = DETAIL_KIND[f.key];
       const drill = !client && kind && f.value !== null && f.value > 0;

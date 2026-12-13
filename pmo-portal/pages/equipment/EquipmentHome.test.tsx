@@ -7,6 +7,8 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import enEquipment from '../../public/locales/en/equipment.json';
+import idEquipment from '../../public/locales/id/equipment.json';
 
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string,
@@ -57,6 +59,12 @@ beforeEach(() => {
 });
 
 describe('Equipment home', () => {
+  it('names the machine figure in both languages without changing the navigation label', () => {
+    expect(enEquipment.home.machineCount).toBe('Machines');
+    expect(idEquipment.home.machineCount).toBe('Mesin');
+    expect(enEquipment.home.machines).toBe("Machines and today's status");
+    expect(idEquipment.home.machines).toBe('Mesin dan status hari ini');
+  });
   it('keeps the empty equipment action and footer in the list frame', () => {
     const rows = h.assetRows;
     h.assetRows = [];
@@ -78,9 +86,11 @@ describe('Equipment home', () => {
   it('shows the known machine total in the dashboard figure row', () => {
     renderAt();
     expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('2');
+    expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('Machines');
+    expect(screen.getByTestId('equipment-machine-total')).not.toHaveTextContent("Machines and today's status");
     expect(screen.getByTestId('list-page-header')).toHaveTextContent('11 Sep');
     expect(screen.getByTestId('list-page-header')).toHaveTextContent('2 machines');
-    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toBeNull();
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
   });
 
   it('AC-EQM-001 the hours log is one tap away, and its own deep links still open it', async () => {

@@ -55,11 +55,22 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('region', { name: 'Company figures' })).toBeNull();
   });
 
+  it('keeps a single figure at the same width as a cell in a four-figure strip', () => {
+    render(page({ tiles: [tile('Machines', '1')] }));
+    expect(screen.getByRole('region', { name: 'Company figures' })).toHaveClass('w-full', 'sm:w-1/2', 'min-[900px]:w-1/4');
+  });
+
   it('places a screen-owned figure band ahead of its cards without changing its controls', () => {
     render(<DashboardPage header={<h1>Dashboard</h1>} figuresLabel="Figures" tiles={[]} figureBand={<section aria-label="Figures"><button>Filter figures</button></section>}><section aria-label="Work">Work</section></DashboardPage>);
     const regions = screen.getAllByRole('region');
     expect(regions.map((region) => region.getAttribute('aria-label'))).toEqual(['Figures', 'Work']);
     expect(within(regions[0]).getByRole('button', { name: 'Filter figures' })).toBeEnabled();
+  });
+
+  it('can put the work before the figure band on a phone', () => {
+    render(<DashboardPage header={<h1>Reports</h1>} figuresLabel="Figures" tiles={[]} figureBandAfterOnPhone figureBand={<section aria-label="Figures">Figures</section>}><section aria-label="Work">Work</section></DashboardPage>);
+    expect(screen.getByRole('region', { name: 'Figures' }).parentElement).toHaveClass('max-sm:order-1');
+    expect(screen.getByRole('region', { name: 'Work' }).parentElement).toHaveClass('max-sm:order-first');
   });
 
   it('joins KPI rows used as dashboard bands without a competing gutter', () => {

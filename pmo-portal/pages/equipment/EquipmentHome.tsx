@@ -43,10 +43,10 @@ const MachinesView: React.FC = () => {
       sectionNavigation={<EquipmentNavigation hours={false} />}
       headerSubtitle={formatDay(today)}
       countLine={!assets.isPending && !assets.isError && assets.total != null ? t('equipment:home.countLine', { count: assets.total, defaultValue: '{{count}} machines' }) : undefined}
-      pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {} } : undefined}
+      pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {}, allowEmpty: true } : undefined}
       paginationTotal={!assets.isPending && !assets.isError && rows.length === 0 ? 0 : undefined}
       paginationShown={0}
-      summary={!assets.isError ? <KPIRow dashboardCount={1} aria-label={t('equipment:home.machines', "Machines and today's status")}><KPITile icon="equipment" tone="blue" label={t('equipment:home.machines', "Machines and today's status")} value={assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null} testId="equipment-machine-total" /></KPIRow> : undefined}
+      summary={!assets.isError ? <KPIRow dashboardCount={1} aria-label={t('equipment:home.machineCount', 'Machines')}><KPITile icon="equipment" tone="blue" label={t('equipment:home.machineCount', 'Machines')} value={assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null} testId="equipment-machine-total" /></KPIRow> : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>

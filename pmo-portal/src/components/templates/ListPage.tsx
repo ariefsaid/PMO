@@ -113,6 +113,8 @@ export interface ListShowingConfig {
 export interface ListPageProps {
   /** Dashboard pages place their common header and figure row above the list surface. */
   dashboard?: boolean;
+  /** On phones, put the work list before a dashboard summary. */
+  dashboardFiguresAfterOnPhone?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -254,6 +256,7 @@ const BARE = 'border-0 bg-transparent shadow-none ring-0';
 
 export const ListPage: React.FC<ListPageProps> = ({
   dashboard = false,
+  dashboardFiguresAfterOnPhone = false,
   title,
   headingLevel = 1,
   embedded = false,
@@ -759,6 +762,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           header={<>{header}{sectionNavigation}</>}
           figuresLabel={extractNodeText(title) ?? ''}
           tiles={[]}
+          figureBandAfterOnPhone={dashboardFiguresAfterOnPhone}
           figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
         >
           {content}

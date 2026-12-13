@@ -109,8 +109,8 @@ const SalesPipeline: React.FC = () => {
       summary={ready && m.isDesktop ? (
         <div className="space-y-4">
           {figures}
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount />
+          <div className="grid items-start gap-4">
+          <div className="min-w-0 xl:max-w-sm"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount /></div>
           <div className="min-w-0">
             <PipelineFunnel projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
             {m.view === 'kanban' && <p className="mt-2 text-control text-muted-foreground">{boardCaption}</p>}
