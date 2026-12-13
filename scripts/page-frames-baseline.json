@@ -232,13 +232,6 @@
   "pmo-portal/pages/stock/StockReorder.tsx": {
     "<section aria-labelledby=\"reorder-panel-title\" className=\"mt-6 rounded-lg border border-border bg-card p-4\">": 1
   },
-  "pmo-portal/pages/stock/StockWorkOrderTransfer.tsx": {
-    "<li key={l.key} className=\"grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end\">": 1
-  },
-  "pmo-portal/pages/stock/StockWorkOrderTransferDetail.tsx": {
-    "{ret && <li className=\"rounded-lg border border-border p-3\"><Link className=\"font-medium hover:underline\" to={`/stock/documents/${ret.id}`}>{ret.number}</Link><span className=\"block text-sm text-muted-foreground\">{t('workOrderTransfer.returnHalf')}</span></li>}": 1,
-    "{iss && <li className=\"rounded-lg border border-border p-3\"><Link className=\"font-medium hover:underline\" to={`/stock/documents/${iss.id}`}>{iss.number}</Link><span className=\"block text-sm text-muted-foreground\">{t('workOrderTransfer.issueHalf')}</span></li>}": 1
-  },
   "pmo-portal/pages/stock/WorkOrderMaterialProgressBanner.tsx": {
     "<div role=\"status\" className=\"rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control text-warning-foreground\">": 1
   },

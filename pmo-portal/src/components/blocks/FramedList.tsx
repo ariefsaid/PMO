@@ -17,11 +17,13 @@ export const FramedList = React.forwardRef<HTMLUListElement, React.HTMLAttribute
 export const FramedListItem = React.forwardRef<HTMLLIElement, React.LiHTMLAttributes<HTMLLIElement> & {
   compact?: boolean;
   roomy?: boolean;
-}>(function FramedListItem({ compact = false, roomy = false, className, ...props }, ref) {
+  /** A larger plain frame lets the caller choose the row's internal layout. */
+  inset?: boolean;
+}>(function FramedListItem({ compact = false, roomy = false, inset = false, className, ...props }, ref) {
   return <li ref={ref} className={cn(
-    'flex flex-col rounded-md border border-border',
-    compact ? 'p-2' : 'p-2.5',
-    roomy ? 'gap-2' : 'gap-1',
+    inset ? 'rounded-lg border border-border p-3' : 'flex flex-col rounded-md border border-border',
+    !inset && (compact ? 'p-2' : 'p-2.5'),
+    !inset && (roomy ? 'gap-2' : 'gap-1'),
     className,
   )} {...props} />;
 });

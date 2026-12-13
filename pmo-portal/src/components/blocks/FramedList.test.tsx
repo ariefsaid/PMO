@@ -26,4 +26,11 @@ describe('FramedList', () => {
     expect(screen.getByRole('list', { name: 'Groups' })).toHaveClass('rounded-control', 'bg-card');
     expect(screen.getByRole('list', { name: 'Approvers' })).toHaveClass('rounded-lg');
   });
+
+  it('lets an inset row keep its own grid layout', () => {
+    render(<ul><FramedListItem inset className="grid gap-3"><button>Remove item</button></FramedListItem></ul>);
+    const row = screen.getByRole('listitem');
+    expect(row).toHaveClass('rounded-lg', 'p-3', 'grid');
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Remove item' }));
+  });
 });
