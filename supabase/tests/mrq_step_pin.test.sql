@@ -3,7 +3,7 @@
 -- Every denial asserts the errcode AND the message, so a different gate moving in front cannot pass it.
 begin;
 create extension if not exists pgtap;
-select plan(20);
+select plan(22);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('25980000-0000-0000-0000-00000000000a', 'Pin Org',       'IDR', 'Asia/Jakarta'),
@@ -124,12 +124,16 @@ select pg_temp._to_step3((select v from t_ids where k = 'r2'));
 select pg_temp._as('25980000-0000-0000-0000-0000000000a1');
 select public.mrq_set_stand_in('25980000-0000-0000-0000-0000000000a5', '25980000-0000-0000-0000-0000000000a7', current_date - 1, current_date + 1);
 select pg_temp._as('25980000-0000-0000-0000-0000000000a7');
+select is((select count(*)::int from mrq_waiting_for_me() where request_id = (select v from t_ids where k = 'r2')),
+  0, 'A stand-in for another person does not see the pinned step');
 select throws_ok($$ select public.mrq_decide_step((select v from t_ids where k = 'r2'), 3, 'approve') $$, '42501',
   'MRQ_NOT_PINNED: this step is pinned to another approver on this project',
   'AC-MRQ-018 a stand-in for a different Finance person cannot decide the pinned step');
 select pg_temp._as('25980000-0000-0000-0000-0000000000a1');
 select public.mrq_set_stand_in('25980000-0000-0000-0000-0000000000a6', '25980000-0000-0000-0000-0000000000a7', current_date - 1, current_date + 1);
 select pg_temp._as('25980000-0000-0000-0000-0000000000a7');
+select is((select acting_for from mrq_waiting_for_me() where request_id = (select v from t_ids where k = 'r2')),
+  '25980000-0000-0000-0000-0000000000a6'::uuid, 'The queue identifies the pinned person represented by a stand-in');
 select lives_ok($$ select public.mrq_decide_step((select v from t_ids where k = 'r2'), 3, 'approve', null, '25980000-0000-0000-0000-000000000801') $$,
   'AC-MRQ-018 the pinned person''s stand-in decides it');
 select is((select acted_for from material_request_steps where request_id = (select v from t_ids where k = 'r2') and position = 3),
