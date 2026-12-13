@@ -6,7 +6,8 @@ import * as progress from '@/src/lib/db/progressBilling';
 import * as acceptances from '@/src/lib/db/workOrderAcceptances';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
-import { milestoneRepository, workOrderRepository, progressBillingRepository, workOrderAcceptanceRepository } from './workOrders';
+import { workOrderRepository, progressBillingRepository, workOrderAcceptanceRepository } from './workOrders';
+import { milestoneRepository } from './milestones';
 import { itDelegates } from './__tests__/delegation';
 
 vi.mock('@/src/lib/db/milestones');

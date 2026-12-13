@@ -104,7 +104,7 @@ export const repositories: Repositories = {
     { list: true, add: true, rename: true, setArchived: true }),
   comment: lazyRepository(() => import('./comments').then((module) => module.commentRepository),
     { list: true, create: true, archive: true }),
-  milestone: lazyRepository(() => import('./workOrders').then((module) => module.milestoneRepository),
+  milestone: lazyRepository(() => import('./milestones').then((module) => module.milestoneRepository),
     { list: true, deliveryForProjects: true, deliverySummaryForProjects: true, managementOverviewForProjects: true, milestoneDatesForProjects: true, create: true, update: true, delete: true, setTaskMilestone: true, listTaskGroups: true, createTaskGroup: true, updateTaskGroup: true, deleteTaskGroup: true }),
   workOrder: lazyRepository(() => import('./workOrders').then((module) => module.workOrderRepository),
     { listOpenForHome: true, claimDocuments: true, list: true, listAll: true, get: true, create: true, importBatch: true, update: true, setValue: true, transition: true, cancel: true, reopen: true, listCandidateRecords: true, drawdown: true, billing: true, billedMonths: true, unbilled: true, acceptanceAge: true }),
