@@ -92,8 +92,14 @@ beforeEach(() => {
 });
 
  afterEach(() => vi.unstubAllGlobals());
- it('keeps contract job actions mounted without scrolling when IntersectionObserver is available', async () => {
- vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+ it('mounts the contract job actions without scrolling when their slot is already near the viewport', async () => {
+ // A slot at the top of the page reports itself near the viewport as soon as it is observed.
+ vi.stubGlobal('IntersectionObserver', class {
+   private cb: (entries: { isIntersecting: boolean }[]) => void;
+   constructor(cb: (entries: { isIntersecting: boolean }[]) => void) { this.cb = cb; }
+   observe() { this.cb([{ isIntersecting: true }]); }
+   disconnect() {}
+ });
  render(<FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area='contract' setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider>);
  expect(await screen.findByRole('button', { name: 'New claim' })).toBeVisible();
  expect(screen.getByTestId('contract-order-list')).toHaveAttribute('data-visible', 'false');
