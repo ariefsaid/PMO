@@ -46,6 +46,16 @@ it('#3063 starts the record, allocation and contract-line reads together in the 
   expect(reads.acceptances).not.toHaveBeenCalled();
 });
 
+it('preloads only the order for the Checks entry until its header has painted', async () => {
+  const qc = client();
+  preloadWorkOrder(qc, 'org', 'w1', { primaryOnly: true });
+  await vi.waitFor(() => expect(reads.wo).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(qc.getQueryData(workOrderQuery('org', 'w1').queryKey)).toEqual({ id: 'w1', project_id: 'p1' }));
+  expect(reads.allocations).not.toHaveBeenCalled();
+  expect(reads.acceptances).not.toHaveBeenCalled();
+  qc.clear();
+});
+
 it('seeds the cache keys the page hooks subscribe to (record, allocations, this order\'s contract lines)', async () => {
   const qc = client();
   preloadWorkOrder(qc, 'org', 'w1');

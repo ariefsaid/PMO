@@ -123,7 +123,7 @@ interface RouteDataContext {
 
 interface PreloadRule {
   path: string;
-  data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
+  data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams, hash?: string) => void;
 }
 
 /** Activity opens with history; other tabs start their shared header reads. */
@@ -177,19 +177,23 @@ const PRELOAD_RULES: PreloadRule[] = [
             if (projectId)
                 preloadProjectOverview(client, orgId, projectId, overviewAccess);
         } },
-    { path: '/work-orders/:id/:area', data: ({ id }, { orgId, client }) => {
+    { path: '/work-orders/:id/:area', data: ({ id, area }, { orgId, client }) => {
             if (id)
-                preloadWorkOrder(client, orgId, id);
+                preloadWorkOrder(client, orgId, id, { primaryOnly: ['checks', 'inspections', 'closeout'].includes(area ?? '') });
         } },
-    { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => {
+    { path: '/work-orders/:id', data: ({ id }, { orgId, client }, _search, hash) => {
             if (id)
-                preloadWorkOrder(client, orgId, id);
+                preloadWorkOrder(client, orgId, id, { primaryOnly: isWorkOrderChecksHash(hash ?? '') });
         } },
     { path: '/tasks/:id', data: ({ id }, { orgId, client }) => {
             if (id)
                 preloadTask(client, orgId, id);
         } }
 ];
+
+const isWorkOrderChecksHash = (hash: string): boolean => /^#wo-(checks|inspections|closeout)$/.test(hash);
+const preloadHref = (pathname: string, search: string, hash: string): string =>
+  pathname + search + (/^\/work-orders\/[^/]+\/?$/.test(pathname) && isWorkOrderChecksHash(hash) ? hash : '');
 
 /** Start code immediately; identity-scoped data is available only inside the authenticated shell. */
 // eslint-disable-next-line react-refresh/only-export-components -- shared navigation entry point
@@ -200,7 +204,8 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
   if (context && rule?.data) {
     const match = matchPath(rule.path, normalizePath(pathname));
     const [, search] = pathname.split('#', 1)[0].split('?', 2);
-    if (match) rule.data(match.params, context, new URLSearchParams(search));
+    const hash = pathname.includes('#') ? `#${pathname.split('#', 2)[1]}` : '';
+    if (match) rule.data(match.params, context, new URLSearchParams(search), hash);
   }
 }
 
@@ -209,8 +214,8 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
 export function subscribeToRoutePreloads(router: DataRouter, preload: (href: string) => void): () => void {
   let previousHref: string | undefined;
   const onRoute = ({ navigation, location }: RouterState) => {
-    const { pathname, search } = navigation.location ?? location;
-    const href = pathname + search;
+    const { pathname, search, hash } = navigation.location ?? location;
+    const href = preloadHref(pathname, search, hash);
     if (href === previousHref) return;
     previousHref = href;
     preload(href);
@@ -552,7 +557,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
   const priceVisibilityReady = React.useSyncExternalStore(subscribeHidePrices, isPriceVisibilityResolved, () => false);
   const location = useLocation();
-  const { pathname, search } = location;
+  const { pathname, search, hash } = location;
   const router = React.useContext(AppRouterContext);
   const { currentUser, session, loading } = useAuth();
   const orgId = currentUser?.org_id;
@@ -582,8 +587,8 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
 
   // Standalone shell renders can still use a declarative router.
   useEffect(() => {
-    if (!router) preload(pathname + search);
-  }, [router, pathname, search, preload]);
+    if (!router) preload(preloadHref(pathname, search, hash));
+  }, [router, pathname, search, hash, preload]);
 
   // A2: Read panel open-state controls from AgentRuntimeProvider context.
   // These are stable callbacks (never change identity), safe to use here.
