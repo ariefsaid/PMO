@@ -144,7 +144,7 @@ export const ProcurementQuotesTab: React.FC<QuotesTabProps> = ({ p, selectedQuot
   );
 };
 
-export const ProcurementDetailsTab: React.FC<{ rows: DetailRow[]; canEditHeader: boolean; onEdit: () => void; onOverview?: () => void; extra?: React.ReactNode }> = ({ rows: detailRows, canEditHeader, onEdit, onOverview, extra }) => {
+export const ProcurementDetailsTab: React.FC<{ rows: DetailRow[]; canEditHeader: boolean; onEdit: () => void; extra?: React.ReactNode }> = ({ rows: detailRows, canEditHeader, onEdit, extra }) => {
   const { t } = useTranslation();
   return (
     <Card data-testid="procurement-detail-dl"><CardHead>{t('procurementRecord:tabs.details', 'Details')}</CardHead><CardPad>
@@ -152,7 +152,6 @@ export const ProcurementDetailsTab: React.FC<{ rows: DetailRow[]; canEditHeader:
         {detailRows.map((row) => <div key={row.label}><dt className="text-sm font-semibold text-muted-foreground">{row.label}</dt><dd className="mt-0.5 text-sm">{row.value}</dd></div>)}
         {extra}
       </dl>
-      {onOverview && <Button className="mt-4" variant="outline" onClick={onOverview}>{t('procurementRecord:details.viewOverview', 'View overview')}</Button>}
       {canEditHeader && <Button className="mt-4" variant="outline" onClick={onEdit}>{t('procurementRecord:editDetails', 'Edit details')}</Button>}
     </CardPad></Card>
   );

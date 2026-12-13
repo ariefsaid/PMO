@@ -557,12 +557,11 @@ describe('Procurement record floor controls', () => {
     expect(currentRoute()).toHaveTextContent(`/procurement/proc-001/${tab}`);
   });
 
-  it('keeps overview facts out of the details tab and offers a way back to them', async () => {
+  it('lists the detail rows on the details tab, as on dev', () => {
     renderPage('proc-001', 'details');
     const panel = screen.getByTestId('procurement-tabpanel-details');
-    expect(within(panel).queryByText('Project')).not.toBeInTheDocument();
-    await userEvent.click(within(panel).getByRole('button', { name: /view overview/i }));
-    expect(screen.getByTestId('procurement-tabpanel-overview')).toBeInTheDocument();
+    expect(within(panel).getByTestId('procurement-detail-dl').querySelectorAll('dt').length).toBeGreaterThan(1);
+    expect(within(panel).queryByRole('button', { name: /view overview/i })).not.toBeInTheDocument();
   });
 
   it('floor: Timeline record expansion shows its attached file actions', async () => {
