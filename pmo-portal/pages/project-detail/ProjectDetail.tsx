@@ -182,7 +182,8 @@ const ProjectDetailBody: React.FC = () => {
   // AC-PERF-007/008: the Overview's summaries arrive in one request, in parallel with the project; leaf hooks mount
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
-  const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
+  const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady && (moneyInScope || Boolean(project)), moneyInScope);
   // The Tasks tab only needs the route ID, so start its shared read with the project record.
   useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
   // Other tabs start the shared position with the project; Budget waits until its lines paint.
@@ -190,7 +191,6 @@ const ProjectDetailBody: React.FC = () => {
   const { updateHeader } = useProjectMutations();
   const pipelineGroup = project ? projectStatusGroup(project.status as never) : null;
   const isPipelineRecord = pipelineGroup === 'pipeline' || pipelineGroup === 'lost';
-  const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
   const primaryActionAllowed = moneyInScope && area === 'overview';
   const chaseOnly = area === 'contract';
   const { toast } = useToast();
