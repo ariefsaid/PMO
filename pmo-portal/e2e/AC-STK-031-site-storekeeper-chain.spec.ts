@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
+import { revealDeferredSlots } from './support/contractWork';
 
 test.setTimeout(180_000);
 
@@ -73,6 +74,7 @@ test('AC-STK-031: an Engineer keeping only the site is refused at central; the c
     await expect(page.getByRole('row').filter({ hasText: kind }).first(), `the PM sees the ${kind} on the trace`).toBeVisible();
   }
   await page.goto(`/projects/${SEED_PROJECT_ID}/materials`);
+  await revealDeferredSlots(page); // the movements ledger mounts when it nears the viewport
   await expect(page.getByRole('region', { name: 'Movements' }).getByRole('row').filter({ hasText: item.code }).filter({ hasText: work.item_code }), 'the project Materials tab lists the issue').toBeVisible();
 
   // An Engineer who keeps no warehouse is offered no movement.
