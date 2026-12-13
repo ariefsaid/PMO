@@ -95,11 +95,12 @@ const SalesPipeline: React.FC = () => {
     : t('sales:boardChanceCaption', '% = chance to win');
   const figures = <PipelineFigures figures={pf} openCount={m.openProjects.length} attentionCount={attentionDeals(m).length} unavailable={unavailable} t={t} />;
   return (
+    <div data-first-content={m.open.isPending || (m.scope === 'Won' && m.wonQ.isPending) || ((m.scope === 'Lost' || m.scope === 'Needs attention') && m.lostQ.isPending) ? 'pending' : 'ready'}>
     <FigureScope>
     <ListPage
       forceFrame
       title={t('shell.nav.sales', 'Sales Pipeline')}
-      countLine={ready ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
+      countLine={ready && m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       headerSubtitle={<FigureHiddenLine compact />}
       primaryAction={<NewProjectButton m={m} />}
@@ -128,7 +129,7 @@ const SalesPipeline: React.FC = () => {
         ariaLabel: t('sales.viewToggleLabel', 'Pipeline view'),
         variant: 'segmented',
       }}
-      exportImport={m.state !== 'loading' ? { content: <SalesExport m={m} /> } : undefined}
+      exportImport={m.state !== 'loading' && m.resultsComplete ? { content: <SalesExport m={m} /> } : undefined}
       searchConfig={m.state !== 'loading' ? {
         value: m.search,
         onChange: m.setSearch,
@@ -175,7 +176,7 @@ const SalesPipeline: React.FC = () => {
         ],
       } : undefined}
       columnsConfig={m.state !== 'loading' && m.view === 'table' ? columnVisibility.columnsConfig : undefined}
-      showing={m.state !== 'loading' ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
+      showing={m.state !== 'loading' && m.allResultsComplete ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
     >
       <SalesKanbanBoardTaxBasisContext.Provider value={summarizesOpenExclusiveTaxBasis}>
         <DealResults
@@ -201,6 +202,7 @@ const SalesPipeline: React.FC = () => {
       <DealPreview m={m} deal={preview} onClose={() => setPreview(null)} />
     </ListPage>
     </FigureScope>
+    </div>
   );
 };
 
