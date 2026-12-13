@@ -18,6 +18,15 @@ export interface CaptureSource {
   needsUndo?: CaptureHold[]; recordedByPmo?: boolean; familyIncomplete?: boolean; reference?: string | null; supplierReference?: string | null; supplierName?: string | null; date?: string | null; description?: string | null; lines?: CaptureLine[] | null; missing?: string[];
 }
 export interface CaptureLedgerLine { id: string; sourceId: string; currency: string; projectId: string | null; documentId: string | null; amountMinor: string; kind: CaptureKind; classification: 'mapped' | 'capital_spending' | 'overhead' | 'unmapped' | 'unknown' }
+/** A repeated identity resolves to its first occurrence, like Array.find. */
+export function indexCaptureById<T extends { id: string }>(items: readonly T[]): Map<string, T> {
+  const result = new Map<string, T>();
+  for (const item of items) {
+    const id = item.id;
+    if (!result.has(id)) result.set(id, item);
+  }
+  return result;
+}
 /** Keep the ledger's original order within each requested project. */
 export function groupCaptureLinesByProject<T extends { projectId: string | null }>(ids: readonly string[], lines: readonly T[]): Map<string, T[]> {
   const grouped = new Map(ids.map(id => [id, [] as T[]]));

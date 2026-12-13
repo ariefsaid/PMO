@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, proposeCapture, reconcileCapture, revisionsMatch } from './captureHistory';
+import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, indexCaptureById, proposeCapture, reconcileCapture, revisionsMatch } from './captureHistory';
 
 const source = (id: string, extra = {}) => ({ id, sourceId: 'binding', version: 'v1', kind: 'supplier_invoice' as const, state: 'invoiced' as const, projectIds: ['p'], supplierId: 's', currency: 'USD', faceMinor: '100', faceScale: 2, lines: [], familyId: 'f', purchaseId: null, ...extra });
 
@@ -57,6 +57,26 @@ describe('#2286 purchase report project lines', () => {
     const groups = groupCaptureLinesByProject(projects, lines);
     expect(groups.get('0')).toHaveLength(15);
     expect(reads).toBeLessThanOrEqual(30_000);
+  });
+});
+
+describe('#2286 purchase report identity lookup', () => {
+  it('keeps the first matching row, like a direct lookup', () => {
+    const first = { id: 'a', value: 'first' };
+    const rows = [first, { id: 'a', value: 'later' }, { id: 'b', value: 'other' }];
+    const index = indexCaptureById(rows);
+    expect(index.get('a')).toBe(first);
+    expect(index.get('missing')).toBeUndefined();
+  });
+
+  it('reads each of 1,000 source identities a bounded number of times', () => {
+    let reads = 0;
+    const rows = Array.from({ length: 1000 }, (_, id) => ({
+      get id() { reads += 1; return String(id); },
+    }));
+    const index = indexCaptureById(rows);
+    expect(index.size).toBe(1000);
+    expect(reads).toBeLessThanOrEqual(2000);
   });
 });
 

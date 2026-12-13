@@ -3,7 +3,7 @@ import { verifyCallerJwt, jwksFromUrl, type JwksResolver } from '../../../pmo-po
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 import { captureAdapterForOrg } from '../_shared/captureAdapterForOrg.ts';
 import type { CaptureLedgerEvidence } from '../../../pmo-portal/src/lib/adapterSeam/captureAdapter.ts';
-import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, proposeCapture, reconcileCapture, toMinorUnits, type CaptureSource, type CaptureLedgerLine, type CaptureKind } from '../../../pmo-portal/src/lib/adapterSeam/captureHistory.ts';
+import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, indexCaptureById, proposeCapture, reconcileCapture, toMinorUnits, type CaptureSource, type CaptureLedgerLine, type CaptureKind } from '../../../pmo-portal/src/lib/adapterSeam/captureHistory.ts';
 
 
 let jwks: JwksResolver | null = null;
@@ -154,6 +154,7 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
   const { data: finalWitness, error: finalWitnessError } = await caller.rpc('purchase_capture_source_page', { p_cursor: null, p_project_id: projectId, p_limit: 1 });
   if (finalWitnessError || typeof finalWitness?.revision !== 'string' || finalWitness.revision !== docs.generation) missing.push('generation_changed');
   const sources: CaptureSource[] = docs.items.map(row => adapter.mapSource(row, binding.id, precision));
+  const sourceById = indexCaptureById(sources);
   const classifications = classifyCaptureSources(sources, ledger.items);
   const complete = docs.complete && ledger.complete && missing.length === 0;
   const proposals = proposeCapture(sources, projectId as string | null, { sourceId: binding.id, generation: docs.generation ?? '', accountScope: 'budget_map', complete, classifications });
@@ -161,7 +162,7 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
     if (!complete) return (missing.includes('precision_changed') ? null : await storedResult()) ?? json({ complete: false, missing: [...new Set(missing)], proposals, revision: docs.generation, request_id: body.requestId, ...feed, ...sourceSettings, erp_write: false });
     const families = new Map<string, typeof proposals>();
     for (const proposal of proposals) {
-      const source = sources.find(item => item.id === proposal.id);
+      const source = sourceById.get(proposal.id);
       if (!source?.familyId) continue;
       const family = families.get(source.familyId) ?? [];
       family.push(proposal); families.set(source.familyId, family);
@@ -210,6 +211,7 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
   const projectIds = projectId ? [projectId as string] : [...new Set([...sources.flatMap(source => source.projectIds), ...ledger.items.flatMap(line => line.projectId ? [line.projectId] : []),
     ...assignments.flatMap(item => item.projectId ? [item.projectId] : [])])];
   const projectLines = groupCaptureLinesByProject(projectIds, ledger.items);
+  const ledgerById = indexCaptureById(ledger.items);
   // An invoice with an active decision is listed under that decision, not as unassigned.
   const decided = new Set(assignments.map(item => item.sourceId));
   const reports = projectIds.map(id => {
@@ -232,10 +234,11 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
     const report = reconcileCapture({ scope: { sourceId: binding.id, projectId: id, currency: health?.ledger_currency ?? '', scale: ledgerScale ?? -1,
       accountScope: 'budget_map', generation: docs.generation ?? '', asOf: health?.ledger_started_at ?? '' }, complete: complete && missing.length === 0,
       documents: [...sources.filter(source => source.projectIds.includes(id)), ...journalDocs], lines: mappedLines, ledgerGeneration: ledger.generation ?? '' });
+    const mappedById = indexCaptureById(mappedLines);
     const describe = (entry: { id: string; amountMinor: string; reason: string }) => {
-      const line = ledger.items.find(item => item.id === entry.id);
-      const document = sources.find(source => source.id === line?.documentId);
-      return { ...entry, kind: mappedLines.find(item => item.id === entry.id)?.kind ?? 'other',
+      const line = ledgerById.get(entry.id);
+      const document = line?.documentId ? sourceById.get(line.documentId) : undefined;
+      return { ...entry, kind: mappedById.get(entry.id)?.kind ?? 'other',
         state: document?.state ?? ((line?.kind ?? 'other') === 'journal' ? 'posted' : 'unknown'), source: line?.reference ?? null };
     };
     const assigned = assignments.filter(item => item.projectId === id);
@@ -261,9 +264,10 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
   // An unassigned invoice that bills exactly one order names that order, so the order and its invoices can be placed as one family (#2277).
   const orderByFamily = new Map(sources.filter(source => source.kind === 'order' && source.familyId).map(source => [source.familyId, source.id]));
   const orderOf = (source: (typeof sources)[number]): string | null => source.familyId?.startsWith('order:') ? orderByFamily.get(source.familyId) ?? null : null;
+  const proposalById = indexCaptureById(proposals);
   const unassignedDocuments = sources.filter(source => source.projectIds.length === 0 && !decided.has(source.id)).map(source => ({ id: source.id,
     kind: source.kind, state: source.state, source: source.reference ?? null,
-    reason: proposals.find(proposal => proposal.id === source.id)?.reason ?? 'project_unmapped',
+    reason: proposalById.get(source.id)?.reason ?? 'project_unmapped',
     ...(source.kind === 'supplier_invoice' ? { order_source_id: orderOf(source) } : {}) }));
   return json({ complete: complete && missing.length === 0 && unassigned.length === 0 && reports.every(report => report.complete), revision: docs.generation,
     ...(body.action === 'preview' ? { proposals } : {}), reports, ...(assignmentRows === null ? {} : { assignments }), unassigned, other_unassigned: otherUnassigned, unassigned_documents: unassignedDocuments, missing: [...new Set(missing)], ...feed, ...sourceSettings, erp_write: false });
