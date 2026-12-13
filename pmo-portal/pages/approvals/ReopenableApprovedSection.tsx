@@ -1,3 +1,4 @@
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
@@ -96,10 +97,9 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
         { days: String(REOPENABLE_WINDOW_DAYS) },
       )}
     >
-      <details open={!hasPending} className="rounded-lg border border-border/70 px-3 py-2">
-        <summary className="cursor-pointer text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {t('approvals.reopen.heading', 'Approved history and corrections')} <span className="tabular text-muted-foreground">{data.length}</span> <span className="text-control font-normal text-muted-foreground">({t('approvals.reopen.window', 'last {{days}} days', { days: String(REOPENABLE_WINDOW_DAYS) })})</span>
-        </summary>
+      <DisclosurePanel open={!hasPending} label={<>
+        {t('approvals.reopen.heading', 'Approved history and corrections')} <span className="tabular text-muted-foreground">{data.length}</span> <span className="text-control font-normal text-muted-foreground">({t('approvals.reopen.window', 'last {{days}} days', { days: String(REOPENABLE_WINDOW_DAYS) })})</span>
+      </>}>
         <div className="mt-2 space-y-1.5">
         {data.map((row) => {
           // The SAME two pieces of evidence the RPC's precondition weighs (migration 0151 §A): a live
@@ -238,7 +238,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
           );
         })}
         </div>
-      </details>
+      </DisclosurePanel>
 
       {/* ⚑ SHOULD-FIX 1 — the attestation confirm. Reason-required (the confirm is gated until the
           textarea is non-empty, matching the RPC's own P0001 refusal on an empty reason). Nothing
