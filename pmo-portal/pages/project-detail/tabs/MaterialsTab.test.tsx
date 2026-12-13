@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -55,6 +55,27 @@ describe('Project Materials tab', () => {
     view.rerender(page(true));
     expect(await screen.findByText('Nothing posted yet')).toBeInTheDocument();
     expect(reports.ledgerPage).toHaveBeenCalled();
+  });
+  it('starts the movement reads only when the ledger approaches the viewport', async () => {
+    let notify: IntersectionObserverCallback | undefined;
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      master.listKeepers.mockResolvedValue([]);
+      renderTab('Admin');
+      expect(await screen.findByText('No material issued to this project in these months')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Movements' })).toBeInTheDocument();
+      expect(reports.ledgerPage).not.toHaveBeenCalled();
+      act(() => notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      expect(await screen.findByText('Nothing posted yet')).toBeInTheDocument();
+      expect(reports.ledgerPage).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
   });
   it('T8 renders inside the list page template with the issue action in its header', async () => {
     master.listKeepers.mockResolvedValue([]);

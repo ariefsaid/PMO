@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -115,7 +115,7 @@ vi.mock('@/src/lib/repositories/budgetProjection', async (importOriginal) => {
 });
 
 import ProjectBudget from './ProjectBudget';
-import { fetchBudgetComparison } from '@/src/lib/repositories/budgetProjection';
+import { fetchBudgetComparison, fetchBudgetPushStatus } from '@/src/lib/repositories/budgetProjection';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { BudgetVersionWithItems } from '@/src/lib/db/budgets';
 import { buildBudgetSummaryRows, committedTotal } from '@/src/lib/budget/budgetModel';
@@ -191,6 +191,50 @@ beforeEach(() => {
 });
 
 describe('ProjectBudget Option A', () => {
+  it('waits to read accounting status until the versions card approaches the viewport', async () => {
+    let notify: IntersectionObserverCallback | undefined;
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      state.role = 'Finance';
+      state.versions.data = [active() as unknown as BudgetVersionWithItems];
+      renderPage();
+      expect(screen.getByRole('region', { name: 'Budget versions' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Manage versions' })).toBeInTheDocument();
+      expect(fetchBudgetPushStatus).not.toHaveBeenCalled();
+      act(() => notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      await waitFor(() => expect(fetchBudgetPushStatus).toHaveBeenCalledExactlyOnceWith('p-1'));
+      expect(await screen.findByText('Not enforced')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('loads the enforcement detail when opened before the versions card comes near', async () => {
+    class Observer { observe() {} disconnect() {} unobserve() {} takeRecords() { return []; } }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      state.role = 'Finance';
+      state.versions.data = [active() as unknown as BudgetVersionWithItems];
+      state.pushRows = [{ pushState: 'unstamped-activation', fiscalYear: 'FY-2026' }];
+      renderPage();
+      expect(fetchBudgetPushStatus).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByText('Sources and budget enforcement'));
+      expect(await screen.findByText(/Clone the active version or edit the existing draft/)).toBeInTheDocument();
+      expect(fetchBudgetPushStatus).toHaveBeenCalledExactlyOnceWith('p-1');
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('does not read accounting status when there is no active version', async () => {
+    state.role = 'Finance';
+    state.versions.data = [];
+    renderPage();
+    await act(async () => {});
+    expect(screen.getByRole('region', { name: 'Budget versions' })).toBeInTheDocument();
+    expect(fetchBudgetPushStatus).not.toHaveBeenCalled();
+  });
   it('shows the existing unbounded budget-used percentage beside spent when over budget', () => {
     state.versions.data = [active() as unknown as BudgetVersionWithItems];
     state.position.spent = 104;
