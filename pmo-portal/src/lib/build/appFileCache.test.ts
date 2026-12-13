@@ -47,6 +47,7 @@ describe('appFileCache build step (#3027)', () => {
     expect(isHashedBuildFile('/assets/a-ABCDEFGH.js.map')).toBe(false);
     expect(isHashedBuildFile('/locales/en/common.json')).toBe(false);
     expect(isHashedBuildFile('/rest/v1/projects')).toBe(false);
+    expect(isHashedBuildFile('/auth/v1/token')).toBe(false);
     expect(isHashedBuildFile('/fonts/inter.woff2')).toBe(false);
   });
 

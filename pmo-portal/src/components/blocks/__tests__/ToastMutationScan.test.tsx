@@ -16,10 +16,17 @@ describe('toast placement does not scan the whole document for unrelated changes
     const view = render(<Host open={false} />);
     const toast = document.querySelector<HTMLElement>('[data-toast-container]')!;
     const scan = vi.spyOn(document, 'querySelectorAll');
+    const nodes: HTMLDivElement[] = [];
     await act(async () => {
-      for (let i = 0; i < 20; i += 1) document.body.append(document.createElement('div'));
+      for (let i = 0; i < 20; i += 1) {
+        const node = document.createElement('div');
+        nodes.push(node);
+        document.body.append(node);
+      }
       await Promise.resolve();
     });
+    expect(scan.mock.calls.filter(([selector]) => selector.includes('aria-modal'))).toHaveLength(0);
+    await act(async () => { nodes.forEach((node) => node.remove()); await Promise.resolve(); });
     expect(scan.mock.calls.filter(([selector]) => selector.includes('aria-modal'))).toHaveLength(0);
 
     view.rerender(<Host open />);

@@ -183,6 +183,7 @@ describe('#2105 the poll runs only while a survey could still appear', () => {
     h.createdAt = '2026-11-05T00:00:00Z';
     mount();
     expect(vi.getTimerCount()).toBe(polling - 1);
+    expect(h.wanted).toEqual({ firstFlow: false, nps: false });
   });
 
   it('stops polling once the survey is shown', async () => {
