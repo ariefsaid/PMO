@@ -6,12 +6,12 @@ import type { BudgetReadinessIssue } from '@/src/lib/budget/budgetGate';
 import type { BudgetVersionWithItems } from '@/src/lib/db/budgets';
 import type { DistributionReadinessStatus } from './DistributionGrid';
 
-export function useBudgetReadiness(draftVersion: BudgetVersionWithItems | undefined, currentUserId: string | null, hasOpenLineBuffers: boolean, distributionStatus: DistributionReadinessStatus = 'current') {
+export function useBudgetReadiness(draftVersion: BudgetVersionWithItems | undefined, currentUserId: string | null, hasOpenLineBuffers: boolean, distributionStatus: DistributionReadinessStatus = 'current', enabled = true) {
   const { t } = useTranslation('finance');
   const can = usePermission();
-  const activationPrecheckQuery = useBudgetActivationPrecheck(draftVersion?.id);
+  const activationPrecheckQuery = useBudgetActivationPrecheck(enabled ? draftVersion?.id : undefined);
   const activationPrecheck = activationPrecheckQuery.data;
-  const activationModeQuery = useBudgetActivationMode(draftVersion?.id);
+  const activationModeQuery = useBudgetActivationMode(enabled ? draftVersion?.id : undefined);
   const readinessMessages: string[] = [];
   const wholeProjectDistributionReady = draftVersion?.budget_mode !== 'whole_project' || distributionStatus === 'current';
   if (draftVersion?.budget_mode === 'whole_project' && distributionStatus !== 'current') {
