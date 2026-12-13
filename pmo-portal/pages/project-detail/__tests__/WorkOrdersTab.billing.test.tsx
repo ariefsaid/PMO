@@ -29,7 +29,15 @@ const h = vi.hoisted(() => ({
   routeReady: true,
   synced: true,
   role: 'Finance' as string,
+  contractTasks: vi.fn(),
+  contractAlerts: vi.fn(),
+  contractVariations: vi.fn(),
+  listOptions: vi.fn(),
+  ageRequests: vi.fn(),
 }));
+vi.mock('@/src/lib/repositories/contractOrderReads', () => ({ contractOrderReads: {
+  tasks: h.contractTasks, alerts: h.contractAlerts, variations: h.contractVariations,
+} }));
 // #1457: the invoice-overdue figure is bounded by the org's business day (fixed here per test file).
 vi.mock('@/src/components/tasks/WorkOrderOpenTasks', () => ({ WorkOrderOpenTasks: () => null }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
@@ -66,7 +74,7 @@ vi.mock('@/src/hooks/useBillingStages', () => ({
   useBillingStageMutations: () => ({ attachDocument: { mutateAsync: vi.fn(), isPending: false }, completeStage: { mutateAsync: vi.fn(), isPending: false } }),
   useStagesIncompleteReason: () => async (claimId: string) => `stages left on ${claimId}: Job sheet`,
 }));
-vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => h.billing, useWorkOrderAcceptanceAge: () => h.age }));
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => h.billing, useWorkOrderAcceptanceAge: (id: string, enabled: boolean) => { h.ageRequests(id, enabled); return h.age; } }));
 vi.mock('@/src/hooks/useRevenue', () => ({ useSalesInvoices: () => h.invoices }));
 vi.mock('@/src/hooks/useErpItemOptions', () => ({ useErpItemOptions: () => ({ connected: h.erpConnected }) }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => h.mode }));
@@ -93,7 +101,7 @@ import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // inside the shared test query client; the lists themselves read quiet defaults here.
 vi.mock('@/src/lib/repositories/workOrderLists', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories/workOrderLists')>();
-  return { ...actual, workOrderListRepository: { ...actual.workOrderListRepository, list: async () => [] } };
+  return { ...actual, workOrderListRepository: { ...actual.workOrderListRepository, list: h.listOptions } };
 });
 const WorkOrdersTabInClient = (props: React.ComponentProps<typeof WorkOrdersTab>) => (
   <QueryClientTestProvider><WorkOrdersTab {...props} /></QueryClientTestProvider>
@@ -129,6 +137,11 @@ const RouteSearch = () => {
 };
 
 beforeEach(() => {
+  h.contractTasks.mockReset().mockResolvedValue([]);
+  h.contractAlerts.mockReset().mockResolvedValue({ warnings: {}, counts: {} });
+  h.contractVariations.mockReset().mockResolvedValue([]);
+  h.listOptions.mockReset().mockResolvedValue([]);
+  h.ageRequests.mockClear();
   h.list = { data: [wo()], isPending: false, isError: false, refetch: vi.fn() };
   h.billing = { data: [bill()], isPending: false, isError: false, refetch: vi.fn() };
   h.age = { data: [], isPending: false, isError: false, refetch: vi.fn() };
@@ -148,6 +161,32 @@ beforeEach(() => {
 });
 
 describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
+  it('does not read order-card alerts and variations when the contract page has no order cards', async () => {
+    render(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" showOrderList={false} /></ToastProvider></MemoryRouter>);
+    await waitFor(() => expect(h.reconciliation).toHaveBeenCalled());
+    expect(h.contractTasks).not.toHaveBeenCalled();
+    expect(h.contractAlerts).not.toHaveBeenCalled();
+    expect(h.contractVariations).not.toHaveBeenCalled();
+    expect(h.listOptions).not.toHaveBeenCalled();
+    expect(h.ageRequests).toHaveBeenLastCalledWith('p1', false);
+  });
+  it('still reads order-card alerts and variations on the orders list', async () => {
+    render(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" /></ToastProvider></MemoryRouter>);
+    await waitFor(() => {
+      expect(h.contractTasks).toHaveBeenCalledWith(['wo-1']);
+      expect(h.contractAlerts).toHaveBeenCalledWith(['wo-1']);
+      expect(h.contractVariations).toHaveBeenCalledWith(['wo-1']);
+      expect(h.listOptions).toHaveBeenCalledTimes(2);
+      expect(h.ageRequests).toHaveBeenLastCalledWith('p1', true);
+    });
+  });
+  it('loads area and group options when a Contract deep link opens an order', async () => {
+    render(<MemoryRouter initialEntries={['/?open=wo-1&openType=workOrder']}><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" showOrderList={false} /></ToastProvider></MemoryRouter>);
+    await waitFor(() => {
+      expect(h.listOptions).toHaveBeenCalledWith('area');
+      expect(h.listOptions).toHaveBeenCalledWith('group');
+    });
+  });
   it('opens a claim from the project SPK action link', async () => {
     h.projectBilling = { data: {
       currency: 'USD', contractNet: 500_000, workBilled: 0, dpBilled: 0, dpRecovered: 0, notSubmitted: 0,
