@@ -90,7 +90,8 @@ vi.mock('@/src/hooks/useDocuments', () => ({
 vi.mock('../tabs/BudgetTab', async () => {
   const { useBudgetFirstContent } = await import('../BudgetFirstContentContext');
   const { useEffect } = await import('react');
-  return { default: () => { const { markReady } = useBudgetFirstContent(); useEffect(markReady, [markReady]); return <div>Budget surface</div>; } };
+  function BudgetSurface() { const { markReady } = useBudgetFirstContent(); useEffect(markReady, [markReady]); return <div>Budget surface</div>; }
+  return { default: BudgetSurface };
 });
 vi.mock('../tabs/ProcurementTab', () => ({ default: () => <div>Procurement surface</div> }));
 vi.mock('../tabs/IssuesTab', () => ({ default: () => <div>Issues surface</div> }));

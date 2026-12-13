@@ -9,7 +9,9 @@ import type { ProjectView } from '@/src/hooks/useProjectView';
 
 import type { Column } from '@/src/components/templates/table';
 import { workingSetToQuery } from '@/src/lib/projects/projectFilterQuery';
+// eslint-disable-next-line react-refresh/only-export-components -- a lazy part, not an export; HMR-only lint concern
 const ProjectFilterBuilder = React.lazy(() => import('./ProjectFilterBuilder').then((module) => ({ default: module.ProjectFilterBuilder })));
+// eslint-disable-next-line react-refresh/only-export-components -- a lazy part, not an export; HMR-only lint concern
 const ProjectsTransferActions = React.lazy(() => import('./ProjectsTransferActions'));
 const FILTERS: StatusFilter[] = ['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk'];
 

@@ -39,6 +39,7 @@ export const DashboardPair: React.FC<{ children: React.ReactNode; className?: st
 export const DASHBOARD_TILE_ROW_CLASS = 'gap-0 overflow-hidden rounded-lg border border-border bg-card [&>*]:rounded-none [&>*]:border-0 [&>*]:border-r [&>*]:border-b [&>*]:border-border [&>[data-kpi-tile]]:min-h-[112px] sm:[&>[data-kpi-tile]]:min-h-[168px]';
 
 /** Fewer than four figures keep the width of a cell in the four-column strip. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared class helper beside its component; HMR-only lint concern
 export function dashboardStripSizeClass(count: number): string {
   if (count <= 1) return 'w-full grid-cols-1 sm:w-1/2 min-[900px]:w-1/4';
   if (count === 2) return 'w-full grid-cols-1 sm:grid-cols-2 min-[900px]:w-1/2';

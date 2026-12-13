@@ -197,7 +197,7 @@ export function useHistoryRefs(args: {
       firstPageNamesLoading,
     };
   }, [
-    t, companyNames, profiles, taskNames, milestoneNames, procurementNames,
+    companyNames, profiles, taskNames, milestoneNames, procurementNames,
     workOrderNames, versionNames, lineNames, procDetail.data, eventNamesData, nameLookupFailed, firstPageNamesLoading, roleName,
   ]);
 }
