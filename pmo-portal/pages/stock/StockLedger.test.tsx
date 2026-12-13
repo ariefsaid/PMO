@@ -303,7 +303,7 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     await screen.findByText('ISS-9');
 
     expect(screen.getByText('More entries are available')).toBeInTheDocument();
-    expect(screen.getByText('Showing 1–1 of 1 loaded')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 1 of 1 loaded')).toBeInTheDocument();
     expect(screen.queryByText('Ledger 1')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-8')).toBeInTheDocument();

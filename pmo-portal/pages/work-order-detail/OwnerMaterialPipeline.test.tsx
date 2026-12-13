@@ -209,7 +209,7 @@ describe('AC-008 OwnerMaterialPipeline', () => {
   it('pages on the server: Next puts the page in the address', async () => {
     h.lines = ok({ rows: [line()], total: 120 });
     view();
-    expect(screen.getByText(/Showing 1–1 of 120/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 to 1 of 120/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('where')).toHaveTextContent('mpage=2');
   });

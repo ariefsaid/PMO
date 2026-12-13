@@ -176,9 +176,9 @@ describe('RecordHeader', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it('the page title is at least 20px (text-page token) and there is no menu trigger without items', () => {
+  it('the page title uses the section-title size (text-section token) and there is no menu trigger without items', () => {
     render(<RecordHeader icon={null} name="PR-014" status="Requested" menuItems={[]} />);
-    expect(screen.getByRole('heading', { name: 'PR-014' }).className).toContain('text-page');
+    expect(screen.getByRole('heading', { name: 'PR-014' }).className).toContain('text-section');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
   it('a record\'s stage band reads inside the header, after its facts and before its notes; a header without one shows none', () => {

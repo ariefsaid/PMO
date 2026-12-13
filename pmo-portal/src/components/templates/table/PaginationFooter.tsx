@@ -27,7 +27,7 @@ export interface PaginationState {
 }
 
 /**
- * The shared table foot for a paged list (#843): "Showing 1–50 of 205" at the left, numbered pages with
+ * The shared table foot for a paged list (#843): "Showing 1 to 50 of 205" at the left, numbered pages with
  * Previous/Next at the right. The page itself is owned by the caller (the address), not by this control.
  */
 export const PaginationFooter: React.FC<{ pagination: PaginationState; total: number; shown: number; note?: React.ReactNode }> = ({ pagination, total, shown, note }) => {
@@ -54,9 +54,9 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
         ) : <span className="rounded-md border px-2 py-1 tabular-nums">{pageSize}</span>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      {/* An empty list says so in its body; "Showing 0–0 of 0" adds nothing. */}
+      {/* An empty list says so in its body; "Showing 0 to 0 of 0" adds nothing. */}
       {total > 0 && <p role="status" data-testid={pagination.statusTestId} className="text-xs text-muted-foreground tabular-nums">
-        {pagination.rangeLabel?.({ from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) }) ?? t('listPage.showingRange', { defaultValue: 'Showing {{from}}–{{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
+        {pagination.rangeLabel?.({ from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) }) ?? t('listPage.showingRange', { defaultValue: 'Showing {{from}} to {{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
       </p>}
       {note && <span className="text-control text-muted-foreground">{note}</span>}
       {pageCount > 1 && (
@@ -104,7 +104,7 @@ export function WindowPaginationFooter({ page, pageSize, shown, hasMore, total, 
   return <PaginationFooter total={known} shown={shown} pagination={{ page, pageSize, onPageChange, onPageSizeChange, disabled, statusTestId,
     pageCount: sequential ? page + (hasMore ? 1 : 0) : Math.max(page + (hasMore ? 1 : 0), total === undefined ? 1 : Math.ceil(total / pageSize)),
     rangeLabel: partial ? ({ from, to }) => t('listPage.showingWindowMore', {
-      from, to, count: shown, defaultValue: 'Showing {{from}}–{{to}} · {{count}} loaded, more available',
+      from, to, count: shown, defaultValue: 'Showing {{from}} to {{to}} · {{count}} loaded, more available',
     }) : undefined,
   }} />;
 }

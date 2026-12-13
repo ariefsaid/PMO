@@ -114,7 +114,7 @@ describe('list frame', () => {
     render(<DataTable engine="grid" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} defaultSort={{ key: 'id', dir: 'asc' }} total={51} paginateRows pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
     expect(screen.getByText('01')).toBeInTheDocument();
     expect(screen.queryByText('51')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 to 50 of 51');
   });
 
   it('insets the section navigation with the framed header', () => {
@@ -127,7 +127,7 @@ describe('list frame', () => {
     const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1).padStart(2, '0') }));
     function Address() { const location = useLocation(); return <span data-testid="address">{location.search}</span>; }
     render(<MemoryRouter><ListPage title="Orders" showing={{ shown: 51, total: 51 }}><AutoPagedDataTable rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></ListPage><Address /></MemoryRouter>);
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 to 50 of 51');
     expect(screen.queryByText('51', { exact: true })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('list frame', () => {
     render(<MemoryRouter><section aria-label="First"><AutoPagedDataTable pageKey="first" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></section><section aria-label="Second"><AutoPagedDataTable pageKey="second" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></section><Address /></MemoryRouter>);
     await userEvent.click(within(screen.getByRole('region', { name: 'First' })).getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('address')).toHaveTextContent('first=2');
-    expect(within(screen.getByRole('region', { name: 'Second' })).getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(within(screen.getByRole('region', { name: 'Second' })).getByRole('status')).toHaveTextContent('Showing 1 to 50 of 51');
   });
 
   it('loads the next cursor before presenting it as a page', async () => {
@@ -198,7 +198,7 @@ describe('list frame', () => {
 
   it('does not invent a total for a server window with more pages', () => {
     render(<WindowPaginationFooter page={2} pageSize={50} shown={50} hasMore onPageChange={vi.fn()} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 51–100');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 51 to 100');
     expect(screen.getByRole('status')).toHaveTextContent('50 loaded, more available');
     expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
   });

@@ -30,7 +30,7 @@ export function useExpenseClaims(filters: ExpenseClaimFilters = {}) {
 
 /**
  * One numbered page of the Expenses list (#843), plus a server count for the same filters so the list reads
- * "Showing 1–50 of 205". The previous page stays on screen while the next one loads. A failed count leaves `total`
+ * "Showing 1 to 50 of 205". The previous page stays on screen while the next one loads. A failed count leaves `total`
  * unknown rather than claiming the loaded rows are all there are.
  */
 export function useExpenseClaimPages(filters: ExpenseClaimFilters = {}, page = 1) {

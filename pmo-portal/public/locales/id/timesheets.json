@@ -94,7 +94,7 @@
     "hoursTotal": "{{hours}} jam",
     "showEntriesFor": "Tampilkan rincian untuk {{name}}",
     "pagination": "Halaman lembar waktu",
-    "showingRange": "Menampilkan {{from}}–{{to}} dari {{total}}",
+    "showingRange": "Menampilkan {{from}} sampai {{to}} dari {{total}}",
     "previous": "Sebelumnya",
     "next": "Berikutnya",
     "week": "Minggu",

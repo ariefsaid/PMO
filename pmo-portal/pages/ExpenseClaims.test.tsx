@@ -258,7 +258,7 @@ describe('ExpenseClaims page', () => {
     (h.list as { total?: number }).total = 201;
     try {
       renderPage();
-      expect(screen.getByText('Showing 1–1 of 201')).toBeInTheDocument();
+      expect(screen.getByText('Showing 1 to 1 of 201')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
       expect(screen.queryByText(/Showing the latest/)).not.toBeInTheDocument();
     } finally {

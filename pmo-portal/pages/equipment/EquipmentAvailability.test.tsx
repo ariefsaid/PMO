@@ -81,7 +81,7 @@ describe('Equipment availability screen', () => {
     h.assets = Array.from({ length: 12 }, (_, i) => asset(`a${i}`, `EQU-${i}`));
     renderPage();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '10');
-    expect(screen.getByText('Showing 1–10 of 12')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 10 of 12')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
   });
   it('shows an escalated machine before the others', () => {

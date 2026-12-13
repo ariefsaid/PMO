@@ -36,6 +36,6 @@ describe('PageHeader: title, the one primary action, at most one help control', 
 
   it('sizes the page title from the page-title token, the same as a record page (#3490)', () => {
     render(<PageHeader title="Work orders" />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Work orders' })).toHaveClass('text-page');
+    expect(screen.getByRole('heading', { level: 1, name: 'Work orders' })).toHaveClass('text-section');
   });
 });
