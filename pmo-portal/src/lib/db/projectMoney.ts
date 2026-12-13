@@ -114,10 +114,10 @@ export async function getProjectsMoneyCollection(ids: string[], signal?: AbortSi
 }
 
 /** Batched canonical consumption/risk facts; decimal fields stay strings and category coverage stays separate. */
-export async function getProjectBudgetPositions(ids: string[], signal?: AbortSignal, client: typeof supabase = supabase): Promise<Record<string, CanonicalBudgetReading>> {
+export async function getProjectBudgetPositions(ids: string[], signal?: AbortSignal): Promise<Record<string, CanonicalBudgetReading>> {
   if (ids.length === 0) return {};
   throwIfAborted(signal);
-  const call = client.rpc('project_budget_positions', { p_project_ids: ids });
+  const call = supabase.rpc('project_budget_positions', { p_project_ids: ids });
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw toAppError(error);
 

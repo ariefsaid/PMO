@@ -6,8 +6,6 @@ import { projectQuery, projectsQuery } from './routeQueries/useProjects';
 import { dashboardQuery } from './routeQueries/useDashboard';
 import { homeNeedsQuery } from './routeQueries/useHomeNeeds';
 import { wrap } from './repositories/repositoryErrors';
-import { isPriceVisibilityResolved } from './priceReadPath';
-import { projectBudgetPositionsQuery } from './projectRouteQueries';
 import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
 import { myTasksQuery } from './routeQueries/useMyTasks';
@@ -155,10 +153,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (project && project[1] !== 'new' && project[1] !== 'work-in-hand') {
         const id = decodeURIComponent(project[1]);
         prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
-        if (project[2] !== 'activity' && project[2] !== 'history' && isPriceVisibilityResolved() && can('view', 'salesInvoice', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) {
-          const query = projectBudgetPositionsQuery(identity.orgId, [id]);
-          prefetch(client, identity, { ...query, queryFn: () => import('./repositories/projectMoney').then(({ sessionProjectMoneyReads }) => sessionProjectMoneyReads.budgetPositions(sessionClient(), [id])) });
-        }
+
       }
       else if (order && order[2] !== 'material-completion') prefetch(client, identity, { ...workOrderQuery(identity.orgId, decodeURIComponent(order[1])), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.get(sessionClient(), decodeURIComponent(order[1]))) });
     } catch { /* An invalid encoded route is handled by the router. */ }

@@ -297,21 +297,16 @@ it('prefetches Finance figures only for a role allowed to view Finance', async (
 });
 
 
-it('starts the authorized budget position for project tabs once price visibility is settled', async () => {
+it('leaves project budget positions to the existing page preload', async () => {
   const { setHidePricesActive, setPricesHidden } = await import('./priceReadPath');
   reads.project.mockReset().mockResolvedValue({ id: 'project-1' });
   reads.positions.mockReset().mockResolvedValue({});
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
-  setHidePricesActive(null);
-  prefetchPrimaryRoute(client, '/projects/project-1/budget', identity);
-  expect(reads.positions).not.toHaveBeenCalled();
   setHidePricesActive(false); setPricesHidden(false, true);
-  prefetchPrimaryRoute(client, '/projects/project-1/activity', identity);
-  prefetchPrimaryRoute(client, '/projects/project-1/budget', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
-  expect(reads.positions).not.toHaveBeenCalled();
   prefetchPrimaryRoute(client, '/projects/project-1/budget', identity);
-  await waitFor(() => expect(reads.positions).toHaveBeenCalledWith(['project-1']));
-  expect(client.getQueryState(['project-budget-positions', 'org-1', 'project-1'])).toBeDefined();
+  await waitFor(() => expect(reads.project).toHaveBeenCalledTimes(1));
+  expect(reads.positions).not.toHaveBeenCalled();
+  expect(client.getQueryState(['project-budget-positions', 'org-1', 'project-1'])).toBeUndefined();
   setHidePricesActive(null);
 });
 

@@ -1,10 +1,7 @@
 /** Project money repository implementation. */
 import { getMoneyProjectIds, getProjectBudgetPositions, getProjectListHealth, getProjectsMoneyCollection } from '@/src/lib/db/projectMoney';
 import { wrap } from './repositoryErrors';
-import type { supabase } from '@/src/lib/supabase/client';
 import type { ProjectMoneyRepository } from './contracts/projectMoney';
-
-export const sessionProjectMoneyReads = { budgetPositions: (client: typeof supabase, ids: string[]) => wrap(() => getProjectBudgetPositions(ids, undefined, client)) };
 
 export const listProjectHealth = () => wrap(() => getProjectListHealth());
 

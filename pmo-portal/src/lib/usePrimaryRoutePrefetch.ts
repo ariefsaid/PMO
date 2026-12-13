@@ -4,7 +4,6 @@ import type { DataRouter, RouterState } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
 import { isLightAccount } from '@/src/auth/lightAccount';
-import { subscribeHidePrices } from './priceReadPath';
 import { prefetchPrimaryRoute } from './earlyPrimaryRead';
 
 export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | null, initialOnly = false): void {
@@ -55,7 +54,6 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
         && ((key[0] === 'orgFeatures' && key[1] === 'own' && key[2] === orgId)
           || ((key[0] === 'may-order-purchases' || key[0] === 'purchase-case-read') && key[1] === orgId))) start(router.state);
     });
-    const unsubscribePrices = subscribeHidePrices(() => start(router.state));
-    return () => { unsubscribeRouter?.(); unsubscribeFeatures(); unsubscribePrices(); };
+    return () => { unsubscribeRouter?.(); unsubscribeFeatures(); };
   }, [router, client, userId, orgId, profileRole, builtInRoleKey, token, role, invitePending, lightAccount, auth.loading, auth.profileError, session, initialOnly]);
 }
