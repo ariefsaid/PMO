@@ -492,7 +492,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           maxLength={64}
           placeholder={cfg.refPlaceholder}
           data-testid={cfg.refTestId}
-          className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="h-8 w-full"
         />
       </div>
 
@@ -514,7 +514,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
             maxLength={100}
             placeholder={t('procurementDetail.groupRef.placeholder', 'e.g. PRQ-0026100001')}
             data-testid={`${kind}-group-ref-input`}
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-full"
           />
         </div>
       )}
@@ -622,7 +622,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
             aria-describedby={amountError ? `${formId}-amount-error` : undefined}
             placeholder="0"
             data-testid={cfg.amountTestId}
-            className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-full tabular-nums"
           />
           <FieldError id={`${formId}-amount-error`}>{amountError}</FieldError>
         </div>

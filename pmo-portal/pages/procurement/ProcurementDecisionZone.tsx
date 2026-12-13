@@ -33,6 +33,7 @@ import { Card, CardPad } from '@/src/components/blocks/Card';
 import { FieldError, FormGrid } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Input } from '@/src/components/shadcn/input';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { purchaseAttribution } from './purchaseAttribution';
@@ -544,34 +545,34 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           {t('procurementDetail.vendorInvoice.invoiceNumber', 'Invoice #')} <span className="font-normal">({t('procurementDetail.vendorInvoice.optional', 'optional')})</span>
-          <input
+          <Input
             type="text"
             value={refNum}
             onChange={(e) => setRefNum(e.target.value)}
             placeholder={t('procurementDetail.vendorInvoice.invoicePlaceholder', 'e.g. INV-2291')}
             maxLength={64}
             data-testid={VI_FIELD_TEST_IDS.ref}
-            className="h-8 w-36 rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-36"
           />
         </label>
         {showGroupRef && (
           <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
             {t('procurementDetail.groupRef.label', 'Group ref')}{' '}
             <span className="font-normal">{t('procurementDetail.groupRef.optional', '(optional)')}</span>
-            <input
+            <Input
               type="text"
               value={groupRef}
               onChange={(e) => setGroupRef(e.target.value)}
               placeholder={t('procurementDetail.groupRef.placeholder', 'e.g. PRQ-0026100001')}
               maxLength={100}
               data-testid="vendor_invoice-group-ref-input"
-              className="h-8 w-36 rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-8 w-36"
             />
           </label>
         )}
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           {t('procurementDetail.vendorInvoice.amountOptional', 'Amount (optional)')}{currency ? ` · ${currency}` : null}
-          <input
+          <Input
             type="text"
             inputMode="decimal"
             ref={amtMask.ref}
@@ -582,7 +583,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
             aria-describedby={amtError ? amtErrorId : undefined}
             placeholder="0"
             data-testid={VI_FIELD_TEST_IDS.amount}
-            className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-28 tabular-nums"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
@@ -634,7 +635,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
         </div>
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           {t('procurementDetail.vendorInvoice.taxAmount', 'Tax amount')}
-          <input
+          <Input
             type="text"
             inputMode="decimal"
             ref={taxAmtMask.ref}
@@ -644,7 +645,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
             placeholder="0"
             data-testid={VI_FIELD_TEST_IDS.taxAmount}
             aria-describedby={nativeTax.vatSuggestion ? 'vi-inline-tax-amount-basis' : undefined}
-            className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="h-8 w-28 tabular-nums"
           />
         </label>
         <TaxSuggestedFrom id="vi-inline-tax-amount-basis" suggestion={nativeTax.vatSuggestion} />

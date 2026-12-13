@@ -214,8 +214,6 @@
   },
   "pmo-portal/pages/procurement/ProcurementDecisionZone.tsx": {
     "className=\"rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1,
-    "className=\"h-8 w-36 rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 2,
-    "className=\"h-8 w-28 rounded-md border border-input bg-background px-2 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 2,
     "className=\"h-8 w-40 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
   },
   "pmo-portal/pages/procurement/ProcurementHeaderEdit.tsx": {
@@ -230,9 +228,7 @@
   },
   "pmo-portal/pages/procurement/RecordCaptureForm.tsx": {
     "<div role=\"alert\" data-testid=\"record-capture-error\" className=\"flex flex-col gap-1 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1,
-    "className=\"h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 2,
-    "<div role=\"status\" className=\"flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2\">": 1,
-    "className=\"h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+    "<div role=\"status\" className=\"flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2\">": 1
   },
   "pmo-portal/pages/procurement/SubcontractBillLines.tsx": {
     "className=\"h-8 w-24 rounded-md border border-input bg-background px-2 text-right tabular-nums text-sm outline-none disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
