@@ -74,9 +74,6 @@
   "pmo-portal/pages/contact/ContactActivityPanel.tsx": {
     "<form onSubmit={onSubmit} className=\"mt-5 flex flex-col gap-3 rounded-md border border-border bg-card p-3\">": 1
   },
-  "pmo-portal/pages/crews/AttendanceTick.tsx": {
-    "className=\"block min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1 file:text-sm file:font-medium\" />": 1
-  },
   "pmo-portal/pages/equipment/EquipmentAvailability.tsx": {
     "<summary className=\"touch-target inline-flex cursor-pointer items-center rounded-md border border-border px-3\">{metricAssets.length ? t('equipment:availability.metricAssetsCount', 'Machines: {{count}}', { count: metricAssets.length }) : t('equipment:availability.metricAssets', 'Assets for metrics')}</summary>": 1,
     "<div className=\"mt-2 grid gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-2\">": 1
@@ -165,8 +162,7 @@
     "<div data-testid={testId} className=\"min-w-0 rounded-lg border border-border bg-card\">{children}</div>": 1
   },
   "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
-    "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1,
-    "className=\"block w-full text-sm text-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5\" />": 1
+    "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/DocumentsBulkBar.tsx": {
     "<div role=\"group\" aria-label={t('projectDetail.documents.bulk.ariaLabel', 'Selected document actions')} className=\"mb-3.5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5\">": 1

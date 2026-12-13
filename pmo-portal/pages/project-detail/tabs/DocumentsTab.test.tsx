@@ -682,6 +682,8 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
     const dialog = screen.getByRole('dialog');
     await userEvent.upload(within(dialog).getByLabelText('File'), new File(['x'], 'run.exe', { type: 'application/octet-stream' }), { applyAccept: false });
     expect(await within(dialog).findByText(/File type not allowed/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('run.exe')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('No file chosen')).toBeInTheDocument();
     expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
   });
 

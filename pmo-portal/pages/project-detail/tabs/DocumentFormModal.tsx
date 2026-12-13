@@ -1,3 +1,4 @@
+import { FileInput } from '@/src/components/blocks/FileInput';
 import { isMicrosoftFolder } from './documentUtils';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -248,8 +249,7 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
           {!isEdit && !reference && (
             <div className="col-span-full">
               <label htmlFor="document-form-file" className="mb-1 block text-sm font-medium text-foreground">{t('projectDetail.documents.form.file', 'File')}</label>
-              <input id="document-form-file" type="file" accept={FILE_INPUT_ACCEPT} onChange={pickFile} aria-describedby={fileError ? 'document-form-file-error' : undefined}
-                className="block w-full text-sm text-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5" />
+              <FileInput id="document-form-file" accept={FILE_INPUT_ACCEPT} onChange={pickFile} aria-describedby={fileError ? 'document-form-file-error' : undefined} />
               {fileError && <p id="document-form-file-error" role="alert" className="mt-1 text-sm text-destructive-text">{fileError}</p>}
             </div>
           )}

@@ -32,7 +32,7 @@ export const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
           multiple={multiple}
           disabled={disabled}
           className="peer sr-only"
-          onChange={(e) => { setChosen(describe(e.currentTarget)); onChange?.(e); }}
+          onChange={(e) => { onChange?.(e); setChosen(describe(e.currentTarget)); }}
         />
         <Button type="button" variant="outline" size="sm" tabIndex={-1} disabled={disabled}
           className="touch-target peer-focus-visible:ring-2 peer-focus-visible:ring-ring" onClick={() => inner.current?.click()}>
