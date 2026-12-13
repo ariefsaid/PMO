@@ -23,6 +23,16 @@ if (exists.status === 0) {
   }) };
 }
 validateRatchet(before, after);
+if (exists.status !== 0) {
+  // Until the base branch contains the new baseline, compare to the commit that first added it
+  // as well. Otherwise a later commit in the same batch could silently raise an adopted ceiling.
+  const adoption = spawnSync('git', ['log', '--diff-filter=A', '--format=%H', '-1', 'HEAD', '--', file], { encoding: 'utf8' });
+  if (adoption.status !== 0) throw new Error('could not find baseline adoption');
+  if (adoption.stdout.trim()) {
+    const adopted = JSON.parse(execFileSync('git', ['show', `${adoption.stdout.trim()}:${file}`], { encoding: 'utf8' }));
+    validateRatchet(adopted, after);
+  }
+}
 validateCatalogueCoverage(JSON.parse(readFileSync('docs/perf/read-budget.json', 'utf8')).routes, after.routes);
 for (const row of after.routes.filter(isUnsettled)) console.warn(`UNSETTLED ${row.role} ${row.route}: ${row.issue}; no ceiling enforced`);
 console.log('Read-budget ratchet valid; tracked unsettled pairs reported above.');

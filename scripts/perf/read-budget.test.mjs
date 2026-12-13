@@ -112,7 +112,8 @@ test('a heading with a visible loading region is not first content', (t) => {
   assert.equal(screenReady(), true);
 });
 
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 test('catalogue resolves seeded detail routes and flags absent fixtures', async (t) => {
@@ -137,6 +138,30 @@ test('catalogue resolves seeded detail routes and flags absent fixtures', async 
   assert.equal(routes.find((route) => route.label === '/expiring-documents').path, '/expiring-documents');
   assert.ok(!routes.some((route) => ['/administration/clearance', '/administration/clearance/:personId', '/equipment/expiring'].includes(route.label)));
   assert.equal(buildRoutes({}).find((route) => route.label === '/companies/:companyId').missing, true);
+});
+
+test('the adopted baseline cannot be raised in a later commit before it reaches the base branch', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'read-budget-adoption-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  mkdirSync(path.join(dir, 'scripts/perf'), { recursive: true });
+  mkdirSync(path.join(dir, 'docs/perf'), { recursive: true });
+  for (const name of ['read-budget-ratchet.mjs', 'read-budget-core.mjs']) copyFileSync(new URL(`./${name}`, import.meta.url), path.join(dir, 'scripts/perf', name));
+  const row = { route: '/old', role: 'admin', first: 12, total: 20 };
+  writeFileSync(path.join(dir, 'docs/perf/read-budget.json'), JSON.stringify({ routes: [row] }));
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'base');
+  git('branch', 'origin/dev');
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-baseline.json'), JSON.stringify({ routes: [row] }));
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'adopt');
+  const command = () => spawnSync(process.execPath, ['scripts/perf/read-budget-ratchet.mjs'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(command().status, 0);
+  writeFileSync(path.join(dir, 'scripts/perf/read-budget-baseline.json'), JSON.stringify({ routes: [{ ...row, total: 21 }] }));
+  const result = command();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /ceiling increase/);
 });
 
 test('ceilings cannot rise even with a reason, and rows cannot disappear', () => {
