@@ -228,7 +228,7 @@ export function KPITile({
   const rootClass = cn(
     row === 'band' ? cn(LIST_BAND_CELL_CLASS, icon && 'pl-12') : cn(
       'relative flex min-w-0 flex-col',
-      'h-full gap-2 rounded-xl border p-4',
+      'h-full gap-2 rounded-card border p-4',
       tint ? cn(FIGURE_TONE[TONE_ROLE[tone]], TINT_LINE[TONE_ROLE[tone]]) : 'border-border bg-card',
     ),
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
@@ -327,7 +327,7 @@ export function KPITileError({ label, sublabel, caption, onRetry, testId }: { la
   const { t } = useTranslation('dashboard');
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
-    <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card p-4')}>
+    <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-card border border-border bg-card p-4')}>
       <span className="break-words text-label font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
       {sublabel && <span className="text-label text-muted-foreground">{sublabel}</span>}
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />

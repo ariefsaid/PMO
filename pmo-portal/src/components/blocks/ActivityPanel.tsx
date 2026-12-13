@@ -33,7 +33,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ title, description
         <div className="flex items-center justify-between gap-2">
           <h2 id={headingId} className="min-w-0 text-group font-semibold text-foreground">{title}</h2>
           <div className="flex shrink-0 items-center gap-2">
-            {countLabel != null && countLabel !== false && <Badge variant="secondary" className="rounded-md font-medium">{countLabel}</Badge>}
+            {countLabel != null && countLabel !== false && <Badge variant="secondary" className="rounded-badge font-medium">{countLabel}</Badge>}
             {actions != null && actions !== false && <span data-testid="activity-panel-actions">{actions}</span>}
           </div>
         </div>

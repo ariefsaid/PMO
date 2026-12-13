@@ -162,9 +162,9 @@ export const StatTiles: React.FC<StatTilesProps> = ({
     // Tinted tiles: separate tiles on the canvas, each on its highlight role, with an optional bar. Two across on a phone.
     return (
       <div className={cn('@container min-w-0', frameClassName)}>
-        <div data-testid="stat-tiles" className={cn('grid grid-cols-2 gap-3', columns >= 4 ? '@3xl:grid-cols-4' : columns === 3 ? '@xl:grid-cols-3' : '', className)}>
+        <div data-testid="stat-tiles" className={cn('grid grid-cols-2 gap-4', columns >= 4 ? '@3xl:grid-cols-4' : columns === 3 ? '@xl:grid-cols-3' : '', className)}>
           {tiles.map((t, i) => (
-            <div key={i} data-testid={t.testId ?? 'stat-tile'} data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-xl border p-3', FIGURE_TONE[t.highlight ?? 'neutral'], HIGHLIGHT_LINE[t.highlight ?? 'neutral'])}>
+            <div key={i} data-testid={t.testId ?? 'stat-tile'} data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-card border p-3', FIGURE_TONE[t.highlight ?? 'neutral'], HIGHLIGHT_LINE[t.highlight ?? 'neutral'])}>
               <div className="flex min-w-0 items-center gap-2">
                 {t.icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[t.highlight ?? 'neutral'])}>{t.icon}</span>}
                 <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
@@ -213,7 +213,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         'grid grid-cols-2',
         // N-col equal-width grid per the columns prop once the container fits it
         smColsClass,
-        alignRows ? 'gap-x-3 gap-y-0' : 'gap-3',
+        alignRows ? 'gap-x-4 gap-y-0' : 'gap-4',
         className,
       )}
     >
@@ -227,7 +227,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             key={i}
             data-testid={t.testId ?? 'stat-tile'}
             className={cn(
-              'rounded-xl border border-border bg-card p-3',
+              'rounded-card border border-border bg-card p-3',
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),

@@ -36,7 +36,7 @@ export const DashboardPair: React.FC<{ children: React.ReactNode; className?: st
 );
 
 /** Shared dimensions for the dashboard and finance overview tiles. */
-export const DASHBOARD_TILE_ROW_CLASS = 'gap-3 [&>[data-kpi-tile]]:min-h-[112px] sm:[&>[data-kpi-tile]]:min-h-[136px]';
+export const DASHBOARD_TILE_ROW_CLASS = 'gap-4 [&>[data-kpi-tile]]:min-h-[112px] sm:[&>[data-kpi-tile]]:min-h-[136px]';
 
 /** Tiles in a row share the full width equally, whatever their number. */
 // eslint-disable-next-line react-refresh/only-export-components -- shared class helper beside its component; HMR-only lint concern
