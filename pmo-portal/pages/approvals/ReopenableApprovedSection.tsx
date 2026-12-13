@@ -1,3 +1,4 @@
+import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -123,9 +124,8 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
           // witness). Those residue rows keep the note; their route out is documented separately.
           const offerAttest = canAttest && hasWitness;
           return (
-            <div
+            <AttentionRow
               key={row.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5"
             >
               <div className="min-w-0">
                 <div className="text-sm font-medium">
@@ -233,7 +233,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                   {t('approvals.reopen.action', 'Re-open for correction')}
                 </button>
               )}
-            </div>
+            </AttentionRow>
           );
         })}
         </div>
