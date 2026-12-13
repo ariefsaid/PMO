@@ -20,8 +20,9 @@ export interface SettingsPageProps {
   navigationPosition?: 'side' | 'top';
 }
 
-interface Entry { el: HTMLElement; title: string }
-const sectionKey = (title: string) => title.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+interface Entry { el: HTMLElement; title: string; key: string }
+/** A section's `?section=` value: its `id` prop, else its place on the page. Never the translated title, so a link works in every language. */
+const entryKey = (el: HTMLElement, index: number) => el.getAttribute('data-settings-section') || `section-${index + 1}`;
 
 /**
  * The settings page: a title, a list of the sections on the page, the sections as labelled rows in one frame card,
@@ -34,16 +35,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
   const [params, setParams] = useSearchParams();
   const idBase = React.useId();
   const requested = params.get('section');
-  const active = entries.find((entry) => sectionKey(entry.title) === requested) ?? entries[0];
+  const activeKeyRef = React.useRef<string | undefined>(undefined);
+  const setParamsRef = React.useRef(setParams);
+  setParamsRef.current = setParams;
+  const alertingRef = React.useRef(new Set<HTMLElement>());
+  const focusAlertRef = React.useRef<HTMLElement | null>(null);
+  const active = entries.find((entry) => entry.key === requested) ?? entries[0];
   const tabbed = showNavigation && entries.length > 1;
+  activeKeyRef.current = active?.key;
 
   React.useEffect(() => {
     const root = body.current;
     if (!root) return;
     const read = () => {
       const next = [...root.querySelectorAll<HTMLElement>('[data-settings-section]')]
-        .map((el) => ({ el, title: el.querySelector('h2')?.textContent ?? '' }));
-      setEntries((prev) => (prev.length === next.length && prev.every((p, i) => p.el === next[i].el && p.title === next[i].title) ? prev : next));
+        .map((el, index) => ({ el, title: el.querySelector('h2')?.textContent ?? '', key: entryKey(el, index) }));
+      setEntries((prev) => (prev.length === next.length && prev.every((p, i) => p.el === next[i].el && p.title === next[i].title && p.key === next[i].key) ? prev : next));
+      // A save error that lands in a hidden section would have no visible place: open that section and show the error.
+      const alerting = new Set(next.filter((e) => e.el.querySelector('[role="alert"]')).map((e) => e.el));
+      const fresh = next.find((e) => alerting.has(e.el) && !alertingRef.current.has(e.el));
+      alertingRef.current = alerting;
+      if (fresh && next.length > 1 && fresh.key !== activeKeyRef.current) {
+        focusAlertRef.current = fresh.el;
+        setParamsRef.current((prev) => { const copy = new URLSearchParams(prev); copy.set('section', fresh.key); return copy; });
+      }
     };
     read();
     const observer = new MutationObserver(read);
@@ -67,6 +82,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
         if (heading?.id) entry.el.setAttribute('aria-labelledby', heading.id);
       }
     }
+    const pending = focusAlertRef.current;
+    if (pending && active?.el === pending) {
+      focusAlertRef.current = null;
+      const alert = pending.querySelector<HTMLElement>('[role="alert"]');
+      alert?.scrollIntoView?.({ block: 'center' });
+      alert?.focus({ preventScroll: true });
+    }
     return () => { for (const entry of entries) { entry.el.hidden = false; entry.el.style.display = ''; } };
   }, [entries, active, tabbed, idBase]);
 
@@ -74,7 +96,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
   const notice = entries[0]?.el.querySelector<HTMLElement>('[data-slot="settings-page-notice"]');
   const select = (entry: Entry) => {
     const next = new URLSearchParams(params);
-    next.set('section', sectionKey(entry.title));
+    next.set('section', entry.key);
     setParams(next);
   };
 
@@ -89,7 +111,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
               const isActive = e === active;
               return (
                 <Button
-                  key={e.title}
+                  key={e.key}
                   type="button"
                   variant="ghost"
                   size="sm"

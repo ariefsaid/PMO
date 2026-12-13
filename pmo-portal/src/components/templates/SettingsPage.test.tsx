@@ -12,10 +12,10 @@ const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter
 
 const page = (hideSecond = false) => (
   <SettingsPage title="Material request settings" navLabel="On this page" action={<button type="button">Save</button>}>
-    <SettingsSection title="Approval chain" description="Steps run in order.">
+    <SettingsSection id="approval-chain" title="Approval chain" description="Steps run in order.">
       <SettingRow label="Time" help="Sent before this time."><input aria-label="Time" /></SettingRow>
     </SettingsSection>
-    {!hideSecond && <SettingsSection title="Stand-ins"><SettingRow label="Person"><input aria-label="Person" /></SettingRow></SettingsSection>}
+    {!hideSecond && <SettingsSection id="stand-ins" title="Stand-ins"><SettingRow label="Person"><input aria-label="Person" /></SettingRow></SettingsSection>}
   </SettingsPage>
 );
 
@@ -49,6 +49,46 @@ describe('SettingsPage', () => {
     expect(screen.queryByRole('tabpanel', { name: 'Stand-ins' })).not.toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('section=approval-chain&other=yes');
     expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+  });
+
+  it('opens a section by its stable id whatever language its title is in', async () => {
+    rtlRender(<MemoryRouter initialEntries={['/?section=stand-ins']}>
+      <SettingsPage title="Pengaturan" navLabel="Di halaman ini">
+        <SettingsSection id="approval-chain" title="Rantai persetujuan" />
+        <SettingsSection id="stand-ins" title="Pengganti" />
+      </SettingsPage>
+    </MemoryRouter>);
+    expect(await screen.findByRole('tabpanel', { name: 'Pengganti' })).toBeVisible();
+  });
+
+  it('keys a section without an id by its place, never by its title', async () => {
+    const Location = () => <output data-testid="location">{useLocation().search}</output>;
+    rtlRender(<MemoryRouter><Location />
+      <SettingsPage title="Settings" navLabel="Sections"><SettingsSection title="One" /><SettingsSection title="Two" /></SettingsPage>
+    </MemoryRouter>);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Two' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('section=section-2');
+  });
+
+  it('switches to the section that holds a save error and shows it', async () => {
+    const Late: React.FC = () => {
+      const [error, setError] = React.useState(false);
+      return <SettingsSection id="stand-ins" title="Stand-ins">
+        <button type="button" onClick={() => setError(true)}>Fail</button>
+        {error && <div role="alert" tabIndex={-1}>Could not save</div>}
+      </SettingsSection>;
+    };
+    rtlRender(<MemoryRouter>
+      <SettingsPage title="Settings" navLabel="Sections">
+        <SettingsSection id="approval-chain" title="Approval chain" />
+        <Late />
+      </SettingsPage>
+    </MemoryRouter>);
+    expect(await screen.findByRole('tabpanel', { name: 'Approval chain' })).toBeVisible();
+    // The error arrives in the hidden section (a save started there, then the user moved away).
+    screen.getByRole('button', { hidden: true, name: 'Fail' }).click();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Stand-ins' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('hides navigation for a single section', async () => {

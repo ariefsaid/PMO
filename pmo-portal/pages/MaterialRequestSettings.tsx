@@ -55,7 +55,7 @@ const ChainEditor: React.FC = () => {
   const valid = steps.length > 0 && steps.every((s) => s.label.trim());
   const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save, reset: () => { setDraft(null); setError(null); } } : null);
   return (
-    <SettingsSection title={t('settings.chain', 'Approval chain')} description={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}
+    <SettingsSection id="approval-chain" title={t('settings.chain', 'Approval chain')} description={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}
       notice={<>
         {chain.isPending && <ListState variant="loading" rows={2} />}
         {chain.isError && <ListState variant="error" title={t('settings.chainError', "Couldn't load the chain")} onRetry={() => void chain.refetch()} />}
@@ -117,7 +117,7 @@ const CutoffEditor: React.FC = () => {
   };
   const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: cutoff.isError, busy: m.setCutoff.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
-    <SettingsSection title={t('settings.cutoff', 'Daily cut-off')} description={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}
+    <SettingsSection id="cutoff" title={t('settings.cutoff', 'Daily cut-off')} description={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}
       notice={<>
         {cutoff.isError && <ListState variant="error" title={t('settings.cutoffError', "Couldn't load the cut-off")} onRetry={() => void cutoff.refetch()} />}
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
@@ -147,7 +147,7 @@ const MinLeadEditor: React.FC = () => {
   };
   const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
-    <SettingsSection title={t('settings.minLead', 'Earliest request day')} description={t('settings.minLeadSub', 'How many days ahead a request must be needed. 0 allows a request for today.')}
+    <SettingsSection id="earliest-day" title={t('settings.minLead', 'Earliest request day')} description={t('settings.minLeadSub', 'How many days ahead a request must be needed. 0 allows a request for today.')}
       notice={<>
         {lead.isError && <ListState variant="error" title={t('settings.minLeadError', "Couldn't load the earliest day")} onRetry={() => void lead.refetch()} />}
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
@@ -206,6 +206,7 @@ const DeliveryNoteEditor: React.FC = () => {
   const pageSave = useSettingsSaveEntry({ dirty, invalid: !valid, busy: m.setDeliveryNoteSettings.isPending, save, reset: () => { setBlocksDraft(null); setError(null); } });
   return (
     <SettingsSection
+      id="delivery-note"
       title={t('settings.deliveryNote', 'Printable delivery note')}
       description={t('settings.deliveryNoteSub', 'Generate a printable delivery note with signature blocks for approved material requests.')}
       notice={<>
@@ -300,7 +301,7 @@ const StandInEditor: React.FC = () => {
   };
   const live = (standIns.data ?? []).filter((s) => !s.revokedAt);
   return (
-    <SettingsSection title={t('settings.standIn', 'Stand-ins')} description={t('settings.standInSub', 'Someone who can approve in your place for a date range. One hop only: a stand-in cannot hand it on.')}
+    <SettingsSection id="stand-ins" title={t('settings.standIn', 'Stand-ins')} description={t('settings.standInSub', 'Someone who can approve in your place for a date range. One hop only: a stand-in cannot hand it on.')}
       notice={standIns.isError && <ListState variant="error" title={t('settings.standInError', "Couldn't load stand-ins")} onRetry={() => void standIns.refetch()} />}>
       <SettingRow label={t('settings.currentStandIns', 'Current stand-ins')}>
         {live.length === 0 && standIns.data && <p className="text-muted-foreground">{t('settings.noStandIns', 'No stand-ins set.')}</p>}
