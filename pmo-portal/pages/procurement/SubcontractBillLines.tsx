@@ -1,3 +1,4 @@
+import { FormLineControl } from '@/src/components/templates/FormLines';
 import { Input } from '@/src/components/shadcn/input';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -81,16 +82,14 @@ export const SubcontractBillLines: React.FC<SubcontractBillLinesProps> = ({ poId
           });
           return (
             <li key={r.boq_item_id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
-              <label className="flex items-center gap-2">
-                <span className="w-56 truncate"><span className="record-id text-foreground">{r.item_code}</span> <span className="text-muted-foreground">{r.description}</span></span>
+              <FormLineControl label={<><span className="record-id text-foreground">{r.item_code}</span> <span className="text-muted-foreground">{r.description}</span></>} unit={r.unit}>
                 <Input
                   type="text" inputMode="decimal" aria-label={`${r.item_code} ${r.description}`}
                   value={current[r.boq_item_id] ?? ''} disabled={max <= 0}
                   onChange={(e) => edit(r.boq_item_id, r.item_code, e.target.value)}
                   className="w-24 text-right tabular-nums"
                 />
-                <span className="text-muted-foreground">{r.unit}</span>
-              </label>
+              </FormLineControl>
               <span className="text-sm text-muted-foreground tabular">
                 {t('subcontract.bill.payable', 'payable {{max}} at {{rate}}', { max: formatNumberExact(max), rate: formatCurrency(r.rate, currency) })}
               </span>
