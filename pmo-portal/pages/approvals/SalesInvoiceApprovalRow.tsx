@@ -6,7 +6,7 @@ import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { formatCurrency, formatCurrencyCents, formatDay, formatNumberExact } from '@/src/lib/format';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { invoiceGross, invoiceNet, nativeInvoiceSummary, nativeLineName } from '@/src/lib/revenue/nativeInvoice';
@@ -31,7 +31,7 @@ export const SalesInvoiceApprovalPreview: React.FC<{
 }> = ({ inv, showFx = false, hideLines = false, hideProject = false, hideInvoiceDate = false, hideFacts = false }) => {
   const { t } = useTranslation();
   const { data: projects } = useInvoiceProjectOptions();
-  const { data: profiles } = useAssignableProfiles();
+  const { data: profiles } = useProfileNames();
   const projectName = useMemo(() => projects?.find((p) => p.value === inv.project_id)?.contractualName ?? null, [projects, inv.project_id]);
   const authorName = useMemo(() => profiles?.find((p) => p.id === inv.author_user_id)?.full_name ?? null, [profiles, inv.author_user_id]);
   const money = (n: number | null) => (n != null ? formatCurrency(n, inv.currency, { precision: 'minor' }) : '—');

@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordActivity } from '@/src/components/blocks/RecordActivity';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { invoiceTimelineSteps } from './invoiceTimeline';
 import { usePermission } from '@/src/auth/usePermission';
 import { invoiceWaitingForText, useInvoiceApprovalRoute } from '@/src/hooks/useInvoiceApprovalRoute';
@@ -40,9 +40,9 @@ function WorkOrderReference({ id }: { id: string }) {
   return <span className="mt-1 block">{t('workOrderReference', 'Work order')} · <Link className="underline" to={`/work-orders/${order.data.id}`}>{order.data.wo_number ?? order.data.title}</Link></span>;
 }
 
-/** Who raised a PMO-native invoice (the assignable-profiles read is shared with the approvals preview). */
+/** Who raised a PMO-native invoice (the name lookup is shared with the approvals preview). */
 function RaisedBy({ userId }: { userId: string | null | undefined }) {
-  const { data: profiles } = useAssignableProfiles();
+  const { data: profiles } = useProfileNames();
   return <span className="text-control font-normal">{profiles?.find((profile) => profile.id === userId)?.full_name ?? '—'}</span>;
 }
 
