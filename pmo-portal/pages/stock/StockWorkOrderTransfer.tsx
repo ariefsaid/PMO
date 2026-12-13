@@ -153,7 +153,7 @@ const StockWorkOrderTransfer: React.FC = () => {
             {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
           </div>
         )}
-        <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
+        <MobileActionBar dock="medium">
           <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/documents')} loading={busy} disabled={settings.isPending} />
         </MobileActionBar>
       </form>
