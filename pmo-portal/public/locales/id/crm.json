@@ -84,8 +84,11 @@
   "companies": {
     "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} pemasok",
     "countSummaryDetailed": "{{count}} perusahaan, {{clients}}, {{suppliers}}, {{internal}}",
+    "clientCount_one": "{{count}} klien",
     "clientCount_other": "{{count}} klien",
+    "supplierCount_one": "{{count}} pemasok",
     "supplierCount_other": "{{count}} pemasok",
+    "internalCount_one": "{{count}} internal",
     "internalCount_other": "{{count}} internal",
     "count_one": "{{count}} perusahaan",
     "count_other": "{{count}} perusahaan",
