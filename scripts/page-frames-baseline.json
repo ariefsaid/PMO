@@ -132,7 +132,6 @@
     "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/WorkOrderCustomerOrderCard.tsx": {
-    "<article data-testid={`customer-order-${row.id}`} className=\"min-w-0 rounded-md border border-border p-4\">": 1,
     "<div className=\"flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5\" data-testid={`bast-pending-${row.id}`}>": 1
   },
   "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {

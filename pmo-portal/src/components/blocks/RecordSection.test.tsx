@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { InsetSection, RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('preserves article semantics for a compact record inset', () => {
+    render(<InsetSection as="article" variant="record" data-testid="order"><h3>Order</h3></InsetSection>);
+    const article = screen.getByTestId('order');
+    expect(article.tagName).toBe('ARTICLE');
+    expect(article).toHaveClass('rounded-md', 'border', 'p-4');
+  });
+
   it('keeps a compact editor inset labelled and its controls available', () => {
     render(<InsetSection variant="panel" aria-label="Distribution"><button>Review</button></InsetSection>);
     const inset = screen.getByRole('region', { name: 'Distribution' });
