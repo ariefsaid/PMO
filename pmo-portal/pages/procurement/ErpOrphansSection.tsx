@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ExportButton } from '@/src/components/export';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -404,10 +405,10 @@ const OutcomeNotice: React.FC<{ outcome: Outcome }> = ({ outcome }) => {
   const { t } = useTranslation('finance');
   if (outcome.kind === 'error') {
     return (
-      <div role="alert" className="mb-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-sm">
+      <StatusNotice tone="error" density="roomy" flow role="alert" className="mb-3 text-sm">
         <p className="font-semibold text-destructive-text">{outcome.headline}</p>
         {outcome.detail && <p className="mt-1 text-muted-foreground">{outcome.detail}</p>}
-      </div>
+      </StatusNotice>
     );
   }
   const { verb, made, targets, refused } = outcome;
@@ -415,10 +416,7 @@ const OutcomeNotice: React.FC<{ outcome: Outcome }> = ({ outcome }) => {
     ? (targets.length === 1 ? t('erpLinks.aNewPurchase', 'a new purchase') : t('erpLinks.newPurchaseN', 'new purchase {{n}}', { n: i + 1 }))
     : t('erpLinks.thePurchase', 'the purchase'));
   return (
-    <div role={refused.length > 0 ? 'alert' : 'status'}
-      className={refused.length > 0
-        ? 'mb-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-sm'
-        : 'mb-3 rounded-lg border border-border bg-card px-3.5 py-3 text-sm'}>
+    <StatusNotice tone={refused.length > 0 ? 'error' : 'plain'} density="roomy" flow role={refused.length > 0 ? 'alert' : 'status'} className="mb-3 text-sm">
       {made > 0 && (
         <p className="text-foreground">
           {verb === 'added'
@@ -445,6 +443,6 @@ const OutcomeNotice: React.FC<{ outcome: Outcome }> = ({ outcome }) => {
           </ul>
         </>
       )}
-    </div>
+    </StatusNotice>
   );
 };

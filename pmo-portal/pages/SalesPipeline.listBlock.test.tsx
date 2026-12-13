@@ -113,6 +113,7 @@ describe('a Project Manager runs the sales pipeline list', () => {
     const table = await screen.findByRole('table');
     // The sales pipeline is a dashboard page: its title and figures sit on the page, the list sits in a card.
     expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Sales Pipeline');
     expect(table.closest('[data-slot="card"]')).not.toBeNull();
   });
   it('finds a deal by what they know about it, and narrows the list to the deals waiting on them', async () => {

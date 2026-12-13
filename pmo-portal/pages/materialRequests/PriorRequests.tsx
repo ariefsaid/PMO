@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -36,7 +37,7 @@ export const PriorRequestsList: React.FC<Props & { open: boolean }> = ({ workOrd
   const requested = (list.data ?? []).reduce((sum, r) => sum + r.quantity, 0);
   const sent = Math.max(0, Math.round((prior - requested) * 1000) / 1000);
   return (
-    <div role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} className="rounded-md border border-border bg-card p-3 text-control text-foreground" data-testid="mrq-prior-list">
+    <InsetSection as="div" variant="surface" compact radius="compact" role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} className="text-control text-foreground" data-testid="mrq-prior-list">
       {list.isPending ? <p>…</p>
         : list.isError ? <p>{t('form.priorError', "Couldn't load the earlier requests")}</p>
           : (
@@ -48,6 +49,6 @@ export const PriorRequestsList: React.FC<Props & { open: boolean }> = ({ workOrd
               {(list.data ?? []).length === 0 && sent === 0 && <li>{t('form.priorNone', 'No earlier request for this item')}</li>}
             </ul>
           )}
-    </div>
+    </InsetSection>
   );
 };

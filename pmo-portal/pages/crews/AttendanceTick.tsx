@@ -274,8 +274,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
           <div className="flex flex-col gap-1.5">
             <label htmlFor="attendance-photo" className="text-control font-semibold text-foreground">{t('crews:photo', 'Group photo')}</label>
             <FileInput id="attendance-photo" accept="image/png,image/jpeg,image/webp" disabled={!canRecord || busy}
-              onChange={(e) => { setDirty(true); setPhoto(e.currentTarget.files?.[0] ?? null); }}
-              className="block min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1 file:text-sm file:font-medium" />
+              onChange={(e) => { setDirty(true); setPhoto(e.currentTarget.files?.[0] ?? null); }} />
           </div>
         </div>
         {(canRecord || actions) && (

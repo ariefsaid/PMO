@@ -1,4 +1,4 @@
-import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
+import { EvidenceFrame, InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
@@ -53,10 +53,10 @@ export const SalesInvoiceApprovalPreview: React.FC<{
     <div className="space-y-3">
       {!hideFacts && <dl className="grid gap-2 sm:grid-cols-2">
         {facts.map((f) => (
-          <div key={f.label} className="min-w-0 rounded-lg border border-border/70 px-3 py-2">
+          <EvidenceFrame key={f.label} className="min-w-0">
             <dt className={EYEBROW}>{f.label}</dt>
             <dd title={f.label === t('financeCopy.project', 'Project') ? projectName ?? undefined : undefined} className="mt-1 break-words text-control font-medium">{f.value}</dd>
-          </div>
+          </EvidenceFrame>
         ))}
       </dl>}
 
@@ -65,7 +65,7 @@ export const SalesInvoiceApprovalPreview: React.FC<{
           <h3 className={`mb-2 ${EYEBROW}`}>{t('financeCopy.lineItemsSection', 'Line items')}</h3>
           <ul className="space-y-1.5" aria-label={t('financeCopy.lineItemsSection', 'Line items')}>
             {lines.map((line, i) => (
-              <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-border/70 px-3 py-2 text-control">
+              <EvidenceFrame as="li" key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-control">
                 {/* The line text wraps rather than truncates: the approver must read every word of what is billed. */}
                 <span className="min-w-[12rem] flex-1 break-words">
                   <span className="block">{nativeLineName(line, t) ?? '—'}</span>
@@ -78,7 +78,7 @@ export const SalesInvoiceApprovalPreview: React.FC<{
                   {formatNumberExact(line.qty)} × {money(line.rate)} ={' '}
                   <span className={`${FIGURE_LINE_CLASS} font-medium text-foreground`}>{money(line.amount)}</span>
                 </span>
-              </li>
+              </EvidenceFrame>
             ))}
           </ul>
         </section>

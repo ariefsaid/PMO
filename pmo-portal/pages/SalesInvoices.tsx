@@ -1,3 +1,4 @@
+import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { salesInvoiceColumns } from './sales-invoices/salesInvoiceColumns';
@@ -760,7 +761,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     >
       {/* Body */}
       {contextError && (
-        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm">
+        <AttentionRow role="alert" className="mb-3 gap-3 text-sm">
           <p className="text-muted-foreground">
             {contextError === 'options'
               ? t('uxs15.contextOptionsUnavailable', 'Project and customer options could not be loaded. Retry to confirm the invoice context.')
@@ -775,7 +776,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
               {t('uxs15.retryContext', 'Retry context')}
             </Button>
           )}
-        </div>
+        </AttentionRow>
       )}
       {search.trim() && projectOptionsQuery.isPending && <p role="status" className="text-sm text-muted-foreground">{t('finance:receivables.projectSearchLoading', 'Loading projects for search…')}</p>}
       {searchParams.get('overdue') === 'true' && !organizationToday && !orgDayError && <p role="status" className="text-sm text-muted-foreground">{t('finance:receivables.businessDayLoading', 'Loading the business day; overdue results cannot be calculated yet.')}</p>}

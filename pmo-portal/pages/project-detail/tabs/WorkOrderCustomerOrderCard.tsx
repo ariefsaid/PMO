@@ -1,3 +1,5 @@
+import { AttentionRow } from '@/src/components/blocks/AttentionRow';
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
@@ -237,7 +239,7 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
   ];
 
   return (
-    <article data-testid={`customer-order-${row.id}`} className="min-w-0 rounded-md border border-border p-4">
+    <InsetSection as="article" variant="record" data-testid={`customer-order-${row.id}`} className="min-w-0">
       <header className="flex flex-col gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 data-wo-anchor={row.id} tabIndex={-1}
@@ -417,14 +419,14 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
         {linesRead.isError && <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.contractLines.loadError', 'Couldn’t load the contract lines')} onRetry={() => void linesRead.refetch()} />}
         {acceptancesRead.isError && <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.acceptances.error', 'Couldn’t load the BASTs')} onRetry={() => void acceptancesRead.refetch()} />}
         {pendingBast && row.status === 'Issued' && (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5" data-testid={`bast-pending-${row.id}`}>
+          <AttentionRow layout="inline" data-testid={`bast-pending-${row.id}`}>
             <span className="text-sm font-medium">{t('projectTabs:contractQuantities.workOrders.acceptances.waitingOn', 'Waiting for Finance or an Admin to confirm')}</span>
             {canConfirm && (
               <Button variant="primary" size="sm" onClick={() => setConfirmFor({ acceptance: pendingBast, error: null })}>
                 {t('projectTabs:contractQuantities.workOrders.acceptances.confirmDelivery', 'Confirm draft BAST')}
               </Button>
             )}
-          </div>
+          </AttentionRow>
         )}
         {latestConfirmedBast && onStartClaim && (
           <div className="flex flex-wrap items-center gap-2" data-testid={`bast-confirmed-${row.id}`}>
@@ -479,7 +481,7 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
         )}
       </div>
       <WorkOrderOpenTasks projectId={row.project_id} workOrderId={row.id} />
-    </article>
+    </InsetSection>
   );
 };
 

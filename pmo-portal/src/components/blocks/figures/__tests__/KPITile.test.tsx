@@ -7,6 +7,15 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
+  it('lets a narrow band caption wrap without overlapping its figure', () => {
+    render(<KPIRow band><KPITile tone="blue" label="Owed" value="$1.15M" caption="tax included" testId="owed" /></KPIRow>);
+    const tile = screen.getByTestId('owed');
+    const line = tile.querySelector('[data-band-value-line]')!;
+    expect(line).toHaveClass('flex-wrap', 'sm:flex-nowrap', 'whitespace-normal');
+    expect(within(tile).getByText('$1.15M').closest('[data-band-figure]')).toHaveClass('shrink-0');
+    expect(line).toContainElement(within(tile).getByText('tax included'));
+  });
+
   it('keeps fewer than four dashboard figures at four-column cell width', () => {
     const { rerender } = render(<KPIRow dashboardCount={1} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
     expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'w-full', 'sm:w-1/2', 'min-[900px]:w-1/4');

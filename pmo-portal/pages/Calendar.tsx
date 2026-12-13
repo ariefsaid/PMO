@@ -5,6 +5,7 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { WorkCalendar } from '@/src/components/calendar/WorkCalendar';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -96,7 +97,7 @@ const CalendarPage: React.FC = () => {
           further reads (the project list, then the milestone dates), so a failure there silently
           deletes every phase from a complete-looking grid — name it and offer the retry. */}
       {phasesUnavailable && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control">
+        <StatusNotice tone="warning" density="roomy" className="mb-3 flex-row flex-wrap items-center gap-2 text-foreground">
           <p className="min-w-0 flex-1">
             {t(
               'phasesUnavailable',
@@ -106,7 +107,7 @@ const CalendarPage: React.FC = () => {
           <Button variant="outline" size="sm" onClick={() => { void projects.refetch(); void milestones.refetch(); }}>
             {t('retry', 'Retry')}
           </Button>
-        </div>
+        </StatusNotice>
       )}
       {tasks.isError ? (
         <ListState

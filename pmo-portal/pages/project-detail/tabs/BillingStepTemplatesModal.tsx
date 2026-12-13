@@ -1,3 +1,4 @@
+import { RemovableListItem } from '@/src/components/blocks/FramedList';
 import { FormSection } from '@/src/components/blocks/form';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -104,11 +105,11 @@ const TemplateForm: React.FC<{ template: StepTemplate | null; onClose: () => voi
               onChange={(v) => { if (v) update(row.key, { hiddenFrom: [...row.hiddenFrom, v] }); }} />
           </div>
           {row.hiddenFrom.length > 0 && <ul className="mt-2 flex flex-wrap gap-2 text-sm" aria-label={t('projectDetail.billing.steps.hiddenList', 'Hidden from')}>
-            {row.hiddenFrom.map((k) => <li key={k} className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
+            {row.hiddenFrom.map((k) => <RemovableListItem key={k} compact>
               {t('projectDetail.billing.steps.hiddenFrom', 'Hidden from {{role}}', { role: roleName(k) })}
               <Button type="button" variant="outline" size="sm" aria-label={t('projectDetail.billing.steps.unhide', 'Show to {{role}} again', { role: roleName(k) })}
                 onClick={() => update(row.key, { hiddenFrom: row.hiddenFrom.filter((x) => x !== k) })}>{t('projectDetail.billing.terms.removeShort', 'Remove')}</Button>
-            </li>)}
+            </RemovableListItem>)}
           </ul>}
           <div className="mt-3 flex flex-wrap gap-4">
             <Checkbox checked={row.claimEvidenceEnabled} disabled={!may('manage', 'orgAccounting') || effectiveRole !== realRole}

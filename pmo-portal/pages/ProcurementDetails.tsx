@@ -1,3 +1,4 @@
+import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -944,9 +945,9 @@ const ProcurementDetails: React.FC = () => {
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (
-        <div data-testid="procurement-decision" className="rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4">
+        <DecisionSurface tone="waiting" roomy data-testid="procurement-decision">
           {decisionAside}
-        </div>
+        </DecisionSurface>
       )}
       {(headerNotes.length > 0 || p.vendor_id) && (
         <div data-testid="procurement-notes" className="flex flex-col gap-1 text-xs text-muted-foreground empty:hidden">
@@ -1207,7 +1208,7 @@ const ProcurementDetails: React.FC = () => {
       />}
 
       {mainAction && isNarrow && (
-        <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-40 border-t border-border bg-card p-3 shadow-[0_-2px_10px_hsl(var(--foreground)/0.06)] sm:hidden">
+        <MobileActionBar dock="phone">
           <div className="mx-auto flex max-w-3xl gap-2">
             {returnAction && mainAction.to === 'Approved' && (
               <Button variant="outline" className="min-h-11 flex-1" onClick={() => onActionClick(returnAction)}>{returnAction.label}</Button>

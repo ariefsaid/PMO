@@ -1,3 +1,4 @@
+import { ListFrame } from '@/src/components/blocks/FramedList';
 import React from 'react';
 import { RENAME_LANGUAGE_LINE, gridOf, type RenameLayout } from './renameRowClasses';
 
@@ -19,7 +20,7 @@ export const RenameHeader: React.FC<{ layout: RenameLayout; first: string; colum
 
 /** The list surface: one bordered panel, rows divided by one hairline. */
 export const RenameList: React.FC<{ children: React.ReactNode; label: string }> = ({ children, label }) => (
-  <div role="list" aria-label={label} className="min-w-0 rounded-lg border border-border bg-card">
+  <ListFrame role="list" aria-label={label} className="min-w-0">
     {children}
-  </div>
+  </ListFrame>
 );

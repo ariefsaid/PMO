@@ -1,5 +1,6 @@
+import { LinkedListTile } from '@/src/components/blocks/FramedList';
 import React, { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -30,11 +31,7 @@ const ClaimCard: React.FC<{ card: BoardCard }> = ({ card }) => {
   const roles = useRoleOptions();
   return (
     <li>
-      <Link
-        to={claimHref(card)}
-        data-testid="billing-board-card"
-        className="block min-h-11 rounded-md border border-border bg-card p-3 text-control hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
+      <LinkedListTile surface to={claimHref(card)} data-testid="billing-board-card">
         <span className="block truncate font-medium">{card.projectName}</span>
         {card.woNumber && <span className="block truncate text-muted-foreground">{t('billingBoard.workOrder', { defaultValue: 'Work order {{number}}', number: card.woNumber })}</span>}
         <span className="mt-1 block text-muted-foreground">{t('billingBoard.progress', { defaultValue: '{{done}} of {{total}} steps', done: card.stepsDone, total: card.stepCount })}</span>
@@ -51,7 +48,7 @@ const ClaimCard: React.FC<{ card: BoardCard }> = ({ card }) => {
             </StatusPill>
           )}
         </span>
-      </Link>
+      </LinkedListTile>
     </li>
   );
 };

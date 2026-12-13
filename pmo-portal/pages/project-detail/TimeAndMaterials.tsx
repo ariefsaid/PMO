@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -449,7 +450,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
               action={{ label: t('equipment:assets.loadMore', 'Load more'), onClick: () => void assets.fetchNextPage(), loading: assets.isFetchingNextPage }} />}
             {canManageRates && erpItemsConnected && unmappedRateRows.length > 0
               && (proposalCatalogState === 'loading' || proposalCatalogState === 'error' || (proposalCatalogState === 'ready' && proposedRateRows.length > 0))
-              && <div className="mt-3 rounded-md border border-border bg-secondary/40 p-3">
+              && <StatusNotice tone="neutral" density="inset" foreground flow className="mt-3">
               {proposalCatalogState === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('rateCard.proposalsLoading', 'Checking ERP sales items for possible matches…')}</p>}
               {proposalCatalogState === 'error' && <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive-text">{t('rateCard.proposalsError', "Couldn't load ERP sales items. Retry to check for matches.")}</p>
@@ -461,7 +462,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
                   {t('rateCard.acceptProposed', 'Accept proposed ({{count}})', { count: proposedRateRows.length })}
                 </Button>
               </div>}
-            </div>}
+            </StatusNotice>}
             {rateLines.data?.truncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('rateCard.truncated', 'More than {{limit}} rate lines exist; this list is incomplete.', { limit: LIST_LIMIT })}</p>}
             {assignments.data?.truncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('rateCard.assignmentsTruncated', 'Some rate assignments may not be shown.', { limit: LIST_LIMIT })}</p>}
             {assignments.isError && !rateLines.isError && <ListState variant="error" title={t('rateCard.assignmentError', "Couldn't load rate assignments")} onRetry={() => void assignments.refetch()} className={compactError} />}

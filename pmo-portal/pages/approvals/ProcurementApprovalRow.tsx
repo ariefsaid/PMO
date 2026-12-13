@@ -1,3 +1,4 @@
+import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
  * AC-IFW-PROC-01 / AC-IFW-PROC-02
@@ -181,9 +182,9 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                     {detail.data.items.map((item) => {
                       const lineTotal = item.amount ?? item.quantity * item.rate;
                       return (
-                        <li
+                        <EvidenceFrame as="li"
                           key={item.id}
-                          className="flex items-baseline justify-between gap-3 rounded-lg border border-border/70 px-3 py-2 text-control"
+                          className="flex items-baseline justify-between gap-3 text-control"
                         >
                           <span className="min-w-0 truncate">{item.name}</span>
                           <span className="shrink-0 tabular text-muted-foreground">
@@ -193,7 +194,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                               {money(lineTotal)}
                             </span>
                           </span>
-                        </li>
+                        </EvidenceFrame>
                       );
                     })}
                   </ul>

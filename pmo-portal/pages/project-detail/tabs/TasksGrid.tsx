@@ -1,3 +1,4 @@
+import { TableFrame } from '@/src/components/templates/table';
 /**
  * The compact Tasks list frame, built only from library parts: a shadcn Card holding the title and the
  * header actions, the status tabs with their counts (shadcn Tabs, ReUI Badge), one toolbar row (the
@@ -79,7 +80,7 @@ const TasksGrid: React.FC<TasksGridProps> = ({
         </div>
         <div data-testid="list-page-header-controls" className="flex items-center gap-2">{actions}</div>
       </div>
-      <div className="min-w-0 rounded-t-xl border-t bg-card">
+      <TableFrame topSeam className="min-w-0">
         <div className="overflow-x-auto border-b px-3">
           <ViewToggle showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
             options={[
@@ -154,7 +155,7 @@ const TasksGrid: React.FC<TasksGridProps> = ({
         {!loading && <div className="border-t px-3 py-2 text-xs text-muted-foreground">
           {t('projectDetail.tasks.showing', 'Showing {{shown}} of {{total}} tasks', { shown, total })}
         </div>}
-      </div>
+      </TableFrame>
     </Card>
   );
 };

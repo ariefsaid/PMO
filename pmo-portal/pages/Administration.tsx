@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -226,14 +227,10 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
 const OperatorMembershipPending: React.FC = () => {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex items-start gap-2.5 rounded-lg border border-border bg-secondary/35 px-3.5 py-3 text-control text-muted-foreground"
-    >
+    <StatusNotice tone="neutral" density="roomy" layout="row" role="status" aria-live="polite">
       <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-mark-neutral" />
       <span>{t('admin.access.checking', 'Checking your Administration access…')}</span>
-    </div>
+    </StatusNotice>
   );
 };
 

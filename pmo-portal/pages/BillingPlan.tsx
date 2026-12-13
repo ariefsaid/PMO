@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -166,7 +167,7 @@ const BillingPlan: React.FC = () => {
       )}
     >
       <div className="min-w-0 p-3">
-      <section aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4 rounded-md border border-border bg-card p-3">
+      <InsetSection variant="surface" compact radius="compact" aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" onClick={() => setOffset((o) => o - 1)} aria-label={t('billingPlan.prevMonth', 'Previous month')}>‹</Button>
@@ -190,7 +191,7 @@ const BillingPlan: React.FC = () => {
             {t('billingPlan.otherCurrency', { defaultValue: '{{amount}} picked in {{currency}}, not counted toward the target.', amount: formatCurrency(o.total, o.currency), currency: o.currency })}
           </p>
         ))}
-      </section>
+      </InsetSection>
 
       <div className="mb-4 max-w-sm">
         <Combobox

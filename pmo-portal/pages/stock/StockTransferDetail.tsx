@@ -1,3 +1,4 @@
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -258,9 +259,9 @@ const StockTransferDetail: React.FC = () => {
                 <Checkbox label={t('handover.confirmNow')} checked={withHandover || blocking} disabled={blocking} onChange={(c) => setWithHandover(c === true)}>{t('handover.confirmNow')}</Checkbox>
                 {(withHandover || blocking) && <HandoverCapture idPrefix="receive" value={handover} onChange={(v) => { setHandover(v); setWithHandover(true); }} signerName={me?.full_name ?? ''} proofs={['in_app', 'paper']} photosRequired={photosRequired} />}
                 </>}
-                <div className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
+                <MobileActionBar dock="medium">
                   <Button variant="primary" type="submit" disabled={!canSubmit} loading={busy} className="max-md:w-full">{countOnly ? t('transfers.recordCountAction') : t('transfers.receiveAction')}</Button>
-                </div>
+                </MobileActionBar>
               </div>
             </RecordSection>
           </form>

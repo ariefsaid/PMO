@@ -1,3 +1,4 @@
+import { FigureFrame } from '@/src/components/blocks/figures';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
@@ -292,7 +293,7 @@ const StockDocumentDetail: React.FC = () => {
           />}
           {d.kind === 'issue' && d.status === 'Posted' && d.project_id && <OverAllowanceNotice projectId={d.project_id} on={d.occurred_on} lines={d.lines} />}
           {writeOff && d.status === 'Draft' && isAuthor && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
-          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-4 text-sm md:grid-cols-4">
+          <FigureFrame surface className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.warehouse')}</dt><dd>{d.warehouse?.code}{d.to_warehouse ? ` → ${d.to_warehouse.code}` : ''}</dd></div>
             {d.project && <div><dt className="text-sm text-muted-foreground">{t('detail.fields.project')}</dt><dd><Link className="hover:underline" to={`/projects/${d.project_id}`}>{d.project.name}</Link></dd></div>}
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.author')}</dt><dd>{d.author?.full_name ?? ''}</dd></div>
@@ -300,7 +301,7 @@ const StockDocumentDetail: React.FC = () => {
             {d.reason && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.reason')}</dt><dd>{d.reason}</dd></div>}
             {d.external_ref && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.externalRef')}</dt><dd>{d.external_ref}</dd></div>}
             {d.note && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.note')}</dt><dd>{d.note}</dd></div>}
-          </dl>
+          </FigureFrame>
           {!maySeePrices && <WithheldPrice />}
           <RecordSection title={t('detail.lines')} headingId="lines-h" flush>
             <DataTable<StockDocumentLine> rows={d.lines} columns={lineCols} rowKey={(l) => l.id} tableId="stock-document-lines" accessibleName={t('detail.lines')} embedded />

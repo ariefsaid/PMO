@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { projectCodedPickerLabel } from '@/src/lib/projectDisplayName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -298,7 +299,7 @@ const FinancialStatements: React.FC = () => {
   if (!catalogueQuery.eligible) {
     return (
       <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')}>
-        <section className="min-w-0 rounded-lg border border-border bg-card p-4" aria-labelledby="financial-statements-access-title">
+        <InsetSection variant="surface" className="min-w-0" aria-labelledby="financial-statements-access-title">
           <h2 id="financial-statements-access-title" className="text-base font-semibold text-foreground">
             {t('financialStatements.accessDenied', "You don't have access to financial statements")}
           </h2>
@@ -308,7 +309,7 @@ const FinancialStatements: React.FC = () => {
           <Button variant="outline" className="mt-3" onClick={() => navigate('/')}>
             {t('financialStatements.backToDashboard', 'Back to dashboard')}
           </Button>
-        </section>
+        </InsetSection>
       </ListPage>
     );
   }

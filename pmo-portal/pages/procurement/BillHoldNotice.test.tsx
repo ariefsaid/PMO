@@ -17,6 +17,7 @@ describe('JOB-PU23 the bill form says what holds the bill and who releases it', 
   it('names the receipt rule while no receipt is recorded, and who changes the rule', () => {
     render(<BillHoldNotice hasReceipt={false} />);
     expect(screen.getByTestId('bill-hold-rule')).toHaveTextContent(/held by a purchase rule/);
+    expect(screen.getByTestId('bill-hold-rule')).toHaveAttribute('role', 'status');
     expect(screen.getByTestId('bill-hold-rule')).toHaveTextContent(/An Admin can change the rule/);
   });
   it('says nothing about the rule once a receipt exists', () => {
