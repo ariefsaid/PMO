@@ -655,7 +655,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       kind: column.kind,
-      size: ({ client: 200, si_number: 148, status: 100, due_date: 150, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
+      size: ({ client: 200, si_number: 148, status: 100, due_date: 120, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
@@ -711,6 +711,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       ) : undefined}
       hideHeader={embedded}
       desktopToolbarClassName={queue ? FLUSH_TOOLBAR : undefined}
+      viewsOwnRow={queue}
       searchConfig={{
         value: search,
         onChange: (value) => updateListParam('q', value),
@@ -830,7 +831,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           selected={localSelectedKeys}
           onSelectedChange={handleSelectionChange}
           selectLabel={(inv) => t('finance:table.selectRow', 'Select {{name}}', { name: invoiceName(inv) })}
-          nextStep={(invoice) => nextStepFor(invoice) ?? { label: t('finance:receivables.reviewInvoice', 'Review invoice'), onClick: () => openInvoicePanel(invoice) }}
+          nextStep={(invoice) => nextStepFor(invoice) ?? (invoice.status === 'Paid' || invoice.status === 'Cancelled' ? null : { label: t('finance:receivables.reviewInvoice', 'Review invoice'), onClick: () => openInvoicePanel(invoice) })}
           nextStepHeader={t('finance:receivables.groupStep', 'Next step')}
           rowMenu={(inv) => { const items = rowMenu(inv); return items.length > 0 ? <MenuButton items={items} /> : null; }}
           sort={sort}

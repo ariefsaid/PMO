@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepBut
 import type { Tone } from '@/src/components/blocks/tone';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
-import { useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
+import { headerMinWidth, useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
 
 /**
  * The receivables invoice grid, built on the library data grid: rows grouped under a header row
@@ -103,6 +103,23 @@ export function InvoiceQueueGrid<Row>({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
+  // The columns that may wrap give back width when the table is wider than its card, so no column is cut off.
+  const [available, setAvailable] = useState<number>();
+  useEffect(() => {
+    const element = scrollerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setAvailable(element.clientWidth || undefined));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const columnSizes = useMemo(() => {
+    const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), index === 0 ? 0 : 0));
+    const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
+    const total = base.reduce((sum, size) => sum + size, 0) + 36 + 188 + 36;
+    const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
+    const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
+    return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
+  }, [columns, measuredColumns, contentWidths, available]);
   const grouped = groups.some((group) => group.label !== '');
   const allIds = useMemo(() => selectionRows ? selectionRows.map(rowId) : groups.flatMap((group) => group.rows.map(rowId)), [groups, selectionRows, rowId]);
 
@@ -166,8 +183,8 @@ export function InvoiceQueueGrid<Row>({
         accessorFn: (datum) => datum,
         enableSorting: true,
         enableResizing: false,
-        size: Math.max(col.size ?? 150, contentWidths[col.key] ?? 0),
-        minSize: 88,
+        size: columnSizes[index],
+        minSize: Math.min(columnSizes[index], Math.max(88, headerMinWidth(title))),
         meta: {
           headerTitle: title,
           headerMenu: false,
@@ -221,7 +238,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 156, minSize: 156,
+      size: 188, minSize: 188,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -249,7 +266,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, contentWidths, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t]);
+  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,
@@ -281,8 +298,8 @@ export function InvoiceQueueGrid<Row>({
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
-          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
-          '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-[53px] [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-nowrap [&_th]:h-10',
+          '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-14 [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',
           className,

@@ -21,7 +21,7 @@ import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
-import { useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
+import { headerMinWidth, useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
 import type { Column, SortState } from './DataTable';
 
 /**
@@ -195,10 +195,10 @@ export function DataTableGrid<Row>({
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
   const fittedSize = useMemo(() => {
-    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? 190, contentWidths[col.key] ?? 0));
+    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? 190, contentWidths[col.key] ?? 0, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
     const min = columns.map((col, index) => col.kind === 'date' || isNumericColumn(col)
       ? base[index]
-      : Math.min(base[index], columnMinSize(col) ?? 120));
+      : Math.min(base[index], Math.max(columnMinSize(col) ?? 120, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''))));
     // Reserve room for the row menu and table chrome when fitting the flexible columns.
     const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
     const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
@@ -238,7 +238,7 @@ export function DataTableGrid<Row>({
       const title = col.label ?? spoken;
       const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
-      const minSize = Math.max(columnMinSize(col) ?? 120, contentWidths[col.key] ?? 0);
+      const minSize = Math.max(columnMinSize(col) ?? 120, contentWidths[col.key] ?? 0, headerMinWidth(title));
       const maxSize = columnMaxSize(col);
       return {
         id: col.key,
@@ -399,7 +399,7 @@ export function DataTableGrid<Row>({
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
-        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:h-10 [&_tbody_tr[data-row-id^=group]>td]:h-10',
+        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:h-10 [&_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>td]:h-10',
         // One row height per table: two lines when the first cell carries a name and a second line, else one.
         columns.some((column) => column.kind === 'primary') ? '[&_tbody_tr:not([data-row-id^=group])>td]:h-14' : '[&_tbody_tr:not([data-row-id^=group])>td]:h-10',
         // Header: faint tint, muted regular type. Column rules are fainter than row rules. A group row takes the wash of its state.

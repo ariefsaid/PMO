@@ -7,4 +7,4 @@ export function ReceivablesTiles({ label, columns, children }: { label: string; 
 }
 
 /** ListPage's toolbar, drawn flush inside the card instead of as its own box. */
-export const FLUSH_TOOLBAR = 'md:border-0! md:bg-transparent! md:px-0! md:pt-0!';
+export const FLUSH_TOOLBAR = 'md:border-0! md:bg-transparent! md:px-3! md:pt-0!';
