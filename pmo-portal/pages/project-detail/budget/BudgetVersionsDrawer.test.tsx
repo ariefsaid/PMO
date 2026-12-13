@@ -26,6 +26,15 @@ describe('BudgetVersionsDrawer', () => {
     expect(cells[cells.length - 1]).toHaveTextContent(`${amount > 0 ? '+' : ''}USD ${amount}`);
   });
 
+  it('compares the versions selected by their accessible labels', async () => {
+    const user = userEvent.setup();
+    render(<BudgetVersionsDrawer open onClose={() => {}} versions={[original, increase]} fallbackCurrency="USD" canWrite={false} hasDraft={false} onArchive={() => {}} onClone={() => {}} onDeleteDraft={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Compare' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Version A' }), 'version-2');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Version B' }), 'version-1');
+    expect(screen.getByRole('row', { name: /Labor/ })).toHaveTextContent('USD -4,500,000');
+  });
+
   it('R2-P1b #13 renders an increase in neutral text, not as an overrun', async () => {
     const user = userEvent.setup();
     render(

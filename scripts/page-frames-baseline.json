@@ -19,9 +19,6 @@
   "pmo-portal/pages/BillingPlan.tsx": {
     "<section aria-label={t('billingPlan.summary', 'Month summary')} data-testid=\"billing-plan-summary\" className=\"sticky top-0 z-10 mb-4 rounded-md border border-border bg-card p-3\">": 1
   },
-  "pmo-portal/pages/BudgetProjection.tsx": {
-    "className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\" />": 1
-  },
   "pmo-portal/pages/Calendar.tsx": {
     "<div className=\"mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control\">": 1
   },
@@ -233,10 +230,6 @@
   },
   "pmo-portal/pages/project-detail/WorkOrderAcceptances.tsx": {
     "<li key={a.id} data-testid={`bast-${a.id}`} className=\"flex flex-col gap-1 rounded-md border border-border p-2.5\">": 1
-  },
-  "pmo-portal/pages/project-detail/budget/BudgetVersionsDrawer.tsx": {
-    "<select aria-label={t('projectDetail.budget.versionA', 'Version A')} value={versionAId} onChange={(event) => setVersionA(event.target.value)} className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\">": 1,
-    "<select aria-label={t('projectDetail.budget.versionB', 'Version B')} value={versionBId} onChange={(event) => setVersionB(event.target.value)} className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
     "{row.hiddenFrom.map((k) => <li key={k} className=\"flex items-center gap-1 rounded-md border border-border px-2 py-1\">": 1
