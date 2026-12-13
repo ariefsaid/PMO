@@ -135,6 +135,18 @@ describe('recordHistoryRepository.list', () => {
     expect(names.purchase_request?.get('child-75')).toBe('PR-child-75');
   });
 
+  it('limits history people lookups to the requested actor and reference IDs', async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [{ id: 'u1', full_name: 'Dana', role: null, built_in_role: null }], error: null }),
+    };
+    from.mockReturnValue(query);
+    const profiles = await recordHistoryRepository.lookupProfiles(['u1', 'u2', 'u1']);
+    expect(from).toHaveBeenCalledWith('profiles');
+    expect(query.in).toHaveBeenCalledWith('id', ['u1', 'u2']);
+    expect(profiles).toEqual([{ id: 'u1', full_name: 'Dana', role: null, built_in_role: null }]);
+  });
+
   it('deduplicates ids and leaves missing rows unresolved', async () => {
     const requested: string[][] = [];
     from.mockReturnValue({ select: () => ({ in: (_column: string, values: string[]) => {

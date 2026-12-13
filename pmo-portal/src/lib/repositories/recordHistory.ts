@@ -42,6 +42,15 @@ async function runNameLookupTasks(tasks: NameLookupTask[]): Promise<void> {
 }
 
 export const recordHistoryRepository: RecordHistoryRepository = {
+  async lookupProfiles(ids) {
+    const profiles: Awaited<ReturnType<RecordHistoryRepository['lookupProfiles']>> = [];
+    for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
+      const { data, error } = await supabase.from('profiles').select('id,full_name,role,built_in_role').in('id', batch);
+      if (error) throw toAppError(error);
+      profiles.push(...(data ?? []));
+    }
+    return profiles;
+  },
   async lookupNames(ids) {
     const result: Record<string, Map<string, string>> = {};
     const tasks: NameLookupTask[] = [];

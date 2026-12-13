@@ -12,7 +12,7 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
   const listProcurementsByProject = vi.fn();
   return {
     repo: {
-      recordHistory: { list: vi.fn(), lookupNames: vi.fn() },
+      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn() },
       profile: { listOrgProfiles: vi.fn() },
       company: { listOptions: vi.fn(), getMany: vi.fn() },
       task: { list: vi.fn() },
@@ -65,11 +65,16 @@ beforeEach(() => {
   vi.resetAllMocks();
   authState.orgId = 'org-1';
   repo.recordHistory.lookupNames.mockResolvedValue({});
+  repo.recordHistory.lookupProfiles.mockImplementation(async (ids: string[]) => [
+    { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
+  ].filter((profile) => ids.includes(profile.id)));
   repo.profile.listOrgProfiles.mockResolvedValue([
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
   ]);
   repo.company.listOptions.mockResolvedValue([{ id: 'c1', name: 'Acme Corp' }, { id: 'c2', name: 'Globex' }]);
-  repo.company.getMany.mockResolvedValue([]);
+  repo.company.getMany.mockImplementation(async (ids: string[]) => [
+    { id: 'c1', name: 'Acme Corp' }, { id: 'c2', name: 'Globex' },
+  ].filter((company) => ids.includes(company.id)));
   repo.task.list.mockResolvedValue([
     { id: 't1', name: 'Install pump' }, { id: 't2', name: 'Commission pump' },
   ]);
@@ -84,6 +89,19 @@ beforeEach(() => {
 });
 
 describe('RecordHistory — formatting (AC-CHG-015)', () => {
+  it('reads only the people named by each visible history page', async () => {
+    repo.recordHistory.list
+      .mockResolvedValueOnce({ events: [ev(2, { actorId: 'u1', changes: { project_manager_id: { old: 'u2', new: 'u1' } } })], nextCursor: { seq: 2, at: '2026-10-06T09:00:00Z' } })
+      .mockResolvedValueOnce({ events: [ev(1, { actorId: 'u3', changes: {} })], nextCursor: null });
+    repo.recordHistory.lookupProfiles.mockImplementation(async (ids: string[]) => ids.map((id) => ({ id, full_name: `Person ${id}` })));
+    renderIt();
+    expect(await screen.findByText('Person u1')).toBeInTheDocument();
+    expect(screen.getByText('Person u2 → Person u1')).toBeInTheDocument();
+    expect(repo.profile.listOrgProfiles).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Load older' }));
+    expect(await screen.findByText('Person u3')).toBeInTheDocument();
+    expect(repo.recordHistory.lookupProfiles.mock.calls.map(([ids]) => ids)).toEqual([['u1', 'u2'], ['u3']]);
+  });
   it('reports the loaded event count and uses the shared record empty state in activity mode', async () => {
     repo.recordHistory.list.mockResolvedValue({ events: [], nextCursor: null });
     const count = vi.fn();
@@ -114,14 +132,14 @@ describe('RecordHistory — formatting (AC-CHG-015)', () => {
     let release: (value: unknown) => void = () => {};
     repo.recordHistory.lookupNames.mockImplementation(({ purchase_request }: { purchase_request: string[] }) => {
       const names = { purchase_request: new Map(purchase_request.map((id) => [id, `PR-${id}`])) };
-      return purchase_request.length > 50 ? new Promise((resolve) => { release = resolve; }) : Promise.resolve(names);
+      return purchase_request.includes('child-75') ? new Promise((resolve) => { release = resolve; }) : Promise.resolve(names);
     });
     renderIt({ includeChildren: true });
     expect(await screen.findByText('Purchase request · PR-child-1')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load older' }));
-    await waitFor(() => expect(repo.recordHistory.lookupNames).toHaveBeenLastCalledWith({ purchase_request: expect.arrayContaining(['child-1', 'child-75']) }));
+    await waitFor(() => expect(repo.recordHistory.lookupNames).toHaveBeenLastCalledWith({ purchase_request: second.map((event) => event.entityId) }));
     expect(screen.getByText('Purchase request · PR-child-1')).toBeInTheDocument();
-    release({ purchase_request: new Map([...first, ...second].map((event) => [event.entityId, `PR-${event.entityId}`])) });
+    release({ purchase_request: new Map(second.map((event) => [event.entityId, `PR-${event.entityId}`])) });
     expect(await screen.findByText('Purchase request · PR-child-75')).toBeInTheDocument();
     expect(screen.getByText('Purchase request · PR-child-1')).toBeInTheDocument();
   });
@@ -268,7 +286,7 @@ describe('RecordHistory — formatting (AC-CHG-015)', () => {
   });
 
   it('M7 names each actor\'s job role beside the name, with the date and time', async () => {
-    repo.profile.listOrgProfiles.mockResolvedValueOnce([
+    repo.recordHistory.lookupProfiles.mockResolvedValueOnce([
       { id: 'u1', full_name: 'Dana PM', role: 'Project Manager', built_in_role: 'project_manager' },
     ]);
     const createdAt = '2026-10-06T09:41:00.000Z';
@@ -629,9 +647,9 @@ describe('RecordHistory — child records and references on the project History 
     expect(listProcurementsByProject).not.toHaveBeenCalled();
   });
 
-  it('a company archived since the change still resolves by id (only the ids missing from the active list are fetched)', async () => {
+  it('resolves active and archived companies by the IDs in the visible events', async () => {
     repo.company.getMany.mockImplementation(async (ids: string[]) =>
-      ids.includes('c9') ? [{ id: 'c9', name: 'Former Client Ltd', archived_at: '2026-10-01T00:00:00Z' }] : [],
+      [{ id: 'c9', name: 'Former Client Ltd', archived_at: '2026-10-01T00:00:00Z' }, { id: 'c1', name: 'Acme Corp' }].filter((company) => ids.includes(company.id)),
     );
     repo.recordHistory.list.mockResolvedValue({
       events: [ev(1, { changes: { client_id: { old: 'c9', new: 'c1' } } })], nextCursor: null,
@@ -639,7 +657,8 @@ describe('RecordHistory — child records and references on the project History 
     renderIt();
     expect(await screen.findByText('Former Client Ltd → Acme Corp')).toBeInTheDocument();
     expect(repo.company.getMany).toHaveBeenCalledTimes(1);
-    expect(repo.company.getMany).toHaveBeenCalledWith(['c9']);
+    expect(repo.company.getMany).toHaveBeenCalledWith(['c1', 'c9']);
+    expect(repo.company.listOptions).not.toHaveBeenCalled();
   });
 
   it('several archived companies resolve in ONE batched read, not one request each', async () => {
@@ -653,8 +672,21 @@ describe('RecordHistory — child records and references on the project History 
     expect(repo.company.getMany.mock.calls[0]![0]).toEqual(expect.arrayContaining(['c8', 'c9']));
   });
 
+  it('looks up only each loaded page’s company references', async () => {
+    repo.company.getMany.mockImplementation(async (ids: string[]) => ids.map((id) => ({ id, name: `Company ${id}` })));
+    repo.recordHistory.list
+      .mockResolvedValueOnce({ events: [ev(2, { changes: { client_id: { old: 'c1', new: 'c2' } } })], nextCursor: { seq: 2, at: '2026-10-06T09:00:00Z' } })
+      .mockResolvedValueOnce({ events: [ev(1, { changes: { client_id: { old: 'c3', new: 'c4' } } })], nextCursor: null });
+    renderIt();
+    expect(await screen.findByText('Company c1 → Company c2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load older' }));
+    expect(await screen.findByText('Company c3 → Company c4')).toBeInTheDocument();
+    expect(repo.company.getMany.mock.calls.map(([ids]) => ids)).toEqual([['c1', 'c2'], ['c3', 'c4']]);
+    expect(repo.company.listOptions).not.toHaveBeenCalled();
+  });
+
   it('a company reads by the display name the pickers show (short name when set)', async () => {
-    repo.company.listOptions.mockResolvedValue([
+    repo.company.getMany.mockResolvedValue([
       { id: 'c1', name: 'Acme Corp', short_name: null },
       { id: 'c3', name: 'Perusahaan Listrik Negara', short_name: 'PLN' },
     ]);
