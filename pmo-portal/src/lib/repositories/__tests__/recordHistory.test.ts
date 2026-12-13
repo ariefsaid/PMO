@@ -63,6 +63,28 @@ describe('recordHistoryRepository.list', () => {
     expect(short.nextCursor).toBeNull();
   });
 
+  it('requests only the first 50 changes of a long record history and continues from its cursor', async () => {
+    const total = 5000;
+    rpc.mockImplementation(async (_fn: string, args: { p_before_seq?: number; p_limit: number }) => {
+      const end = args.p_before_seq ?? total + 1;
+      const data = Array.from({ length: Math.min(args.p_limit, end - 1) }, (_, i) =>
+        change(end - i - 1, '2026-10-06T10:00:00Z'));
+      return { data, error: null };
+    });
+
+    const first = await recordHistoryRepository.list({ entityType: 'project', entityId: 'p1' });
+    expect(first.events).toHaveLength(50);
+    expect(first.events[0].seq).toBe(5000);
+    expect(first.nextCursor?.seq).toBe(4951);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls[0][1].p_limit).toBe(50);
+
+    const second = await recordHistoryRepository.list({ entityType: 'project', entityId: 'p1', cursor: first.nextCursor });
+    expect(second.events).toHaveLength(50);
+    expect(second.events[0].seq).toBe(4950);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
   it('AC-CHG-016: the cursor is the MINIMUM seq of the page, not the last row in created_at order — paging never repeats or skips an event', async () => {
     // seq and created_at disagree (a backdated / clock-skewed write): created_at-desc order is 7, 9, 8, then 6, 5.
     const all = [
