@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns/format';
 import { startOfWeek } from 'date-fns/startOfWeek';
@@ -7,40 +6,22 @@ import { repositories } from '@/src/lib/repositories';
 import { addDays } from '@/src/lib/reports/months';
 import { useAuth } from '@/src/auth/useAuth';
 
-/** Weeks of history read up front, and added each time the stepper goes past the window. */
+/** Default history window for callers that choose an explicit window size. */
 const WINDOW_WEEKS = 12;
 const mondayISO = (d: Date) => format(startOfWeek(d, { weekStartsOn: 1 }), 'yyyy-MM-dd');
 
-/**
- * Org+user-scoped timesheet list. queryKey includes org_id + user id so cache is tenant- and
- * user-scoped (FR-QRY-TS-001). Fetches only the signed-in user's own rows.
- *
- * Without `windowWeek` it is the FULL history (dashboards read recent entries across all weeks).
- * With `windowWeek` (the Monday ISO of the week on screen) it reads only a window of weeks —
- * `WINDOW_WEEKS` before the current week — and, when that week or its predecessor ("copy last week")
- * falls before the window, widens it by another `WINDOW_WEEKS` and fetches again. The widened window
- * is its own query (pending until it lands), so a week never renders as empty because it was not
- * loaded yet; the floor only moves back, so stepping forward again reuses the loaded range. Every
- * windowed key sits under ['timesheets', org, user], so existing invalidations refresh all of them.
- */
+/** Own timesheets. A visible week needs only that week and the previous week for copy. */
 export function useTimesheets(enabled = true, windowWeek?: string, windowWeeks: number = WINDOW_WEEKS) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
-  const [floor, setFloor] = useState(() => addDays(mondayISO(new Date()), -7 * windowWeeks));
-  // `windowWeeks` narrows the window (the landing page shows a few weeks, not the history); a call that passes
-  // it without `windowWeek` is windowed from the floor.
-  let fromWeek: string | undefined = windowWeek || windowWeeks !== WINDOW_WEEKS ? floor : undefined;
-  if (windowWeek) {
-    const needed = addDays(windowWeek, -7);
-    fromWeek = needed < floor ? addDays(needed, -7 * windowWeeks) : floor;
-    if (fromWeek !== floor) setFloor(fromWeek);
-  }
+  const fromWeek = windowWeek ? addDays(windowWeek, -7) : windowWeeks !== WINDOW_WEEKS ? addDays(mondayISO(new Date()), -7 * windowWeeks) : undefined;
+  const toWeek = windowWeek;
   return useQuery<TimesheetWithEntries[]>({
-    queryKey: fromWeek ? ['timesheets', orgId, userId, 'from', fromWeek] : ['timesheets', orgId, userId],
-    queryFn: () => (fromWeek
-      ? repositories.timesheet.list(userId as string, { fromWeek })
-      : repositories.timesheet.list(userId as string)),
+    queryKey: fromWeek ? ['timesheets', orgId, userId, 'from', fromWeek, ...(toWeek ? ['to', toWeek] : [])] : ['timesheets', orgId, userId],
+    queryFn: () => fromWeek
+      ? repositories.timesheet.list(userId as string, { fromWeek, ...(toWeek ? { toWeek } : {}) })
+      : repositories.timesheet.list(userId as string),
     enabled: enabled && Boolean(orgId && userId),
   });
 }
