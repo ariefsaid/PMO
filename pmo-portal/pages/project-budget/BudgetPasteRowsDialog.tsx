@@ -1,3 +1,4 @@
+import { FormPanel } from '@/src/components/blocks/form';
 import { Table } from '@/src/components/shadcn/table';
 import { StickyTableHeader, TableFrame } from '@/src/components/templates/table';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -258,7 +259,7 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
             )}
 
             {ambiguousRows.length > 0 && (
-              <div className="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
+              <FormPanel className="flex items-start gap-2 text-sm">
                 <Checkbox
                   checked={confirmedKey === ambiguousKey}
                   onChange={(checked) => setConfirmedKey(checked ? ambiguousKey : '')}
@@ -266,7 +267,7 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
                   labelledBy={ambiguousId}
                 />
                 <span id={ambiguousId} onClick={() => setConfirmedKey(confirmedKey === ambiguousKey ? '' : ambiguousKey)}>{ambiguousText}</span>
-              </div>
+              </FormPanel>
             )}
 
             {blockText && <p role="alert" className="text-sm text-destructive-text">{blockText}</p>}
