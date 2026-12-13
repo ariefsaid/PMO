@@ -51,7 +51,6 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: () => ({ data: [{ id: 'u-fin1', full_name: 'Fina Author' }] }),
 }));
-vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: [{ id: 'u-fin1', full_name: 'Fina Author' }] }) }));
 vi.mock('@/src/hooks/useCommandIntent', () => ({
   useCommandIntentMap: () => ({ intentFor: () => ({ id: 'i-1', idempotencyKey: 'k-1' }), release: vi.fn() }),
 }));

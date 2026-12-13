@@ -28,7 +28,6 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 }));
 const assignable = vi.hoisted(() => ({ profiles: [] as { id: string; full_name: string }[] }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: assignable.profiles }) }));
-vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: assignable.profiles }) }));
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));
 vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: ({ entityType, entityId }: { entityType: string; entityId: string }) => <div data-testid="invoice-activity">{entityType}:{entityId}</div> }));
 

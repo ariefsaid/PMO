@@ -29,8 +29,6 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: h.projectOptions }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'author-1', full_name: 'Rina Author' }] }) }));
-const nameLookup = vi.hoisted(() => vi.fn(() => ({ data: [{ id: 'author-1', full_name: 'Rina Author' }] })));
-vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: nameLookup }));
 vi.mock('@/src/hooks/useOdooRevenue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/hooks/useOdooRevenue')>()),
   useOdooRevenueCommands: () => ({ data: [] }),
@@ -154,7 +152,6 @@ describe('SalesInvoiceDetail invoice evidence', () => {
     expect(screen.getByText('Project')).toBeInTheDocument();
     expect(screen.getByText('Customer PO')).toBeInTheDocument();
     expect(screen.getByText('Raised by')).toBeInTheDocument();
-    expect(nameLookup).toHaveBeenCalled();
     expect(screen.getByRole('list', { name: 'Line items' })).toHaveTextContent('Site survey');
     expect(screen.getByText('Net (before tax)')).toBeInTheDocument();
     expect(screen.getByText('Tax')).toBeInTheDocument();
