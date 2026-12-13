@@ -5,7 +5,6 @@ import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } 
 import { chartTheme } from '@/src/components/blocks/figures';
 import { Table } from '@/src/components/shadcn/table';
 import { tooltipContentStyle, tooltipCursorFill, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
-import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { formatCompactCurrency, formatCurrency, formatTileMoney } from '@/src/lib/format';
 import { planVsActualRows } from './planVsActual';
 import type { TopProject } from '@/src/lib/db/dashboard';
@@ -77,7 +76,6 @@ const LABEL_STYLE = { fontSize: 14, fontWeight: 600, fill: CONTRACT_LABEL_FILL }
 
 export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, currency, dense = false }) => {
   const { t } = useTranslation('dashboard');
-  const reduced = usePrefersReducedMotion();
   const [chartWidth, setChartWidth] = React.useState(0);
   const compact = chartWidth > 0 && chartWidth < 480;
   const planLabel = t('hub.company.planVsActual.plan', 'Contract');
@@ -145,13 +143,13 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
             <XAxis type="number" domain={[0, domainMax]} tick={false} tickLine={false} stroke={chartTheme.grid} height={2} />
             <YAxis type="category" dataKey="name" tick={<NameTick compact={compact} />} stroke={chartTheme.grid} width={nameColumn} interval={0} tickLine={false} axisLine={false} />
             <Tooltip cursor={tooltipCursorFill} contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} formatter={(value, key, item) => [formatCurrency(Number(value), currency) + (key === 'actual' && item?.payload?.used != null ? ` (${t('common:uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent: item.payload.used })})` : ''), key === 'actual' ? actualLabel : key === 'budget' ? budgetLabel : planLabel]} />
-            {!dense && <Bar dataKey="plan" name={planLabel} fill={CONTRACT_BAR_FILL} radius={[0, 3, 3, 0]} isAnimationActive={!reduced} minPointSize={2} barSize={16}>
+            {!dense && <Bar dataKey="plan" name={planLabel} fill={CONTRACT_BAR_FILL} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={2} barSize={16}>
               <LabelList dataKey="labelPlan" content={BAR_LABEL_CONTRACT} />
             </Bar>}
-            <Bar dataKey={dense ? 'budgetBar' : 'budget'} name={budgetShortLabel} fill={chartTheme.series.primary} fillOpacity={0.12} stroke={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={!reduced} minPointSize={dense ? 0 : 2} barSize={dense ? DENSE_BAR : 16}>
+            <Bar dataKey={dense ? 'budgetBar' : 'budget'} name={budgetShortLabel} fill={chartTheme.series.primary} fillOpacity={0.12} stroke={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={dense ? 0 : 2} barSize={dense ? DENSE_BAR : 16}>
               <LabelList dataKey="labelBudget" content={dense ? DenseBudgetLabel : BAR_LABEL_BUDGET} />
             </Bar>
-            <Bar dataKey="actual" name={actualLabel} fill={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={!reduced} minPointSize={2} barSize={dense ? DENSE_BAR : 16}>
+            <Bar dataKey="actual" name={actualLabel} fill={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={2} barSize={dense ? DENSE_BAR : 16}>
               <LabelList dataKey="labelActual" content={BAR_LABEL_SPENT} />
             </Bar>
           </BarChart>
