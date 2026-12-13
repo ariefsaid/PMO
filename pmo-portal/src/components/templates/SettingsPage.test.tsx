@@ -23,7 +23,7 @@ describe('SettingsPage', () => {
   it('names the page, lists each section in a nav, and keeps one save place', async () => {
     render(page());
     const heading = screen.getByRole('heading', { level: 1, name: 'Material request settings' });
-    expect(heading.closest('[data-slot="card"]')).toContainElement(screen.getByRole('region', { name: 'Approval chain' }));
+    expect(heading.closest('[data-slot="card"]')).toContainElement(screen.getByRole('tabpanel', { name: 'Approval chain' }));
     const nav = screen.getByRole('navigation', { name: 'On this page' });
     expect(await within(nav).findByRole('tab', { name: 'Approval chain' })).toBeInTheDocument();
     expect(within(nav).getByRole('tab', { name: 'Stand-ins' })).toBeInTheDocument();
