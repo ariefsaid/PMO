@@ -19,8 +19,5 @@
  },
  "pmo-portal/src/auth/authFormPrimitives.tsx": {
   "hand-built-import": 2
- },
- "pmo-portal/src/components/shell/LightShell.tsx": {
-  "hand-built-import": 1
  }
 }
