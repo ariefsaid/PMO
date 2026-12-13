@@ -79,6 +79,7 @@ import {
   archiveVersion,
   listBudgetArchiveLiveTargets,
   listLegacyBudgetArchiveLiveTargets,
+  listAllBudgetArchiveLiveTargets,
   listBudgetArchiveTargets,
   deleteDraftVersion,
   listBudgetDocumentLinks,
@@ -799,6 +800,43 @@ describe('archiveVersion', () => {
 });
 
 describe('listBudgetArchiveLiveTargets', () => {
+  it.each([[15, false, true, false], [16, true, false, false], [16, false, false, true]])('uses one v%s binding: account %s, legacy %s, error %s', async (version, accountAllowed, legacyAllowed, bindingFailed) => {
+    const account = { id: 'a1', budget_version_id: 'v1', fiscal_year: '2026', to_fiscal_year: null, erp_account: '5100', erp_budget_name: 'A', erp_docstatus: 1, erp_cancelled_at: null, push_state: 'pushed', budget_intent: 'ensure', activated_at_witness: null };
+    const legacy = { id: 'l1', budget_version_id: 'v1', fiscal_year: '2026', erp_budget_name: 'L', erp_docstatus: 1, erp_cancelled_at: null, push_state: 'pushed', activated_at_witness: null };
+    let bindingRequests = 0;
+    const builder = (data: unknown, error: unknown = null) => {
+      const b: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'in', 'is', 'neq', 'order', 'range']) b[method] = vi.fn(() => b);
+      b.then = (resolve: (value: unknown) => void) => Promise.resolve({ data, error }).then(resolve);
+      b.maybeSingle = () => ({ then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => {
+        bindingRequests += 1;
+        return Promise.resolve({ data, error }).then(resolve, reject);
+      } });
+      return b;
+    };
+    mockFrom.mockImplementation((table: string) => builder(table === 'external_org_bindings' ? { version_major: version, activated_at: '2026-01-01' } : table === 'budget_push_mirror_rows' ? [account] : [legacy], table === 'external_org_bindings' && bindingFailed ? { message: 'offline' } : null));
+    const rows = await listAllBudgetArchiveLiveTargets(['v1']);
+    expect(rows.map((row) => [row.id, row.archive_cancellation_available])).toEqual([['a1', accountAllowed], ['l1', legacyAllowed]]);
+    expect(mockFrom.mock.calls.filter(([table]) => table === 'external_org_bindings')).toHaveLength(1);
+    expect(bindingRequests).toBe(1);
+  });
+
+  it('does not read either mirror or the binding for an empty combined inventory', async () => {
+    await expect(listAllBudgetArchiveLiveTargets([])).resolves.toEqual([]);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('fails the combined inventory when either mirror read fails', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      const b: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'in', 'is', 'neq', 'order', 'range']) b[method] = vi.fn(() => b);
+      b.maybeSingle = () => Promise.resolve({ data: { version_major: 16, activated_at: '2026-01-01' }, error: null });
+      b.then = (resolve: (value: unknown) => void) => Promise.resolve({ data: [], error: table === 'budget_version_erp_mirror' ? { message: 'mirror unavailable' } : null }).then(resolve);
+      return b;
+    });
+    await expect(listAllBudgetArchiveLiveTargets(['v1'])).rejects.toThrow('mirror unavailable');
+    expect(mockFrom.mock.calls.filter(([table]) => table === 'external_org_bindings')).toHaveLength(1);
+  });
   function configureArchiveTargets(binding: { version_major: number; activated_at: string | null }, rows: unknown[]) {
     const targetBuilder = makeFromBuilder({ data: rows.map((row) => ({ to_fiscal_year: null, ...(row as object) })), error: null });
     const bindingBuilder = {

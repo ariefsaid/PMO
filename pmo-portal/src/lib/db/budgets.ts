@@ -650,19 +650,22 @@ export async function listBudgetVersions(projectId: string): Promise<BudgetVersi
   return listBudgetVersionsPaged(projectId);
 }
 
+function readBudgetArchiveBinding() {
+  // Materialize the builder once: awaiting a PostgREST builder twice issues two requests.
+  return Promise.resolve(supabase.from('external_org_bindings')
+    .select('version_major,activated_at')
+    .eq('external_tier', 'erpnext')
+    .maybeSingle());
+}
+
 /**
  * Reads live ERPNext v16 account budgets for a project's versions. These rows drive
  * the archive prompt and the FR-BUD-122 project banner; the archive RPC re-checks
  * the same truth under lock before persisting any cancellation intent.
  */
-export async function listBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
+async function listAccountArchiveLiveTargets(versionIds: readonly string[], bindingRead: ReturnType<typeof readBudgetArchiveBinding>): Promise<BudgetArchiveLiveTarget[]> {
   if (versionIds.length === 0) return [];
   // The binding read and the mirror scan are independent: one wave, not two.
-  const bindingRead = supabase
-    .from('external_org_bindings')
-    .select('version_major,activated_at')
-    .eq('external_tier', 'erpnext')
-    .maybeSingle();
   const mirrorScan = fetchAllPages(async (from, to) => {
     const result = await supabase
       .from('budget_push_mirror_rows')
@@ -704,13 +707,8 @@ export async function listBudgetArchiveLiveTargets(versionIds: readonly string[]
  * ⚑ A null/stale activation witness is still returned: it is a reason to WARN, never a reason to hide.
  * The banner is disclosure; the archive RPC re-checks everything under lock before any write.
  */
-export async function listLegacyBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
+async function listLegacyArchiveLiveTargets(versionIds: readonly string[], bindingRead: ReturnType<typeof readBudgetArchiveBinding>): Promise<BudgetArchiveLiveTarget[]> {
   if (versionIds.length === 0) return [];
-  const bindingRead = supabase
-    .from('external_org_bindings')
-    .select('version_major,activated_at')
-    .eq('external_tier', 'erpnext')
-    .maybeSingle();
   const mirrorScan = fetchAllPages(async (from, to) => {
     const result = await supabase
       .from('budget_version_erp_mirror')
@@ -742,6 +740,27 @@ export async function listLegacyBudgetArchiveLiveTargets(versionIds: readonly st
       source_kind: 'legacy' as const,
       archive_cancellation_available: cancellationAvailable,
     }));
+}
+
+export async function listBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
+  if (!versionIds.length) return [];
+  return listAccountArchiveLiveTargets(versionIds, readBudgetArchiveBinding());
+}
+
+export async function listLegacyBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
+  if (!versionIds.length) return [];
+  return listLegacyArchiveLiveTargets(versionIds, readBudgetArchiveBinding());
+}
+
+/** Both mirror inventories use the same binding snapshot, with no cache across requests or sessions. */
+export async function listAllBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
+  if (!versionIds.length) return [];
+  const binding = readBudgetArchiveBinding();
+  const [account, legacy] = await Promise.all([
+    listAccountArchiveLiveTargets(versionIds, binding),
+    listLegacyArchiveLiveTargets(versionIds, binding),
+  ]);
+  return [...account, ...legacy];
 }
 
 /**
