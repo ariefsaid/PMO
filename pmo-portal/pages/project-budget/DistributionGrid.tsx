@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { FramedList } from '@/src/components/blocks/FramedList';
 import { Table } from '@/src/components/shadcn/table';
 import { StickyRowHeader, TableFrame } from '@/src/components/templates/table';
@@ -298,7 +299,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
   }
 
   return (
-    <section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className="min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]" data-testid="budget-distribution-grid">
+    <InsetSection variant="panel" aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className="min-w-0" data-testid="budget-distribution-grid">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="text-sm font-semibold text-foreground">{t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')}</h4>
@@ -617,7 +618,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
         onConfirm={() => { void saveReviewed(); }}
         onCancel={() => setConfirmOpen(false)}
       />
-    </section>
+    </InsetSection>
   );
 };
 

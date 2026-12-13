@@ -3,8 +3,8 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Card } from '@/src/components/shadcn/card';
 
 /** A labelled inset for an editor or other group inside a record. */
-export const InsetSection: React.FC<React.HTMLAttributes<HTMLElement>> = ({ className, ...props }) => (
-  <section className={cn('space-y-3 rounded-lg border border-border p-4', className)} {...props} />
+export const InsetSection: React.FC<React.HTMLAttributes<HTMLElement> & { variant?: 'default' | 'panel' }> = ({ variant = 'default', className, ...props }) => (
+  <section className={cn('space-y-3 border border-border', variant === 'panel' ? 'rounded-md bg-card p-[var(--panel-inset)]' : 'rounded-lg p-4', className)} {...props} />
 );
 
 /**
