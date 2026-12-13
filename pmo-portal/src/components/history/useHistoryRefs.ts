@@ -4,7 +4,6 @@ import { useQueries } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { repositories } from '@/src/lib/repositories';
-import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useProjectProcurements } from '@/src/hooks/useProcurements';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import { useBudgetVersions } from '@/src/hooks/useBudget';
@@ -28,8 +27,8 @@ const joinName = (...parts: (string | null | undefined)[]) => parts.filter(Boole
 
 /**
  * The name lookups the History view needs, from the SAME cached queries the pickers and project tabs
- * use: the project's procurements, work orders and budget versions/lines only on
- * a project History. Referenced people, companies, tasks and milestones are fetched by the IDs on each
+ * use: the project's procurements and budget versions/lines only on a project History.
+ * Referenced people, companies, tasks, milestones and work orders are fetched by the IDs on each
  * loaded page; archived companies remain available by ID.
  */
 export function useHistoryRefs(args: {
@@ -40,9 +39,10 @@ export function useHistoryRefs(args: {
   profileIdsByPage: string[][];
   taskIdsByPage: string[][];
   milestoneIdsByPage: string[][];
+  workOrderIdsByPage: string[][];
   recordIdsByPage?: Array<Partial<Record<HistoryNameKind, string[]>>>;
 }): HistoryRefsResult {
-  const { entityType, entityId, enabled, companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, recordIdsByPage = [] } = args;
+  const { entityType, entityId, enabled, companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, recordIdsByPage = [] } = args;
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
@@ -83,7 +83,17 @@ export function useHistoryRefs(args: {
   });
   const milestoneNames = useMemo(() => new Map(milestonePages.flatMap((rows) => (rows ?? [])
     .map((milestone) => [milestone.id, milestone.name] as [string, string]))), [milestonePages]);
-  const workOrders = useProjectWorkOrders(projectId);
+  const workOrderPages = useQueries({
+    queries: workOrderIdsByPage.map((ids, page) => ({
+      queryKey: ['history-work-order-ids', orgId, projectId, page, ids],
+      queryFn: () => repositories.recordHistory.lookupWorkOrders(projectId, ids),
+      enabled: Boolean(orgId && projectId) && ids.length > 0,
+      staleTime: 5 * 60_000,
+    })),
+    combine: (results) => results.map((query) => query.data),
+  });
+  const workOrderNames = useMemo(() => new Map(workOrderPages.flatMap((rows) => (rows ?? [])
+    .map((order) => [order.id, joinName(order.wo_number, order.title)] as [string, string]))), [workOrderPages]);
   const procurements = useProjectProcurements(projectId || null);
   const budgetVersions = useBudgetVersions(projectId);
   // #878: on a procurement History the four purchase documents are named from the SAME cached detail
@@ -135,7 +145,7 @@ export function useHistoryRefs(args: {
         tasks: taskNames,
         milestones: milestoneNames,
         procurements: new Map((procurements.data ?? []).map((p) => [p.id, joinName(p.code, p.title)])),
-        workOrders: new Map((workOrders.data ?? []).map((w) => [w.id, joinName(w.wo_number, w.title)])),
+        workOrders: workOrderNames,
         budgetVersions: new Map(versions.map((v) => [v.id, v.name || `v${v.version}`])),
         budgetLines: new Map(
           versions.flatMap((v) => v.line_items).map((li) => [li.id, li.description || budgetCategoryLabel(li.category, t)]),
@@ -160,6 +170,6 @@ export function useHistoryRefs(args: {
     };
   }, [
     t, companyNames, profiles, taskNames, milestoneNames, procurements.data,
-    workOrders.data, budgetVersions.data, procDetail.data, eventNamesData, nameLookupFailed, firstPageNamesLoading, roleName,
+    workOrderNames, budgetVersions.data, procDetail.data, eventNamesData, nameLookupFailed, firstPageNamesLoading, roleName,
   ]);
 }

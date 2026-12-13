@@ -45,4 +45,5 @@ export interface RecordHistoryRepository {
   /** Resolve the actors and person references on loaded pages under the caller's RLS. */
   lookupProfiles(ids: string[]): Promise<Array<Pick<ProfileRow, 'id' | 'full_name' | 'role' | 'built_in_role'>>>;
   lookupMilestones(projectId: string, ids: string[]): Promise<Array<{ id: string; name: string }>>;
+  lookupWorkOrders(projectId: string, ids: string[]): Promise<Array<{ id: string; wo_number: string | null; title: string }>>;
 }

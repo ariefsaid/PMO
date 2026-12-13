@@ -12,7 +12,7 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
   const listProcurementsByProject = vi.fn();
   return {
     repo: {
-      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn() },
+      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn(), lookupWorkOrders: vi.fn() },
       profile: { listOrgProfiles: vi.fn() },
       company: { listOptions: vi.fn(), getMany: vi.fn() },
       task: { list: vi.fn(), listByIds: vi.fn() },
@@ -71,6 +71,9 @@ beforeEach(() => {
   repo.recordHistory.lookupMilestones.mockImplementation(async (_projectId: string, ids: string[]) => [
     { id: 'm1', name: 'Design freeze' }, { id: 'm2', name: 'Handover' },
   ].filter((milestone) => ids.includes(milestone.id)));
+  repo.recordHistory.lookupWorkOrders.mockImplementation(async (_projectId: string, ids: string[]) => [
+    { id: 'wo1', wo_number: 'WO-001', title: 'Phase 1' },
+  ].filter((order) => ids.includes(order.id)));
   repo.profile.listOrgProfiles.mockResolvedValue([
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
   ]);
@@ -601,6 +604,8 @@ describe('RecordHistory — child records and references on the project History 
     expect(link).toHaveAttribute('href', '/procurement/pr1');
     expect(link.closest('[data-testid="history-event"]')).toHaveTextContent('Procurement · PR-0007 Valves');
     expect(await screen.findByText('Work order · WO-001 Phase 1')).toBeInTheDocument();
+    expect(repo.recordHistory.lookupWorkOrders).toHaveBeenCalledWith('p1', ['wo1']);
+    expect(repo.workOrder.list).not.toHaveBeenCalled();
     expect(await screen.findByText('Budget line · Site crew')).toBeInTheDocument();
     expect(await screen.findByText('Budget version · Baseline')).toBeInTheDocument();
     expect(screen.getByText('Task · Unavailable')).toBeInTheDocument();

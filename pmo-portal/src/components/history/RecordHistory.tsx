@@ -307,6 +307,10 @@ function milestoneIdsOf(events: HistoryEvent[]): string[] {
   return [...ids].sort();
 }
 
+function workOrderIdsOf(events: HistoryEvent[]): string[] {
+  return [...new Set(events.filter((event) => event.entityType === 'work_order').map((event) => event.entityId))].sort();
+}
+
 /**
  * Read-only change history of one record (spec D5 / FR-CHG-010..012): newest first, one group per save
  * (`Actor · time`, then `Label: old → new` per field), 50 per page with "Load older". Visibility is the
@@ -334,6 +338,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const profileIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => profileIdsOf(page.events)), [q.data]);
   const taskIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => taskIdsOf(page.events)), [q.data]);
   const milestoneIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => milestoneIdsOf(page.events)), [q.data]);
+  const workOrderIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => workOrderIdsOf(page.events)), [q.data]);
   const recordIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => {
     const ids: Partial<Record<HistoryNameKind, string[]>> = {};
     for (const event of page.events) {
@@ -361,7 +366,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     return present.size;
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
-  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, recordIdsByPage });
+  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, recordIdsByPage });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
 
