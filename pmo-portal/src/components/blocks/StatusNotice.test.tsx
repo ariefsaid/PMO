@@ -4,6 +4,13 @@ import { render, screen } from '@testing-library/react';
 import { StatusNotice } from './StatusNotice';
 
 describe('StatusNotice', () => {
+  it('keeps a compact warning and its recovery controls together', () => {
+    render(<StatusNotice tone="warning" density="tight" role="status"><p>Quantities are kept.</p><button>Retry</button></StatusNotice>);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveClass('p-2', 'gap-1.5');
+    expect(notice).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+  });
+
   it('keeps an icon and status message together in a row', () => {
     render(<StatusNotice tone="neutral" density="roomy" layout="row" role="status"><span aria-hidden>•</span>Checking access</StatusNotice>);
     expect(screen.getByRole('status')).toHaveClass('flex-row', 'items-start', 'gap-2.5');

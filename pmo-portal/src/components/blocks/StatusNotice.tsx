@@ -5,7 +5,7 @@ import { cn } from '@/src/components/shadcn/cn';
 export interface StatusNoticeProps extends React.HTMLAttributes<HTMLDivElement> {
   tone: 'plain' | 'neutral' | 'warning' | 'error';
   /** Roomier notices for page-level status and recovery guidance. */
-  density?: 'compact' | 'inset' | 'roomy';
+  density?: 'tight' | 'compact' | 'inset' | 'roomy';
   /** The lighter error frame used for inline operation failures. */
   subtle?: boolean;
   /** Align an icon and message in a compact row. */
@@ -18,6 +18,7 @@ export interface StatusNoticeProps extends React.HTMLAttributes<HTMLDivElement> 
 export const StatusNotice = React.forwardRef<HTMLDivElement, StatusNoticeProps>(function StatusNotice({ tone, density = 'compact', subtle = false, layout = 'stack', flow = false, className, ...props }, ref) {
   return <Card ref={ref} className={cn(
     'gap-0 rounded-md border px-3 py-2 text-sm ring-0',
+    density === 'tight' && 'gap-1.5 p-2',
     density === 'inset' && 'overflow-visible rounded-lg p-3 text-control',
     density === 'roomy' && 'overflow-visible rounded-lg px-3.5 py-3 text-control',
     tone === 'plain' && 'border-border bg-card text-foreground',
