@@ -107,6 +107,21 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(0);
   });
 
+  it('does not open on idle while the first screen is still loading', async () => {
+    vi.stubGlobal('requestIdleCallback', (callback: () => void) => window.setTimeout(callback, 0));
+    vi.stubGlobal('cancelIdleCallback', (id: number) => window.clearTimeout(id));
+    try {
+      mount(new QueryClient(), <><h1>Opening screen</h1><div data-first-content="pending" data-testid="pending">Loading</div></>);
+      await advance(4500);
+      expect(reads.started).toBe(0);
+      act(() => screen.getByTestId('pending').setAttribute('data-first-content', 'ready'));
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a bare render (no gate provider) is unchanged: reads start at once', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

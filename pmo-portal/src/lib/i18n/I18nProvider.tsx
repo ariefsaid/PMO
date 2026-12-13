@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { DEFAULT_NS, SHELL_NAMESPACES, initI18n, i18next, scheduleEnglishFallback } from './index';
+import { DEFAULT_NS, initI18n, i18next, scheduleEnglishFallback } from './index';
 import { setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { FALLBACK_LOCALE } from '@/src/lib/locale/resolveLocale';
 import { useHasSignedInShell, useLocaleReady, useOrgBusinessTimezone, useResolvedLocale } from '@/src/hooks/useResolvedLocale';
@@ -65,7 +65,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
     let cancelFallback: (() => void) | undefined;
     // Start the singleton bootstrap in the resolved locale immediately (#2097, P3).
-    const initialized = initI18n(stable.locale, hasSignedInShell ? SHELL_NAMESPACES : []);
+    const initialized = initI18n(stable.locale);
     languageQueue.current = languageQueue.current.then(async () => {
       const instance = await initialized;
       if (!active) return;

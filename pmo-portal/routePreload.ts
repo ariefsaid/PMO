@@ -127,7 +127,7 @@ const PROJECT_TAB_CHUNKS_BY_PATH: Record<string, PreloadableRouteChunk[]> = Obje
 
 const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   orders: ['project', 'workOrderPva', 'workOrders', 'status', 'commonPages'],
-  budget: ['project', 'commonPages'],
+  budget: ['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders'],
   procurement: ['project', 'procurement', 'commonPages'],
   materials: ['project', 'stock', 'commonPages'],
   tasks: ['project', 'commonPages'],
@@ -139,7 +139,7 @@ const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
 interface PreloadRule { path: string; chunks: PreloadableRouteChunk[]; namespaces?: readonly string[]; }
 
 const PRELOAD_RULES: PreloadRule[] = [
-    { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home', 'waitingList'] },
+    { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home', 'waitingList', 'commonPages', 'status', 'materialRequests', 'workOrders', 'myHome', 'lostReason', 'workInHand'] },
     { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
     { path: '/projects/new', chunks: [ProjectNew], namespaces: ['projects'] },
     { path: '/projects/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub'] },
@@ -166,7 +166,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/sales', chunks: [SalesPipeline], namespaces: ['sales'] },
     // /sales/:id redirects to /projects/:projectId — start that download now.
     { path: '/sales/:opportunityId', chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
-    { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList'] },
+    { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
     { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
     { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'] },
     { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages'] },

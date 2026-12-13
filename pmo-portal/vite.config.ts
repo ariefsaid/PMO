@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { routeRepositoryPreload } from './src/lib/build/routeRepositoryPreload';
+import { inlineEnglishFallback } from './src/lib/build/inlineEnglishFallback';
 import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVersion';
 import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
@@ -186,7 +187,7 @@ export default defineConfig({
         },
       }
     : {}),
-  plugins: [startupGraph(), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
+  plugins: [startupGraph(), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
     '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
     '/': ['src/lib/repositories/expenseClaims.ts'],
     '/approvals': ['src/lib/repositories/expenseClaims.ts'],
