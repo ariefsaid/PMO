@@ -24,9 +24,6 @@
   "pmo-portal/pages/MasterData.tsx": {
     "<section key={w.id} role=\"group\" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className=\"rounded-lg border border-border bg-card p-3\">": 1
   },
-  "pmo-portal/pages/MaterialRequestNew.tsx": {
-    "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1
-  },
   "pmo-portal/pages/ProcurementDetails.tsx": {
     "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1
   },

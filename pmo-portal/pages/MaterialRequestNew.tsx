@@ -1,3 +1,4 @@
+import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
@@ -157,10 +158,8 @@ const MaterialRequestNewPage: React.FC = () => {
       <h1 className="mb-4 text-xl font-semibold">{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</h1>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {returnedReason && (
-        <div role="status" data-testid="mrq-returned-reason" className="mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control">
-          <strong className="block font-semibold">{t('form.returnedTitle', 'Sent back to you')}</strong>
-          <span className="break-words">{returnedReason}</span>
-        </div>
+        <DecisionNotice tone="returned" data-testid="mrq-returned-reason" className="mb-4"
+          title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <div className="space-y-4">
         <Combobox label={t('form.project', 'Project')} required noun={t('form.projectNoun', 'project')} value={projectId || null}
