@@ -1,9 +1,10 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
@@ -37,6 +38,10 @@ interface RecordHistoryProps {
    * the chips below stay the filter, exactly as before.
    */
   kind?: string;
+  /** Render the compact timeline and empty state used in a record's activity card. */
+  activity?: boolean;
+  /** Number loaded, with whether older pages remain; null means the read is not available yet. */
+  onCountChange?: (count: number | null, hasMore: boolean) => void;
 }
 
 type EnumLabel = ReturnType<typeof useHistoryEnumLabel>;
@@ -120,8 +125,8 @@ const RecordName: React.FC<{ ev: HistoryEvent; refs: RefMaps; kinds: Record<stri
   );
 };
 
-const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, string>; showRecord: boolean; enumLabel: EnumLabel }> = ({
-  ev, refs, roles, showRecord, enumLabel,
+const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, string>; showRecord: boolean; enumLabel: EnumLabel; activity?: boolean }> = ({
+  ev, refs, roles, showRecord, enumLabel, activity = false,
 }) => {
   const { t } = useTranslation();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -158,7 +163,7 @@ const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, s
     <li
       data-testid="history-event"
       onClick={hasDetails ? onRowClick : undefined}
-      className={`border-b border-border py-3 last:border-b-0 min-w-0${hasDetails ? ' cursor-pointer' : ''}`}
+      className={`${activity ? 'relative min-w-0 py-3 pl-6 before:absolute before:left-0 before:top-[1.05rem] before:size-2 before:rounded-full before:bg-info after:absolute after:bottom-0 after:left-[3px] after:top-6 after:w-px after:bg-border last:after:hidden' : 'border-b border-border py-3 last:border-b-0 min-w-0'}${hasDetails ? ' cursor-pointer' : ''}`}
     >
       {hasDetails ? (
         <button
@@ -221,13 +226,14 @@ const HistoryEventGroup: React.FC<{
   enumLabel: EnumLabel;
   entityType: string;
   includeChildren: boolean;
-}> = ({ events, refs, roles, enumLabel, entityType, includeChildren }) => {
+  activity?: boolean;
+}> = ({ events, refs, roles, enumLabel, entityType, includeChildren, activity = false }) => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const eventsId = useId();
 
   return (
-    <li data-testid="history-group" className="border-b border-border py-3 last:border-b-0 min-w-0">
+    <li data-testid="history-group" className={activity ? 'relative min-w-0 py-3 pl-6 before:absolute before:left-0 before:top-[1.05rem] before:size-2 before:rounded-full before:bg-info after:absolute after:bottom-0 after:left-[3px] after:top-6 after:w-px after:bg-border last:after:hidden' : 'border-b border-border py-3 last:border-b-0 min-w-0'}>
       <button
         type="button"
         aria-expanded={expanded}
@@ -272,7 +278,7 @@ function companyIdsOf(events: HistoryEvent[]): string[] {
  * record's own RLS (the RPC); the FE filters nothing on its behalf and sends no org_id.
  */
 export const RecordHistory: React.FC<RecordHistoryProps> = ({
-  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, deferReferences = false, referencesReady = true,
+  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, deferReferences = false, referencesReady = true,
 }) => {
   const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
@@ -282,6 +288,9 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const q = useRecordHistory({ entityType, entityId, includeChildren, entityTypes });
   const filters = useMemo(() => filterLabels(t), [t]);
   const events = useMemo(() => q.data?.pages.flatMap((p) => p.events) ?? [], [q.data]);
+  useEffect(() => {
+    onCountChange?.(q.isPending || q.isError ? null : events.length, Boolean(q.hasNextPage));
+  }, [events.length, onCountChange, q.hasNextPage, q.isError, q.isPending]);
   const groups = useMemo(
     () => q.data?.pages.flatMap((page) => groupHistoryEvents(page.events)) ?? [],
     [q.data],
@@ -351,8 +360,12 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           onRetry={() => void q.refetch()}
           retryLabel={t('history.retry', 'Retry')}
         />
+      ) : events.length === 0 && kindKey !== 'all' && activity ? (
+        <RecordEmptyState icon="clock" title={filteredEmptyLabels(t)[kindKey]} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 && kindKey !== 'all' ? (
         <ListState variant="empty" icon="clock" title={filteredEmptyLabels(t)[kindKey]} />
+      ) : events.length === 0 && activity ? (
+        <RecordEmptyState icon="clock" title={t('history.empty.title', 'No changes recorded yet')} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 ? (
         <ListState
           variant="empty"
@@ -381,6 +394,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 enumLabel={enumLabel}
                 entityType={entityType}
                 includeChildren={includeChildren}
+                activity={activity}
               />
             ) : (
               <EventRow
@@ -390,6 +404,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 roles={roles}
                 enumLabel={enumLabel}
                 showRecord={includeChildren && group.events[0].entityType !== entityType}
+                activity={activity}
               />
             ))}
           </ul>

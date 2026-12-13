@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 /**
  * My Views list page — /views (I4, FR-VB-010..016).
  * Lists the current user's non-archived views; open / edit / archive affordances.
@@ -27,7 +28,7 @@ import type { CompositionSpec } from '@/src/lib/viewspec/types';
 import { MY_VIEWS_LIST_ID, myViewOwnerLabel, myViewSearchMatches } from './my-work/myViewsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
-import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 const MyViewsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();

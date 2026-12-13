@@ -192,6 +192,7 @@ const MeetingDetail: React.FC = () => {
 
   return (
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: tMeetings('title', 'Meetings'), href: '/meetings' }, { label: meeting.title }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={

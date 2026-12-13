@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -62,11 +63,11 @@ const DailyReportValidateRoles: React.FC = () => {
     <section
       id="daily-report-validate-roles"
       tabIndex={-1}
-      className="scroll-mt-4"
+      className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6"
       aria-labelledby="daily-report-validate-roles-heading"
       data-testid="daily-report-validate-roles"
     >
-      <h2 id="daily-report-validate-roles-heading" className="text-group font-semibold tracking-[-0.01em]">
+      <div><h2 id="daily-report-validate-roles-heading" className="text-group font-semibold tracking-[-0.01em]">
         {t('admin.dsrValidateRoles.title', 'Validate daily site reports')}
       </h2>
       <p id={helperId} className="mt-1 max-w-prose text-control text-muted-foreground">
@@ -74,8 +75,8 @@ const DailyReportValidateRoles: React.FC = () => {
           'admin.dsrValidateRoles.intro',
           "Admin, Finance, and a project's own Project Manager can always validate another person's daily site report. Choose job roles whose active holders may also validate reports across your organisation.",
         )}
-      </p>
-      <div className="mt-3 space-y-3">
+      </p></div>
+      <div className="min-w-0 space-y-3">
         {query.isError ? (
           <ListState
             variant="error"
@@ -97,9 +98,9 @@ const DailyReportValidateRoles: React.FC = () => {
               disabled={disabled}
             />
             {!isAdminRole ? (
-              <p className="text-control text-muted-foreground">
+              <AdminOnlyNotice className="text-control text-muted-foreground">
                 {t('admin.dsrValidateRoles.adminOnly', 'Only an Admin can change this.')}
-              </p>
+              </AdminOnlyNotice>
             ) : viewOnly ? (
               <p className="text-control text-muted-foreground">
                 {t('admin.dsrValidateRoles.viewOnly', 'Exit view-as mode to change this setting.')}

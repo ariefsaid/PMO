@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
@@ -83,9 +83,8 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
   });
 
   it('floor: the phone Back bar opens the Site cash list', async () => {
-    const user = userEvent.setup();
     page();
-    await user.click(screen.getByRole('button', { name: 'Back to Site cash' }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByText('Site cash list')).toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Figure } from '@/src/components/blocks/figures';
 import { formatTableMoney } from '@/src/lib/format';
 import { claimNet } from '@/src/lib/progressBilling';
 
@@ -15,12 +16,12 @@ export const ClaimRaiseFigures: React.FC<{ gross: number | string; recovery: num
       {rows.map((row) => (
         <div key={row.label} className="flex items-baseline justify-between gap-4 px-3 py-2">
           <dt className="text-muted-foreground">{row.label}</dt>
-          <dd className="tabular-nums text-foreground">{formatTableMoney(row.value, currency)}</dd>
+          <dd><Figure className="text-foreground">{formatTableMoney(row.value, currency)}</Figure></dd>
         </div>
       ))}
       <div className="flex items-baseline justify-between gap-4 border-t border-border px-3 py-2.5">
         <dt className="font-medium text-foreground">{t('projectDetail.billing.claims.confirmRaise.netExclTax', 'Net (excl. PPN)')}</dt>
-        <dd className="text-group font-semibold tabular-nums text-foreground">{formatTableMoney(claimNet(Number(gross), Number(recovery)), currency)}</dd>
+        <dd><Figure className="text-foreground">{formatTableMoney(claimNet(Number(gross), Number(recovery)), currency)}</Figure></dd>
       </div>
     </dl>
   );

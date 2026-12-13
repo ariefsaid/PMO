@@ -9,6 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { resetOrgTerm, saveOrgTerm, validateOverride } from '@/src/lib/db/orgTerminology';
@@ -27,6 +28,19 @@ import { shippedTerm, TERM_KEYS, TERM_LOCALES, type TermForms, type TermKey, typ
  */
 
 const LOCALE_NAME: Record<TermLocale, string> = { en: 'English', id: 'Bahasa Indonesia' };
+const LOCATION: Record<TermKey, 'workOrders' | 'projects' | 'stock' | 'purchasing' | 'billing' | 'site' | 'people'> = {
+  workOrder: 'workOrders', project: 'projects', clientSuppliedStock: 'stock', purchaseRequest: 'purchasing', discipline: 'projects', materialRequest: 'stock',
+  billOfQuantities: 'projects', contractItem: 'projects', dailyRevenue: 'site', acceptedQuantity: 'site', costVariation: 'projects', deliveryNote: 'purchasing',
+  stockCount: 'stock', imprest: 'purchasing', standIn: 'people', progressClaim: 'billing', serviceRequest: 'workOrders', purchaseOrder: 'purchasing',
+  dailySiteReport: 'site', surveyQuantity: 'site', quantityChangeRequest: 'site', workOrderTransfer: 'stock', billingPlan: 'billing', billingStep: 'billing',
+  handoverCertificate: 'workOrders', stockTransfer: 'stock', stockReceipt: 'stock', stockReturn: 'stock', reservation: 'stock', crew: 'people', roster: 'people',
+  issue: 'projects', checkpoint: 'site', milestone: 'projects', dailyTarget: 'site', rootCause: 'site', safetyRecordType: 'site', candidateWorkOrder: 'workOrders', closeOut: 'workOrders',
+  stageRequested: 'stock', stageSetAside: 'stock', stageReceived: 'stock', stageIssued: 'stock', stageReturned: 'stock', stageTransferred: 'stock', stageClosing: 'stock', materialReconciliation: 'stock',
+};
+const LOCATION_FALLBACK = {
+  workOrders: 'Shown in work order screens.', projects: 'Shown in project screens.', stock: 'Shown in material and stock screens.',
+  purchasing: 'Shown in purchasing and expense screens.', billing: 'Shown in billing screens.', site: 'Shown in site reporting screens.', people: 'Shown in people and assignment screens.',
+} as const;
 
 type Draft = { singular: string; plural: string };
 const draftOf = (current?: TermForms): Draft => ({ singular: current?.singular ?? '', plural: current?.plural ?? '' });
@@ -81,46 +95,46 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const dirty = TERM_LOCALES.some((l) => isDirty(drafts[l], current?.[l]));
   const invalid = TERM_LOCALES.some((l) => drafts[l].singular.trim() !== '' && validateOverride({ key: termKey, locale: l, singular: drafts[l].singular, plural: drafts[l].plural || drafts[l].singular }) !== null);
   const hasOverride = TERM_LOCALES.some((l) => Boolean(current?.[l]));
-  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync() } : null);
-  const wide = false;
+  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) }) } : null);
   const shippedEn = shippedTerm('en', termKey);
   const shippedId = shippedTerm('id', termKey);
   const title = i18n.resolvedLanguage?.startsWith('id') ? shippedId.singular : shippedEn.singular;
   return (
     <div role="listitem" data-testid={`term-card-${termKey}`}>
       <SettingRow
+        className="md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]"
         label={title}
-        help={hasOverride ? `${t('administration:terminology.default', 'Default')}: ${shippedEn.singular} / ${shippedEn.plural} · ${shippedId.singular} / ${shippedId.plural}` : undefined}
+        help={<>{t(`administration:terminology.locations.${LOCATION[termKey]}`, LOCATION_FALLBACK[LOCATION[termKey]])}{hasOverride && <span className="block">{t('administration:terminology.default', 'Default')}: {shippedEn.singular} / {shippedEn.plural} · {shippedId.singular} / {shippedId.plural}</span>}</>}
       >
-        <div className="w-full min-w-0 space-y-3">
+        <div className="grid w-full min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-1">
           {TERM_LOCALES.map((locale) => {
             const shipped = shippedTerm(locale, termKey);
             return (
               <div key={locale} className="min-w-0 space-y-2" data-testid={`term-row-${termKey}-${locale}`}>
-                <p className="text-control font-medium">{LOCALE_NAME[locale]}</p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <p className="text-control font-medium md:hidden">{LOCALE_NAME[locale]}</p>
+                <div className="grid grid-cols-2 gap-2 md:gap-1 md:[&_label]:sr-only">
                   <div className="min-w-0">
-                    <TextField label={t('administration:terminology.singular', 'Singular')} hideLabel={wide} disabled={!canEdit || busy} value={drafts[locale].singular}
-                      placeholder={shipped.singular} maxLength={60} onChange={(v) => edit(locale, 'singular', v)} fullWidth />
+                    <TextField label={t('administration:terminology.singular', 'Singular')} className="md:px-1" disabled={!canEdit || busy} value={drafts[locale].singular}
+                      placeholder={shipped.singular} title={drafts[locale].singular || shipped.singular} maxLength={60} onChange={(v) => edit(locale, 'singular', v)} fullWidth />
                   </div>
                   <div className="min-w-0">
-                    <TextField label={t('administration:terminology.plural', 'Plural')} hideLabel={wide} disabled={!canEdit || busy} value={drafts[locale].plural}
-                      placeholder={shipped.plural} maxLength={60} onChange={(v) => edit(locale, 'plural', v)} fullWidth />
+                    <TextField label={t('administration:terminology.plural', 'Plural')} className="md:px-1" disabled={!canEdit || busy} value={drafts[locale].plural}
+                      placeholder={shipped.plural} title={drafts[locale].plural || shipped.plural} maxLength={60} onChange={(v) => edit(locale, 'plural', v)} fullWidth />
                   </div>
                 </div>
               </div>
             );
           })}
           {canEdit ? (
-            <div className="flex gap-2">
+            <div className="flex items-start gap-2">
               {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || invalid || busy} onClick={() => save.mutate()}>
                 {t('administration:terminology.save', 'Save')}
               </Button>}
-              <Button variant="ghost" size="sm" disabled={!hasOverride || busy} onClick={() => reset.mutate()}>
+              <Button variant="ghost" size="sm" className="px-1 text-muted-foreground underline underline-offset-2" disabled={!hasOverride || busy} onClick={() => reset.mutate()}>
                 {t('administration:terminology.reset', 'Reset')}
               </Button>
             </div>
-          ) : null}
+          ) : <span aria-hidden="true" className="hidden w-10 md:block" />}
         </div>
       </SettingRow>
     </div>
@@ -131,10 +145,11 @@ type TerminologyView = 'terms' | 'roles';
 
 const AdministrationTerminology: React.FC = () => {
   const { t } = useTranslation();
+  const readOnly = !usePermission()('edit', 'user');
   const { data, isLoading, isError, refetch } = useOrgTerminology();
   const [view, setView] = useState<TerminologyView>('terms');
   return (
-    <div data-testid="administration-panel-terminology" className="min-w-0 space-y-4">
+    <AdminReadOnlyScope readOnly={readOnly}><div data-testid="administration-panel-terminology" className="min-w-0 space-y-4">
       <ViewToggle<TerminologyView> semantics="toggle" ariaLabel={t('administration:terminology.viewLabel', 'What to rename')} value={view} onChange={setView}
         options={[
           { value: 'terms', label: t('administration:terminology.viewTerms', 'Terms') },
@@ -144,7 +159,7 @@ const AdministrationTerminology: React.FC = () => {
         <>
           <SettingsSection
             title={t('administration:terminology.viewTerms', 'Terms')}
-            description={t('administration:terminology.intro', 'Rename these terms to match how your organisation talks. The new wording replaces the default everywhere it is shown, in each language, and is used exactly as you type it.')}
+            description={t('administration:terminology.intro', 'Rename terms across the portal in English and Indonesian.')}
             notice={<>
               {isLoading ? <ListState variant="loading" /> : null}
               {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
@@ -152,6 +167,14 @@ const AdministrationTerminology: React.FC = () => {
           >
             {!isLoading && !isError ? (
               <div role="list" aria-label={t('administration:terminology.viewTerms', 'Terms')} className="divide-y divide-border">
+                <div aria-hidden="true" className="hidden gap-6 px-4 py-3 text-control text-muted-foreground md:grid md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]">
+                  <span>{t('administration:terminology.term', 'Term')}</span>
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1">
+                    <div className="grid grid-cols-2 gap-1"><span>{t('administration:terminology.englishSingular', 'English singular')}</span><span>{t('administration:terminology.englishPlural', 'English plural')}</span></div>
+                    <div className="grid grid-cols-2 gap-1"><span>{t('administration:terminology.indonesianSingular', 'Indonesian singular')}</span><span>{t('administration:terminology.indonesianPlural', 'Indonesian plural')}</span></div>
+                    <span className="w-10" />
+                  </div>
+                </div>
                 {TERM_KEYS.map((key) => (
                   <TermCard key={key} termKey={key} current={{ en: data?.en?.[key], id: data?.id?.[key] }} />
                 ))}
@@ -160,7 +183,7 @@ const AdministrationTerminology: React.FC = () => {
           </SettingsSection>
         </>
       )}
-    </div>
+    </div></AdminReadOnlyScope>
   );
 };
 

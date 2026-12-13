@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('keeps an optional section badge beside its title without changing the region name', () => {
+    render(<RecordSection title="Lines" badge={<span>4 lines</span>}>body</RecordSection>);
+    const region = screen.getByRole('region', { name: 'Lines' });
+    expect(region).toContainElement(screen.getByText('4 lines'));
+    expect(screen.getByRole('heading', { name: 'Lines' })).not.toHaveTextContent('4 lines');
+  });
   it('shows its title as an h2 heading', () => {
     render(<RecordSection title="Lines">body</RecordSection>);
     expect(screen.getByRole('heading', { level: 2, name: 'Lines' })).toBeInTheDocument();
@@ -12,6 +18,12 @@ describe('RecordSection', () => {
     render(<RecordSection title="Receipts" actions={<button>Attach</button>}>body</RecordSection>);
     expect(screen.getByRole('heading', { name: 'Receipts' })).toBeInTheDocument();
     expect(screen.getByTestId('record-section-actions')).toContainElement(screen.getByRole('button', { name: 'Attach' }));
+  });
+
+  it('shows the description beneath the heading as muted supporting text', () => {
+    render(<RecordSection title="Lines" subline="Received counts" actions={<button>Add</button>}>body</RecordSection>);
+    expect(screen.getByText('Received counts')).toHaveClass('text-sm', 'text-muted-foreground');
+    expect(screen.getByTestId('record-section-actions')).toContainElement(screen.getByRole('button', { name: 'Add' }));
   });
 
   it('renders no action slot when none is given', () => {
@@ -48,14 +60,14 @@ describe('RecordSection spacing', () => {
 });
 
 describe('RecordStack', () => {
-  it('separates its panels by the section gap', () => {
+  it('separates its panels by the responsive panel gap', () => {
     const { container } = render(
       <RecordStack>
         <RecordSection title="A" />
         <RecordSection title="B" />
       </RecordStack>,
     );
-    expect(container.firstElementChild).toHaveClass('gap-[var(--space-section)]');
+    expect(container.firstElementChild).toHaveClass('gap-[var(--space-panel-gap)]');
     expect(container.firstElementChild).not.toHaveClass('gap-3');
   });
 });

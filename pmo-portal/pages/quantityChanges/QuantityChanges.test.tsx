@@ -235,17 +235,17 @@ describe('QuantityChanges hub', () => {
     h.list = { rows: [listRow()], hasMore: true };
     const user = userEvent.setup();
     view();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(h.listArgs.page).toBe(1));
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeEnabled();
   });
 
   it('the status pills narrow the list query', async () => {
     const user = userEvent.setup();
     view();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await user.click(screen.getByRole('button', { name: 'Approved' }));
+    await user.click(screen.getByRole('button', { name: /^Approved/i }));
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
   });
 

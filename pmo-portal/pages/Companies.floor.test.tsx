@@ -27,7 +27,7 @@ vi.mock('@/src/hooks/useDomainOwnershipMode', async () => await import('@/test/d
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: realRole }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompaniesPage: (input: { type: string; search: string; page: number; pageSize: number }) => {
-    h.lastInput = input;
+    if (input.pageSize !== 1) h.lastInput = input;
     const q = input.search.trim().toLowerCase();
     const matching = h.directory.filter((company) =>
       (input.type === 'All' || company.type === input.type)
@@ -42,6 +42,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
       refetch: h.refetch,
     };
   },
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: null, isPending: false, isError: false }),
   useCompaniesExportAll: () => ({ mutateAsync: h.exportAll, isPending: false }),
   useCompanyMutations: () => h.mutations,
@@ -119,7 +120,7 @@ describe('Companies floor controls', () => {
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0];
     expect(rows).toEqual(matches);
     expect(rows).toHaveLength(55);
-    expect(columns.map((column: { key: string }) => column.key)).toEqual(['name', 'type']);
+    expect(columns.map((column: { key: string }) => column.key)).toEqual(['name', 'type', 'reference', 'address', 'paymentTerms']);
     expect(entity).toBe('Companies');
   });
 

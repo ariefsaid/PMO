@@ -40,7 +40,7 @@ vi.mock('@/src/hooks/useDomainOwnershipMode', async () => await import('@/test/d
 
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompaniesPage: (input: { type: string; search: string; page: number; pageSize: number }) => {
-    h.lastInput = input;
+    if (input.pageSize !== 1) h.lastInput = input;
     const q = input.search.trim().toLowerCase();
     const matching = h.directory.filter((c) => {
       const typeOk = input.type === 'All' || c.type === input.type;
@@ -58,6 +58,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
       refetch: h.refetch,
     };
   },
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: h.allTotal, isPending: false, isError: false }),
   useCompaniesExportAll: () => ({ mutateAsync: vi.fn(async () => h.directory), isPending: false }),
   useCompanyMutations: () => h.mutations,
@@ -275,9 +276,9 @@ describe('Companies index — server paging (#1989)', () => {
     // unfiltered: count === directory total → the bare count in the title, no "Showing" split
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('60');
     await userEvent.click(screen.getByRole('tab', { name: /^Supplier$/ }));
-    // Filtered: the "Showing x of y" count sits once, in the list footer, not also in the title.
+    // The header names the matching count; the footer compares it with the whole directory.
     await waitFor(() => expect(screen.getAllByText('Showing 1 of 60')).toHaveLength(1));
-    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 company');
   });
 
   it('an out-of-range page corrects down instead of showing an empty page as truth', async () => {

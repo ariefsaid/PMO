@@ -71,6 +71,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
     };
   },
   useCompaniesTotal: () => ({ data: null, isPending: false, isError: false }),
+  useCompanyDirectoryDetails: () => ({ data: { contacts: [], projects: [] }, isPending: false, isError: false }),
   useCompaniesExportAll: () => ({ mutateAsync: vi.fn(async () => h.directory), isPending: false }),
   useCompanyMutations: () => mutations,
 }));

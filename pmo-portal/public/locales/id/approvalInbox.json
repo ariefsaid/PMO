@@ -1,4 +1,6 @@
 {
+  "countLine": "{{count}} persetujuan menunggu",
+  "countLine_one": "{{count}} persetujuan menunggu",
   "search": {
     "label": "Cari persetujuan",
     "placeholder": "Cari persetujuan…"

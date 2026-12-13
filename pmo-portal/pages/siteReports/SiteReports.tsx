@@ -3,6 +3,8 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { DSR_PAGE_SIZE } from '@/src/lib/db/dailySiteReports';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
@@ -76,19 +78,15 @@ const SiteReports: React.FC = () => {
   // The export always carries the work order column, grouped or not.
   const exportColumns = useMemo(() => siteReportColumns(t, stockFlags), [t, stockFlags]);
   const columnVisibility = useColumnVisibility('siteReports', columns, userId ?? undefined);
-  // The read is one bounded page with `hasMore` and no exact total, so "Showing n of N" only speaks
-  // when the page in hand IS the whole list; while more pages exist the pager carries the continuation.
-  const completeOnOnePage = !list.isPending && !list.isError && !!list.data && !list.data.hasMore;
   const totalInView = counts ? (status ? counts[status] : SITE_REPORT_STATUSES.reduce((n, k) => n + counts[k], 0)) : undefined;
-  const showing = list.data && !list.isError
-    ? (totalInView !== undefined
-      ? { shown: list.data.rows.length, total: Math.max(totalInView, list.data.rows.length) }
-      : completeOnOnePage ? { shown: list.data.rows.length, total: list.data.rows.length } : undefined)
-    : undefined;
+  const exactTotal = list.data?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * DSR_PAGE_SIZE
+    ? undefined : totalInView ?? (list.data && !list.data.hasMore ? page * DSR_PAGE_SIZE + list.data.rows.length : undefined);
 
   return (
     <ListPage
       title={t('title', 'Site reports')}
+      count={exactTotal}
+      countLine={exactTotal === undefined && list.data ? t('list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} reports loaded, more available' }) : undefined}
       primaryAction={mayEnter ? <Button variant="primary" onClick={() => setNewOpen(true)}>{t('newReport', 'New report')}</Button> : null}
       headerSecondaryActions={<CrewsLink />}
       // The read is one bounded page with `hasMore`: there is no export-everything read yet (exception 2).
@@ -122,7 +120,6 @@ const SiteReports: React.FC = () => {
         options: siteReportGroupOptions(t),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={showing}
       mobileToolbarTestId="dsr-mobile-toolbar"
       desktopToolbarTestId="dsr-toolbar-row"
       mobileCountTestId="dsr-mobile-count"
@@ -151,14 +148,10 @@ const SiteReports: React.FC = () => {
                 groupBy={groupMode === 'none' ? undefined : (r) => siteReportGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
-            {(page > 0 || list.data.hasMore) && (
-              <nav className="flex items-center justify-end gap-2" aria-label={t('list.pages', 'Pages')}>
-                <Button variant="ghost" disabled={page === 0} onClick={() => setParam('page', String(page - 1))}>{t('list.previous', 'Previous')}</Button>
-                <Button variant="ghost" disabled={!list.data.hasMore} onClick={() => setParam('page', String(page + 1))}>{t('list.next', 'Next')}</Button>
-              </nav>
-            )}
           </>
         )}
+        {!list.isPending && !list.isError && list.data && <WindowPaginationFooter page={page + 1} pageSize={DSR_PAGE_SIZE} shown={list.data.rows.length}
+          total={exactTotal} hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />}
       </section>
 
       {newOpen && <NewSiteReportDialog onClose={() => setNewOpen(false)} onCreated={(id) => navigate(`/site-reports/${id}`)} />}

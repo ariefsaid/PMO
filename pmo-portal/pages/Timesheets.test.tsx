@@ -174,6 +174,9 @@ describe('Timesheets states', () => {
     tsState.isError = false;
     renderPage();
     expect(screen.getByTestId('timesheets-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('timesheets-empty')).toHaveClass('items-center');
+    expect(screen.getByTestId('page-header')).toHaveTextContent('0 projects');
+    expect(screen.getByTestId('page-header').closest('[data-slot="card"]')).not.toBeNull();
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
   it('error state with retry (AC-606)', () => {

@@ -280,7 +280,7 @@ const EquipmentPlansPage: React.FC = () => {
   return (
     <div>
       <BackBar label={t('back', 'Procurement')} onBack={() => navigate('/procurement')} />
-      <ListPage title={t('title', 'Monthly equipment plan')}
+      <ListPage forceFrame title={t('title', 'Monthly equipment plan')}
         help={settings.data?.enabled ? <HelpPopover subject={t('title', 'Monthly equipment plan')}><p>{t('intro', 'Plan the equipment and services a project needs for the month.')}</p></HelpPopover> : undefined}
         filters={settings.data?.enabled ? <div className="flex flex-wrap items-end gap-3">
           <div className="w-72"><Combobox label={t('project', 'Project')} noun="project" placeholder={t('chooseProject', 'Choose a project')} value={projectId}
@@ -290,10 +290,9 @@ const EquipmentPlansPage: React.FC = () => {
         view={settings.data?.enabled && isAdmin ? <Link className={buttonClasses('outline', 'sm')} to="/equipment-plans/settings">{t('settingsLink', 'Plan settings')}</Link> : undefined}>
         {settings.isError && <ListState variant="error" title={t('loadError', "Couldn't load the plans")} onRetry={() => void settings.refetch()} />}
         {settings.data && !settings.data.enabled && (
-          <p className="text-muted-foreground" data-testid="plan-off">
-            {t('off', 'The monthly plan is not turned on for your organisation.')}{' '}
-            {isAdmin && <Link className="text-primary-text underline" to="/equipment-plans/settings">{t('offAdmin', 'Turn it on in the plan settings.')}</Link>}
-          </p>
+          <ListState variant="empty" icon="folder" testId="plan-off"
+            title={t('off', 'The monthly plan is not turned on for your organisation.')}
+            sub={isAdmin ? <Link className="text-primary-text underline" to="/equipment-plans/settings">{t('offAdmin', 'Turn it on in the plan settings.')}</Link> : undefined} />
         )}
         {settings.data?.enabled && (
           <RecordStack>

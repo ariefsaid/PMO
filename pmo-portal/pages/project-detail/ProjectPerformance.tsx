@@ -43,10 +43,10 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);
   const title = t('performance.title', 'Cost and schedule performance');
-  if (query.isPending) return <RecordSection title={title} className="mt-[var(--space-section)]" data-testid="project-performance"><ListState variant="loading" rows={2} /></RecordSection>;
+  if (query.isPending) return <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {
     return (
-      <RecordSection title={title} className="mt-[var(--space-section)]" data-testid="project-performance">
+      <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance">
         <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => void query.refetch()} />
       </RecordSection>
     );
@@ -58,7 +58,7 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   const workOrders = rows.filter((row) => row.status === 'Issued' || row.status === 'Closed');
   return (
     <Card className="mt-[var(--space-section)] min-w-0" data-testid="project-performance">
-      <CardHead level={2}>{title}</CardHead>
+      <CardHead level={2} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')}>{title}</CardHead>
       <CardPad className="space-y-4 pt-0">
         <PerformanceFigures performance={project} currency={currency} bands={bands} idPrefix="project-performance" />
         <div className="text-control text-muted-foreground">

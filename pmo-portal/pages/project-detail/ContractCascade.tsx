@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure, StatTiles } from '@/src/components/blocks/figures';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -8,6 +9,7 @@ import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { CardHead, CardPad } from '@/src/components/blocks/Card';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -241,33 +243,21 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       )}
       {/* Preserve the tools subtree while the summary siblings are inserted as cascade reads settle. */}
       {(isCascadeError || showSummary || contractTools) && (
-        <section
-          key="contract-summary-tools"
-          aria-labelledby={showSummary ? 'pd-cascade' : undefined}
-          className="panel-card min-w-0"
-        >
-          {/* Always rendered once the section is: the contract tools live in this header and must not remount
-              (losing typed work) as the cascade reads go from pending to settled or failed. */}
-          <CardHead
-            key="contract-summary-heading"
-            id="pd-cascade"
-            // The heading stays plain text (its accessible name is the title alone); the percentage
-            // basis sits behind the card's one help affordance instead of wrapping the title word.
-            // The figures carry the currency, so the heading needs no currency line.
-            actions={<>
+        <section key="contract-summary-tools">
+        <RecordSection
+          headingId="pd-cascade"
+          className="min-w-0"
+          title={t('projectDetail.cascade.title', 'Contract')}
+          actions={<>
               {showSummary && <HelpPopover subject={t('projectDetail.cascade.title', 'Contract')}>
                 {t('projectDetail.cascade.percentOfContractSource', 'Computed as this stage value divided by the contract value.')}
               </HelpPopover>}
-            </>}
-          >
-            {t('projectDetail.cascade.title', 'Contract')}
-          </CardHead>
-          <CardPad key="contract-summary-body" className="pt-0">
+            </>}>
           {contractTools && <div className="mb-4 min-w-0">{contractTools}</div>}
           {isCascadeError && <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
           <ol className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-3" aria-label={t('projectDetail.cascade.title', 'Contract')}>
-            <MoneyStep label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
+            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
               <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={percent(ordered)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
               <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} value={tableMoney(delivered)} percentage={percent(delivered)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
@@ -310,7 +300,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             </Tooltip>}
           </div>}
           {((hasReadingLayer && hasCustomerOrders) || Boolean(billing.data && billing.data.dpBilled > 0)) && <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
-            {hasReadingLayer && hasCustomerOrders && <Tooltip content={t('projectDetail.cascade.source.notOrderedValue', 'Source: unallocated contract quantity multiplied by its contract rate.') }><span className="cursor-help">{t('projectDetail.cascade.notOrdered', 'Not yet ordered')} <strong className="font-semibold text-foreground">{tableMoney(notYetOrdered)}</strong></span></Tooltip>}
+            {hasReadingLayer && hasCustomerOrders && <Tooltip content={t('projectDetail.cascade.source.notOrderedValue', 'Source: unallocated contract quantity multiplied by its contract rate.') }><span className="cursor-help">{t('projectDetail.cascade.notOrdered', 'Not yet ordered')} <Figure className="text-foreground">{tableMoney(notYetOrdered)}</Figure></span></Tooltip>}
             {Boolean(billing.data && billing.data.dpBilled > 0) && <Tooltip content={t('projectDetail.cascade.source.downPayment', 'Source: project billing totals for down payment billed and recovered.') }><span className="cursor-help">· {t('projectDetail.cascade.downPaymentSummary', 'Down payment {{billed}} · recovered {{recovered}}', {
               billed: tableMoney(billing.data!.dpBilled),
               recovered: tableMoney(billing.data!.dpRecovered),
@@ -374,7 +364,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             </p>
           )}
           </React.Fragment>}
-          </CardPad>
+        </RecordSection>
         </section>
       )}
 
@@ -459,7 +449,12 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   );
 };
 
-const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string }> = ({ label, value, percentage, caption, detail }) => {
+const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string; lead?: boolean }> = ({ label, value, percentage, caption, detail, lead = false }) => {
+  if (lead) return (
+    <li aria-label={`${label} ${value}${caption ? ` ${caption}` : ''}`} className="min-w-0">
+      <StatTiles columns={1} tiles={[{ label: <Tooltip content={detail}><span className="cursor-help">{label}</span></Tooltip>, value, sub: caption }]} />
+    </li>
+  );
   return (
     <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className="min-w-0">
       <div className="block">
@@ -468,7 +463,7 @@ const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | 
         </Tooltip>
       </div>
       <div className="mt-1 block">
-        <Tooltip content={detail}><span className="block w-fit cursor-help text-metric font-semibold tabular-nums text-foreground">{value}</span></Tooltip>
+        <Tooltip content={detail}><Figure className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
       </div>
       {percentage != null && percentage >= 0 && <span className="mt-2 block w-full max-w-36">
         <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />
@@ -480,6 +475,6 @@ const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | 
 };
 
 const UnorderedFigure: React.FC<{ label: string; value: string; detail: string }> = ({ label, value, detail }) => (
-  <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 w-fit cursor-help font-semibold tabular-nums"><Tooltip content={detail}><span>{value}</span></Tooltip></dd></div>
+  <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={detail}><Figure>{value}</Figure></Tooltip></dd></div>
 );
 

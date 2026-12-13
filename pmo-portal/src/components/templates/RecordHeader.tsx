@@ -4,6 +4,11 @@ import { RecordMenu, type RecordMenuItem } from './RecordMenu';
 import { cn } from '@/src/lib/ui/cn';
 import { Card } from '@/src/components/shadcn/card';
 import { Separator } from '@/src/components/shadcn/separator';
+import { Popover } from '@base-ui/react/popover';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { menuItemClass, menuItemDanger } from '@/src/lib/ui/menuStyles';
+import { Figure } from '@/src/components/blocks/figures';
 
 export type { RecordMenuItem };
 
@@ -11,6 +16,8 @@ export type { RecordMenuItem };
 export interface PageStat {
   label: string;
   value: React.ReactNode;
+  /** Render the value with the shared header-tier money figure part. */
+  figure?: boolean;
   /** The value in full, shown on hover where a long value is cut to one line (a plain-text value is its own title). */
   title?: string;
   /** When `compactStatsOnMobile` is set, facts marked secondary sit behind a tap on phone (<640px) so the active content starts above the fold. */
@@ -23,6 +30,8 @@ export interface RecordHeaderProps {
   iconColor?: string;
   /** The record's title (an h1; 24px on a page). */
   name: React.ReactNode;
+  /** Record number shown between the title and its status. */
+  recordNumber?: React.ReactNode;
   /** 2 when the page already carries its own h1 above (a record whose number is the page title). */
   headingLevel?: 1 | 2;
   /** Status pill, mandatory on every record. Use `<StatusPill record=... state=... />` so the colour comes from the shared map. */
@@ -50,6 +59,8 @@ export interface RecordHeaderProps {
    * Wrapped in a `data-testid="record-header-actions"` slot so the placement contract is testable.
    */
   actions?: React.ReactNode;
+  /** The actions render their own persistent phone bar and must stay mounted outside the menu. */
+  mobileActionsPersistent?: boolean;
   /** Preserve an existing direct action's position after the primary action during a staged migration. */
   actionsAfterPrimary?: boolean;
   /**
@@ -86,6 +97,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   icon,
   iconColor,
   name,
+  recordNumber,
   headingLevel = 1,
   status,
   statusBelowMetaOnMobile = false,
@@ -98,6 +110,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   menuItems,
   menuLabel,
   actions,
+  mobileActionsPersistent = false,
   actionsAfterPrimary = false,
   variant = 'page',
   actionsOnTitleRow: actionsOnTitleRowProp,
@@ -116,11 +129,28 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const Heading = headingLevel === 2 ? 'h2' : 'h1';
   const [nameOpen, setNameOpen] = React.useState(false);
   const [mobileStatsOpen, setMobileStatsOpen] = React.useState(false);
+  const [extraStatsOpen, setExtraStatsOpen] = React.useState(false);
+  const [actionsOpen, setActionsOpen] = React.useState(false);
+  const desktop = useIsDesktop(640);
   const hasSecondaryStats = Boolean(compactStatsOnMobile && stats?.some((s) => s.secondaryOnMobile));
+  const hasExtraStats = (stats?.length ?? 0) > 3;
   const zone = actions || primaryAction || hasMenu ? (
     <span data-testid="record-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      {actionsAfterPrimary ? <>{primaryAction}{actions}</> : <>{actions}{primaryAction}</>}
-      {hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}
+      {desktop || isDrawer ? <>
+        {actionsAfterPrimary ? <>{primaryAction}{actions}</> : <>{actions}{primaryAction}</>}
+        {hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}
+      </> : <>
+        {mobileActionsPersistent && actions}
+        {(primaryAction || hasMenu || (!mobileActionsPersistent && actions)) && <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
+        <Popover.Trigger aria-label={label} className={buttonClasses('outline', 'icon')}><span aria-hidden="true">⋯</span></Popover.Trigger>
+        <Popover.Portal keepMounted><Popover.Positioner align="end" sideOffset={4} className="z-50"><Popover.Popup aria-label={label} className="flex min-w-48 flex-col gap-2 rounded-lg bg-popover p-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 [&_button]:min-h-11">
+          {actionsAfterPrimary ? <>{primaryAction}{!mobileActionsPersistent && actions}</> : <>{!mobileActionsPersistent && actions}{primaryAction}</>}
+          {menuItems?.map((item) => <button key={item.key} type="button" data-testid={item.testId} disabled={item.disabled}
+            className={cn(menuItemClass, item.danger && menuItemDanger)}
+            onClick={() => { item.onSelect(); setActionsOpen(false); }}>{item.label}</button>)}
+        </Popover.Popup></Popover.Positioner></Popover.Portal>
+        </Popover.Root>}
+      </>}
     </span>
   ) : undefined;
   const Frame = (isDrawer ? 'div' : Card) as React.ElementType;
@@ -129,7 +159,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       data-testid={dataTestId}
       className={cn(
         // The drawer host already supplies a border-bottom seam + popover surface (no double border / nested radius).
-        !isDrawer && 'mb-3 gap-0 px-4 py-3 text-[length:inherit]',
+        !isDrawer && 'relative mb-[var(--space-panel-gap)] gap-0 px-4 py-3 text-[length:inherit]',
         isDrawer && '[&_h1]:text-control [&_h1]:font-semibold [&_h1]:leading-5',
         className,
       )}
@@ -144,27 +174,28 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {icon}
           </span>
         )}
-        <div className={cn('flex-1', actionsOnTitleRow ? 'min-w-0' : 'min-w-[min(100%,18rem)]')}>
+        <div className={cn('flex-1', actionsOnTitleRow ? 'min-w-0' : 'min-w-[min(100%,18rem)]', !isDrawer && (icon ? 'max-sm:basis-[calc(100%-3rem)]' : 'max-sm:basis-full'), !isDrawer && zone && 'max-sm:pr-12')}>
           <div className={cn(
             'min-w-0 gap-2',
             statusBelowMetaOnMobile
               ? 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline sm:flex sm:flex-nowrap'
-              : 'flex flex-nowrap items-baseline',
+              : 'flex flex-nowrap items-baseline max-sm:flex-wrap',
             clampNameOnMobile && 'max-sm:flex-col max-sm:items-start max-sm:gap-1',
           )}>
             <Heading
               title={clampNameOnMobile && typeof name === 'string' ? name : undefined}
               onClick={clampNameOnMobile ? () => setNameOpen((open) => !open) : undefined}
               className={cn(
-              'min-w-0 text-page font-semibold',
+              'min-w-0 text-page font-semibold max-sm:basis-full max-sm:whitespace-normal max-sm:break-words',
               statusBelowMetaOnMobile
                 ? 'col-span-2 row-start-1 break-words sm:col-span-1 sm:row-start-auto sm:flex-[0_1_auto]'
                 : 'flex-[0_1_auto] truncate',
-              clampNameOnMobile && cn('max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-section max-sm:leading-6', !nameOpen && 'max-sm:line-clamp-2'),
+              clampNameOnMobile && cn('max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7', !nameOpen && 'max-sm:line-clamp-2'),
               !isDrawer && 'sm:truncate',
             )}>{name}</Heading>
+            {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
-              'shrink-0 self-baseline',
+              'min-w-0 self-baseline [overflow-wrap:anywhere]',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}>{status}</span>}
           </div>
@@ -173,7 +204,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             statusBelowMetaOnMobile && 'col-span-2 row-start-2 sm:row-start-auto',
           )}>{meta}</div>}
         </div>
-        {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'))}>{zone}</div>}
+        {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
       {stats && stats.length > 0 && (
@@ -189,16 +220,26 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {stats.map((s, i) => (
               // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
               // share one baseline even when one wraps), every value starts at the top of the second.
-              <div key={i} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
+              <div key={i} hidden={i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
                 {/* A name reads whole and wraps. */}
-                <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
+                {s.figure ? (
+                  <Figure
+                    tier="header"
+                    className="min-w-0 max-w-full self-start [overflow-wrap:anywhere]"
+                    title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}
+                  >
+                    {s.value}
+                  </Figure>
+                ) : (
+                  <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
+                )}
               </div>
             ))}
           </div>
         </>
       )}
-      {hasSecondaryStats && (
+      {hasSecondaryStats && !hasExtraStats && (
         <div className="mt-2 sm:hidden">
           <button
             type="button"
@@ -211,6 +252,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
           </button>
         </div>
       )}
+      {hasExtraStats && <div className="mt-2"><button type="button" aria-expanded={extraStatsOpen} onClick={() => { setExtraStatsOpen((v) => !v); setMobileStatsOpen((v) => !v); }} className="text-control font-medium text-primary-text hover:underline">{extraStatsOpen ? t('ui:tabs.hideDetails', 'Hide details') : t('ui:tabs.showDetails', 'Show details')}</button></div>}
       {band != null && band !== false && <div data-testid="record-header-band" className="mt-3 border-t border-border pt-3">{band}</div>}
       {children != null && children !== false && <div data-testid="record-header-notes" className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">{children}</div>}
     </Frame>

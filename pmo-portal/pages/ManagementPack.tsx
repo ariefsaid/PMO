@@ -1,3 +1,4 @@
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { EarnedAgainstContract, EarnedInvoicedTrend } from '@/src/components/reports/ReportCharts';
@@ -45,6 +46,7 @@ import { moneyTileProps } from '@/src/components/finance/moneyTile';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { PROGRESS_RECORDABLE_PROJECT_STATUSES } from '@/src/lib/dashboardConstants';
 
 import { DataTable, MenuButton, Toolbar, type Column } from '@/src/components/templates/table';
@@ -577,16 +579,17 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   return (
     <FigureScope>
     <ListPage
+      dashboard={!embedded}
       title={embedded
         ? t('finance:area.reportTitle', 'Revenue by project and month')
         : t('finance:area.reports', 'Reports')}
       help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
       count={pack ? filteredRows.length : undefined}
+      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine compact /></>}
       total={pack ? pack.rows.length : undefined}
       headingLevel={embedded ? 2 : 1}
       primaryAction={!embedded ? <BoardPackAction /> : undefined}
     >
-      <div className="mb-3"><FigureHiddenLine compact /></div>
       <div className="flex min-w-0 flex-col">
       <div className="order-2 mt-6 md:order-1 md:mt-0">
       {isPending && !pack ? (
@@ -625,6 +628,12 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <DateField compact id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("to", v.slice(0, 7))} />
         </div>
         <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={search} onChange={setSearch} />
+        {pack && state === undefined && <ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
+          value={monthlyTotalsExpanded ? 'both' : 'projects'} onChange={(value) => setMonthlyTotalsExpanded(value === 'both')}
+          options={[
+            { value: 'projects', label: t('finance:area.projectsOnly', 'Projects only') },
+            { value: 'both', label: t('finance:area.projectsAndMonthly', 'Projects and monthly totals'), ariaLabel: `${t('finance:area.showMonthlyTotals', 'Show monthly totals')} · ${t('finance:area.monthlyTotalsCount', '{{count}} months', { count: pack.months.length })}` },
+          ]} />}
         <Button variant="outline" disabled={!pack || busy} onClick={onExport} className="ml-auto"><Icon name="export" className="size-4 mr-2" />{t('finance:area.export', 'Export')}</Button>
       </Toolbar>
       {state === 'loading' && (
@@ -690,7 +699,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
               </Button>
             </div>
           )}
-          <DataTable
+          <AutoPagedDataTable
             rows={filteredRows}
             columns={columns}
             rowKey={(row) => row.key}
@@ -715,10 +724,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           {/* #2733: earned and billed revenue with margin on each basis; renders nothing while the organisation setting is off. */}
           <ManagementPackEarned />
           {pack.rows.some((row) => row.kind === 'unassigned') && <p className="mt-3 text-sm text-muted-foreground">{t('financeHub:managementPack.unassignedNote', 'Some invoices lack project assignments.')}{' '}<Link to="/finance/receivables?attribution=unassigned" className="font-medium text-primary-text underline underline-offset-2">{t('financeHub:managementPack.assignProjects', 'Assign projects')}</Link></p>}
-          <button type="button" aria-expanded={monthlyTotalsExpanded} aria-controls="managementpack-monthly-totals" onClick={() => setMonthlyTotalsExpanded((expanded) => !expanded)} className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-            {monthlyTotalsExpanded ? t('finance:area.hideMonthlyTotals', 'Hide monthly totals') : t('finance:area.showMonthlyTotals', 'Show monthly totals')}
-            <span className="text-muted-foreground">{t('finance:area.monthlyTotalsCount', '{{count}} months', { count: pack.months.length })}</span>
-          </button>
           {monthlyTotalsExpanded && <div id="managementpack-monthly-totals" className="mt-2"><DataTable rows={totalsRows} columns={totalsColumns} rowKey={(r) => `${r.currency}|${r.month}`} tableId="managementpack-2-table" accessibleName={t('managementPack.monthlyTotals', 'Monthly totals')} /></div>}
         </>
       )}

@@ -61,6 +61,7 @@ vi.mock('../ProjectActivity', () => ({
   ActivityFooter: () => null,
   MyOpenTasks: () => null,
   ProjectActivity: () => null,
+  ProjectSideActivity: () => null,
 }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
@@ -137,7 +138,7 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
 it("JOB-BQ5 a permitted claims reader at Engineer level can reach Contract", () => {
   state.role = "Engineer";
   render(<MemoryRouter><ProjectSections project={project} area="overview" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter>);
-  expect(screen.getByRole("option", { name: "Contract" })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Contract" })).toBeVisible();
 });
 
 it('loads only the orders chunk when the reader points at the tab', () => {

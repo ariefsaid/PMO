@@ -59,7 +59,7 @@ describe('Clearance in Bahasa', () => {
   it('F6: the way back says “Kembali ke Izin ke lokasi” once', async () => {
     wrap(<PersonClearance />, '/administration/clearance/p1');
     await screen.findByText('Belum selesai');
-    expect(screen.getByRole('button', { name: 'Kembali ke Izin ke lokasi' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kembali ke Izin ke lokasi', hidden: true })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Kembali ke Kembali ke/ })).toBeNull();
   });
 });

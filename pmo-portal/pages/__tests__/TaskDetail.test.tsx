@@ -208,38 +208,21 @@ describe('/tasks/:id TaskDetail page (#3281)', () => {
     expect(editBtn.querySelector('svg')).not.toBeNull();
   });
 
-  it('shows the trail from data — Projects › project › SPK › Tasks › task — each parent a link', () => {
-    renderPage();
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByRole('link', { name: 'Harbour Upgrade' })).toHaveAttribute('href', '/projects/p1');
-    expect(within(trail).getByRole('link', { name: 'WO-007' })).toHaveAttribute('href', '/work-orders/wo1');
-    expect(within(trail).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/work-orders/wo1/tasks');
-    expect(within(trail).getByText('Inspect manifold')).toHaveAttribute('aria-current', 'page');
-  });
+  it('keeps the record path in the top bar for project, meeting and standalone tasks', () => {
+    const first = renderPage();
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Inspect manifold' })).toBeInTheDocument();
+    first.unmount();
 
-  it('links Tasks to the project Tasks tab when the task has no SPK', () => {
-    h.taskQuery.data = mkTask({ work_order_id: null });
-    h.workOrderQuery = { data: null, isPending: false, isError: false };
-    renderPage();
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).queryByRole('link', { name: /WO-/ })).toBeNull();
-    expect(within(trail).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/projects/p1/tasks');
-  });
-
-  it('reads a meeting task’s trail from its meeting, and a standalone task’s from My tasks', () => {
     h.taskQuery.data = mkTask({ project_id: null, work_order_id: null, meeting_id: 'mtg-1' });
     h.meetingQuery = { data: { id: 'mtg-1', title: 'Weekly site meeting' }, isPending: false, isError: false };
-    const first = renderPage();
-    const meetingTrail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(meetingTrail).getByRole('link', { name: 'Meetings' })).toHaveAttribute('href', '/meetings');
-    expect(within(meetingTrail).getByRole('link', { name: 'Weekly site meeting' })).toHaveAttribute('href', '/meetings/mtg-1');
-    first.unmount();
+    const meeting = renderPage();
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+    meeting.unmount();
 
     h.taskQuery.data = mkTask({ project_id: null, work_order_id: null, meeting_id: null });
     renderPage();
-    const soloTrail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(soloTrail).getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/my-tasks');
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 
   it('Back returns to the list it came from with its filters kept', async () => {

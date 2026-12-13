@@ -1,3 +1,4 @@
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';

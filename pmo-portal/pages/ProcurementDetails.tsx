@@ -668,8 +668,7 @@ const ProcurementDetails: React.FC = () => {
   // over the shared name links' own font-medium). From sm up each item is whole and carries its own
   // aria-hidden '·' BEFORE it (never after), so a wrapped line can't end on a dot; below sm items stack.
   const meta = [
-    p.code ? <span key="code" className="record-id">{p.code}</span> : null,
-    p.project?.name ? <ProjectNameLink key="proj" projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} /> : null,
+    p.project?.name ? <ProjectNameLink key="proj" projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} className="text-primary-text underline underline-offset-4" /> : null,
     !maySeePrices ? null : p.vendor?.name ? <CompanyNameLink key="supplier" companyId={p.vendor_id} name={p.vendor.name} /> : <span key="supplier-missing" className="inline-flex items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
       {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span>,
     p.requested_by?.full_name ? <span key="req" className="inline-flex items-center gap-1.5"><Avatar name={p.requested_by.full_name} decorative /><span>{t('procurementRecord:meta.raisedBy', 'Raised by')} {p.requested_by.full_name}</span></span> : null,
@@ -780,7 +779,6 @@ const ProcurementDetails: React.FC = () => {
   const moreMenuItems: RecordMenuItem[] = [
     ...(isNarrow ? recordMenuItems : []),
     ...(canEditHeader ? [{ key: 'edit-header', testId: 'edit-header', label: t('procurementRecord:editDetails', 'Edit details'), onSelect: () => setHeaderEditOpen(true) }] : []),
-    ...(poPrintEnabled && primaryPo ? [{ key: 'print-po', testId: 'print-purchase-order', label: t('procurement:purchaseOrderPrint.printAction', 'Print purchase order'), onSelect: () => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`) }] : []),
     { key: 'history', label: t('procurementRecord:timeline.fullHistory', 'Full history'), onSelect: () => { setHistoryOpen(true); setTab('overview'); } },
     ...secondaryTransitionActions.map((action) => ({ key: `to-${action.to}`, label: action.label, onSelect: () => onActionClick(action) })),
     { key: 'export', label: t('procurementRecord:export', 'Export'), onSelect: exportCurrentProcurement },
@@ -818,12 +816,7 @@ const ProcurementDetails: React.FC = () => {
         <span>{decisionLine.map((part, i) => <React.Fragment key={i}>{i > 0 && ' · '}<span>{part}</span></React.Fragment>)}</span>
       </p>}
       {approvalNote}
-      {!isNarrow && mainAction && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" size="sm" onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
-          {returnAction && <Button variant="outline" size="sm" onClick={() => onActionClick(returnAction)}><Icon name="back" />{returnAction.label}</Button>}
-        </div>
-      )}
+      {!isNarrow && returnAction && <Button variant="outline" size="sm" onClick={() => onActionClick(returnAction)}><Icon name="back" />{returnAction.label}</Button>}
     </div>
   ) : null;
   const budgetImpact = maySeePrices && p.total_value != null && requestStage && p.project_id ? <DecisionSupportPanel
@@ -857,6 +850,7 @@ const ProcurementDetails: React.FC = () => {
   const inspectionTab: ProcTab = tab === 'files' ? 'files' : 'overview';
   if (inspectionOnly) return <FigureScope>
     <RecordShell
+      parentInBreadcrumb
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
         {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
@@ -907,6 +901,7 @@ const ProcurementDetails: React.FC = () => {
       panelInset
       icon={null}
       name={p.title}
+      recordNumber={p.code}
       statusBelowMetaOnMobile
       status={
         <span data-testid="procurement-status-badge" data-status={p.status}>
@@ -916,20 +911,22 @@ const ProcurementDetails: React.FC = () => {
       // Each later item carries its dot before it in a fixed 16px slot; the row is shifted left by one slot inside a
       // clipping wrapper, so the dot that starts a wrapped line falls outside it and no line begins with "·".
       meta={meta.length ? <span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">{meta.map((part, i) => <span key={part.key} className={i === 0 ? 'sm:whitespace-nowrap sm:pl-4' : 'sm:whitespace-nowrap'}>{i > 0 && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}</span></span> : undefined}
-      actions={<>
-        {!isNarrow && followUp}
-        {!isNarrow ? <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} /> : null}
-      </>}
+      actions={!isNarrow ? <>
+        {poPrintEnabled && primaryPo && <span data-testid="procurement-po-print"><span data-testid="print-purchase-order"><Button variant={mainAction ? "outline" : "primary"} size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button></span></span>}
+        {followUp}
+        <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} />
+      </> : undefined}
       // B4: below 640px the phone action bar owns the one filled main action and the menu.
-      // When deciding an approval, Approve + Return sit directly under the approval note in the tinted decision band.
-      primaryAction={mainAction && !isNarrow && !decidesHere ? (
+      // Approval evidence and the optional note remain in the decision band.
+      primaryAction={mainAction && !isNarrow ? (
         <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
       ) : undefined}
       menuItems={mainAction && isNarrow ? undefined : moreMenuItems}
       menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
     >
       {/* A phone has no room beside the name: the follow-up action sits under the meta line, inside the header. */}
-      {isNarrow ? <div>{followUp}</div> : null}
+      {isNarrow ? <div>{followUp}{poPrintEnabled && primaryPo && <span data-testid="procurement-po-print"><span data-testid="print-purchase-order"><Button variant={mainAction ? "outline" : "primary"} size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button></span></span>}</div> : null}
+      {primaryPo && !poPrintEnabled && <p data-testid="procurement-po-print"><span data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.')}</span></p>}
     </RecordHeader>
   );
 
@@ -973,6 +970,7 @@ const ProcurementDetails: React.FC = () => {
     {/* The record frame (as on the project record): one header panel holding identity, status, the stage band, money,
         actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
     <RecordShell
+      parentInBreadcrumb
       trail={trail}
       header={procurementHeader}
       back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
@@ -1034,14 +1032,7 @@ const ProcurementDetails: React.FC = () => {
         aria-labelledby={tabId('procurement-detail', tab)}
         data-testid={`procurement-tabpanel-${tab}`}
       >
-        {tab === 'overview' && <ProcurementOverview p={p} detailRows={detailRows}>
-          {primaryPo && (
-            <RecordSection data-testid="procurement-po-print" title={t('procurement:purchaseOrderPrint.section', 'Purchase order')}>
-              {poPrintEnabled
-                ? <Button variant="outline" size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button>
-                : <p className="text-control text-muted-foreground" data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.')}</p>}
-            </RecordSection>
-          )}
+        {tab === 'overview' && <ProcurementOverview p={p} detailRows={detailRows} onAddLine={canEditItems ? () => setTab('items') : undefined}>
           {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
         </ProcurementOverview>}
 

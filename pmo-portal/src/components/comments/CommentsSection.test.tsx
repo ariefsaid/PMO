@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, useLocation } from 'react-router';
 import { CommentsSection } from './CommentsSection';
+import { CommentComposer } from './CommentComposer';
 
 const list = vi.fn();
 const create = vi.fn();
@@ -55,6 +56,16 @@ describe('CommentsSection', () => {
     list.mockReset().mockResolvedValue([mine, theirs]);
     create.mockReset().mockResolvedValue(undefined);
     archive.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('can keep the conversation and composer in separate activity card regions', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId="proj1" hideComposer /><footer><CommentComposer entityType="project" entityId="proj1" /></footer></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('My note')).toBeInTheDocument();
+    expect(within(screen.getByTestId('comments-section')).queryByRole('textbox')).toBeNull();
+    await userEvent.type(screen.getByRole('textbox'), 'A new note');
+    await userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ entityType: 'project', entityId: 'proj1', body: 'A new note', mentions: [] }));
   });
 
   it('AC-CMT-001 shows each comment with its author and body, oldest first', async () => {

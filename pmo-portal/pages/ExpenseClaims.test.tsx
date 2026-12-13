@@ -126,7 +126,7 @@ describe('ExpenseClaims page', () => {
     h.list.data = { rows: [ROW, { ...ROW, id: 'c2', kind: 'advance', title: 'Travel advance' }], truncated: false };
     renderPage();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'Type');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'kind');
 
     expect(screen.getByRole('button', { name: /Expense claim/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /Cash advance/ })).toHaveAttribute('aria-expanded', 'true');

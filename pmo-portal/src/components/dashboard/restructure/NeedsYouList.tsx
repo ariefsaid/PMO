@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -64,7 +65,7 @@ export const NeedsYouList: React.FC<NeedsYouListProps> = ({
               </span>
               <span className="min-w-0 text-[13.5px]">{item.label}</span>
             </span>
-            {item.amount != null && <span className="shrink-0 text-right text-[13px] font-semibold tabular">{item.amount}</span>}
+            {item.amount != null && <Figure className="shrink-0 text-right">{item.amount}</Figure>}
             <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />
           </Link>
         </li>

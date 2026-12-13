@@ -67,6 +67,36 @@ beforeEach(() => {
 });
 
 describe('Procurement list floors', () => {
+  it('uses one figure style for the stage counts and financial totals', () => {
+    renderPage();
+    const band = screen.getByRole('region', { name: 'Procurement stages' });
+    const stageCount = within(band).getByRole('button', { name: /^Request/ }).querySelector('.text-xl');
+    const ordered = within(band).getByTestId('summary-total-ordered').parentElement;
+    expect(stageCount).toHaveClass('whitespace-nowrap', 'text-xl', 'font-semibold', 'tabular-nums');
+    expect(ordered).toHaveClass('whitespace-nowrap', 'text-xl', 'font-semibold', 'tabular-nums');
+  });
+
+  it('shows only distinct purchase numbers and suppliers below the title', () => {
+    procState.data = [
+      { ...rows[0], code: '', pr_number: null, vendor: null },
+      { ...rows[1], code: 'Order case', vendor: { name: 'Order case' } },
+      { ...rows[2], code: 'PR-REC', vendor: { name: 'Alpha Supply' } },
+    ];
+    renderPage();
+    const purchaseCell = (title: string) => screen.getByRole('button', { name: `Open ${title}` }).closest('div')!;
+    expect(purchaseCell('Request case')).toHaveTextContent(/^Request case$/);
+    expect(purchaseCell('Order case')).toHaveTextContent(/^Order case$/);
+    expect(purchaseCell('Receipt case')).toHaveTextContent('Receipt casePR-REC · Alpha Supply');
+  });
+
+  it('does not substitute the project for missing purchase details on a phone', () => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+    procState.data = [{ ...rows[0], code: '', pr_number: null, vendor: null }];
+    renderPage();
+    const purchaseCell = screen.getByRole('button', { name: 'Open Request case' }).closest('div');
+    expect(purchaseCell).toHaveTextContent(/^Request case$/);
+  });
+
   it('defers the orphan count until first content, but reads a directly opened orphan view', () => {
     const renderAt = (path: string) => render(<AfterFirstDataContext.Provider value={false}><QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={[path]}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>);
     const first = renderAt('/procurement?tab=all');
@@ -118,6 +148,7 @@ describe('Procurement list floors', () => {
   it('floor: a figure card filters the list to its next-step group and a second press clears it', async () => {
     renderPage('/procurement?tab=all&cards=1');
     const card = () => screen.getByTestId('procurement-card-needs-approval');
+    expect(within(screen.getByRole('region', { name: 'Procurement stages' })).getByTestId('procurement-card-needs-approval')).toBeInTheDocument();
     await userEvent.click(card());
     await waitFor(() => expect(renderedTitles()).toHaveLength(1));
     expect(card()).toHaveAttribute('aria-pressed', 'true');

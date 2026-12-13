@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { useTranslation } from 'react-i18next';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { formatCurrency } from '@/src/lib/format';
@@ -26,6 +27,8 @@ export interface AgeingStripProps {
   payablesStatusColors?: boolean;
   /** A host that frames the strip in its own panel owns the spacing below it: no bottom margin of the strip's own, and the legend's colour dots hang in the panel's inset so the labels start on it. */
   flush?: boolean;
+  /** Compact legend for a list frame. */
+  compact?: boolean;
 }
 
 const RECEIVABLE_BUCKETS = ['notDue', 'noDueDate', 'd1_30', 'd31_60', 'd61_90', 'over90'] as const;
@@ -47,7 +50,7 @@ const PAYABLE_STATUS_COLORS: Record<BucketKey, string> = {
   d61_90: 'hsl(var(--warning) / 0.72)',
 };
 
-export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLabel, values, unknownCounts = {}, noDueDateCounts = {}, unknownTotal = 0, payablesStatusColors = false, flush = false }) => {
+export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLabel, values, unknownCounts = {}, noDueDateCounts = {}, unknownTotal = 0, payablesStatusColors = false, flush = false, compact = false }) => {
   const { t } = useTranslation();
   const { currency: orgCurrency, isResolved } = useOrgCurrencyState();
   const bucketKeys: readonly BucketKey[] = kind === 'receivables' ? RECEIVABLE_BUCKETS : PAYABLE_BUCKETS;
@@ -111,24 +114,24 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLab
             <SplitBar
               label={t('financeHub:hub.fix.ageingBarLabel', '{{currency}} balance distribution by age', { currency })}
               parts={barParts}
-              className="h-9 rounded-md"
-              trackClassName="absolute inset-x-0 top-1/2 h-6 -translate-y-1/2"
+              className={compact ? 'h-6 rounded-md' : 'h-9 rounded-md'}
+              trackClassName={compact ? 'absolute inset-0' : 'absolute inset-x-0 top-1/2 h-6 -translate-y-1/2'}
               scaleMax={total}
               testId={`ageing-bar-${currency}`}
             />
-            <div data-testid={`ageing-legend-${currency}`} className={cn('mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-3 gap-y-2', flush && '-ml-4')}>
+            <div data-testid={`ageing-legend-${currency}`} className={cn('mt-2', compact ? 'flex flex-wrap gap-x-6 gap-y-2' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-3 gap-y-2', flush && !compact && '-ml-4')}>
               {bucketKeys.map((key, index) => {
                 const amount = amounts[index] ?? 0;
                 const unknown = unknownCounts[currency]?.[key] ?? 0;
                 const noDueDateCount = kind === 'receivables' && key === 'noDueDate' ? noDueDateCounts[currency] ?? 0 : 0;
                 const unknownLabel = t('financeHub:hub.fix.ageing.unknownCount', { defaultValue: unknown === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: unknown });
                 return (
-                  <div key={key} data-testid={`ageing-bucket-${currency}-${key}`} className={cn('grid min-w-0 grid-cols-[10px_minmax(0,1fr)_auto] items-baseline', flush ? 'gap-x-1.5' : 'gap-x-2')}>
+                  <div key={key} data-testid={`ageing-bucket-${currency}-${key}`} className={cn('min-w-0 items-baseline', compact ? 'flex flex-wrap gap-x-2' : 'grid grid-cols-[10px_minmax(0,1fr)_auto]', flush && !compact ? 'gap-x-1.5' : 'gap-x-2')}>
                     <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: bucketColors[key] }} />
                     <span className="min-w-0 break-words text-control text-muted-foreground">{labels[key]}</span>
                     {unknown > 0 && amount === 0
                       ? <span className="text-right text-control text-muted-foreground">{unknownLabel}</span>
-                      : <span className={cn(FIGURE_LINE_CLASS, 'text-right text-sm', amount === 0 ? 'font-normal text-muted-foreground' : 'font-semibold text-foreground')}>{formatCurrency(amount / 100, currency)}</span>}
+                      : <Figure className={cn(FIGURE_LINE_CLASS, !compact && 'text-right', amount === 0 ? 'text-muted-foreground' : 'text-foreground')}>{formatCurrency(amount / 100, currency)}</Figure>}
                     {unknown > 0 && amount !== 0 && <span className="col-span-2 col-start-2 text-right text-control text-muted-foreground">{t('financeHub:hub.fix.ageing.plusUnknown', { defaultValue: '+ {{label}}', label: unknownLabel })}</span>}
                     {noDueDateCount > 0 && <span className="col-span-2 col-start-2 text-right text-control text-muted-foreground">{t('finance:area.ageingNoDueDateCount', { count: noDueDateCount, defaultValue_one: '{{count}} invoice', defaultValue_other: '{{count}} invoices' })}</span>}
                   </div>

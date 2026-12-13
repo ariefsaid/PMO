@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -62,6 +63,7 @@ export const ExpenseReceiptsCard: React.FC<ExpenseReceiptsCardProps> = ({ claimI
   return (
     <RecordSection
       title={t('expenses.receipts.title', 'Receipts')}
+      subline={t('expenseClaims:recordFrame.receipts', 'Files supporting this expense.')}
       actions={
         canWrite && (
           <>
@@ -82,7 +84,7 @@ export const ExpenseReceiptsCard: React.FC<ExpenseReceiptsCardProps> = ({ claimI
       ) : list.isError ? (
         <p role="alert" className="text-sm text-destructive">{t('expenses.receipts.error', "Couldn't load receipts.")}</p>
       ) : files.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('expenses.receipts.empty', 'No receipts attached.')}</p>
+        <ListState variant="empty" quiet title={t('expenses.receipts.empty', 'No receipts attached.')} />
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {files.map((f) => {

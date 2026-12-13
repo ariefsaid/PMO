@@ -4,6 +4,24 @@ import userEvent from '@testing-library/user-event';
 import { ListPage } from '../ListPage';
 
 describe('ListPage shell', () => {
+  it('puts a dashboard header and its figures above the list card', () => {
+    render(<ListPage dashboard title="Equipment" count={2} headerSubtitle="Today" primaryAction={<button>New</button>} summary={<div>Machine figures</div>} searchConfig={{ value: '', onChange: vi.fn(), ariaLabel: 'Search' }}><div>Machine rows</div></ListPage>);
+    const header = screen.getByTestId('list-page-header');
+    expect(within(header).getByText('Today')).toBeInTheDocument();
+    expect(within(header).getByTestId('list-page-count')).toHaveTextContent('2 equipment');
+    expect(within(header).getByRole('button', { name: 'New' })).toBeInTheDocument();
+    expect(header.closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByText('Machine figures').closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByText('Machine rows').closest('[data-slot="card"]')).not.toBeNull();
+  });
+
+  it('keeps saved views beside the requested status tabs', async () => {
+    const onChange = vi.fn();
+    render(<ListPage title="Sales" viewsConfig={{ options: [{ value: 'open', label: 'Open' }, { value: 'lost', label: 'Lost' }], value: 'open', onChange, ariaLabel: 'Project scope', semantics: 'tabs', savedViewsSlot: <button>Save view</button> }} />);
+    expect(screen.getByRole('button', { name: 'Save view' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Lost' }));
+    expect(onChange).toHaveBeenCalledWith('lost');
+  });
   it('renders the canonical header row: title + count + right-aligned primary action', () => {
     render(
       <ListPage
@@ -13,8 +31,8 @@ describe('ListPage shell', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: /Companies/ })).toBeInTheDocument();
-    // count chip rides with the title
-    expect(screen.getByTestId('list-page-count')).toHaveTextContent(/^42$/);
+    // The count line names the records under the title.
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('42 companies');
     // the primary action lives in the header (top-right), not the toolbar
     const header = screen.getByTestId('list-page-header');
     expect(within(header).getByRole('button', { name: 'New company' })).toBeInTheDocument();
@@ -79,12 +97,12 @@ describe('ListPage shell', () => {
         total={20}
       />,
     );
-    // The count sits once, in the list footer; the title does not repeat it.
+    // The title names the count and the footer states the visible range.
     expect(screen.getAllByText('Showing 5 of 20')).toHaveLength(1);
-    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('5 companies');
   });
 
-  it('#1791: footer shows "Showing x of y" even when count equals total, and the title chip a bare count when total is undefined', () => {
+  it('#1791: the footer shows "Showing x of y" and the title names the count', () => {
     const { rerender } = render(
       <ListPage
         title="Companies"
@@ -93,7 +111,7 @@ describe('ListPage shell', () => {
       />,
     );
     expect(screen.getAllByText('Showing 20 of 20')).toHaveLength(1);
-    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('20 companies');
 
     rerender(
       <ListPage
@@ -101,6 +119,6 @@ describe('ListPage shell', () => {
         count={42}
       />,
     );
-    expect(screen.getByTestId('list-page-count')).toHaveTextContent('42');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('42 companies');
   });
 });

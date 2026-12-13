@@ -161,13 +161,13 @@ function makeUsers(count: number): DirectoryUser[] {
   });
 }
 
-const renderPage = () => {
+const renderPage = (embedded = false) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
         <MemoryRouter>
-          <AdminUsers />
+          <AdminUsers embedded={embedded} />
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
@@ -215,11 +215,17 @@ beforeEach(() => {
 });
 
 describe('directory server pagination', () => {
+  it('keeps the count while the Administration header owns the page title', () => {
+    renderPage(true);
+    expect(screen.queryByRole('heading', { name: 'All users' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
+  });
   it('reads ONE page (never the whole org) with the exact whole-org total and a range', () => {
     renderPage();
     expect(dataRowCount()).toBe(50);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
     expect(range()).toHaveTextContent('1–50 of 120');
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toHaveValue('50');
     // The first call is page 1 with the page size — no whole-list read.
     expect(h.state.pageCalls[0]).toMatchObject({ page: 1, pageSize: 50 });
   });

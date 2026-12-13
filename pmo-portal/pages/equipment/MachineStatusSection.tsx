@@ -24,7 +24,8 @@ import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import type { EquipmentAssetRow } from '@/src/lib/db/equipment';
 import { statusEffect, statusLabel, STATUSES } from './equipmentStatusLabels';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import type { Column } from '@/src/components/templates/table';
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 /**
  * The status write's refusals (1032 `equipment_set_status_core`) carry no refusal code, so they are read by their sentence.
  * ponytail: matched on the database's wording; move to coded refusals (`src/lib/refusals.ts`) when that function is next restated.
@@ -48,6 +49,7 @@ function ProofUpload({ code, onFile }: { code: string; onFile: (file: File | und
 
 type Props = {
   rows: EquipmentAssetRow[];
+  embedded?: boolean;
   /** The status date is fixed to today unless the screen lets the person pick a day. */
   allowDate?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
@@ -58,7 +60,7 @@ type Props = {
  * The machines and their status for a day, with a status, a note and the proof photo set in ONE step (camera first on a
  * phone). Used by the Equipment home and by Availability. UX only: `set_equipment_status_bulk` and the proof RPC enforce.
  */
-export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false, onDirtyChange, onProblem }) => {
+export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, allowDate = false, onDirtyChange, onProblem }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const may = usePermission();
@@ -185,7 +187,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false,
       } }] : []),
   ];
   return (
-    <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush
+    <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}
         {canSet && <Button variant="primary" disabled={!statusDate || !dirty || bulk.isPending || proof.isPending} onClick={() => void save()}>
@@ -200,7 +202,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false,
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}
         </p>}
       </div>}
-      <DataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
+      <AutoPagedDataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
         accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />
     </RecordSection>
   );

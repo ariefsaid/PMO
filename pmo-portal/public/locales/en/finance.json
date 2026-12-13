@@ -1,4 +1,6 @@
 {
+  "budgetCategoryCount_one": "{{count}} budget category",
+  "budgetCategoryCount_other": "{{count}} budget categories",
   "invoice": {
     "waiting": {
       "nobody": "No other Finance or Admin can approve this invoice right now.",
@@ -75,6 +77,9 @@
     "earnedNotInvoiced": "{{amount}} earned, not yet invoiced",
     "revenueSummary": "Earned {{earned}} · Invoiced {{invoiced}} · Backlog {{backlog}} · through {{month}} · before tax",
     "showMonthlyTotals": "Show monthly totals",
+    "reportView": "Report view",
+    "projectsOnly": "Projects only",
+    "projectsAndMonthly": "Projects and monthly totals",
     "hideMonthlyTotals": "Hide monthly totals",
     "monthlyTotalsCount": "{{count}} months",
     "export": "Export",
@@ -101,6 +106,9 @@
     "clear": "Clear"
   },
   "receivables": {
+    "reviewInvoice": "Review invoice",
+    "invoiceCount": "{{count}} invoices",
+    "paymentCount": "{{count}} payments received",
     "panelAmounts": "Amounts",
     "panelDetails": "Details",
     "title": "Receivables",
@@ -232,7 +240,10 @@
     "receiptUnknown_other": "{{count}} receipt amounts unknown",
     "allocation": "Allocation",
     "unappliedOnly": "Has unapplied cash",
-    "groupStatus": "Group: Status"
+    "groupStatus": "Group: Status",
+    "overdueContext": "past their due date",
+    "dueSoonContext": "due within 30 days",
+    "receivedContext": "payments this month"
   },
   "invoices": {
     "clearProject": "Clear project filter"
@@ -248,6 +259,8 @@
     "journalLabel": "Received into",
     "figuresNotReported": "Not reported: {{figures}}.",
     "invoicesThisPaymentSettled": "Invoices this payment settled",
+    "allocationsUnavailable": "Allocation details unavailable",
+    "noAllocations": "No invoices allocated",
     "apply": {
       "title": "Apply to invoices",
       "subtitle": "{{amount}} not yet applied",
@@ -293,6 +306,8 @@
     "createdOnInvoice": "Payment received. {{invoice}} is now {{status}}."
   },
   "statements": {
+    "availablePeriods": "Available periods",
+    "statementLines": "Statement lines",
     "amountsIn": "Amounts in",
     "forThePeriod": "For the period",
     "periodShown": "Period shown",
@@ -1181,6 +1196,7 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",
     "filterProject": "Project",
@@ -1206,6 +1222,7 @@
     "columnTotal": "{{amount}} total"
   },
   "billingPlan": {
+    "countLine": "{{count}} billing candidates",
     "title": "Billing plan",
     "entryLink": "Billing plan",
     "statement": "Candidates only. Nothing here raises a claim or an invoice.",
@@ -1276,6 +1293,7 @@
     "attribution": "Project attribution"
   },
   "record": {
+    "activity": "Activity",
     "overview": "Overview",
     "invoiceSections": "Invoice sections",
     "receiptSections": "Receipt sections"

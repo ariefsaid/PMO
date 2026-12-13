@@ -20,15 +20,13 @@ const WorkOrders: React.FC = () => {
     n.delete('mpage'); n.delete('open');
     return n;
   });
+  const navigation = materialsOn ? (
+    <ViewToggle<'board' | 'materials'> semantics="toggle" value={view} onChange={choose} ariaLabel={t('ownerMaterial.rollup.viewLabel', 'Work orders view')}
+      options={[{ value: 'board', label: t('ownerMaterial.rollup.board', 'Work orders'), testId: 'wo-view-board' }, { value: 'materials', label: t('ownerMaterial.rollup.view', 'Materials'), testId: 'wo-view-materials' }]} />
+  ) : undefined;
   return (
     <>
-      {materialsOn && (
-        <div className="mb-3">
-          <ViewToggle<'board' | 'materials'> semantics="toggle" value={view} onChange={choose} ariaLabel={t('ownerMaterial.rollup.viewLabel', 'Work orders view')}
-            options={[{ value: 'board', label: t('ownerMaterial.rollup.board', 'Work orders'), testId: 'wo-view-board' }, { value: 'materials', label: t('ownerMaterial.rollup.view', 'Materials'), testId: 'wo-view-materials' }]} />
-        </div>
-      )}
-      {view === 'materials' ? <OwnerMaterialRollup /> : <WorkOrdersBoard />}
+      {view === 'materials' ? <OwnerMaterialRollup sectionNavigation={navigation} /> : <WorkOrdersBoard sectionNavigation={navigation} />}
     </>
   );
 };

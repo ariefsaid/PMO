@@ -1,4 +1,5 @@
-import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -11,7 +12,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -22,7 +23,7 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DEFAULT_NOTIFY_ROLES, NOTIFY_ROLES, parseWarningDays, type AdminDocumentTypeRow, type NotifyRole, type SubjectKind } from '@/src/lib/db/documentExpiry';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { type Column } from '@/src/components/templates/table';
 interface TypeFormValues { name: string; applies_to: SubjectKind; is_medical: boolean; notify_roles: NotifyRole[]; notify_person: boolean }
 
 const TypeForm: React.FC<{ type?: AdminDocumentTypeRow; onClose: () => void }> = ({ type, onClose }) => {
@@ -132,7 +133,7 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     return (
       <SettingsSection title={title}>
         <SettingRow label={t('documentTypes.daysLabel', 'Warn this many days before expiry')}>
-          <p className="text-control"><span className="font-semibold">{saved}</span> <span className="text-muted-foreground">{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</span></p>
+          <p className="text-control"><span className="font-semibold">{saved}</span></p>
         </SettingRow>
       </SettingsSection>
     );
@@ -209,8 +210,9 @@ const DocumentTypes: React.FC = () => {
   const addButton = canManage ? <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('documentTypes.add', 'Add document type')}</Button> : undefined;
   return (
     <section id="document-types" tabIndex={-1} className="scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
+      {q.data && !q.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{t('documentTypes.countLine', { count: rows.length, defaultValue: '{{count}} document types' })}</span></AdministrationTitleAddon>}
       {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
-      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader>
+      <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}>
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
         {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', "Couldn't load document types")}
           sub={t('documentTypes.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('documentTypes.retry', 'Retry')} />}

@@ -151,7 +151,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const filterDefs = useMemo(() => (isScoped ? [] : incidentFilterDefs(t, projectOptions.data ?? [])), [isScoped, t, projectOptions.data]);
   const groupOptions = useMemo(() => [
     ...incidentGroupOptions(t),
-    ...(scope?.projectId ? [{ value: 'workOrder', label: t('groupBy.workOrder', 'SPK') }] : []),
+    ...(scope?.projectId ? [{ value: 'workOrder', label: `${t('groupBy.label', { defaultValue: 'Group by' })}: ${t('groupBy.workOrder', 'SPK')}` }] : []),
   ], [scope?.projectId, t]);
   const groupOf = (mode: string, i: IncidentRow): string => mode === 'workOrder'
     ? (i.work_order_id ? workOrderLabels.get(i.work_order_id) ?? t('groupBy.unavailable', 'SPK unavailable') : t('groupBy.noWorkOrder', 'No SPK'))
@@ -349,8 +349,8 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           rowHref={(i) => `/incidents/${i.id}`}
           rowLabel={(i) => t('openRow', 'Open {{type}}', { type: i.type })}
           rowMenu={canRowWrite ? rowMenuOrNone : undefined}
-          pagination={total > INCIDENTS_PAGE_SIZE ? { page, pageSize: INCIDENTS_PAGE_SIZE, onPageChange: setPage } : undefined}
-          total={total > INCIDENTS_PAGE_SIZE ? total : undefined}
+          pagination={{ page, pageSize: INCIDENTS_PAGE_SIZE, onPageChange: setPage }}
+          total={total}
           state={(rows ?? []).length === 0 ? 'empty' : undefined}
           emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
           emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}

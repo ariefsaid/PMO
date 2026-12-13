@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
@@ -25,7 +26,6 @@ import { DateField } from '@/src/components/blocks/fields';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 import {
-  DataTable,
   cycleSort,
   sortTableRows,
   useColumnVisibility,
@@ -221,6 +221,7 @@ const JournalsPage: React.FC = () => {
           rowLabel={(r) => t('journals:list.rowLabel', 'Open {{memo}}', { memo: r.memo ?? r.ledger_name ?? '' })}
           state={rows.length === 0 ? 'empty' : undefined}
           emptyTitle={search.trim() ? t('journals:list.noMatch', 'No journals match this search') : t('journals:list.empty', 'No journals in these dates')}
+          emptySub={t('journals:list.emptySub', 'Journals appear here for the selected dates.')}
           emptyAction={canCreate && !search.trim() ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
           emptyActionVariant="outline"
           tableId="journals-table" />

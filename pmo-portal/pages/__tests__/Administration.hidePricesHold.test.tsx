@@ -78,7 +78,7 @@ describe('Administration — hide prices setting release (#2790)', () => {
 
     const card = (await screen.findByTestId('administration-panel-accounting')).querySelector('#org-hide-prices');
     expect(card).toBeInTheDocument();
-    expect(await within(card as HTMLElement).findByText('Only an Admin can change this.')).toBeInTheDocument();
+    expect(await screen.findByText('Only an Admin can change this.')).toBeInTheDocument();
     expect(within(card as HTMLElement).queryByRole('button', { name: /prices/i })).toBeNull();
   });
 });

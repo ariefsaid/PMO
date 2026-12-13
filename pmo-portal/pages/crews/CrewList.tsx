@@ -1,5 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { parsePageParam } from '@/src/hooks/usePageParam';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -292,7 +294,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
 };
 
 /** Crews → the crew master (FR-CRW-001/002) and the selected crew's people. */
-export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; onCreate: () => void }> = ({ creating, onCloseCreate, onCreate }) => {
+export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; onCreate: () => void; onCount?: (count: number | undefined) => void }> = ({ creating, onCloseCreate, onCreate, onCount }) => {
   const { t } = useTranslation('crews');
   const writeError = useCrewErrorText();
   const { toast } = useToast();
@@ -303,8 +305,13 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   const canCreate = may('create', 'crew', { record: { viewOnly } });
   const canPlace = may('edit', 'crew', { record: { viewOnly } });
   const crews = useCrews();
+  useEffect(() => { onCount?.(crews.isPending || crews.isError ? undefined : crews.data?.length); }, [onCount, crews.data, crews.isPending, crews.isError]);
   const users = useUsers();
   const { archiveCrew } = useCrewMutations();
+  const [params, setParams] = useSearchParams();
+  const [pageSize, setPageSize] = useState(50);
+  const page = Math.min(parsePageParam(params.get('page') ?? ''), Math.max(1, Math.ceil((crews.data?.length ?? 0) / pageSize)));
+  const setPage = (next: number) => setParams((current) => { const p = new URLSearchParams(current); if (next > 1) p.set('page', String(next)); else p.delete('page'); return p; });
   const [selected, setSelected] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<CrewRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -336,7 +343,7 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
         <ListState variant="error" title={t('crews:error', "Couldn't load crews")} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {!crews.isPending && !crews.isError && (
-        <DataTable<CrewRow> rows={rows} columns={columns} rowKey={(c) => c.id} tableId="crews-table"
+        <DataTable<CrewRow> rows={rows} columns={columns} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
           onActivate={(c) => setSelected(c.id)}
           rowLabel={(c) => t('crews:rowLabel', 'Show the people in {{name}}', { name: c.name })}
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}

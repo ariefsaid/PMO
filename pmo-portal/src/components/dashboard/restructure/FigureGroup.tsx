@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -94,7 +95,7 @@ export const FigureGroup: React.FC<FigureGroupProps> = ({
                   </Tooltip>
                 )}
               </span>
-              <span className="mt-1 block text-[23px] font-bold leading-tight tabular">{value}</span>
+              <Figure className="mt-1 block">{value}</Figure>
               {figure.subline && <span className="mt-1 block text-control text-muted-foreground">{figure.subline}</span>}
             </>
           );

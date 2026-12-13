@@ -887,11 +887,6 @@
     "empty": "No JISDOR rates yet",
     "emptyBody": "Upload JISDOR history to show rupiah equivalents.",
     "retry": "Retry",
-    "previous": "Previous",
-    "next": "Next",
-    "pager": {
-      "range": "{{from}}–{{to}} of {{total}}"
-    },
     "overwrite": "Replace the rate for {{date}}?",
     "overwriteValues": "{{old}} → {{new}} IDR per USD",
     "invalidDate": "Enter a valid publication date.",

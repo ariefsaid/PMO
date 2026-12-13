@@ -1,7 +1,7 @@
 import React from 'react';
 import ProjectClassificationFilters from '../../components/ProjectClassificationFilters';
 import { ExportButton } from '@/src/components/export';
-import { FigureHiddenLine, FigureScope, StatTiles, TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Figure, KPIRow, KPITile, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
@@ -115,30 +115,21 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
     </span>
   );
   return (
-    <FigureScope>
-      <section aria-label={t('sales:options.figuresLabel', 'Pipeline figures')} className="panel-card mb-4 p-[var(--panel-inset)]">
-        <StatTiles
-          variant="bare"
-          tiles={[
-            { label: t('sales:options.weightedForecast', 'Weighted forecast'), value: pf.weighted === null ? null : view(pf.weighted), exactValue: pf.weighted?.exact[0], unavailableReason: pf.weighted === null ? unavailable : undefined },
-            { label: t('sales:options.openValue', 'Open value'), value: pf.open === null ? null : view(pf.open), exactValue: pf.open?.exact[0], unavailableReason: pf.open === null ? unavailable : undefined,
-              sub: t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length }) },
-          ]}
-        />
-        <FigureHiddenLine className="mt-2 text-control text-muted-foreground" />
-      </section>
-    </FigureScope>
+    <KPIRow band aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
+      <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={pf.weighted === null ? null : view(pf.weighted)} exactValue={pf.weighted?.exact[0]} unavailableReason={pf.weighted === null ? unavailable : undefined} />
+      <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} value={pf.open === null ? null : view(pf.open)} exactValue={pf.open?.exact[0]} unavailableReason={pf.open === null ? unavailable : undefined} caption={t('sales:options.openCount', '{{n}} open projects', { n: m.openProjects.length })} />
+    </KPIRow>
   );
 };
 
 /** Desktop: what waits on the person: stale deals as rows that open the deal, then the decided counts. */
-export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineProject) => void; compact?: boolean }> = ({ m, onOpen, compact = false, m: { t } }) => {
+export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineProject) => void; compact?: boolean; omitCount?: boolean }> = ({ m, onOpen, compact = false, omitCount = false, m: { t } }) => {
   const deals = attentionDeals(m);
   const shown = deals.slice(0, 5);
   return (
     <section aria-label={t('sales:options.needsYou', 'Needs attention')} className={compact ? "panel-card flex flex-wrap items-center gap-x-6 gap-y-2 px-[var(--panel-inset)] py-3" : "panel-card p-[var(--panel-inset)]"}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-group font-semibold">{t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</h2>
+        <h2 className="text-group font-semibold">{omitCount ? t('sales:options.needsYou', 'Needs attention') : t('sales:options.needsYouHeading', 'Needs you · {{n}}', { n: deals.length })}</h2>
         {deals.length > shown.length && (
           <button type="button" className="text-control font-medium text-primary-text hover:underline" onClick={() => m.setScope('Needs attention')}>
             {t('sales:options.showAllAttention', 'Show all {{n}}', { n: deals.length })}
@@ -251,10 +242,10 @@ export const DealPreview: React.FC<{ m: SalesModel; deal: PipelineProject | null
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.value', 'Value')}</dt>
-            <dd className="tabular text-base font-semibold">{deal.contract_value == null ? dash : formatCurrency(deal.contract_value, deal.currency)}</dd>
+            <dd>{deal.contract_value == null ? dash : <Figure>{formatCurrency(deal.contract_value, deal.currency)}</Figure>}</dd>
             <dd className="text-control text-muted-foreground"><TaxBasisLabel treatment={deal.tax_treatment} taxRate={deal.tax_rate} taxBaseNumerator={deal.tax_base_numerator} taxBaseDenominator={deal.tax_base_denominator} /></dd></div>
           <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.weighted', 'Weighted')}</dt>
-            <dd className="tabular text-base font-semibold">{deal.contract_value == null || (deal.go_probability ?? deal.win_probability) == null ? dash : formatCurrency(weightedValue(deal), deal.currency)}</dd></div>
+            <dd>{deal.contract_value == null || (deal.go_probability ?? deal.win_probability) == null ? dash : <Figure>{formatCurrency(weightedValue(deal), deal.currency)}</Figure>}</dd></div>
           <div><dt className="text-control text-muted-foreground">{t('sales:goProbability', '% Go')}</dt>
             <dd className="tabular">{formatPercent(deal.go_probability ?? deal.win_probability)}</dd></div>
           <div><dt className="text-control text-muted-foreground">{t('sales:getProbability', '% Get')}</dt>

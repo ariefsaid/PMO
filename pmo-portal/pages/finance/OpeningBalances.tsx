@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
@@ -103,7 +104,7 @@ const WorkOrderCard: React.FC<{ row: OpeningWorkOrder }> = ({ row }) => {
             />
           </ScrollTable>
         </div>
-        <p className="mt-2 text-control text-muted-foreground">{t('openingBalances.certifiedValue', 'Certified value')}: <span className="tabular-nums text-foreground">{money(row.certifiedValue, row.currency)}</span></p>
+        <p className="mt-2 text-control text-muted-foreground">{t('openingBalances.certifiedValue', 'Certified value')}: <Figure className="text-foreground">{money(row.certifiedValue, row.currency)}</Figure></p>
       </CardPad>
     </Card>
   );
@@ -138,9 +139,9 @@ const PastCard: React.FC<{ rows: PastWorkOrder[] }> = ({ rows }) => {
       primaryTitle: (entry) => (entry.kind === 'row' ? entry.row.label : ''),
     },
     { key: 'finished', header: t('openingBalances.finished', 'Finished'), kind: 'date', cell: (entry) => (entry.kind === 'row' ? formatDay(entry.row.closedOn) : '') },
-    { key: 'sales', header: t('openingBalances.sales', 'Sales'), kind: 'money', cell: (entry) => <span className={weight(entry)}>{money(entry.kind === 'row' ? entry.row.sales : entry.sales, entry.kind === 'row' ? entry.row.currency : entry.currency)}</span> },
-    { key: 'cost', header: t('openingBalances.cost', 'Cost'), kind: 'money', cell: (entry) => <span className={weight(entry)}>{money(entry.kind === 'row' ? entry.row.cost : entry.cost, entry.kind === 'row' ? entry.row.currency : entry.currency)}</span> },
-    { key: 'margin', header: t('openingBalances.margin', 'Margin'), kind: 'money', cell: (entry) => <span className={weight(entry)}>{money(entry.kind === 'row' ? entry.row.margin : entry.margin, entry.kind === 'row' ? entry.row.currency : entry.currency)}</span> },
+    { key: 'sales', header: t('openingBalances.sales', 'Sales'), kind: 'money', cell: (entry) => <Figure>{money(entry.kind === 'row' ? entry.row.sales : entry.sales, entry.kind === 'row' ? entry.row.currency : entry.currency)}</Figure> },
+    { key: 'cost', header: t('openingBalances.cost', 'Cost'), kind: 'money', cell: (entry) => <Figure>{money(entry.kind === 'row' ? entry.row.cost : entry.cost, entry.kind === 'row' ? entry.row.currency : entry.currency)}</Figure> },
+    { key: 'margin', header: t('openingBalances.margin', 'Margin'), kind: 'money', cell: (entry) => <Figure>{money(entry.kind === 'row' ? entry.row.margin : entry.margin, entry.kind === 'row' ? entry.row.currency : entry.currency)}</Figure> },
   ];
   return (
     <Card role="region" aria-labelledby="ob-past">

@@ -5,6 +5,12 @@ import { RecordHeader } from '../RecordHeader';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('allows a long status to wrap without squeezing the record title', () => {
+    render(<RecordHeader name="Invoice INV-1" status={<span>Waiting for a long list of approvers</span>} />);
+    const status = screen.getByText('Waiting for a long list of approvers').parentElement;
+    expect(status).toHaveClass('min-w-0');
+    expect(status).not.toHaveClass('shrink-0');
+  });
   it('renders the canonical anatomy: icon tile + name + status + top-right actions', () => {
     render(
       <RecordHeader
@@ -154,5 +160,19 @@ describe('RecordHeader', () => {
     unmount();
     render(<RecordHeader icon={null} name="Project X" status="Active" />);
     expect(screen.queryByTestId('record-header-band')).not.toBeInTheDocument();
+  });
+
+  it('renders money stats marked figure with the shared header figure tier', () => {
+    render(
+      <RecordHeader
+        icon={null}
+        name="Claim 1"
+        status="Submitted"
+        stats={[{ label: 'Amount', value: '$244.50', figure: true }]}
+      />,
+    );
+    const amount = screen.getByText('$244.50');
+    expect(amount).toHaveAttribute('data-figure-tier', 'header');
+    expect(amount).toHaveClass('text-group', 'font-semibold', 'tabular-nums');
   });
 });

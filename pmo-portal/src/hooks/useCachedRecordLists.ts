@@ -113,7 +113,7 @@ export interface CachedRecordLists {
   /**
    * True once the record behind the current detail route has a settled answer — the page's own
    * by-id read finished (found, absent or failed) or a cached list that covers it exists. While
-   * false the breadcrumb shows "Loading…", never a raw id and never a premature "Not found".
+   * false the breadcrumb keeps its parent, without a raw id or premature "Not found".
    */
   resolved: boolean;
 }
@@ -122,7 +122,7 @@ export interface CachedRecordLists {
  * Cache-only inputs for the shell's breadcrumb / route entity (#840). The shell used to call eight
  * list hooks on every cold page just to name a crumb; this reads the same data from the React Query
  * cache WITHOUT ever triggering a list fetch. A list an index page already loaded is used as-is; a
- * cold deep link shows "Loading…" until the page's own detail query resolves, then the record name.
+ * cold deep link keeps its parent until the page's own detail query resolves, then shows the record name.
  */
 export function useCachedRecordLists(pathname: string): CachedRecordLists {
   const { currentUser } = useAuth();
@@ -188,7 +188,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
   const contacts = asCached<{ id: string; full_name: string }[]>(states[6]);
   const meetings = asCached<{ id: string; title: string }[]>(states[7]);
   const userViews = asCached<UserViewListRow[]>(states[8]);
-  const equipmentAssets = asCached<{ pages: { rows: { id: string; name: string }[] }[] }>(states[9]);
+  const equipmentAssets = asCached<{ pages: { rows: { id: string; name: string; code?: string | null }[] }[] }>(states[9]);
   const imprestFloats = asCached<{ rows: { id: string; project: { name: string } | null }[] }>(states[10]);
   const detail = asCached<Record<string, unknown> | null>(states[11]);
   const woProject = asCached<ProjectWithRefs | null>(states[12]);
@@ -201,8 +201,17 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       return rec ? [...(list ?? []), rec] : list;
     };
     const at = (prefix: string) => detailPrefix === prefix;
+    // The work-order read already carries its project; a cold deep link does not fetch
+    // the project again. It has the identity fields the breadcrumb needs.
+    const embeddedProject = at('/work-orders/') && detail.data?.project && typeof detail.data.project === 'object'
+      ? detail.data.project as { id?: unknown; name?: unknown }
+      : undefined;
+    const orderProject = embeddedProject && typeof embeddedProject.id === 'string' && typeof embeddedProject.name === 'string'
+      ? embeddedProject as ProjectWithRefs
+      : undefined;
+    const parentProject = woProject.data ?? orderProject;
     const lists: CachedRecordLists['lists'] = {
-      projects: woProject.data ? [...(one(projects.data, at('/projects/')) ?? []), woProject.data] : one(projects.data, at('/projects/')),
+      projects: parentProject ? [...(one(projects.data, at('/projects/')) ?? []), parentProject] : one(projects.data, at('/projects/')),
       workOrders: (at('/safety-days/') || at('/tasks/')) && sdWorkOrderState.data
         ? [sdWorkOrderState.data]
         : one(undefined, at('/work-orders/')) as RecordLists['workOrders'],
@@ -223,7 +232,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
         const rec = at('/imprest/') ? (detail.data as { id: string; project: { name: string } | null } | null | undefined) : undefined;
         return rec ? [...(list ?? []), { id: rec.id, name: rec.project?.name ?? '' }] : list;
       })(),
-      equipmentAssets: equipmentAssets.data?.pages.flatMap((page) => page.rows).map((a) => ({ id: a.id, name: a.name })),
+      equipmentAssets: equipmentAssets.data?.pages.flatMap((page) => page.rows).map((a) => ({ id: a.id, name: a.name, code: a.code })),
       userViews: one(userViews.data?.map((v) => ({ id: v.id, name: v.name })), at('/views/')),
       stockDocuments: one(undefined, at('/stock/documents/')) as RecordLists['stockDocuments'],
       materialRequests: one(undefined, at('/material-requests/')) as RecordLists['materialRequests'],

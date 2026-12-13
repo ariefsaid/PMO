@@ -1,4 +1,6 @@
 {
+  "weekProjectCount": "{{count}} projects",
+  "weekProjectCount_one": "{{count}} project",
   "submitWeek": "Submit week",
   "approvalQueue": {
     "unknownProject": "Unknown Project",

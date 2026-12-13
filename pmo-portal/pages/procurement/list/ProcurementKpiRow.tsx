@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { type StatTile } from '@/src/components/blocks/figures';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
@@ -13,6 +14,7 @@ export type ProcurementTab = 'needs-you' | 'all' | 'orphans';
 interface ProcurementKpiRowProps {
   rows: ProcurementWithRefs[];
   role: ProcurementListRole;
+  joined?: boolean;
 }
 
 /** The recorded part of a money total, one line per currency (home first); null when nothing is recorded, never 0. */
@@ -22,9 +24,9 @@ function figureLines(totals: readonly CurrencyTotal[], home: string): { lines: s
     return amount === null ? [] : [{ currency: total.currency, amount }];
   });
   const unrecorded = totals.reduce((sum, total) => sum + (total.unknown ? (total.unknownCount ?? 0) : 0), 0);
-  const exact = known.map((total) => formatCurrency(total.amount, total.currency)).join(' + ');
-  if (totals.length === 0) return { lines: formatMoneyLines([{ currency: home, amount: 0 }], home, 'tile').lines, exact, unrecorded: 0 };
-  return { lines: known.length === 0 ? null : formatMoneyLines(known, home, 'tile').lines, exact, unrecorded };
+  const exact = known.map((total) => formatCurrency(total.amount, total.currency, { precision: 'minor' })).join(' + ');
+  if (totals.length === 0) return { lines: formatMoneyLines([{ currency: home, amount: 0 }], home, 'band').lines, exact, unrecorded: 0 };
+  return { lines: known.length === 0 ? null : formatMoneyLines(known, home, 'band').lines, exact, unrecorded };
 }
 
 /**
@@ -35,7 +37,7 @@ function figureLines(totals: readonly CurrencyTotal[], home: string): { lines: s
  * Memoised on (rows, role): the page re-renders once per query settle and on every tab/search change, and
  * this row totals every procurement — none of which changes unless the rows or the viewer do.
  */
-export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, role }: ProcurementKpiRowProps) {
+export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, role, joined = false }: ProcurementKpiRowProps) {
   const { t } = useTranslation('procurementList');
   const home = useOrgCurrency();
   const organizationDay = useFxOrgDay(true);
@@ -51,7 +53,7 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
     const { lines, exact, unrecorded } = figureLines(totals, home);
     return {
       label,
-      value: lines === null ? null : <span data-testid={`summary-total-${testId}`} title={basis} aria-label={`${exact}. ${basis}`} tabIndex={0} className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{lines.map((line) => <span key={line} className="block">{line}</span>)}</span>,
+      value: lines === null ? null : <span data-testid={`summary-total-${testId}`} title={`${exact}. ${basis}`} aria-label={`${exact}. ${basis}`} tabIndex={0} className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{lines.map((line) => <span key={line} className="block">{line}</span>)}</span>,
       unavailableReason: lines === null ? t('kpi.notRecorded', 'amounts are not recorded') : undefined,
       // The caption counts the same procurements as the figure; an incomplete total says so.
       sub: [t('count.procurements', { count, defaultValue_one: '{{count}} procurement', defaultValue_other: '{{count}} procurements' }), unrecorded > 0 && lines !== null ? t('kpi.partial', { count: unrecorded, defaultValue: '{{count}} not recorded' }) : caption].filter(Boolean).join(' · '),
@@ -73,8 +75,8 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
   ];
 
   return (
-    <section aria-label={t('summary.label', 'Procurement summary')}>
-      <StatTiles alignRows tiles={tiles} columns={2} className="max-sm:!grid-cols-1 sm:grid-cols-2" />
+    <section aria-label={t('summary.label', 'Procurement summary')} className={joined ? 'contents' : undefined}>
+      <div data-testid="stat-tiles" className={joined ? 'contents' : undefined}><ListFigureBand className={joined ? 'contents!' : 'border-b-0'} items={tiles.map((item, index) => ({ ...item, key: index, testId: item.testId ?? 'stat-tile' }))} /></div>
     </section>
   );
 });

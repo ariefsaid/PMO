@@ -128,6 +128,10 @@
         "payablesOldest": "Oldest {{days}} days"
       },
       "payables": {
+        "nextStep": "Next step",
+        "groupStep": "Group by: Next step",
+        "review": "Review",
+        "reviewSupplier": "Review: {{supplier}}",
         "procurement": "Procurement",
         "supplierCount_one": "{{count}} supplier",
         "supplierCount_other": "{{count}} suppliers",
@@ -207,10 +211,11 @@
     "openingBalances": "Opening balances",
     "group": {
       "label": "Group by",
-      "none": "Group: None",
-      "supplier": "Group: Supplier",
-      "project": "Group: Project"
-    }
+      "none": "Group by: None",
+      "supplier": "Group by: Supplier",
+      "project": "Group by: Project"
+    },
+    "invoiceAgeContext": "since supplier invoice date"
   },
   "nav": {
     "finance": "Finance",

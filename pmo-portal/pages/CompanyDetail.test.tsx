@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
@@ -209,7 +209,7 @@ describe('CompanyDetail', () => {
 
   it('CW-4b: Back returns to the Companies list', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /back to companies/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByText('Companies index')).toBeInTheDocument();
   });
 
@@ -280,14 +280,14 @@ describe('CompanyDetail', () => {
 describe('CompanyDetail — list-return context (AC-LRC-006)', () => {
   it('AC-LRC-010: a direct/copied link (no captured context) Back returns to the bare Companies index', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /back to companies/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByTestId('companies-index-probe')).toHaveTextContent('Companies index');
     expect(screen.getByTestId('companies-index-probe').textContent).toBe('Companies index');
   });
 
   it('AC-LRC-006: a record opened from a narrowed Companies list returns to that SAME filtered URL', async () => {
     renderPageWithReturnContext();
-    await userEvent.click(screen.getByRole('button', { name: /back to companies/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByTestId('companies-index-probe')).toHaveTextContent(
       'Companies index?type=Vendor',
     );
@@ -324,7 +324,7 @@ describe('CompanyDetail — list-return context (AC-LRC-006)', () => {
         </MemoryRouter>
       </ToastProvider>,
     );
-    await userEvent.click(screen.getByRole('button', { name: /back to companies/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByTestId('companies-index-probe').textContent).toBe('Companies index');
   });
 });

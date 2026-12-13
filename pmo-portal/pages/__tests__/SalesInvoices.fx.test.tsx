@@ -1,3 +1,4 @@
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';

@@ -280,6 +280,7 @@ describe('Approvals page states', () => {
   it('T8 renders inside the list page template', () => {
     renderPage('timesheets');
     expect(screen.getByTestId('list-page-header')).toHaveTextContent('Approvals');
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toHaveClass('border-0');
   });
 
   it('C1: the preview failure retries the correction read it names', async () => {

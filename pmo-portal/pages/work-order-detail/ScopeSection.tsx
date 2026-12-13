@@ -13,13 +13,13 @@ interface Props { projectId: string; workOrderId: string; progress: ScopeProgres
 export const ScopeSection: React.FC<Props> = ({ projectId, workOrderId, progress, isPending, isError, onRetry }) => {
   const { t } = useTranslation('workOrders');
   const title = t('scope.title', 'Scope and progress');
-  if (isPending) return <RecordSection title={title}><ListState variant="loading" rows={2} /></RecordSection>;
+  if (isPending) return <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')}><ListState variant="loading" rows={2} /></RecordSection>;
   if (isError || !progress) {
-    return <RecordSection title={title}><ListState variant="error" title={t('scope.error', "Couldn't load the scope")} onRetry={onRetry} /></RecordSection>;
+    return <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')}><ListState variant="error" title={t('scope.error', "Couldn't load the scope")} onRetry={onRetry} /></RecordSection>;
   }
   if (progress.lines.length === 0) {
     return (
-      <RecordSection title={title}>
+      <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')}>
         <p className="text-control text-muted-foreground">
           {t('scope.empty', 'No contract lines are allocated to this work order yet.')}{' '}
           <Link className="underline" to={`/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(workOrderId)}`}>{t('scope.allocate', 'Allocate lines on the project')}</Link>
@@ -53,7 +53,7 @@ export const ScopeSection: React.FC<Props> = ({ projectId, workOrderId, progress
     },
   ];
   return (
-    <RecordSection title={title} flush>
+    <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')} flush>
       <div data-testid="scope-lines">
         <DataTable<ScopeLine>
           embedded

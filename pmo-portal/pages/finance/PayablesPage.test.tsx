@@ -169,6 +169,13 @@ afterEach(() => {
 });
 
 describe('Payables page', () => {
+  it('groups the queue by the next step and opens the purchase from its review button', async () => {
+    renderPage();
+    expect(screen.getByText('Needs you')).toBeInTheDocument();
+    expect(screen.getByText('North · Dana Wibowo')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review: Sinar Supplier' }));
+    expect(screen.getByText('PROCUREMENT RECORD')).toBeInTheDocument();
+  });
   it('B5: renders payable figures while an unrelated finance position read is pending', () => {
     state.financePending = true;
     renderPage();
@@ -296,7 +303,7 @@ describe('Payables page', () => {
 
     expect(screen.getByRole('heading', { name: 'Payables', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search payables' })).toBeInTheDocument();
-    expect(screen.getAllByTestId('kpi-skeleton')).toHaveLength(1);
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent(/To pay suppliers.*Loading/);
     expect(screen.getByText('100 days')).toBeInTheDocument();
     expect(screen.queryByText(/IDR\s*0\b/)).not.toBeInTheDocument();
   });
@@ -392,8 +399,7 @@ describe('Payables page', () => {
     expect(screen.getAllByText(/62,400,000/).length).toBeGreaterThan(0);
     expect(screen.getByText('Sinar Supplier')).toBeInTheDocument();
     expect(screen.getByText('PR-104')).toBeInTheDocument();
-    expect(screen.getByText('North')).toBeInTheDocument();
-    expect(screen.getByText('DW')).toBeInTheDocument();
+    expect(screen.getByText('North · Dana Wibowo')).toBeInTheDocument();
     expect(screen.getAllByText(/100 days/)).toHaveLength(2);
     expect(screen.getByText('Oldest invoice age')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /Invoice age, by days/ })).toBeInTheDocument();
@@ -580,7 +586,7 @@ describe('Payables page', () => {
 
     expect(within(screen.getByRole('row', { name: /SunVolt Modules/ })).getByText('$62,000')).toBeInTheDocument();
     expect(screen.queryByText(/balances? unknown/)).not.toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /Total · USD/ })).toHaveTextContent('$62,000');
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent('$62,000');
   });
 
   it('L12(b): ageing places each invoice by its real age; an old invoice with an unknown balance is counted over 90 days, not in 0–30', () => {

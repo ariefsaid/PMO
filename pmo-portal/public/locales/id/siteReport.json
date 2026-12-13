@@ -134,6 +134,7 @@
     "minutesShort_other": "{{count}} mnt"
   },
   "list": {
+    "loadedCount": "{{count}} laporan dimuat, masih ada lainnya",
     "allStatuses": "Semua status",
     "empty": "Belum ada laporan lapangan",
     "error": "Laporan tidak dapat dimuat",

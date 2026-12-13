@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import type { TFunction } from 'i18next';
 import type { WorkOrderRow, WorkOrderStatus } from '@/src/lib/db/workOrders';
@@ -59,7 +60,7 @@ export function basisNote(row: WorkOrderRow, t: TFunction): string {
 export const MoneyFigure: React.FC<{ label: string; value: string; detail?: string; destructive?: boolean; testId?: string }> = ({ label, value, detail, destructive = false, testId }) => (
   <div className="min-w-20" data-testid={testId}>
     <dt className="text-sm text-muted-foreground"><Tooltip content={detail ?? 'Source: billing records for this customer order.'}><span className="cursor-help">{label}</span></Tooltip></dt>
-    <dd className={`cursor-help text-lg font-semibold tabular-nums ${destructive ? 'text-destructive-text' : 'text-foreground'}`}><Tooltip content={detail ?? 'Source: billing records for this customer order.'}><span>{value}</span></Tooltip></dd>
+    <dd className="cursor-help"><Tooltip content={detail ?? 'Source: billing records for this customer order.'}><Figure className={destructive ? 'text-destructive-text' : 'text-foreground'}>{value}</Figure></Tooltip></dd>
   </div>
 );
 

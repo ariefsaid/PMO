@@ -98,7 +98,7 @@ describe('subcontract certificate screen', () => {
     const shell = screen.getByTestId('record-shell');
     expect(shell).toContainElement(screen.getByTestId('spc-status'));
     expect(shell).toContainElement(screen.getByTestId('spc-net'));
-    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
   it('AC-SPC-019 draft: every figure, the cap picture and every exclusion reason render, with the preparer\'s actions', async () => {
     h.view = make('draft');

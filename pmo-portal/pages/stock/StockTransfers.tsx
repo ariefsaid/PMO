@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import type { StockTransfer } from '@/src/lib/repositories/stockTransfers';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** The groups in the order a person acts on them: a shortfall waits for a decision, then what is still on the road. */
 const GROUPS = ['short', 'inTransit', 'closed'] as const;
 const groupOf = (r: StockTransfer): (typeof GROUPS)[number] =>
@@ -75,7 +76,7 @@ const StockTransfers: React.FC = () => {
 
   return (
     <div>
-      <ListPage
+      <ListPage forceFrame sectionNavigation={<StockTabs />}
         title={t('transfers.title')}
         count={twoStep ? rows.length : undefined}
         primaryAction={twoStep && realRole === effectiveRole ? <Link to="/stock/transfers/new"><Button variant="primary">{t('transfers.send')}</Button></Link> : undefined}
@@ -117,11 +118,10 @@ const StockTransfers: React.FC = () => {
         exportImport={twoStep ? { content: <ExportButton rows={rows} columns={columns} entity={t('transfers.title')} /> } : undefined}
         showing={twoStep ? { shown: rows.length, total: all.length } : undefined}
       >
-        <StockTabs />
         {!twoStep ? <ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} />
           : transfers.isPending ? <ListState variant="loading" rows={4} />
           : transfers.isError ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void transfers.refetch()} />
-          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} />
+          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} action={realRole === effectiveRole ? { label: t('transfers.send'), onClick: () => navigate('/stock/transfers/new') } : undefined} />
           : <DataTable<StockTransfer>
             rows={rows}
             columns={columns}

@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -317,9 +318,9 @@ const SpendApprovers: React.FC = () => {
             )}
           </div>
           {!canManage && (
-            <p className="text-control text-muted-foreground">
+            <AdminOnlyNotice className="text-control text-muted-foreground">
               {t('admin.spendApprovers.adminOnly', 'Only an Admin can change this.')}
-            </p>
+            </AdminOnlyNotice>
           )}
         </div>
       )}

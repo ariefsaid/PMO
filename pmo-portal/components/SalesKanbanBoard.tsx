@@ -2,7 +2,7 @@ import React, { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/src/components/shadcn/dropdown-menu';
-import { TaxBasisLabel } from '@/src/components/blocks/figures';
+import { Figure, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Kanban, KanbanColumn, type DropState } from '@/src/components/blocks/Kanban';
 import { KanbanStageIndicator } from '@/src/components/blocks/KanbanStageIndicator';
 import { StatusPill, Badge } from '@/src/components/blocks/StatusPill';
@@ -161,9 +161,9 @@ const DealCard: React.FC<{
           </div>
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="whitespace-nowrap text-[15px] font-bold tabular">
+              <Figure className="whitespace-nowrap">
                 {formatCurrency(project.contract_value, project.currency)}
-              </span>
+              </Figure>
               {/* OD-TAX-1 §2: the basis comes from THIS deal's row (0208), never the org default.
                   It sits IMMEDIATELY after the contract value — a label whose job is to remove
                   ambiguity must not sit where it could be read as qualifying another number. */}
@@ -223,9 +223,9 @@ const CompactDealCard: React.FC<{
           <DealStamp project={project} />
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="whitespace-nowrap text-[15px] font-bold tabular">
+              <Figure className="whitespace-nowrap">
                 {formatCurrency(project.contract_value, project.currency)}
-              </span>
+              </Figure>
               {!(hideExclusiveTaxBasis && project.tax_treatment === 'exclusive') && <TaxBasisLabel
                 treatment={project.tax_treatment}
                 taxRate={project.tax_rate}

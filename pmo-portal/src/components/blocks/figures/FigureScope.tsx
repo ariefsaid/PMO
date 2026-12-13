@@ -41,7 +41,9 @@ export const FigureHiddenLine: React.FC<{
   compact?: boolean;
   /** One panel's own hidden figures (no scope): the line names them — "Not shown yet: Ordered, Delivered · Why" — inside that panel. */
   figures?: HiddenFigure[];
-}> = ({ className, compact = false, figures }) => {
+  /** Count explicitly supplied figures the same way as a page scope. */
+  countFigures?: boolean;
+}> = ({ className, compact = false, figures, countFigures = false }) => {
   const { t } = useTranslation('status');
   const scope = useFigureScope();
   const hidden = figures ?? scope?.hidden ?? [];
@@ -51,7 +53,7 @@ export const FigureHiddenLine: React.FC<{
   if (compact) {
     return (
       <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
-        {figures
+        {figures && !countFigures
           ? t('figures.notShown', 'Not shown yet: {{figures}}', { figures: [...new Set(hidden.map((h) => h.label))].join(', ') })
           : t('figures.hiddenCount', { count: hidden.length, defaultValue_one: '{{count}} figure hidden', defaultValue_other: '{{count}} figures hidden' })}
         {' · '}

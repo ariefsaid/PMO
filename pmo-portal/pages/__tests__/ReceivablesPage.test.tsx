@@ -9,6 +9,7 @@ import { financeTestI18n } from '@/test/financeI18nTestInstance';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
+import { breadcrumbForPath, railParentForPath } from '@/src/components/shell/routeMatch';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 const listMounts = vi.hoisted(() => vi.fn());
 
@@ -88,7 +89,7 @@ function renderPage(initialEntry = '/finance/receivables') {
   return render(
     <FinanceI18nTestProvider>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes><Route path="/finance/receivables" element={<ReceivablesPage />} /></Routes>
+        <Routes><Route path="/finance/receivables/:section?" element={<ReceivablesPage />} /></Routes>
         <LocationProbe />
       </MemoryRouter>
     </FinanceI18nTestProvider>,
@@ -136,7 +137,7 @@ it('defers the receivables invoice list section until first content', () => {
 });
 
 // A figure tile: its label sits in the head row, the tile root is the head's parent.
-const tile = (label: string) => screen.getByText(label).parentElement!.parentElement as HTMLElement;
+const tile = (label: string) => screen.getByText(label).closest('[data-kpi-tile]') as HTMLElement;
 
 describe('Receivables page', () => {
   it('T8 renders inside the list page template with one header and the actions in it', () => {
@@ -412,9 +413,30 @@ describe('Receivables page', () => {
   it('keeps the invoices and payments view in the URL', async () => {
     const user = userEvent.setup();
     renderPage('/finance/receivables?view=payments&todo=unapplied');
-    expect(screen.getByRole('tab', { name: /Payments received · 4/ })).toHaveAttribute('aria-selected', 'true');
-    await user.click(screen.getByRole('tab', { name: /Invoices · 2/ }));
-    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?todo=unapplied');
+    expect(screen.getByRole('link', { name: /Payments received · 4/ })).toHaveAttribute('aria-current', 'page');
+    await user.click(screen.getByRole('link', { name: /Invoices · 2/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables/invoices?todo=unapplied');
+  });
+
+  it('places the two linked receivables sections above the figures', () => {
+    renderPage('/finance/receivables?status=Unpaid');
+    const nav = screen.getByRole('navigation', { name: 'Receivables list' });
+    expect(within(nav).getByRole('link', { name: /Invoices · 2/ })).toHaveAttribute('href', '/finance/receivables/invoices?status=Unpaid');
+    expect(within(nav).getByRole('link', { name: /Payments received · 4/ })).toHaveAttribute('href', '/finance/receivables/payments?status=Unpaid');
+    expect(nav.compareDocumentPosition(screen.getByRole('region', { name: 'Receivables figures' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens the payments section directly by its route', () => {
+    renderPage('/finance/receivables/payments?status=Paid');
+    expect(screen.getByRole('link', { name: /Payments received · 4/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables/payments?status=Paid');
+  });
+
+  it('keeps both receivables section routes in the finance shell', () => {
+    for (const path of ['/finance/receivables/invoices', '/finance/receivables/payments']) {
+      expect(railParentForPath(path)).toBe('/finance/receivables');
+      expect(breadcrumbForPath(path).map((part) => part.label)).toEqual(['Finance', 'Receivables']);
+    }
   });
 
   it('B4: keeps New invoice and Receive payment in the same header on both tabs', async () => {

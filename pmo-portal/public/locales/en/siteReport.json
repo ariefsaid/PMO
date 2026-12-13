@@ -134,6 +134,7 @@
     "minutesShort_other": "{{count}} min"
   },
   "list": {
+    "loadedCount": "{{count}} reports loaded, more available",
     "allStatuses": "All statuses",
     "empty": "No site reports yet",
     "error": "Couldn't load reports",

@@ -6,8 +6,8 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { cn } from '@/src/lib/ui/cn';
 import { Drawer } from './Drawer';
 import { Icon } from '@/src/components/blocks/Icon';
-import { SelectField } from '@/src/components/blocks/fields';
 import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
+import { Card } from '@/src/components/shadcn/card';
 
 export interface RecordTrailPart {
   label: string;
@@ -45,18 +45,19 @@ interface RecordShellBaseProps {
 
 interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   variant?: 'page';
+  /** The route supplies the same parent as a link in the application breadcrumb. */
+  parentInBreadcrumb?: boolean;
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
   ariaLabel: string;
   idBase: string;
   back?: { label: string; onBack: () => void; phoneOnly?: boolean; testId?: string; className?: string };
-  /** Projects keeps its compact phone selector; other records use the shared scrollable tab strip. */
-  mobileNavigation?: 'tabs' | 'select';
-  mobileSelectorClassName?: string;
   mobileSelectorTestId?: string;
   tabListClassName?: string;
   tabsTestId?: string;
+  /** Join the record header and its section navigation in one surface. */
+  headerCard?: boolean;
   /** @deprecated The page template draws its own tab strip; kept so callers keep compiling. */
   tabsInsetFirstTab?: boolean | 'panel';
   /**
@@ -111,7 +112,6 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   const { t } = useTranslation();
   const location = useLocation();
   const trailLabel = props.trailLabel ?? t('ui:recordShell.trail', 'Record trail');
-
   if (props.variant === 'panel') {
     const panel = props.panel;
     const backLabel = panel.backLabel ?? t('ui:recordShell.back', 'Back');
@@ -154,69 +154,53 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   }
 
   const items = props.items;
-  const hasSections = items.length >= 2;
-  const mobileNavigation = props.mobileNavigation ?? 'tabs';
+  const hasSections = items.length >= 2 || (props.headerCard === true && items.length === 1);
   const handleIntent = (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => props.onTabIntent?.(event);
 
-  const main = (
+  const navigation = (
     <>
-      {hasSections && mobileNavigation === 'select' && (
-        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-2 bg-background py-1.5 md:hidden', props.mobileSelectorClassName)}>
-          <SelectField
-            label={props.ariaLabel}
-            hideLabel
-            value={props.value}
-            onChange={(next) => props.onChange(next as V)}
-            // A tab's count rides its option too, so the phone picker says what the tab strip says.
-            options={items.map(({ value, label, count }) => ({ value, label: count == null ? label : `${label} ${count}` }))}
-            className="touch-target w-full"
-          />
-        </div>
-      )}
       {hasSections && (
         <div
           data-testid={props.tabsTestId ?? 'record-shell-tabs'}
-          className={cn(mobileNavigation === 'select' ? 'hidden md:block' : undefined)}
           onPointerOver={handleIntent}
           onPointerDown={handleIntent}
           onFocusCapture={handleIntent}
         >
-          <Tabs
-            variant="pill"
-            items={items}
-            value={props.value}
-            onChange={props.onChange}
-            ariaLabel={props.ariaLabel}
-            idBase={props.idBase}
-            className={props.tabListClassName}
-          />
+          <div data-testid={props.mobileSelectorTestId}>
+            <Tabs
+              kind="section"
+              items={items}
+              value={props.value}
+              onChange={props.onChange}
+              ariaLabel={props.ariaLabel}
+              idBase={props.idBase}
+              className={props.tabListClassName}
+            />
+          </div>
         </div>
       )}
-      {props.children}
     </>
   );
   const sideColumn = Boolean(props.sidePanel || props.sideTop);
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
-      {/* A phone already has the top-bar breadcrumb and the Back bar: the trail would be a third copy above the fold. */}
-      <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />
-      {props.back && (
-        <div data-testid={props.back.testId} className={props.back.className}>
-          <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
-        </div>
-      )}
-      {renderHeader(props.header, 'page')}
+      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn('sm:hidden', props.back.className)}>
+        <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
+      </div>}
+      {props.headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
+        {renderHeader(props.header, 'page')}
+        {hasSections && <div className="px-4">{navigation}</div>}
+      </Card> : <>{renderHeader(props.header, 'page')}{navigation}</>}
       {props.afterHeader}
       {sideColumn ? (
-        // Narrow: evidence, then the notes, tabs and body, then the side panel. Wide: the body on the left, the evidence
-        // and the side panel stacked in the right column.
+        // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.
         <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_19rem] @3xl:grid-rows-[auto_1fr] @3xl:items-start">
           {props.sideTop && <aside data-testid="record-shell-evidence" className="min-w-0 @3xl:col-start-2 @3xl:row-start-1">{props.sideTop}</aside>}
-          <div className="min-w-0 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1">{props.beforeTabs}{main}</div>
+          <div className="min-w-0 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1">{props.beforeTabs}{props.children}</div>
           {props.sidePanel && <aside data-testid="record-shell-side" className={cn('min-w-0 @3xl:col-start-2', props.sideTop ? '@3xl:row-start-2' : '@3xl:row-start-1')}>{props.sidePanel}</aside>}
         </div>
-      ) : <>{props.beforeTabs}{main}</>}
+      ) : <>{props.beforeTabs}{props.children}</>}
     </div>
   );
 }

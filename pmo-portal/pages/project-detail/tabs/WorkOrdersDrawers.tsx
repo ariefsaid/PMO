@@ -6,6 +6,7 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { Figure } from '@/src/components/blocks/figures';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatCurrency, formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';
@@ -14,7 +15,7 @@ import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { claimNet } from '@/src/lib/progressBilling';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { invoiceBalanceFigures, QuantityFigure, type InvoiceWithWorkOrder, type OrderLineView, basisNote } from './workOrdersTabFigures';
+import { invoiceBalanceFigures, MoneyFigure, QuantityFigure, type InvoiceWithWorkOrder, type OrderLineView, basisNote } from './workOrdersTabFigures';
 import { ClaimEvidenceList } from './ClaimEvidenceList';
 import { ClaimBillingStages } from './ClaimBillingStages';
 import { BillingReconciliation } from './BillingReconciliation';
@@ -73,7 +74,7 @@ export const WorkOrderLineDrawer: React.FC<{
         <QuantityFigure label={t('projectDetail.cascade.colDelivered', 'Delivered')} value={selected.allocation.acceptedQuantity === null ? '—' : `${formatNumberExact(selected.allocation.acceptedQuantity)} ${selected.item?.unit ?? ''}`} detail={t('projectDetail.cascade.source.lineDelivered', 'Source: total quantity accepted on confirmed BASTs for this work order.')} />
         <QuantityFigure label={t('projectDetail.cascade.colInvoiced', 'Invoiced')} value={`${formatNumberExact(selected.allocation.claimedQuantity)} ${selected.item?.unit ?? ''}`} detail={t('projectDetail.cascade.source.lineInvoiced', 'Source: quantity already claimed against this work order allocation.')} />
         <QuantityFigure label={t('projectDetail.cascade.colCanInvoice', 'Can invoice')} value={selected.allocation.acceptedQuantity === null ? '—' : `${formatNumberExact(Math.max(0, selected.allocation.acceptedQuantity - selected.allocation.claimedQuantity))} ${selected.item?.unit ?? ''}`} detail={t('projectDetail.cascade.source.lineCanInvoice', 'Accepted quantity less already claimed quantity. No figure appears until a BAST is confirmed.')} />
-        {canViewBilling && selected.rate !== null && <QuantityFigure label={t('projectDetail.cascade.colRate', 'Rate')} value={formatCurrency(selected.rate, currency)} detail={t('projectDetail.cascade.source.rate', 'Source: the rate on this bill of quantities line.')} />}
+        {canViewBilling && selected.rate !== null && <MoneyFigure label={t('projectDetail.cascade.colRate', 'Rate')} value={formatCurrency(selected.rate, currency)} detail={t('projectDetail.cascade.source.rate', 'Source: the rate on this bill of quantities line.')} />}
       </dl>
       <section aria-labelledby="line-order-split">
         <h2 id="line-order-split" className="mb-2 text-sm font-semibold">{t('projectDetail.cascade.lineSplit', 'Per-order split')}</h2>
@@ -124,8 +125,8 @@ export const WorkOrderPoDrawer: React.FC<{
       <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</dt><dd className="mt-1 font-medium">{row.client_po_number ?? '—'}</dd></div>
       {row.order_date && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderDate', 'Order date')}</dt><dd className="mt-1 font-medium">{formatDay(row.order_date)}</dd></div>}
       {row.description && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.description', 'Description')}</dt><dd className="mt-1 whitespace-pre-wrap">{row.description}</dd></div>}
-      {canViewBilling && row.order_value !== null && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderValue', 'Order value')}</dt><dd className="mt-1 w-fit cursor-help font-semibold tabular-nums"><Tooltip content={t('projectDetail.workOrders.orderValueSource', 'Source: the customer order value set by an authorized reviewer.') }><span>{formatCurrency(Number(row.order_value), currency)} · {basisNote(row, t)}</span></Tooltip></dd></div>}
-      {canViewBilling && row.closing_value !== null && <p className="text-sm font-semibold tabular-nums">{t('projectTabs:contractQuantities.workOrders.closing.closedAt', 'Closed at {{amount}} (excl. PPN)', { amount: formatCurrency(Number(row.closing_value), currency), interpolation: { escapeValue: false } })}</p>}
+      {canViewBilling && row.order_value !== null && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderValue', 'Order value')}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={t('projectDetail.workOrders.orderValueSource', 'Source: the customer order value set by an authorized reviewer.') }><span><Figure>{formatCurrency(Number(row.order_value), currency)}</Figure> · {basisNote(row, t)}</span></Tooltip></dd></div>}
+      {canViewBilling && row.closing_value !== null && <p className="text-control tabular-nums">{t('projectTabs:contractQuantities.workOrders.closing.closedAt', 'Closed at {{amount}} (excl. PPN)', { amount: formatCurrency(Number(row.closing_value), currency), interpolation: { escapeValue: false } })}</p>}
     </dl>
     {canViewBilling && <BillingReconciliation projectId={projectId} workOrderId={row.id} currency={currency} />}
   </Drawer>;
@@ -146,9 +147,9 @@ export const WorkOrderInvoiceDrawer: React.FC<{
     headerActions={<Link className={buttonClasses('outline', 'sm')} to={`/sales-invoices/${encodeURIComponent(invoice.id)}`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>}>
     <dl className="grid grid-cols-2 gap-4 p-4 text-sm">
       {invoice.invoice_date && <QuantityFigure label={t('projectDetail.cascade.invoiceDate', 'Date')} value={formatDay(invoice.invoice_date)} />}
-      {invoice.amount !== null && <QuantityFigure label={t('projectDetail.cascade.invoiceAmount', 'Amount')} value={formatCurrency(invoice.amount, invoiceCurrency)} detail={t('projectDetail.cascade.source.invoiceAmount', 'Source: invoice amount mirrored from accounting.') } />}
-      {figures.paid !== null && <QuantityFigure label={t('projectDetail.cascade.paid', 'Paid')} value={formatCurrency(figures.paid, invoiceCurrency)} detail={t('projectDetail.cascade.source.invoicePaid', 'Computed as invoice amount including tax, less accounting balance outstanding.') } />}
-      {figures.unpaid !== null && <QuantityFigure label={t('projectDetail.cascade.unpaid', 'Unpaid')} value={formatCurrency(figures.unpaid, invoiceCurrency)} detail={t('projectDetail.cascade.source.invoiceUnpaid', 'Source: accounting balance outstanding for this invoice.') } />}
+      {invoice.amount !== null && <MoneyFigure label={t('projectDetail.cascade.invoiceAmount', 'Amount')} value={formatCurrency(invoice.amount, invoiceCurrency)} detail={t('projectDetail.cascade.source.invoiceAmount', 'Source: invoice amount mirrored from accounting.') } />}
+      {figures.paid !== null && <MoneyFigure label={t('projectDetail.cascade.paid', 'Paid')} value={formatCurrency(figures.paid, invoiceCurrency)} detail={t('projectDetail.cascade.source.invoicePaid', 'Computed as invoice amount including tax, less accounting balance outstanding.') } />}
+      {figures.unpaid !== null && <MoneyFigure label={t('projectDetail.cascade.unpaid', 'Unpaid')} value={formatCurrency(figures.unpaid, invoiceCurrency)} detail={t('projectDetail.cascade.source.invoiceUnpaid', 'Source: accounting balance outstanding for this invoice.') } />}
       {invoice.erp_due_date && <QuantityFigure label={t('projectDetail.cascade.invoiceDueDate', 'Due date')} value={formatDay(invoice.erp_due_date)} />}
     </dl>
   </Drawer>;
@@ -183,9 +184,9 @@ export const WorkOrderClaimDrawer: React.FC<{
       <Link className={buttonClasses('outline', 'sm')} to={claim.invoice ? `/sales-invoices/${encodeURIComponent(claim.id)}` : `/projects/${encodeURIComponent(projectId)}/billing`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>
     </div>}>
     <dl className="grid grid-cols-1 gap-4 p-4 text-sm sm:grid-cols-3">
-      <QuantityFigure label={t('projectDetail.billing.claims.column.gross', 'Gross')} value={formatTableMoney(claim.gross_amount, currency) ?? ''} detail={t('projectDetail.billing.claims.source.gross', 'Source: the progress claim gross amount, copied from accepted quantities and contract rates.') } />
-      <QuantityFigure label={t('projectDetail.billing.claims.column.recovery', 'DP recovery')} value={formatTableMoney(claim.dp_recovery_amount, currency) ?? ''} detail={t('projectDetail.billing.claims.source.recovery', 'Source: the down-payment amount recovered on this claim.') } />
-      <QuantityFigure label={t('projectDetail.billing.claims.column.net', 'Net')} value={formatTableMoney(claimNet(Number(claim.gross_amount), Number(claim.dp_recovery_amount)), currency) ?? ''} detail={t('projectDetail.billing.claims.source.net', 'Computed as gross less down-payment recovery.') } />
+      <MoneyFigure label={t('projectDetail.billing.claims.column.gross', 'Gross')} value={formatTableMoney(claim.gross_amount, currency) ?? ''} detail={t('projectDetail.billing.claims.source.gross', 'Source: the progress claim gross amount, copied from accepted quantities and contract rates.') } />
+      <MoneyFigure label={t('projectDetail.billing.claims.column.recovery', 'DP recovery')} value={formatTableMoney(claim.dp_recovery_amount, currency) ?? ''} detail={t('projectDetail.billing.claims.source.recovery', 'Source: the down-payment amount recovered on this claim.') } />
+      <MoneyFigure label={t('projectDetail.billing.claims.column.net', 'Net')} value={formatTableMoney(claimNet(Number(claim.gross_amount), Number(claim.dp_recovery_amount)), currency) ?? ''} detail={t('projectDetail.billing.claims.source.net', 'Computed as gross less down-payment recovery.') } />
     </dl>
     <section aria-labelledby={`claim-evidence-${claim.id}`} className="border-t border-border p-4">
       <h3 id={`claim-evidence-${claim.id}`} className="flex items-baseline gap-2 text-group font-semibold">

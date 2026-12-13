@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,8 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { ImportButton } from '@/src/components/import';
 import { makeStockLocationImportDescriptor } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
+import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { useOdooConnection } from '@/src/hooks/useOdoo';
 import { useProjectIdentity } from '@/src/hooks/useProjects';
 import {
@@ -34,12 +36,15 @@ import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } fro
 import { useRefusalText } from '@/src/lib/refusals';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { StockTabs } from '@/src/components/stock/StockTabs';
+import { Card } from '@/src/components/shadcn/card';
 import { categoryVariant } from '@/src/lib/status/statusVariants';
 import type {
   StockUnitRow, StockWarehouseRow, StockUnitInput, StockWarehouseInput,
 } from '@/src/lib/db/stockMaster';
 
-import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { RowMenu } from '@/src/components/templates/table/RowMenu';
+import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };
@@ -62,6 +67,7 @@ function useErrorCopy() {
  */
 const StockSetup: React.FC = () => {
   const { t } = useTranslation('stock');
+  const navigate = useNavigate();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   // View-as shares the real login, so the server cannot tell it apart: the page must keep it read-only (FR-STK-064).
@@ -179,39 +185,26 @@ const StockSetup: React.FC = () => {
   const emptyKey = tab === 'units' ? 'emptyUnits' : 'emptyWarehouses';
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('setup.title')}
       count={state === undefined ? rows.length : undefined}
-      primaryAction={canCreate && (
-        <>
-          {tab === 'warehouses' && <ImportButton entity="warehouse" descriptor={locationImport} onImported={() => void warehouses.refetch()} />}
-          <Button variant="primary" onClick={() => setForm({ tab, row: null })}>
+      countLine={state === undefined ? t(tab === 'units' ? 'setup.unitsCount' : 'setup.warehousesCount', { count: rows.length, defaultValue: tab === 'units' ? '{{count}} units' : '{{count}} warehouses' }) : undefined}
+      primaryAction={(
+        <span className="flex items-center gap-2">
+          <RecordMenu ariaLabel={t('ui:table.options', 'Options')} items={[
+            { key: 'stock', label: t('setup.backToStock'), onSelect: () => navigate('/stock') },
+            { key: 'materials', label: t('setup.materialsLink', 'Materials list'), testId: 'stock-setup-materials-link', onSelect: () => navigate('/stock/materials') },
+            ...(may('manage', 'warehouse') ? [{ key: 'opening', label: t('setup.openingLink'), onSelect: () => navigate('/stock/opening') }] : []),
+            ...(odooConnected ? [{ key: 'directories', label: t('setup.odooDirectories'), onSelect: () => navigate('/master-data/product') }] : []),
+          ]} />
+          {canCreate && tab === 'warehouses' && <ImportButton entity="warehouse" descriptor={locationImport} onImported={() => void warehouses.refetch()} />}
+          {canCreate && <Button variant="primary" onClick={() => setForm({ tab, row: null })}>
             <Icon name="plus" />
             {newLabel}
-          </Button>
-        </>
+          </Button>}
+        </span>
       )}
     >
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <Link to="/stock" className="touch-target inline-flex min-h-9 items-center gap-1 rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <Icon name="back" className="size-4" aria-hidden="true" />{t('setup.backToStock')}
-        </Link>
-        {/* #3275: the item list moved out of setup; this is the way there from the settings. */}
-        <Link to="/stock/materials" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-testid="stock-setup-materials-link">
-          {t('setup.materialsLink', 'Materials list')}
-        </Link>
-        {may('manage', 'warehouse') && (
-          <Link to="/stock/opening" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {t('setup.openingLink')}
-          </Link>
-        )}
-        {odooConnected && (
-          <Link to="/master-data/product" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {t('setup.odooDirectories')}
-          </Link>
-        )}
-      </div>
-      <StockTabs />
       {canKeepers && ownership === 'external' && <p className="my-3 text-sm text-muted-foreground">{t('siteWork.tags.connectedUnavailable')}</p>}
       {((canKeepers || canThreshold) && tagsEnabled) && <div className="my-4 flex flex-wrap items-start gap-2" data-testid="stock-setup-settings">
         {canKeepers && tagsEnabled && <div className="has-[[aria-expanded=true]]:basis-full"><Button variant="outline" aria-expanded={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}>{t('siteWork.tags.manage')}</Button>
@@ -222,9 +215,12 @@ const StockSetup: React.FC = () => {
         </div>}
         {canKeepers && tagsEnabled && <div className="has-[[aria-expanded=true]]:basis-full [&>div]:my-0"><StockTransferSettings /></div>}
       </div>}
-      <div className="mb-4 flex flex-col items-stretch border-b border-border sm:flex-row sm:items-center">
+      <Card className="gap-0 overflow-hidden bg-card py-0">
+      <div className="flex flex-col items-stretch border-b border-border px-3 py-2 sm:flex-row sm:items-center">
         <Tabs<Tab>
-          className="mb-0 w-full min-w-0 border-b-0 sm:w-auto sm:flex-1 [&>[role=tab]:first-child]:pl-0"
+          kind="view"
+          controlsPanel
+          className="mb-0 max-w-full"
           idBase="stock-setup"
           ariaLabel={t('setup.tabsLabel')}
           value={tab}
@@ -242,7 +238,7 @@ const StockSetup: React.FC = () => {
       {!canCreate && state === undefined && (
         <p className="mt-3 text-sm text-muted-foreground">{t('setup.states.readOnlyHint', 'You can view stock setup. Finance, Project Managers, Executives, and Admins can change it.')}</p>
       )}
-      <div className="mt-3" role="tabpanel" id={tabPanelId('stock-setup', tab)} aria-labelledby={tabId('stock-setup', tab)}>
+      <div role="tabpanel" id={tabPanelId('stock-setup', tab)} aria-labelledby={tabId('stock-setup', tab)}>
         {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
         {state === 'error' && (
           <ListState variant="error" title={t('setup.states.errorTitle')} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} onRetry={() => needed.filter((q) => q.isError).forEach((q) => void q.refetch())} />
@@ -257,16 +253,23 @@ const StockSetup: React.FC = () => {
           />
         )}
         {state === undefined && (
-          <DataTable<StockUnitRow | StockWarehouseRow>
+          <SettingsRecordList label={t(`setup.tabs.${tab}`)} entries={rows.map((row) => ({
+            key: row.id,
+            label: row.code,
+            help: tab === 'units' ? stockUnitName(row as StockUnitRow, t) : row.name,
+            details: <div className="flex w-full min-w-0 items-start justify-between gap-3"><div className="grid min-w-0 gap-2">{columns.slice(1).map((column) => <div key={column.key} className="text-control"><span className="mr-2 text-muted-foreground">{column.header}</span>{column.cell(row)}</div>)}</div>{(canEdit || canArchive) && rowMenu(row).length > 0 && <RowMenu items={rowMenu(row)} />}</div>,
+          }))} table={<DataTable<StockUnitRow | StockWarehouseRow>
+            embedded
             rows={rows}
             columns={columns}
             rowKey={(r) => r.id}
             rowMenu={canEdit || canArchive ? rowMenu : undefined}
             tableId={`stock-setup-${tab}`}
             accessibleName={t(`setup.tabs.${tab}`)}
-          />
+          />} />
         )}
       </div>
+      </Card>
 
       {form && (
         <MasterFormModal

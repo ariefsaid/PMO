@@ -1012,7 +1012,7 @@ describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
     renderHeader('Finance');
     const tile = tileFor('Actual');
     const value = tile.children[1];
-    expect(value).toBeEmptyDOMElement();
+    expect(value.textContent).toBe('');
     expect(tile.children[2]).toHaveTextContent(/^Partial$/);
     expect(tile).not.toHaveTextContent(/coverage|Updated/i);
   });

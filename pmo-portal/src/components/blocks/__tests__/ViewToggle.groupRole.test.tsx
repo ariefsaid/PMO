@@ -13,6 +13,13 @@ const opts = [
 ];
 
 describe('ViewToggle group semantics (W2-10)', () => {
+  it('renders the requested segmented appearance while keeping tab interaction', async () => {
+    const onChange = vi.fn();
+    render(<ViewToggle options={opts} value="count" onChange={onChange} ariaLabel="View" variant="segmented" />);
+    expect(screen.getByRole('tablist', { name: 'View' })).toHaveAttribute('data-variant', 'default');
+    await userEvent.click(screen.getByRole('tab', { name: 'By value' }));
+    expect(onChange).toHaveBeenCalledWith('value');
+  });
   it('AC-W2-10-01: semantics="toggle" renders role="group" container + aria-pressed on buttons (no role="tab")', () => {
     render(
       <ViewToggle

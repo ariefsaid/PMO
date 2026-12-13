@@ -28,6 +28,7 @@
     "label": "Kelompokkan menurut"
   },
   "list": {
+    "loadedCount": "{{count}} rapat dimuat, masih ada lainnya",
     "loadMore": "Muat lebih banyak",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."
   },
@@ -40,6 +41,7 @@
     "retry": "Coba lagi memuat berbagi"
   },
   "states": {
+    "emptySub": "Rapat yang dijadwalkan akan muncul di sini.",
     "archivedEmptySub": "Rapat yang Anda arsipkan akan muncul di sini sampai dipulihkan.",
     "archivedEmptyTitle": "Tidak ada rapat untuk ditampilkan"
   },

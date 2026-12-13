@@ -166,3 +166,7 @@ it.each(contracts)('$domain forwards every real method, preserves results/errors
   await expect(first(...args)).rejects.toBe(error);
   expect(loads.get(contract.module)).toBe(1);
 });
+
+it('exposes the company directory details read through the public repository', () => {
+  expect(typeof (repositories.company as Tree).directoryDetails).toBe('function');
+});

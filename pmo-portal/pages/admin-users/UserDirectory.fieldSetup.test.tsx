@@ -24,6 +24,14 @@ const props = (rows: unknown[]) => ({
 });
 
 describe('field-role setup flags in the Users directory', () => {
+  it('places the Users heading and count inside the directory card', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    render(<MemoryRouter><UserDirectory {...(props([user('u1', null), user('u2', null)]) as any)} embedded /></MemoryRouter>);
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent('Users');
+    expect(header).toHaveTextContent('2 users');
+    expect(header.closest('[data-slot="card"]')).not.toBeNull();
+  });
   it.each(['people', 'placements'])('#2812 reports when the %s read prevents checking setup', (read) => {
     h.people = [{ id: 'p1', profile_id: 'u1' }];
     h.failedRead = read;

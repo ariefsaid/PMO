@@ -224,6 +224,7 @@ const TimesheetsPage: React.FC = () => {
   }
 
   const head = <TimesheetWeekToolbar
+    projectCount={isPending || isError ? undefined : (editable ? editGridRows.length : gridRows.length)}
     weekRangeLabel={weekRangeLabel} isApprover={isApprover} canReview={canReview} pendingCount={pendingCount}
     busy={deleteRow.isPending || isReconciling || saveWeek.isPending || submit.isPending}
     stepWeek={stepWeek} pendingWeekDelta={pendingWeekDelta}
@@ -415,11 +416,16 @@ const TimesheetsPage: React.FC = () => {
 
         {editable ? (
           editGridRows.length === 0 ? (
-            <div data-testid="timesheets-empty" className="px-3.5 py-8 text-center">
-              <p className="text-sm font-medium text-foreground">
-                {t('timesheets.emptyEdit.title', 'No hours logged this week')}
-              </p>
-            </div>
+            <ListState testId="timesheets-empty" variant="empty" icon="clock"
+              title={t('timesheets.emptyEdit.title', 'No hours logged this week')}
+              action={!projectsPending && !projectsError && pickerOptions.length > 0 ? {
+                label: t('timesheets.addProject', 'Add project'),
+                onClick: () => {
+                  const picker = document.getElementById('ts-add-project') as HTMLSelectElement | null;
+                  picker?.focus();
+                  try { picker?.showPicker?.(); } catch { /* Focus still lets the person open the picker. */ }
+                },
+              } : undefined} />
           ) : (
             <>
               <TimesheetGrid

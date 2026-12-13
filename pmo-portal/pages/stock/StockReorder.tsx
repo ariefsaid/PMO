@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
@@ -23,7 +24,7 @@ import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import type { BelowReorderRow } from '@/src/lib/db/stockReorder';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 // A level is 0 or more, a quantity above 0; 3 decimals at most (the storage scale). The server re-checks both.
 const LEVEL_RE = /^\d+(\.\d{1,3})?$/;
 const isPositive = (v: string) => LEVEL_RE.test(v) && Number(v) > 0;
@@ -151,7 +152,7 @@ const StockReorder: React.FC = () => {
   const filterDefs = [{ key: 'warehouse', label: t('reorder.worklist.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map(whOption) }];
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('reorder.title')}
       count={state === undefined ? rows.length : undefined}
       searchConfig={{
@@ -179,7 +180,6 @@ const StockReorder: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('reorder.worklist.title')} /> }}
       showing={{ shown: rows.length, total: loaded.length }}
     >
-      <StockTabs />
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
       <h2 className="mb-2 text-base font-semibold">{t('reorder.worklist.title')}</h2>

@@ -183,7 +183,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
   ];
 
   return (
-    <RecordSection title={t('equipment:expiryEdit.title', 'Documents')} flush={!q.isPending && !q.isError && rows.length > 0}
+    <RecordSection title={t('equipment:expiryEdit.title', 'Documents')} subline={t('equipment:recordFrame.documents', 'Documents and expiry dates for this record.')} flush={!q.isPending && !q.isError && rows.length > 0}
       actions={<CanWrite entity="expiryDocument" action="create" ctx={ctx}>
         <Button variant="outline" size="sm" onClick={() => setEditing('new')}>{t('equipment:expiryEdit.add', 'Add document')}</Button>
       </CanWrite>}>
@@ -191,7 +191,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
         {!q.isPending && q.isError && <ListState variant="error" title={t('equipment:expiryEdit.error', "Couldn't load documents")}
           sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {!q.isPending && !q.isError && (rows.length === 0
-          ? <p className="text-muted-foreground">{may('create', 'expiryDocument', ctx) ? t('equipment:expiryEdit.empty', 'No documents on this record') : t('equipment:expiryEdit.emptyAskAdmin', 'No documents on this record; ask an administrator to add one.')}</p>
+          ? <ListState variant="empty" quiet title={may('create', 'expiryDocument', ctx) ? t('equipment:expiryEdit.empty', 'No documents on this record') : t('equipment:expiryEdit.emptyAskAdmin', 'No documents on this record; ask an administrator to add one.')} />
           : <DataTable<ExpiryDocumentRow> embedded rows={rows} columns={columns} rowKey={(d) => d.id} tableId={`expiry-documents-${kind}`}
               accessibleName={t('equipment:expiryEdit.title', 'Documents')} />)}
       {editing && <ExpiryDocumentForm kind={kind} subjectId={subjectId} doc={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}

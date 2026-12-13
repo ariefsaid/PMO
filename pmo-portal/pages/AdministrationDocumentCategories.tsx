@@ -108,8 +108,8 @@ const CategoryCard: React.FC<{
 
   const hiddenDirty = hidden.join() !== (category.hidden_job_roles ?? []).join();
   const dirty = ROLE_ORDER.some((r) => roles.has(r) !== saved.has(r)) || hiddenDirty;
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty, busy, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
-  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: name.trim() === '', busy, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty, busy, reset: () => { setRoles(new Set(saved)); setHidden(category.hidden_job_roles ?? []); }, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
+  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: name.trim() === '', busy, reset: () => { setName(category.name); setRenaming(false); }, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
   const archived = category.archived_at !== null;
   const menuItems = canManage ? [
     ...(!category.is_system && !renaming ? [{ label: t('administration:documentCategories.rename', 'Rename'), onClick: () => setRenaming(true), disabled: busy }] : []),

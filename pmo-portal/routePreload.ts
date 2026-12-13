@@ -234,7 +234,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/equipment/people/:personId', chunks: [PersonDetailPage], namespaces: ['equipment', 'administration'] },
     { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
     { path: '/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
-    { path: '/administration/all-settings', chunks: [AllSettingsPage] },
+    { path: '/administration/all-settings', chunks: [AllSettingsPage], namespaces: ['administration', 'commonPages'] },
     { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
     { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
     { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },

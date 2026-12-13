@@ -18,7 +18,6 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { cn } from '@/src/lib/ui/cn';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -399,7 +398,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // A separator never starts or ends a line: each item carries its dot on its left, and the row sits 16px left of
   // an overflow-hidden box, so the dot of whichever item starts a line falls in the clipped gutter.
   const identityItem = 'relative min-w-0 break-words pl-4 before:absolute before:left-[5px] before:text-muted-foreground before:content-["·"]';
-  const identityLine = (customerName || project.code) ? (
+  const identityLine = customerName ? (
     <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-foreground">
       <span className="-ml-4 flex min-w-0 flex-wrap items-baseline">
         {customerName && (
@@ -407,9 +406,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
             <span className="sr-only">{t('projects:filterBuilder.customer', 'Customer')} </span>{customerName}
           </span>
         )}
-        {/* A space for assistive tech and copied text; a flex row drops it from layout. */}
-        {customerName && project.code && ' '}
-        {project.code && <span className={cn('record-id', identityItem)}>{project.code}</span>}
       </span>
     </span>
   ) : null;
@@ -815,6 +811,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         icon={compact ? null : (projectDisplayName(project).trim().charAt(0) || '•').toUpperCase()}
         iconColor={projectIconColor()}
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
+        recordNumber={project.code}
         status={statusUnderName ? undefined : statusWithEndDate}
         statusBelowMetaOnMobile
         meta={compact ? compactMeta : plainMeta}
@@ -824,7 +821,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         primaryAction={headerPrimary}
         menuItems={menuItems}
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
-        className="mb-3! max-md:mb-2!"
       />
 
       {showCompactContractLock && (

@@ -1,4 +1,14 @@
 {
+  "recordFrame": {
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "money": "Requests, orders, invoices and payments.",
+    "details": "Who asked, who approved and where it is booked.",
+    "lines": "Items, quantities and amounts.",
+    "addLine": "Add line",
+    "note": "Note",
+    "timeline": "Status changes and recorded documents."
+  },
   "status": {
     "waitingApproval": "Waiting for approval",
     "invoicedNotPaid": "Invoiced, not paid",

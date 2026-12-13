@@ -32,7 +32,7 @@ export const UsageInstalledSourceEditor: React.FC = () => {
     catch (err) { setError(refusal(err)); }
     finally { setSaving(false); }
   };
-  const pageSave = useSettingsSaveEntry({ dirty: edited !== null && edited !== q.data, invalid: unavailable, busy: saving, save });
+  const pageSave = useSettingsSaveEntry({ dirty: edited !== null && edited !== q.data, invalid: unavailable, busy: saving, save, reset: () => { setEdited(null); setError(null); } });
   return (
     <SettingsSection title={t('usage.installedTitle', 'What counts as installed')} description={t('usage.installedSub', 'The usage warning compares installed material with the plan. Choose where installed quantities come from.')}
       notice={<>

@@ -115,14 +115,25 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
-  it('renders inside the record template: trail, header and body', () => {
+  it('renders the claim header, overview tab and activity panel together', () => {
+    h.claim = { ...base, status: 'Submitted', submitted_at: '2026-11-01T10:00:00Z' };
+    as('eng', 'Engineer');
+    renderAt();
+
+    const header = screen.getByTestId('record-shell-header-card');
+    expect(within(header).getByRole('heading', { name: 'Site visit' })).toBeInTheDocument();
+    const tab = within(header).getByRole('tab', { name: 'Overview' });
+    expect(tab).toHaveAttribute('aria-controls', screen.getByRole('tabpanel', { name: 'Overview' }).id);
+    expect(within(screen.getByRole('region', { name: 'Activity' })).getByText('Submitted')).toBeInTheDocument();
+  });
+  it('renders inside the record template with navigation in the top bar', () => {
     h.claim = base;
     as('eng', 'Engineer');
     renderAt();
     const shell = screen.getByTestId('record-shell');
     expect(shell).toContainElement(screen.getByTestId('expense-status'));
     expect(shell).toContainElement(screen.getByTestId('expense-amount'));
-    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
   it('reads the receipts card after the first render, not with it', () => {
     let fire: ((entries: Array<{ isIntersecting: boolean }>) => void)[] = [];

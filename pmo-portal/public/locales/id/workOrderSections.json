@@ -1,4 +1,7 @@
 {
+  "recordFrame": {
+    "sections": "{{sections}}, kesiapan, dan kemajuan perintah kerja ini."
+  },
   "add": "Tambah {{section}}",
   "addTitle": "Tambah {{section}}",
   "archiveBody": "Tidak lagi ditawarkan pada catatan baru. Catatan yang sudah memakainya tetap mempertahankannya.",

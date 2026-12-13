@@ -34,6 +34,7 @@ import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen }
 import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 import { procurementFilterDefs, procurementExportColumns } from './procurement/list/procurementListConfig';
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -586,14 +587,27 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanQuery.data === undefined ? undefined : orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
   ], [all.length, canSeeOrphans, data, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
 
+  const showCards = showFigureCards || new URLSearchParams(location.search).get('cards') === '1';
+  const hasStageBand = tab !== 'orphans' && ready && currentView === 'table' && tabRows.length > 0;
+  const extraCards = showCards ? <ListFigureBand className="contents!" items={figureCards.map((card, index) => ({
+    key: card.testId ?? index, label: card.label, value: card.value, valueClassName: 'whitespace-normal! break-words',
+    sub: <>{card.count}{card.count && card.caption ? ' · ' : null}{card.caption}</>,
+    onClick: card.onClick, active: card.active, testId: card.testId,
+  }))} /> : null;
+  const positionFigures = maySeePrices && afterFirstData ? <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} joined /> : null;
+
   return (
-    // L6: the All tab carries the total, so the title has no second count.
     <FigureScope>
     <ListPage
       title={title}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
-      count={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
+      count={ready && (tab !== 'orphans' || orphanQuery.data !== undefined) ? (tab === 'orphans' ? orphanRows.length : filtered.length) : undefined}
+      countLine={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
+        count: filtered.length,
+        approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
+        defaultValue: '{{count}} purchases, {{approval}} need approval',
+      }) : undefined}
       total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
       help={help}
       primaryAction={primaryAction}
@@ -644,14 +658,16 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: (value: string) => setTab(value as ProcurementTab),
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
-      summary={tab !== 'orphans' && ready && (showFigureCards || new URLSearchParams(location.search).get('cards') === '1') ? { cards: figureCards } : undefined}
+      summaryPortal={hasStageBand}
+      summary={tab !== 'orphans' && ready && showCards && !hasStageBand ? <div data-testid="list-page-figure-cards" className="grid grid-cols-2 sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr">{extraCards}{positionFigures}</div> : undefined}
+      summaryFlush
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {
         label: t('view.groupBy', 'Group by'),
         value: groupByValue,
         // The company list groups by next step unless told otherwise, so "None" is a stored choice there.
         onChange: (value: string) => urlFilters.setFilter('groupBy', value === 'none' && fixedProjectId ? '' : value),
-        options: procurementGroupOptions,
+        options: procurementGroupOptions.map((option) => ({ ...option, label: `${t('view.groupBy', 'Group by')}: ${option.label}` })),
         hidden: currentView !== 'table',
       } : undefined}
       showing={tab !== 'orphans' ? { shown: filtered.length, total: tabRows.length } : undefined}
@@ -736,6 +752,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupHeader={groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
               showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
+              summaryExtra={<>{extraCards}{positionFigures}</>}
               filtersOutside
               onClearFilters={clearFilters}
             />
@@ -743,7 +760,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         </div>
 
         {/* Position figures come after the rows that wait on the person (screen rule: order). */}
-        {ready && maySeePrices && afterFirstData && (
+        {ready && maySeePrices && afterFirstData && currentView !== 'table' && !showCards && (
           <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
         )}
 

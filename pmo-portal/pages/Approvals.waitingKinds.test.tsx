@@ -379,7 +379,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: vi.fn(),
       };
       renderPage('all', false);
-      const select = screen.getByLabelText('Approvals scope');
+      const select = screen.getByRole('combobox', { name: 'Approvals scope' });
       expect(select).toBeInTheDocument();
       expect(within(select).getByRole('option', { name: 'All pending' })).toBeInTheDocument();
       expect(within(select).getByRole('option', { name: 'Leave requests' })).toBeInTheDocument();

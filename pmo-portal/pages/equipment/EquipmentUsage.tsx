@@ -11,7 +11,6 @@ import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
-import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -27,6 +26,7 @@ import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import { statusLabel } from './equipmentStatusLabels';
+import { EquipmentNavigation } from './EquipmentNavigation';
 import { useUsers } from '@/src/hooks/useUsers';
 import { type EquipmentAssetRow, type EquipmentUsageWithRejecter as EquipmentUsageRow, type UsageInput } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
@@ -436,16 +436,13 @@ const EquipmentUsagePage: React.FC = () => {
 
   return (
     <ListPage
+      dashboard
       title={t('equipment:home.hoursLog', 'Hours log')}
+      sectionNavigation={<EquipmentNavigation hours />}
       count={tab === 'log' && !usageQ.isPending && !usageQ.isError && usageQ.data ? rowCount : undefined}
       filters={header}
     >
-      <nav aria-label={t('equipment:home.links', 'Equipment pages')} className="mb-4 flex flex-wrap gap-2">
-        <Link className={buttonClasses('outline', 'sm')} to="/equipment">{t('equipment:home.machines', 'Machines and today\'s status')}</Link>
-        <Link className={buttonClasses('outline', 'sm')} to="/equipment/availability">{t('equipment:availability.title', 'Availability')}</Link>
-        <Link className={buttonClasses('outline', 'sm')} to="/equipment/expiring">{t('equipment:nav.expiring', 'Expiring documents')}</Link>
-      </nav>
-      {canApproveTab && <Tabs items={tabs} value={tab} onChange={setTab} ariaLabel={t('equipment:usage.tabsLabel', 'Equipment usage views')} idBase="equipment-usage" className="mb-3" />}
+      {canApproveTab && <Tabs kind="view" controlsPanel variant="pill" items={tabs} value={tab} onChange={setTab} ariaLabel={t('equipment:usage.tabsLabel', 'Equipment usage views')} idBase="equipment-usage" className="mb-3" />}
       {/* The machine reads (picker, row names) page through the register: say how many are loaded so
           a machine past the first page is never silently missing from the picker. */}
       {assetsQ.hasNextPage && <ListState variant="partial" className="mb-3"

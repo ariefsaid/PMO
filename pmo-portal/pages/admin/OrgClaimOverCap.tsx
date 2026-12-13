@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
@@ -55,7 +56,7 @@ const OrgClaimOverCap: React.FC = () => {
               disabled={!canManage || mutation.isPending}
               onChange={(next) => { setError(undefined); mutation.mutate(next ? 'block' : 'warn'); }}
             />
-            {!canManage && <p className="text-control text-muted-foreground">{t('admin.claimOverCap.adminOnly', 'Only an Admin can change this.')}</p>}
+            {!canManage && <AdminOnlyNotice className="text-control text-muted-foreground">{t('admin.claimOverCap.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
             {error && <FieldError>{error}</FieldError>}
           </>
         )}

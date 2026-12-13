@@ -2,6 +2,7 @@ import { useAreaHelp } from './useAreaHelp';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Figure } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
@@ -101,7 +102,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const figure = (testId: string, label: string, value: React.ReactNode, className = '') => (
     <div key={testId} className="min-w-0">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={`mt-1 text-metric font-semibold tabular-nums ${className}`} data-testid={testId}>{value}</dd>
+      <dd className="mt-1" data-testid={testId}><Figure className={className}>{value}</Figure></dd>
     </div>
   );
   return (

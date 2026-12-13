@@ -113,5 +113,6 @@ describe('#2088 Financial statements — the default period follows the organiza
     // The June period (starting on the org's today, Jun 2) has begun, so it outranks May as the
     // default. The UTC day (Jun 1) would exclude it and default to the May pair.
     expect(screen.getByLabelText('Period')).toHaveValue('2026-06-02');
+    expect(screen.getByTestId('statement-period-count')).toHaveTextContent('2');
   });
 });

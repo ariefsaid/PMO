@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
@@ -117,6 +117,15 @@ beforeEach(() => {
 });
 
 describe('a Finance Officer runs the payables list', () => {
+  it('keeps the invoice age breakdown directly with the figures', async () => {
+    mount();
+    await screen.findByText('Sinar Supplier');
+    const summary = screen.getByTestId('list-page-summary');
+    expect(within(summary).getByTestId('list-figure-band')).toBeInTheDocument();
+    expect(within(summary).getByRole('region', { name: /invoice age, by days/i })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Payables' })).toHaveValue('all');
+  });
+
   it('finds a supplier invoice and shows only the overdue ones', async () => {
     mount();
     expect(await screen.findByText('Sinar Supplier')).toBeInTheDocument();

@@ -29,6 +29,10 @@ import ProjectCalendarView from '../components/ProjectCalendarView';
 import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { readProjectExportData } from './projects/projectExportData';
+import { formatExactCents } from '@/src/lib/exactDecimal';
+import { overBudgetTotals } from './projects/overBudgetTotals';
+import { formatBandMoney, formatExactMoney } from '@/src/lib/format';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 import {
   DataTable,
@@ -169,7 +173,7 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
@@ -287,6 +291,11 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
+  const overBudgetProjects = canViewMoney ? all.filter(isOverBudget) : [];
+  const amountsOver = !moneyPending && !moneyError ? overBudgetTotals(overBudgetProjects, projectMoney) : null;
+  const overBudgetExact = amountsOver ? [...amountsOver].map(([currency, cents]) => formatExactMoney(formatExactCents(cents), currency, getNumberLocale()) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') : undefined;
+  const overBudgetAmount = amountsOver ? t('projects:health.amountOver', { amount: [...amountsOver].map(([currency, cents]) => formatBandMoney(formatExactCents(cents), currency) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') }) : undefined;
+
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
@@ -295,7 +304,8 @@ const Projects: React.FC = () => {
       count={all.length}
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
-      banner={<ProjectsFinding health={health} filter={filter} t={t}
+      summaryFlush
+      summary={<ProjectsFinding health={health} filter={filter} t={t} overBudgetAmount={overBudgetAmount} overBudgetExact={overBudgetExact}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
         label: t('projects:groupBy.label', 'Group by'),
@@ -303,10 +313,10 @@ const Projects: React.FC = () => {
         onChange: (next) => setGroupByMode(next as ProjectGroupBy),
         hidden: view !== 'table',
         options: [
-          { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
-          { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
-          { value: 'pm', label: t('projects:groupBy.pm', 'Group: PM') },
-          { value: 'client', label: t('projects:groupBy.client', 'Group: Client') },
+          { value: 'none', label: t('projects:groupBy.none', 'Group by: None') },
+          { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
+          { value: 'pm', label: t('projects:groupBy.pm', 'Group by: PM') },
+          { value: 'client', label: t('projects:groupBy.client', 'Group by: Client') },
         ],
       }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
@@ -332,11 +342,9 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedBasis && canViewMoney && <p>{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
             {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           </>
         )}
-        footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
         after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
@@ -381,6 +389,7 @@ const Projects: React.FC = () => {
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
+            footerNote={absenceNote && displayFiltered.length > 0 ? <span data-testid="projects-absence-note">{absenceNote}</span> : undefined}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}
             groupBy={groupByFn}

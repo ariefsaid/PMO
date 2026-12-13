@@ -406,15 +406,12 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
   });
-  it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', async () => {
-    // The record query embeds projects(id, name, ...); the trail reads that project.
+  it('#3282 reads the record through the shared shell, with navigation in the top bar', async () => {
     h.wo = q({ ...WO, project: { ...WO.project, name: 'Harbour' } });
     await renderPage();
     expect(screen.getByTestId('record-shell')).toBeTruthy();
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByRole('link', { name: 'Harbour' })).toHaveAttribute('href', '/projects/p1');
-    expect(within(trail).getByText('WO-0007')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'WO-0007' })).toBeInTheDocument();
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });
@@ -426,14 +423,14 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('record-header')).toContainElement(help);
     expect(screen.getByTestId('wo-area-cost')).not.toContainElement(help);
   });
-  it('#3490 places the safety strip above the tab bar, outside both the tabs and the open area', async () => {
+  it('#3490 keeps the safety strip after the section row and outside the open area', async () => {
     await renderPage();
     const strip = screen.getByTestId('safety-today-strip');
     const tabs = screen.getByTestId('wo-area-tabs');
     expect(tabs).not.toContainElement(strip);
     expect(screen.getByTestId('wo-area-scope')).not.toContainElement(strip);
-    // Tabs follow the strip in the page order: the strip sits between the header and the section navigation.
-    expect(strip.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The section navigation follows the record header, with safety evidence below it.
+    expect(tabs.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The band closes with the standard section gap, so it never sits flush on the tab bar.
     expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-section)]');
   });

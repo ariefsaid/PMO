@@ -6,13 +6,13 @@ export function procurementTone(status: string): Tone {
     case 'Requested':
     case 'Vendor Invoiced':
       return 'warning';
-    case 'Approved':
     case 'Vendor Quoted':
     case 'Quote Selected':
       return 'neutral';
     case 'Ordered':
     case 'Received':
       return 'info';
+    case 'Approved':
     case 'Paid':
       return 'positive';
     case 'Rejected':

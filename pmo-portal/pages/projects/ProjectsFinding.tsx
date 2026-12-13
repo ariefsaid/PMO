@@ -1,6 +1,7 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
 import type { StatusFilter } from './useProjectListModel';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 
 export interface ProjectsHealth {
   total: number;
@@ -18,33 +19,22 @@ export const ProjectsFinding: React.FC<{
   filter: StatusFilter;
   onFilter: (filter: StatusFilter) => void;
   t: TFunction;
-}> = ({ health, filter, onFilter, t }) => {
-  const clauses: { key: StatusFilter; text: string }[] = [];
+  overBudgetAmount?: string;
+  overBudgetExact?: string;
+}> = ({ health, filter, onFilter, t, overBudgetAmount, overBudgetExact }) => {
+  const clauses: { key: StatusFilter; text: string; label: string; value: string | number; sub: React.ReactNode }[] = [];
   if (health.atRisk > 0) {
-    clauses.push({ key: 'at-risk', text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
+    clauses.push({ key: 'at-risk', label: t('projects:health.atRiskLabel', 'Budget at risk'), value: health.atRisk, sub: t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.atRisk', '{{count}} of {{total}} at risk', { count: health.atRisk, total: health.total }) });
   }
   if (health.overBudget > 0) {
-    clauses.push({ key: 'over-budget', text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
+    clauses.push({ key: 'over-budget', label: t('projects:health.overBudgetFilter', 'Over budget'), value: health.overBudget, sub: overBudgetAmount ? <span title={overBudgetExact}>{overBudgetAmount}</span> : t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.overBudget', '{{count}} over budget', { count: health.overBudget }) });
   }
   if (health.late > 0) {
-    clauses.push({ key: 'late', text: t('projects:health.late', '{{count}} late', { count: health.late }) });
+    clauses.push({ key: 'late', label: t('projects:health.lateFilter', 'Late'), value: health.late, sub: t('projects:health.ofProjects', { count: health.total, defaultValue_one: 'of {{count}} project', defaultValue_other: 'of {{count}} projects' }), text: t('projects:health.late', '{{count}} late', { count: health.late }) });
   }
   if (clauses.length === 0) return null;
-  return (
-    <p data-testid="projects-finding" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-foreground">
-      {clauses.map((clause, index) => (
-        <React.Fragment key={clause.key}>
-          {index > 0 && <span aria-hidden className="text-muted-foreground">·</span>}
-          <button
-            type="button"
-            aria-pressed={filter === clause.key}
-            onClick={() => onFilter(filter === clause.key ? 'All' : clause.key)}
-            className="min-h-11 rounded-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:underline sm:min-h-0"
-          >
-            {clause.text}
-          </button>
-        </React.Fragment>
-      ))}
-    </p>
-  );
+  return <div data-testid="projects-finding"><ListFigureBand className="border-b-0" items={clauses.map((clause) => ({
+    key: clause.key, label: clause.label, value: clause.value, sub: clause.sub, ariaLabel: clause.text,
+    active: filter === clause.key, onClick: () => onFilter(filter === clause.key ? 'All' : clause.key),
+  }))} /></div>;
 };

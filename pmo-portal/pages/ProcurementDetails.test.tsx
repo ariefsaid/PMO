@@ -445,9 +445,7 @@ it('AC-PURCHASE-READ lets the procurement manager inspect another manager’s or
   expect(screen.getByRole('heading', { name: orderedProcurement.title })).toBeInTheDocument();
   expect(screen.getByText('PO-2601100001')).toBeInTheDocument();
   expect(screen.getAllByText('VQ-2601100001').length).toBeGreaterThan(0);
-  const trail = screen.getByRole('navigation', { name: 'Record trail' });
-  expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-  expect(within(trail).getByText('HQ Fit-Out')).toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: /^Overview/ })).toBeInTheDocument();
   expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /procurement sections/i }));
   expect(screen.getByText('GR-2601100001')).toBeInTheDocument();
@@ -710,12 +708,11 @@ describe('AC-805: role-gated transition actions (FR-PROC-006, UI gate)', () => {
     // The request's total sits in the budget impact, beside the budget it is measured against.
     const money = budgetEvidence.closest('section') as HTMLElement;
     const header = screen.getByTestId('record-header');
-    // The record trail (shell spec) repeats the record's name after its project, so the header's own instance is the one asserted here.
     expect(within(header).getByText('Workstations for HQ')).toBeInTheDocument();
     expect(screen.getAllByText('PROC-2026-001').length).toBeGreaterThan(0);
     expect(within(money).getAllByText('$50,000').length).toBeGreaterThan(0);
-    // The decision sits in its own band under the header, beside the budget evidence in the side column.
-    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' }).className).toContain('bg-primary');
+    // The primary decision is in the shared record header.
+    expect(within(header).getByRole('button', { name: 'Approve' }).className).toContain('bg-primary');
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
     await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
@@ -1542,7 +1539,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByTestId('gr-ref-input')).toHaveValue('GR-KEEP');
 
-    await userEvent.click(screen.getByRole('button', { name: /Back to Procurement/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
     expect(navigate).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));

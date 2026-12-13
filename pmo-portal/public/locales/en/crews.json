@@ -1,4 +1,5 @@
 {
+  "countLine": "{{count}} crews",
   "linkedUser": "Linked user",
   "noLinkedUser": "No linked user",
   "saveBeforeSending": "Save attendance before sending the week.",
@@ -179,6 +180,7 @@
     "whoLends": "Only people who manage crews (administrator, executive, project manager) can lend a worker. Ask one of them."
   },
   "leave": {
+    "countLine": "{{count}} leave requests",
     "noTypesToChoose": "No leave types yet. An Admin adds them under Leave settings.",
     "addType": "Add type",
     "adminOnly": "Only an Admin can change leave settings",

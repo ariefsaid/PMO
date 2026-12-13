@@ -6,6 +6,7 @@ import { cn } from '../cn';
 /** Everything a screen can import from the figures block. A name added or removed here is a change to the public API. */
 const VALUE_EXPORTS = [
   'FIGURE_LINE_CLASS',
+  'Figure',
   'FigureContent',
   'FigureHelpList',
   'FigureHiddenLine',

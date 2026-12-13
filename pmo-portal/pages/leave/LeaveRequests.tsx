@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { Card, CardHead } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -34,18 +34,17 @@ const LeaveRequestsPage: React.FC = () => {
   const settingsLink = isAdmin
     ? <Link className={buttonClasses('outline')} to="/leave?view=settings"><Icon name="admin" />{t('crews:leave.settings', 'Leave settings')}</Link> : null;
   return (
-    <ListPage title={t('crews:leave.title', 'Leave')}
+    <ListPage forceFrame title={t('crews:leave.title', 'Leave')}
+      countLine={enabled && !requests.isPending && !requests.isError ? t('crews:leave.countLine', { count: rows.length, defaultValue: '{{count}} leave requests' }) : undefined}
       primaryAction={(settingsLink || (enabled && canRequest)) ? (
         <span className="flex flex-wrap gap-2">
           {settingsLink}
-          {enabled && canRequest && <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:leave.request', 'Request leave')}</Button>}
+          {enabled && canRequest && mine.length > 0 && <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:leave.request', 'Request leave')}</Button>}
         </span>
       ) : undefined}>
       {settings.isPending && <ListState variant="loading" rows={3} />}
       {!settings.isPending && !enabled && (
-        <p className="text-sm text-muted-foreground">
-          {t('crews:leave.off', 'Leave requests are turned off for your organisation. An Admin can turn them on under Modules.')}
-        </p>
+        <ListState variant="empty" icon="cal" title={t('crews:leave.off', 'Leave requests are turned off for your organisation. An Admin can turn them on under Modules.')} />
       )}
       {enabled && requests.isError && (
         <ListState variant="error" title={t('crews:leave.loadError', "Couldn't load leave requests")} onRetry={() => void requests.refetch()} retryLabel={t('crews:retry', 'Retry')} />
@@ -54,17 +53,13 @@ const LeaveRequestsPage: React.FC = () => {
       {enabled && !requests.isPending && !requests.isError && (
         <div className="space-y-6">
           {waiting.length > 0 && (
-            <Card seam className="bg-waiting-surface" role="region" aria-labelledby="leave-waiting-title">
+            <Card variant="bare" className="space-y-0 bg-waiting-surface" role="region" aria-labelledby="leave-waiting-title">
               <CardHead id="leave-waiting-title">{t('crews:leave.waiting', 'Waiting for your decision ({{count}})', { count: waiting.length })}</CardHead>
               <LeaveRequestList rows={waiting} tableId="leave-waiting-table" decide />
             </Card>
           )}
-          <Card seam>
-            <CardHead>{t('crews:leave.mine', 'Requests')}</CardHead>
-            {mine.length === 0
-              ? <CardPad><p className="text-sm text-muted-foreground">{t('crews:leave.none', 'No leave requests yet.')}</p></CardPad>
-              : <LeaveRequestList rows={mine} tableId="leave-requests-table" />}
-          </Card>
+          <Card variant="bare" className="space-y-0"><CardHead>{t('crews:leave.mine', 'Requests')}</CardHead><LeaveRequestList rows={mine} tableId="leave-requests-table"
+            emptyAction={canRequest ? { label: t('crews:leave.request', 'Request leave'), onClick: () => setCreating(true) } : undefined} /></Card>
         </div>
       )}
       {creating && <LeaveRequestForm onClose={() => setCreating(false)} />}

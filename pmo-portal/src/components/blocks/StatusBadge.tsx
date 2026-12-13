@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
-import { BADGE_TONE, type Tone } from './tone';
+import { BADGE_TONE, DOT_TONE, type Tone } from './tone';
 
 export interface StatusBadgeProps {
   tone?: Tone;
@@ -17,7 +17,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ tone = 'neutral', icon
     data-tone={tone}
     className={cn('inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-md border border-current/20 px-1.5 text-label font-medium whitespace-nowrap tabular-nums [&>svg]:size-3', BADGE_TONE[tone], className)}
   >
-    {icon}
+    {icon ?? <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT_TONE[tone])} />}
     {children}
   </span>
 );

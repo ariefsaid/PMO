@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
@@ -21,6 +22,7 @@ vi.mock('@/src/hooks/useCrews', () => ({
   useCrewRoles: () => ({ data: h.roles }), useCrewWorkers: () => ({ data: h.workers, isError: h.workersFailed, refetch: h.retryWorkers }), useCrewWorkersByIds: () => ({ data: h.workers }),
 }));
 import { CrewList } from './CrewList';
+const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('crew master', () => {
   it('#3404 does not offer a field controller who has left, keeping the people who still work here', () => {

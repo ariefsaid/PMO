@@ -1,4 +1,17 @@
 {
+  "recordFrame": {
+    "next": "The next step and who can close this issue.",
+    "details": "Status, location and responsibility.",
+    "rootCause": "The recorded cause of this issue.",
+    "photos": "Evidence attached to this issue.",
+    "description": "What was reported."
+  },
+  "group": {
+    "none": "Group by: None",
+    "status": "Group by: Status",
+    "severity": "Group by: Severity",
+    "assignee": "Group by: Person in charge"
+  },
   "title": "Incidents",
   "file": "File incident",
   "edit": "Edit incident",

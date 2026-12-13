@@ -20,6 +20,7 @@ import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
 import { useBelowReorder, useMyStockLocations, useStockOnHand, useStockOnHandPage, useStockWarehouses } from '@/src/hooks/useStock';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { useStockCurrency } from '@/src/hooks/useStockCurrency';
+import { formatBandMoney } from '@/src/lib/format';
 import { formatQuantity, formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal } from '@/src/lib/refusals';
@@ -221,8 +222,10 @@ const StockOnHand: React.FC = () => {
   const valueIsScoped = Boolean(tag || warehouseId || includeZero || committedSearch || belowOnly);
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('onHand.title')}
+      count={state === undefined || state === 'empty' ? total : undefined}
+      countLine={state === undefined || state === 'empty' ? t('onHand.countLine', { count: total, defaultValue: '{{count}} stock balances' }) : undefined}
       viewsConfig={{
         options: [
           { value: 'all', label: t('stock:block.all', 'All') },
@@ -263,10 +266,13 @@ const StockOnHand: React.FC = () => {
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
       showing={{ shown: total, total: allTotal }}
+      pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) } : undefined}
+      paginationTotal={state === 'empty' ? total : undefined}
+      paginationShown={state === 'empty' ? 0 : undefined}
       summary={state === undefined ? {
         summaryLabel: t('onHand.summary.label', 'Balances'),
         exceptions: [
-          ...(totalValue !== null ? [{ key: 'value', label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatStockValue(totalValue, currency, loc) }] : []),
+          ...(totalValue !== null ? [{ key: 'value', label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatBandMoney(totalValue, currency), exactValue: formatStockValue(totalValue, currency, loc) }] : []),
           { key: 'items', label: t('onHand.tiles.items'), value: itemCount },
           { key: 'warehouses', label: t('onHand.tiles.warehouses'), value: whCount },
           {
@@ -296,11 +302,10 @@ const StockOnHand: React.FC = () => {
         </div>
       )}
     >
-      <StockTabs />
       <ProofChaseCard />
       {!maySeePrices && onHand.isSuccess && <WithheldPrice />}
       <div className="flex flex-col">
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={6} />}
       {state === 'error' && (
         <ListState
           variant="error"

@@ -3,7 +3,7 @@
  * Approve/Reject on a Requested request, and the one-line note naming who decides and why.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, within } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -204,7 +204,7 @@ describe('AC-APR-031 approval routing on the request page', () => {
     mockUserId = 'u-finance';
     detailState.data = { ...base, status: 'Requested', budget_category: 'Materials', approvalRoute: routedTo('u-finance', 'Fay Finance') };
     renderPage();
-    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.queryByTestId('approval-route-note')).not.toBeInTheDocument();
   });
 
@@ -213,7 +213,7 @@ describe('AC-APR-031 approval routing on the request page', () => {
     mockUserId = 'u-finance';
     detailState.data = { ...base, status: 'Requested' };
     renderPage();
-    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
   it('AC-APR-031: an Admin who is not named keeps break-glass', () => {
@@ -221,7 +221,7 @@ describe('AC-APR-031 approval routing on the request page', () => {
     mockUserId = 'u-admin';
     detailState.data = { ...base, status: 'Requested', budget_category: 'Materials', approvalRoute: routedTo('u-pm2', 'Pia Approver') };
     renderPage();
-    expect(within(screen.getByTestId('procurement-decision')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 });
 

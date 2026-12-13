@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListPage } from '@/src/components/templates/ListPage';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
 import StockLedger from '@/pages/stock/StockLedger';
@@ -20,16 +20,16 @@ const MaterialsTab: React.FC<{ projectId: string }> = ({ projectId }) => {
   const afterFirstData = useAfterFirstData();
   const canIssue = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
   return (
-    <ListPage
-      embedded
+    <RecordSection
+      headingRowTestId="list-page-header"
       title={t('materials.title')}
-      primaryAction={canIssue ? (
+      actions={canIssue ? (
         <Link to={`/stock/new/issue?project=${projectId}`} className={buttonClasses('primary', 'sm')}>
           <Icon name="plus" />{t('materials.issue')}
         </Link>
       ) : undefined}
     >
-      <div className="flex min-w-0 flex-col gap-6 p-[var(--panel-inset)]">
+      <div className="flex min-w-0 flex-col gap-6">
         <section aria-labelledby="materials-consumption" className="flex min-w-0 flex-col gap-4">
           <h3 id="materials-consumption" className="text-base font-semibold">{t('materials.consumption')}</h3>
           <ConsumptionReport projectId={projectId} />
@@ -39,7 +39,7 @@ const MaterialsTab: React.FC<{ projectId: string }> = ({ projectId }) => {
           {afterFirstData && <StockLedger projectId={projectId} embedded />}
         </section>
       </div>
-    </ListPage>
+    </RecordSection>
   );
 };
 

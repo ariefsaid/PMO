@@ -39,6 +39,7 @@ vi.mock('@/src/hooks/useOdooPurchase', async (importOriginal) => ({
   useOdooUnreachable: () => ({ unreachable: false, lastOkAt: null }),
 }));
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 
 import { SalesInvoiceDetail } from './SalesInvoiceDetail';
 import { SalesInvoiceApprovalPreview } from '@/pages/approvals/SalesInvoiceApprovalRow';

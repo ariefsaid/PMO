@@ -1,7 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
@@ -9,7 +8,6 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
@@ -36,7 +34,7 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
       if (!category) { setName(''); setNameId(''); }
     } catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry(category && canManage ? { dirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save } : null);
+  const pageSave = useSettingsSaveEntry(category && canManage ? { dirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setName(category.name); setNameId(category.nameId ?? ''); setError(null); } } : null);
   const toggle = async () => {
     if (!category) return;
     setError(null);
@@ -82,7 +80,7 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     try { await m.setSettings.mutateAsync({ enabled, approvalStep: step, allowSelfApproval: self }); setDraft({}); toast(t('settings.saved', 'Plan settings updated'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); }
   };
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty: Object.keys(draft).length > 0, busy: m.setSettings.isPending, save } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty: Object.keys(draft).length > 0, busy: m.setSettings.isPending, save, reset: () => { setDraft({}); setError(null); } } : null);
   const none = Object.keys(draft).length === 0;
   return (
     <SettingsSection
@@ -147,16 +145,12 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 /** Admin screen for the monthly plan (#2700): the switch, the approval step, the self-approval setting and the category list. Other roles see it read-only. */
 const EquipmentPlanSettingsPage: React.FC = () => {
   const { t } = useTranslation('equipmentPlans');
-  const navigate = useNavigate();
   const canManage = usePermission()('manage', 'equipmentPlan');
   return (
     <SettingsPage
       title={t('settings.title', 'Monthly plan settings')}
       navLabel={t('settings.navLabel', 'On this page')}
-      back={<>
-        <BackBar label={t('settings.back', 'Monthly plan')} onBack={() => navigate('/equipment-plans')} />
-        {!canManage && <p className="mb-3 text-muted-foreground">{t('settings.adminOnly', 'Only an Admin can change the plan settings.')}</p>}
-      </>}
+      readOnlyNotice={!canManage && t('settings.adminOnly', 'Only an Admin can change the plan settings.')}
       action={<SettingsSaveAction />}
     >
       <SwitchSection canManage={canManage} />

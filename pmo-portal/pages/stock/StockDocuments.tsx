@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import type { StockDocumentKind, StockDocumentListRow, StockDocumentStatus } from '@/src/lib/db/stockDocuments';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 const KINDS: StockDocumentKind[] = ['receive', 'transfer', 'issue', 'return', 'adjustment', 'count', 'opening'];
 const STATUSES: StockDocumentStatus[] = ['Draft', 'Posted', 'Cancelled'];
 const NEW_DOCUMENT_KINDS: StockDocumentKind[] = ['receive', 'transfer', 'issue', 'return', 'count', 'adjustment'];
@@ -75,6 +76,7 @@ const StockDocuments: React.FC = () => {
       .filter((r) => !text || `${r.number} ${t(`kinds.${r.kind}`)} ${r.warehouse?.name ?? ''} ${r.to_warehouse?.name ?? ''} ${r.project?.name ?? ''}`.toLowerCase().includes(text));
   }, [loaded, values.project, deferredSearch, t]);
   const total = q.total;
+  const matchingTotal = !values.project && !deferredSearch.trim() ? total : !q.hasNextPage ? rows.length : undefined;
 
   const columns: Column<StockDocumentListRow>[] = useMemo(() => [
     {
@@ -122,7 +124,7 @@ const StockDocuments: React.FC = () => {
   // A failed next page keeps the rows already read: that failure is reported under the table, not by
   // replacing the register with a page-level error.
   const state: 'loading' | 'empty' | 'error' | undefined =
-    q.isError && !q.isFetchNextPageError ? 'error' : q.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+    q.isError && !q.isFetchNextPageError ? 'error' : q.isPending ? 'loading' : rows.length === 0 && !q.hasNextPage ? 'empty' : undefined;
   const filtered = Boolean(kind || status || values.warehouse || values.project || search.trim());
 
   const projects = [...new Set(loaded.map((r) => r.project?.name).filter((n): n is string => Boolean(n)))].sort();
@@ -134,9 +136,10 @@ const StockDocuments: React.FC = () => {
   ];
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('documents.title')}
-      count={total}
+      count={!q.isPending && !q.isError ? matchingTotal : undefined}
+      countLine={!q.isPending && !q.isError && matchingTotal === undefined && q.hasNextPage ? t('documents.loadedCount', { count: rows.length, defaultValue: '{{count}} documents loaded, more available' }) : undefined}
       primaryAction={canMove && (
         <Menu.Root modal={false}>
           <Menu.Trigger render={<Button variant="primary" />}>
@@ -192,7 +195,6 @@ const StockDocuments: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('documents.title')} /> }}
       showing={{ shown: rows.length, total: total ?? rows.length }}
     >
-      <StockTabs />
       {q.countError && <ListState variant="error" title={t("stock:documents.countUnavailable", "Document count unavailable")} retryLabel={t('actions.retry')} onRetry={() => void q.retryCount()} />}
       {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
       {state === 'error' && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void q.refetch()} />}
@@ -206,6 +208,9 @@ const StockDocuments: React.FC = () => {
             onActivate={(r) => navigate(`/stock/documents/${r.id}`)}
             groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`) : statusLabel('stockDocument', r.status, tStatus))}
             groupHeaderSpan
+            state={rows.length === 0 ? 'empty' : undefined}
+            emptyTitle={t(filtered ? 'documents.states.noMatch' : 'documents.states.empty')}
+            emptySub={t(filtered ? 'documents.states.noMatchSub' : 'documents.states.emptySub')}
             total={total}
             hasMore={Boolean(q.hasNextPage)}
             isLoadingMore={q.isFetchingNextPage}

@@ -1,4 +1,10 @@
 {
+  "recordFrame": {
+    "allocations": "Penggunaan dan biaya yang dialokasikan ke proyek.",
+    "costing": "Perhitungan biaya saat ini dan riwayatnya.",
+    "usage": "Pekerjaan dan penggunaan yang dicatat per bulan.",
+    "documents": "Dokumen dan tanggal kedaluwarsa untuk catatan ini."
+  },
   "allocations": {
     "amount": "Jumlah",
     "basis": "Dasar",
@@ -18,6 +24,9 @@
     "usageOnly": "Pemakaian tercatat; belum ada penetapan biaya"
   },
   "assets": {
+    "countLine_one": "{{count}} aset",
+    "countLine_other": "{{count}} aset",
+    "loadedCount": "{{count}} aset dimuat, masih ada lainnya",
     "archive": "Arsipkan",
     "archiveBody": "{{name}} keluar dari daftar pilihan. Pemakaian dan penetapan biaya sebelumnya tetap ada.",
     "archiveConfirm": "Arsipkan aset",
@@ -85,6 +94,7 @@
     "sections": "Bagian aset"
   },
   "availability": {
+    "loadedCount": "{{count}} mesin dimuat, masih ada lainnya",
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",
     "noProof": "Belum ada bukti",
     "views": "Tampilan ketersediaan",
@@ -299,14 +309,14 @@
     "standbyCounts": "siaga dihitung",
     "standbyHelper": "Tanpa tarif siaga, waktu siaga tetap dicatat tetapi tidak dikenai biaya.",
     "standbyRate": "Tarif siaga per satuan (opsional)",
-    "standbyRateLine": "Siaga {{rate}} per {{unit}}",
+    "standbyRateLine": "Siaga: {{rate}} per {{unit}}",
     "state": "Status",
     "title": "Penetapan biaya",
     "usageUnit": "Hitung pemakaian dalam",
     "version": "Versi",
     "voided": "Dibatalkan",
     "workRate": "Tarif kerja per satuan",
-    "workRateLine": "Kerja {{rate}} per {{unit}}",
+    "workRateLine": "Kerja: {{rate}} per {{unit}}",
     "effectiveFromHelp": "Bulan sebelumnya tetap memakai pengaturan saat itu."
   },
   "driver": {
@@ -567,6 +577,8 @@
     "loadedScope": "{{count}} mesin sewaan dari halaman peralatan yang dimuat; mesin lain tidak termasuk."
   },
   "home": {
+    "countLine": "{{count}} mesin",
+    "countLine_one": "{{count}} mesin",
     "newEquipment": "Alat baru",
     "links": "Halaman peralatan",
     "hoursLog": "Catatan jam",

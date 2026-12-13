@@ -85,10 +85,11 @@ const SiteReportLists: React.FC = () => {
   const may = usePermission();
   if (!may('manage', 'siteReportLists')) return null;
   return (
-    <section id="site-report-lists" tabIndex={-1} className="scroll-mt-4" aria-labelledby="site-report-lists-heading">
+    <section id="site-report-lists" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="site-report-lists-heading">
+      <div>
       <h2 id="site-report-lists-heading" className="text-group font-semibold tracking-[-0.01em]">{t('admin.siteReportLists.title', 'Site report lists')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('admin.siteReportLists.helper', 'The choices offered on a site report. Archiving hides a choice from new reports; reports that already use it keep it.')}</p>
-      <div className="mt-4 grid gap-6 md:grid-cols-2">
+      </div><div className="grid min-w-0 gap-6">
         <ListEditor kind="idle" title={t('admin.siteReportLists.idle', 'Idle reasons')} />
         <ListEditor kind="weather" title={t('admin.siteReportLists.weather', 'Weather conditions')} />
       </div>

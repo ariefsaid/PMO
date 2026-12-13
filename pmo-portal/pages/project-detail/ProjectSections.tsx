@@ -7,6 +7,7 @@ import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import type { TabItem } from '@/src/components/blocks/Tabs';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -26,7 +27,7 @@ import { CostBlock, DeliveryBlock, MoneyBlock } from './ProjectBlocks';
 import { BillingMilestonesBlock } from './BillingMilestonesBlock';
 import { ProjectPerformance } from './ProjectPerformance';
 import { ProjectFinancesSection } from './ProjectFinancesSection';
-import { ActivityFooter, MyOpenTasks, ProjectActivity } from './ProjectActivity';
+import { ActivityFooter, MyOpenTasks, ProjectActivity, ProjectSideActivity } from './ProjectActivity';
 
 import { AREAS, type Area } from './projectDetailAreas';
 import { useTerms } from '@/src/lib/i18n/terms';
@@ -41,6 +42,7 @@ interface Props {
   setArea: (area: Area) => void;
   isPipeline: boolean;
   header: React.ReactNode;
+  afterHeader?: React.ReactNode;
   back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
@@ -66,15 +68,10 @@ const Suspended: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 /** Below the first screen: the browser skips layout and paint until the block nears the viewport (find-in-page, anchors and print still reach it). */
 const BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_480px]';
 
-/** A deal's Overview also carries its notes and activity and its documents, so the record fills the screen. */
+/** The deal's documents stay in the Overview; its notes and activity move to the side panel. */
 const PipelineRecordBlocks: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
-  const { t } = useTranslation('project');
   return (
-    <div className="grid min-w-0 gap-[var(--space-section)] xl:grid-cols-2">
-      <ProjectActivity projectId={project.id} compact title={t('projectDetail.activity.notesTitle', 'Notes and activity')} />
-      {/* Its own boundary: the rest of the Overview must not wait on the Documents chunk. */}
-      <div className="min-w-0"><React.Suspense fallback={<ListState variant="loading" rows={3} className="min-h-40" />}><DocumentsTab projectId={project.id} projectCode={project.code} /></React.Suspense></div>
-    </div>
+    <div className="min-w-0"><React.Suspense fallback={<ListState variant="loading" rows={3} className="min-h-40" />}><DocumentsTab projectId={project.id} projectCode={project.code} /></React.Suspense></div>
   );
 };
 
@@ -242,7 +239,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, back, overviewPending = false, openExternalActivity }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false, openExternalActivity }) => {
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
@@ -266,6 +263,11 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   const currentCounts = loadedCounts.projectId === project.id ? loadedCounts.values : {};
   // A deep link to an area this role or stage doesn't have lands on the Overview (AC-PB-008, SUB-A).
   const panel: Area = (areas as Area[]).includes(area) ? area : 'overview';
+  const [activityProject, setActivityProject] = useState<string | null>(null);
+  useEffect(() => {
+    if (overviewPending && panel === 'overview') return;
+    return afterPaintIdle(() => setActivityProject(project.id));
+  }, [overviewPending, panel, project.id]);
   useEffect(() => {
     if (overviewPending || panel !== 'overview') return;
     return afterPaintIdle(() => {
@@ -293,25 +295,29 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     const next = tab.id.slice(prefix.length) as Area;
     preloadProjectTab(next);
   };
+  const { realRole } = useEffectiveRole();
+  const parentHref = isPipeline ? '/sales' : '/projects';
   return (
       <RecordShell<Area>
+        headerCard
+        parentInBreadcrumb={canOpenBreadcrumbParent(parentHref, realRole)}
         trail={[
-          { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: isPipeline ? '/sales' : '/projects' },
+          { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: parentHref },
           { label: projectDisplayName(project) },
         ]}
         header={header}
+        afterHeader={afterHeader}
         back={back}
         items={items}
         value={panel}
         onChange={setArea}
         ariaLabel={sectionsLabel}
         idBase="project-detail"
-        mobileNavigation="select"
         mobileSelectorTestId="mobile-project-area-select"
         tabsTestId="project-section-tabs"
         tabsInsetFirstTab="panel"
-        tabListClassName="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
         onTabIntent={preloadTab}
+        sidePanel={<>{activityProject === project.id && <WhenNearViewport minHeight={0}><ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} /></WhenNearViewport>}</>}
       >
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">
         <Suspended>

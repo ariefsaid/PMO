@@ -46,6 +46,7 @@ export interface MobileToolbarDisclosureProps {
   onOpenChange?: (open: boolean) => void;
   /** Close after a native select changes and return focus to the trigger. */
   closeOnSelectChange?: boolean;
+  keepMounted?: boolean;
 }
 
 // First selectors win; `:not([disabled])` handles disabled native controls so a
@@ -77,6 +78,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
   open: openProp,
   onOpenChange,
   closeOnSelectChange = false,
+  keepMounted = false,
 }) => {
   const [internalOpen, setInternalOpen] = useState<boolean>(false);
   const isControlled = openProp !== undefined;
@@ -140,6 +142,10 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       // A portalled dialog and its scrim own pointer events until their close callback
       // completes. Unmounting the disclosure first would unmount the dialog too.
       if (hasActiveDialog()) return;
+      // Menus and popovers opened by controls in this panel render in portals.
+      // Keep the panel mounted until the portalled action has handled the click.
+      if (target instanceof Element && target.closest('[data-slot=dropdown-menu-content], [data-slot=popover-content], [data-slot=select-content]')
+        && panelRef.current?.querySelector('[aria-expanded="true"]')) return;
       // A sibling disclosure owns this click. Closing here would move its trigger
       // before click fires, so the pointer could miss the intended control.
       if (target instanceof Element && target.closest('[data-mobile-toolbar-disclosure-trigger]')) return;
@@ -190,6 +196,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel
+        keepMounted={keepMounted}
         ref={panelRef}
         role="region"
         aria-label={label}

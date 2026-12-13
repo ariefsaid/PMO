@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { useEffect } from 'react';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 vi.mock('@/src/hooks/useComments', () => ({
@@ -10,13 +11,29 @@ vi.mock('@/src/hooks/useComments', () => ({
 vi.mock('@/src/components/comments/CommentsSection', () => ({
   CommentsSection: () => <div>Project comments</div>,
 }));
+vi.mock('@/src/components/comments/CommentComposer', () => ({ CommentComposer: () => <label>New note<input /></label> }));
 vi.mock('@/src/components/history/RecordHistory', () => ({
-  RecordHistory: ({ kindFilters, kind, referencesReady }: { kindFilters?: boolean; kind?: string; referencesReady?: boolean }) => (
-    <div data-testid="record-history" data-kind-filters={String(kindFilters)} data-kind={kind ?? ''} data-references-ready={String(referencesReady)}>Change history</div>
-  ),
+  RecordHistory: ({ kindFilters, kind, referencesReady, onCountChange }: { kindFilters?: boolean; kind?: string; referencesReady?: boolean; onCountChange?: (count: number, more: boolean) => void }) => {
+    useEffect(() => { onCountChange?.(1, false); }, [onCountChange]);
+    return <div data-testid="record-history" data-kind-filters={String(kindFilters)} data-kind={kind ?? ''} data-references-ready={String(referencesReady)}>Change history</div>;
+  },
 }));
 
-import { ProjectActivity } from '../ProjectActivity';
+import { ProjectActivity, ProjectSideActivity } from '../ProjectActivity';
+
+it('puts project conversation and history in the shared activity panel with a count', () => {
+  render(<MemoryRouter><ProjectSideActivity projectId="p1" /></MemoryRouter>);
+  const panel = screen.getByTestId('activity-panel');
+  expect(within(panel).getByText('1')).toBeInTheDocument();
+  expect(within(panel).getByText('Project comments')).toBeInTheDocument();
+  expect(within(panel).getByText('Change history')).toBeInTheDocument();
+  expect(screen.getByTestId('activity-panel-footer')).toContainElement(screen.getByRole('textbox', { name: 'New note' }));
+});
+
+it('keeps the deal overview activity name on the side panel', () => {
+  render(<MemoryRouter><ProjectSideActivity projectId="p1" title="Notes and activity" /></MemoryRouter>);
+  expect(screen.getByRole('region', { name: 'Notes and activity' })).toHaveTextContent('Change history');
+});
 
 describe('ProjectActivity views', () => {
   it('shows history first and releases comments and references as their data becomes ready', () => {

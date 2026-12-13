@@ -9,7 +9,7 @@ import { formatMoneyLines, formatTileMoney } from '@/src/lib/format';
 export function moneyTileValue(
   totals: ReadonlyArray<{ currency: string; amount: number }> | null | undefined,
   home: string,
-): { value: React.ReactNode; exact?: string } | null {
+): { value: React.ReactNode; exact?: string; primaryValue: string; primaryExact?: string; footerFacts: Array<{ label: string; value: React.ReactNode }> } | null {
   if (!totals) return null;
   const shown = totals.filter((row) => row.currency === home || row.amount !== 0);
   const kept = shown.length > 0 ? shown : totals.slice(0, 1);
@@ -23,6 +23,9 @@ export function moneyTileValue(
     return `+ ${formatTileMoney(amount, currency, { code: true }) ?? ''}`;
   });
   return {
+    primaryValue: tile[0],
+    primaryExact: table[0],
+    footerFacts: extra.map((line, index) => ({ label: '', value: <><span aria-hidden="true" title={table[index + 1]}>{line}</span><span className="sr-only">{`+ ${table[index + 1]}`}</span></> })),
     value: <>
       <span>{tile[0]}</span>
       {extra.map((line) => <span key={line} className="mt-1 block text-control font-medium text-muted-foreground">{line}</span>)}

@@ -8,8 +8,12 @@ import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
+import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
+import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';
@@ -132,19 +136,36 @@ const ExpenseClaimDetail: React.FC = () => {
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
   const stats: PageStat[] = [
-    { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount" className="text-metric">{money(amount)}</span> },
+    { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount">{money(amount)}</span>, figure: true },
     ...(claim.kind === 'claim' && claim.status === 'Paid' ? [
-      { label: t('expenses.detail.advanceApplied', 'Advance applied'), value: money(paidSplit.applied) },
-      { label: t('expenses.detail.cashPaid', 'Cash paid'), value: money(paidSplit.cash) },
+      { label: t('expenses.detail.advanceApplied', 'Advance applied'), value: <Figure>{money(paidSplit.applied)}</Figure> },
+      { label: t('expenses.detail.cashPaid', 'Cash paid'), value: <Figure>{money(paidSplit.cash)}</Figure> },
     ] : []),
-    ...(claim.kind === 'advance' && claim.status === 'Paid' ? [{ label: t('expenses.detail.outstanding', 'Outstanding'), value: outstanding === null ? '—' : money(outstanding) }] : []),
+    ...(claim.kind === 'advance' && claim.status === 'Paid' ? [{ label: t('expenses.detail.outstanding', 'Outstanding'), value: outstanding === null ? '—' : <Figure>{money(outstanding)}</Figure> }] : []),
     ...(claim.payment_reference ? [{ label: t('expenses.detail.reference', 'Payment reference'), value: claim.payment_reference }] : []),
   ];
+  const activityEvents = [
+    { state: 'Paid', at: claim.paid_on ?? claim.paid_at },
+    { state: 'Rejected', at: claim.rejected_at },
+    { state: 'Approved', at: claim.approved_at },
+    { state: 'Submitted', at: claim.submitted_at },
+  ].filter((event) => event.at).sort((a, b) => Date.parse(b.at as string) - Date.parse(a.at as string));
 
   return (
     // Phone: the sticky action bar covers the page's foot, so the page reserves its height (published by the bar).
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
       <RecordShell
+        headerCard
+        sidePanel={<ActivityPanel title={t('expenseClaims:detail.activity', 'Activity')}>
+          <ActivityTimeline>
+            {activityEvents.map((event) => <ActivityTimelineItem key={event.state} icon={<span />}>
+              <StatusPill record="expense" state={event.state} />
+              <p className="mt-1 text-sm text-muted-foreground">{formatDay(event.at as string)}</p>
+            </ActivityTimelineItem>)}
+          </ActivityTimeline>
+          {activityEvents.length === 0 && <StatusPill record="expense" state={claim.status} />}
+        </ActivityPanel>}
+        parentInBreadcrumb
         trail={[{ label: backLabel, href: '/expenses' }, { label: claim.title }]}
         back={{ label: backLabel, onBack: goBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
         items={[{ value: 'overview', label: t('expenseClaims:detail.overview', 'Overview') }]}
@@ -156,7 +177,9 @@ const ExpenseClaimDetail: React.FC = () => {
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
+        mobileActionsPersistent
         name={claim.title}
+        recordNumber={claim.claim_number}
         status={
           <span data-testid="expense-status" data-status={claim.status}>
             <StatusPill record="expense" state={claim.status} />
@@ -164,7 +187,6 @@ const ExpenseClaimDetail: React.FC = () => {
         }
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {claim.claim_number && <span>{claim.claim_number}</span>}
             <span>{expenseKindLabel(claim.kind, t)}</span>
             <span>{claim.claimant?.full_name ?? '—'}</span>
             {claim.project_id ? (
@@ -205,7 +227,7 @@ const ExpenseClaimDetail: React.FC = () => {
         <div><FollowUpTaskButton type="expense_claim" recordId={claim.id} projectId={claim.project_id} defaultName={claim.claim_number ?? claim.title} finished={claim.status === 'Paid' || claim.status === 'Cancelled'} /></div>
       </RecordHeader>}
       >
-      <RecordStack>
+      <div role="tabpanel" id={tabPanelId('expense-claim', 'overview')} aria-labelledby={tabId('expense-claim', 'overview')}><RecordStack>
         {hasReturnDetails && (
           <ReturnedBanner
             record="expense"
@@ -226,7 +248,7 @@ const ExpenseClaimDetail: React.FC = () => {
         <WhenNear><ExpenseAttributionCard claim={claim} canEdit={canAttributeExpenseClaim(realRole, userId, claim)} /></WhenNear>
         <WhenNear><ExpenseReceiptsCard claimId={claim.id} canWrite={canEdit} /></WhenNear>
         <ExpensePostingsCard claimId={claim.id} noteInHeader />
-      </RecordStack>
+      </RecordStack></div>
       </RecordShell>
 
       {editOpen && (

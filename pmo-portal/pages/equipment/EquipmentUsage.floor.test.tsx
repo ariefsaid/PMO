@@ -8,6 +8,7 @@
  * (same equipment-hook mocks, same impersonation provider, same pinned clock).
  */
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -76,14 +77,14 @@ const LocationProbe: React.FC = () => {
 
 const renderPage = (role: Role = 'Engineer', initialEntry = '/equipment/usage') =>
   render(
-    <ImpersonationProvider realRole={role}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ImpersonationProvider realRole={role}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <ToastProvider>
           <LocationProbe />
           <EquipmentUsagePage />
         </ToastProvider>
       </MemoryRouter>
-    </ImpersonationProvider>,
+    </ImpersonationProvider></QueryClientProvider>,
   );
 
 const probe = () => screen.getByTestId('location-probe');

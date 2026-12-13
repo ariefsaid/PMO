@@ -77,7 +77,7 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
       } },
     { key: 'amount', header: t('equipment:allocations.amount', 'Amount'), align: 'num',
       cell: (r) => r.amount == null ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums">{money(Number(r.amount), r.project_id)}</span> },
-    { key: 'why', header: <span className="sr-only">{t('equipment:allocations.how', 'Calculation')}</span>,
+    { key: 'why', kind: 'actions', sortable: false, align: 'num', size: 48, minSize: 48, maxSize: 48, header: <span className="sr-only">{t('equipment:allocations.how', 'Calculation')}</span>,
       cell: (r) => r.status === 'usage_only' ? null : (
         <Button variant="ghost" size="sm" aria-expanded={open.has(rowId(r))}
           aria-label={t('equipment:allocations.howLabel', 'Show how this was calculated for {{month}}', { month: formatMonthYear(fromIso(r.month)) })}
@@ -86,7 +86,7 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
         </Button>) },
   ];
   return (
-    <RecordSection title={t('equipment:allocations.title', 'Allocations')} flush={!q.isPending && !q.isError && Boolean(q.data) && rows.length > 0}>
+    <RecordSection title={t('equipment:allocations.title', 'Allocations')} subline={t('equipment:recordFrame.allocations', 'Usage and costs assigned to projects.')} flush={!q.isPending && !q.isError && Boolean(q.data) && rows.length > 0}>
         {q.isPending && <ListState variant="loading" rows={3} />}
         {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:allocations.error', "Couldn't load allocations")}
           sub={t('equipment:allocations.errorSub', 'No figure is shown rather than a wrong one. Try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
@@ -124,8 +124,8 @@ const CostingCard: React.FC<{ asset: { id: string; name: string; default_unit: s
   const settingLine = (s: EquipmentCostingRow) => {
     const bits: string[] = [];
     if (s.basis === 'hire_rate') {
-      bits.push(t('equipment:costing.workRateLine', 'Work {{rate}} per {{unit}}', { rate: s.work_rate == null ? '—' : formatNumberMax2(Number(s.work_rate)), unit: unitLabel(t, s.rate_unit) }));
-      if (s.standby_rate != null) bits.push(t('equipment:costing.standbyRateLine', 'Standby {{rate}} per {{unit}}', { rate: formatNumberMax2(Number(s.standby_rate)), unit: unitLabel(t, s.rate_unit) }));
+      bits.push(t('equipment:costing.workRateLine', 'Work: {{rate}} per {{unit}}', { rate: s.work_rate == null ? '—' : money(Number(s.work_rate), null), unit: unitLabel(t, s.rate_unit, 1) }));
+      if (s.standby_rate != null) bits.push(t('equipment:costing.standbyRateLine', 'Standby: {{rate}} per {{unit}}', { rate: money(Number(s.standby_rate), null), unit: unitLabel(t, s.rate_unit, 1) }));
     }
     if (s.basis === 'actual_cost') {
       bits.push(t('equipment:costing.sharedBy', 'Shared by {{driver}}', { driver: driverLabel(t, s.driver) }));
@@ -153,7 +153,7 @@ const CostingCard: React.FC<{ asset: { id: string; name: string; default_unit: s
     setEnding(false);
   };
   return (
-    <RecordSection title={t('equipment:costing.title', 'Costing')} actions={<CanWrite entity="equipmentCosting" action="manage" ctx={{ record: { viewOnly: realRole !== effectiveRole } }}>
+    <RecordSection title={t('equipment:costing.title', 'Costing')} subline={t('equipment:recordFrame.costing', 'Current costing and its history.')} actions={<CanWrite entity="equipmentCosting" action="manage" ctx={{ record: { viewOnly: realRole !== effectiveRole } }}>
         <span className="flex gap-2">
           {current && current.basis !== 'none' && <Button variant="outline" size="sm" onClick={() => setEnding(true)}>{t('equipment:costing.end', 'End costing')}</Button>}
           <Button variant="outline" size="sm" onClick={() => setChanging(true)}>{t('equipment:costing.change', 'Change costing')}</Button>
@@ -213,7 +213,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
   }, [rows]);
   const oneUnit = new Set(rows.map((row) => row.unit)).size === 1;
   return (
-    <RecordSection title={t('equipment:usage.cardTitle', 'Usage')} flush={!q.isPending && !q.isError && Boolean(q.data) && rows.length > 0}>
+    <RecordSection title={t('equipment:usage.cardTitle', 'Usage')} subline={t('equipment:recordFrame.usage', 'Work and usage recorded by month.')} flush={!q.isPending && !q.isError && Boolean(q.data) && rows.length > 0}>
         {!q.isPending && !q.isError && perMonth.length >= 3 && oneUnit && perMonth.every((month) => month.units != null) && (
           <div role="img" aria-label={t('equipment:usage.chartLabel', 'Work per month, {{unit}}', { unit: unitLabel(t, rows[0].unit) })} className="mb-3 h-36 px-[var(--panel-inset)]">
             <ResponsiveContainer width="100%" height="100%">
@@ -283,14 +283,14 @@ const EquipmentAssetDetail: React.FC = () => {
   const rented = asset.ownership === 'rented';
   return (
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[]} value="" onChange={() => undefined}
       ariaLabel={t('equipment:assets.sections', 'Asset sections')} idBase="equipment-asset"
-      header={<RecordHeader primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile icon={<Icon name="equipment" />} name={asset.name}
+      header={<RecordHeader primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile icon={<Icon name="equipment" />} name={asset.name} recordNumber={asset.code}
         status={<StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill>}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="record-id">{asset.code}</span>
           {asset.external_ref && <span>{t('equipment:assets.refLine', 'ERP reference {{ref}}', { ref: asset.external_ref })}</span>}
           {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
           <StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill>

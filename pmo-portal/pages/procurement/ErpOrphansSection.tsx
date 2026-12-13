@@ -12,7 +12,8 @@ import { useLinkErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
 import { LinkErpDocumentsDialog, type PartialLink } from './LinkErpDocumentsDialog';
 import { erpDoctypeLabel, erpLinkReasonText, erpPreTaxAmount } from './erpLinkReasons';
 
-import { DataTable, MenuButton, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { MenuButton, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 export interface ErpOrphansSectionProps {
   /** Orphans only (procurementId === null). */
   rows: ErpPurchaseRow[];

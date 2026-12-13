@@ -1,5 +1,6 @@
 import React from 'react';
 import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -170,9 +171,10 @@ describe('Finance hub', () => {
     expect(screen.getByTestId('finance-hub-claims-board-link')).toHaveAttribute('href', '/finance/billing-board');
   });
 
-  it('lets Finance find billing destinations together in a named navigation region', () => {
+  it('keeps billing destinations together in the chart header', async () => {
     renderHub();
-    const navigation = screen.getByRole('navigation', { name: 'Billing and work' });
+    const chart = await screen.findByTestId('finance-revenue-trend');
+    const navigation = within(chart).getByRole('navigation', { name: 'Billing and work' });
     expect(within(navigation).getByRole('link', { name: /Claims board/ })).toHaveAttribute('href', '/finance/billing-board');
     expect(within(navigation).getByRole('link', { name: 'Work in hand' })).toHaveAttribute('href', '/finance/work-in-hand');
   });
@@ -296,7 +298,7 @@ describe('Finance hub', () => {
     expect(row).not.toHaveTextContent(/balance unknown|—|IDR 0/);
   });
 
-  it('F1: names a wholly unknown balance and keeps a known unbilled zero as zero', () => {
+  it('F1: names a wholly unknown balance and keeps a known unbilled zero as zero', async () => {
     state.currency = 'USD';
     state.position = { ...positionFixture(), receivablesAgeing: {}, receivablesUnknownCount: 1, overdueUnknownCount: 1, overdue: [] };
     state.figures.data = {
@@ -306,7 +308,8 @@ describe('Finance hub', () => {
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
     expect(screen.queryByRole('link', { name: 'Open Receivables' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('invoice balances unknown');
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByText(/invoice balances unknown/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
     expect(screen.getByRole('region', { name: /Receivables/ })).toHaveTextContent('1 balance unknown');
     const unbilled = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
@@ -326,17 +329,18 @@ describe('Finance hub', () => {
     expect(screen.getAllByText('Receivables').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Payables').length).toBeGreaterThan(0);
     expect(screen.getByText('through Oct 2026')).toBeInTheDocument();
-    // The supplier figure keeps the home and foreign currencies on separate lines without joining them.
+    // The foreign currency is a separate footer fact, with both amounts available in full.
     const payables = screen.getByRole('link', { name: 'Open Payables' }).parentElement as HTMLElement;
     expect(within(payables).getByText('Owed to suppliers')).toBeInTheDocument();
     const otherCurrency = within(payables).getByText('USD 5K');
-    expect(otherCurrency).toHaveClass('block');
+    expect(otherCurrency.closest('[data-kpi-footer]')).not.toBeNull();
     expect(otherCurrency).not.toHaveTextContent('+');
-    expect(within(payables).getByText('IDR 62,400,000; USD 5,000')).toHaveClass('sr-only');
+    expect(within(payables).getByText('IDR 62,400,000')).toHaveClass('sr-only');
+    expect(within(payables).getByText('USD 5,000')).toHaveClass('sr-only');
     const earned = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
     expect(within(earned).getByText('Done, not yet billed')).toBeInTheDocument();
     const areas = screen.getByRole('region', { name: 'Finance areas' });
-    expect(areas).toHaveClass('min-[900px]:grid-cols-3');
+    expect(areas).toHaveClass('min-[900px]:auto-cols-fr'); // the tiles fill the row evenly, like Home's
     expect(areas.children).toHaveLength(3);
   });
 
@@ -373,7 +377,7 @@ describe('Finance hub', () => {
     // The trend is its own chunk (#3392): it arrives a tick after the figures, in the same place.
     const trend = await screen.findByTestId('finance-revenue-trend');
     const ageing = screen.getByRole('region', { name: 'Ageing' });
-    expect(ageing.parentElement).not.toBe(trend.parentElement);
+    expect(ageing.parentElement).toBe(trend.parentElement);
     expect(trend.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
@@ -384,11 +388,10 @@ describe('Finance hub', () => {
     const [left, right] = Array.from(firstRow.children) as HTMLElement[];
     const attention = screen.getByRole('region', { name: 'Finance attention' });
     expect(left).toContainElement(attention);
-    expect(right).toContainElement(screen.getByRole('region', { name: 'Finance areas' }));
+    expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(right).toContainElement(trend);
-    expect(right).not.toContainElement(ageing);
-    expect(firstRow.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(ageing.parentElement).not.toBe(trend.parentElement);
+    expect(right).toContainElement(ageing);
+    expect(ageing.parentElement).toBe(trend.parentElement);
     expect(attention).toHaveClass('gap-0');
     expect(within(trend).getByText('Invoiced, excl. tax')).toBeInTheDocument();
     expect(within(trend).getByText('Collected')).toBeInTheDocument();
@@ -403,25 +406,28 @@ describe('Finance hub', () => {
     expect(screen.queryByRole('button', { name: /New invoice|Review|Record delivery|Apply|Open payables/ })).not.toBeInTheDocument();
   });
 
-  it('AC-1405-HUB-006: no statement catalogue states the reason once, shows no placeholder value, and does not spin', () => {
+  it('AC-1405-HUB-006: no statement catalogue states the reason once, shows no placeholder value, and does not spin', async () => {
     renderHub();
 
     // C4: "Not available yet" is never a value: the tile is hidden and ONE page line says why, once.
     expect(screen.queryByRole('link', { name: 'Open Statements' })).not.toBeInTheDocument();
     expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
-    expect(hidden).toHaveTextContent('1 figure hidden: accounting disconnected');
+    expect(hidden).toHaveTextContent('1 figure hidden');
+    await userEvent.click(within(hidden).getByRole('button', { name: 'Why' }));
     expect(screen.getAllByText(/accounting disconnected/)).toHaveLength(1);
   });
 
-  it('C4: with no statement yet, an Admin gets the link to where statements are set up', () => {
+  it('C4: with no statement yet, an Admin gets the link to where statements are set up', async () => {
     renderHub('Admin');
-    expect(within(screen.getByTestId('figures-hidden')).getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/administration/integrations');
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/administration/integrations');
   });
 
-  it('C4: with no statement yet, Finance gets no link to a setup page it cannot open', () => {
+  it('C4: with no statement yet, Finance gets no link to a setup page it cannot open', async () => {
     renderHub('Finance');
-    expect(within(screen.getByTestId('figures-hidden')).queryByRole('link', { name: 'Set up' })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.queryByRole('link', { name: 'Set up' })).not.toBeInTheDocument();
   });
 
   it('L12(b): the hub ageing counts a supplier invoice with an unknown balance in its age group', () => {

@@ -10,12 +10,19 @@ const h = vi.hoisted(() => ({ canView: true, switches: {} as Record<string, bool
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canView }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: (key: string) => ({ data: h.switches[key] }) }));
 vi.mock('./allSettingsStatus', () => ({ STATUS_HOOKS: { threeWayMatch: () => h.leave } }));
+vi.mock('../Administration', () => ({ AdministrationAllSettingsFrame: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 import AllSettings from './AllSettings';
 
 const view = (ui: React.ReactNode = <AllSettings />) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('AllSettings (AC-OSM-033)', () => {
   beforeEach(() => { h.canView = true; h.switches = {}; h.leave = undefined; });
+
+  it('explains that the overview is read-only in the first settings card', async () => {
+    view();
+    const note = await screen.findByText('View only. Open a setting to see who can change it.');
+    expect(note).toHaveAttribute('data-slot', 'settings-readonly-notice');
+  });
 
   it('lists every setting once, in its job group, each linking to where it is changed', () => {
     view();

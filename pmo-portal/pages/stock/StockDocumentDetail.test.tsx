@@ -100,7 +100,8 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     renderPage();
     const shell = await screen.findByTestId('record-shell');
     expect(shell).toHaveTextContent('RCV-1');
-    expect(shell.querySelector('nav[aria-label]')).not.toBeNull();
+    expect(shell.querySelector('nav[aria-label="Record trail"]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ledger' })).toBeInTheDocument();
   });
 
   it('AC-WORP-004 opens the readable work order named by the stock document', async () => {

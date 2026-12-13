@@ -3,8 +3,47 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { KPIRow, KPITile } from '../KPITile';
+import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
+
+  it('shows the sublabel under the label and retains the footer fact', () => {
+    const { container } = render(<KPITile icon="doc" tone="blue" label="Contract on hand" sublabel="excl. tax" value="$1M" caption="225 with a signed contract" />);
+    const label = screen.getByText('Contract on hand');
+    const sublabel = screen.getByText('excl. tax');
+    expect(sublabel.parentElement).toBe(label.parentElement);
+    expect(sublabel).toHaveClass('text-muted-foreground');
+    expect(container.querySelector('[data-kpi-footer]')).toHaveTextContent('225 with a signed contract');
+  });
+
+  it('shows supplied comparison, trend and supporting facts without inventing them', () => {
+    const { container, rerender } = render(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" caption="This month" delta={{ dir: 'up', text: '+5%' }} trend={[2, 4, 3]} facts={[{ label: 'Plan', value: '$90' }, { label: 'Last month', value: '$95' }]} />);
+    expect(screen.getByText('This month')).toBeInTheDocument();
+    expect(screen.getByText('+5%')).toBeInTheDocument();
+    expect(container.querySelector('polyline')).toHaveAttribute('points', '0,18 50,2 100,10');
+    expect(screen.getByText('$90')).toBeInTheDocument();
+    expect(screen.getByText('$95')).toBeInTheDocument();
+    const figureArea = container.querySelector('[data-kpi-figure]');
+    const footer = container.querySelector('[data-kpi-footer]');
+    expect(figureArea).not.toHaveClass('border');
+    expect(footer).toHaveClass('border-t');
+    expect(footer).toContainElement(screen.getByText('This month'));
+    expect(footer).toContainElement(screen.getByText('$90'));
+    expect(footer).toContainElement(screen.getByText('$95'));
+    rerender(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" />);
+    expect(container.querySelector('polyline')).toBeNull();
+    expect(screen.queryByText('$90')).not.toBeInTheDocument();
+  });
+
+  it('puts other currencies and the existing caption together in the footer while preserving exact amounts', () => {
+    const money = moneyTileValue([{ currency: 'USD', amount: 1200000 }, { currency: 'IDR', amount: 273123456 }], 'USD')!;
+    const { container } = render(<KPITile icon="doc" tone="blue" label="Contract" value={money.primaryValue} exactValue={money.primaryExact} facts={money.footerFacts} caption="225 with a signed contract" />);
+    const footer = container.querySelector('[data-kpi-footer]') as HTMLElement;
+    expect(footer).toHaveTextContent('+ IDR 273M');
+    expect(footer).toHaveTextContent('225 with a signed contract');
+    expect(within(footer).getByText('+ IDR 273M').getAttribute('title')).toMatch(/IDR\s+273,123,456/);
+    expect(within(footer).getByText('+ IDR 273,123,456', { selector: '.sr-only' })).toBeInTheDocument();
+  });
 
   it('AC-RD-MONEY-001: shows the short figure; the exact amount is the hover title and the screen-reader text, read once', () => {
     render(<KPITile icon="dollar" tone="blue" label="Pipeline" value="$1.2M" exactValue="$1,200,000" />);

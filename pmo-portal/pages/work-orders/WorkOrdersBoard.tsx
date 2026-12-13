@@ -59,6 +59,7 @@ export interface WorkOrdersBoardProps {
   projectId?: string;
   projectCurrency?: string;
   projectManagerId?: string | null;
+  sectionNavigation?: React.ReactNode;
 }
 
 /**
@@ -71,7 +72,7 @@ export interface WorkOrdersBoardProps {
  * (workOrdersListView), so the module list and a project's tab cannot drift apart.
  */
 
-const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, projectCurrency, projectManagerId }) => {
+const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, projectCurrency, projectManagerId, sectionNavigation }) => {
   const { t } = useTranslation('workOrders');
   const { t: ts } = useTranslation();
   const terms = useTerms();
@@ -160,11 +161,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     if (!billing) return null;
     const milestone = deriveBillingMilestoneStatus(row.status, billing);
     return <Tooltip content={ts('project:projectDetail.billingMilestones.statusSource', "Source: this work order's invoices and drafts (Contract & billing).")}>
-      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0}>
-        <StatusPill record="billingMilestone" state={milestone.status}>
-          {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : undefined}
-        </StatusPill>
-        {milestone.overInvoiced && <StatusPill record="billingMilestone" state="overInvoiced" />}
+      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0} className="text-control text-muted-foreground">
+        {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : statusLabel('billingMilestone', milestone.status, ts)}
+        {milestone.overInvoiced && <> · {statusLabel('billingMilestone', 'overInvoiced', ts)}</>}
       </span>
     </Tooltip>;
   }, [canBilling, projectBillingByOrder, projectId, ts]);
@@ -194,7 +193,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), exportValue: (r) => r.wo_number ?? '' },
     ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
-    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-col items-start gap-1">
+    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
       {billingMilestonePill(r)}
     </div>,
@@ -405,6 +404,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const state = all.isPending ? 'loading' : all.isError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
+      sectionNavigation={sectionNavigation}
       embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}
       headingLevel={projectId ? 2 : 1}
@@ -446,7 +446,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         label: t('workOrders:projectBoard.groupBy.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next as WorkOrderGroupMode),
-        options: groupOptions,
+        options: groupOptions.map((option) => ({ ...option, label: option.value === 'none' || option.value === 'status' ? option.label : `${t('workOrders:projectBoard.groupBy.label', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: filtered.length, total: rows.length }}

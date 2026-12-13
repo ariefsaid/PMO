@@ -2,10 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
-import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -42,7 +40,6 @@ import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
 import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
 import { matchesApprovalSearch } from './approvals/approvalSearch';
 
-import { SearchMini } from '@/src/components/templates/table';
 /** `lg` breakpoint — the two-pane triage activates here. */
 const TRIAGE_QUERY = '(min-width: 1024px)';
 
@@ -370,56 +367,25 @@ const ApprovalsPageBody: React.FC = () => {
 
   return (
     <ApprovalSearchProvider value={search}>
-    <ListPage title={t('approvals.title', 'Approvals')}>
+    <ListPage forceFrame title={t('approvals.title', 'Approvals')}
+      countLine={!allScopePending && waiting.count !== undefined ? t('approvalInbox:countLine', { count: waiting.count, defaultValue: '{{count}} approvals waiting' }) : undefined}
+      viewsConfig={hasTabs && !allCaughtUp ? {
+        options: availableScopes.map((scope) => ({
+          value: scope, label: scopeLabels[scope],
+          icon: scope === 'all' ? 'grid' : scope === 'procurement' ? 'cart' : scope === 'timesheets' ? 'clock' : 'file',
+          count: allScopePending ? undefined : scope === 'all' ? waiting.count : countFor(scope),
+        })),
+        value: activeScope, onChange: (scope) => selectScope(scope as Scope),
+        ariaLabel: t('approvals.scopeToggleLabel', 'Approvals scope'), semantics: 'toggle',
+      } : undefined}
+      searchConfig={!allCaughtUp ? {
+        ariaLabel: t('approvalInbox:search.label', 'Search approvals'),
+        placeholder: t('approvalInbox:search.placeholder', 'Search approvals…'), value: search, onChange: setSearch,
+      } : undefined}
+      desktopToolbarTestId="approvals-scope-scroll" mobileToolbarTestId="approvals-scope-scroll"
+      className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0"
+    >
     <div className="min-w-0 p-3">
-
-      {hasTabs && !allCaughtUp && (
-        <div className="mb-4 min-w-0">
-          {isLargeScreen ? (
-            <div
-              data-testid="approvals-scope-scroll"
-              className="min-w-0 overflow-x-auto scroll-fade-x lg:overflow-visible"
-            >
-              <ViewToggle<Scope>
-                className="max-w-full flex-wrap"
-                options={availableScopes.map((scope) => ({
-                  value: scope,
-                  label: scopeLabels[scope],
-                  icon: (scope === 'all' ? 'grid' : scope === 'procurement' ? 'cart' : scope === 'timesheets' ? 'clock' : 'file'),
-                  count: allScopePending ? undefined : scope === 'all' ? waiting.count : countFor(scope),
-                }))}
-                value={activeScope}
-                onChange={selectScope}
-                ariaLabel={t('approvals.scopeToggleLabel', 'Approvals scope')}
-              />
-            </div>
-          ) : (
-            // Phone: every scope is visible in one 44px control instead of a clipped strip.
-            <SelectField
-              label={t('approvals.scopeToggleLabel', 'Approvals scope')}
-              hideLabel
-              value={activeScope}
-              options={availableScopes.map((scope) => ({ value: scope, label: allScopePending ? scopeLabels[scope] : `${scopeLabels[scope]} · ${scope === 'all' ? waiting.count : countFor(scope)}` }))}
-              onChange={(value) => selectScope(value as Scope)}
-              fullWidth
-              wrapperClassName="w-full"
-              className="h-11 w-full text-[16px]"
-            />
-          )}
-        </div>
-      )}
-
-      {!allCaughtUp && (
-        <div className="mb-4 min-w-0">
-          <SearchMini
-            aria-label={t('approvalInbox:search.label', 'Search approvals')}
-            placeholder={t('approvalInbox:search.placeholder', 'Search approvals…')}
-            value={search}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-            containerClassName="w-full sm:max-w-[420px]"
-          />
-        </div>
-      )}
 
       {allCaughtUp ? (
         <div

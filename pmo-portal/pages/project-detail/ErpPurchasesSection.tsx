@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Figure } from '@/src/components/blocks/figures';
 import { Badge } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
@@ -87,18 +88,18 @@ export const ErpPurchasesSection: React.FC<{
               {AGING_BUCKETS.map((b) => (
                 <div key={b}>
                   <dt className="text-sm text-muted-foreground">{bucketLabel[b]}</dt>
-              <dd className="tabular-nums">
+              <dd>
                 <Tooltip content={t('erpPurchases.aging.amountTooltip', 'Outstanding supplier invoice balances in {{currency}} grouped by due date. Includes linked and unlinked invoices; shared-project invoices are excluded.', { currency: a.currency })}>
-                  <span tabIndex={0} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{formatCurrency(a.buckets[b], a.currency)}</span>
+                  <Figure tabIndex={0} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{formatCurrency(a.buckets[b], a.currency)}</Figure>
                 </Tooltip>
               </dd>
                 </div>
               ))}
               <div>
                 <dt className="text-sm text-muted-foreground">{t('erpPurchases.aging.total', 'Unpaid total')}</dt>
-                <dd className="font-semibold tabular-nums">
+                <dd>
                   <Tooltip content={t('erpPurchases.aging.amountTooltip', 'Outstanding supplier invoice balances in {{currency}} grouped by due date. Includes linked and unlinked invoices; shared-project invoices are excluded.', { currency: a.currency })}>
-                    <span tabIndex={0} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{formatCurrency(a.total, a.currency)}</span>
+                    <Figure tabIndex={0} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{formatCurrency(a.total, a.currency)}</Figure>
                   </Tooltip>
                 </dd>
               </div>

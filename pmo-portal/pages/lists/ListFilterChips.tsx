@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useListFilterCount } from '@/src/components/templates/table/ListFilterCountContext';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Filters } from '@/src/components/reui/filters/filters';
@@ -136,7 +137,8 @@ export const ListFilterChips: React.FC<{
   // #3381: the block's own Clear all. The builder's built-in Clear-all button renders once two or
   // more filters hold a value — several chips are exactly when removing them one by one stops
   // being reasonable — and `clearQuery` arrives here as an empty query, i.e. every value reset.
-  const activeCount = useMemo(() => Object.values(values).filter(Boolean).length, [values]);
+  const activeCount = useMemo(() => defs.filter(({ key }) => Boolean(values[key])).length, [defs, values]);
+  useListFilterCount(activeCount);
   const [localQuery, setLocalQuery] = React.useState<FilterQuery<string> | null>(null);
   // An incomplete rule has no URL value yet. Keep the builder's draft while its values still
   // describe this URL; a Back/shared-link/Clear action that changes the working set wins.

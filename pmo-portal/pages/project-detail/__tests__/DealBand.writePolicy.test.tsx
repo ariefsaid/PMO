@@ -123,6 +123,13 @@ beforeEach(() => {
 });
 
 describe('DealBand — write policy (AC-IXD-WP-004, OD-UX-1)', () => {
+  it('places the stage decisions and figures in a named record section', () => {
+    renderLens();
+    const section = screen.getByRole('region', { name: 'Where this stands' });
+    expect(section).toHaveAttribute('data-slot', 'card');
+    expect(section).toHaveTextContent('Current stage');
+    expect(section).toHaveTextContent('Project journey');
+  });
   it('AC-IXD-WP-004: clicking "Advance to <stage>" fires the transition on a SINGLE click — no confirm dialog', async () => {
     renderLens();
     const advance = screen.getByRole('button', { name: /Advance to/i });

@@ -132,6 +132,7 @@
     "version": "Versi {{n}}"
   },
   "list": {
+    "loadedCount": "{{count}} permintaan dimuat, masih ada lainnya",
     "date": "Tanggal",
     "author": "Pembuat",
     "allProjects": "Semua proyek",

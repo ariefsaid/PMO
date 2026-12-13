@@ -291,7 +291,7 @@ describe('#1278 round D', () => {
     await screen.findByText(T[lng].there);
     const pill = screen.getByText(lng === 'en' ? 'Skipped' : 'Dilewati');
     const surface = pill.closest('[data-slot="badge"]');
-    expect(surface?.className).toContain('bg-secondary');
+    expect(surface?.className).toContain('bg-hl-badge-neutral');
     expect(surface?.className).not.toContain('destructive');
     expect(screen.getByText(T[lng].there)).not.toHaveTextContent(/skipped|dilewati/i);
   });
