@@ -79,7 +79,7 @@ function getTableBranch() {
   return document.querySelector('[data-testid="dt-table-branch"]') as HTMLElement | null;
 }
 
-it('mounts an opted-in mobile page in small frames while keeping every row and group total', () => {
+it('mounts a mobile page in small frames while keeping every row and group total', () => {
   mockViewport(false);
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrame = 0;
@@ -87,7 +87,7 @@ it('mounts an opted-in mobile page in small frames while keeping every row and g
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   const many = Array.from({ length: 15 }, (_, i) => ({ id: `r${i}`, name: `Item ${i}`, value: i, status: 'Active' }));
   const { container } = render(<DataTable rows={many} columns={columns} rowKey={(r) => r.id} accessibleName="Purchases"
-    mobileRenderBatchSize={3} groupBy={() => 'All'} groupHeader={(_label, group) => <span>Total {group.length}</span>} />);
+    groupBy={() => 'All'} groupHeader={(_label, group) => <span>Total {group.length}</span>} />);
   expect(container.querySelectorAll('[data-record-row]')).toHaveLength(3);
   expect(screen.getByText('Total 15')).toBeInTheDocument();
   expect(screen.getByRole('list', { name: 'Purchases' })).toHaveAttribute('aria-busy', 'true');
@@ -107,9 +107,9 @@ it('restarts the mobile batch for a changed page without reviving its previous r
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { const id = ++nextFrame; frames.set(id, callback); return id; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   const makeRows = (prefix: string) => Array.from({ length: 8 }, (_, i) => ({ id: `${prefix}${i}`, name: `${prefix} item ${i}`, value: i, status: 'Active' }));
-  const view = render(<DataTable rows={makeRows('old')} columns={columns} rowKey={(r) => r.id} mobileRenderBatchSize={3} />);
+  const view = render(<DataTable rows={makeRows('old')} columns={columns} rowKey={(r) => r.id} />);
   expect(view.container.querySelectorAll('[data-record-row]')).toHaveLength(3);
-  view.rerender(<DataTable rows={makeRows('new')} columns={columns} rowKey={(r) => r.id} mobileRenderBatchSize={3} />);
+  view.rerender(<DataTable rows={makeRows('new')} columns={columns} rowKey={(r) => r.id} />);
   expect(screen.queryByText('old item 0')).not.toBeInTheDocument();
   expect(screen.getByText('new item 0')).toBeInTheDocument();
   for (let i = 0; frames.size && i < 100; i++) { const [id, callback] = [...frames.entries()][0]; frames.delete(id); act(() => callback(0)); }

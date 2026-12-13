@@ -151,8 +151,6 @@ interface DataTablePropsBase<Row> {
   /** Compact mobile title and details for record cards that do not need a field-by-field definition list. */
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
-  /** Opt in to rendering mobile cards in animation-frame batches; every page row still mounts. */
-  mobileRenderBatchSize?: number;
   /** Cards: render this column's cell as one bounded line at the card's foot instead of a mid-card
    *  dl row (#3403). For a cell whose tap must never be the card's centre (e.g. the work-order link),
    *  so the card's main tap area stays the record's own. */
@@ -334,7 +332,6 @@ export function DataTable<Row>({
   accessibleName,
   mobileCardTitle,
   mobileCardDetails,
-  mobileRenderBatchSize,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -676,7 +673,6 @@ export function DataTable<Row>({
           totals={totals}
           mobileCardTitle={mobileCardTitle}
           mobileCardDetails={mobileCardDetails}
-          mobileRenderBatchSize={mobileRenderBatchSize}
           cardValuesEnd={cardValuesEnd}
           cardFootColumn={cardFootColumn}
           cardMenuCorner={cardMenuCorner}

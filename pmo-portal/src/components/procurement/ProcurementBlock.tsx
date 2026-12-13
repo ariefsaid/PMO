@@ -105,8 +105,6 @@ export interface ProcurementBlockProps {
   onClearFilters?: () => void;
   /** Reports the already-loaded project list count to its host tab. */
   onCountChange?: (count: number | null) => void;
-  /** Mount the company list's phone cards over several frames. */
-  progressiveMobileCards?: boolean;
   /** Extra company-wide figures that share the stage strip. */
   summaryExtra?: React.ReactNode;
 }
@@ -297,7 +295,7 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, progressiveMobileCards = false }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
@@ -993,7 +991,6 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         accessibleName={projectId ? t('projectDetail.procurement.table.accessibleName', 'Project procurement') : t('procurement.table.accessibleName', 'Procurement')}
         rowMenu={(row) => rowMenu(row)}
         compactRows
-        mobileRenderBatchSize={progressiveMobileCards ? 3 : undefined}
         groupBy={groupBy}
         groupOrder={groupOrder}
         groupLabel={groupLabel}

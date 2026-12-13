@@ -30,9 +30,9 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1', org_id: 'org-1' }, role: 'Finance' }) }));
 
 const Where = () => <output data-testid="where">{useLocation().search}</output>;
-const renderBlock = (url = '/procurement', progressive = false) => render(
+const renderBlock = (url = '/procurement') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={[url]} useTransitions={false}><ToastProvider><ProcurementBlock showCreate={false} progressiveMobileCards={progressive} /><Where /></ToastProvider></MemoryRouter>
+    <MemoryRouter initialEntries={[url]} useTransitions={false}><ToastProvider><ProcurementBlock showCreate={false} /><Where /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
 const openButtons = () => screen.getAllByRole('button', { name: /^Open Purchase PR-/ });
@@ -52,7 +52,7 @@ describe('ProcurementBlock company list is numbered pages of 50 over the whole s
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { const id = ++nextFrame; frames.set(id, callback); return id; });
     vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
     try {
-      const view = renderBlock('/procurement', true);
+      const view = renderBlock('/procurement');
       expect(view.container.querySelectorAll('[data-record-row]')).toHaveLength(3);
       expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
       for (let i = 0; frames.size && i < 100; i++) { const [id, callback] = [...frames.entries()][0]; frames.delete(id); act(() => callback(0)); }
