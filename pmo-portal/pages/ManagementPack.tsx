@@ -295,7 +295,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       key: 'project',
       header: t('managementPack.col.project', 'Project'),
       kind: 'primary',
-      size: 200,
+      size: 180,
       primaryTitle: (row) => row.kind === 'unassigned' ? t('managementPack.unassigned', 'Unassigned') : row.projectName ?? '',
       cell: (row) =>
         row.kind === 'unassigned' ? (
@@ -351,7 +351,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     ...(['recognisedToDate', 'invoicedToDate', 'unbilled', 'leftToBill'] as Measure[]).map((k): Column<PackRow> => ({
       key: k,
       header: k === 'recognisedToDate' ? t('financeHub:managementPack.col.earned', 'Earned') : k === 'invoicedToDate' ? t('managementPack.col.invoiced', 'Invoiced') : label[k],
-      kind: 'money', align: 'num', size: 135, minSize: 135, cell: measureCell(k),
+      kind: 'money', align: 'num', size: 120, minSize: 120, cell: measureCell(k),
     })),
     {
       key: 'invoiceCount',
