@@ -1,6 +1,5 @@
 {
   "pmo-portal/pages/Administration.tsx": {
-    "className=\"h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold\"": 1,
     "className=\"flex items-start gap-2.5 rounded-lg border border-border bg-secondary/35 px-3.5 py-3 text-control text-muted-foreground\"": 1
   },
   "pmo-portal/pages/AdministrationCredits.tsx": {

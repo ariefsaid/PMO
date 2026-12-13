@@ -19,4 +19,13 @@ describe('SelectField', () => {
     await userEvent.selectOptions(select, 'scheduled');
     expect(select).toHaveValue('scheduled');
   });
+
+  it('keeps the placeholder disabled when a destination is selected', async () => {
+    const onChange = vi.fn();
+    render(<SelectField label="Administration sections" value="" onChange={onChange} placeholder="Choose a section" options={[{ value: 'people', label: 'People' }]} />);
+    const select = screen.getByRole('combobox', { name: 'Administration sections' });
+    expect(screen.getByRole('option', { name: 'Choose a section' })).toBeDisabled();
+    await userEvent.selectOptions(select, 'people');
+    expect(onChange).toHaveBeenCalledWith('people');
+  });
 });

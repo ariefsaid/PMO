@@ -32,4 +32,22 @@ describe('Administration navigation', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Administration sections' }), { target: { value: 'people' } });
     expect(screen.getByTestId('path')).toHaveTextContent('/administration/people');
   });
+
+  it('scrolls to an All settings group without navigating away', () => {
+    viewport.desktop = false;
+    render(<MemoryRouter initialEntries={['/administration/all-settings']}>
+      <AdministrationNavigation section="all-settings" sections={['people', 'projects']} isOperator={false} label={(id) => id} showAllSettings />
+      <Location />
+    </MemoryRouter>);
+    const picker = screen.getByRole('combobox', { name: 'Administration sections' });
+    const option = within(picker).getAllByRole('option').find((item) => (item as HTMLOptionElement).value.startsWith('#')) as HTMLOptionElement;
+    const target = document.createElement('div');
+    target.id = option.value.slice(1);
+    target.scrollIntoView = vi.fn();
+    document.body.append(target);
+    fireEvent.change(picker, { target: { value: option.value } });
+    expect(target.scrollIntoView).toHaveBeenCalled();
+    expect(screen.getByTestId('path')).toHaveTextContent('/administration/all-settings');
+    target.remove();
+  });
 });
