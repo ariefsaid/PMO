@@ -40,6 +40,30 @@ export function compareBudget(actual, ceiling) {
   return failures.length ? [...failures, `reads: ${(actual.names ?? []).join(', ')}`] : [];
 }
 
+/** Report target gaps separately from the adopted ceiling; blocking enforces the ceiling. */
+export function reportBudget(actual, ceiling, hasBaseline, blocking = false) {
+  const label = `${ceiling.role} ${ceiling.route}`;
+  const messages = [];
+  if (actual.first > 8 || actual.total > 15) messages.push(`${label}: over budget first=${actual.first} total=${actual.total} target=8/15`);
+  if (!hasBaseline) messages.push(`${label}: no baseline`);
+  const regressions = compareBudget(actual, ceiling);
+  if (regressions.length) messages.push(`${label}: ${regressions.join('; ')}`);
+  return { messages, failed: blocking && (!hasBaseline || regressions.length > 0) };
+}
+
+/** A baseline is usable only if every selected role and route was measured exactly once. */
+export function capturedBaseline(selected, results, failures) {
+  const key = (row) => JSON.stringify([row.route, row.role]);
+  const byPair = new Map(results.map((row) => [key(row), row]));
+  if (failures.length || results.length !== selected.length || byPair.size !== selected.length
+      || selected.some((row) => !byPair.has(key(row)))) throw new Error('incomplete baseline sweep');
+  return { routes: selected.map((row) => {
+    const result = byPair.get(key(row));
+    if (![result.first, result.total].every((value) => Number.isInteger(value) && value >= 0)) throw new Error('incomplete baseline sweep');
+    return { route: row.route, role: row.role, first: result.first, total: result.total, scrolled: true };
+  }) };
+}
+
 export function lowerBudget(ceiling, actual) {
   if (isUnsettled(ceiling)) {
     const updated = { ...ceiling, first: actual.first, total: actual.total, status: 'measured' };

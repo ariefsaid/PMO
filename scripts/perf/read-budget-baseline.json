@@ -2915,7 +2915,8 @@
       "route": "/projects/:projectId/budget",
       "role": "finance",
       "first": 11,
-      "total": 21
+      "total": 21,
+      "scrolled": true
     },
     {
       "route": "/administration/plan",
@@ -3083,7 +3084,8 @@
       "route": "/projects/:projectId/contract",
       "role": "finance",
       "first": 11,
-      "total": 33
+      "total": 33,
+      "scrolled": true
     },
     {
       "route": "/procurement/:procurementId/details",
@@ -3311,7 +3313,8 @@
       "route": "/projects/:projectId/materials",
       "role": "finance",
       "first": 8,
-      "total": 23
+      "total": 23,
+      "scrolled": true
     },
     {
       "route": "/projects/:projectId/activity",

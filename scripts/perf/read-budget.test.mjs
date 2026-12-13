@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage, selectBudgetRows, applyBaseline, validateCatalogueCoverage } from './read-budget-core.mjs';
+import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage, selectBudgetRows, applyBaseline, validateCatalogueCoverage, reportBudget, capturedBaseline } from './read-budget-core.mjs';
 
 test('counts sweep data endpoints, excluding auth, static and preflight', () => {
   for (const path of ['/rest/v1/projects', '/rest/v1/rpc/totals', '/functions/v1/report', '/storage/v1/object/a']) {
@@ -9,6 +9,24 @@ test('counts sweep data endpoints, excluding auth, static and preflight', () => 
   for (const [url, method] of [['http://127.0.0.1:54321/auth/v1/token', 'POST'], ['http://localhost:3000/app.js', 'GET'], ['http://127.0.0.1:54321/rest/v1/projects', 'OPTIONS']]) {
     assert.equal(readName(url, method, 'http://127.0.0.1:54321'), null);
   }
+});
+test('report mode prints target overruns and missing baselines without failing, while blocking mode fails', () => {
+  const ceiling = { route: '/a', role: 'finance', first: 12, total: 30 };
+  const actual = { first: 13, total: 31, names: [] };
+  const report = reportBudget(actual, ceiling, false, false);
+  assert.match(report.messages.join('\n'), /finance \/a.*over budget.*13.*31/i);
+  assert.match(report.messages.join('\n'), /finance \/a.*no baseline/i);
+  assert.equal(report.failed, false);
+  assert.equal(reportBudget(actual, ceiling, false, true).failed, true);
+  assert.equal(reportBudget({ first: 9, total: 20 }, ceiling, true, true).failed, false);
+  assert.equal(reportBudget({ first: 8, total: 15 }, ceiling, false, true).failed, true);
+});
+test('a captured baseline contains actual scrolled counts and refuses incomplete sweeps', () => {
+  const rows = [{ route: '/a', role: 'finance' }, { route: '/b', role: 'admin' }];
+  const results = [{ ...rows[0], first: 9, total: 30 }, { ...rows[1], first: 2, total: 4 }];
+  assert.deepEqual(capturedBaseline(rows, results, []), { routes: results.map((row) => ({ ...row, scrolled: true })) });
+  assert.throws(() => capturedBaseline(rows, results.slice(0, 1), []), /incomplete/);
+  assert.throws(() => capturedBaseline(rows, results, ['load failed']), /incomplete/);
 });
 test('existing routes may keep their measured ceiling but may not regress', () => {
   const ceiling = { first: 20, total: 30 };

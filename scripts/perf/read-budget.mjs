@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // LOCAL ONLY. Run under with-db-lock.sh against a production preview.
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { applyBaseline, compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome } from './read-budget-core.mjs';
+import { applyBaseline, compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome, capturedBaseline } from './read-budget-core.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
@@ -44,7 +44,10 @@ try {
     } catch (error) { sessionErrors[role] = error.message; } finally { await ctx.close(); }
   }
   const initialize = process.argv.includes('--initialize');
+  const capture = process.argv.includes('--capture');
   if (initialize && (baseline.routes.length || process.env.PERF_ROUTE || process.env.PERF_ROLE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
+  if (capture && (process.env.PERF_ROUTE || process.env.PERF_ROLE)) throw new Error('capture requires the complete catalogue');
+  if (capture) rmSync(`${process.env.PERF_OUTPUT}/full-baseline.json`, { force: true });
   const selected = budget.routes.filter((row) =>
     (!process.env.PERF_ROUTE || row.route.includes(process.env.PERF_ROUTE))
     && (!process.env.PERF_ROLE || row.role === process.env.PERF_ROLE));
@@ -72,8 +75,14 @@ try {
   });
   writeFileSync(`${process.env.PERF_OUTPUT}/measurements.json`, JSON.stringify(results, null, 2));
   writeFileSync(`${process.env.PERF_OUTPUT}/failures.json`, JSON.stringify(loadFailures, null, 2));
+  if (capture) {
+    const complete = capturedBaseline(selected, results, loadFailures);
+    writeFileSync(`${process.env.PERF_OUTPUT}/full-baseline.json`, `${JSON.stringify(complete, null, 2)}\n`);
+    console.log(`Captured ${complete.routes.length} scrolled pairs in ${process.env.PERF_OUTPUT}/full-baseline.json`);
+  }
   const table = ['| Route | Role | Outcome | First | Total | Gap to 8 | Gap to 15 |', '|---|---|---|---:|---:|---:|---:|', ...results.map((r) => `| ${r.route} | ${r.role} | ${r.expectedOutcome} | ${r.first} | ${r.total} | ${Math.max(0, r.first - 8)} | ${Math.max(0, r.total - 15)} |`)];
   writeFileSync(`${process.env.PERF_OUTPUT}/table.md`, `${table.join('\n')}\n`);
+  if (!capture) {
   if (loadFailures.length && initialize) throw new Error(`${loadFailures.length} pairs failed after measuring all ${selected.length}:\n${loadFailures.join('\n')}`);
   const failures = [...loadFailures];
   for (const ceiling of budget.routes) {
@@ -87,10 +96,13 @@ try {
     if (process.argv.includes('--write')) {
       const index = baseline.routes.findIndex((row) => row.route === ceiling.route && row.role === ceiling.role);
       const lowered = lowerBudget(ceiling, actual);
-      const row = { route: ceiling.route, role: ceiling.role, first: lowered.first, total: lowered.total };
+      const matched = lowered.first === actual.first && lowered.total === actual.total;
+      const wasScrolled = index >= 0 && baseline.routes[index].scrolled === true;
+      const row = { route: ceiling.route, role: ceiling.role, first: lowered.first, total: lowered.total, ...((matched || wasScrolled) ? { scrolled: true } : {}) };
       if (index < 0) baseline.routes.push(row); else baseline.routes[index] = row;
     }
   }
   if (initialize || process.argv.includes('--write')) writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
   if (failures.length) throw new Error(failures.join('\n'));
+  }
 } finally { await browser.close(); }
