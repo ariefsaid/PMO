@@ -37,7 +37,8 @@ const WORKFLOW_VARIANT: Record<string, StatusVariant> = {
 
   // ── Sales Invoice statuses ──────────────────────────────────────────────
   Submitted: 'progress',
-  Unpaid: 'warn',
+  // An unpaid invoice is a normal state: grey. Lateness is its own red badge.
+  Unpaid: 'neutral',
   Paid: 'won',
   Cancelled: 'lost',
 

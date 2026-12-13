@@ -128,7 +128,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
     return (
       <div data-skeleton-shape="cards" aria-hidden="true" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-          <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+          <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
             <Skeleton className="h-3 w-1/2" />
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-3 w-3/4" />
@@ -147,7 +147,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-            <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+            <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
               <Skeleton className="h-3 w-1/2" />
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-3 w-3/4" />
@@ -287,7 +287,7 @@ function withoutTryAgain(body: React.ReactNode, sentence: string, clause: string
  * The one frame of a whole-page empty, not-found or locked state: a bordered card with a least height, so the
  * frame keeps its height whatever the copy. `ListState` (`framed`) and `AccessDenied` both use it.
  */
-export const EMPTY_PAGE_FRAME = 'flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card px-6 py-10 text-center';
+export const EMPTY_PAGE_FRAME = 'flex min-h-64 flex-col items-center justify-center gap-3 rounded-card border border-border bg-card px-6 py-10 text-center';
 
 export const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
   <Icon name={name} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
@@ -351,7 +351,7 @@ export const ListState: React.FC<ListStateProps> = ({
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
       </div>
     );
-    return framed ? <div data-testid={frameTestId} className={cn('rounded-lg border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
+    return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
   }
 
   if (variant === 'partial') {

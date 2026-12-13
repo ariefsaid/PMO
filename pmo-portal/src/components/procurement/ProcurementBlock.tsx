@@ -946,7 +946,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   );
 
   const stageBand = isPending ? (
-        <div className={projectId ? undefined : 'rounded-lg border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
+        <div className={projectId ? undefined : 'rounded-card border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
       ) : !isError && data && (
         <ProcurementStageBand joined={Boolean(summaryTarget)} label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
           {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {

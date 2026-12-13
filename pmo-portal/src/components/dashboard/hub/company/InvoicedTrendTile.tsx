@@ -58,7 +58,7 @@ export const InvoicedTrendTile: React.FC<{ trend: InvoicedTrend; /** Inside a ca
     </section>
   );
   return (
-    <section aria-label={label} data-testid="invoiced-trend" className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-4', !bare && 'rounded-lg border border-border bg-card px-4 pb-3.5 pt-4')}>
+    <section aria-label={label} data-testid="invoiced-trend" className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-4', !bare && 'rounded-card border border-border bg-card px-4 pb-3.5 pt-4')}>
       <div className="flex min-w-0 flex-col gap-2.5">
         <span className="text-control font-medium text-muted-foreground">{label}</span>
         <div className={FIGURE_LINE_CLASS}>

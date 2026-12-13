@@ -18,8 +18,8 @@ export interface SwitchProps {
 /**
  * On/off setting that takes effect immediately, on Base UI Switch (`role="switch"`, Space toggles).
  * Off = a `muted-foreground` outline and thumb on the page background (5.2:1 — the `input` border token measures
- * 1.5:1 on `background`, below the 3:1 a control boundary needs); on = `primary` track with a `primary-foreground`
- * thumb. 40x22 track, so the row it sits in (not the switch alone) carries the touch target.
+ * 1.5:1 on `background`, below the 3:1 a control boundary needs); on = an ink (`foreground`) track with a `background`
+ * thumb: brand colour is for the main button, links and focus. 40x22 track, so the row it sits in (not the switch alone) carries the touch target.
  */
 export const Switch: React.FC<SwitchProps> = ({ checked, onChange, label, labelledBy, describedBy, disabled = false, className }) => (
   <BaseSwitch.Root
@@ -38,9 +38,9 @@ export const Switch: React.FC<SwitchProps> = ({ checked, onChange, label, labell
       className,
     )}
   >
-    <span className="pointer-events-none inline-flex h-[22px] w-[40px] items-center rounded-full border-2 border-mark-neutral bg-background group-data-[checked]:border-primary group-data-[checked]:bg-primary">
+    <span className="pointer-events-none inline-flex h-[22px] w-[40px] items-center rounded-full border-2 border-mark-neutral bg-background group-data-[checked]:border-foreground group-data-[checked]:bg-foreground">
       <BaseSwitch.Thumb
-        className="pointer-events-none block size-[14px] translate-x-[2px] rounded-full bg-mark-neutral transition-transform group-data-[checked]:translate-x-[20px] group-data-[checked]:bg-primary-foreground"
+        className="pointer-events-none block size-[14px] translate-x-[2px] rounded-full bg-mark-neutral transition-transform group-data-[checked]:translate-x-[20px] group-data-[checked]:bg-background"
       />
     </span>
   </BaseSwitch.Root>

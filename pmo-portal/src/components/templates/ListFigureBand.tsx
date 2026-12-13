@@ -7,7 +7,7 @@ import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
 import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
 
 export const LIST_BAND_CLASS = 'grid min-w-0 grid-cols-2 border-b sm:grid-flow-col sm:grid-cols-none sm:auto-cols-[minmax(0,1fr)]';
-export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
+export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-start gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
 export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
 /** The same joined frame for custom figure cells that need richer content. */
@@ -17,7 +17,7 @@ export function ListFigureBandFrame({ as: Element = 'div', framed = false, class
 
 /** A clipped outer frame for a figure band with optional toolbar or other content. */
 export function FigureBandPanel({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-hidden rounded-lg border border-border bg-card">{children}</div>;
+  return <div className="overflow-hidden rounded-card border border-border bg-card">{children}</div>;
 }
 
 /** A shared responsive row for multiple figure groups. */

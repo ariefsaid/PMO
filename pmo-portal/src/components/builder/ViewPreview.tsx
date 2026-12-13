@@ -124,7 +124,7 @@ const ViewPreview: React.FC<ViewPreviewProps> = ({ spec }) => {
             <div
               key={panel.id}
               style={panelStyle}
-              className="rounded-lg border border-border bg-card p-4"
+              className="rounded-card border border-border bg-card p-4"
             >
               <div
                 role="status"

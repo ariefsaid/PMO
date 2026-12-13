@@ -69,7 +69,7 @@ export const EmailNotificationsSetting: React.FC = () => {
     if (pageSave) setDraftEvents((all) => ({ ...all, [v.event]: v })); else eventMutation.mutate(v);
   };
   return (
-    <section className="mt-4 rounded-lg border border-border bg-card px-4 py-3" aria-labelledby="email-notifications-title">
+    <section className="mt-4 rounded-card border border-border bg-card px-4 py-3" aria-labelledby="email-notifications-title">
       <h3 id="email-notifications-title" className="text-control font-medium">{t('title', 'Email notifications')}</h3>
       <p className="mt-1 text-control text-muted-foreground">
         {t('intro', 'Send an email as well as the in-app notification. Every event is off until you turn it on. Each person can opt out in their profile.')}

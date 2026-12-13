@@ -102,7 +102,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   return (
     <div role="listitem" data-testid={`term-card-${termKey}`}>
       <SettingRow
-        className="md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]"
+        className="md:grid-cols-[minmax(0,0.18fr)_minmax(0,0.82fr)]"
         label={title}
         help={<>{t(`administration:terminology.locations.${LOCATION[termKey]}`, LOCATION_FALLBACK[LOCATION[termKey]])}{hasOverride && <span className="block">{t('administration:terminology.default', 'Default')}: {shippedEn.singular} / {shippedEn.plural} · {shippedId.singular} / {shippedId.plural}</span>}</>}
       >
@@ -167,7 +167,7 @@ const AdministrationTerminology: React.FC = () => {
           >
             {!isLoading && !isError ? (
               <div role="list" aria-label={t('administration:terminology.viewTerms', 'Terms')} className="divide-y divide-border">
-                <div aria-hidden="true" className="hidden gap-6 px-4 py-3 text-control text-muted-foreground md:grid md:grid-cols-[minmax(0,0.25fr)_minmax(0,0.75fr)]">
+                <div aria-hidden="true" className="hidden gap-6 px-4 py-3 text-control text-muted-foreground md:grid md:grid-cols-[minmax(0,0.18fr)_minmax(0,0.82fr)]">
                   <span>{t('administration:terminology.term', 'Term')}</span>
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1">
                     <div className="grid grid-cols-2 gap-1"><span>{t('administration:terminology.englishSingular', 'English singular')}</span><span>{t('administration:terminology.englishPlural', 'English plural')}</span></div>

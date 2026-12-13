@@ -4,7 +4,7 @@ import { Card } from '@/src/components/shadcn/card';
 
 /** A labelled inset for an editor or other group inside a record. */
 export const InsetSection: React.FC<React.HTMLAttributes<HTMLElement> & { as?: 'section' | 'article' | 'div'; variant?: 'default' | 'panel' | 'record' | 'surface' | 'plain'; compact?: boolean; radius?: 'compact' | 'panel'; flush?: boolean; tinted?: boolean }> = ({ as: Element = 'section', variant = 'default', compact = false, radius = 'panel', flush = false, tinted = false, className, ...props }) => (
-  <Element className={cn('border border-border', variant === 'plain' ? cn('rounded-lg', !flush && 'p-4', tinted && 'bg-surface') : variant === 'surface' ? cn('bg-card', radius === 'compact' ? 'rounded-md' : 'rounded-lg', compact ? 'p-3' : 'p-4') : variant === 'record' ? 'rounded-md p-4' : variant === 'panel' ? 'space-y-3 rounded-md bg-card p-[var(--panel-inset)]' : 'space-y-3 rounded-lg p-4', className)} {...props} />
+  <Element className={cn('border border-border', variant === 'plain' ? cn('rounded-card', !flush && 'p-4', tinted && 'bg-surface') : variant === 'surface' ? cn('bg-card', radius === 'compact' ? 'rounded-md' : 'rounded-lg', compact ? 'p-3' : 'p-4') : variant === 'record' ? 'rounded-md p-4' : variant === 'panel' ? 'space-y-3 rounded-md bg-card p-[var(--panel-inset)]' : 'space-y-3 rounded-lg p-4', className)} {...props} />
 );
 
 /**

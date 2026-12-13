@@ -36,7 +36,7 @@ export const ProofChaseCard: React.FC = () => {
   const shown = all ? rows : rows.slice(0, FIRST);
   const time = proof.dataUpdatedAt ? formatClockTime(new Date(proof.dataUpdatedAt)) : '';
   return (
-    <section aria-label={t('proof.chase.title', { count: rows.length })} className="mb-4 rounded-lg border border-border bg-card p-3">
+    <section aria-label={t('proof.chase.title', { count: rows.length })} className="mb-4 rounded-card border border-border bg-card p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="text-sm font-semibold">{t('proof.chase.title', { count: rows.length })}</h2>
         {time && <span className="text-xs text-muted-foreground">{t('proof.chase.updated', { time })}</span>}

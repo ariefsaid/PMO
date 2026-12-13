@@ -24,7 +24,7 @@ describe('FramedList', () => {
   it('keeps grouped list content and its accessible name in one surface', () => {
     render(<ListFrame clip role="list" aria-label="Names"><div role="listitem">Engineer</div></ListFrame>);
     const list = screen.getByRole('list', { name: 'Names' });
-    expect(list).toHaveClass('rounded-lg', 'border', 'bg-card', 'overflow-hidden');
+    expect(list).toHaveClass('rounded-card', 'border', 'bg-card', 'overflow-hidden');
     expect(list).toContainElement(screen.getByRole('listitem'));
   });
 
@@ -61,7 +61,7 @@ describe('FramedList', () => {
   it('supports the matching control and panel corner treatments', () => {
     render(<><FramedList radius="control" surface aria-label="Groups" /><FramedList radius="panel" aria-label="Approvers" /></>);
     expect(screen.getByRole('list', { name: 'Groups' })).toHaveClass('rounded-control', 'bg-card');
-    expect(screen.getByRole('list', { name: 'Approvers' })).toHaveClass('rounded-lg');
+    expect(screen.getByRole('list', { name: 'Approvers' })).toHaveClass('rounded-card');
   });
 
   it('allows compact, surfaced inset rows with links', () => {
@@ -74,7 +74,7 @@ describe('FramedList', () => {
   it('lets an inset row keep its own grid layout', () => {
     render(<ul><FramedListItem inset className="grid gap-3"><button>Remove item</button></FramedListItem></ul>);
     const row = screen.getByRole('listitem');
-    expect(row).toHaveClass('rounded-lg', 'p-3', 'grid');
+    expect(row).toHaveClass('rounded-card', 'p-3', 'grid');
     expect(row).toContainElement(screen.getByRole('button', { name: 'Remove item' }));
   });
 });
