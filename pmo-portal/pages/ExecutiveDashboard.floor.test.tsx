@@ -60,6 +60,7 @@ vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-27', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useDashboard', () => ({
+  useDashboard: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }),
   useSalesPipeline: () => pipelineState,
   useFinanceBudgetReview: () => budgetReviewState,
   useWinRate: () => ({ data: { wins_count: 2, losses_count: 1, wins_value: 500, losses_value: 250, win_rate_count: 2 / 3, win_rate_value: 2 / 3 }, isPending: false, isError: false, refetch: vi.fn() }),

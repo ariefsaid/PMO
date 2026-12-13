@@ -150,7 +150,8 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
     expect(screen.getByText('Tower A')).toBeInTheDocument();
-    expect((await screen.findAllByText('CEM')).length).toBeGreaterThanOrEqual(2);
+    // The ledger read starts once the document has loaded, so its entry shows after the lines.
+    await waitFor(() => expect(screen.getAllByText('CEM').length).toBeGreaterThanOrEqual(2));
     expect(reports.ledgerAll).toHaveBeenCalledWith({ documentId: 'd1' });
   });
 

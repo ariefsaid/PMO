@@ -59,11 +59,11 @@ const page = (bahasa = false) => {
 describe('leave requests page (#2708)', () => {
   beforeEach(() => { h.enabled = true; h.rows = []; h.submit.mockReset(); h.decide.mockReset(); h.role = 'Engineer'; h.viewAs = null; h.types = [{ id: 't1', name: 'Type A', archived_at: null }]; });
 
-  it('offers the request action and pager in the empty list', () => {
+  it('offers the request action and no pager in the empty list', () => {
     page();
     const empty = screen.getByText('No leave requests yet.').parentElement!;
     expect(within(empty).getByRole('button', { name: 'Request leave' })).toBeInTheDocument();
-    expect(screen.getByText('Rows per page')).toBeInTheDocument();
+    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
   });
 
   it('pages leave requests without losing access to later rows', async () => {

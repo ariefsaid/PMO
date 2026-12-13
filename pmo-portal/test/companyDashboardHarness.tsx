@@ -56,6 +56,7 @@ vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({
   useNeedsYou: () => ({ items: dashboardHarness.needsItems, areaItems: dashboardHarness.areaItems, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useDashboard', () => ({
+  useDashboard: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }),
   useSalesPipeline: () => ({ data: dashboardHarness.pipeline, isPending: dashboardHarness.pipelinePending, isError: dashboardHarness.pipelineError, refetch: vi.fn() }),
   useFinanceBudgetReview: () => ok([]),
   useWinRate: () => ok(null),

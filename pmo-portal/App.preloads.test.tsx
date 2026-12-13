@@ -369,7 +369,7 @@ it.each(['/projects/p1/contract?wo=w1', '/projects/p1/contract'])(
       const queryKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
       expect(queryKeys).toContainEqual(['project', 'o1', 'p1']);
       expect(queryKeys).toContainEqual(['work-orders', 'o1', 'p1', 'u1', 'Finance', null]);
-      expect(queryKeys).not.toContainEqual(['billing-reconciliation', 'o1', 'p1', null, 'page', 0]);
+      expect(queryKeys.map((key) => key[0])).not.toContain('billing-reconciliation');
     } finally {
       prefetch.mockRestore();
     }
