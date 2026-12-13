@@ -244,7 +244,7 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
     expect(activityReads.overview).toHaveBeenLastCalledWith('p1', false);
     expect(activityReads.budget).toHaveBeenLastCalledWith([]);
     expect(document.querySelector('[data-first-content="pending"]')).not.toBeNull();
-    expect(within(screen.getByRole('dialog', { name: 'Activity' })).getByTestId('record-history')).toBeInTheDocument();
+    expect(within(await screen.findByRole('dialog', { name: 'Activity' })).getByTestId('record-history')).toBeInTheDocument();
     activityReads.history.mockReturnValue({ isPending: false });
     view.rerender(page(false));
     expect(document.querySelector('[data-first-content="ready"]')).not.toBeNull();

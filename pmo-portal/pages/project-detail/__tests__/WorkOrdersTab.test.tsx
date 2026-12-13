@@ -331,7 +331,7 @@ describe('the rows', () => {
     const view = render(tree());
     await user.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Allocate contract lines' }));
-    await user.type(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/), '3.5');
+    await user.type(await within(await screen.findByRole('dialog')).findByLabelText(/SURVEY.*Route survey/), '3.5');
     lineState.isPending = true;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
@@ -533,8 +533,8 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Set value' }));
 
-    const dialog = screen.getByRole('dialog');
-    await user.type(within(dialog).getByTestId('wo-value-input'), '300000');
+    const dialog = await screen.findByRole('dialog');
+    await user.type(await within(dialog).findByTestId('wo-value-input'), '300000');
     await user.selectOptions(within(dialog).getByTestId('wo-value-tax-treatment'), 'inclusive');
     await user.type(within(dialog).getByTestId('wo-value-tax-amount'), '30000');
     await user.click(within(dialog).getByRole('button', { name: 'Set value' }));

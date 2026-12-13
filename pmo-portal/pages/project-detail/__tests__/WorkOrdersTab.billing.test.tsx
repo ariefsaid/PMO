@@ -233,7 +233,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     const claims = screen.getByRole('table', { name: 'Claims & down payment' });
     await user.click(within(claims).getByRole('button', { name: 'Row actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Attach evidence' }));
-    const dialog = screen.getByRole('dialog', { name: 'Attach billing evidence' });
+    const dialog = await screen.findByRole('dialog', { name: 'Attach billing evidence' });
     expect(within(dialog).queryByText(/No issued or approved document/)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Evidence document')).not.toBeInTheDocument();
 
@@ -267,8 +267,8 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(within(screen.getByRole('dialog')).getByRole('region', { name: 'Billing reconciliation' })).toBeInTheDocument();
-    expect(h.reconciliation).toHaveBeenCalledWith('p1', null);
-    expect(h.reconciliation).toHaveBeenCalledWith('p1', 'wo-1');
+    expect(h.reconciliation).toHaveBeenCalledWith('p1', null, 0);
+    expect(h.reconciliation).toHaveBeenCalledWith('p1', 'wo-1', 0);
     expect(within(screen.getByRole('dialog')).getByText('Customer PO')).toBeInTheDocument();
     expect(screen.getByTestId('route-search')).toHaveTextContent('open=wo-1');
     expect(screen.getByTestId('route-search')).toHaveTextContent('openType=workOrder');
@@ -498,7 +498,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
   it('AC-BWO-004 Finance gets Invoice on an Issued work order with something left; it opens the dialog with what is left', async () => {
     renderTab();
     await userEvent.click(screen.getByRole('button', { name: /^Raise invoice/ }));
-    expect(screen.getByTestId('invoice-modal')).toHaveTextContent('wo-1|80000|c-1');
+    expect(await screen.findByTestId('invoice-modal')).toHaveTextContent('wo-1|80000|c-1');
   });
 
   it('AC-BWO-004 a Closed work order with something left can still be invoiced (DD-BWO-7)', () => {
@@ -537,7 +537,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     h.mode = 'native';
     renderTab();
     await userEvent.click(screen.getByRole('button', { name: /^Raise invoice/ }));
-    expect(screen.getByTestId('invoice-modal')).toHaveTextContent('wo-1|80000|c-1');
+    expect(await screen.findByTestId('invoice-modal')).toHaveTextContent('wo-1|80000|c-1');
   });
 
   it('#913 an ERP-owned org reports the created draft by its ERP number', async () => {

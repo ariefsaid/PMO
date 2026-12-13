@@ -323,9 +323,9 @@ describe('AC-CQ-015 Work orders tab: allocations and BAST list', () => {
     const user = renderWorkOrders();
     await openDisclosure(user);
     await user.click(within(disclosure()).getByRole('button', { name: 'Record delivery' }));
-    expect(screen.getByRole('dialog', { name: /Prepare BAST: WO-001/ })).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: /accepted to date \(km\)/ }), '400');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Prepare BAST' }));
+    expect(await screen.findByRole('dialog', { name: /Prepare BAST: WO-001/ })).toBeInTheDocument();
+    await user.type(await screen.findByRole('textbox', { name: /accepted to date \(km\)/ }), '400');
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Prepare BAST' }));
     expect(h.acc.prepare.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       workOrderId: 'wo-1', isFinal: false, lines: [{ boqItemId: 'b1', quantity: 400 }],
     }));
@@ -355,8 +355,8 @@ describe('AC-CQ-015 Work orders tab: allocations and BAST list', () => {
     const user = renderWorkOrders();
     await openDisclosure(user);
     await user.click(within(disclosure()).getByRole('button', { name: 'Edit lines' }));
-    await user.type(screen.getByLabelText(/SURVEY —/), '1000');
-    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
+    await user.type(await screen.findByLabelText(/SURVEY —/), '1000');
+    await user.click(await screen.findByRole('button', { name: 'Save SURVEY' }));
     expect(h.acc.createLine.mutateAsync).toHaveBeenCalledWith({ workOrderId: 'wo-1', boqItemId: 'b1', quantity: 1000 });
   });
 

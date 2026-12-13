@@ -152,15 +152,15 @@ describe('planner phase vocabulary', () => {
       expect(screen.getByRole('heading', { name: words.heading })).toBeInTheDocument();
       expect(screen.getByRole('list', { name: words.heading })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: words.more }));
-      expect(screen.getByRole('button', { name: words.edit })).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: words.edit }));
+      expect(await screen.findByRole('menuitem', { name: words.edit })).toBeInTheDocument();
+      await user.click(await screen.findByRole('menuitem', { name: words.edit }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: locale === 'en' ? 'Edit phase' : 'Edit fase' })).toBeInTheDocument();
       populated.unmount();
 
       const deletion = await renderStrip(locale);
       await user.click(screen.getByRole('button', { name: words.more }));
-      await user.click(screen.getByRole('button', { name: words.deleteAction }));
+      await user.click(await screen.findByRole('menuitem', { name: words.deleteAction }));
       const confirm = screen.getByRole('alertdialog');
       expect(within(confirm).getByText(words.deleteTitle)).toBeInTheDocument();
       expect(within(confirm).getByText(words.deleteBody)).toBeInTheDocument();

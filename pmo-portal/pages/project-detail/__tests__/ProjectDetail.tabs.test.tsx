@@ -86,7 +86,12 @@ vi.mock('@/src/hooks/useDocuments', () => ({
   }),
 }));
 
-vi.mock('../tabs/BudgetTab', () => ({ default: () => <div>Budget surface</div> }));
+// The real Budget area tells the page when its first content is painted; the side activity waits for that.
+vi.mock('../tabs/BudgetTab', async () => {
+  const { useBudgetFirstContent } = await import('../BudgetFirstContentContext');
+  const { useEffect } = await import('react');
+  return { default: () => { const { markReady } = useBudgetFirstContent(); useEffect(markReady, [markReady]); return <div>Budget surface</div>; } };
+});
 vi.mock('../tabs/ProcurementTab', () => ({ default: () => <div>Procurement surface</div> }));
 vi.mock('../tabs/IssuesTab', () => ({ default: () => <div>Issues surface</div> }));
 vi.mock('../tabs/TasksTab', () => ({ default: () => <div>Tasks surface</div> }));
@@ -171,7 +176,7 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     try {
       await renderAt('/projects/p1');
       const tabs = screen.getByTestId('project-section-tabs');
-      const band = screen.getByTestId('pipeline-lens');
+      const band = await screen.findByTestId('pipeline-lens');
       expect(tabs.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     } finally {
       projectRows[0].status = previous;
