@@ -40,6 +40,13 @@ describe('StatusNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Payment is held. Review the receipt.');
   });
 
+  it('keeps warning details and a correction action in one status', () => {
+    render(<StatusNotice tone="warning" flow role="status"><p>Review bills</p><ul><li>Bill 1</li></ul><button>Attribute lines</button></StatusNotice>);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('Bill 1');
+    expect(notice).toContainElement(screen.getByRole('button', { name: 'Attribute lines' }));
+  });
+
   it('offers a plain result surface with an accessible link', () => {
     render(<StatusNotice tone="plain" flow role="status">Added to <a href="/purchase/1">purchase</a></StatusNotice>);
     const notice = screen.getByRole('status');

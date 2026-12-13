@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
@@ -217,8 +218,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
         })()}
 
         {exceptionRows.length > 0 && (
-          <div data-testid="subcontract-cap-exceptions" role="status"
-            className="rounded-md border border-border bg-warning/10 p-2.5 text-sm">
+          <StatusNotice tone="warning" flow data-testid="subcontract-cap-exceptions" role="status" className="text-foreground">
             <p className="font-semibold">{t('subcontract.exceptions.title', 'Bills the cap could not check')}</p>
             <ul className="mt-1 flex flex-col gap-1">
               {exceptionRows.map((e) => (
@@ -234,7 +234,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
                 </li>
               ))}
             </ul>
-          </div>
+          </StatusNotice>
         )}
 
         {issued && (
