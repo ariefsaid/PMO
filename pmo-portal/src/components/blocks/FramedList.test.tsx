@@ -13,6 +13,11 @@ describe('FramedList', () => {
     expect(list).toContainElement(screen.getByRole('listitem'));
   });
 
+  it('keeps a progress row and its action in a labelled list', () => {
+    render(<FramedList aria-label="Delivery phases"><li>Design <button>Edit progress</button></li></FramedList>);
+    expect(screen.getByRole('list', { name: 'Delivery phases' })).toContainElement(screen.getByRole('button', { name: 'Edit progress' }));
+  });
+
   it('keeps separately framed rows and their actions as list items', () => {
     render(<ul><FramedListItem compact><button>Review draft</button></FramedListItem><FramedListItem roomy>Pending</FramedListItem></ul>);
     const rows = screen.getAllByRole('listitem');

@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { FramedList } from '@/src/components/blocks/FramedList';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMilestones, useMilestoneMutations } from '@/src/hooks/useMilestones';
@@ -270,7 +271,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
                   )}
                 </>
               ) : (
-                <div className="flex flex-col divide-y divide-border/70 rounded-md border border-border">
+                <FramedList aria-label={t('projectDetail.milestones.heading', 'Delivery phases')} className="flex flex-col divide-border/70">
                   {all.map((milestone) => (
                     <MilestoneMobileRow
                       key={milestone.id}
@@ -283,7 +284,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
                       onDelete={() => setDeleteTarget(milestone)}
                     />
                   ))}
-                </div>
+                </FramedList>
               )}
             </li>
             {isDesktop && (
@@ -408,7 +409,7 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
     : null;
 
   return (
-    <div
+    <li
       className={`grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 ${isCurrent ? 'bg-primary/[0.04] ring-1 ring-primary/15' : ''}`}
     >
       <div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
@@ -468,7 +469,7 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
           </button>
         )}
       </div>
-    </div>
+    </li>
   );
 };
 
