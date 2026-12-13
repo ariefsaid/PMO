@@ -10,6 +10,14 @@ describe('RecordSection', () => {
     expect(screen.getByRole('group', { name: 'Warehouse' })).toHaveClass('rounded-lg', 'bg-card', 'p-3');
   });
 
+  it('preserves article alerts within compact surfaced insets', () => {
+    render(<InsetSection as="article" variant="surface" compact radius="compact" role="alert">Disputed</InsetSection>);
+    const alert = screen.getByRole('alert');
+    expect(alert.tagName).toBe('ARTICLE');
+    expect(alert).toHaveClass('rounded-md', 'p-3', 'bg-card');
+    expect(alert).toHaveTextContent('Disputed');
+  });
+
   it('preserves article semantics for a compact record inset', () => {
     render(<InsetSection as="article" variant="record" data-testid="order"><h3>Order</h3></InsetSection>);
     const article = screen.getByTestId('order');
