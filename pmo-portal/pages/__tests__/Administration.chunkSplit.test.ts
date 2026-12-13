@@ -51,7 +51,10 @@ describe('Administration shell chunk split (#3243)', () => {
   });
 
   it('starts the panel on nav hover or focus', () => {
-    expect(shell()).toMatch(/onPointerOver=\{\(\) => void SECTION_PANELS\[id\]\.preload\(\)\}/);
-    expect(shell()).toMatch(/onFocus=\{\(\) => void SECTION_PANELS\[id\]\.preload\(\)\}/);
+    // Intent starts the panel once the first content is shown (useDeferredRoutePreload), never before it.
+    expect(shell()).toMatch(/const preloadSection = \(section: AdministrationSection\) => \{ void SECTION_PANELS\[section\]\.preload\(\); \};/);
+    expect(shell()).toMatch(/useDeferredRoutePreload\(preloadSection, useAfterFirstData\(\)\)/);
+    expect(shell()).toMatch(/onPointerOver=\{\(\) => preloadOnIntent\(id\)\}/);
+    expect(shell()).toMatch(/onFocus=\{\(\) => preloadOnIntent\(id\)\}/);
   });
 });

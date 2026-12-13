@@ -107,7 +107,12 @@ describe('floor: receipt controls', () => {
     renderCardWithViewer(false);
     await userEvent.click(screen.getByRole('button', { name: 'Preview receipt' }));
 
-    const frame = (await screen.findAllByTitle('receipt.pdf')).find((el) => el.tagName === 'IFRAME');
+    // The viewer is a lazy chunk and the signed link arrives after it: wait for the frame itself.
+    const frame = await waitFor(() => {
+      const found = screen.getAllByTitle('receipt.pdf').find((el) => el.tagName === 'IFRAME');
+      if (!found) throw new Error('receipt frame not shown yet');
+      return found;
+    });
     expect(frame).toHaveAttribute('src', SIGNED_URL);
     expect(h.download.mock.calls[0][0]).toBe(RECEIPT.file_path);
   });

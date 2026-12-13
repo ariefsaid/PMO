@@ -72,7 +72,7 @@ vi.mock('@/pages/Approvals', () => ({ default: function DownloadedApprovals() {
   return <h1>{t('title', 'Approvals ready').toLowerCase()}</h1>;
 } }));
 
-it('the shipped AppRoutes fence holds downloaded Approvals until its namespace is ready', async () => {
+it('the shipped AppRoutes shows downloaded Approvals in the fallback language while its namespace loads, then switches to the catalogue', async () => {
   renders.mockClear();
   authState.loading = false;
   authState.session = { user: { id: 'u1' } };
@@ -89,9 +89,11 @@ it('the shipped AppRoutes fence holds downloaded Approvals until its namespace i
   </QueryClientProvider>);
   await waitFor(() => expect(release).toBeTypeOf('function'));
   try {
-    expect(renders).not.toHaveBeenCalled();
+    // The route renders at once; its words are the built-in ones until the catalogue arrives.
+    expect(await screen.findByRole('heading', { name: 'approvals ready' })).toBeVisible();
+    expect(renders).toHaveBeenCalled();
   } finally {
-    await act(async () => { release({ ok: true, status: 200, json: async () => ({ title: 'Approvals ready' }) }); });
+    await act(async () => { release({ ok: true, status: 200, json: async () => ({ title: 'Approvals from the catalogue' }) }); });
   }
-  expect(await screen.findByRole('heading', { name: 'approvals ready' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'approvals from the catalogue' })).toBeVisible();
 });

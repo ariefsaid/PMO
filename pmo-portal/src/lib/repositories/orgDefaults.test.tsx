@@ -51,7 +51,7 @@ describe('boot-critical orgDefaults repository (P3)', () => {
     expect(getOrgLocaleDefaultsMock).toHaveBeenCalledTimes(1);
   });
 
-  it('starts the organisation defaults read as soon as the session is known, before currentUser resolves', async () => {
+  it('reads the organisation defaults once the profile has resolved, and not before (the profile bootstrap seeds them first)', async () => {
     authState.session = { user: { id: 'u1' } };
     authState.currentUser = null;
 
@@ -61,12 +61,20 @@ describe('boot-critical orgDefaults repository (P3)', () => {
     }
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    const view = render(
       <QueryClientProvider client={client}>
         <Probe />
       </QueryClientProvider>,
     );
 
+    expect(getOrgLocaleDefaultsMock).not.toHaveBeenCalled();
+
+    authState.currentUser = { id: 'u1', org_id: 'org-1', locale: null, number_locale: null, timezone: null };
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <Probe />
+      </QueryClientProvider>,
+    );
     await waitFor(() => expect(getOrgLocaleDefaultsMock).toHaveBeenCalledTimes(1));
   });
 });
