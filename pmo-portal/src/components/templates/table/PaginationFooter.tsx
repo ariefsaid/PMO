@@ -68,7 +68,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
           {pageWindow(page, pageCount, wide ? 1 : 0).map((p, i) => p === 'gap'
             ? <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-muted-foreground">…</span>
             : (
-              <Button key={p} variant={p === page ? 'outline' : 'ghost'} size="sm" className={cell}
+              <Button key={p} variant="ghost" size="sm" className={`${cell} ${p === page ? 'bg-muted font-medium text-foreground' : ''}`}
                 aria-label={t('pagination.page', { defaultValue: 'Page {{page}}', page: p })}
                 aria-current={p === page ? 'page' : undefined} disabled={pagination.disabled} onClick={() => onPageChange(p)}>
                 {p}
