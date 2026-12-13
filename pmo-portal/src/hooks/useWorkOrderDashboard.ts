@@ -27,7 +27,7 @@ export type CostState = 'shown' | 'hidden';
  * direct-cost and budget roll-up for the projects in view, fetched as a batch.
  * Billing needs the invoice view right and cost the plan view right, exactly as on the work-order page.
  */
-export function useWorkOrderDashboard(projectId?: string, costProjectIds?: readonly string[]) {
+export function useWorkOrderDashboard(projectId?: string, costProjectIds?: readonly string[], detailsEnabled = true) {
   const may = usePermission();
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
@@ -46,21 +46,21 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
   const allOrders = useAllWorkOrders(!scoped);
   const projectOrders = useProjectWorkOrders(pid, false);
   // The list's three progress sets arrive in one read (2891); each is handed on like a read of its own.
-  const allProgress = useOrgQuery(['work-order-dashboard', 'progress'], workOrderDashboardRepository.progress, { enabled: !scoped });
+  const allProgress = useOrgQuery(['work-order-dashboard', 'progress'], workOrderDashboardRepository.progress, { enabled: !scoped && detailsEnabled });
   const part = <K extends keyof WorkOrderBoardProgress>(key: K) => ({
     data: allProgress.data?.[key], isPending: allProgress.isPending, isError: allProgress.isError, refetch: allProgress.refetch,
   });
   const allLines = part('lines');
   const allItems = part('items');
   const allAcceptances = part('acceptances');
-  const allBilling = useOrgQuery(['work-order-dashboard', 'billing'], workOrderDashboardRepository.billing, { enabled: !scoped && canBilling });
+  const allBilling = useOrgQuery(['work-order-dashboard', 'billing'], workOrderDashboardRepository.billing, { enabled: !scoped && canBilling && detailsEnabled });
   const projectLines = useProjectWorkOrderLines('');
   const projectItems = useBoqItems('');
   const projectAcceptances = useWorkOrderAcceptances('');
   const projectBilling = useWorkOrderBilling('', false);
-  const steps = useDashboardOpenSteps(projectId, !scoped);
-  const closeout = useOpenCloseoutDue(!scoped);
-  const disciplines = useCostDisciplines(!scoped);
+  const steps = useDashboardOpenSteps(projectId, !scoped && detailsEnabled);
+  const closeout = useOpenCloseoutDue(!scoped && detailsEnabled);
+  const disciplines = useCostDisciplines(!scoped && detailsEnabled);
 
   const orders = scoped ? projectOrders : allOrders;
   const lines = scoped ? projectLines : allLines;
@@ -73,13 +73,13 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     project_name: 'project_name' in o ? (o.project_name as string | null) : null, end_date: o.end_date,
   })), [orders.data]);
 
-  // Costs start with the list, not after it: no project filter means "every work order I may see" (null), asked of the database in the
-  // same round as the list. A project tab or a project filter names its projects up front.
+  // A project tab or filter names its projects up front; the module list uses null for every visible project.
   const costIds = useMemo<readonly string[] | null>(
     () => scoped ? [pid] : costProjectIds ? [...new Set(costProjectIds)].sort() : null,
     [scoped, pid, costProjectIds],
   );
-  const readCosts = !scoped && Boolean(orgId) && canPlan && (costIds === null || costIds.length > 0);
+  const costsEligible = !scoped && Boolean(orgId) && canPlan && (costIds === null || costIds.length > 0);
+  const readCosts = detailsEnabled && costsEligible;
   const costRead = useQuery({
     queryKey: ['work-order-plan-vs-actual', orgId, 'dashboard', costIds ?? 'all', currentUser?.id, currentUser?.role],
     queryFn: () => workOrderFinanceRepository.dashboardCosts(costIds),
@@ -109,6 +109,12 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     isError: projectTable.isError,
     refetch: projectTable.refetch,
     figuresPending: projectTable.isPending,
+    exceptionPending: projectTable.isPending,
+    costPending: canPlan && projectTable.isPending,
+    exceptionError: projectTable.isError,
+    costError: projectTable.isError || projectTable.data?.costError === true,
+    disciplinePending: projectTable.isPending,
+    disciplineError: projectTable.isError,
     figuresError: projectTable.isError || projectTable.data?.costError === true,
     retryFigures: projectTable.refetch,
     canBilling,
@@ -121,9 +127,19 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     isError: orders.isError,
     refetch: () => { void orders.refetch(); },
     /** Figures still arriving: their cells read as loading rather than blank. */
-    figuresPending: lines.isPending || items.isPending || acceptances.isPending || (canBilling && billing.isPending) || (readCosts && costRead.isPending),
-    figuresError: lines.isError || items.isError || acceptances.isError || (canBilling && billing.isError) || steps.isError || (readCosts && costRead.isError),
-    retryFigures: () => { for (const q of [lines, items, acceptances, billing, steps, closeout]) void q.refetch(); if (readCosts) void costRead.refetch(); },
+    figuresPending: lines.isPending || items.isPending || acceptances.isPending || (canBilling && billing.isPending) || (costsEligible && costRead.isPending),
+    exceptionPending: steps.isPending || closeout.isPending,
+    costPending: costsEligible && costRead.isPending,
+    exceptionError: steps.isError || closeout.isError,
+    costError: costsEligible && costRead.isError,
+    disciplinePending: allProgress.isPending || disciplines.isPending,
+    disciplineError: allProgress.isError || disciplines.isError,
+    figuresError: lines.isError || items.isError || acceptances.isError || (canBilling && billing.isError) || steps.isError || closeout.isError || (readCosts && costRead.isError),
+    retryFigures: () => {
+      for (const q of [lines, items, acceptances, billing, steps, closeout]) void q.refetch();
+      if (readCosts) void costRead.refetch();
+      if (disciplines.isError) void disciplines.refetch();
+    },
     canBilling,
     costState,
     disciplines: disciplines.data ?? [],

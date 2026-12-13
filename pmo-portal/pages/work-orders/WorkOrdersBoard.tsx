@@ -100,7 +100,16 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   ) : undefined;
 
   // Cost reads follow the projects in view, so the project filter is applied before the reads are chosen.
-  const all = useWorkOrderDashboard(projectId, !projectId && values.project ? [values.project] : undefined);
+  const [contentPainted, setContentPainted] = useState(false);
+  const needsDetails = values.status === 'late' || values.status === 'over' || Boolean(values.discipline) || values.groupBy === 'discipline';
+  const all = useWorkOrderDashboard(projectId, !projectId && values.project ? [values.project] : undefined, Boolean(projectId) || contentPainted || needsDetails);
+  useEffect(() => {
+    if (projectId || contentPainted || all.isPending || all.isError) return undefined;
+    // Two frames let the list commit and paint before secondary reads start on this route.
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => { secondFrame = requestAnimationFrame(() => setContentPainted(true)); });
+    return () => { cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
+  }, [projectId, contentPainted, all.isPending, all.isError]);
   const { rows, canBilling, costState, disciplines } = all;
   const lists = all.lists ?? EMPTY_WORK_ORDER_LISTS;
   const [actionsRequested, setActionsRequested] = useState(false);
@@ -139,8 +148,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // as on the procurement list, so no view is cut off; the wide row stays as it was.
   const wideViews = useIsDesktop(1280);
   const viewMenuOptions = useMemo(() => wideViews ? viewOptions : viewOptions.map((o) => ({
-    ...o, count: applyWorkOrderListView(rows, { ...EMPTY_WORK_ORDER_LIST_VIEW, status: o.value }).length,
-  })), [wideViews, viewOptions, rows]);
+    ...o, count: (o.value === 'late' && (all.exceptionPending || all.exceptionError)) || (o.value === 'over' && (all.costPending || all.costError))
+      ? undefined : applyWorkOrderListView(rows, { ...EMPTY_WORK_ORDER_LIST_VIEW, status: o.value }).length,
+  })), [wideViews, viewOptions, rows, all.exceptionPending, all.exceptionError, all.costPending, all.costError]);
   const filterDefs = workOrderFilterDefs(t, {
     projects,
     disciplines: usedDisciplines,
@@ -261,7 +271,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         return r.status === 'Closed' && value !== null && value !== undefined ? value : '';
       }, exportType: 'number' as const }] : []),
     { key: 'missing', header: t('missing.title', 'Still missing'), align: 'num', size: 118,
-      cell: (r) => (r.openSteps === 0 && r.late === 0 ? '—' : (
+      cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
           {r.openSteps > 0 && <span className="block whitespace-nowrap">{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
           {r.late > 0 && <span className="block whitespace-nowrap font-medium text-warning-foreground">{t('all.late', '{{count}} late', { count: r.late })}</span>}
@@ -274,7 +284,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark]);
+  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -364,9 +374,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const summary = useMemo(() => workOrderSummaryConfig(scoped, t, {
     canBilling,
     costShown: costState === 'shown',
+    exceptionPending: all.exceptionPending,
+    costPending: all.costPending,
+    exceptionError: all.exceptionError,
+    costError: all.costError,
     activeView: values.status,
     onView: (view) => setFilters({ status: view }),
-  }), [scoped, canBilling, costState, values.status, setFilters, t]);
+  }), [scoped, canBilling, costState, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError]);
 
   // #3278: sort and column visibility are the block's, per person per list.
   const requestedGroupMode = values.groupBy as WorkOrderGroupMode;
@@ -401,7 +415,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const pagination: PaginationState = { page: currentPage, pageSize, onPageChange: setPage };
 
-  const state = all.isPending ? 'loading' : all.isError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
+  const filterPending = (values.status === 'late' && all.exceptionPending) || (values.status === 'over' && all.costPending) || (Boolean(values.discipline) && all.disciplinePending);
+  const filterError = (values.status === 'late' && all.exceptionError) || (values.status === 'over' && all.costError) || (Boolean(values.discipline) && all.disciplineError);
+  const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
       sectionNavigation={sectionNavigation}
@@ -414,7 +430,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       summary={rows.length > 0 ? summary : undefined}
       exportImport={{
         content: <>
-          <ExportButton rows={sorted} columns={exportColumns} entity="WorkOrders" />
+          <ExportButton rows={sorted} columns={exportColumns} entity="WorkOrders" disabled={all.figuresPending || all.exceptionPending} />
           {importProject && importCurrency && <React.Suspense fallback={null}><WorkOrderImport projectId={importProject} currency={importCurrency} projectManagerId={projectManagerId} /></React.Suspense>}
         </>,
       }}
@@ -504,7 +520,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         compactRows
         cardBelow={640}
         state={state}
-        onRetry={() => all.refetch()}
+        onRetry={() => { if (filterError) all.retryFigures(); else all.refetch(); }}
         errorTitle={t('all.error', "Couldn't load your work orders")}
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches your search') : t('all.empty', 'You have no work orders yet')}

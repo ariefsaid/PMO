@@ -9,5 +9,8 @@ describe('RecordDateActivity', () => {
     expect(within(activity).getByText('Dates available on this record.')).toBeInTheDocument();
     expect(within(activity).getByText('Asset added')).toBeInTheDocument();
     expect(within(activity).getByText('13 Dec')).toBeInTheDocument();
+    const icon = activity.querySelector('svg[data-icon="cal"]');
+    expect(icon).toBeInTheDocument();
+    expect(icon?.querySelector('path, rect, line')).toBeInTheDocument();
   });
 });

@@ -141,6 +141,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
     expect(within(screen.getByTestId('approvals-waiting-work_order_issue')).getByRole('link', { name: 'WO-9 · Roof' })).toHaveAttribute('href', '/work-orders/w1');
     expect(within(screen.getByLabelText('Approvals scope')).getByText('All pending').closest('[role="tab"], button')).toHaveTextContent('2');
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
+    expect(screen.queryByText(/don't have access to approvals/i)).toBeNull();
   });
 
   it('JOB-WAIT-1 a delivery to confirm has its own scope and shows alone', () => {
