@@ -1,3 +1,4 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import { Table } from '@/src/components/shadcn/table';
 import { TableFrame } from '@/src/components/templates/table';
 import { Input } from '@/src/components/shadcn/input';
@@ -491,7 +492,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
               )}
             </Table>
           </TableFrame>
-          <ul className="divide-y divide-border rounded-md border border-border bg-card sm:hidden" data-testid="budget-distribution-phone-rows">
+          <FramedList surface className="sm:hidden" data-testid="budget-distribution-phone-rows">
             {resolved.categories.map((category) => {
               const override = overrideValues[category.category];
               const rowMethod = override?.method ?? method;
@@ -585,7 +586,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                 </li>
               );
             })}
-          </ul>
+          </FramedList>
 
           {error && <StatusNotice tone="error" role="alert">{error}</StatusNotice>}
           {review && (
