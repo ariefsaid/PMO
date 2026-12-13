@@ -49,10 +49,10 @@ describe('SafetySummary', () => {
     const figure = screen.getByTestId('safety-figure-safeMinutes');
     expect(figure.closest('[data-band-value-line]')).toHaveClass('whitespace-nowrap');
     const count = screen.getByTestId('safety-figure-daysWithoutRecord');
-    // In the joined strip a tile's action follows its figure on the same scrolling line, never inside the figure.
+    // The action sits below the figure, outside its scrolling line, so a long figure never pushes it out of view.
     expect(screen.getByTestId('safety-drill-daysWithoutRecord')).toBeInTheDocument();
     expect(count).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
-    expect(count.closest('[data-band-value-line]')).toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
+    expect(count.closest('[data-band-value-line]')).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
   });
 
   it('shows configured targets beside figures, including zero, and leaves unset targets unlabelled', () => {
