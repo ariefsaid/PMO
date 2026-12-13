@@ -34,7 +34,7 @@ const contracts = [
   { domain: 'issueClosingReport', module: './issueClosingReport', exported: 'issueClosingReportRepository' },
   { domain: 'incidentType', module: './incidentTypes', exported: 'incidentTypeRepository' },
   { domain: 'comment', module: './comments', exported: 'commentRepository' },
-  { domain: 'milestone', module: './workOrders', exported: 'milestoneRepository' },
+  { domain: 'milestone', module: './milestones', exported: 'milestoneRepository' },
   { domain: 'workOrder', module: './workOrders', exported: 'workOrderRepository' },
   { domain: 'progressBilling', module: './workOrders', exported: 'progressBillingRepository' },
   { domain: 'rateCatalogue', module: './rateCatalogue', exported: 'rateCatalogueRepository' },
