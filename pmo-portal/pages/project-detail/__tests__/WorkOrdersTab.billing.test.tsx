@@ -187,6 +187,16 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
       expect(h.listOptions).toHaveBeenCalledWith('group');
     });
   });
+  it('#3512 opens a new claim after loading its form', async () => {
+    h.projectBilling = { data: {
+      currency: 'USD', contractNet: 500_000, workBilled: 0, dpBilled: 0, dpRecovered: 0, notSubmitted: 0,
+      assessment: null, claimedByBoqItem: {}, assessedByBoqItem: {}, earnedValue: 0, contractLines: [],
+    }, isPending: false, isError: false, refetch: vi.fn() };
+    renderTab();
+    await userEvent.click(screen.getByRole('button', { name: 'New claim' }));
+    expect(await screen.findByLabelText('Bills', {}, { timeout: 10_000 })).toHaveValue('');
+  });
+
   it('opens a claim from the project SPK action link', async () => {
     h.projectBilling = { data: {
       currency: 'USD', contractNet: 500_000, workBilled: 0, dpBilled: 0, dpRecovered: 0, notSubmitted: 0,
