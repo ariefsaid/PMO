@@ -268,6 +268,7 @@ describe('AC-W3-N1: VI form does not offer "Paid" status; Mark as Paid is the so
 
     // The inline capture form should be visible
     const viStatusSelect = screen.getByTestId('vi-status-select');
+    expect(viStatusSelect).toHaveAccessibleName('Invoice status');
     const options = within(viStatusSelect).getAllByRole('option');
     const optionValues = options.map((o) => (o as HTMLOptionElement).value);
 

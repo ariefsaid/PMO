@@ -213,8 +213,7 @@
     "return <li key={variation.id} data-testid={`po-variation-${variation.id}`} className=\"flex flex-col gap-2 rounded-md border border-border p-2.5 text-sm\">": 1
   },
   "pmo-portal/pages/procurement/ProcurementDecisionZone.tsx": {
-    "className=\"rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1,
-    "className=\"h-8 w-40 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+    "className=\"rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
   },
   "pmo-portal/pages/procurement/ProcurementHeaderEdit.tsx": {
     "<div role=\"alert\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1
