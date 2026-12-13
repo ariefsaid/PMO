@@ -25,7 +25,7 @@ const h = vi.hoisted(() => {
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
 
-import { listProjectManagers, listOrgProfiles } from './profiles';
+import { listProjectManagers, listOrgProfiles, listOrgProfileNames } from './profiles';
 
 beforeEach(() => {
   h.from.mockClear();
@@ -74,4 +74,11 @@ describe('AC-TASK-008 listOrgProfiles (assignee picker source)', () => {
     h.result.value = { data: null, error: { message: 'kaboom' } };
     await expect(listOrgProfiles()).rejects.toThrow('kaboom');
   });
+});
+
+it('reads only profile IDs and names for a display lookup', async () => {
+  h.result.value = { data: [{ id: 'u1', full_name: 'Dana Eng' }], error: null };
+  expect(await listOrgProfileNames()).toEqual([{ id: 'u1', full_name: 'Dana Eng' }]);
+  expect(h.select).toHaveBeenCalledExactlyOnceWith('id,full_name');
+  expect(h.calls.from).toEqual(['profiles']);
 });

@@ -21,7 +21,7 @@ import { buildConfirmation, emptyHandover, isHandoverComplete, type HandoverValu
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useMyStockLocations, useMySupervisedSites, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
@@ -71,7 +71,7 @@ const StockTransferDetail: React.FC = () => {
   const tags = useStockTags(true);
   const warehouses = useStockWarehouses(true);
   const units = useStockUnits(true);
-  const profiles = useAssignableProfiles();
+  const profiles = useProfileNames();
   const mineLocations = useMyStockLocations();
   const supervisedSites = useMySupervisedSites();
   const may = usePermission();

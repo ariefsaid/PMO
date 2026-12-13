@@ -26,6 +26,8 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 const workOrderRead = vi.hoisted(() => vi.fn());
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (...a: unknown[]) => { workOrderRead(...a); return { data: null }; } }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'me', full_name: 'Eka Engineer' }], isPending: false, isError: false }) }));
+const nameLookup = vi.hoisted(() => vi.fn(() => ({ data: [{ id: 'me', full_name: 'Eka Engineer' }] })));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: nameLookup }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 
 import StockDocumentDetail from './StockDocumentDetail';
@@ -433,6 +435,7 @@ it('shows who uploaded the file and when', async () => {
   await screen.findByRole('button', { name: 'Slip' });
   const entry = screen.getByRole('button', { name: 'Slip' }).closest('li')!;
   expect(within(entry).getByText(/Eka Engineer/)).toBeInTheDocument();
+  expect(nameLookup).toHaveBeenCalled();
   expect(within(entry).getByText(/2026/)).toBeInTheDocument();
 });
 
