@@ -39,6 +39,11 @@ export const FramedListItem = React.forwardRef<HTMLLIElement, React.LiHTMLAttrib
   )} {...props} />;
 });
 
+/** An inline framed list entry that keeps a label and its remove action together. */
+export const RemovableListItem: React.FC<React.LiHTMLAttributes<HTMLLIElement> & { compact?: boolean }> = ({ compact = false, className, ...props }) => (
+  <li className={cn('flex items-center rounded-md border border-border', compact ? 'gap-1 px-2 py-1' : 'gap-2 bg-secondary/40 px-2.5 py-1.5 text-sm', className)} {...props} />
+);
+
 /** A progress row keeps its actions on a separate line where the label needs the space. */
 export function FramedProgressRow({ progress, actions, current = false, children, className, ...props }: React.LiHTMLAttributes<HTMLLIElement> & {
   progress: React.ReactNode;

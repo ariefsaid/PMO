@@ -1,9 +1,18 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FramedList, FramedListItem, FramedProgressRow, ListFrame } from './FramedList';
+import { FramedList, FramedListItem, FramedProgressRow, ListFrame, RemovableListItem } from './FramedList';
 
 describe('FramedList', () => {
+  it('keeps removable entries and their actions in the list', () => {
+    render(<ul><RemovableListItem><span>Task A</span><button>Remove task</button></RemovableListItem><RemovableListItem compact><span>Finance</span><button>Remove role</button></RemovableListItem></ul>);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveClass('bg-secondary/40', 'gap-2');
+    expect(rows[1]).toHaveClass('gap-1', 'px-2');
+    expect(rows[0]).toContainElement(screen.getByRole('button', { name: 'Remove task' }));
+    expect(rows[1]).toContainElement(screen.getByRole('button', { name: 'Remove role' }));
+  });
+
   it('keeps grouped list content and its accessible name in one surface', () => {
     render(<ListFrame clip role="list" aria-label="Names"><div role="listitem">Engineer</div></ListFrame>);
     const list = screen.getByRole('list', { name: 'Names' });

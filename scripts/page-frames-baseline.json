@@ -32,14 +32,8 @@
   "pmo-portal/pages/project-detail/TimeAndMaterials.tsx": {
     "&& <div className=\"mt-3 rounded-md border border-border bg-secondary/40 p-3\">": 1
   },
-  "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
-    "{row.hiddenFrom.map((k) => <li key={k} className=\"flex items-center gap-1 rounded-md border border-border px-2 py-1\">": 1
-  },
   "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
     "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1
-  },
-  "pmo-portal/pages/project-detail/tabs/TaskFormModal.tsx": {
-    "className=\"flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm\"": 1
   },
   "pmo-portal/pages/project-detail/tabs/TaskGroupsPanel.tsx": {
     "className=\"mx-[var(--panel-inset)] mb-3 rounded-lg border border-border bg-surface\"": 1
