@@ -14,6 +14,7 @@ import { FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ProgressBar, type ProgressTone } from './ProgressBar';
 import { ICON_TONE } from './iconTone';
 import { LIST_BAND_CLASS, LIST_BAND_CELL_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
+import { DASHBOARD_TILE_ROW_CLASS } from '@/src/components/templates/DashboardPage';
 
 // Re-exported (not duplicated) from the pure sibling file (see KPITile.types.ts doc comment) —
 // still the single source of truth `registry.ts`'s `satisfies` drift guard relies on.
@@ -146,6 +147,8 @@ export interface KPIRowProps {
   framed?: boolean;
   /** Place captions beneath band values rather than beside them. */
   stackCaptions?: boolean;
+  /** Size dashboard tiles for the number of figures that are visible. */
+  dashboardCount?: number;
 }
 
 /**
@@ -153,13 +156,15 @@ export interface KPIRowProps {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false, framed = false, stackCaptions = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, band = false, framed = false, stackCaptions = false, dashboardCount }) => (
   <section
     aria-label={ariaLabel}
     tabIndex={band ? 0 : undefined}
     className={cn(
       band ? LIST_BAND_CLASS : 'grid min-w-0 items-stretch gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       band && framed && 'rounded-lg border border-border',
+      dashboardCount !== undefined && DASHBOARD_TILE_ROW_CLASS,
+      dashboardCount !== undefined && (dashboardCount <= 1 ? 'grid-cols-1' : dashboardCount === 2 ? 'grid-cols-2' : 'grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr'),
       className,
     )}
   >

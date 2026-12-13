@@ -1,3 +1,4 @@
+import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
@@ -164,7 +165,7 @@ const Companies: React.FC = () => {
     {
       key: 'name',
       header: t('companies.columns.name', 'Company'),
-      lead: () => <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground"><Icon name="companies" /></span>,
+      lead: () => <RecordHeaderIcon variant="quiet"><Icon name="companies" /></RecordHeaderIcon>,
       cell: (c) => {
         const detail = detailsByCompany.get(c.id)?.contacts[0]?.name.trim()
           || (c.short_name?.trim() && c.short_name.trim() !== c.name ? c.name : c.address?.trim() || c.vendor_code?.trim() || c.client_number_segment?.trim());

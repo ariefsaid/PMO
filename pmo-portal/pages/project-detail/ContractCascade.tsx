@@ -257,7 +257,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {contractTools && <div className="mb-4 min-w-0">{contractTools}</div>}
           {isCascadeError && <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
-          <ListFigureBandFrame as="ol" className="rounded-md border border-border" aria-label={t('projectDetail.cascade.title', 'Contract')}>
+          <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
             <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
               <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={percent(ordered)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />

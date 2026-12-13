@@ -9,10 +9,19 @@ export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col
 export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
 /** The same joined frame for custom figure cells that need richer content. */
-export function ListFigureBandFrame({ as: Element = 'div', className, children, ...props }: React.HTMLAttributes<HTMLElement> & { as?: 'div' | 'ol' }) {
-  return <Element data-figure-band-frame tabIndex={0} className={cn(LIST_BAND_CLASS, className)} {...props}>{children}</Element>;
+export function ListFigureBandFrame({ as: Element = 'div', framed = false, className, children, ...props }: React.HTMLAttributes<HTMLElement> & { as?: 'div' | 'ol'; framed?: boolean }) {
+  return <Element data-figure-band-frame tabIndex={0} className={cn(LIST_BAND_CLASS, framed && 'rounded-md border border-border', className)} {...props}>{children}</Element>;
 }
 
+/** A clipped outer frame for a figure band with optional toolbar or other content. */
+export function FigureBandPanel({ children }: { children: React.ReactNode }) {
+  return <div className="overflow-hidden rounded-lg border border-border bg-card">{children}</div>;
+}
+
+/** A shared responsive row for multiple figure groups. */
+export function ListFigureBandComposition({ children }: { children: React.ReactNode }) {
+  return <div data-testid="list-page-figure-cards" className="grid grid-cols-2 sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr">{children}</div>;
+}
 export interface ListBandItem extends StatTile {
   key: React.Key;
   onClick?: () => void;
@@ -23,7 +32,7 @@ export interface ListBandItem extends StatTile {
 }
 
 /** Equal list figures wrap on phones and share one row on wider screens. */
-export function ListFigureBand({ items, className }: { items: ListBandItem[]; className?: string }) {
+export function ListFigureBand({ items, className, framed = false }: { items: ListBandItem[]; className?: string; framed?: boolean }) {
   const unknown = (item: ListBandItem) => item.unavailableReason != null || item.value == null;
   const inScope = useFigureReport(items.filter(unknown).map<HiddenFigure>((item) => ({
     label: typeof item.label === 'string' ? item.label : '', reason: item.unavailableReason ?? '',
@@ -31,7 +40,7 @@ export function ListFigureBand({ items, className }: { items: ListBandItem[]; cl
   })), items.filter((item) => item.help && !unknown(item)).map((item) => ({ label: typeof item.label === 'string' ? item.label : '', text: item.help! })));
   const visible = inScope ? items.filter((item) => !unknown(item)) : items;
   if (!visible.length) return null;
-  return <ListFigureBandFrame data-testid="list-figure-band" className={className}>
+  return <ListFigureBandFrame data-testid="list-figure-band" className={className} framed={framed}>
     {visible.map((item) => {
       const content = <>
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>

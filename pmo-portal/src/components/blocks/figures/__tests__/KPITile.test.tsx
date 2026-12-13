@@ -7,6 +7,13 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
+  it('sizes dashboard figures to the number of visible tiles', () => {
+    const { rerender } = render(<KPIRow dashboardCount={1} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1');
+    rerender(<KPIRow dashboardCount={3} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-2', 'min-[900px]:grid-flow-col');
+  });
+
   it('can place a band caption below the value without losing the value or its action', () => {
     render(<KPIRow band stackCaptions aria-label="Figures"><KPITile tone="blue" label="Earned" value="$12.4M" caption="This month $0" footerContent={<button>Details</button>} testId="earned" /></KPIRow>);
     const tile = screen.getByTestId('earned');

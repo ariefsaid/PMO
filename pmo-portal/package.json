@@ -45,7 +45,7 @@
     "check:retention": "node ../scripts/check-retention.mjs && node ../scripts/check-retention.mjs --self-test",
     "check:module-completeness": "node ../scripts/check-module-completeness.mjs && node ../scripts/check-module-completeness.mjs --self-test",
     "check:colour-tokens": "node ../scripts/check-colour-tokens.mjs --self-test && node ../scripts/check-colour-tokens.mjs",
-    "check:ui-library": "node ../scripts/check-ui-library.mjs --self-test && node ../scripts/check-ui-library.mjs",
+    "check:ui-library": "node ../scripts/check-ui-library.mjs --self-test && node ../scripts/check-ui-library.mjs && node ../scripts/check-page-frames.mjs --self-test && node ../scripts/check-page-frames.mjs",
     "check:catalog": "node ../scripts/check-catalog.mjs --self-test && node ../scripts/check-catalog.mjs",
     "check:screen-imports": "node ../scripts/check-screen-imports.mjs --self-test && node ../scripts/check-screen-imports.mjs",
     "check:read-state": "node ../scripts/check-read-state.mjs && node ../scripts/check-read-state.mjs --self-test",

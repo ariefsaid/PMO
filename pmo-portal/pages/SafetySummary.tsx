@@ -1,3 +1,5 @@
+import { FigureBandPanel } from '@/src/components/templates/ListFigureBand';
+import { ToolbarRow } from '@/src/components/templates/ToolbarRow';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -78,15 +80,15 @@ const SafetySummary: React.FC = () => {
     <ListPage
       dashboard
       title={t('summary.title', 'Safety summary')}
-      summary={<div className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="flex flex-wrap items-end gap-3 border-b border-border p-3 print:hidden">
+      summary={<FigureBandPanel>
+        <ToolbarRow variant="filters">
           <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
           {!client && <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }}
             options={[{ value: '', label: t('summary.allProjects', 'All projects') }, ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />}
           {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
-        </div>
+        </ToolbarRow>
         {tiles}
-      </div>}
+      </FigureBandPanel>}
       primaryAction={client
         ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
         : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}

@@ -66,7 +66,7 @@ until their move lands.
 | `Icon` | Block | A named icon with the app's existing size and accessibility defaults | A control or label needs an icon | `pages/Companies.tsx` |
 | `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |
 | `ListPageSummary` | Page template | The summary strip above a list toolbar, including clickable exception counts and figures | `ListPage` renders its summary band | `pages/work-orders/WorkOrdersBoard.tsx` |
-| `ListFigureBand` | Page template | Equal-width figure cells with labels, context below the figure and optional filter actions; cells wrap into two columns on narrow screens | A list shows summary figures in its frame | `pages/projects/ProjectsFinding.tsx` |
+| `ListFigureBand` | Page template | Equal-width figure cells with optional filter actions and an optional frame. `ListFigureBandFrame` supports custom cells, `FigureBandPanel` encloses a band with a toolbar, and `ListFigureBandComposition` joins figure groups | A list shows summary figures in its frame | `pages/projects/ProjectsFinding.tsx` |
 | `ListBody` | Page template | The body region of a list page: qualifying notes above the list, the list itself, its footnote, and following sections (`CardGrid` lays out record cards) | A list page wraps its table, cards, notes, and footnote | `pages/Companies.tsx` |
 | `PageHeader` | Page template | The page title row: title, optional count chip, one help popover, and one primary action on the right | A screen starts with a title row outside `ListPage` or `RecordShell` | `pages/ManagementPack.tsx` |
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
@@ -88,6 +88,10 @@ until their move lands.
 |---|---|---|---|---|
 | `Toast` | Block | Announces brief notices and persistent warnings in a stack | An action needs feedback | `pages/Companies.tsx` |
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
+| `RecordHeaderIcon` | Block | The record identity's decorative icon, with a quiet outlined option | A list row uses the record header's icon | `pages/Companies.tsx` |
+| `ToolbarRow` | Page template | The dividing toolbar row for filters or tabs; `ToolbarPanel` supplies the enclosing library card | A framed list or figure band needs a toolbar | `pages/stock/StockSetup.tsx` |
+| `SettingsContentFrame` | Page template | The settings editor's optional framed content area | Settings content needs a single frame | `pages/Administration.tsx` |
+| `FigureDetailsGrid` | Page template | Responsive definition-list layouts for receipt and contract-to-payment details | A record shows related figure details | `pages/project-detail/ProjectBlocks.tsx` |
 | `ActivityPanel` | Block | The side panel of a record page: a titled card with a count, one muted line, a scrolling list of events and an optional footer | A record page shows its activity or notes beside the tabs, in the `sidePanel` slot of `RecordShell` | `pages/ProcurementDetails.tsx` |
 | `RecordDateActivity` | Block | A dated event already available on a record, with its source described in an activity panel | A record has a date but no complete change history | `pages/IncidentDetail.tsx` |
 | `RecordEmptyState` | Block | A centered icon, title, explanation and optional action | A record section has no rows or its source has not reported them | `pages/incoming-payments/ReceiptRecord.tsx` |

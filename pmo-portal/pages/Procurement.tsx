@@ -34,7 +34,7 @@ import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen }
 import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
-import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
+import { ListFigureBand, ListFigureBandComposition } from '@/src/components/templates/ListFigureBand';
 import { procurementFilterDefs, procurementExportColumns } from './procurement/list/procurementListConfig';
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -659,7 +659,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
       summaryPortal={hasStageBand}
-      summary={tab !== 'orphans' && ready && showCards && !hasStageBand ? <div data-testid="list-page-figure-cards" className="grid grid-cols-2 sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr">{extraCards}{positionFigures}</div> : undefined}
+      summary={tab !== 'orphans' && ready && showCards && !hasStageBand ? <ListFigureBandComposition>{extraCards}{positionFigures}</ListFigureBandComposition> : undefined}
       summaryFlush
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {

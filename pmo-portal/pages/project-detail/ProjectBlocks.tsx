@@ -1,3 +1,4 @@
+import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import React, { useMemo, useState } from 'react';
@@ -217,7 +218,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
           : pos.hasBudget && pos.budgetComparisonKnown && pos.budget !== null
             ? t('projectDetail.money.ofBudget', 'of {{amount}} budget', { amount: tile(Number(pos.budget)) }) : undefined,
       }))} />
-      <dl className="mt-4 grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 @lg:grid-cols-4 @lg:gap-x-6" aria-label={t('projectDetail.money.cascadeLabel', 'Contract to payment')}>
+      <FigureDetailsGrid variant="cascade" aria-label={t('projectDetail.money.cascadeLabel', 'Contract to payment')}>
         {figures.filter((step) => step.key !== 'contract' && step.key !== 'spent').map((step) => {
           // A share under a zero says nothing; known zeros keep their figure but lose the caption.
           const pct = step.key === 'received' || step.value === 0 ? null : share(step.value);
@@ -233,7 +234,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
             </div>
           );
         })}
-      </dl>
+      </FigureDetailsGrid>
       </div>
       {marginAmount !== null && (
         <dl className="mt-4 flex min-w-0 flex-wrap gap-x-8 gap-y-3 border-t border-border/70 pt-3">

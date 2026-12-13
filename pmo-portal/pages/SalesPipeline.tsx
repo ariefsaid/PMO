@@ -1,3 +1,4 @@
+import { FigureBandPanel } from '@/src/components/templates/ListFigureBand';
 import React, { useMemo, useState } from 'react';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -31,11 +32,11 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
 
 const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card"><KPIRow band>
+    <FigureBandPanel><KPIRow band>
       <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />} unavailableReason={figures.weighted === null ? unavailable : undefined} />
       <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} testId="pipeline-open-value" value={figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>} unavailableReason={figures.open === null ? unavailable : undefined} footerContent={<span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span>} />
       <KPITile icon="clock" tone="amber" label={t('sales:options.needsYou', 'Needs attention')} value={attentionCount} />
-    </KPIRow></div>
+    </KPIRow></FigureBandPanel>
   );
 };
 

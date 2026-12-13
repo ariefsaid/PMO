@@ -1,0 +1,484 @@
+{
+  "pmo-portal/pages/Administration.tsx": {
+    "className=\"h-11 w-full rounded-md border border-input bg-card px-3 text-[16px] font-semibold\"": 1,
+    "className=\"flex items-start gap-2.5 rounded-lg border border-border bg-secondary/35 px-3.5 py-3 text-control text-muted-foreground\"": 1
+  },
+  "pmo-portal/pages/AdministrationCredits.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1,
+    "<div className=\"flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-4\">": 1
+  },
+  "pmo-portal/pages/AdministrationFeatures.tsx": {
+    "<div className=\"hidden overflow-x-auto rounded-lg border border-border bg-card @min-[722px]:block\">": 1,
+    "<section key={group.id} aria-label={groupLabel(t, group.id)} className=\"min-w-0 overflow-hidden rounded-lg border border-border bg-card\">": 1,
+    "<section aria-label={t('console.coreHeading', 'Core modules (never switchable)')} className=\"rounded-lg border border-border bg-card p-3\">": 1,
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/Approvals.tsx": {
+    "className=\"space-y-2 rounded-lg border border-border bg-card p-4\"": 1,
+    "className=\"mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-waiting-surface px-4 py-3\"": 1
+  },
+  "pmo-portal/pages/BillingBoard.tsx": {
+    "className=\"block min-h-11 rounded-md border border-border bg-card p-3 text-control hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2\"": 1
+  },
+  "pmo-portal/pages/BillingBoardWorkOrderSteps.tsx": {
+    "return <li key={id} className=\"rounded-md border border-border bg-card p-3 text-control\">": 1
+  },
+  "pmo-portal/pages/BillingPlan.tsx": {
+    "<section aria-label={t('billingPlan.summary', 'Month summary')} data-testid=\"billing-plan-summary\" className=\"sticky top-0 z-10 mb-4 rounded-md border border-border bg-card p-3\">": 1
+  },
+  "pmo-portal/pages/BudgetProjection.tsx": {
+    "className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\" />": 1
+  },
+  "pmo-portal/pages/Calendar.tsx": {
+    "<div className=\"mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control\">": 1
+  },
+  "pmo-portal/pages/Companies.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/Contacts.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 2
+  },
+  "pmo-portal/pages/FinancialStatements.tsx": {
+    "<section className=\"min-w-0 rounded-lg border border-border bg-card p-4\" aria-labelledby=\"financial-statements-access-title\">": 1
+  },
+  "pmo-portal/pages/IncidentDetail.tsx": {
+    "<div role=\"status\" data-testid=\"incident-escalated\" className=\"mb-4 rounded-lg border border-border bg-card p-3 text-control\">": 1
+  },
+  "pmo-portal/pages/IncomingPayments.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/ManagementPack.tsx": {
+    "<div role=\"alert\" aria-live=\"assertive\" className=\"flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3.5\">": 1,
+    "className=\"mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive-text\"": 1
+  },
+  "pmo-portal/pages/MasterData.tsx": {
+    "<div role=\"status\" className=\"mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control\">": 1,
+    "<section key={w.id} role=\"group\" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className=\"rounded-lg border border-border bg-card p-3\">": 1
+  },
+  "pmo-portal/pages/MaterialRequestDetail.tsx": {
+    "primaryAction={canDecide ? <MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex gap-2 border-t border-border bg-card p-3 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0\"><Button variant=\"primary\" onClick={() => setDialog({ kind: 'approve' })}><Icon name=\"check\" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>": 1
+  },
+  "pmo-portal/pages/MaterialRequestNew.tsx": {
+    "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1,
+    "<div key={l.key} className=\"space-y-2 rounded-md border border-border p-3\" data-testid=\"mrq-line\">": 1
+  },
+  "pmo-portal/pages/MaterialRequests.tsx": {
+    "headerSecondaryActions={<Link to=\"/material-requests/settings\" className=\"inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-control text-primary-text hover:bg-accent\"><Icon name=\"admin\" />{t('list.settings', 'Approval settings')}</Link>}": 1
+  },
+  "pmo-portal/pages/Meetings.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/Procurement.tsx": {
+    "{tab !== 'orphans' && isPending && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" shape=\"table\" columns={6} rows={6} /></div>}": 1,
+    "orphanQuery.isPending ? <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" shape=\"table\" rows={5} /></div>": 1,
+    ": projectQueryForOrphans.isPending ? <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" shape=\"table\" rows={5} /></div>": 1
+  },
+  "pmo-portal/pages/ProcurementCreate.tsx": {
+    "<div role=\"alert\" className=\"mb-4 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1
+  },
+  "pmo-portal/pages/ProcurementDetails.tsx": {
+    "<textarea data-testid=\"procurement-notes-input\" value={notesInput} onChange={(event) => setNotesInput(event.target.value)} rows={2} className=\"mt-1 block w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring\" />": 1,
+    "mutationError && <p key=\"error\" role=\"alert\" data-testid=\"procurement-mutation-error\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">{mutationError}</p>,": 1,
+    "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1,
+    "<MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-40 border-t border-border bg-card p-3 shadow-[0_-2px_10px_hsl(var(--foreground)/0.06)] sm:hidden\">": 1
+  },
+  "pmo-portal/pages/ProjectBudget.tsx": {
+    "<div role=\"alert\" className=\"rounded-md border border-warning/40 bg-warning/[0.07] px-3 py-3 text-sm text-foreground\" data-testid=\"budget-authoring-recovery\">": 1,
+    "<div role=\"alert\" className=\"rounded-lg border border-warning/30 bg-warning/[0.07] px-3.5 py-3 text-sm text-foreground\">": 2,
+    "{canViewBudgetEnforcement && <details className=\"rounded-lg border border-border bg-card p-3 sm:p-4\">": 1
+  },
+  "pmo-portal/pages/Projects.tsx": {
+    "<div data-testid=\"projects-loading\" className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/SalesInvoices.tsx": {
+    "<div role=\"alert\" className=\"mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm\">": 1,
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/SalesPipeline.tsx": {
+    "<details data-testid=\"sales-phone-summary-details\" className=\"mt-4 rounded-lg border border-border bg-card px-4 py-3\">": 1
+  },
+  "pmo-portal/pages/Timesheets.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\" data-testid=\"timesheets-loading\">": 1
+  },
+  "pmo-portal/pages/ViewBuilderPage.tsx": {
+    "className=\"mb-4 rounded-md border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-[13px] text-destructive-text\"": 1,
+    "<div role=\"alert\" className=\"mb-4 rounded-md border border-warning/30 bg-warning/[0.07] px-3.5 py-3 text-[13px]\">": 2
+  },
+  "pmo-portal/pages/YourPlan.tsx": {
+    "<div data-testid=\"your-plan-features-card\" className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/admin/BudgetAccountMap.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/admin/CostAttributionRuleForm.tsx": {
+    "<div className=\"mt-2 max-h-64 overflow-auto rounded-md border border-border\">": 1
+  },
+  "pmo-portal/pages/admin/ExpenseAccountMap.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/admin/IssueClosingReportSettings.tsx": {
+    "<ul className=\"divide-y divide-border border border-border rounded-control bg-card\">": 1
+  },
+  "pmo-portal/pages/admin/OrderJobRolesSection.tsx": {
+    "<ul className=\"divide-y divide-border rounded-md border border-border\">": 1
+  },
+  "pmo-portal/pages/admin/RenameRows.tsx": {
+    "<div role=\"list\" aria-label={label} className=\"min-w-0 rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/admin/SiteCheckpointTemplate.tsx": {
+    "<li key={i} className=\"rounded-md border border-border p-3\" data-testid={`checkpoint-item-${i}`}>": 1
+  },
+  "pmo-portal/pages/admin/SpendApprovers.tsx": {
+    "<ul className=\"divide-y divide-border rounded-lg border border-border\">": 1
+  },
+  "pmo-portal/pages/admin/WorkOrderCloseoutTemplate.tsx": {
+    "<fieldset aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })} className=\"rounded-md border border-border p-3\">": 1
+  },
+  "pmo-portal/pages/approvals/ApprovalQueue.tsx": {
+    "className={[\n          'w-full min-w-0 flex-1 rounded-lg border px-3 py-3 text-left transition-colors',\n          selected ? 'border-foreground/20 bg-secondary/70' : 'border-transparent hover:border-border hover:bg-secondary/40',\n        ].join(' ')}": 1,
+    "className={[\n        'min-w-0 flex-1 rounded-lg border px-3 py-3 text-left transition-colors',\n        selected ? 'border-foreground/20 bg-secondary/70' : 'border-transparent hover:border-border hover:bg-secondary/40',\n      ].join(' ')}": 1,
+    "<ListState variant=\"loading\" rows={2} className=\"rounded-lg border border-border/70 p-0\" />": 1
+  },
+  "pmo-portal/pages/approvals/ProcurementApprovalRow.tsx": {
+    "className=\"flex items-baseline justify-between gap-3 rounded-lg border border-border/70 px-3 py-2 text-control\"": 1
+  },
+  "pmo-portal/pages/approvals/PushAttentionSection.tsx": {
+    "className=\"flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5\"": 1
+  },
+  "pmo-portal/pages/approvals/ReopenableApprovedSection.tsx": {
+    "<details open={!hasPending} className=\"rounded-lg border border-border/70 px-3 py-2\">": 1,
+    "className=\"flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5\"": 1,
+    "className=\"h-8 rounded-md border border-border px-3 text-control font-medium hover:bg-accent\"": 1,
+    "className=\"h-8 rounded-md border border-border px-3 text-control font-medium hover:bg-accent disabled:opacity-50\"": 1
+  },
+  "pmo-portal/pages/approvals/SalesInvoiceApprovalRow.tsx": {
+    "<div key={f.label} className=\"min-w-0 rounded-lg border border-border/70 px-3 py-2\">": 1,
+    "<li key={i} className=\"flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-border/70 px-3 py-2 text-control\">": 1,
+    "<div id={panelId} className=\"mx-3.5 mb-3 rounded-lg border border-border bg-secondary/20 p-3\">": 1
+  },
+  "pmo-portal/pages/company/AccountActivityCard.tsx": {
+    "<p className=\"rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground\">": 1
+  },
+  "pmo-portal/pages/company/CompanyFormModal.tsx": {
+    "className=\"mb-4 flex gap-2.5 rounded-md border border-warning/40 bg-warning/[0.07] px-3.5 py-3\"": 1
+  },
+  "pmo-portal/pages/contact/ContactActivityPanel.tsx": {
+    "<p className=\"rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground\">": 1,
+    "<form onSubmit={onSubmit} className=\"mt-5 flex flex-col gap-3 rounded-md border border-border bg-card p-3\">": 1
+  },
+  "pmo-portal/pages/crews/AttendanceTick.tsx": {
+    "className=\"block min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1 file:text-sm file:font-medium\" />": 1
+  },
+  "pmo-portal/pages/equipment/EquipmentAvailability.tsx": {
+    "<summary className=\"touch-target inline-flex cursor-pointer items-center rounded-md border border-border px-3\">{metricAssets.length ? t('equipment:availability.metricAssetsCount', 'Machines: {{count}}', { count: metricAssets.length }) : t('equipment:availability.metricAssets', 'Assets for metrics')}</summary>": 1,
+    "<div className=\"mt-2 grid gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-2\">": 1
+  },
+  "pmo-portal/pages/equipment/RentalCheckHistory.tsx": {
+    "{query.data.map((check) => <article key={check.id} role={check.state === 'disputed' ? 'alert' : undefined} className=\"rounded-md border border-border bg-card p-3 text-sm\">": 1
+  },
+  "pmo-portal/pages/expenses/ExpenseClaimFormModal.tsx": {
+    "<div className=\"mb-3 rounded-md border border-border bg-muted/40 p-3\">": 1
+  },
+  "pmo-portal/pages/finance/receivables/ReceivablesLayout.tsx": {
+    "<div className={cn('flex min-w-0 flex-col', framed && 'md:rounded-xl md:border md:border-border md:bg-card md:px-5 md:pt-5 md:[--data-grid-surface:var(--card)]')}>": 1
+  },
+  "pmo-portal/pages/incidents/ClosingTimeReport.tsx": {
+    "className={`min-h-11 px-3 py-1 text-control font-medium rounded-sm transition-colors ${\n                    preset === p\n                      ? 'bg-card text-foreground shadow-xs'\n                      : 'text-muted-foreground hover:text-foreground'\n                  }`}": 1
+  },
+  "pmo-portal/pages/incidents/IncidentsList.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/materialRequests/PriorRequests.tsx": {
+    "<div role=\"region\" aria-label={t('form.priorTitle', 'Earlier requests for this item')} className=\"rounded-md border border-border bg-card p-3 text-control text-foreground\" data-testid=\"mrq-prior-list\">": 1
+  },
+  "pmo-portal/pages/myHome/CrewRoster.tsx": {
+    "<div className=\"rounded-md border border-border p-3 [&_[data-mobile-action-bar]]:static! [&_[data-mobile-action-bar]]:mt-4\">": 1
+  },
+  "pmo-portal/pages/procurement/BillHoldNotice.tsx": {
+    "<p role=\"status\" className=\"rounded-md border border-border bg-secondary p-2 text-control\" data-testid=\"bill-hold-rule\">": 1,
+    "<p role=\"status\" className=\"rounded-md border border-border bg-secondary p-2 text-control\" data-testid=\"bill-hold-match\">": 1
+  },
+  "pmo-portal/pages/procurement/ErpOrphansSection.tsx": {
+    "<div role=\"alert\" className=\"mb-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-sm\">": 1,
+    "className={refused.length > 0\n        ? 'mb-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-3.5 py-3 text-sm'\n        : 'mb-3 rounded-lg border border-border bg-card px-3.5 py-3 text-sm'}>": 1
+  },
+  "pmo-portal/pages/procurement/LineItemsSection.tsx": {
+    "className={(createForm ? 'h-[var(--control-height)] max-sm:min-h-11 max-sm:text-base ' : 'h-8 ') + 'w-full rounded-md border border-input bg-card px-2 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ' + (numeric ? 'tabular text-right ' : '') + className} />": 1,
+    "<ConfirmDialog open={!!deleteTarget} tone=\"destructive\" title={deleteTarget ? `Remove ${deleteTarget.name}?` : 'Remove line item?'} description={<div className=\"space-y-2\"><p>{t('lineItems.removeDescription', 'This removes the line item from procurement. You can add it again while the procurement is a draft.')}</p>{deleteMutationError && <p role=\"alert\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">{deleteMutationError.headline}. {deleteMutationError.detail}</p>}</div>} confirmLabel={t('lineItems.removeItem', 'Remove item')} loading={busy} onConfirm={confirmDelete} onCancel={() => { setDeleteTarget(null); setDeleteMutationError(null); }} />": 1
+  },
+  "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
+    "<div data-testid=\"payment-selected-invoice-identity\" className=\"mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2\">": 1
+  },
+  "pmo-portal/pages/procurement/PoVariationsList.tsx": {
+    "return <li key={variation.id} data-testid={`po-variation-${variation.id}`} className=\"flex flex-col gap-2 rounded-md border border-border p-2.5 text-sm\">": 1
+  },
+  "pmo-portal/pages/procurement/ProcurementDecisionZone.tsx": {
+    "className=\"rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1,
+    "className=\"h-8 w-36 rounded-md border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 2,
+    "className=\"h-8 w-28 rounded-md border border-input bg-background px-2 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 2,
+    "className=\"h-8 w-40 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+  },
+  "pmo-portal/pages/procurement/ProcurementHeaderEdit.tsx": {
+    "<div role=\"alert\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1
+  },
+  "pmo-portal/pages/procurement/ProcurementListRow.tsx": {
+    "className=\"mx-3.5 mb-3 rounded-lg border border-border bg-secondary/20 p-3\"": 1,
+    "className=\"inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent\"": 1
+  },
+  "pmo-portal/pages/procurement/ProcurementProgressionTimeline.tsx": {
+    "className={[\n                    'relative z-10 mt-0.5 size-4 rounded-full border-2 box-border',\n                    isCurrent\n                      ? 'border-primary bg-background shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]'\n                      : 'border-success bg-success',\n                  ].join(' ')}": 1
+  },
+  "pmo-portal/pages/procurement/RecordCaptureForm.tsx": {
+    "<div role=\"alert\" data-testid=\"record-capture-error\" className=\"flex flex-col gap-1 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1,
+    "className=\"h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 2,
+    "<div role=\"status\" className=\"flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2\">": 1,
+    "className=\"h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+  },
+  "pmo-portal/pages/procurement/SubcontractBillLines.tsx": {
+    "className=\"h-8 w-24 rounded-md border border-input bg-background px-2 text-right tabular-nums text-sm outline-none disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+  },
+  "pmo-portal/pages/procurement/SubcontractLinesSection.tsx": {
+    "<Link to=\"/subcontract-certificates\" className=\"inline-flex items-center rounded-md border px-3 py-1.5 text-sm text-primary-text hover:underline\">": 1,
+    "className=\"rounded-md border border-border bg-warning/10 p-2.5 text-sm\">": 1,
+    "<li key={a.id} className=\"flex flex-col gap-1 rounded-md border border-border p-2 text-sm\">": 1
+  },
+  "pmo-portal/pages/procurement/VendorInvoiceCaptureFields.tsx": {
+    "className=\"h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+  },
+  "pmo-portal/pages/procurement/VendorQuotesTab.tsx": {
+    "className=\"inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed border-input bg-secondary/50 px-2.5 text-sm text-muted-foreground\"": 1
+  },
+  "pmo-portal/pages/procurement/list/ProcurementGroupedView.tsx": {
+    "<div className=\"overflow-hidden rounded-lg border border-border bg-card\" aria-label={t('grouped.label', 'Procurements grouped by next step')}>": 1
+  },
+  "pmo-portal/pages/project-budget/BudgetModeSwitchDialog.tsx": {
+    "<div role=\"alert\" className=\"rounded-md border border-warning/40 bg-warning/[0.07] px-3 py-2 text-sm text-foreground\">": 1,
+    "<div className=\"max-h-[42vh] overflow-auto rounded-md border border-border\">": 1,
+    "className=\"touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-control text-foreground\"": 1
+  },
+  "pmo-portal/pages/project-budget/BudgetPasteRowsDialog.tsx": {
+    "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1,
+    "<div tabIndex={0} role=\"region\" aria-label={t('budgetPaste.previewLabel', 'Preview')} className=\"max-h-72 overflow-auto rounded-md border border-border\">": 1,
+    "<thead className=\"sticky top-0 bg-card\">": 1
+  },
+  "pmo-portal/pages/project-budget/BudgetVersionActions.tsx": {
+    "className=\"h-8 flex-1 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring\"": 1
+  },
+  "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
+    "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1,
+    "<div className=\"space-y-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-3 text-sm text-destructive-text\" role=\"alert\">": 1,
+    "<p role=\"status\" className=\"rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground\">": 1,
+    "<p role=\"status\" className=\"rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">{resolved.error}</p>": 1,
+    "<p role=\"status\" className=\"rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
+    "<div ref={validationSummaryRef} role=\"alert\" tabIndex={-1} aria-labelledby={`distribution-validation-title-${versionId}`} data-testid=\"distribution-validation-summary\" className=\"rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive-text\">": 1,
+    "className=\"touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-control text-foreground\"": 2,
+    "className=\"h-11 w-full rounded-md border border-input bg-background px-3 text-right text-control tabular-nums text-foreground\"": 1,
+    "<div className=\"hidden max-w-full overflow-x-auto rounded-md border border-border sm:block\">": 1,
+    "<th scope=\"row\" className=\"sticky left-0 z-[1] bg-card px-3 py-2 text-left font-medium text-foreground\">{budgetCategoryLabel(category.category, t)}</th>": 1,
+    "className=\"mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground\"": 1,
+    "className=\"h-11 w-full rounded-md border border-input bg-background px-2 text-right text-control tabular-nums text-foreground\"": 1,
+    "<ul className=\"divide-y divide-border rounded-md border border-border bg-card sm:hidden\" data-testid=\"budget-distribution-phone-rows\">": 1,
+    "className=\"touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-right text-control tabular-nums text-foreground\"": 1,
+    "{error && <p role=\"alert\" className=\"rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive-text\">{error}</p>}": 1
+  },
+  "pmo-portal/pages/project-detail/ClaimRaiseFigures.tsx": {
+    "<dl data-testid=\"raise-figures\" className=\"rounded-md border border-border text-sm\">": 1
+  },
+  "pmo-portal/pages/project-detail/MaterialAllowanceModal.tsx": {
+    "<ul aria-label={t('allowance.title')} className=\"divide-y divide-border rounded-md border border-border\">": 1
+  },
+  "pmo-portal/pages/project-detail/MilestoneStrip.tsx": {
+    "<div className=\"flex flex-col divide-y divide-border/70 rounded-md border border-border\">": 1,
+    "className={`relative min-w-0 rounded-md border bg-background/60 p-3 ${\n        isCurrent ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border'\n      }`}": 1,
+    "<div className=\"absolute right-0 top-9 z-10 min-w-[176px] rounded-md border border-border bg-card p-1 shadow-sm\">": 1,
+    "className=\"h-8 w-[72px] rounded-md border border-input bg-background px-2.5 text-sm tabular focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none\"": 1
+  },
+  "pmo-portal/pages/project-detail/ProjectAttention.tsx": {
+    ": <span tabIndex={0} data-testid=\"project-attention-count\" className=\"inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground\">{visibleItems.length}</span>}": 1
+  },
+  "pmo-portal/pages/project-detail/ProjectDetailHeader.tsx": {
+    "{compact && valueEditing && isFinanceForward && <div className=\"mb-4 rounded-lg border border-border p-4\">{sodRow}</div>}": 1
+  },
+  "pmo-portal/pages/project-detail/ProjectGantt.tsx": {
+    "<span className=\"sticky start-3 whitespace-nowrap text-xs font-medium tabular text-foreground @min-[6rem]:rounded-sm @min-[6rem]:border @min-[6rem]:border-border @min-[6rem]:bg-card @min-[6rem]:px-1 @min-[6rem]:leading-4\">": 1
+  },
+  "pmo-portal/pages/project-detail/TimeAndMaterials.tsx": {
+    "&& <div className=\"mt-3 rounded-md border border-border bg-secondary/40 p-3\">": 1
+  },
+  "pmo-portal/pages/project-detail/WorkOrderAcceptances.tsx": {
+    "<li key={a.id} data-testid={`bast-${a.id}`} className=\"flex flex-col gap-1 rounded-md border border-border p-2.5\">": 1
+  },
+  "pmo-portal/pages/project-detail/budget/BudgetVersionsDrawer.tsx": {
+    "<select aria-label={t('projectDetail.budget.versionA', 'Version A')} value={versionAId} onChange={(event) => setVersionA(event.target.value)} className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\">": 1,
+    "<select aria-label={t('projectDetail.budget.versionB', 'Version B')} value={versionBId} onChange={(event) => setVersionB(event.target.value)} className=\"h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/BillingStepTemplatesModal.tsx": {
+    "<fieldset aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })} className=\"rounded-md border border-border p-3\">": 1,
+    "{row.hiddenFrom.map((k) => <li key={k} className=\"flex items-center gap-1 rounded-md border border-border px-2 py-1\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/BillingTermsModal.tsx": {
+    "<fieldset aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })} className=\"rounded-md border border-border p-3\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/ClaimStepsPanel.tsx": {
+    "{expanded && <div className=\"mt-3 rounded-md border border-border p-3\" role=\"group\" aria-label={t('projectDetail.billing.steps.editorLabel', 'Edit billing steps')}>": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/ConsumptionReport.tsx": {
+    "<div data-testid={testId} className=\"min-w-0 rounded-lg border border-border bg-card\">{children}</div>": 1,
+    "{(!range || (!reversed && q.isPending)) && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={4} /></div>}": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/DocumentFormModal.tsx": {
+    "<div data-testid=\"document-linked-item\" className=\"mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm\">": 1,
+    "className=\"block w-full text-sm text-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5\" />": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/DocumentsBulkBar.tsx": {
+    "<div role=\"group\" aria-label={t('projectDetail.documents.bulk.ariaLabel', 'Selected document actions')} className=\"mb-3.5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5\">": 1,
+    "className=\"h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground\"": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/DocumentsDialogs.tsx": {
+    "{transitionError && <p role=\"alert\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">{transitionError.headline}. {transitionError.detail}</p>}": 1,
+    "{bulkFailure && <div role=\"alert\" className=\"space-y-2 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1,
+    "{deleteError && <p role=\"alert\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">{deleteError.headline}. {deleteError.detail}</p>}": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/DocumentsTab.tsx": {
+    "{bulkFailure && <div role=\"alert\" className=\"mb-3 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1,
+    "<div className=\"rounded-b-lg border border-border bg-card\">": 1,
+    "<div className=\"overflow-hidden rounded-b-lg border border-border bg-card\" data-testid=\"documents-folder-tree\">": 1,
+    "<div className=\"rounded-b-lg border border-border bg-card px-4 py-4\" data-testid=\"documents-register-empty\">": 1,
+    "<div className=\"overflow-hidden rounded-b-lg border border-border bg-card\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/ProjectDocumentMicrosoft.tsx": {
+    "className=\"touch-target inline-flex h-8 items-center rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent\"": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/TaskBoard.tsx": {
+    "<div className=\"w-full min-w-0 rounded-md border border-border bg-card px-3 py-2.5 shadow-[0_10px_30px_hsl(240_10%_8%/0.16)]\">": 1,
+    "<div onClick={() => onActivate(task)} className=\"min-w-0 cursor-pointer rounded-md border border-border bg-card px-3 py-2.5 hover:border-muted-foreground/35 hover:bg-accent/40\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/TaskFormModal.tsx": {
+    "className=\"flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm\"": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/TaskGroupsPanel.tsx": {
+    "className=\"mx-[var(--panel-inset)] mb-3 rounded-lg border border-border bg-surface\"": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/TasksGrid.tsx": {
+    "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/WorkOrderCustomerOrderCard.tsx": {
+    "<article data-testid={`customer-order-${row.id}`} className=\"min-w-0 rounded-md border border-border p-4\">": 1,
+    "<div className=\"flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5\" data-testid={`bast-pending-${row.id}`}>": 1
+  },
+  "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
+    "<div role=\"status\" className=\"rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"qcr-returned\">": 1,
+    "<div role=\"status\" className=\"rounded-lg border border-border bg-surface px-3.5 py-3\" data-testid=\"qcr-withdrawn\">": 1,
+    "<p className=\"rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground\" data-testid=\"qcr-billing-note\">": 1
+  },
+  "pmo-portal/pages/quantityChanges/RaiseQuantityChangeDialog.tsx": {
+    "<fieldset key={r.boq_item_id} className=\"space-y-2 rounded-lg border border-border p-3\" data-testid=\"qcr-raise-line\">": 1
+  },
+  "pmo-portal/pages/sales/DealParts.tsx": {
+    "className={`h-8 rounded-md border bg-background px-2.5 text-control outline-none placeholder:text-muted-foreground ${d.refError ? 'border-destructive' : 'border-input'}`} />": 1
+  },
+  "pmo-portal/pages/sales-invoices/InvoiceStatusTimeline.tsx": {
+    "className={`absolute -left-7 top-0.5 size-4 rounded-full border-2 ${step.state === 'done' ? 'border-[hsl(var(--success))] bg-[hsl(var(--success))]' : step.state === 'current' ? 'border-[hsl(var(--warning))] bg-[hsl(var(--warning))]' : 'border-muted-foreground bg-card'}`}": 1
+  },
+  "pmo-portal/pages/sales-invoices/SalesInvoicesFilters.tsx": {
+    "<div data-testid=\"customer-filter\" className=\"flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5\">": 1,
+    "<div data-testid=\"project-filter\" className=\"flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5\">": 1
+  },
+  "pmo-portal/pages/sales-pipeline/PipelineResults.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\">": 2
+  },
+  "pmo-portal/pages/siteReports/SiteCheckpoints.tsx": {
+    "<div className=\"mt-2 space-y-3 rounded-md border border-border p-3\" data-testid=\"checkpoint-record-panel\">": 1
+  },
+  "pmo-portal/pages/siteReports/SiteReportDetail.tsx": {
+    "<div role=\"status\" className=\"rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"dsr-returned\">": 1
+  },
+  "pmo-portal/pages/siteReports/SiteReportStock.tsx": {
+    "<div role=\"alert\" className=\"mt-2 rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"dsr-stock-warning\">": 1
+  },
+  "pmo-portal/pages/stock/Materials.tsx": {
+    "{state === 'loading' && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" shape=\"table\" rows={6} /></div>}": 1
+  },
+  "pmo-portal/pages/stock/StockAtRisk.tsx": {
+    "{state === 'loading' && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={4} /></div>}": 1
+  },
+  "pmo-portal/pages/stock/StockCount.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card p-3\">": 1,
+    "if (existing.isPending || costs.isPending) return <Shell title={t('kinds.count')}><div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={4} /></div></Shell>;": 1,
+    "{headerPending && <div data-testid=\"stock-header-region\" className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={4} /></div>}": 1,
+    "{kind === 'count' && <p role=\"note\" className=\"rounded-lg border border-border bg-card p-3 text-control\" data-testid=\"stock-count-who-posts\">{t('count.whoPosts')}</p>}": 1,
+    "<MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
+  },
+  "pmo-portal/pages/stock/StockDocumentAttachments.tsx": {
+    "return <section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.files.title')}>": 1
+  },
+  "pmo-portal/pages/stock/StockDocumentDetail.tsx": {
+    "<div role=\"status\" className=\"space-y-1 rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
+    "{doc.isPending && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={5} /></div>}": 1,
+    "{d.status === 'Draft' && settling && <p role=\"status\" className=\"rounded-md border border-border bg-muted px-3 py-2 text-sm\">{t('detail.erp.settling')}</p>}": 1,
+    "<p role=\"alert\" className=\"rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
+    "<div role=\"alert\" className=\"space-y-2 rounded-md border border-warning/40 bg-warning/12 px-3 py-2 text-sm text-warning-foreground\">": 1,
+    "<p role=\"status\" className=\"rounded-md border border-border bg-muted px-3 py-2 text-sm\">": 1,
+    "<dl className=\"grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-4 text-sm md:grid-cols-4\">": 1
+  },
+  "pmo-portal/pages/stock/StockDocuments.tsx": {
+    "{state === 'loading' && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={6} /></div>}": 1
+  },
+  "pmo-portal/pages/stock/StockLedger.tsx": {
+    "{state === 'loading' && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={6} /></div>}": 1
+  },
+  "pmo-portal/pages/stock/StockMovementForm.tsx": {
+    "{headerPending && <div data-testid=\"stock-header-region\" className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={4} /></div>}": 1,
+    "<div key={l.key} className=\"rounded-lg border border-border bg-card p-3\">": 1,
+    "<MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
+  },
+  "pmo-portal/pages/stock/StockOpeningHistory.tsx": {
+    "<span className=\"touch-target inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border px-3 text-sm font-medium text-foreground focus-within:outline focus-within:outline-2 focus-within:outline-ring\">": 1
+  },
+  "pmo-portal/pages/stock/StockReorder.tsx": {
+    "{state === 'loading' && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={4} /></div>}": 1,
+    "<section aria-labelledby=\"reorder-panel-title\" className=\"mt-6 rounded-lg border border-border bg-card p-4\">": 1
+  },
+  "pmo-portal/pages/stock/StockSetup.tsx": {
+    "{state === 'loading' && <div className=\"rounded-lg border border-border bg-card\"><ListState variant=\"loading\" rows={6} /></div>}": 1
+  },
+  "pmo-portal/pages/stock/StockTagsPanel.tsx": {
+    "return <section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.tags.manage')}>": 1
+  },
+  "pmo-portal/pages/stock/StockTransferDetail.tsx": {
+    "<div className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
+  },
+  "pmo-portal/pages/stock/StockTransferSend.tsx": {
+    "<MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
+  },
+  "pmo-portal/pages/stock/StockTransferSettings.tsx": {
+    "<section className=\"mt-2 space-y-4 rounded-lg border border-border p-4\" aria-label={t('transferSettings.manage')}>": 1
+  },
+  "pmo-portal/pages/stock/StockWorkOrderTransfer.tsx": {
+    "<li key={l.key} className=\"grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end\">": 1,
+    "<MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0\">": 1
+  },
+  "pmo-portal/pages/stock/StockWorkOrderTransferDetail.tsx": {
+    "{ret && <li className=\"rounded-lg border border-border p-3\"><Link className=\"font-medium hover:underline\" to={`/stock/documents/${ret.id}`}>{ret.number}</Link><span className=\"block text-sm text-muted-foreground\">{t('workOrderTransfer.returnHalf')}</span></li>}": 1,
+    "{iss && <li className=\"rounded-lg border border-border p-3\"><Link className=\"font-medium hover:underline\" to={`/stock/documents/${iss.id}`}>{iss.number}</Link><span className=\"block text-sm text-muted-foreground\">{t('workOrderTransfer.issueHalf')}</span></li>}": 1
+  },
+  "pmo-portal/pages/stock/WorkOrderIssueThresholdPanel.tsx": {
+    "<section className=\"space-y-3 rounded-lg border border-border p-4\" aria-label={t('siteWork.materialProgress.setting.manage')}>": 1
+  },
+  "pmo-portal/pages/stock/WorkOrderMaterialProgressBanner.tsx": {
+    "<div role=\"status\" className=\"rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control text-warning-foreground\">": 1
+  },
+  "pmo-portal/pages/timesheets/ApprovalsQueue.tsx": {
+    "<div className=\"rounded-lg border border-border bg-card\" data-testid=\"approvals-loading\">": 1,
+    "<div id={panelId} className=\"mb-2 rounded-lg border border-border bg-secondary/20 p-2\">": 1
+  },
+  "pmo-portal/pages/work-order-detail/BillingStepsSection.tsx": {
+    "return <form id={id} aria-label={t('addStepLabel', 'Add a billing step')} className=\"mt-3 rounded-md border border-border p-3\"": 1
+  },
+  "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
+    "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
+  },
+  "pmo-portal/pages/work-order-detail/DocumentsSection.tsx": {
+    "banner={slot.folderTree ? <div className=\"rounded-lg border border-border\">{slot.folderTree}</div> : undefined}": 1
+  }
+}

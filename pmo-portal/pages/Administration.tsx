@@ -1,3 +1,4 @@
+import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -192,7 +193,7 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
     return () => observer.disconnect();
   }, [section]);
   const save = <SettingsSaveAction />;
-  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<div ref={contentRef} className={cn('min-w-0', framedContent && 'rounded-xl border border-border bg-card p-4')}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</div></div>;
+  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</SettingsContentFrame></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 

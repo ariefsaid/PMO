@@ -1,10 +1,19 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import { RecordHeader } from '../RecordHeader';
+import { RecordHeader, RecordHeaderIcon } from '../RecordHeader';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('renders a quiet decorative icon for a record identity', () => {
+    const { container } = render(<RecordHeaderIcon variant="quiet">C</RecordHeaderIcon>);
+    expect(container.firstElementChild).toHaveClass('size-8', 'rounded-md', 'border', 'bg-card');
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('can render the quiet icon treatment in the header itself', () => {
+    const { container } = render(<RecordHeader icon="C" iconVariant="quiet" name="Acme" status="Active" />);
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveClass('size-8', 'rounded-md', 'border', 'bg-card');
+  });
   it('keeps the title and badges in one flexible identity row on a phone', () => {
     render(<RecordHeader name="Pump" recordNumber="EQ-1" status={<span>Owned</span>} clampNameOnMobile statusNoShrinkOnMobile />);
     const title = screen.getByRole('heading', { name: 'Pump' });

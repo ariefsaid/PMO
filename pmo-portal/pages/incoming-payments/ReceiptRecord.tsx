@@ -1,3 +1,4 @@
+import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
 import React, { useMemo } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
@@ -127,14 +128,14 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
       />}
       >
       <RecordSection title={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')} actions={allocations && allocations.length > 0 ? invoicesLink : undefined}>
-      {facts.length > 0 && <dl className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      {facts.length > 0 && <FigureDetailsGrid variant="receipt">
         {facts.map((f) => (
           <div key={f.label}>
             <dt className="text-control text-muted-foreground">{f.label}</dt>
             <dd data-testid={f.testId} className="mt-0.5 text-control">{f.value}</dd>
           </div>
         ))}
-      </dl>}
+      </FigureDetailsGrid>}
       {allocations === null ? (
         <RecordEmptyState title={t('finance:receipts.allocationsUnavailable', 'Allocation details unavailable')} description={t('uxs06.coverageUnknown', 'The accounting system has not reported which invoices this receipt settled.')} action={invoicesLink} />
       ) : allocations.length === 0 ? (
