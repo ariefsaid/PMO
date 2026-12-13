@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useStockItems } from '@/src/hooks/useStock';
@@ -795,7 +796,7 @@ const ProcurementDetails: React.FC = () => {
     <textarea data-testid="procurement-notes-input" value={notesInput} onChange={(event) => setNotesInput(event.target.value)} rows={2} className="mt-1 block w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" />
   </label>;
   const headerNotes = [
-    mutationError && <p key="error" role="alert" data-testid="procurement-mutation-error" className="rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">{mutationError}</p>,
+    mutationError && <StatusNotice tone="error" subtle role="alert" key="error" data-testid="procurement-mutation-error">{mutationError}</StatusNotice>,
     waitingNote && <p key="waiting" data-testid="procurement-waiting" className="text-control text-muted-foreground">{waitingNote}</p>,
     !decidesHere && approverLimitLine && <p key="limit" className="font-medium">{approverLimitLine}</p>,
     !decidesHere && decisionContextNote && <p key="sod" data-testid="sod-ready-hint">{decisionContextNote}</p>,

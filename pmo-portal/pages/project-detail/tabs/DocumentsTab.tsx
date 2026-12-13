@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -583,10 +584,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
       {/* Selection actions and their failure report sit above the assembly, so the assembly stays one
           unbroken surface (toolbar seamed to its rows) whatever the selection is. */}
-      {bulkFailure && <div role="alert" className="mb-3 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+      {bulkFailure && <StatusNotice tone="error" subtle role="alert" className="mb-3">
         {bulkFailure.succeeded > 0 && <p>{t('projectDetail.documents.bulk.partialSuccess', 'Updated {{count}} document(s). Failed documents remain selected for retry.', { count: bulkFailure.succeeded })}</p>}
         <ul className="list-disc space-y-1 pl-5">{bulkFailure.failures.map((failure) => <li key={failure.id}>{failure.title}: {failure.headline}{failure.detail ? `. ${failure.detail}` : ''}</li>)}</ul>
-      </div>}
+      </StatusNotice>}
 
       {selectedDocuments.length > 0 && (
         <DocumentsBulkBar

@@ -17,4 +17,14 @@ describe('StatusNotice', () => {
     render(<StatusNotice tone="warning" role="status">Needs attention <button>Retry</button></StatusNotice>);
     expect(screen.getByRole('status')).toContainElement(screen.getByRole('button', { name: 'Retry' }));
   });
+
+  it('offers the same subdued error frame for multi-line failures', () => {
+    render(<StatusNotice tone="error" subtle role="alert" data-testid="save-failure"><p>Save failed</p><p>Try again.</p></StatusNotice>);
+    const notice = screen.getByTestId('save-failure');
+    expect(notice).toHaveAttribute('role', 'alert');
+    expect(notice).toHaveTextContent('Save failed');
+    expect(notice).toHaveTextContent('Try again.');
+    expect(notice).toHaveClass('border-destructive/25', 'bg-destructive/[0.04]');
+  });
+
 });

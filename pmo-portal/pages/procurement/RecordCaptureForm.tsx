@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { threeWayMatchHeldMessage } from './threeWayMatchError';
 import { BillHoldNotice } from './BillHoldNotice';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
@@ -470,10 +471,10 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
       </p>
 
       {captureError && (
-        <div role="alert" data-testid="record-capture-error" className="flex flex-col gap-1 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+        <StatusNotice tone="error" subtle role="alert" data-testid="record-capture-error"  className="flex flex-col gap-1">
           <p className="font-semibold">{captureError.headline}</p>
           {captureError.detail && <p>{captureError.detail}</p>}
-        </div>
+        </StatusNotice>
       )}
 
       {/* Reference number — bounded at 64 chars (NFR-PR-SEC-003) */}
