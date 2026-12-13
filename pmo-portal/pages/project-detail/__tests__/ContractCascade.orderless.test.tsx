@@ -322,7 +322,9 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(within(figure).getByText('Contract value · sum of contract lines')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
-    expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('tabindex', '0');
+    // Each cue is one Tab stop (the help button); nothing inside it is focusable on its own.
+    expect(figure.querySelectorAll('button [tabindex]')).toHaveLength(0);
+    expect(within(figure).getAllByRole('button')).toHaveLength(2);
     expect(within(figure).queryByRole('progressbar', { name: 'Contract' })).not.toBeInTheDocument();
   });
 

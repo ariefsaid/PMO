@@ -455,11 +455,11 @@ const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | 
     <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className={LIST_BAND_CELL_CLASS}>
       <div className="block">
         <Tooltip content={detail}>
-          <span tabIndex={0} className="block w-fit cursor-help text-sm text-muted-foreground">{label}</span>
+          <span className="block w-fit cursor-help text-sm text-muted-foreground">{label}</span>
         </Tooltip>
       </div>
       <div className="block">
-        <Tooltip content={detail}><Figure tabIndex={0} tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
+        <Tooltip content={detail}><Figure tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
       </div>
       {percentage != null && percentage >= 0 && <span className="block w-full max-w-36">
         <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />
