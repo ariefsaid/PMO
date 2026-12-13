@@ -1,3 +1,4 @@
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +51,7 @@ export const MicrosoftEntry: React.FC<MicrosoftEntryProps> = ({ code, onClose, o
         </GateNotice>
         <Link
           to="/integrations"
-          className="touch-target inline-flex h-8 items-center rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent"
+          className={buttonClasses('outline', 'sm')}
         >
           {t('m365Documents.docsTab.myIntegrations', 'My integrations')}
         </Link>

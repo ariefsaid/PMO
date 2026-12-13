@@ -15,6 +15,12 @@ describe('Button', () => {
     expect(link).toHaveClass('touch-target');
   });
 
+  it('keeps a compact outline navigation action as a link', () => {
+    render(<a href="/integrations" className={buttonClasses('outline', 'sm')}>My integrations</a>);
+    expect(screen.getByRole('link', { name: 'My integrations' })).toHaveAttribute('href', '/integrations');
+    expect(screen.getByRole('link', { name: 'My integrations' })).toHaveClass('touch-target');
+  });
+
   it('activates a compact outline action from the keyboard', async () => {
     const onClick = vi.fn();
     render(<Button variant="outline" size="sm" onClick={onClick}>Re-open for correction</Button>);

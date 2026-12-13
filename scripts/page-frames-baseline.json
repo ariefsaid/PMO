@@ -85,9 +85,6 @@
   "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
     "<div data-testid=\"payment-selected-invoice-identity\" className=\"mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2\">": 1
   },
-  "pmo-portal/pages/procurement/ProcurementListRow.tsx": {
-    "className=\"inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent\"": 1
-  },
   "pmo-portal/pages/procurement/ProcurementProgressionTimeline.tsx": {
     "className={[\n                    'relative z-10 mt-0.5 size-4 rounded-full border-2 box-border',\n                    isCurrent\n                      ? 'border-primary bg-background shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]'\n                      : 'border-success bg-success',\n                  ].join(' ')}": 1
   },
@@ -142,9 +139,6 @@
   },
   "pmo-portal/pages/project-detail/tabs/DocumentsBulkBar.tsx": {
     "<div role=\"group\" aria-label={t('projectDetail.documents.bulk.ariaLabel', 'Selected document actions')} className=\"mb-3.5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5\">": 1
-  },
-  "pmo-portal/pages/project-detail/tabs/ProjectDocumentMicrosoft.tsx": {
-    "className=\"touch-target inline-flex h-8 items-center rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent\"": 1
   },
   "pmo-portal/pages/project-detail/tabs/TaskFormModal.tsx": {
     "className=\"flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm\"": 1
