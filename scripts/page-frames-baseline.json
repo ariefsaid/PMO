@@ -35,9 +35,6 @@
     "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1,
     "<div key={l.key} className=\"space-y-2 rounded-md border border-border p-3\" data-testid=\"mrq-line\">": 1
   },
-  "pmo-portal/pages/MaterialRequests.tsx": {
-    "headerSecondaryActions={<Link to=\"/material-requests/settings\" className=\"inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-control text-primary-text hover:bg-accent\"><Icon name=\"admin\" />{t('list.settings', 'Approval settings')}</Link>}": 1
-  },
   "pmo-portal/pages/ProcurementDetails.tsx": {
     "<div data-testid=\"procurement-decision\" className=\"rounded-xl border border-warning/25 bg-waiting-surface px-4 py-4\">": 1
   },

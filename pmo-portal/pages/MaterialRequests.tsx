@@ -5,6 +5,7 @@ import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
@@ -143,7 +144,7 @@ const MaterialRequestsPage: React.FC = () => {
       primaryAction={!emptyView && <CanWrite entity="materialRequest" action="create">
         <Button variant="primary" onClick={() => navigate('/material-requests/new')}><Icon name="plus" />{t('list.new', 'New request')}</Button>
       </CanWrite>}
-      headerSecondaryActions={<Link to="/material-requests/settings" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-control text-primary-text hover:bg-accent"><Icon name="admin" />{t('list.settings', 'Approval settings')}</Link>}
+      headerSecondaryActions={<Link to="/material-requests/settings" className={buttonClasses('outline')}><Icon name="admin" />{t('list.settings', 'Approval settings')}</Link>}
       searchConfig={{ value: search, onChange: setSearch, placeholder: t('list.searchPlaceholder', 'Search material requests…'),
         ariaLabel: t('list.search', 'Search material requests'), searchSurface: 'material-requests-list', module: 'material-requests',
         resultCount: view === 'all' ? list.total : waitingRows.length }}
