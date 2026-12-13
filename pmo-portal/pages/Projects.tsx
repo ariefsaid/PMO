@@ -25,10 +25,7 @@ import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { trackProjectDetailOpened } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectCard from '../components/ProjectCard';
-import ProjectCalendarView from '../components/ProjectCalendarView';
-import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
-import { readProjectExportData } from './projects/projectExportData';
 import { formatExactCents } from '@/src/lib/exactDecimal';
 import { overBudgetTotals } from './projects/overBudgetTotals';
 import { formatBandMoney, formatExactMoney } from '@/src/lib/format';
@@ -42,6 +39,8 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+const ProjectCalendarView = React.lazy(() => import('../components/ProjectCalendarView'));
+const ProjectKanbanBoard = React.lazy(() => import('../components/ProjectKanbanBoard'));
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();
@@ -204,6 +203,7 @@ const Projects: React.FC = () => {
     exportAbortRef.current?.abort();
     const controller = new AbortController();
     exportAbortRef.current = controller;
+    const { readProjectExportData } = await import('./projects/projectExportData');
     const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney, controller.signal);
     const { exportColumns } = projectTableColumns({
       filtered, deliverySummary: delivery, deliveryPending: false, deliveryError,
@@ -368,8 +368,9 @@ const Projects: React.FC = () => {
       )}
       {secondaryReadPending && <span role="status" className="sr-only">{t('common:ui.listState.loading', 'Loading…')}</span>}
       {view === 'kanban' ? (
-        <ProjectKanbanBoard projects={displayFiltered} onOpen={(p) => onOpen(p, 'card')} />
+        <React.Suspense fallback={<ListState variant="loading" shape="cards" />}><ProjectKanbanBoard projects={displayFiltered} onOpen={(p) => onOpen(p, 'card')} /></React.Suspense>
       ) : view === 'calendar' ? (
+        <React.Suspense fallback={<ListState variant="loading" shape="chart" />}>
         <ProjectCalendarView
           projects={displayFiltered}
           milestoneDates={milestoneDates}
@@ -384,6 +385,7 @@ const Projects: React.FC = () => {
             openRecord(`/projects/${id}`);
           }}
         />
+        </React.Suspense>
       ) : view === 'table' ? (
           <DataTable<ProjectWithRefs>
             rows={tableShellLoading ? [] : pageRows}

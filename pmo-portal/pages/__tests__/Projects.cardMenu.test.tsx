@@ -154,7 +154,7 @@ describe('AC-PJ-CM-001: ProjectCard kebab/Edit affordance in Cards view', () => 
     await switchToCards();
     await userEvent.click(screen.getByRole('button', { name: /Edit/i }));
     // Modal opens in editHeader mode
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Edit project/i })).toBeInTheDocument();
     // Pre-filled with the project name
     expect(screen.getByDisplayValue('Alpha Project')).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('AC-PJ-CM-001: ProjectCard kebab/Edit affordance in Cards view', () => 
     renderPage('Project Manager');
     await switchToCards();
     await userEvent.click(screen.getByRole('button', { name: /Edit/i }));
-    screen.getByRole('dialog'); // opens the edit modal
+    await screen.findByRole('dialog'); // opens the edit modal
     // The name field is pre-filled; save as-is (no change required for test)
     await userEvent.click(screen.getByRole('button', { name: /Save project/i }));
     await waitFor(() =>

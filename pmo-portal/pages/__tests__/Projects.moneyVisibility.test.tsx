@@ -146,7 +146,7 @@ async function exportWorkbook() {
     const more = screen.getByRole('button', { name: /^(Export and import|Options)$/i });
     await user.click(more);
   }
-  await user.click(screen.getByRole('button', { name: /^export$/i }));
+  await user.click(await screen.findByRole('button', { name: /^export$/i }, { timeout: 10000 }));
   await waitFor(() => expect(hoisted.captured).toHaveLength(1));
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(hoisted.captured[0]);

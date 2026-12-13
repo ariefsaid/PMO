@@ -95,7 +95,7 @@ describe('project WorkOrdersBoard', () => {
     expect(screen.getByText('Bridge work')).toBeInTheDocument();
     expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
-    expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
   it('keeps the SPK import action available when the project has no SPKs yet', async () => {
@@ -104,7 +104,7 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
 
     await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
-    expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
   it('keeps the order title in the project SPK export', async () => {

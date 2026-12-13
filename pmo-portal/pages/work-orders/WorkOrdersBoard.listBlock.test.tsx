@@ -10,7 +10,7 @@ import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[] }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0 }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
@@ -30,7 +30,10 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'vie
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
-vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
+vi.mock('./NewWorkOrderModal', () => {
+  h.modalLoads++;
+  return { NewWorkOrderModal: () => <div>Work order form ready</div> };
+});
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
@@ -63,6 +66,13 @@ beforeEach(() => {
 afterEach(() => { window.localStorage.clear(); });
 
 describe('the SPK list on the block', () => {
+  it('loads the new work order form when requested', async () => {
+    renderBoard();
+    expect(h.modalLoads).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    expect(await screen.findByText('Work order form ready')).toBeInTheDocument();
+    expect(h.modalLoads).toBe(1);
+  });
   it('offers the header controls, the view pills, Export & import and the summary figures', () => {
     renderBoard();
     const header = screen.getByTestId('list-page-header');

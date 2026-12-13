@@ -97,20 +97,20 @@ describe('#716 — Projects calendar month lives in the working set (AC-LRC-003)
   });
   afterEach(() => vi.useRealTimers());
 
-  it('opens on the month carried by the URL', () => {
+  it('opens on the month carried by the URL', async () => {
     renderAt('/projects?view=calendar&month=2026-03');
-    expect(screen.getByText('March 2026')).toBeInTheDocument();
+    expect(await screen.findByText('March 2026')).toBeInTheDocument();
   });
 
-  it('a malformed month falls back to the current month', () => {
+  it('a malformed month falls back to the current month', async () => {
     renderAt('/projects?view=calendar&month=bogus');
-    expect(screen.getByText('September 2026')).toBeInTheDocument();
+    expect(await screen.findByText('September 2026')).toBeInTheDocument();
   });
 
   it('moving the month writes it to the URL (replace); Today removes the key', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderAt('/projects?view=calendar');
-    await user.click(screen.getByRole('button', { name: /next month/i }));
+    await user.click(await screen.findByRole('button', { name: /next month/i }));
     expect(await screen.findByText('October 2026')).toBeInTheDocument();
     await waitFor(() => expect(search().get('month')).toBe('2026-10'));
     expect(search().get('view')).toBe('calendar');

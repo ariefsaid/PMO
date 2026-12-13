@@ -428,7 +428,7 @@ describe('Project Manager home — layouts', () => {
     state.needs.items = [...approvalItems, { id: 'overdue-project-tasks', count: 2, label: 'overdue tasks on your projects', href: '/projects?filter=My+Projects', tone: 'lost' }];
   });
 
-  it('Overview (default, also for an unknown stored value): one figure and one chart; nothing repeats Waits on you or the table', () => {
+  it('Overview (default, also for an unknown stored value): one figure and one chart; nothing repeats Waits on you or the table', async () => {
     localStorage.setItem('home-layout', 'sideways');
     renderDashboard();
     expect(screen.getByTestId('kpi-my-contract-value')).toHaveTextContent('$500K');
@@ -439,13 +439,13 @@ describe('Project Manager home — layouts', () => {
     expect(screen.queryByTestId('kpi-tasks-overdue')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Delivery and budget used by project' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Overdue tasks by project' })).not.toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /plan vs actual by project/i })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /plan vs actual by project/i })).toBeInTheDocument();
   });
 
-  it('Overview includes sorted contract, budget, and known spending in the project comparison chart', () => {
+  it('Overview includes sorted contract, budget, and known spending in the project comparison chart', async () => {
     localStorage.removeItem('home-layout');
     renderDashboard();
-    const chart = screen.getByRole('img', { name: /plan vs actual by project/i });
+    const chart = await screen.findByRole('img', { name: /plan vs actual by project/i });
     const label = chart.getAttribute('aria-label') ?? '';
     expect(label.indexOf('Project Two')).toBeLessThan(label.indexOf('Project Three'));
     expect(label).toContain('Project Two: Contract $250,000, Budget $200,000, Spent $50,000');
@@ -457,12 +457,12 @@ describe('Project Manager home — layouts', () => {
     expect(amountCells[0]).toHaveClass('text-right', 'tabular-nums');
   });
 
-  it('Overview with no delivery projects: no empty figure box, and Plan vs actual says so in one line', () => {
+  it('Overview with no delivery projects: no empty figure box, and Plan vs actual says so in one line', async () => {
     state.projects.data = [];
     renderDashboard();
     // Nothing to show: no figure region is announced (its neighbour takes the row).
     expect(screen.queryByRole('region', { name: 'My project figures' })).not.toBeInTheDocument();
-    expect(screen.getByText('No projects to compare yet')).toBeInTheDocument();
+    expect(await screen.findByText('No projects to compare yet')).toBeInTheDocument();
   });
 
   it('Focused: the calm build, one figure and no charts', () => {

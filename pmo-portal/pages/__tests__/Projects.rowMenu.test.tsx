@@ -178,7 +178,7 @@ describe('AC-PJ-RM-002: Edit via rowMenu opens the edit-header modal', () => {
     expect(screen.getByRole('menuitem', { name: /Edit/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit/i }));
     // The edit modal title should appear
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Edit project/i })).toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('AC-PJ-RM-002: Edit via rowMenu opens the edit-header modal', () => {
     renderPage('Project Manager');
     await openRowMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     const nameInput = within(dialog).getByLabelText(/project name/i);
     expect(nameInput).toHaveValue('Innovate Corp HQ Fit-Out');
   });
@@ -195,7 +195,7 @@ describe('AC-PJ-RM-002: Edit via rowMenu opens the edit-header modal', () => {
     renderPage('Project Manager');
     await openRowMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit/i }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     // Clear and re-type name
     const nameInput = within(dialog).getByLabelText(/project name/i);
     await userEvent.clear(nameInput);

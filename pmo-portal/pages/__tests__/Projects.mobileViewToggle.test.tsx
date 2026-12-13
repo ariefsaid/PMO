@@ -19,6 +19,8 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
+const loaded = vi.hoisted(() => ({ calendar: 0, board: 0 }));
+
 const projectsState = {
   data: [] as unknown as ProjectWithRefs[],
   isPending: false,
@@ -67,12 +69,14 @@ vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useNavigate: () => vi.fn() };
 });
-vi.mock('../../components/ProjectCalendarView', () => ({
-  default: () => <div data-testid="project-calendar-view" />,
-}));
-vi.mock('../../components/ProjectKanbanBoard', () => ({
-  default: () => <div data-testid="project-kanban-board" />,
-}));
+vi.mock('../../components/ProjectCalendarView', () => {
+  loaded.calendar++;
+  return { default: () => <div data-testid="project-calendar-view" /> };
+});
+vi.mock('../../components/ProjectKanbanBoard', () => {
+  loaded.board++;
+  return { default: () => <div data-testid="project-kanban-board" /> };
+});
 
 import userEvent from '@testing-library/user-event';
 import Projects from '../Projects';
@@ -119,6 +123,20 @@ describe('AC-PRJUX-001 — Projects phone-width view toggle (round-3)', () => {
     projectsState.data = seed;
     projectsState.isPending = false;
     projectsState.isError = false;
+  });
+
+  it('loads calendar and board code only when each view is opened', async () => {
+    renderPage();
+    expect(loaded).toEqual({ calendar: 0, board: 0 });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Options$/i }));
+    await user.click(within(screen.getByRole('tablist', { name: /projects view/i })).getByRole('tab', { name: 'Calendar' }));
+    expect(await screen.findByTestId('project-calendar-view')).toBeInTheDocument();
+    expect(loaded).toEqual({ calendar: 1, board: 0 });
+    await user.click(screen.getByRole('button', { name: /^Options$/i }));
+    await user.click(within(screen.getByRole('tablist', { name: /projects view/i })).getByRole('tab', { name: 'Board' }));
+    expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
+    expect(loaded.board).toBe(1);
   });
 
   it('AC-PRJUX-001: Table / Cards / Calendar / Board are ALL present and reachable below md', async () => {

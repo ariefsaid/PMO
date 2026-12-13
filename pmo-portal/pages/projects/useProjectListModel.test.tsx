@@ -6,6 +6,7 @@ import type { CanonicalBudgetReading } from '@/src/lib/db/projectMoney';
 import { useProjectListModel } from './useProjectListModel';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import React from 'react';
+import * as projectHealth from '@/src/lib/projects/projectHealth';
 
 const { state } = vi.hoisted(() => ({ state: {
   projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown, healthPending: false, moneyIds: [] as string[], deliveryIds: [] as string[], clientOptions: undefined as unknown, companyOptions: undefined as unknown, managerOptions: undefined as unknown,
@@ -122,6 +123,14 @@ describe('worst first (#design-1115)', () => {
   beforeEach(() => {
     state.projects = [safe, closedLate, late, over, risky];
     state.money = { risk: money, over: overMoney };
+  });
+
+  it('calculates each project lateness a bounded number of times when ranking a large list', () => {
+    const lateDays = vi.spyOn(projectHealth, 'projectLateDays');
+    state.projects = Array.from({ length: 100 }, (_, index) => ({ ...safe, id: `p${index}`, end_date: `2000-01-${String(1 + index % 28).padStart(2, '0')}` }));
+    renderHook(() => useProjectListModel('Project Manager', null, t));
+    expect(lateDays.mock.calls.length).toBeLessThanOrEqual(200);
+    lateDays.mockRestore();
   });
 
   it('orders at risk, then over budget, then late, then the rest in their own order', () => {

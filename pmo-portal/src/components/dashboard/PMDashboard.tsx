@@ -29,7 +29,7 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { Icon } from '@/src/components/blocks/Icon';
 import { moneyTileValue } from './dashMoney';
 import { DashboardWaitsOnYou, ProjectRows, type ProjectRow, type WaitRow } from './DashParts';
-import { PlanVsActualChart } from './hub/company/PlanVsActualChart';
+import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import {
   formatHours,
   projectAtRisk,
@@ -37,6 +37,7 @@ import {
   sumAwaitingTimesheetHours,
 } from './hub/pm/metrics';
 
+const PlanVsActualChart = React.lazy(() => import('./hub/company/PlanVsActualChart').then((m) => ({ default: m.PlanVsActualChart })));
 const DELIVERY_PROJECT_STATUSES = new Set([...ON_HAND_STATUSES, ...INTERNAL_STATUSES]);
 /** #1461: the drill lands on exactly the figure's set — my delivery projects (the figure's
  *  universe is get_pm_dashboard_projects ∩ delivery statuses), so the URL carries both the
@@ -243,14 +244,16 @@ export const PMDashboard: React.FC = () => {
             <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection></div>
             <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection></div>
           </div>
+          <WhenNearViewport>
           <Card>
             <CardHead level={2}>{planTitle}</CardHead>
             <CardPad className="min-w-0">
               {projectsQuery.isPending ? <ListState variant="loading" shape="bars" rows={8} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
                 : projectsQuery.isError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={() => { void projectsQuery.refetch(); }} quiet />
-                  : <PlanVsActualChart dense projects={projects} currency={orgCurrency} />}
+                  : <React.Suspense fallback={<ListState variant="loading" shape="bars" rows={8} />}><PlanVsActualChart dense projects={projects} currency={orgCurrency} /></React.Suspense>}
             </CardPad>
           </Card>
+          </WhenNearViewport>
         </div>
       </FigureScope>
     );

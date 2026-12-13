@@ -30,9 +30,6 @@ import { EMPTY_WORK_ORDER_LISTS } from '@/src/hooks/useWorkOrderLists';
 import { bucketWorkOrders } from '@/src/lib/workOrderGrouping';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
-import { WorkOrderProjectPanels } from './WorkOrderProjectPanels';
-import { WorkOrderImport } from '../project-detail/WorkOrderImport';
-import { NewWorkOrderModal } from './NewWorkOrderModal';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { dropBlankColumns } from '@/src/components/templates/table/dataTableColumns';
 import {
@@ -53,6 +50,9 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+const WorkOrderProjectPanels = React.lazy(() => import('./WorkOrderProjectPanels').then((m) => ({ default: m.WorkOrderProjectPanels })));
+const WorkOrderImport = React.lazy(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
+const NewWorkOrderModal = React.lazy(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy'] as const;
 
 export interface WorkOrdersBoardProps {
@@ -415,7 +415,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       exportImport={{
         content: <>
           <ExportButton rows={sorted} columns={exportColumns} entity="WorkOrders" />
-          {importProject && importCurrency && <WorkOrderImport projectId={importProject} currency={importCurrency} projectManagerId={projectManagerId} />}
+          {importProject && importCurrency && <React.Suspense fallback={null}><WorkOrderImport projectId={importProject} currency={importCurrency} projectManagerId={projectManagerId} /></React.Suspense>}
         </>,
       }}
       viewsConfig={{
@@ -518,10 +518,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         </p>
       )}
       {creating && projectChoices.data && (
+        <React.Suspense fallback={<span role="status">{ts('ui.listState.loading', 'Loading…')}</span>}>
         <NewWorkOrderModal refreshProjects={async () => { const result = await projectChoices.refetch(); if (result.error) throw result.error; }} projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => setCreating(false)} />
+        </React.Suspense>
       )}
       {(projectId || values.project) && (
+        <React.Suspense fallback={null}>
         <WorkOrderProjectPanels projectId={projectId ?? values.project} projectManagerId={projectManagerId ?? null} />
+        </React.Suspense>
       )}
     </ListPage>
   );
