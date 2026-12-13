@@ -167,7 +167,7 @@ describe('AC-W6-J7: Draft edit-mode Total footer', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
 
-    const total = screen.getByTestId('budget-edit-total');
+    const total = await screen.findByTestId('budget-edit-total');
     expect(total).toHaveTextContent('$4,700,000');
   });
 
@@ -208,7 +208,7 @@ describe('AC-W6-Distribution-Guard', () => {
     versionsState.data = [{ ...draftVersionWithItems, budget_mode: 'whole_project' }];
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
-    await userEvent.selectOptions(screen.getByLabelText('Distribution method'), 'amount_by_year');
+    await userEvent.selectOptions(await screen.findByLabelText('Distribution method'), 'amount_by_year');
     const yearInput = await screen.findByRole('textbox', { name: 'Shared input for FY 2026' });
     await userEvent.type(yearInput, '1');
 

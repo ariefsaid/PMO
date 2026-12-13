@@ -405,12 +405,12 @@ describe('ProjectBudget Option A', () => {
     state.position.rows = [{ category: 'Labor', budget: 100, actual: 35 }];
     renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open Labor budget details' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Labor budget details' }));
 
     const drawer = screen.getByRole('dialog', { name: 'Labor' });
     expect(screen.getByTestId('route-search')).toHaveTextContent('?open=Labor');
     expect(within(drawer).getByText('Records behind the spending')).toBeInTheDocument();
-    expect(within(drawer).getByText('Transaction-level ledger records are unavailable in the project finance summary.')).toBeInTheDocument();
+    expect(await within(drawer).findByText('Transaction-level ledger records are unavailable in the project finance summary.')).toBeInTheDocument();
     expect(within(drawer).getByText('Notes')).toBeInTheDocument();
     expect(within(drawer).getByText('No category notes are recorded.')).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/projects/p-1/budget');
@@ -486,7 +486,7 @@ describe('ProjectBudget Option A', () => {
     expect(screen.getByText('You drafted or edited this version, so someone else must activate it.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
     expect(screen.getByTestId('budget-draft-editor')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /add line item/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /add line item/i })).toBeInTheDocument();
   });
 
   it('M8: Clone to revise selects the returned Draft in the version selector', async () => {
@@ -498,7 +498,7 @@ describe('ProjectBudget Option A', () => {
     });
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Manage versions' }));
-    const drawer = screen.getByRole('dialog', { name: 'Budget versions' });
+    const drawer = await screen.findByRole('dialog', { name: 'Budget versions' });
     await userEvent.click(within(drawer).getByRole('button', { name: 'Clone to revise' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clone version' }));
     // The versions drawer is still open (modal), so the selector behind it is out of the a11y tree: find it by label.
