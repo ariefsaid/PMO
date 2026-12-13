@@ -9,7 +9,7 @@ export const FramedList = React.forwardRef<HTMLUListElement, React.HTMLAttribute
 }>(
   function FramedList({ surface = false, radius = 'compact', className, ...props }, ref) {
     return <ul ref={ref} className={cn('divide-y divide-border border border-border',
-      radius === 'compact' ? 'rounded-md' : radius === 'control' ? 'rounded-control' : 'rounded-lg',
+      radius === 'compact' ? 'rounded-md' : radius === 'control' ? 'rounded-control' : 'rounded-card',
       surface && 'bg-card', className)} {...props} />;
   },
 );
@@ -32,7 +32,7 @@ export const FramedListItem = React.forwardRef<HTMLLIElement, React.LiHTMLAttrib
 }>(function FramedListItem({ compact = false, roomy = false, inset = false, radius = 'panel', surface = false, className, ...props }, ref) {
   return <li ref={ref} className={cn(
     inset ? 'border border-border p-3' : 'flex flex-col rounded-md border border-border',
-    inset && (radius === 'compact' ? 'rounded-md' : 'rounded-lg'),
+    inset && (radius === 'compact' ? 'rounded-md' : 'rounded-card'),
     surface && 'bg-card',
     !inset && (compact ? 'p-2' : 'p-2.5'),
     !inset && (roomy ? 'gap-2' : 'gap-1'),
