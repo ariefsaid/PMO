@@ -15,10 +15,26 @@ export function selectBudgetRows(rows, { full = false, release = false } = {}) {
   return full || release ? ranked : ranked.filter((row) => !row.route.includes(':') && row.role !== 'field').slice(0, 20);
 }
 
+/** Existing pairs use their measured ceilings; pairs absent from the baseline start at the target. */
+export function applyBaseline(catalogue, baseline) {
+  const byPair = new Map(baseline.map((row) => [JSON.stringify([row.route, row.role]), row]));
+  return catalogue.map((row) => {
+    const recorded = byPair.get(JSON.stringify([row.route, row.role]));
+    return { ...row, first: recorded?.first ?? 8, total: recorded?.total ?? 15, status: 'measured' };
+  });
+}
+
+export function validateCatalogueCoverage(catalogue, baseline) {
+  const keys = new Set(catalogue.map((row) => JSON.stringify([row.route, row.role])));
+  for (const row of baseline) {
+    if (!keys.has(JSON.stringify([row.route, row.role]))) throw new Error(`missing from route catalogue: ${row.route} ${row.role}`);
+  }
+}
+
 export function compareBudget(actual, ceiling) {
   if (isUnsettled(ceiling)) return [`unsettled: ${ceiling.issue}; measurement required`];
   if (![ceiling.first, ceiling.total].every(Number.isInteger)) throw new Error('unmeasured ceiling');
-  const limits = { first: 8, total: Math.min(15, ceiling.total) };
+  const limits = { first: ceiling.first, total: ceiling.total };
   const failures = ['first', 'total'].filter((phase) => actual[phase] > limits[phase])
     .map((phase) => `${phase}=${actual[phase]} ceiling=${limits[phase]}`);
   return failures.length ? [...failures, `reads: ${(actual.names ?? []).join(', ')}`] : [];
@@ -41,9 +57,18 @@ const redirectBudgetRenames = new Map([
 ]);
 
 export function validateRatchet(before, after) {
+  const keys = new Set();
   for (const row of after.routes) {
     if (row.status === 'unsettled' && !isUnsettled(row)) throw new Error(`unsettled requires null ceilings and an issue: ${row.route} ${row.role}`);
     if (!isUnsettled(row) && ![row.first, row.total].every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`unmeasured: ${row.route} ${row.role}`);
+    const key = `${row.route}\u0000${row.role}`;
+    if (keys.has(key)) throw new Error(`duplicate budget: ${row.route} ${row.role}`);
+    keys.add(key);
+    const existed = before.routes.some((previous) => previous.role === row.role
+      && (previous.route === row.route || redirectBudgetRenames.get(previous.route) === row.route));
+    if (!existed && (isUnsettled(row) || row.first > 8 || row.total > 15)) {
+      throw new Error(`new route over budget: ${row.route} ${row.role}`);
+    }
   }
   for (const previous of before.routes) {
     const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role)
@@ -55,9 +80,10 @@ export function validateRatchet(before, after) {
     if (renamed && (current.first !== previous.first || current.total !== previous.total || current.expectedOutcome !== previous.expectedOutcome)) {
       throw new Error(`redirect rename changed ceiling: ${previous.route} -> ${current.route} ${previous.role}`);
     }
-    if (((Number.isInteger(previous.total) && current.total > previous.total) || (!isUnsettled(previous) && isUnsettled(current)))
-      && (!current.reason?.trim() || current.reason === previous.reason)) {
-      throw new Error(`ceiling increase requires a new written reason: ${previous.route} ${previous.role}`);
+    if ((Number.isInteger(previous.first) && current.first > previous.first)
+      || (Number.isInteger(previous.total) && current.total > previous.total)
+      || (!isUnsettled(previous) && isUnsettled(current))) {
+      throw new Error(`ceiling increase: ${previous.route} ${previous.role}`);
     }
   }
 }

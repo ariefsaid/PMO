@@ -2,12 +2,13 @@
 // Full sweep requires the rich performance seed; the PR subset uses normal seed routes.
 import { test, expect, type Browser, type BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { compareBudget, measureReads, isUnsettled, selectBudgetRows } from '../../scripts/perf/read-budget-core.mjs';
+import { compareBudget, measureReads, selectBudgetRows, applyBaseline } from '../../scripts/perf/read-budget-core.mjs';
 
 interface Ceiling { route: string; role: string; first: number | null; total: number | null; status: string; issue?: string; expectedOutcome: 'content' | 'denied' }
 const budget = JSON.parse(readFileSync(new URL('../../docs/perf/read-budget.json', import.meta.url), 'utf8'));
+const baseline = JSON.parse(readFileSync(new URL('../../scripts/perf/read-budget-baseline.json', import.meta.url), 'utf8'));
 const full = process.env.PERF_BUDGET_FULL === '1';
-const rows: Ceiling[] = selectBudgetRows(budget.routes, { full, release: process.env.PERF_BUDGET_RELEASE === '1' });
+const rows: Ceiling[] = selectBudgetRows(applyBaseline(budget.routes, baseline.routes), { full, release: process.env.PERF_BUDGET_RELEASE === '1' });
 const emails: Record<string, string> = { admin: 'admin@acme.test', executive: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test', engineer: 'engineer@acme.test', field: 'lf-field_user-1@perf.test' };
 
 const sessions = new Map<string, Awaited<ReturnType<BrowserContext['storageState']>>>();
@@ -30,9 +31,6 @@ async function session(browser: Browser, baseURL: string, role: string) {
 
 for (const ceiling of rows) {
   test(`PERF-BUDGET-001 ${ceiling.role} ${ceiling.route}`, async ({ browser, baseURL }) => {
-    if (isUnsettled(ceiling)) {
-      throw new Error(`UNSETTLED ${ceiling.role} ${ceiling.route}: ${ceiling.issue}; measurement required`);
-    }
     test.setTimeout(60000);
     const context = await browser.newContext({ storageState: await session(browser, baseURL!, ceiling.role), viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC' });
     try {

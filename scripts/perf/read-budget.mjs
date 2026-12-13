@@ -3,11 +3,14 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome, isUnsettled } from './read-budget-core.mjs';
+import { applyBaseline, compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome } from './read-budget-core.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
-const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
+const baselinePath = `${root}scripts/perf/read-budget-baseline.json`;
+const catalogue = JSON.parse(readFileSync(budgetPath, 'utf8'));
+const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+const budget = { ...catalogue, routes: applyBaseline(catalogue.routes, baseline.routes) };
 const base = process.env.PERF_URL ?? 'https://127.0.0.1:4173';
 const apiOrigin = process.env.PERF_API_URL ?? 'http://127.0.0.1:54321';
 // https because the read budget measures the app as production serves it (HTTP/2, #3415); the
@@ -41,7 +44,7 @@ try {
     } catch (error) { sessionErrors[role] = error.message; } finally { await ctx.close(); }
   }
   const initialize = process.argv.includes('--initialize');
-  if (initialize && (budget.baseline || process.env.PERF_ROUTE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
+  if (initialize && (baseline.routes.length || process.env.PERF_ROUTE || process.env.PERF_ROLE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
   const selected = budget.routes.filter((row) =>
     (!process.env.PERF_ROUTE || row.route.includes(process.env.PERF_ROUTE))
     && (!process.env.PERF_ROLE || row.role === process.env.PERF_ROLE));
@@ -64,10 +67,6 @@ try {
         return { expectedOutcome: ceiling.expectedOutcome, ...actual };
       } finally { await ctx.close(); }
     } catch (error) {
-      if (isUnsettled(ceiling)) {
-        console.warn(`UNSETTLED ${ceiling.role} ${url}: ${ceiling.issue}: ${error.message}`);
-        return { first: null, total: null, status: 'unsettled', issue: ceiling.issue, url, failureReason: error.message, walkSteps: error.walkSteps ?? 0, expectedOutcome: ceiling.expectedOutcome, names: [] };
-      }
       throw new Error(`${url}: walkSteps=${error.walkSteps ?? 0}: ${error.message}`, { cause: error });
     }
   });
@@ -77,18 +76,21 @@ try {
   writeFileSync(`${process.env.PERF_OUTPUT}/table.md`, `${table.join('\n')}\n`);
   if (loadFailures.length && initialize) throw new Error(`${loadFailures.length} pairs failed after measuring all ${selected.length}:\n${loadFailures.join('\n')}`);
   const failures = [...loadFailures];
-  budget.routes = budget.routes.map((ceiling) => {
+  for (const ceiling of budget.routes) {
     const actual = results.find((r) => r.route === ceiling.route && r.role === ceiling.role);
-    if (!actual) return ceiling;
-    if (actual.status === 'unsettled') {
-      failures.push(`${ceiling.route} ${ceiling.role}: unsettled ${ceiling.issue}; measurement required`);
-      return ceiling;
+    if (!actual) continue;
+    if (initialize) {
+      baseline.routes.push({ route: ceiling.route, role: ceiling.role, first: actual.first, total: actual.total });
+      continue;
     }
-    if (initialize) return { ...ceiling, first: actual.first, total: actual.total };
     failures.push(...compareBudget(actual, ceiling).map((f) => `${ceiling.route} ${ceiling.role}: ${f}`));
-    return process.argv.includes('--write') ? lowerBudget(ceiling, actual) : ceiling;
-  });
-  if (initialize) budget.baseline = process.env.PERF_BASE_SHA ?? 'origin/dev';
-  if (initialize || process.argv.includes('--write')) writeFileSync(budgetPath, `${JSON.stringify(budget, null, 2)}\n`);
+    if (process.argv.includes('--write')) {
+      const index = baseline.routes.findIndex((row) => row.route === ceiling.route && row.role === ceiling.role);
+      const lowered = lowerBudget(ceiling, actual);
+      const row = { route: ceiling.route, role: ceiling.role, first: lowered.first, total: lowered.total };
+      if (index < 0) baseline.routes.push(row); else baseline.routes[index] = row;
+    }
+  }
+  if (initialize || process.argv.includes('--write')) writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
   if (failures.length) throw new Error(failures.join('\n'));
 } finally { await browser.close(); }

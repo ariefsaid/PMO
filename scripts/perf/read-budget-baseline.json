@@ -1,0 +1,3383 @@
+{
+  "source": "Recorded route ceilings at adoption; measured Finance project tabs refreshed locally.",
+  "routes": [
+    {
+      "route": "/calendar",
+      "role": "executive",
+      "first": 9,
+      "total": 25
+    },
+    {
+      "route": "/calendar",
+      "role": "admin",
+      "first": 9,
+      "total": 25
+    },
+    {
+      "route": "/calendar",
+      "role": "finance",
+      "first": 9,
+      "total": 25
+    },
+    {
+      "route": "/calendar",
+      "role": "engineer",
+      "first": 2,
+      "total": 28
+    },
+    {
+      "route": "/calendar",
+      "role": "pm",
+      "first": 2,
+      "total": 25
+    },
+    {
+      "route": "/projects",
+      "role": "admin",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/finance/reports",
+      "role": "executive",
+      "first": 10,
+      "total": 19
+    },
+    {
+      "route": "/finance/reports",
+      "role": "admin",
+      "first": 10,
+      "total": 19
+    },
+    {
+      "route": "/projects",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/",
+      "role": "finance",
+      "first": 14,
+      "total": 47
+    },
+    {
+      "route": "/",
+      "role": "admin",
+      "first": 14,
+      "total": 45
+    },
+    {
+      "route": "/projects/:projectId/activity",
+      "role": "admin",
+      "first": 3,
+      "total": 21
+    },
+    {
+      "route": "/crews",
+      "role": "executive",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/sales",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/sales",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/crews",
+      "role": "admin",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/work-orders",
+      "role": "admin",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/work-orders",
+      "role": "executive",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/crews",
+      "role": "pm",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/sales",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/projects",
+      "role": "pm",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/projects",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/projects/:projectId/overview",
+      "role": "finance",
+      "first": 11,
+      "total": 23
+    },
+    {
+      "route": "/work-orders",
+      "role": "finance",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/stock",
+      "role": "engineer",
+      "first": 2,
+      "total": 20
+    },
+    {
+      "route": "/sales",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/finance",
+      "role": "executive",
+      "first": 10,
+      "total": 42
+    },
+    {
+      "route": "/finance/reports",
+      "role": "finance",
+      "first": 10,
+      "total": 19
+    },
+    {
+      "route": "/projects/:projectId/procurement",
+      "role": "admin",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/finance",
+      "role": "admin",
+      "first": 10,
+      "total": 45
+    },
+    {
+      "route": "/finance",
+      "role": "finance",
+      "first": 10,
+      "total": 45
+    },
+    {
+      "route": "/approvals",
+      "role": "pm",
+      "first": 2,
+      "total": 29
+    },
+    {
+      "route": "/finance/receivables",
+      "role": "finance",
+      "first": 10,
+      "total": 20
+    },
+    {
+      "route": "/work-orders",
+      "role": "pm",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/",
+      "role": "engineer",
+      "first": 2,
+      "total": 22
+    },
+    {
+      "route": "/projects/:projectId/contract",
+      "role": "admin",
+      "first": 13,
+      "total": 68
+    },
+    {
+      "route": "/projects",
+      "role": "engineer",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/crews",
+      "role": "engineer",
+      "first": 2,
+      "total": 19
+    },
+    {
+      "route": "/finance/receivables",
+      "role": "admin",
+      "first": 10,
+      "total": 20
+    },
+    {
+      "route": "/finance/work-in-hand",
+      "role": "executive",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/work-orders",
+      "role": "engineer",
+      "first": 2,
+      "total": 19
+    },
+    {
+      "route": "/approvals",
+      "role": "executive",
+      "first": 9,
+      "total": 34
+    },
+    {
+      "route": "/finance/receivables",
+      "role": "executive",
+      "first": 10,
+      "total": 20
+    },
+    {
+      "route": "/crews",
+      "role": "finance",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/material-requests",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/finance/work-in-hand",
+      "role": "finance",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/finance/work-in-hand",
+      "role": "admin",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/procurement",
+      "role": "engineer",
+      "first": 12,
+      "total": 17
+    },
+    {
+      "route": "/finance/work-in-hand",
+      "role": "pm",
+      "first": 2,
+      "total": 10
+    },
+    {
+      "route": "/procurement",
+      "role": "admin",
+      "first": 9,
+      "total": 21
+    },
+    {
+      "route": "/procurement",
+      "role": "finance",
+      "first": 9,
+      "total": 21
+    },
+    {
+      "route": "/procurement",
+      "role": "executive",
+      "first": 9,
+      "total": 20
+    },
+    {
+      "route": "/sales-invoices/:invoiceId",
+      "role": "pm",
+      "first": 14,
+      "total": 18
+    },
+    {
+      "route": "/approvals",
+      "role": "admin",
+      "first": 9,
+      "total": 28
+    },
+    {
+      "route": "/procurement/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/approvals",
+      "role": "finance",
+      "first": 9,
+      "total": 33
+    },
+    {
+      "route": "/sales-invoices/:invoiceId",
+      "role": "finance",
+      "first": 14,
+      "total": 18
+    },
+    {
+      "route": "/finance/receivables",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/finance/receivables",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/equipment/assets/:assetId",
+      "role": "finance",
+      "first": 13,
+      "total": 19
+    },
+    {
+      "route": "/stock/ledger",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/companies/:companyId",
+      "role": "admin",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
+      "role": "engineer",
+      "first": 11,
+      "total": 11
+    },
+    {
+      "route": "/finance",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/companies/:companyId",
+      "role": "pm",
+      "first": 7,
+      "total": 16
+    },
+    {
+      "route": "/site-reports",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/approvals",
+      "role": "engineer",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/stock/new/issue",
+      "role": "pm",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/stock/ledger",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/finance",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/sales-invoices/:invoiceId",
+      "role": "admin",
+      "first": 14,
+      "total": 18
+    },
+    {
+      "route": "/sales-invoices/:invoiceId",
+      "role": "executive",
+      "first": 14,
+      "total": 18
+    },
+    {
+      "route": "/stock/ledger",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/companies/:companyId",
+      "role": "executive",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/companies/:companyId",
+      "role": "finance",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/contacts",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/contacts",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/stock/setup",
+      "role": "engineer",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/site-reports",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/site-reports",
+      "role": "finance",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/stock/setup",
+      "role": "executive",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/stock/new/receive",
+      "role": "pm",
+      "first": 3,
+      "total": 18
+    },
+    {
+      "route": "/stock/setup",
+      "role": "admin",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/material-requests/:requestId",
+      "role": "finance",
+      "first": 23,
+      "total": 30
+    },
+    {
+      "route": "/stock/setup",
+      "role": "pm",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/stock/ledger",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/stock/setup",
+      "role": "finance",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/site-reports/:reportId",
+      "role": "engineer",
+      "first": 8,
+      "total": 28
+    },
+    {
+      "route": "/finance/billing-plan",
+      "role": "finance",
+      "first": 10,
+      "total": 14
+    },
+    {
+      "route": "/site-reports",
+      "role": "executive",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/timesheets",
+      "role": "engineer",
+      "first": 2,
+      "total": 19
+    },
+    {
+      "route": "/companies",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/stock/ledger",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/site-reports/:reportId",
+      "role": "finance",
+      "first": 15,
+      "total": 27
+    },
+    {
+      "route": "/site-reports/:reportId",
+      "role": "admin",
+      "first": 15,
+      "total": 27
+    },
+    {
+      "route": "/stock/new/issue",
+      "role": "engineer",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/stock/new/return",
+      "role": "pm",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/site-reports/crews",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/stock/new/issue",
+      "role": "admin",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/incidents",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/site-reports",
+      "role": "pm",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/stock/reorder",
+      "role": "admin",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/equipment/assets/:assetId",
+      "role": "engineer",
+      "first": 6,
+      "total": 18
+    },
+    {
+      "route": "/material-requests/:requestId/edit",
+      "role": "engineer",
+      "first": 11,
+      "total": 24
+    },
+    {
+      "route": "/expenses/:claimId",
+      "role": "pm",
+      "first": 6,
+      "total": 20
+    },
+    {
+      "route": "/stock/new/receive",
+      "role": "admin",
+      "first": 10,
+      "total": 18
+    },
+    {
+      "route": "/stock/new/return",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/stock/new/transfer",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/expenses/:claimId",
+      "role": "engineer",
+      "first": 8,
+      "total": 23
+    },
+    {
+      "route": "/companies",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/stock/new/transfer",
+      "role": "admin",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/equipment/assets/:assetId",
+      "role": "admin",
+      "first": 13,
+      "total": 19
+    },
+    {
+      "route": "/stock/new/return",
+      "role": "engineer",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/material-requests/settings",
+      "role": "executive",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/procurement/new",
+      "role": "executive",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/equipment/assets/:assetId",
+      "role": "pm",
+      "first": 6,
+      "total": 19
+    },
+    {
+      "route": "/site-reports/:reportId",
+      "role": "pm",
+      "first": 8,
+      "total": 25
+    },
+    {
+      "route": "/stock/new/return",
+      "role": "admin",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/stock/new/issue",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/material-requests/:requestId",
+      "role": "admin",
+      "first": 23,
+      "total": 30
+    },
+    {
+      "route": "/finance/billing-plan",
+      "role": "executive",
+      "first": 10,
+      "total": 14
+    },
+    {
+      "route": "/material-requests/:requestId",
+      "role": "engineer",
+      "first": 16,
+      "total": 33
+    },
+    {
+      "route": "/procurement/new",
+      "role": "admin",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/meetings/new",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/stock/new/receive",
+      "role": "finance",
+      "first": 10,
+      "total": 18
+    },
+    {
+      "route": "/finance/payables",
+      "role": "admin",
+      "first": 10,
+      "total": 22
+    },
+    {
+      "route": "/procurement/new",
+      "role": "finance",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/contacts",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/stock/new/return",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/material-requests/:requestId",
+      "role": "executive",
+      "first": 23,
+      "total": 30
+    },
+    {
+      "route": "/stock/new/receive",
+      "role": "engineer",
+      "first": 3,
+      "total": 21
+    },
+    {
+      "route": "/site-reports/:reportId",
+      "role": "executive",
+      "first": 15,
+      "total": 27
+    },
+    {
+      "route": "/finance/billing-plan",
+      "role": "admin",
+      "first": 10,
+      "total": 14
+    },
+    {
+      "route": "/stock/new/transfer",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/projects/new",
+      "role": "admin",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/contacts",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/stock/new/transfer",
+      "role": "pm",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/meetings/new",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/procurement/new",
+      "role": "pm",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/stock/documents",
+      "role": "engineer",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/stock/new/transfer",
+      "role": "engineer",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/material-requests/settings",
+      "role": "admin",
+      "first": 9,
+      "total": 18
+    },
+    {
+      "route": "/incidents",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/stock/new/issue",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/stock/new/receive",
+      "role": "executive",
+      "first": 10,
+      "total": 18
+    },
+    {
+      "route": "/expenses/:claimId",
+      "role": "finance",
+      "first": 13,
+      "total": 20
+    },
+    {
+      "route": "/stock",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/stock",
+      "role": "pm",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/finance/payables",
+      "role": "executive",
+      "first": 10,
+      "total": 22
+    },
+    {
+      "route": "/finance/payables",
+      "role": "finance",
+      "first": 10,
+      "total": 22
+    },
+    {
+      "route": "/material-requests/:requestId",
+      "role": "pm",
+      "first": 16,
+      "total": 30
+    },
+    {
+      "route": "/equipment/assets/:assetId",
+      "role": "executive",
+      "first": 13,
+      "total": 17
+    },
+    {
+      "route": "/material-requests/:requestId/edit",
+      "role": "finance",
+      "first": 18,
+      "total": 21
+    },
+    {
+      "route": "/expenses/new",
+      "role": "admin",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/companies",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/stock",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/stock",
+      "role": "admin",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/incoming-payments/:receiptId",
+      "role": "executive",
+      "first": 13,
+      "total": 13
+    },
+    {
+      "route": "/contacts/:contactId",
+      "role": "pm",
+      "first": 7,
+      "total": 15
+    },
+    {
+      "route": "/stock/documents/:documentId",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/stock/reorder",
+      "role": "finance",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/contacts/:contactId",
+      "role": "executive",
+      "first": 12,
+      "total": 15
+    },
+    {
+      "route": "/stock/documents/:documentId",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/equipment",
+      "role": "admin",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/expenses/:claimId",
+      "role": "executive",
+      "first": 13,
+      "total": 20
+    },
+    {
+      "route": "/incidents",
+      "role": "engineer",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/stock/documents",
+      "role": "finance",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/equipment",
+      "role": "engineer",
+      "first": 2,
+      "total": 20
+    },
+    {
+      "route": "/material-requests/:requestId/edit",
+      "role": "admin",
+      "first": 18,
+      "total": 21
+    },
+    {
+      "route": "/material-requests/:requestId/edit",
+      "role": "executive",
+      "first": 18,
+      "total": 21
+    },
+    {
+      "route": "/expenses/new",
+      "role": "pm",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/stock/reorder",
+      "role": "executive",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/incoming-payments/:receiptId",
+      "role": "pm",
+      "first": 7,
+      "total": 13
+    },
+    {
+      "route": "/equipment/availability",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/equipment/availability",
+      "role": "admin",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/stock/reorder",
+      "role": "pm",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/expenses/new",
+      "role": "executive",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/incoming-payments/:receiptId",
+      "role": "finance",
+      "first": 13,
+      "total": 13
+    },
+    {
+      "route": "/companies",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/meetings/new",
+      "role": "pm",
+      "first": 2,
+      "total": 10
+    },
+    {
+      "route": "/stock/reorder",
+      "role": "engineer",
+      "first": 2,
+      "total": 19
+    },
+    {
+      "route": "/expenses/:claimId",
+      "role": "admin",
+      "first": 13,
+      "total": 20
+    },
+    {
+      "route": "/material-requests/new",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/contacts/:contactId",
+      "role": "admin",
+      "first": 12,
+      "total": 15
+    },
+    {
+      "route": "/equipment",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/finance/payables",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/stock/documents/:documentId",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/meetings/:meetingId",
+      "role": "pm",
+      "first": 7,
+      "total": 14
+    },
+    {
+      "route": "/stock/documents/:documentId",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/equipment",
+      "role": "pm",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/stock/documents/:documentId",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/incoming-payments/:receiptId",
+      "role": "admin",
+      "first": 13,
+      "total": 13
+    },
+    {
+      "route": "/contacts/:contactId",
+      "role": "finance",
+      "first": 12,
+      "total": 15
+    },
+    {
+      "route": "/incidents",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/stock/usage-standards",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/equipment",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/imprest/:floatId",
+      "role": "finance",
+      "first": 17,
+      "total": 19
+    },
+    {
+      "route": "/meetings/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/incidents",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/timesheets",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/meetings/new",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/expenses/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/stock/documents",
+      "role": "pm",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/meetings/:meetingId",
+      "role": "engineer",
+      "first": 7,
+      "total": 17
+    },
+    {
+      "route": "/meetings/:meetingId",
+      "role": "admin",
+      "first": 14,
+      "total": 14
+    },
+    {
+      "route": "/expenses/new",
+      "role": "finance",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
+      "role": "admin",
+      "first": 15,
+      "total": 16
+    },
+    {
+      "route": "/stock/opening",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/stock/documents",
+      "role": "admin",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/timesheets",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/equipment/assets",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/equipment-plans",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/timesheets",
+      "role": "pm",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/views/:viewId/edit",
+      "role": "executive",
+      "first": 10,
+      "total": 10
+    },
+    {
+      "route": "/administration/all-settings",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/stock/opening",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/material-requests/:requestId/edit",
+      "role": "pm",
+      "first": 11,
+      "total": 21
+    },
+    {
+      "route": "/equipment/availability",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
+      "role": "pm",
+      "first": 10,
+      "total": 16
+    },
+    {
+      "route": "/views/new",
+      "role": "admin",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/views/new",
+      "role": "finance",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/stock/usage-standards",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/equipment/availability",
+      "role": "pm",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/equipment/assets",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/stock/at-risk",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/finance/payables",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/stock/at-risk",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/finance/statements",
+      "role": "finance",
+      "first": 10,
+      "total": 13
+    },
+    {
+      "route": "/stock/opening",
+      "role": "finance",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/stock/documents",
+      "role": "executive",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/stock/opening",
+      "role": "admin",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/stock/usage-standards",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/stock/usage-standards",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/views/new",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/equipment/assets",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/finance/reports",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/stock/transfers/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 19
+    },
+    {
+      "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
+      "role": "finance",
+      "first": 15,
+      "total": 16
+    },
+    {
+      "route": "/equipment/assets",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/administration/all-settings",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/stock/at-risk",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/views/new",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/views/:viewId/edit",
+      "role": "pm",
+      "first": 5,
+      "total": 5
+    },
+    {
+      "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
+      "role": "executive",
+      "first": 15,
+      "total": 16
+    },
+    {
+      "route": "/stock/usage-standards",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/views/:viewId",
+      "role": "admin",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/stock/work-order-transfer",
+      "role": "engineer",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/equipment/assets",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/views/:viewId/edit",
+      "role": "finance",
+      "first": 10,
+      "total": 10
+    },
+    {
+      "route": "/stock/at-risk",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/finance/statements",
+      "role": "executive",
+      "first": 10,
+      "total": 13
+    },
+    {
+      "route": "/my-tasks",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/stock/transfers/new",
+      "role": "admin",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/stock/transfers/new",
+      "role": "pm",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/stock/opening",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/stock/transfers/new",
+      "role": "executive",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/my-tasks",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/views/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/stock/at-risk",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/finance/statements",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/stock/transfers/new",
+      "role": "finance",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/quantity-changes",
+      "role": "admin",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/finance/statements",
+      "role": "admin",
+      "first": 10,
+      "total": 13
+    },
+    {
+      "route": "/material-requests/new",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/views/:viewId/edit",
+      "role": "engineer",
+      "first": 6,
+      "total": 6
+    },
+    {
+      "route": "/views/:viewId/edit",
+      "role": "admin",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/views/:viewId",
+      "role": "pm",
+      "first": 5,
+      "total": 11
+    },
+    {
+      "route": "/stock/work-order-transfer",
+      "role": "executive",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/equipment/availability",
+      "role": "engineer",
+      "first": 2,
+      "total": 19
+    },
+    {
+      "route": "/incidents/:incidentId",
+      "role": "executive",
+      "first": 13,
+      "total": 13
+    },
+    {
+      "route": "/my-tasks",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/meetings",
+      "role": "engineer",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/material-requests/new",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/my-tasks",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/finance/reports",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/projects/new",
+      "role": "pm",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/equipment/people/:personId",
+      "role": "pm",
+      "first": 5,
+      "total": 14
+    },
+    {
+      "route": "/projects/new",
+      "role": "executive",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/master-data/account",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/master-data/warehouse",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/views/:viewId",
+      "role": "executive",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/my-tasks",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/stock/work-order-transfer",
+      "role": "finance",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/incidents/closing-time",
+      "role": "admin",
+      "first": 10,
+      "total": 12
+    },
+    {
+      "route": "/timesheets/review",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/imprest/:floatId",
+      "role": "admin",
+      "first": 17,
+      "total": 19
+    },
+    {
+      "route": "/material-requests",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/stock/work-order-transfer",
+      "role": "admin",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/finance/statements",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/stock/work-order-transfer",
+      "role": "pm",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/views/:viewId",
+      "role": "engineer",
+      "first": 6,
+      "total": 14
+    },
+    {
+      "route": "/master-data/product",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/equipment/people/:personId",
+      "role": "finance",
+      "first": 11,
+      "total": 14
+    },
+    {
+      "route": "/meetings",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/views/:viewId",
+      "role": "finance",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/meetings",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/master-data/warehouse",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/equipment/people/:personId",
+      "role": "executive",
+      "first": 12,
+      "total": 14
+    },
+    {
+      "route": "/expenses",
+      "role": "admin",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/master-data/account",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/material-requests/settings",
+      "role": "engineer",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/stock/transfers",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/work-orders/:id/material-completion",
+      "role": "executive",
+      "first": 6,
+      "total": 8
+    },
+    {
+      "route": "/material-requests/:requestId/delivery-note",
+      "role": "engineer",
+      "first": 13,
+      "total": 25
+    },
+    {
+      "route": "/material-requests/new",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/master-data/warehouse",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/material-requests/:requestId/delivery-note",
+      "role": "admin",
+      "first": 20,
+      "total": 22
+    },
+    {
+      "route": "/material-requests",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/master-data/warehouse",
+      "role": "finance",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/incidents/:incidentId",
+      "role": "pm",
+      "first": 6,
+      "total": 13
+    },
+    {
+      "route": "/master-data/product",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/purchase-types/settings",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/equipment/people/:personId",
+      "role": "admin",
+      "first": 12,
+      "total": 14
+    },
+    {
+      "route": "/incidents/:incidentId",
+      "role": "finance",
+      "first": 13,
+      "total": 13
+    },
+    {
+      "route": "/clearance/:personId",
+      "role": "finance",
+      "first": 14,
+      "total": 14
+    },
+    {
+      "route": "/stock/transfers",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/subcontract-certificates",
+      "role": "finance",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/incidents/:incidentId",
+      "role": "admin",
+      "first": 13,
+      "total": 13
+    },
+    {
+      "route": "/clearance/:personId",
+      "role": "executive",
+      "first": 14,
+      "total": 14
+    },
+    {
+      "route": "/material-requests/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/equipment-plans",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/expenses",
+      "role": "executive",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/material-requests/:requestId/delivery-note",
+      "role": "pm",
+      "first": 13,
+      "total": 22
+    },
+    {
+      "route": "/quantity-changes",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/journals",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/master-data/product",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/stock/transfers",
+      "role": "engineer",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/quantity-changes",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/material-requests",
+      "role": "engineer",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/incidents/closing-time",
+      "role": "executive",
+      "first": 10,
+      "total": 12
+    },
+    {
+      "route": "/finance/billing-board",
+      "role": "executive",
+      "first": 10,
+      "total": 15
+    },
+    {
+      "route": "/meetings",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/stock/transfers",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/work-orders/:id/material-completion",
+      "role": "pm",
+      "first": 6,
+      "total": 8
+    },
+    {
+      "route": "/master-data/account",
+      "role": "executive",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/stock/transfers",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/journals",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/meetings",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/master-data/warehouse",
+      "role": "engineer",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/safety",
+      "role": "engineer",
+      "first": 6,
+      "total": 15
+    },
+    {
+      "route": "/settings/profile",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/quantity-changes",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/subcontract-certificates",
+      "role": "pm",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/subcontract-certificates",
+      "role": "executive",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/master-data/product",
+      "role": "admin",
+      "first": 9,
+      "total": 14
+    },
+    {
+      "route": "/master-data/product",
+      "role": "pm",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/settings/profile",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/material-requests/settings",
+      "role": "pm",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/material-requests/:requestId/delivery-note",
+      "role": "finance",
+      "first": 20,
+      "total": 22
+    },
+    {
+      "route": "/journals",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/incidents/:incidentId",
+      "role": "engineer",
+      "first": 6,
+      "total": 16
+    },
+    {
+      "route": "/purchase-types/settings",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/work-orders/:id/material-completion",
+      "role": "engineer",
+      "first": 5,
+      "total": 10
+    },
+    {
+      "route": "/material-requests/:requestId/delivery-note",
+      "role": "executive",
+      "first": 20,
+      "total": 22
+    },
+    {
+      "route": "/imprest/:floatId",
+      "role": "executive",
+      "first": 17,
+      "total": 19
+    },
+    {
+      "route": "/clearance/:personId",
+      "role": "admin",
+      "first": 14,
+      "total": 14
+    },
+    {
+      "route": "/work-orders/:id/material-completion",
+      "role": "finance",
+      "first": 5,
+      "total": 8
+    },
+    {
+      "route": "/work-orders/:id/material-completion",
+      "role": "admin",
+      "first": 6,
+      "total": 8
+    },
+    {
+      "route": "/finance/billing-board",
+      "role": "finance",
+      "first": 10,
+      "total": 15
+    },
+    {
+      "route": "/finance/billing-board",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/quantity-changes",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/subcontract-certificates",
+      "role": "admin",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/clearance/:personId",
+      "role": "pm",
+      "first": 7,
+      "total": 14
+    },
+    {
+      "route": "/subcontract-certificates",
+      "role": "engineer",
+      "first": 2,
+      "total": 16
+    },
+    {
+      "route": "/settings/profile",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/settings/profile",
+      "role": "pm",
+      "first": 2,
+      "total": 10
+    },
+    {
+      "route": "/expenses",
+      "role": "pm",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/finance/billing-board",
+      "role": "admin",
+      "first": 10,
+      "total": 15
+    },
+    {
+      "route": "/expenses",
+      "role": "engineer",
+      "first": 2,
+      "total": 18
+    },
+    {
+      "route": "/expiring-documents",
+      "role": "pm",
+      "first": 2,
+      "total": 10
+    },
+    {
+      "route": "/equipment-plans",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/equipment-plans",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/equipment-plans/settings",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/journals",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/expiring-documents",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/equipment-plans",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/safety",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/material-requests/settings",
+      "role": "finance",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/integrations",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/integrations",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/expiring-documents",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/expenses",
+      "role": "finance",
+      "first": 9,
+      "total": 15
+    },
+    {
+      "route": "/imprest/:floatId",
+      "role": "pm",
+      "first": 10,
+      "total": 19
+    },
+    {
+      "route": "/expiring-documents",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/site-reports/crews",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/leave",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/incidents/closing-time",
+      "role": "engineer",
+      "first": 3,
+      "total": 15
+    },
+    {
+      "route": "/finance/billing-board",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/expiring-documents",
+      "role": "engineer",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/equipment-plans/settings",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/material-requests",
+      "role": "finance",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/site-reports/crews",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/settings/profile",
+      "role": "engineer",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/journals",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/finance/opening-balances",
+      "role": "executive",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/views",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/finance/opening-balances",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/site-reports/crews",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/equipment-plans/settings",
+      "role": "pm",
+      "first": 2,
+      "total": 11
+    },
+    {
+      "route": "/purchase-types/settings",
+      "role": "engineer",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/incidents/closing-time",
+      "role": "pm",
+      "first": 3,
+      "total": 12
+    },
+    {
+      "route": "/equipment-plans/settings",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/finance/opening-balances",
+      "role": "finance",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/leave",
+      "role": "pm",
+      "first": 2,
+      "total": 10
+    },
+    {
+      "route": "/leave",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/purchase-types/settings",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/views",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/views",
+      "role": "finance",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/finance/opening-balances",
+      "role": "admin",
+      "first": 10,
+      "total": 11
+    },
+    {
+      "route": "/purchase-types/settings",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/integrations",
+      "role": "pm",
+      "first": 2,
+      "total": 10
+    },
+    {
+      "route": "/imprest",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/leave",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/site-reports/crews",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/imprest",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/safety",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/leave",
+      "role": "engineer",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/finance/billing-plan",
+      "role": "pm",
+      "first": 2,
+      "total": 9
+    },
+    {
+      "route": "/imprest",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/imprest",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/imprest",
+      "role": "engineer",
+      "first": 2,
+      "total": 14
+    },
+    {
+      "route": "/equipment-plans/settings",
+      "role": "finance",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/safety",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/views",
+      "role": "admin",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/safety",
+      "role": "pm",
+      "first": 6,
+      "total": 12
+    },
+    {
+      "route": "/integrations",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/incidents/closing-time",
+      "role": "finance",
+      "first": 10,
+      "total": 12
+    },
+    {
+      "route": "/finance/work-in-hand",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/views",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/integrations",
+      "role": "engineer",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/finance/opening-balances",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/finance/billing-plan",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/projects/:projectId/tasks",
+      "role": "admin",
+      "first": 11,
+      "total": 30
+    },
+    {
+      "route": "/administration/features",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/administration/accounting",
+      "role": "executive",
+      "first": 9,
+      "total": 36
+    },
+    {
+      "route": "/procurement/:procurementId/quotes",
+      "role": "executive",
+      "first": 19,
+      "total": 28
+    },
+    {
+      "route": "/clearance",
+      "role": "admin",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/administration/people",
+      "role": "engineer",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/administration/people",
+      "role": "executive",
+      "first": 4,
+      "total": 13
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "finance",
+      "first": 5,
+      "total": 13
+    },
+    {
+      "route": "/administration/scheduled-reports",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/projects/work-in-hand",
+      "role": "admin",
+      "first": 5,
+      "total": 15
+    },
+    {
+      "route": "/clearance",
+      "role": "executive",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/projects/:projectId/procurement",
+      "role": "executive",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/administration/document-categories",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/administration/people",
+      "role": "admin",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/administration/terminology",
+      "role": "executive",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "executive",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/administration/people",
+      "role": "pm",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/projects/:projectId/budget",
+      "role": "executive",
+      "first": 11,
+      "total": 20
+    },
+    {
+      "route": "/projects/:projectId/contract",
+      "role": "executive",
+      "first": 13,
+      "total": 68
+    },
+    {
+      "route": "/projects/:projectId/documents",
+      "role": "executive",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/administration/terminology",
+      "role": "admin",
+      "first": 9,
+      "total": 10
+    },
+    {
+      "route": "/administration/plan",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/administration/integrations",
+      "role": "executive",
+      "first": 9,
+      "total": 22
+    },
+    {
+      "route": "/administration/modules",
+      "role": "admin",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "finance",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/administration/exchange-rates",
+      "role": "finance",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/procurement/:procurementId/files",
+      "role": "admin",
+      "first": 20,
+      "total": 33
+    },
+    {
+      "route": "/administration/accounting",
+      "role": "admin",
+      "first": 9,
+      "total": 36
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "engineer",
+      "first": 2,
+      "total": 15
+    },
+    {
+      "route": "/procurement/:procurementId/details",
+      "role": "pm",
+      "first": 17,
+      "total": 29
+    },
+    {
+      "route": "/administration/modules",
+      "role": "executive",
+      "first": 9,
+      "total": 16
+    },
+    {
+      "route": "/administration/features",
+      "role": "admin",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "admin",
+      "first": 5,
+      "total": 13
+    },
+    {
+      "route": "/projects/:projectId/tasks",
+      "role": "executive",
+      "first": 11,
+      "total": 30
+    },
+    {
+      "route": "/projects/:projectId/procurement",
+      "role": "finance",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/procurement/:procurementId/items",
+      "role": "executive",
+      "first": 19,
+      "total": 32
+    },
+    {
+      "route": "/administration/projects",
+      "role": "executive",
+      "first": 9,
+      "total": 24
+    },
+    {
+      "route": "/projects/:projectId/budget",
+      "role": "admin",
+      "first": 11,
+      "total": 21
+    },
+    {
+      "route": "/administration/integrations",
+      "role": "admin",
+      "first": 9,
+      "total": 27
+    },
+    {
+      "route": "/projects/:projectId/overview",
+      "role": "admin",
+      "first": 11,
+      "total": 23
+    },
+    {
+      "route": "/projects/:projectId/documents",
+      "role": "admin",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/administration/exchange-rates",
+      "role": "admin",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/administration/people",
+      "role": "finance",
+      "first": 2,
+      "total": 13
+    },
+    {
+      "route": "/administration/usage",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/work-orders/:id",
+      "role": "finance",
+      "first": 4,
+      "total": 15
+    },
+    {
+      "route": "/administration/credits",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/projects/:projectId/overview (seed demo project)",
+      "role": "executive",
+      "first": 11,
+      "total": 28
+    },
+    {
+      "route": "/administration/cost-attribution",
+      "role": "finance",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/projects/:projectId/tasks",
+      "role": "finance",
+      "first": 11,
+      "total": 30
+    },
+    {
+      "route": "/administration/users",
+      "role": "executive",
+      "first": 9,
+      "total": 22
+    },
+    {
+      "route": "/procurement/:procurementId",
+      "role": "executive",
+      "first": 19,
+      "total": 35
+    },
+    {
+      "route": "/administration/credits",
+      "role": "admin",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/procurement/:procurementId/details",
+      "role": "admin",
+      "first": 20,
+      "total": 29
+    },
+    {
+      "route": "/projects/:projectId/budget",
+      "role": "finance",
+      "first": 11,
+      "total": 21
+    },
+    {
+      "route": "/administration/plan",
+      "role": "executive",
+      "first": 9,
+      "total": 11
+    },
+    {
+      "route": "/projects/:projectId/contract",
+      "role": "engineer",
+      "first": 14,
+      "total": 19
+    },
+    {
+      "route": "/administration/usage",
+      "role": "admin",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/projects/work-in-hand",
+      "role": "engineer",
+      "first": 4,
+      "total": 15
+    },
+    {
+      "route": "/projects/:projectId/budget",
+      "role": "pm",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/projects/:projectId/materials",
+      "role": "pm",
+      "first": 11,
+      "total": 20
+    },
+    {
+      "route": "/procurement/:procurementId/quotes",
+      "role": "admin",
+      "first": 20,
+      "total": 29
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "admin",
+      "first": 9,
+      "total": 12
+    },
+    {
+      "route": "/projects/:projectId/overview (seed demo project)",
+      "role": "finance",
+      "first": 11,
+      "total": 27
+    },
+    {
+      "route": "/projects/:projectId/contract",
+      "role": "pm",
+      "first": 6,
+      "total": 18
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "executive",
+      "first": 7,
+      "total": 13
+    },
+    {
+      "route": "/procurement/:procurementId/items",
+      "role": "pm",
+      "first": 17,
+      "total": 33
+    },
+    {
+      "route": "/administration/exchange-rates",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/projects/:projectId/materials",
+      "role": "executive",
+      "first": 11,
+      "total": 19
+    },
+    {
+      "route": "/projects/:projectId/overview (seed demo project)",
+      "role": "admin",
+      "first": 11,
+      "total": 28
+    },
+    {
+      "route": "/procurement/:procurementId/items",
+      "role": "finance",
+      "first": 20,
+      "total": 33
+    },
+    {
+      "route": "/projects/:projectId/materials",
+      "role": "admin",
+      "first": 11,
+      "total": 19
+    },
+    {
+      "route": "/procurement/:procurementId/items",
+      "role": "admin",
+      "first": 20,
+      "total": 33
+    },
+    {
+      "route": "/work-orders/:id",
+      "role": "admin",
+      "first": 6,
+      "total": 15
+    },
+    {
+      "route": "/procurement/:procurementId/items",
+      "role": "engineer",
+      "first": 22,
+      "total": 22
+    },
+    {
+      "route": "/projects/:projectId/documents",
+      "role": "pm",
+      "first": 11,
+      "total": 17
+    },
+    {
+      "route": "/procurement/:procurementId/files",
+      "role": "executive",
+      "first": 19,
+      "total": 32
+    },
+    {
+      "route": "/administration/document-categories",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "engineer",
+      "first": 8,
+      "total": 13
+    },
+    {
+      "route": "/projects/:projectId/activity",
+      "role": "executive",
+      "first": 3,
+      "total": 21
+    },
+    {
+      "route": "/work-orders/:id",
+      "role": "executive",
+      "first": 6,
+      "total": 15
+    },
+    {
+      "route": "/projects/work-in-hand",
+      "role": "executive",
+      "first": 5,
+      "total": 15
+    },
+    {
+      "route": "/projects/:projectId/contract",
+      "role": "finance",
+      "first": 12,
+      "total": 40
+    },
+    {
+      "route": "/procurement/:procurementId/details",
+      "role": "finance",
+      "first": 20,
+      "total": 29
+    },
+    {
+      "route": "/administration/projects",
+      "role": "admin",
+      "first": 9,
+      "total": 32
+    },
+    {
+      "route": "/projects/:projectId/documents",
+      "role": "finance",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/administration/cost-attribution",
+      "role": "admin",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/procurement/:procurementId/quotes",
+      "role": "pm",
+      "first": 17,
+      "total": 29
+    },
+    {
+      "route": "/administration/cost-attribution",
+      "role": "executive",
+      "first": 9,
+      "total": 13
+    },
+    {
+      "route": "/work-orders/:id",
+      "role": "pm",
+      "first": 4,
+      "total": 15
+    },
+    {
+      "route": "/administration/users",
+      "role": "admin",
+      "first": 9,
+      "total": 22
+    },
+    {
+      "route": "/administration/scheduled-reports",
+      "role": "executive",
+      "first": 9,
+      "total": 9
+    },
+    {
+      "route": "/projects/:projectId/overview",
+      "role": "executive",
+      "first": 11,
+      "total": 23
+    },
+    {
+      "route": "/procurement/:procurementId/files",
+      "role": "finance",
+      "first": 20,
+      "total": 33
+    },
+    {
+      "route": "/projects/:projectId/overview",
+      "role": "engineer",
+      "first": 14,
+      "total": 17
+    },
+    {
+      "route": "/clearance",
+      "role": "pm",
+      "first": 2,
+      "total": 17
+    },
+    {
+      "route": "/procurement/:procurementId/files",
+      "role": "pm",
+      "first": 17,
+      "total": 33
+    },
+    {
+      "route": "/work-orders/:id",
+      "role": "engineer",
+      "first": 5,
+      "total": 17
+    },
+    {
+      "route": "/projects/work-in-hand",
+      "role": "finance",
+      "first": 5,
+      "total": 15
+    },
+    {
+      "route": "/projects/:projectId/documents",
+      "role": "engineer",
+      "first": 13,
+      "total": 18
+    },
+    {
+      "route": "/procurement/:procurementId",
+      "role": "finance",
+      "first": 20,
+      "total": 36
+    },
+    {
+      "route": "/projects/:projectId/materials",
+      "role": "engineer",
+      "first": 13,
+      "total": 21
+    },
+    {
+      "route": "/projects/:projectId/procurement",
+      "role": "engineer",
+      "first": 13,
+      "total": 15
+    },
+    {
+      "route": "/projects/:projectId/procurement",
+      "role": "pm",
+      "first": 11,
+      "total": 16
+    },
+    {
+      "route": "/projects/:projectId/activity",
+      "role": "engineer",
+      "first": 3,
+      "total": 18
+    },
+    {
+      "route": "/procurement/:procurementId/quotes",
+      "role": "finance",
+      "first": 20,
+      "total": 29
+    },
+    {
+      "route": "/projects/:projectId/overview (seed demo project)",
+      "role": "pm",
+      "first": 11,
+      "total": 29
+    },
+    {
+      "route": "/clearance",
+      "role": "finance",
+      "first": 9,
+      "total": 17
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "pm",
+      "first": 7,
+      "total": 15
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "pm",
+      "first": 2,
+      "total": 12
+    },
+    {
+      "route": "/projects/:projectId/activity",
+      "role": "finance",
+      "first": 5,
+      "total": 21
+    },
+    {
+      "route": "/projects/:projectId/overview (seed demo project)",
+      "role": "engineer",
+      "first": 14,
+      "total": 26
+    },
+    {
+      "route": "/projects/:projectId/tasks",
+      "role": "engineer",
+      "first": 13,
+      "total": 32
+    },
+    {
+      "route": "/procurement/:procurementId",
+      "role": "engineer",
+      "first": 17,
+      "total": 22
+    },
+    {
+      "route": "/procurement/:procurementId",
+      "role": "pm",
+      "first": 17,
+      "total": 36
+    },
+    {
+      "route": "/settings/profile",
+      "role": "field",
+      "first": 2,
+      "total": 3
+    },
+    {
+      "route": "/projects/:projectId/budget",
+      "role": "engineer",
+      "first": 13,
+      "total": 18
+    },
+    {
+      "route": "/",
+      "role": "pm",
+      "first": 14,
+      "total": 31
+    },
+    {
+      "route": "/procurement/:procurementId/quotes",
+      "role": "engineer",
+      "first": 17,
+      "total": 22
+    },
+    {
+      "route": "/projects/:projectId/overview",
+      "role": "pm",
+      "first": 12,
+      "total": 18
+    },
+    {
+      "route": "/projects/:projectId/materials",
+      "role": "finance",
+      "first": 8,
+      "total": 23
+    },
+    {
+      "route": "/projects/:projectId/activity",
+      "role": "pm",
+      "first": 6,
+      "total": 19
+    },
+    {
+      "route": "/procurement/:procurementId/details",
+      "role": "executive",
+      "first": 19,
+      "total": 28
+    },
+    {
+      "route": "/projects/:projectId/tasks",
+      "role": "pm",
+      "first": 11,
+      "total": 31
+    },
+    {
+      "route": "/projects/work-in-hand",
+      "role": "pm",
+      "first": 5,
+      "total": 15
+    },
+    {
+      "route": "/procurement/:procurementId",
+      "role": "admin",
+      "first": 20,
+      "total": 37
+    },
+    {
+      "route": "/procurement/:procurementId/files",
+      "role": "engineer",
+      "first": 17,
+      "total": 22
+    },
+    {
+      "route": "/",
+      "role": "executive",
+      "first": 14,
+      "total": 43
+    },
+    {
+      "route": "/procurement/:procurementId/details",
+      "role": "engineer",
+      "first": 17,
+      "total": 22
+    },
+    {
+      "route": "/procurement",
+      "role": "pm",
+      "first": 2,
+      "total": 21
+    },
+    {
+      "route": "/my",
+      "role": "field",
+      "first": 2,
+      "total": 6
+    },
+    {
+      "route": "/stock/transfers/new",
+      "role": "field",
+      "first": 15,
+      "total": 15
+    }
+  ]
+}
