@@ -195,7 +195,9 @@ describe('Sales invoices — floor (receivables)', () => {
 
     expect(screen.getByRole('button', { name: /Needs you\s*1/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Closed\s*1/ })).toBeInTheDocument();
-    expect(within(rowFor('INV-B')).queryByRole('button', { name: /: INV-B/ })).not.toBeInTheDocument();
+    // A closed invoice has no next action; its step cell offers the plain review, which opens the same drawer.
+    expect(within(rowFor('INV-B')).getByRole('button', { name: 'Review invoice: INV-B' })).toBeInTheDocument();
+    expect(within(rowFor('INV-A')).queryByRole('button', { name: /^Review invoice/ })).not.toBeInTheDocument();
     await user.click(within(rowFor('INV-A')).getByRole('button', { name: /: INV-A$/ }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });

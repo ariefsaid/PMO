@@ -167,9 +167,10 @@ describe('SalesInvoices customer collections deep link (AC-S36-004)', () => {
     renderAt('/sales-invoices?customer=not-authorized-customer');
 
     expect(screen.getByTestId('customer-filter')).toHaveTextContent('Selected customer is unavailable');
-    const table = screen.getByRole('table');
-    for (const row of SEED) expect(within(table).queryByText(row.si_number!)).not.toBeInTheDocument();
-    expect(within(table).getByText('No invoices match your filters')).toBeInTheDocument();
+    // No row matches, so the list shows its one empty block in place of the table.
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    for (const row of SEED) expect(screen.queryByText(row.si_number!)).not.toBeInTheDocument();
+    expect(screen.getByText('No invoices match your filters')).toBeInTheDocument();
   });
 
   /**

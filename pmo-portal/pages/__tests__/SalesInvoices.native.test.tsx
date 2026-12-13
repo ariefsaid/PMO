@@ -412,8 +412,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     h.invoices.data = [nativeInvoice({ status: 'Unpaid', pmo_number: 'INV-PM', erp_outstanding_amount: 100_000 })];
     renderPage('/finance/receivables?view=invoices', true);
     const row = rowFor('INV-PM');
-    expect(within(row).getByText('Alpha Platform')).toBeInTheDocument();
-    expect(within(row).getByText('Project Manager Test')).toBeInTheDocument();
+    // The project and its manager share the second line of the client cell.
+    expect(within(row).getByText(/Alpha Platform/)).toBeInTheDocument();
+    expect(within(row).getByText(/Project Manager Test/)).toBeInTheDocument();
   });
 
   it('AC-1405 a URL open parameter opens a draft drawer, while its author cannot approve it', () => {
@@ -1102,7 +1103,7 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     renderPage('/finance/receivables', true);
     const row = screen.getByTestId('list-page-mobile-search-row');
     expect(within(row).getByRole('searchbox', { name: 'Search sales invoices' })).toBeInTheDocument();
-    expect(screen.getByRole('tablist', { name: 'Filter by status' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toBeInTheDocument();
     // Filters and group by are one tap away in Options on a phone.
     await user.click(screen.getByRole('button', { name: 'Options' }));
     expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument();
@@ -1127,7 +1128,7 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     h.invoices.data = [nativeInvoice({ pmo_number: 'INV-1', status: 'Unpaid', received_date: '2026-10-01', erp_outstanding_amount: 500_000 })];
     const user = userEvent.setup();
     renderPage('/finance/receivables', true);
-    await user.click(screen.getByRole('tab', { name: 'Cancelled' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), screen.getByRole('option', { name: /^Cancelled/ }));
     expect(screen.getByTestId('location')).toHaveTextContent('status=Cancelled');
   });
 

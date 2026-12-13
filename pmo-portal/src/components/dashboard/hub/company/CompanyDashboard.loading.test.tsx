@@ -209,7 +209,9 @@ it('shows the admin company figures while the waiting snapshot is pending, then 
   h.snapshotPending = true;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>);
-  expect(tile('Contract on hand · excl. tax')).toHaveTextContent('$8M');
+  // The tax basis moved out of the label into the figure's caption.
+  expect(tile('Contract on hand')).toHaveTextContent('$8M');
+  expect(tile('Contract on hand')).toHaveTextContent(/excl\. tax/i);
   expect(screen.getByLabelText('Waits on you')).toHaveTextContent('Loading');
   h.snapshotPending = false;
   h.checkIns = { status: 'success', count: 1 };

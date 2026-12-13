@@ -39,16 +39,20 @@ describe('SafetySummary', () => {
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h');
     expect(screen.getByTestId('safety-figure-safeMinutes')).toHaveTextContent('10 h');
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
-    expect(screen.getByTestId('safety-figures').compareDocumentPosition(screen.getByLabelText('Month')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The month control heads the strip; the joined figures follow it.
+    expect(screen.getByLabelText('Month').compareDocumentPosition(screen.getByTestId('safety-figures')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps a long hour figure on one line and its rows action below the figure', () => {
     h.summary = { ...base, safeMinutes: 105738720, daysWithoutRecord: 3001 };
     renderAt();
     const figure = screen.getByTestId('safety-figure-safeMinutes');
-    expect(figure.closest('[data-figure-tier]')?.parentElement).toHaveClass('whitespace-nowrap');
+    expect(figure.closest('[data-band-value-line]')).toHaveClass('whitespace-nowrap');
     const count = screen.getByTestId('safety-figure-daysWithoutRecord');
-    expect(count.closest('[data-kpi-figure]')).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
+    // In the joined strip a tile's action follows its figure on the same scrolling line, never inside the figure.
+    expect(screen.getByTestId('safety-drill-daysWithoutRecord')).toBeInTheDocument();
+    expect(count).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
+    expect(count.closest('[data-band-value-line]')).toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
   });
 
   it('shows configured targets beside figures, including zero, and leaves unset targets unlabelled', () => {
