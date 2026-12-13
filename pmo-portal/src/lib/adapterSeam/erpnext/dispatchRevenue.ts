@@ -416,6 +416,7 @@ export async function resolveOrdinaryInvoiceTaxes(
   deps: ErpDispatchFactoryDeps,
   binding: ExternalOrgBindingRow,
   record: Record<string, unknown>,
+  projectContext?: Record<string, unknown>,
 ): Promise<void> {
   const company = binding.config?.company;
   if (deps.command.operation !== 'create') {
@@ -438,10 +439,14 @@ export async function resolveOrdinaryInvoiceTaxes(
   }
   let fraction = { numerator: 1, denominator: 1 };
   if (typeof record.projectId === 'string' && record.projectId) {
-    const { data, error } = await deps.serviceClient.from('projects')
-      .select('subject_to_vat,tax_base_numerator,tax_base_denominator')
-      .eq('org_id', deps.orgId).eq('id', record.projectId).maybeSingle();
-    if (error) throw new AppError(error.message, error.code);
+    let data: unknown = projectContext;
+    if (data === undefined) {
+      const result = await deps.serviceClient.from('projects')
+        .select('subject_to_vat,tax_base_numerator,tax_base_denominator')
+        .eq('org_id', deps.orgId).eq('id', record.projectId).maybeSingle();
+      if (result.error) throw new AppError(result.error.message, result.error.code);
+      data = result.data;
+    }
     const project = data as { subject_to_vat?: unknown } | null;
     if (!project || typeof project.subject_to_vat !== 'boolean') {
       throw new AppError('Project VAT context could not be verified. Refresh the project and try again.', 'config-rejected');
@@ -487,7 +492,7 @@ async function assertClaimCurrencyMatchesErp(
  */
 export async function resolveOrdinaryInvoiceCurrency(
   deps: ErpDispatchFactoryDeps, binding: ExternalOrgBindingRow, record: Record<string, unknown>,
-): Promise<void> {
+): Promise<Record<string, unknown> | undefined> {
   if (deps.command.operation !== 'create') {
     const { data, error } = await deps.serviceClient.from('sales_invoices').select('currency')
       .eq('org_id', deps.orgId).eq('id', record.id as string).maybeSingle();
@@ -501,7 +506,7 @@ export async function resolveOrdinaryInvoiceCurrency(
   }
   const projectId = typeof record.projectId === 'string' && record.projectId ? record.projectId : null;
   const { data, error } = projectId
-    ? await deps.serviceClient.from('projects').select('currency').eq('org_id', deps.orgId).eq('id', projectId).maybeSingle()
+    ? await deps.serviceClient.from('projects').select('currency,subject_to_vat,tax_base_numerator,tax_base_denominator').eq('org_id', deps.orgId).eq('id', projectId).maybeSingle()
     : await deps.serviceClient.from('organizations').select('default_currency').eq('id', deps.orgId).maybeSingle();
   if (error) throw new AppError(error.message, error.code);
   const row = data as { currency?: unknown; default_currency?: unknown } | null;
@@ -512,6 +517,7 @@ export async function resolveOrdinaryInvoiceCurrency(
     baseUrl: binding.site_url, rateLimiter: deps.rateLimiter };
   await assertClaimCurrencyMatchesErp(deps, binding, client, currency, record.customerId, 'invoice');
   record.currency = currency;
+  return projectId ? row as Record<string, unknown> : undefined;
 }
 
 /** #858: the integration user may lack read on Selling Settings; say what to do instead of surfacing the raw permission error. */
