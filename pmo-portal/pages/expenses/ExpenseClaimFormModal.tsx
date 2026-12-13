@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -256,7 +257,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
     >
       {!initial && <PostingReadinessNote />}
       {recoveryPending && (
-        <div className="mb-3 rounded-md border border-border bg-muted/40 p-3">
+        <StatusNotice tone="neutral" density="inset" flow className="mb-3">
           <p role="status" className="text-sm text-foreground">
             {t('uxs29.expenseCapture.draftSavedReceiptPending', 'Your draft is saved. The receipt is not attached yet. Retry to finish this draft, or open it and attach a receipt later.')}
           </p>
@@ -270,7 +271,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
               {t('uxs29.expenseCapture.openSavedDraft', 'Open saved draft')}
             </Button>
           )}
-        </div>
+        </StatusNotice>
       )}
       {kind === 'claim' && !initial && (
         <FormSection legend={t('uxs29.expenseCapture.firstExpense', 'First expense')}>
