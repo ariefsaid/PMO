@@ -121,7 +121,8 @@ describe('a Finance Officer runs the payables list', () => {
     mount();
     await screen.findByText('Sinar Supplier');
     const summary = screen.getByTestId('list-page-summary');
-    expect(within(summary).getByTestId('list-figure-band')).toBeInTheDocument();
+    // The figures band and the age amounts (a second band inside the age region) share the summary.
+    expect(within(summary).getAllByTestId('list-figure-band').length).toBeGreaterThanOrEqual(2);
     expect(within(summary).getByRole('region', { name: /invoice age, by days/i })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Payables' })).toHaveValue('all');
   });
