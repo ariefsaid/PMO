@@ -17,6 +17,7 @@ import { useBillingPlanCandidates, useBillingPlanSettings, useBillingUnacceptedP
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addMonths, doneNotClaimedAge, groupByProject, isOverLimit, monthOf, overClaimWarning, planTotals, resolveTarget, type PlanCandidate } from '@/src/lib/billingPlan';
 import { PLAN_LIMIT } from '@/src/lib/db/billingPlan';
 import { formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
@@ -118,7 +119,8 @@ const BillingPlan: React.FC = () => {
   }, [unacceptedPageRows]);
 
   // The month on screen starts at the organisation's today (from the server), never the device clock.
-  const today = all.data?.rows[0]?.today ?? unacceptedAll.data?.rows[0]?.today ?? null;
+  const orgToday = useOrgToday();
+  const today = all.data?.rows[0]?.today ?? unacceptedAll.data?.rows[0]?.today ?? orgToday;
   const [offset, setOffset] = useState(0);
   const month = today ? addMonths(monthOf(today), offset) : null;
   const settings = settingsQuery.data ?? null;
@@ -155,7 +157,7 @@ const BillingPlan: React.FC = () => {
     <ListPage
       title={t('billingPlan.title', 'Billing plan')}
       count={query.isSuccess ? rows.length : undefined}
-      countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue: '{{count}} billing candidates' }) : undefined}
+      countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue_one: '{{count}} line to claim', defaultValue_other: '{{count}} lines to claim' }) : undefined}
       primaryAction={may('edit', 'billingStage') && settings
         ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
         : undefined}

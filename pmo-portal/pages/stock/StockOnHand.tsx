@@ -272,16 +272,16 @@ const StockOnHand: React.FC = () => {
       summary={state === undefined ? {
         summaryLabel: t('onHand.summary.label', 'Balances'),
         exceptions: [
-          ...(totalValue !== null ? [{ key: 'value', label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatBandMoney(totalValue, currency), exactValue: formatStockValue(totalValue, currency, loc) }] : []),
-          { key: 'items', label: t('onHand.tiles.items'), value: itemCount },
-          { key: 'warehouses', label: t('onHand.tiles.warehouses'), value: whCount },
+          ...(totalValue !== null ? [{ key: 'value', iconName: 'dollar' as const, iconTone: 'info' as const, label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatBandMoney(totalValue, currency), exactValue: formatStockValue(totalValue, currency, loc) }] : []),
+          { key: 'items', iconName: 'grid' as const, iconTone: 'accent' as const, label: t('onHand.tiles.items'), value: itemCount },
+          { key: 'warehouses', iconName: 'inbox' as const, iconTone: 'warning' as const, label: t('onHand.tiles.warehouses'), value: whCount },
           {
-            key: 'central', label: t('onHand.tiles.central'), value: centralCount,
+            key: 'central', iconName: 'companies' as const, iconTone: 'info' as const, label: t('onHand.tiles.central'), value: centralCount,
             active: kind === 'central',
             onClick: () => setFilters({ kind: kind === 'central' ? '' : 'central', page: '' }),
           },
           {
-            key: 'site', label: t('onHand.tiles.site'), value: total - centralCount,
+            key: 'site', iconName: 'projects' as const, iconTone: 'positive' as const, label: t('onHand.tiles.site'), value: total - centralCount,
             active: kind === 'site',
             onClick: () => setFilters({ kind: kind === 'site' ? '' : 'site', page: '' }),
           },
