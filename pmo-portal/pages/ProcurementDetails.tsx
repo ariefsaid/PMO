@@ -11,7 +11,7 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureScope } from '@/src/components/blocks/figures';
@@ -87,7 +87,6 @@ import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { Card, CardContent } from '@/src/components/shadcn/card';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
-import { LinkErpDocumentsDialog } from './procurement/LinkErpDocumentsDialog';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
 import { ProcurementBudgetSignal, ProcurementStageTracker, ProcurementMoneySummary, ProcurementTimeline } from './procurement/detail/ProcurementDetailPanels';
@@ -107,6 +106,8 @@ import {
   sortActions,
   stateMainAction,
 } from '@/src/lib/procurement/mainAction';
+
+const LinkErpDocumentsDialog = lazy(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
 
 /**
  * #3270: the decorative header glyph for the one current-stage action. Keyed on the
@@ -1216,13 +1217,13 @@ const ProcurementDetails: React.FC = () => {
           </div>
         </MobileActionBar>
       )}
-      {linkDialogOpen && <LinkErpDocumentsDialog
+      {linkDialogOpen && <Suspense fallback={null}><LinkErpDocumentsDialog
         docs={(erpOrphanQuery.data ?? []) as ErpPurchaseRow[]}
         projectId={p.project_id ?? undefined}
         onClose={() => setLinkDialogOpen(false)}
         onLinked={() => { setLinkDialogOpen(false); void detailQuery.refetch(); toast(t('procurementRecord:erpLinked', 'Accounting-system document linked'), undefined, 'success'); }}
         onPartiallyLinked={(result) => { setLinkDialogOpen(false); void detailQuery.refetch(); toast(t('procurementRecord:erpLinked', 'Accounting-system document linked'), result.refused.join(' · '), 'warning'); }}
-      />}
+      /></Suspense>}
 
       {withholding.recordInvoice && p.vendor_id && <VendorWithholdingSlipRecordForm
         invoice={withholding.recordInvoice} vendorId={p.vendor_id} vendorName={vendorMap[p.vendor_id]} onClose={withholding.closeRecord}

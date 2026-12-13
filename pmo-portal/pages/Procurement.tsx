@@ -2,7 +2,7 @@ import { WithheldPrice } from '@/src/components/blocks/figures';
 import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
@@ -15,8 +15,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
-import { ImportWizard } from '@/src/components/import/ImportWizard';
-import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
+import type { ImportWizardProps } from '@/src/components/import/ImportWizard';
 import { makeProcurementImportDescriptor, makeRefLookup } from '@/src/lib/import';
 import { useProjectOptions, useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useProcurementStatusName } from '@/src/components/procurement/useProcurementStatusName';
@@ -42,6 +41,7 @@ import { procurementFilterDefs, procurementExportColumns } from './procurement/l
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
+import type { NewProcurementInput } from '@/src/lib/db/procurementCrud';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import ProcurementBoard from '../components/ProcurementBoard';
 import { readProcurementView, writeProcurementView } from '@/src/hooks/useProcurementView';
@@ -59,6 +59,8 @@ import { GroupHeader } from '@/src/components/blocks/GroupHeader';
 import type { Tone } from '@/src/components/blocks/tone';
 
 import { type Column } from '@/src/components/templates/table';
+const ImportWizard = lazy<React.ComponentType<ImportWizardProps<NewProcurementInput>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
+const ProcurementCycleImportWizard = lazy(() => import('@/src/components/import/procurementCycle/ProcurementCycleImportWizard').then((module) => ({ default: module.ProcurementCycleImportWizard })));
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
 type ProcurementRouteView = ProcurementView | 'grouped';
 
@@ -790,9 +792,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
         )}
 
-        {importKind === 'bulk' && userId && canCreate && <ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} />}
+        {importKind === 'bulk' && userId && canCreate && <Suspense fallback={null}><ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} /></Suspense>}
         {importKind === 'cycle' && userId && canCreate && (
-          <ProcurementCycleImportWizard
+          <Suspense fallback={null}><ProcurementCycleImportWizard
             requestedById={userId}
             projectLookup={cycleProjectLookup}
             vendorLookup={cycleSupplierLookup}
@@ -800,7 +802,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               setImportKind(null);
               if (didImport) void refetch();
             }}
-          />
+          /></Suspense>
         )}
       </div>
     </ListPage>

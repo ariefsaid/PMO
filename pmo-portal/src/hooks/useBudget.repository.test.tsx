@@ -11,6 +11,7 @@ const budget = vi.hoisted(() => ({
   listVersions: vi.fn().mockResolvedValue([]),
   listArchiveLiveTargets: vi.fn().mockResolvedValue([]),
   listLegacyArchiveLiveTargets: vi.fn().mockResolvedValue([]),
+  listAllArchiveLiveTargets: vi.fn().mockResolvedValue([]),
   listArchiveTargets: vi.fn().mockResolvedValue([]),
   createVersion: vi.fn().mockResolvedValue({ id: 'new' }),
   activateVersion: vi.fn().mockResolvedValue({}),
@@ -65,6 +66,7 @@ describe('budget repository boundary', () => {
     await waitFor(() => expect(result.current.mode.data).toBe('allowed'));
     await waitFor(() => expect(result.current.precheck.data?.status).toBe('ready'));
     await waitFor(() => expect(result.current.targets.data).toEqual([]));
+    expect(budget.listAllArchiveLiveTargets).toHaveBeenCalledWith(['v']);
     await waitFor(() => expect(result.current.versions.data).toEqual([]));
     await act(async () => { await result.current.mutations.createVersion.mutateAsync({ projectId: 'p', name: 'Draft' }); });
     expect(budget.createVersion).toHaveBeenCalledWith('p', 'Draft', undefined, undefined);

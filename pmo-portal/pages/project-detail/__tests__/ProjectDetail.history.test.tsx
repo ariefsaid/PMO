@@ -241,7 +241,7 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
     const view = render(page(false));
     expect(activityReads.history).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'p1', includeChildren: true, enabled: true }));
     expect(activityReads.project).toHaveBeenLastCalledWith('p1', false);
-    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', false);
+    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', false, false);
     expect(activityReads.budget).toHaveBeenLastCalledWith([]);
     expect(document.querySelector('[data-first-content="pending"]')).not.toBeNull();
     expect(within(await screen.findByRole('dialog', { name: 'Activity' })).getByTestId('record-history')).toBeInTheDocument();
@@ -251,7 +251,7 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
     view.rerender(page(true));
     await screen.findByRole('dialog', { name: 'Activity' });
     expect(activityReads.project).toHaveBeenLastCalledWith('p1', true);
-    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', true);
+    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', true, false);
     expect(activityReads.budget).toHaveBeenLastCalledWith(['p1']);
   });
   it('opens Overview with the Activity drawer for the activity address', async () => {
