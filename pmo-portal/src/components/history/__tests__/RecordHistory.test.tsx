@@ -12,7 +12,7 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
   const listProcurementsByProject = vi.fn();
   return {
     repo: {
-      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn() },
+      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn() },
       profile: { listOrgProfiles: vi.fn() },
       company: { listOptions: vi.fn(), getMany: vi.fn() },
       task: { list: vi.fn(), listByIds: vi.fn() },
@@ -68,6 +68,9 @@ beforeEach(() => {
   repo.recordHistory.lookupProfiles.mockImplementation(async (ids: string[]) => [
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
   ].filter((profile) => ids.includes(profile.id)));
+  repo.recordHistory.lookupMilestones.mockImplementation(async (_projectId: string, ids: string[]) => [
+    { id: 'm1', name: 'Design freeze' }, { id: 'm2', name: 'Handover' },
+  ].filter((milestone) => ids.includes(milestone.id)));
   repo.profile.listOrgProfiles.mockResolvedValue([
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
   ]);
@@ -627,7 +630,7 @@ describe('RecordHistory — child records and references on the project History 
     expect(screen.queryByText(/Other project task/)).not.toBeInTheDocument();
   });
 
-  it('resolves milestone / procurement / parent-task refs from the project lists; refs it cannot resolve read "<Field> changed"', async () => {
+  it('resolves milestone / procurement / parent-task refs; refs it cannot resolve read "<Field> changed"', async () => {
     repo.recordHistory.list.mockResolvedValue({
       events: [
         ev(3, {
@@ -651,6 +654,8 @@ describe('RecordHistory — child records and references on the project History 
     });
     renderIt({ includeChildren: true });
     expect(await screen.findByText('Design freeze → Handover')).toBeInTheDocument();
+    expect(repo.recordHistory.lookupMilestones).toHaveBeenCalledWith('p1', ['m1', 'm2']);
+    expect(repo.milestone.list).not.toHaveBeenCalled();
     expect(await screen.findByText('empty → Install pump')).toBeInTheDocument();
     expect(await screen.findByText('Gaskets → PR-0007 Valves')).toBeInTheDocument();
     expect(screen.getByText('Meeting changed')).toBeInTheDocument();

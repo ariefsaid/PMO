@@ -147,6 +147,15 @@ describe('recordHistoryRepository.list', () => {
     expect(profiles).toEqual([{ id: 'u1', full_name: 'Dana', role: null, built_in_role: null }]);
   });
 
+  it('limits milestone names to referenced IDs within the project RPC', async () => {
+    const query = { select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [{ id: 'm1', name: 'Design' }], error: null }) };
+    rpc.mockReturnValue(query);
+    await expect(recordHistoryRepository.lookupMilestones('p1', ['m1', 'm2'])).resolves.toEqual([{ id: 'm1', name: 'Design' }]);
+    expect(rpc).toHaveBeenCalledWith('get_project_milestones', { p_project_id: 'p1' });
+    expect(query.in).toHaveBeenCalledWith('id', ['m1', 'm2']);
+    expect(query.limit).toHaveBeenCalledWith(50);
+  });
+
   it('deduplicates ids and leaves missing rows unresolved', async () => {
     const requested: string[][] = [];
     from.mockReturnValue({ select: () => ({ in: (_column: string, values: string[]) => {
