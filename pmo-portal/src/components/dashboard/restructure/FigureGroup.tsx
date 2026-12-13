@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +54,7 @@ export const FigureGroup: React.FC<FigureGroupProps> = ({
   twoUp = false,
 }) => {
   const { t } = useTranslation('dashboard');
+  const uid = useId();
   if (isPending) return <ListState variant="loading" shape="cards" rows={Math.max(figures.length, 2)} testId="figure-group-loading" className={className} />;
   if (isError) return (
     <ListState
@@ -84,21 +85,21 @@ export const FigureGroup: React.FC<FigureGroupProps> = ({
           );
           const content = (
             <>
-              <span className="flex min-h-11 items-center gap-1 text-control text-muted-foreground">
+              <span id={`${uid}-${figure.id}-label`} className="flex min-h-11 items-center gap-1 text-control text-muted-foreground">
                 {figure.label}
                 {figure.help && (
                   <HelpPopover className="pointer-events-auto relative z-10" subject={figure.label} ariaLabel={t('kpi.aboutMetric', 'About this metric') + ': ' + figure.label}>{figure.help}</HelpPopover>
                 )}
               </span>
-              <Figure className="mt-1 block">{value}</Figure>
-              {figure.subline && <span className="mt-1 block text-control text-muted-foreground">{figure.subline}</span>}
+              <Figure id={`${uid}-${figure.id}-value`} className="mt-1 block">{value}</Figure>
+              {figure.subline && <span id={`${uid}-${figure.id}-subline`} className="mt-1 block text-control text-muted-foreground">{figure.subline}</span>}
             </>
           );
 
           return (
             <div key={figure.id} className="relative min-w-0 border-b border-border/70 py-3">
-              {figure.href && <Link to={figure.href} aria-label={`${figure.label} ${typeof figure.value === 'string' ? figure.value : ''}`} className="absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />}
-              <div className={figure.href ? 'pointer-events-none relative' : undefined}>{content}</div>
+              {figure.href && <Link to={figure.href} aria-labelledby={`${uid}-${figure.id}-label ${uid}-${figure.id}-value${figure.subline ? ` ${uid}-${figure.id}-subline` : ''}`} className="peer absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />}
+              <div className={figure.href ? 'pointer-events-none relative peer-hover:underline' : undefined}>{content}</div>
             </div>
           );
         })}

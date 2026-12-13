@@ -22,6 +22,20 @@ describe('FigureGroup', () => {
     expect(await screen.findByText('Weighted opportunities.')).toBeVisible();
     expect(screen.getByRole('link', { name: /Pipeline.*\$1/ })).toHaveAttribute('href', '/projects');
   });
+  it('names a link with the formatted value for money figures too', () => {
+    renderGroup({ figures: [
+      { id: 'a', label: 'Invoiced', value: <span>IDR 5M</span>, href: '/a', exactValue: 'IDR 5,000,000' },
+      { id: 'b', label: 'Owed', value: 'IDR 1M · $2M', lines: ['IDR 1M', '$2M'], href: '/b', subline: 'Past due' },
+    ] });
+    expect(screen.getByRole('link', { name: 'Invoiced IDR 5M' })).toHaveAttribute('href', '/a');
+    expect(screen.getByRole('link', { name: /^Owed IDR 1M\s*\$2M Past due$/ })).toHaveAttribute('href', '/b');
+  });
+  it('keeps a hover underline cue on a linked figure', () => {
+    renderGroup({ figures: [{ id: 'a', label: 'Invoiced', value: '$1', href: '/a' }] });
+    const link = screen.getByRole('link', { name: /Invoiced/ });
+    expect(link).toHaveClass('peer');
+    expect(link.nextElementSibling).toHaveClass('peer-hover:underline');
+  });
   it('renders figure destinations as links and explains unknown values', () => {
     renderGroup();
 
