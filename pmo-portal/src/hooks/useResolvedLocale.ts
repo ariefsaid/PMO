@@ -48,8 +48,8 @@ export function useOrgDefaultsReady(): boolean {
 
 /**
  * True once the user's effective UI language is known (FR-L10N-003):
- * - while auth is still resolving (`loading === true`), returns false so the UI language is not
- *   selected before we know whether a session exists and what language the profile wants;
+ * - while auth is still resolving (`loading === true`), returns false so no catalogue is requested
+ *   before we know whether a session exists and what language the profile wants;
  * - signed-out pages (`!loading && !currentUser`) return true immediately (preserves signed-out behaviour);
  * - signed-in users with an explicit `profile.locale` return true as soon as the profile resolves;
  * - signed-in users inheriting the organisation default (`currentUser.locale == null`) wait for `orgDefaultsReady`.

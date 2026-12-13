@@ -339,7 +339,7 @@ export function preloadForPath(pathname: string): void {
   if (!rule) return;
   // A failed preload is retried by the first real call, which imports the same module.
   firstReadRepository(rule.path)?.catch(() => undefined);
-  void preloadNamespaces(rule.namespaces ?? []);
+  if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
   for (const chunk of rule.chunks) void chunk.preload();
   if (rule.path === '/administration/scheduled-reports') preloadAdministrationSection('scheduled-reports');
   if (rule.path === '/administration/:section') preloadAdministrationSection(normalizePath(pathname).split('/')[2]);

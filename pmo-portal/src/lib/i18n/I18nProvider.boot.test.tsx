@@ -80,7 +80,6 @@ function OverviewConsumers() {
 }
 
 beforeEach(() => {
-  localStorage.removeItem('pmo:catalogue-locale');
   authState.loading = true;
   authState.session = null;
   authState.currentUser = null;
@@ -94,13 +93,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
   resetI18nForTests();
   resetActiveLocale();
-  localStorage.removeItem('pmo:catalogue-locale');
 });
 
-describe('boot language and speculative overview catalogue preload', () => {
-
-
-  it('without a route hint, an Indonesian profile loads Indonesian first and retains the English fallback', async () => {
+describe('P3 boot language ordering and single-wave overview catalogue preload', () => {
+  it('signed-in Indonesian user never requests an English catalogue before Indonesian, and missing keys still fall back to English after first paint', async () => {
     const requestedUrls: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -157,7 +153,7 @@ describe('boot language and speculative overview catalogue preload', () => {
     expect(screen.getByTestId('interp')).toHaveTextContent('Executive, exec@acme.test');
   });
 
-  it("starts the stored-language project catalogues before the profile and reuses them once resolved", async () => {
+  it("starts the project overview catalogues in one Indonesian wave without unrelated shell catalogues", async () => {
     let currentWave = 0;
     let waveOpen = false;
     const waves: string[][] = [];
@@ -190,10 +186,9 @@ describe('boot language and speculative overview catalogue preload', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    // The last signed-in session chose Indonesian; boot starts before React or the profile.
-    localStorage.setItem('pmo:catalogue-locale', 'id');
+    // Preload at boot before React mounts (same as index.tsx).
     preloadForPath('/projects/41000000-0000-0000-0000-000000000001/overview');
-    expect(waves.length).toBe(1);
+    expect(waves.length).toBe(0);
 
     function OverviewMain() {
       const { t } = useTranslation('project');
@@ -209,7 +204,7 @@ describe('boot language and speculative overview catalogue preload', () => {
     );
 
     const view = render(tree());
-    expect(waves.length).toBe(1);
+    expect(waves.length).toBe(0);
 
     // Profile resolves as Indonesian.
     authState.loading = false;
@@ -259,50 +254,4 @@ describe('boot language and speculative overview catalogue preload', () => {
 
     await waitFor(() => expect(requestedUrls).toContain('/locales/en/common.json'));
   });
-
-  it('uses the resolved profile when the last-session language differs and remembers it', async () => {
-    const requested: string[] = [];
-    localStorage.setItem('pmo:catalogue-locale', 'en');
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      requested.push(url);
-      return { ok: true, status: 200, json: async () => url === '/locales/id/common.json'
-        ? { shell: { nav: { projects: 'Proyek' } } } : {} };
-    }));
-    preloadForPath('/projects/p1/tasks');
-    expect(requested).toContain('/locales/en/common.json');
-    expect(requested).not.toContain('/locales/id/common.json');
-    authState.loading = false;
-    authState.session = { user: { id: 'u1' } };
-    authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'id' };
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><I18nProvider><OverviewConsumers /></I18nProvider></QueryClientProvider>);
-    await waitFor(() => expect(screen.getByText('Proyek')).toBeInTheDocument());
-    expect(requested.filter((url) => url === '/locales/id/common.json')).toHaveLength(1);
-    expect(requested.filter((url) => url === '/locales/en/common.json')).toHaveLength(1);
-    expect(localStorage.getItem('pmo:catalogue-locale')).toBe('id');
-  });
-
-  it('keeps the English fallback when the resolved language has no namespace', async () => {
-    localStorage.setItem('pmo:catalogue-locale', 'id');
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === '/locales/id/project.json') return { ok: false, status: 404 };
-      if (url === '/locales/en/project.json') return { ok: true, json: async () => ({ missingNamespaceLabel: 'English namespace fallback' }) };
-      return { ok: true, json: async () => ({}) };
-    }));
-    preloadForPath('/projects/p1/tasks');
-    authState.loading = false;
-    authState.session = { user: { id: 'u1' } };
-    authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'id' };
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    function MissingNamespace() {
-      const { t } = useTranslation('project');
-      return <span>{t('missingNamespaceLabel')}</span>;
-    }
-    render(<QueryClientProvider client={client}><I18nProvider><MissingNamespace /></I18nProvider></QueryClientProvider>);
-    await waitFor(() => expect(screen.getByText('English namespace fallback')).toBeInTheDocument(), { timeout: 4000 });
-  });
-
-
 });

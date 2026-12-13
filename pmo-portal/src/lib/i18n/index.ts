@@ -2,7 +2,6 @@ import i18next, { type BackendModule, type ResourceKey, type ReadCallback, type 
 import { initReactI18next } from 'react-i18next';
 import { applyOrgTerms, getOrgTerms, type TermNumberHints } from './orgTerms';
 import { FALLBACK_LOCALE, isUsableLocaleTag } from '@/src/lib/locale/resolveLocale';
-import { initialCatalogueLanguage } from './bootstrapLocale';
 
 /**
  * i18next bootstrap (FR-L10N-040/041/043, DD-I18N-1/DD-I18N-7).
@@ -10,7 +9,7 @@ import { initialCatalogueLanguage } from './bootstrapLocale';
  * ⛔ EXACTLY THREE PACKAGES ARE APPROVED: `i18next`, `react-i18next`, and `i18next-parser` (dev).
  * No `i18next-icu`, no `i18next-http-backend`, no `i18next-browser-languagedetector`, no
  * `i18next-resources-to-backend`. That is why the lazy loader below is ~15 hand-written lines and
- * why the display language is SET from the profile instead of using a detector plugin.
+ * why the language is SET, never detected.
  */
 
 /** Feature namespaces. Each maps to `public/locales/<lng>/<ns>.json`. */
@@ -153,8 +152,8 @@ export function catalogueBase(): string {
 }
 
 /**
- * Lazy per-locale load. i18next requests the active language plus `fallbackLng`; the earlier
- * speculative wave can have requested another language if the last session or browser differed.
+ * FR-L10N-043 — lazy per-locale load. i18next requests only the ACTIVE language plus `fallbackLng`,
+ * so an `en` session fetches `/locales/en/*.json` and never touches `/locales/id/*.json`.
  * `public/` is copied verbatim by Vite, so catalogues are fetched JSON. Build-time English defaults
  * are limited to the static translation calls in each component's JavaScript chunk.
  *
@@ -163,9 +162,6 @@ export function catalogueBase(): string {
  */
 const DEFAULT_CATALOGUE_READ_TIMEOUT_MS = 8000;
 let catalogueReadTimeoutMs = DEFAULT_CATALOGUE_READ_TIMEOUT_MS;
-type PrefetchedCatalogue = { error: Parameters<ReadCallback>[0]; data: Parameters<ReadCallback>[1] };
-const prefetchedCatalogues = new Map<string, Promise<PrefetchedCatalogue>>();
-const catalogueKey = (language: string, namespace: string) => `${language}:${namespace}`;
 /** Test-only: shorten (or, with no argument, restore) the time one catalogue read may take. */
 export function setCatalogueReadTimeoutForTests(ms: number = DEFAULT_CATALOGUE_READ_TIMEOUT_MS): void {
   catalogueReadTimeoutMs = ms;
@@ -190,11 +186,6 @@ export const catalogueBackend: BackendModule = {
     const signal = catalogueSignal();
     if (signal.aborted) {
       callback(new Error('Catalogue document departed'), false);
-      return;
-    }
-    const prefetched = prefetchedCatalogues.get(catalogueKey(language, namespace));
-    if (prefetched) {
-      void prefetched.then(({ error, data }) => callback(error, data));
       return;
     }
     // Each attempt also ends at a time limit: a request that never answers would hold i18next's language switch open
@@ -229,23 +220,6 @@ export const catalogueBackend: BackendModule = {
       .catch((err: unknown) => callback(err instanceof Error ? err : new Error(String(err)), false));
   },
 };
-
-/** Start route catalogues without selecting the UI language; the backend reuses these reads. */
-function prefetchInitialCatalogues(namespaces: readonly string[]): void {
-  const language = initialCatalogueLanguage();
-  for (const namespace of new Set([DEFAULT_NS, ...namespaces])) {
-    const key = catalogueKey(language, namespace);
-    if (prefetchedCatalogues.has(key)) continue;
-    const pending = new Promise<PrefetchedCatalogue>((resolve) => {
-      catalogueBackend.read!(language, namespace, (error, data) => resolve({ error, data }));
-    });
-    prefetchedCatalogues.set(key, pending);
-    // A failed speculative read must not poison a later resolved-language attempt.
-    void pending.then(({ error }) => {
-      if (error && prefetchedCatalogues.get(key) === pending) prefetchedCatalogues.delete(key);
-    });
-  }
-}
 
 /**
  * Build the missing-key handler for an i18next INSTANCE. The shipped handler is the one below
@@ -373,16 +347,15 @@ function ensurePreInitSafeOptions(instance: I18nInstance): void {
 ensurePreInitSafeOptions(i18next);
 
 /**
- * Start a speculative catalogue wave before the profile resolves, then reuse it if the language
- * matches. The resolved profile still controls i18next and the language shown on screen.
+ * Queue route namespaces before `initI18n` runs (so cold boot never fetches catalogues before the
+ * profile's language is known) or load them immediately once i18next is initialized.
  */
 export function preloadNamespaces(namespaces: readonly string[]): Promise<unknown> | void {
+  if (namespaces.length === 0) return;
   if (!i18next.isInitialized) {
     for (const ns of namespaces) queuedPreloadNamespaces.add(ns);
-    prefetchInitialCatalogues(namespaces);
     return;
   }
-  if (namespaces.length === 0) return;
   return i18next.loadNamespaces(namespaces);
 }
 
@@ -453,7 +426,6 @@ export function scheduleEnglishFallback(instance: I18nInstance = i18next): () =>
 export function resetI18nForTests(): void {
   initPromise = null;
   queuedPreloadNamespaces.clear();
-  prefetchedCatalogues.clear();
   englishFallbackStarted.delete(i18next);
   const internal = i18next as unknown as {
     isInitialized?: boolean;
@@ -548,8 +520,13 @@ export function i18nInitOptions(
 /**
  * Initialise the shared i18next instance exactly once.
  *
- * The first call selects the locale produced by `resolveLocale`. A speculative network hint may
- * have already requested the route's files, but it never selects the language displayed by i18next.
+ * ⚑ THE BOOT LANGUAGE (#2097). The first call uses the locale `resolveLocale` already produced —
+ * when a cached session resolves the profile before the first render, a user whose preference is
+ * Indonesian now fetches `/locales/id/*` first instead of downloading English and switching. A call
+ * with no argument keeps the documented fallback: the profile has not resolved yet, so a cold
+ * boot's first frame is `en`. The language NEVER comes from `navigator.language`, `localStorage`, or
+ * a detector plugin — FR-L10N-003 makes `resolveLocale` the single source, and a detector would
+ * quietly become a second one. (This parameter is that same resolution, handed over earlier.)
  *
  * The instance is a singleton: a later call with a different locale does NOT re-init; it returns
  * the existing promise, and `I18nProvider` switches language on the live instance.
