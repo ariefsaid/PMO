@@ -4,6 +4,7 @@ import { signIn } from './helpers';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
 import { onHandCell } from './support/stockUi';
 import { addBuilderFilter } from './support/filter-builder';
+import { revealDeferredSlots } from './support/contractWork';
 
 test.setTimeout(120_000);
 
@@ -46,6 +47,7 @@ test('AC-STK-001: a storekeeper issues 30 of 100 bags to a project work item and
 
   // Then 3: the project's Materials tab shows the same issue
   await page.goto(`/projects/${SEED_PROJECT_ID}/materials`);
+  await revealDeferredSlots(page); // the movements ledger mounts when it nears the viewport
   const movements = page.getByRole('region', { name: 'Movements' });
   await expect(movements.getByRole('row').filter({ hasText: item.code }).filter({ hasText: work.item_code }), 'the project Materials tab lists the issue').toBeVisible();
 

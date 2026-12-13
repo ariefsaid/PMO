@@ -6,6 +6,7 @@ import { siteRole } from './support/siteRoleJourney';
 import { createBillingFixture, cleanupBilling, type BillingFixture } from './support/billingFixture';
 import { ORG_ID, inDays, need } from './support/jobJourney';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
+import { openContractWork } from './support/contractWork';
 
 // The journey is four tests so each stays well inside its time budget: the admin marks the step, the inspector files
 // the document once, then the billing officer's first and later claims reuse it. Each test starts from the rows the
@@ -111,7 +112,7 @@ test('AC-WQE-001 a quality document filed once makes a new claim invoice-eligibl
     const step = await qualityStep(db, fixture, true);
     await fileDocument(db, fixture, step, inspector.id);
     await billingOfficer.login(page);
-    await page.goto(`/projects/${fixture.projectId}/contract`);
+    await openContractWork(page, `/projects/${fixture.projectId}/contract`);
     await claimReusesTheDocument(page, fixture, '2', '100,000');
 
     const claims = must('claims', await db.from('progress_claims').select('id').eq('work_order_id', fixture.workOrderId));
@@ -143,7 +144,7 @@ test('AC-WQE-001 a later claim reuses the same filed document without filing it 
     }).select('claim_id'));
 
     await billingOfficer.login(page);
-    await page.goto(`/projects/${fixture.projectId}/contract`);
+    await openContractWork(page, `/projects/${fixture.projectId}/contract`);
     await claimReusesTheDocument(page, fixture, '3', '150,000');
 
     const claimRows = must('claims', await db.from('progress_claims').select('id').eq('work_order_id', fixture.workOrderId));

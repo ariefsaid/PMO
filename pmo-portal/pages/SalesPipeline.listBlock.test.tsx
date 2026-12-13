@@ -94,7 +94,8 @@ it('shows open pipeline rows before starting the Won and Lost reads', async () =
   expect((await screen.findAllByText('Northwind ERP Rollout')).length).toBeGreaterThan(0);
   expect(h.wonEnabled).toBe(false);
   expect(h.lostEnabled).toBe(false);
-  expect(screen.queryByTestId('list-page-count')).toBeNull();
+  // No count is claimed yet, but the line keeps its height so the header does not grow when the reads land.
+  expect(screen.getByTestId('list-page-count').textContent?.trim()).toBe('');
   view.rerender(tree(true));
   expect(h.wonEnabled).toBe(true);
   expect(h.lostEnabled).toBe(true);

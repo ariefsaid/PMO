@@ -188,9 +188,11 @@ async function checkTabWork(
     work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
   } else if (tab === 'orders') {
     // Keep the same above-fold geometry oracle on the first actual SPK record as the list replaces
-    // the former per-order selector.
+    // the former per-order selector. On a phone the figure band is always open (no "Summary" fold) and
+    // each record is a labelled card about 275px tall, so the oracle is the card's title (its number,
+    // status and title lines): the record is on screen on arrival, its detail lines scroll.
     work = (page.viewportSize()?.width ?? 1440) < 768
-      ? panel.getByRole('list', { name: 'Work order', exact: true }).locator('[data-record-row]').first()
+      ? panel.getByRole('list', { name: 'Work order', exact: true }).locator('[data-record-row]').first().locator('.font-semibold').first()
       : panel.getByRole('table', { name: 'Work order', exact: true }).getByRole('row').nth(1);
   } else if (tab === 'billing') {
     // #1402 recomposition: keep the exact Claims & down payment target reachable in the merged Contract & billing area.
