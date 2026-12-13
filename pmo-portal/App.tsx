@@ -68,7 +68,8 @@ import {
 } from '@/src/components/shell';
 import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
-import { useOptionalRealRole } from '@/src/auth/impersonation';
+import { useEffectiveRole, useOptionalRealRole } from '@/src/auth/impersonation';
+import { usePrimaryRoutePrefetch } from '@/src/lib/usePrimaryRoutePrefetch';
 import { ShellSyncs, EligibleImpersonationProvider, AnalyticsPlanSync } from '@/src/components/shell/ShellSyncs';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { roleHasCapability } from '@/src/auth/builtInRoles';
@@ -550,10 +551,12 @@ const PalettePrefetch: React.FC = () => {
 
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
+  const { effectiveRole } = useEffectiveRole();
   const priceVisibilityReady = React.useSyncExternalStore(subscribeHidePrices, isPriceVisibilityResolved, () => false);
   const location = useLocation();
   const { pathname, search } = location;
   const router = React.useContext(AppRouterContext);
+  usePrimaryRoutePrefetch(router, effectiveRole);
   const { currentUser, session, loading } = useAuth();
   const orgId = currentUser?.org_id;
   const may = usePermission();
@@ -1007,8 +1010,9 @@ export interface AppProps {
 }
 
 export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, role } = useAuth();
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
+  usePrimaryRoutePrefetch(router, role, true);
   return (
     <>
       {/* Non-prod backend ribbon (renders null in prod) — see VITE_APP_ENV in docs/environments.md. */}

@@ -1,0 +1,90 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { Role } from '@/src/auth/AuthContext';
+import { sessionTokenMatchesUser } from './earlyRouteRead';
+import { createSessionReadClient } from './supabase/client';
+import { projectQuery, projectsQuery } from './routeQueries/useProjects';
+import { dashboardQuery } from './routeQueries/useDashboard';
+import { homeNeedsQuery } from './routeQueries/useHomeNeeds';
+import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheetsQuery } from './routeQueries/useTimesheets';
+import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
+import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
+import { can } from '@/src/auth/policy';
+import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
+
+const homeReadByRole: Partial<Record<Role, 'company' | 'manager'>> = {
+  Admin: 'company', Executive: 'company', Finance: 'company', 'Project Manager': 'manager',
+};
+
+export interface EarlyIdentity {
+  userId: string;
+  orgId: string;
+  role: Role | null;
+  profileRole: Role;
+  builtInRoleKey?: string | null;
+  token: string;
+  invitePending: boolean;
+  lightAccount?: boolean;
+  isCurrent: () => boolean;
+}
+
+function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: () => Promise<T>; staleTime?: number }): void {
+  void client.prefetchQuery({
+    ...query,
+    retry: false,
+    queryFn: async () => {
+      if (!identity.isCurrent()) throw new Error('Session changed');
+      const result = await query.queryFn();
+      if (!identity.isCurrent()) throw new Error('Session changed');
+      return result;
+    },
+  });
+}
+
+export function prefetchPrimaryRoute(client: QueryClient, href: string, identity: EarlyIdentity | undefined): void {
+  if (!identity?.orgId || identity.invitePending || identity.lightAccount || !identity.isCurrent() || !sessionTokenMatchesUser(identity.token, identity.userId)) return;
+  let url: URL;
+  try { url = new URL(href, 'http://localhost'); } catch { return; }
+  const sessionClient = () => createSessionReadClient(identity.token);
+  const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/timesheets') {
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (!features || !(features.display.timesheets ?? FEATURE_ENV_DEFAULT.timesheets)
+      || !can('create', 'timesheet', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    const match = url.searchParams.get('week')?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
+    if (date && Number.isNaN(date.getTime())) return;
+    const fromWeek = timesheetWindowForWeek(timesheetWindowFloor(new Date()), date ? timesheetWeek(date) : undefined);
+    prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, fromWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, { fromWeek })) });
+    return;
+  }
+  if (path === '/companies' || path === '/contacts') {
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    const entity = path === '/companies' ? 'company' : 'contact';
+    if (!features || !(features.display.crm ?? FEATURE_ENV_DEFAULT.crm)
+      || !can('view', entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    if (path === '/contacts') {
+      const input = { companyId: url.searchParams.get('company') || 'All', search: url.searchParams.get('q') ?? '', page: 1, pageSize: 50 };
+      prefetch(client, identity, { ...contactsPageQuery(identity.orgId, input), queryFn: () => import('./repositories/companies').then(({ sessionDirectoryReads }) => sessionDirectoryReads.contacts(sessionClient(), contactPageArgs(input))) });
+    } else {
+      void import('./listWorkingSet').then(({ parseListWorkingSet }) => {
+        if (!identity.isCurrent()) return;
+        const filters = parseListWorkingSet('companies', url.searchParams);
+        const input = { type: filters.type, search: filters.q, page: 1, pageSize: 50 };
+        prefetch(client, identity, { ...companiesPageQuery(identity.orgId, input), queryFn: () => import('./repositories/companies').then(({ sessionDirectoryReads }) => sessionDirectoryReads.companies(sessionClient(), companyPageArgs(input))) });
+      }).catch(() => undefined);
+    }
+    return;
+  }
+  if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) });
+  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'manager') prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  else if (path === '/work-orders' && url.searchParams.get('view') !== 'materials') prefetch(client, identity, { ...allWorkOrdersQuery(identity.orgId, identity.userId, identity.profileRole), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.listAll(sessionClient())) });
+  else {
+    const project = /^\/projects\/([^/]+)(?:\/[^/]+)?$/.exec(path);
+    const order = /^\/work-orders\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+    try {
+      if (project && project[1] !== 'new' && project[1] !== 'work-in-hand') prefetch(client, identity, { ...projectQuery(identity.orgId, decodeURIComponent(project[1])), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), decodeURIComponent(project[1]), identity.orgId)) });
+      else if (order && order[2] !== 'material-completion') prefetch(client, identity, { ...workOrderQuery(identity.orgId, decodeURIComponent(order[1])), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.get(sessionClient(), decodeURIComponent(order[1]))) });
+    } catch { /* An invalid encoded route is handled by the router. */ }
+  }
+}

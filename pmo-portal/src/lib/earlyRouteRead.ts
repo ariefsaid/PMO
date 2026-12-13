@@ -1,13 +1,17 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createSessionReadClient } from '@/src/lib/supabase/client';
 
-/** Only add reads of non-maskable tables without price-dependent joins; RLS still scopes each request. */
-export function startEarlyRouteRead(pathname: string, token: string | undefined, userId: string, isCurrent: () => boolean): ((client: QueryClient, orgId: string) => void) | undefined {
-  if (!token) return;
+export function sessionTokenMatchesUser(token: string | undefined, userId: string): boolean {
+  if (!token || !userId) return false;
   try {
     const payload = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-    if (!payload || JSON.parse(atob(payload)).sub !== userId) return;
-  } catch { return; }
+    return Boolean(payload && JSON.parse(atob(payload)).sub === userId);
+  } catch { return false; }
+}
+
+/** Only add reads of non-maskable tables without price-dependent joins; RLS still scopes each request. */
+export function startEarlyRouteRead(pathname: string, token: string | undefined, userId: string, isCurrent: () => boolean): ((client: QueryClient, orgId: string) => void) | undefined {
+  if (!sessionTokenMatchesUser(token, userId) || !token) return;
   let key: (orgId: string) => readonly unknown[];
   let read: Promise<{ org_id: string } | { org_id: string }[] | null>;
   let reread: (orgId: string) => Promise<{ org_id: string } | { org_id: string }[] | null>;

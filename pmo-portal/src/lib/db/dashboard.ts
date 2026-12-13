@@ -239,8 +239,8 @@ export interface SalesPipeline {
  * (security invoker) — org_id is NEVER sent; base-table RLS scopes every read (FR-DAL-DASH-001,
  * NFR-DASH-SEC-001). On RPC error it throws.
  */
-export async function getExecutiveDashboard(): Promise<ExecutiveDashboard> {
-  const { data, error } = await supabase.rpc('get_executive_dashboard');
+export async function getExecutiveDashboard(client: typeof supabase = supabase): Promise<ExecutiveDashboard> {
+  const { data, error } = await client.rpc('get_executive_dashboard');
   if (error) throw toAppError(error);
   return data as unknown as ExecutiveDashboard;
 }

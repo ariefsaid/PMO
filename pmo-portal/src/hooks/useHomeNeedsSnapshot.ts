@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
-import { readHomeNeeds } from '@/src/lib/db/homeNeeds';
+import { homeNeedsQuery } from '@/src/lib/routeQueries/useHomeNeeds';
 import { approvalPopulation, type ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import { WAITING_KINDS, isDatabaseListedKind, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 
@@ -19,12 +19,10 @@ export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false, enabl
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
+  const options = homeNeedsQuery(orgId, userId, role, waitsOnly);
   const query = useQuery({
-    queryKey: ['home-needs', orgId, userId, role, waitsOnly],
-    queryFn: () => waitsOnly ? readHomeNeeds(role ?? undefined, true) : readHomeNeeds(role ?? undefined),
-    enabled: enabled && Boolean(orgId && userId && role),
-    // A decision is taken on another screen; the waiting list on this one must not show it for up to a minute.
-    ...(waitsOnly ? { refetchOnMount: 'always' as const } : {}),
+    ...options,
+    enabled: enabled && options.enabled,
   });
   // A home refresh retries several displayed sources together; all join the same in-flight snapshot.
   const refetch = () => query.refetch({ cancelRefetch: false });

@@ -1,0 +1,214 @@
+import React, { Suspense, useEffect } from 'react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import type { DataRouter } from 'react-router';
+import { expect, it, vi } from 'vitest';
+
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets } } }));
+vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
+vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
+vi.mock('@/src/lib/repositories/companies', () => ({ sessionDirectoryReads: { companies: (_client: unknown, input: unknown) => reads.companies(input), contacts: (_client: unknown, input: unknown) => reads.contacts(input) } }));
+vi.mock('@/src/lib/repositories/timesheets', () => ({ sessionTimesheetReads: { list: (_client: unknown, user: string, opts: unknown) => reads.timesheets(user, opts) } }));
+vi.mock('@/src/lib/repositories/dashboard', () => ({ sessionDashboardReads: { executive: () => reads.dashboard() } }));
+vi.mock('@/src/lib/repositories/workOrders', () => ({ sessionWorkOrderReads: { listAll: () => reads.workOrders(), get: (_client: unknown, id: string) => reads.workOrder(id) } }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => auth.value }));
+vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: reads.home }));
+
+import { prefetchPrimaryRoute } from './earlyPrimaryRead';
+import { projectsQuery } from './routeQueries/useProjects';
+import { usePrimaryRoutePrefetch } from './usePrimaryRoutePrefetch';
+
+const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: 'user-1' }))}.x`;
+const identity = { userId: 'user-1', orgId: 'org-1', role: 'Admin' as const, profileRole: 'Admin' as const, token, invitePending: false, isCurrent: () => true };
+
+it('starts the project read while the catalogue is pending and the screen reuses it', async () => {
+  reads.projects.mockReset().mockResolvedValue([{ id: 'p1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  let release!: () => void;
+  let pending = true;
+  const catalogue = new Promise<void>((resolve) => { release = () => { pending = false; resolve(); }; });
+  function Screen() {
+    if (pending) throw catalogue;
+    return <Rows />;
+  }
+  function Rows() {
+    const q = useQuery(projectsQuery('org-1'));
+    return <span>{q.data?.[0]?.id}</span>;
+  }
+  function Entry() {
+    useEffect(() => { prefetchPrimaryRoute(client, '/projects', identity); }, []);
+    return <Suspense fallback={<span>Waiting for catalogue</span>}><Screen /></Suspense>;
+  }
+  render(<QueryClientProvider client={client}><Entry /></QueryClientProvider>);
+  await waitFor(() => expect(reads.projects).toHaveBeenCalledTimes(1));
+  expect(screen.getByText('Waiting for catalogue')).toBeInTheDocument();
+  release();
+  await waitFor(() => expect(screen.getByText('p1')).toBeInTheDocument());
+  expect(reads.projects).toHaveBeenCalledTimes(1);
+  expect(reads.sessionClient).toHaveBeenCalledWith(token);
+});
+
+it('starts nothing without a signed-in user, a settled organization, or a matching session token', () => {
+  const client = new QueryClient();
+  reads.projects.mockClear();
+  prefetchPrimaryRoute(client, '/projects', undefined);
+  prefetchPrimaryRoute(client, '/projects', { ...identity, orgId: '' });
+  prefetchPrimaryRoute(client, '/projects', { ...identity, userId: 'other-user' });
+  prefetchPrimaryRoute(client, '/projects', { ...identity, invitePending: true });
+  expect(reads.projects).not.toHaveBeenCalled();
+  expect(client.getQueryCache().getAll()).toHaveLength(0);
+});
+
+it('starts the company home dashboard read and shares it with the screen', async () => {
+  reads.dashboard.mockReset().mockResolvedValue({ active_projects: 2 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/', identity);
+  await waitFor(() => expect(reads.dashboard).toHaveBeenCalledTimes(1));
+  function Dashboard() {
+    const q = useQuery({ queryKey: ['dashboard', 'org-1'], queryFn: reads.dashboard, staleTime: 10000 });
+    return <span>{q.data?.active_projects}</span>;
+  }
+  render(<QueryClientProvider client={client}><Dashboard /></QueryClientProvider>);
+  await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument());
+  expect(reads.dashboard).toHaveBeenCalledTimes(1);
+});
+
+it('starts the project manager home waiting snapshot using the screen key', async () => {
+  reads.home.mockReset().mockResolvedValue({ sources: { approvals: [] }, failed: [], counts: {} });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/', { ...identity, role: 'Project Manager' });
+  await waitFor(() => expect(reads.home).toHaveBeenCalledWith('Project Manager', false, {}));
+  expect(client.getQueryData(['home-needs', 'org-1', 'user-1', 'Project Manager', false])).toEqual({ sources: { approvals: [] }, failed: [], counts: {} });
+});
+
+it('starts project and work-order records with the same keys used by their screens', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  reads.project.mockReset().mockResolvedValue({ id: 'project-1' });
+  reads.workOrder.mockReset().mockResolvedValue({ id: 'work-1' });
+  prefetchPrimaryRoute(client, '/projects/project-1/budget', identity);
+  prefetchPrimaryRoute(client, '/work-orders/work-1', identity);
+  await waitFor(() => expect(client.getQueryData(['project', 'org-1', 'project-1'])).toEqual({ id: 'project-1' }));
+  await waitFor(() => expect(client.getQueryData(['work-order', 'org-1', 'work-1'])).toEqual({ id: 'work-1' }));
+  expect(reads.project).toHaveBeenCalledTimes(1);
+  expect(reads.workOrder).toHaveBeenCalledTimes(1);
+});
+
+it('starts the work-order list but leaves the materials view to its own query', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  reads.workOrders.mockReset().mockResolvedValue([]);
+  prefetchPrimaryRoute(client, '/work-orders?view=materials', identity);
+  expect(reads.workOrders).not.toHaveBeenCalled();
+  prefetchPrimaryRoute(client, '/work-orders', identity);
+  await waitFor(() => expect(reads.workOrders).toHaveBeenCalledTimes(1));
+  expect(client.getQueryState(['work-orders', 'org-1', 'all', 'user-1', 'Admin'])).toBeDefined();
+});
+
+it('uses URL filters for CRM and does not prefetch an unresolved or disabled feature', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  reads.companies.mockReset().mockResolvedValue({ rows: [], total: 0 });
+  reads.contacts.mockReset().mockResolvedValue({ rows: [], total: 0 });
+  prefetchPrimaryRoute(client, '/companies?type=Vendor&q=steel', identity);
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { crm: false }, states: {} });
+  prefetchPrimaryRoute(client, '/contacts?company=c1&q=ana', identity);
+  expect(reads.companies).not.toHaveBeenCalled();
+  expect(reads.contacts).not.toHaveBeenCalled();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { crm: true }, states: {} });
+  prefetchPrimaryRoute(client, '/companies?type=Vendor&q=steel', identity);
+  prefetchPrimaryRoute(client, '/contacts?company=c1&q=ana', identity);
+  await waitFor(() => expect(reads.companies).toHaveBeenCalledWith({ page: 1, pageSize: 50, type: 'Vendor', search: 'steel' }), { timeout: 8000 });
+  await waitFor(() => expect(reads.contacts).toHaveBeenCalledWith({ page: 1, pageSize: 50, companyId: 'c1', search: 'ana' }));
+  expect(client.getQueryState(['companies', 'org-1', 'page', 'Vendor', 'steel', 1, 50])).toBeDefined();
+  expect(client.getQueryState(['contacts', 'org-1', 'page', 'c1', 'ana', 1, 50])).toBeDefined();
+});
+
+it('starts the same bounded timesheet window the screen uses after its feature resolves', async () => {
+  const { timesheetWindowFloor, timesheetWindowForWeek, timesheetsQuery } = await import('./routeQueries/useTimesheets');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  reads.timesheets.mockReset().mockResolvedValue([]);
+  prefetchPrimaryRoute(client, '/timesheets?week=2020-01-06', identity);
+  expect(reads.timesheets).not.toHaveBeenCalled();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { timesheets: true }, states: {} });
+  prefetchPrimaryRoute(client, '/timesheets?week=2020-01-06', identity);
+  const floor = timesheetWindowForWeek(timesheetWindowFloor(new Date()), '2020-01-06', 12);
+  await waitFor(() => expect(reads.timesheets).toHaveBeenCalledWith('user-1', { fromWeek: floor }));
+  expect(client.getQueryState(['timesheets', 'org-1', 'user-1', 'from', floor])).toBeDefined();
+  await client.fetchQuery(timesheetsQuery('org-1', 'user-1', floor));
+  expect(reads.timesheets).toHaveBeenCalledTimes(1);
+});
+
+it('does not publish a pending read after the session changes', async () => {
+  let finish!: (rows: unknown[]) => void;
+  let active = true;
+  reads.projects.mockReset().mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  prefetchPrimaryRoute(client, '/projects', { ...identity, isCurrent: () => active });
+  await waitFor(() => expect(reads.projects).toHaveBeenCalledTimes(1));
+  active = false;
+  finish([{ id: 'old' }]);
+  await waitFor(() => expect(client.getQueryState(['projects', 'org-1'])?.status).toBe('error'));
+  expect(client.getQueryData(['projects', 'org-1'])).toBeUndefined();
+});
+
+it('prefetches the destination when the router starts navigation', async () => {
+  reads.projects.mockReset().mockResolvedValue([{ id: 'p1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  auth.value = { loading: false, profileError: null, currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin' }, session: { access_token: token, user: { id: 'user-1', user_metadata: {} } } };
+  let callback!: (state: unknown) => void;
+  const router = { state: { location: { pathname: '/other', search: '' }, navigation: {} }, subscribe: (fn: (state: unknown) => void) => { callback = fn; return () => {}; } } as unknown as DataRouter;
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  renderHook(() => usePrimaryRoutePrefetch(router, 'Admin'), { wrapper });
+  act(() => callback({ location: { pathname: '/other', search: '' }, navigation: { location: { pathname: '/projects', search: '' } } }));
+  await waitFor(() => expect(reads.projects).toHaveBeenCalledTimes(1));
+});
+
+it('starts no read in the hook until the session and organization settle, then restarts for a new organization', async () => {
+  reads.projects.mockReset().mockResolvedValue([{ id: 'p1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  const router = { state: { location: { pathname: '/projects', search: '' }, navigation: {} } } as unknown as DataRouter;
+  auth.value = { loading: false, profileError: null, currentUser: null, session: null };
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { rerender } = renderHook(() => usePrimaryRoutePrefetch(router, 'Admin', true), { wrapper });
+  expect(reads.projects).not.toHaveBeenCalled();
+  const session = { access_token: token, user: { id: 'user-1', user_metadata: {} } };
+  auth.value = { loading: false, profileError: null, currentUser: { id: 'user-1', role: 'Admin' }, session };
+  rerender();
+  expect(reads.projects).not.toHaveBeenCalled();
+  auth.value = { ...auth.value, currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin' } };
+  rerender();
+  await waitFor(() => expect(reads.projects).toHaveBeenCalledTimes(1));
+  auth.value = { ...auth.value, currentUser: { id: 'user-1', org_id: 'org-2', role: 'Admin' } };
+  rerender();
+  await waitFor(() => expect(reads.projects).toHaveBeenCalledTimes(2));
+  expect(client.getQueryState(['projects', 'org-2'])).toBeDefined();
+});
+
+it('starts the initial Home read without waiting for the routed application', async () => {
+  const { InitialHomeRead } = await import('./InitialHomeRead');
+  reads.dashboard.mockReset().mockResolvedValue({ active_projects: 2 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  auth.value = { loading: false, profileError: null, role: 'Admin', currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin' }, session: { access_token: token, user: { id: 'user-1', user_metadata: {} } } };
+  window.history.replaceState({}, '', '/');
+  let release!: () => void;
+  const catalogue = new Promise<void>((resolve) => { release = resolve; });
+  function RoutedApplication(): never { throw catalogue; }
+  render(<QueryClientProvider client={client}><InitialHomeRead /><Suspense fallback={<span>Waiting for routed app</span>}><RoutedApplication /></Suspense></QueryClientProvider>);
+  await waitFor(() => expect(reads.dashboard).toHaveBeenCalledTimes(1));
+  expect(screen.getByText('Waiting for routed app')).toBeInTheDocument();
+  release();
+});
+
+it('does not start the initial Home read for a signed-out or unsettled session', async () => {
+  const { InitialHomeRead } = await import('./InitialHomeRead');
+  reads.dashboard.mockReset();
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  window.history.replaceState({}, '', '/');
+  auth.value = { loading: false, profileError: null, role: null, currentUser: null, session: null };
+  const { rerender } = render(<InitialHomeRead />, { wrapper });
+  auth.value = { loading: false, profileError: null, role: 'Admin', currentUser: { id: 'user-1', role: 'Admin' }, session: { access_token: token, user: { id: 'user-1', user_metadata: {} } } };
+  rerender(<InitialHomeRead />);
+  expect(reads.dashboard).not.toHaveBeenCalled();
+  expect(client.getQueryCache().getAll()).toHaveLength(0);
+});

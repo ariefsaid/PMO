@@ -119,7 +119,7 @@ export async function listCompaniesPage(input: {
   pageSize: number;
   type?: CompanyType;
   search?: string;
-}): Promise<CompanyDirectoryPage> {
+}, client: typeof supabase = supabase): Promise<CompanyDirectoryPage> {
   const from = Math.max(0, input.page - 1) * input.pageSize;
   const term = input.search?.trim();
   const pattern = term ? likeAny(term) : null;
@@ -128,7 +128,7 @@ export async function listCompaniesPage(input: {
     return pattern ? q.or(`name.ilike.${pattern},short_name.ilike.${pattern}`) : q;
   };
   const { data, error, count } = await filtered(
-    supabase.from('companies').select(COMPANY_LIST_COLUMNS, { count: 'exact' }).is('archived_at', null),
+    client.from('companies').select(COMPANY_LIST_COLUMNS, { count: 'exact' }).is('archived_at', null),
   )
     .order('name')
     .order('id')
@@ -137,7 +137,7 @@ export async function listCompaniesPage(input: {
   // PGRST103: that is an EMPTY page over the real total, so the pager can correct down — not an error.
   if (error?.code === 'PGRST103') {
     const head = await filtered(
-      supabase.from('companies').select('id', { count: 'exact', head: true }).is('archived_at', null),
+      client.from('companies').select('id', { count: 'exact', head: true }).is('archived_at', null),
     );
     if (head.error) throwWrite(head.error);
     return { rows: [], total: head.count ?? 0 };
