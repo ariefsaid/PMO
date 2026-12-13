@@ -50,6 +50,8 @@ test('@layout AC-FAA-010: long Indonesian money values stay fully visible in Exe
   const desktopTile = companyFigures.locator('[data-kpi-tile]').filter({ hasText: 'Kontrak berjalan' }).filter({ hasText: 'di luar pajak' });
   const visibleAmount = desktopTile.locator('[data-figure-tier] > span[aria-hidden="true"]');
   await expect(desktopTile).toBeVisible();
+  await expect(desktopTile.getByText('Kontrak berjalan', { exact: true })).toBeVisible();
+  await expect(desktopTile.getByText('di luar pajak', { exact: true })).toBeVisible();
   await expectMoneyFits(desktopTile, visibleAmount, expectedShortAmount, expectedExactAmount);
 
   await page.setViewportSize({ width: 390, height: 844 });

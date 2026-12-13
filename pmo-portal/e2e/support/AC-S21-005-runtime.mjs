@@ -64,6 +64,10 @@ export async function startHandlerServer(status, fixture, sentinel, deps = {}) {
   ];
   const child = spawnImpl('deno', args, { cwd: REPO_ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
   const stdoutLines = [];
+  const stderrChunks = [];
+  const onStderr = (chunk) => stderrChunks.push(Buffer.from(chunk));
+  child.stderr.on('data', onStderr);
+  const closed = new Promise((resolve) => child.once('close', resolve));
   let carry = '';
   let readyResolve;
   let readyReject;
@@ -94,9 +98,8 @@ export async function startHandlerServer(status, fixture, sentinel, deps = {}) {
       }
     }
   });
-  child.stderr.resume();
   child.once('error', () => readyReject(safeFailure('S21_HANDLER_SERVER_START_FAILED')));
-  child.once('exit', () => readyReject(safeFailure('S21_HANDLER_SERVER_EXITED_EARLY')));
+  child.once('close', () => readyReject(safeFailure('S21_HANDLER_SERVER_EXITED_EARLY')));
   child.stdin.end(JSON.stringify({
     supabaseUrl: status.API_URL,
     serviceRoleKey: status.SERVICE_ROLE_KEY,
@@ -115,8 +118,17 @@ export async function startHandlerServer(status, fixture, sentinel, deps = {}) {
     await waitUntilReady;
   } catch (error) {
     if (!await terminateHandlerProcess(child)) throw safeFailure('S21_HANDLER_SERVER_TEARDOWN_FAILED');
+    await closed; // exit can precede the final stderr; close means the pipes have drained.
+    let diagnostic = Buffer.concat(stderrChunks).toString('utf8').trim();
+    for (const secret of [status.SERVICE_ROLE_KEY, sentinel]) {
+      if (secret) diagnostic = diagnostic.split(secret).join('[REDACTED]');
+    }
+    if (childEnv.HOME.length > 1) diagnostic = diagnostic.split(childEnv.HOME).join('~');
+    if (diagnostic) error.message += `\n${diagnostic}`;
     throw error;
   }
+  child.stderr.off('data', onStderr);
+  child.stderr.resume();
   return { child, origin, port, waitUntilReady, summary: () => summary ?? stdoutLines };
 }
 

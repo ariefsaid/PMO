@@ -363,12 +363,17 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     await expectAreaShown(page, 'tasks');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (viewport.width === 1440) {
+      const shell = panel.locator('xpath=ancestor::*[@data-testid="record-shell"][1]');
+      const activity = shell.getByTestId('record-shell-side');
+      await expect(activity).toBeVisible();
       const panelBox = await panel.boundingBox();
-      const mainBox = await page.locator('main').boundingBox();
+      const gridBox = await activity.locator('..').boundingBox();
+      const activityBox = await activity.boundingBox();
       expect(panelBox).not.toBeNull();
-      expect(mainBox).not.toBeNull();
-      // The Activity column (19rem) now sits beside every area at this width; the timeline keeps the rest.
-      expect(panelBox!.width).toBeGreaterThan(mainBox!.width * 0.65);
+      expect(gridBox).not.toBeNull();
+      expect(activityBox).not.toBeNull();
+      expect(panelBox!.width).toBeGreaterThan((gridBox!.width - activityBox!.width) * 0.9);
+      expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(activityBox!.x);
     }
   }
 }

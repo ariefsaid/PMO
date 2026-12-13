@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { SERVER_SESSION_STALE_TIME } from '@/src/lib/queryPolicies';
 
 /**
  * ONE shared organisation read per session (#3051). Setting readers that fire in the same moment (a screen asking
@@ -25,11 +26,14 @@ let open: Batch | null = null;
 
 /**
  * The columns every signed-in screen needs in its first second (currency and locale, lifecycle, leave, people-and-crews
- * module, and the clearance switch the rail's HR group reads on every page, #3275). Every shared read fetches them with whatever else was asked, so one request serves the shell's readers.
+ * module, and the clearance switch the rail's HR group reads on every page, #3275). The management switch is read
+ * on Home; it retains the same five-minute freshness as its existing query. Every shared read fetches
+ * them with whatever else was asked, so one request serves the shell's readers.
  */
 export const SHELL_ORG_COLUMNS = [
   'default_currency', 'default_locale', 'default_number_locale', 'default_timezone', 'lifecycle_state',
   'leave_requests_enabled', 'leave_approver_role', 'module_people_crews', 'module_site_day', 'clearance_checklist_enabled',
+  'management_views_enabled',
 ] as const;
 
 /** How long a finished read serves later readers of columns it already holds. */
@@ -78,7 +82,8 @@ function kept(columns: readonly string[]): Promise<Shared> | null {
   if (!columns.every((c) => SHELL_SET.has(c))) return null;
   const now = Date.now();
   recent = recent.filter((r) => now - r.at < SHARE_MS);
-  const hit = recent.find((r) => columns.every((c) => r.columns.has(c)));
+  const hit = recent.find((r) => columns.every((c) => r.columns.has(c))
+    && (!columns.includes('management_views_enabled') || now - r.at < SERVER_SESSION_STALE_TIME));
   return hit ? hit.result : null;
 }
 

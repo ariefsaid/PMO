@@ -61,7 +61,11 @@ class FakeHandlerChild extends EventEmitter {
     this.signals.push(signal);
     if (this.dieOnSignal === signal) {
       this.exitCode = 0;
-      queueMicrotask(() => this.emit('exit', 0));
+      queueMicrotask(() => {
+        if (this.stderrOnSignal) this.stderr.emit('data', Buffer.from(this.stderrOnSignal));
+        this.emit('exit', 0);
+        this.emit('close', 0);
+      });
     }
     return true;
   }
@@ -234,17 +238,18 @@ test('startHandlerServer rejects a non-loopback database target before spawning'
 test('startHandlerServer rejects with a start timeout and terminates the child it spawned', async () => {
   const child = new FakeHandlerChild();
   child.dieOnSignal = 'SIGTERM';
+  child.stderrOnSignal = 'Deno dependency resolution stalled';
   await assert.rejects(
     startHandlerServer(LOCAL_STATUS, FIXTURE, SENTINEL, {
       spawnImpl: fakeSpawn(child, { autoReady: false }),
       readyTimeoutMs: 25,
     }),
-    (error) => error.message === 'S21_HANDLER_SERVER_START_TIMEOUT',
+    (error) => error.message === 'S21_HANDLER_SERVER_START_TIMEOUT\nDeno dependency resolution stalled',
   );
   assert.deepEqual(child.signals, ['SIGTERM']);
 });
 
-test('startHandlerServer rejects with early-exit when the child dies before signaling ready', async () => {
+test('startHandlerServer reports the complete early-exit diagnostic without exposing the handler secrets', async () => {
   const child = new FakeHandlerChild();
   const server = startHandlerServer(LOCAL_STATUS, FIXTURE, SENTINEL, {
     spawnImpl: fakeSpawn(child, { autoReady: false }),
@@ -256,9 +261,25 @@ test('startHandlerServer rejects with early-exit when the child dies before sign
     const poll = () => (child.stdinPayloads.length > 0 ? resolve() : setTimeout(poll, 1));
     poll();
   });
+  const midpoint = Math.floor(LOCAL_STATUS.SERVICE_ROLE_KEY.length / 2);
+  child.stderr.emit('data', Buffer.from(`Failed caching npm package; ${LOCAL_STATUS.SERVICE_ROLE_KEY.slice(0, midpoint)}`));
   child.exitCode = 1;
   child.emit('exit', 1);
-  await assert.rejects(server, (error) => error.message === 'S21_HANDLER_SERVER_EXITED_EARLY');
+  // ChildProcess can emit its final stderr after exit, before its streams close.
+  child.stderr.emit('data', Buffer.from(`${LOCAL_STATUS.SERVICE_ROLE_KEY.slice(midpoint)} connection refused; ${SENTINEL}; ${process.env.HOME}/project`));
+  child.emit('close', 1);
+  await assert.rejects(server, (error) => {
+    assert.match(error.message, /S21_HANDLER_SERVER_EXITED_EARLY/);
+    assert.match(error.message, /Failed caching npm package/);
+    assert.match(error.message, /connection refused/);
+    assert.ok(!error.message.includes(LOCAL_STATUS.SERVICE_ROLE_KEY));
+    assert.ok(!error.message.includes(SENTINEL));
+    if (process.env.HOME?.length > 1) assert.ok(!error.message.includes(process.env.HOME));
+    assert.match(error.stack, /Failed caching npm package/);
+    assert.ok(!error.stack.includes(LOCAL_STATUS.SERVICE_ROLE_KEY));
+    assert.ok(!error.stack.includes(SENTINEL));
+    return true;
+  });
 });
 
 test('stopHandlerServer stops nothing when no owned server exists', async () => {
