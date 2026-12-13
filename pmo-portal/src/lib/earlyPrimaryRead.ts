@@ -15,6 +15,7 @@ import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheets
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
 import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
+import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
@@ -54,6 +55,18 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/stock') {
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (!features || !(features.display.stock ?? FEATURE_ENV_DEFAULT.stock) || url.searchParams.get('belowReorder') === '1') return;
+    const warehouseId = url.searchParams.get('warehouse') ?? '';
+    const includeZero = url.searchParams.get('zero') === '1';
+    const search = (url.searchParams.get('q') ?? '').trim();
+    const tag = url.searchParams.get('tag') ?? '';
+    const page = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '', 10) || 1);
+    const filters = { ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(search ? { search } : {}), ...(tag ? { tag } : {}), page, pageSize: 25 };
+    prefetch(client, identity, { ...stockOnHandPageQuery(identity.orgId, filters), queryFn: () => import('./repositories/stock').then(({ sessionStockReads }) => sessionStockReads.onHandPage(sessionClient(), filters)) });
+    return;
+  }
   if (path === '/work-orders' && url.searchParams.get('view') === 'materials') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
     const materialsOn = (features?.display.stock ?? FEATURE_ENV_DEFAULT.stock) || can('view', 'clientRequisition', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null });

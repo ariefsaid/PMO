@@ -16,12 +16,15 @@ import { INVENTORY_DOMAIN, STOCK_DOC_KIND } from '@/src/lib/adapterSeam/odoo/sto
 import { AppError } from '@/src/lib/appError';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import type { StockRepository } from './contracts/stock';
 import { AttributionRefusedError, hasAttribution, workOrderCostRepository } from './workOrderCosts';
 
 /** A connected org posts a transfer or an issue through the Odoo dispatch; every other kind keeps the RPC (which refuses it while the ERP owns stock). */
 const connectedKind = (kind: string): boolean => kind === 'transfer' || kind === 'issue';
 const dispatchPost = (id: string, revision: number) => dispatchDomainCommand(INVENTORY_DOMAIN, 'create', { id, revision, erp_doc_kind: STOCK_DOC_KIND });
+
+export const sessionStockReads = { onHandPage: (client: typeof supabase, filters: Parameters<typeof getStockOnHandPage>[0]) => wrap(() => getStockOnHandPage(filters, client)) };
 
 export const stockRepository: StockRepository = {
   master: {
