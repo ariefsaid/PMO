@@ -1,7 +1,4 @@
 {
-  "pmo-portal/pages/project-detail/ProjectAttention.tsx": {
-    ": <span tabIndex={0} data-testid=\"project-attention-count\" className=\"inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground\">{visibleItems.length}</span>}": 1
-  },
   "pmo-portal/pages/project-detail/ProjectGantt.tsx": {
     "<span className=\"sticky start-3 whitespace-nowrap text-xs font-medium tabular text-foreground @min-[6rem]:rounded-sm @min-[6rem]:border @min-[6rem]:border-border @min-[6rem]:bg-card @min-[6rem]:px-1 @min-[6rem]:leading-4\">": 1
   },

@@ -111,14 +111,17 @@ export const StatusPill: React.FC<StatusPillProps> = (props) =>
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   /** Active context (e.g. active nav item) flips to the primary tint. */
   active?: boolean;
+  /** A count on a waiting attention surface. */
+  attention?: boolean;
 }
 
 /** Count badge: a quiet secondary library badge; primary tint in an active context. */
-export const Badge: React.FC<BadgeProps> = ({ active = false, className, children, ...rest }) => (
+export const Badge: React.FC<BadgeProps> = ({ active = false, attention = false, className, children, ...rest }) => (
   <LibraryBadge
     variant={active ? 'primary-light' : 'secondary'}
+    size={attention ? 'xl' : 'default'}
     radius="full"
-    className={cn('font-normal tabular-nums', className)}
+    className={cn('font-normal tabular-nums', attention && 'border-0 bg-card py-0 text-control font-semibold leading-6 text-warning-foreground', className)}
     {...rest}
   >
     {children}
