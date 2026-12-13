@@ -484,7 +484,7 @@ describe('Procurement record floor controls', () => {
     erpState.data = [{ id: 'erp-1', doctype: 'Purchase Invoice', name: 'PINV-10', supplier: 'Apex Supply', currency: 'USD', grandTotal: 200, netTotal: 180, outstanding: 200, docDate: '2026-10-01', dueDate: null, billNo: null, erpStatus: 'Unpaid', isReturn: false, projectIds: ['proj-1'], procurementId: null, linkId: null }];
     renderPage();
     await chooseRecordKind('Link from accounting system');
-    expect(screen.getByRole('dialog', { name: /link PINV-10 to a purchase/i })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /link PINV-10 to a purchase/i })).toBeInTheDocument();
   });
 
   it('floor: More Export case downloads a CSV with the case identifiers and state', async () => {
