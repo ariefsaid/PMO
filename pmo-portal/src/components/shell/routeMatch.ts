@@ -193,8 +193,8 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/equipment/expiring': { label: 'Expiring documents', i18nKey: 'equipment:nav.expiring' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/equipment-plans': { label: 'Monthly equipment plan', i18nKey: 'equipmentPlans:title' }, // i18n-exempt: translated at render
   '/equipment-plans/settings': { label: 'Monthly plan settings', i18nKey: 'equipmentPlans:settings.title' }, // i18n-exempt: translated at render
-  '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated at render
-  '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated at render
+  '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
+  '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
   '/timesheets/review': { label: 'Timesheet review', i18nKey: 'timesheets:review.title' }, // i18n-exempt: translated at render
   '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
@@ -294,11 +294,12 @@ export function breadcrumbForPath(
   const financeSpecialPages: Record<string, { label: string; i18nKey: string }> = {
     '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' },
     '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' },
-    '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' },
+    '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' }, // i18n-exempt: translated from i18nKey by Breadcrumb
   };
   if (financeSpecialPages[pathname]) {
     return [
-      { label: 'Finance', i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+      { label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
+        i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
       financeSpecialPages[pathname],
     ];
   }

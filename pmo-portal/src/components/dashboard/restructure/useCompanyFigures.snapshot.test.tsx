@@ -60,10 +60,10 @@ it('uses the first dashboard read and the snapshot invoice facts without making 
 
 it('keeps supplier figures loading while their deferred snapshot has not started', () => {
   const fixture = homeNeedsHookFixture(homeNeedsSnapshot(), ['supplierTotals']);
-  const read: typeof fixture.read = (key) => {
+  const read = ((key: string) => {
     const source = fixture.read(key);
     return key === 'supplierTotals' ? { ...source, fetchStatus: 'idle' } : source;
-  };
+  }) as typeof fixture.read;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { result } = renderHook(() => useCompanyFigures(
     { key: 'month', label: 'October', from: '2026-10', to: '2026-10' },

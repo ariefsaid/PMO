@@ -16,4 +16,5 @@ export const ContractBatchProvider: React.FC<{ projectId: string; enabled?: bool
   return <PendingProject.Provider value={enabled && batch.isPending ? projectId : null}>{children}</PendingProject.Provider>;
 };
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook co-located with its provider; HMR-only lint concern
 export const useContractBatchPending = (projectId: string) => useContext(PendingProject) === projectId;
