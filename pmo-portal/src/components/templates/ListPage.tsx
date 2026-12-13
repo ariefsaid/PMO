@@ -728,7 +728,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   const content = (
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}

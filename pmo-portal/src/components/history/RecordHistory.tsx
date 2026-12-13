@@ -425,11 +425,11 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           retryLabel={t('history.retry', 'Retry')}
         />
       ) : events.length === 0 && kindKey !== 'all' && activity ? (
-        <RecordEmptyState icon="clock" title={filteredEmptyLabels(t)[kindKey]} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
+        <RecordEmptyState line icon="clock" title={filteredEmptyLabels(t)[kindKey]} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 && kindKey !== 'all' ? (
         <ListState variant="empty" icon="clock" title={filteredEmptyLabels(t)[kindKey]} />
       ) : events.length === 0 && activity ? (
-        <RecordEmptyState icon="clock" title={t('history.empty.title', 'No changes recorded yet')} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
+        <RecordEmptyState line icon="clock" title={t('history.empty.title', 'No changes recorded yet')} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 ? (
         <ListState
           variant="empty"

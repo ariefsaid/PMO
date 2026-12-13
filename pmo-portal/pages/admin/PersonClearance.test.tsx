@@ -59,7 +59,7 @@ describe('AC-CLR-009 the person checklist', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Person 51')).toBeInTheDocument();
     expect(screen.queryByText('Person 1')).not.toBeInTheDocument();
-    expect(screen.getByText(/Showing 51–55 of 55/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 51 to 55 of 55/)).toBeInTheDocument();
   });
   it('lists items with their state and the not-cleared badge', async () => {
     h.checklist.mockResolvedValue([row({}), row({ item_id: 'i2', name: 'Item B', state: 'done', done_on: '2026-11-01' })]);

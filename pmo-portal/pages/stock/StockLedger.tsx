@@ -204,7 +204,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
             total={rows.length}
             paginateRows
             pagination={{ page, pageSize, allowEmpty: Boolean(ledger.hasNextPage), pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
-              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
+              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}} to {{to}} of {{total}} loaded' }) : undefined,
               onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
             footerNote={ledger.hasNextPage ? t('ledger.moreAvailable', 'More entries are available') : undefined} />
           {!ledger.hasNextPage && <p className="mt-3 text-center text-sm text-muted-foreground">{t('ledger.end', { count: total })}</p>}

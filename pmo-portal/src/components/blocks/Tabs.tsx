@@ -224,7 +224,7 @@ export function Tabs<V extends string = string>({
           aria-label={ariaLabel}
           style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
           className={cn(
-            segmented ? 'inline-flex h-11 w-fit gap-1 rounded-lg bg-muted p-1' : sectionTrackClass,
+            segmented ? 'inline-flex h-8 w-fit gap-0.5 rounded-lg bg-muted p-0.5' : sectionTrackClass,
             'overflow-x-auto snap-x snap-mandatory',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
             className,
@@ -279,7 +279,7 @@ export function Tabs<V extends string = string>({
       style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
-        segmented ? 'h-11 w-fit justify-start gap-1 p-1 group-data-[orientation=horizontal]/tabs:h-11' : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
+        segmented ? 'h-8 w-fit justify-start gap-0.5 p-0.5 group-data-[orientation=horizontal]/tabs:h-8' : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)

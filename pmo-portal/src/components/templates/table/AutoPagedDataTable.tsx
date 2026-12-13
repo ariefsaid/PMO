@@ -54,7 +54,7 @@ function PagedTable<Row>(props: DataTableProps<Row> & { requestedPage: number; s
   };
   return <DataTable {...props} tableId={props.tableId} total={total ?? rows.length} paginateRows
     pagination={{ page, pageSize, allowEmpty: hasMore, pageCount: loadedPages + (hasMore ? 1 : 0), onPageChange: changePage,
-      rangeLabel: hasMore && total === undefined ? (range) => t('listPage.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
+      rangeLabel: hasMore && total === undefined ? (range) => t('listPage.showingLoaded', { ...range, defaultValue: 'Showing {{from}} to {{to}} of {{total}} loaded' }) : undefined,
       onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
     footerNote={hasMore ? t('listPage.moreAvailable', 'More entries are available') : props.footerNote} />;
 }

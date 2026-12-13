@@ -149,7 +149,7 @@ describe('AC-008 OwnerMaterialRollup', () => {
   it('pages on the server and keeps the page in the address', async () => {
     h.rollup = ok({ rows: [row()], total: 120 });
     view('?project=pr1');
-    expect(screen.getByText(/Showing 1–1 of 120/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 to 1 of 120/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('where')).toHaveTextContent('mpage=2');
   });

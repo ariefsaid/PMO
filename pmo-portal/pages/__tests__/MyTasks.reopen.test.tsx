@@ -44,14 +44,14 @@ describe('My tasks long queue', () => {
     expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(50);
     expect(screen.getByRole('link', { name: 'Task 50' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Task 51' })).not.toBeInTheDocument();
-    expect(screen.getByText('Showing 1–50 of 75')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 50 of 75')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(25);
     expect(screen.getByRole('link', { name: 'Task 51' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Task 75' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Task 50' })).not.toBeInTheDocument();
-    expect(screen.getByText('Showing 51–75 of 75')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51 to 75 of 75')).toBeInTheDocument();
   });
 
   it('JOB-3287 My tasks shows a short queue without a pager', () => {

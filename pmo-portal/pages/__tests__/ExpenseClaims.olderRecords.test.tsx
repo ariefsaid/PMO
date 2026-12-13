@@ -58,9 +58,9 @@ beforeEach(() => {
 });
 
 describe('AC-PAGE-024 expense claims beyond the first page', () => {
-  it('AC-PAGE-024 the All view reads "Showing 1–50 of 51", has numbered pages and no Load more', async () => {
+  it('AC-PAGE-024 the All view reads "Showing 1 to 50 of 51", has numbered pages and no Load more', async () => {
     renderPage();
-    expect(await screen.findByText('Showing 1–50 of 51')).toBeInTheDocument();
+    expect(await screen.findByText('Showing 1 to 50 of 51')).toBeInTheDocument();
     expect(screen.queryByText(/Showing the latest/)).not.toBeInTheDocument();
     expect(screen.queryByText('Oldest claim')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument();
@@ -73,7 +73,7 @@ describe('AC-PAGE-024 expense claims beyond the first page', () => {
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Page 2' }));
     expect(await screen.findByText('Oldest claim')).toBeInTheDocument();
-    expect(screen.getByText('Showing 51–51 of 51')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51 to 51 of 51')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('?page=2');
     expect(h.list).toHaveBeenLastCalledWith({}, 2);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
@@ -84,7 +84,7 @@ describe('AC-PAGE-024 expense claims beyond the first page', () => {
     renderPage('/expenses?page=2');
     expect(await screen.findByText('Oldest claim')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Previous page' }));
-    expect(await screen.findByText('Showing 1–50 of 51')).toBeInTheDocument();
+    expect(await screen.findByText('Showing 1 to 50 of 51')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent(/^$/);
   });
 

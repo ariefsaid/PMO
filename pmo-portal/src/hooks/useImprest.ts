@@ -17,7 +17,7 @@ export function useImprestFloats() {
   const orgId = useOrgId();
   return useQuery({ queryKey: ['imprest-floats', orgId], queryFn: () => repositories.imprest.listFloats(), enabled: Boolean(orgId) });
 }
-/** One numbered page of the Site cash list (#843), plus the server count for "Showing 1–50 of 205". The previous page stays on screen while the next loads. */
+/** One numbered page of the Site cash list (#843), plus the server count for "Showing 1 to 50 of 205". The previous page stays on screen while the next loads. */
 export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}) {
   const orgId = useOrgId();
   const hasFilters = Object.keys(filters).length > 0;
