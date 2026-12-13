@@ -13,8 +13,9 @@ vi.mock('@/src/components/comments/CommentsSection', () => ({
 }));
 vi.mock('@/src/components/comments/CommentComposer', () => ({ CommentComposer: () => <label>New note<input /></label> }));
 vi.mock('@/src/components/history/RecordHistory', () => ({
-  RecordHistory: ({ kindFilters, kind, referencesReady, onCountChange }: { kindFilters?: boolean; kind?: string; referencesReady?: boolean; onCountChange?: (count: number, more: boolean) => void }) => {
-    useEffect(() => { onCountChange?.(1, false); }, [onCountChange]);
+  RecordHistory: ({ kindFilters, kind, referencesReady, onCountChange, onLoadingChange }: { kindFilters?: boolean; kind?: string; referencesReady?: boolean; onCountChange?: (count: number, more: boolean) => void; onLoadingChange?: (loading: boolean) => void }) => {
+    // The card holds the comments back while the history reports it is loading (813cd24c5).
+    useEffect(() => { onCountChange?.(1, false); onLoadingChange?.(false); }, [onCountChange, onLoadingChange]);
     return <div data-testid="record-history" data-kind-filters={String(kindFilters)} data-kind={kind ?? ''} data-references-ready={String(referencesReady)}>Change history</div>;
   },
 }));

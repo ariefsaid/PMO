@@ -7,6 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectSections from '../ProjectSections';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
+import { OverviewContent, ContractCascade, ProcurementTab, TasksTab, DocumentsTab, BillingTab, BudgetTab } from '../lazyProjectChunks';
+
+// The overview and contract parts load lazily; load them first so the first render is not cold (#3524).
+await Promise.all([OverviewContent, ContractCascade, ProcurementTab, TasksTab, DocumentsTab, BillingTab, BudgetTab].map((part) => part.preload()));
 
 const state = vi.hoisted(() => ({
   role: "Finance",
