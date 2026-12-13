@@ -75,11 +75,11 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
   return (
     <LibraryBadge
       variant={s.variant}
-      size="lg"
-      radius="full"
+      size="default"
+      radius="default"
       className={cn(
         ({ open: BADGE_TONE.info, won: BADGE_TONE.positive, lost: BADGE_TONE.danger, overdue: BADGE_TONE.danger, warn: BADGE_TONE.warning, violet: BADGE_TONE.accent, progress: BADGE_TONE.neutral, neutral: BADGE_TONE.neutral, draft: BADGE_TONE.neutral, superseded: BADGE_TONE.neutral })[variant],
-        'h-auto min-h-5.5 min-w-0 max-w-full font-normal',
+        'h-auto min-h-5 min-w-0 max-w-full rounded-badge border font-medium',
         !wrap && 'whitespace-nowrap',
         className
       )}
@@ -120,8 +120,7 @@ export const Badge: React.FC<BadgeProps> = ({ active = false, attention = false,
   <LibraryBadge
     variant={active ? 'primary-light' : 'secondary'}
     size={attention ? 'xl' : 'default'}
-    radius="full"
-    className={cn('font-normal tabular-nums', attention && 'border-0 bg-card py-0 text-control font-semibold leading-6 text-warning-foreground', className)}
+    className={cn('rounded-badge font-medium tabular-nums', attention && 'border-0 bg-card py-0 text-control font-semibold leading-6 text-warning-foreground', className)}
     {...rest}
   >
     {children}

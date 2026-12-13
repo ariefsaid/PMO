@@ -7,9 +7,9 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
 
-  it('keeps one dashboard figure at cell width and lets two or three share the row', () => {
+  it('lets one, two or three dashboard figures share the full row', () => {
     const { rerender } = render(<KPIRow dashboardCount={1} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
-    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'w-full', 'sm:w-1/2', 'min-[900px]:w-1/4');
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'w-full');
     rerender(<KPIRow dashboardCount={2} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /><KPITile tone="blue" label="Two" value="2" /></KPIRow>);
     expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('w-full', 'sm:grid-cols-2');
     expect(screen.getByRole('region', { name: 'Figures' })).not.toHaveClass('min-[900px]:w-1/2');

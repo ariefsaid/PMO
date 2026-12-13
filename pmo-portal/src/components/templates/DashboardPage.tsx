@@ -36,12 +36,12 @@ export const DashboardPair: React.FC<{ children: React.ReactNode; className?: st
 );
 
 /** Shared dimensions for the dashboard and finance overview tiles. */
-export const DASHBOARD_TILE_ROW_CLASS = 'gap-0 overflow-hidden rounded-lg border border-border bg-card [&>*]:rounded-none [&>*]:border-0 [&>*]:border-r [&>*]:border-b [&>*]:border-border [&>[data-kpi-tile]]:min-h-[112px] sm:[&>[data-kpi-tile]]:min-h-[168px]';
+export const DASHBOARD_TILE_ROW_CLASS = 'gap-4 [&>[data-kpi-tile]]:min-h-[112px] sm:[&>[data-kpi-tile]]:min-h-[136px]';
 
-/** Two or three figures share the whole row; one figure keeps the width of a cell in the four-column strip. */
+/** Tiles in a row share the full width equally, whatever their number. */
 // eslint-disable-next-line react-refresh/only-export-components -- shared class helper beside its component; HMR-only lint concern
 export function dashboardStripSizeClass(count: number): string {
-  if (count <= 1) return 'w-full grid-cols-1 sm:w-1/2 min-[900px]:w-1/4';
+  if (count <= 1) return 'w-full grid-cols-1';
   if (count === 2) return 'w-full grid-cols-1 sm:grid-cols-2';
   if (count === 3) return 'w-full grid-cols-1 min-[640px]:max-[899px]:grid-cols-2 min-[900px]:grid-cols-3';
   return count >= 5
