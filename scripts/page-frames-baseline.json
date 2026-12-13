@@ -318,11 +318,7 @@
     "{deleteError && <p role=\"alert\" className=\"rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">{deleteError.headline}. {deleteError.detail}</p>}": 1
   },
   "pmo-portal/pages/project-detail/tabs/DocumentsTab.tsx": {
-    "{bulkFailure && <div role=\"alert\" className=\"mb-3 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1,
-    "<div className=\"rounded-b-lg border border-border bg-card\">": 1,
-    "<div className=\"overflow-hidden rounded-b-lg border border-border bg-card\" data-testid=\"documents-folder-tree\">": 1,
-    "<div className=\"rounded-b-lg border border-border bg-card px-4 py-4\" data-testid=\"documents-register-empty\">": 1,
-    "<div className=\"overflow-hidden rounded-b-lg border border-border bg-card\">": 1
+    "{bulkFailure && <div role=\"alert\" className=\"mb-3 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text\">": 1
   },
   "pmo-portal/pages/project-detail/tabs/ProjectDocumentMicrosoft.tsx": {
     "className=\"touch-target inline-flex h-8 items-center rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent\"": 1
