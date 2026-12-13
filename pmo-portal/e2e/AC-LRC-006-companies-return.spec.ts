@@ -89,7 +89,8 @@ test(
     // ── Mobile BackBar return ────────────────────────────────────────────────────────────────
     // Resize FIRST: below `md` DataTable swaps its desktop table branch for a mobile card list
     // (a different DOM subtree), which discards any scrollTop set before the resize.
-    await page.setViewportSize({ width: 390, height: 420 });
+    // 300px tall: the phone list header is compact now, so a taller window holds the whole short list with nothing to scroll.
+    await page.setViewportSize({ width: 390, height: 300 });
     await waitReady(page);
     await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await page.getByRole('link', OPEN_CABLECORE).scrollIntoViewIfNeeded();
@@ -97,7 +98,7 @@ test(
     expect(mobileScrolledTop).toBeGreaterThan(0);
     await page.getByRole('link', OPEN_CABLECORE).click();
     await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Back to Companies', exact: true }).click();
+    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^companies$/i }).click();
     await expect(page).toHaveURL(/[?&]type=Vendor/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=r(&|$)/);
     await waitReady(page);
