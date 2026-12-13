@@ -321,6 +321,10 @@ function procurementIdsOf(events: HistoryEvent[]): string[] {
   return [...ids].sort();
 }
 
+function entityIdsOf(events: HistoryEvent[], entityType: string): string[] {
+  return [...new Set(events.filter((event) => event.entityType === entityType).map((event) => event.entityId))].sort();
+}
+
 /**
  * Read-only change history of one record (spec D5 / FR-CHG-010..012): newest first, one group per save
  * (`Actor · time`, then `Label: old → new` per field), 50 per page with "Load older". Visibility is the
@@ -350,6 +354,8 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const milestoneIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => milestoneIdsOf(page.events)), [q.data]);
   const workOrderIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => workOrderIdsOf(page.events)), [q.data]);
   const procurementIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => procurementIdsOf(page.events)), [q.data]);
+  const budgetVersionIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_version')), [q.data]);
+  const budgetLineIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_line_item')), [q.data]);
   const recordIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => {
     const ids: Partial<Record<HistoryNameKind, string[]>> = {};
     for (const event of page.events) {
@@ -377,7 +383,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     return present.size;
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
-  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, recordIdsByPage });
+  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
 

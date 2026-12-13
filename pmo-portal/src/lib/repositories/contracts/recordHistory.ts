@@ -47,4 +47,6 @@ export interface RecordHistoryRepository {
   lookupMilestones(projectId: string, ids: string[]): Promise<Array<{ id: string; name: string }>>;
   lookupWorkOrders(projectId: string, ids: string[]): Promise<Array<{ id: string; wo_number: string | null; title: string }>>;
   lookupProcurements(projectId: string, ids: string[]): Promise<Array<{ id: string; code: string | null; title: string }>>;
+  lookupBudgetVersions(projectId: string, ids: string[]): Promise<Array<{ id: string; name: string; version: number }>>;
+  lookupBudgetLines(projectId: string, ids: string[]): Promise<Array<{ id: string; description: string | null; category: string | null }>>;
 }

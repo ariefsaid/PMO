@@ -12,7 +12,7 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
   const listProcurementsByProject = vi.fn();
   return {
     repo: {
-      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn(), lookupWorkOrders: vi.fn(), lookupProcurements: vi.fn() },
+      recordHistory: { list: vi.fn(), lookupNames: vi.fn(), lookupProfiles: vi.fn(), lookupMilestones: vi.fn(), lookupWorkOrders: vi.fn(), lookupProcurements: vi.fn(), lookupBudgetVersions: vi.fn(), lookupBudgetLines: vi.fn() },
       profile: { listOrgProfiles: vi.fn() },
       company: { listOptions: vi.fn(), getMany: vi.fn() },
       task: { list: vi.fn(), listByIds: vi.fn() },
@@ -77,6 +77,12 @@ beforeEach(() => {
   repo.recordHistory.lookupProcurements.mockImplementation(async (_projectId: string, ids: string[]) => [
     { id: 'pr1', code: 'PR-0007', title: 'Valves' }, { id: 'pr2', code: null, title: 'Gaskets' },
   ].filter((purchase) => ids.includes(purchase.id)));
+  repo.recordHistory.lookupBudgetVersions.mockImplementation(async (_projectId: string, ids: string[]) => [
+    { id: 'bv1', name: 'Baseline', version: 1 },
+  ].filter((version) => ids.includes(version.id)));
+  repo.recordHistory.lookupBudgetLines.mockImplementation(async (_projectId: string, ids: string[]) => [
+    { id: 'li1', description: 'Site crew', category: 'Labor' },
+  ].filter((line) => ids.includes(line.id)));
   repo.profile.listOrgProfiles.mockResolvedValue([
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
   ]);
@@ -611,11 +617,27 @@ describe('RecordHistory — child records and references on the project History 
     expect(repo.workOrder.list).not.toHaveBeenCalled();
     expect(await screen.findByText('Budget line · Site crew')).toBeInTheDocument();
     expect(await screen.findByText('Budget version · Baseline')).toBeInTheDocument();
+    expect(repo.recordHistory.lookupBudgetVersions).toHaveBeenCalledWith('p1', ['bv1']);
+    expect(repo.recordHistory.lookupBudgetLines).toHaveBeenCalledWith('p1', ['li1']);
+    expect(listBudgetVersions).not.toHaveBeenCalled();
     expect(screen.getByText('Task · Unavailable')).toBeInTheDocument();
     expect(listProcurementsByProject).not.toHaveBeenCalled();
     expect(repo.recordHistory.lookupProcurements).toHaveBeenCalledWith('p1', ['pr1']);
     expect(repo.task.list).not.toHaveBeenCalled();
     expect(repo.task.listByIds).toHaveBeenCalledWith(['gone', 't1'], 'p1');
+  });
+
+  it('keeps the existing budget label fallbacks without loading all versions', async () => {
+    repo.recordHistory.lookupBudgetVersions.mockResolvedValue([{ id: 'bv1', name: '', version: 1 }]);
+    repo.recordHistory.lookupBudgetLines.mockResolvedValue([{ id: 'li1', description: null, category: 'Labor' }]);
+    repo.recordHistory.list.mockResolvedValue({ events: [
+      ev(2, { entityType: 'budget_version', entityId: 'bv1', op: 'insert' }),
+      ev(1, { entityType: 'budget_line_item', entityId: 'li1', op: 'insert' }),
+    ], nextCursor: null });
+    renderIt({ includeChildren: true });
+    expect(await screen.findByText('Budget version · v1')).toBeInTheDocument();
+    expect(await screen.findByText('Budget line · Labor')).toBeInTheDocument();
+    expect(listBudgetVersions).not.toHaveBeenCalled();
   });
 
   it('loads only task IDs mentioned on each project history page', async () => {

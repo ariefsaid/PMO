@@ -51,7 +51,7 @@ export const repositories: Repositories = {
   m365RecordFolders: lazyRepository(() => import('./documents').then((module) => module.m365RecordFoldersRepository),
     { ensure: true, linkExisting: true }),
   recordHistory: lazyRepository(() => import('./recordHistory').then((module) => module.recordHistoryRepository),
-    { list: true, lookupNames: true, lookupProfiles: true, lookupMilestones: true, lookupWorkOrders: true, lookupProcurements: true }),
+    { list: true, lookupNames: true, lookupProfiles: true, lookupMilestones: true, lookupWorkOrders: true, lookupProcurements: true, lookupBudgetVersions: true, lookupBudgetLines: true }),
   vendorWithholdingSlips: lazyRepository(() => import('./vendorWithholdingSlips').then((module) => module.vendorWithholdingSlipsRepository),
     { record: true, correct: true, void: true, listSlips: true, listBills: true, coverage: true, readBillContexts: true, get: true }),
   supplyRisk: lazyRepository(() => import('./supplyRisk').then((module) => module.supplyRiskRepository),

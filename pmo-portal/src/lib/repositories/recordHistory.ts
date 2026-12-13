@@ -43,6 +43,26 @@ async function runNameLookupTasks(tasks: NameLookupTask[]): Promise<void> {
 }
 
 export const recordHistoryRepository: RecordHistoryRepository = {
+  async lookupBudgetVersions(projectId, ids) {
+    const versions: Awaited<ReturnType<RecordHistoryRepository['lookupBudgetVersions']>> = [];
+    for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
+      const { data, error } = await supabase.from('budget_versions').select('id,name,version')
+        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+      if (error) throw toAppError(error);
+      versions.push(...(data ?? []));
+    }
+    return versions;
+  },
+  async lookupBudgetLines(projectId, ids) {
+    const lines: Awaited<ReturnType<RecordHistoryRepository['lookupBudgetLines']>> = [];
+    for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
+      const { data, error } = await supabase.from('budget_line_items').select('id,description,category,budget_versions!inner(project_id)')
+        .eq('budget_versions.project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+      if (error) throw toAppError(error);
+      lines.push(...(data ?? []).map(({ id, description, category }) => ({ id, description, category })));
+    }
+    return lines;
+  },
   async lookupProcurements(projectId, ids) {
     const purchases: Awaited<ReturnType<RecordHistoryRepository['lookupProcurements']>> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {

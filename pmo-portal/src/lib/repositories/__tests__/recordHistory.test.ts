@@ -174,6 +174,16 @@ describe('recordHistoryRepository.list', () => {
     expect(query.limit).toHaveBeenCalledWith(50);
   });
 
+  it('limits budget labels by project and visible IDs without requesting amounts', async () => {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    from.mockReturnValue(query);
+    await recordHistoryRepository.lookupBudgetVersions('p1', ['bv1']);
+    await recordHistoryRepository.lookupBudgetLines('p1', ['li1']);
+    expect(query.eq.mock.calls).toEqual([['project_id', 'p1'], ['budget_versions.project_id', 'p1']]);
+    expect(query.in.mock.calls).toEqual([['id', ['bv1']], ['id', ['li1']]]);
+    expect(query.select.mock.calls.flat().join(' ')).not.toMatch(/amount|total|rate/);
+  });
+
   it('deduplicates ids and leaves missing rows unresolved', async () => {
     const requested: string[][] = [];
     from.mockReturnValue({ select: () => ({ in: (_column: string, values: string[]) => {
