@@ -13,7 +13,7 @@ import { OdooOutcome } from '@/src/components/procurement/OdooOutcome';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
-import { formatRelativeTime } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { odooOutcome } from '@/src/lib/procurement/odooOutcome';
 import { useOdooPurchaseCommands, useOdooUnreachable, useResolveHeldPayment } from '@/src/hooks/useOdooPurchase';
 import { useOdooRevenueCommands, useResolveHeldRevenueCommand } from '@/src/hooks/useOdooRevenue';

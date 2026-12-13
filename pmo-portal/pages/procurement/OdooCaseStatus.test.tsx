@@ -24,7 +24,7 @@ vi.mock('@/src/hooks/useOdooRevenue', () => ({
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => h.roles }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: h.me ? { id: h.me } : null }) }));
-vi.mock('@/src/lib/format', async (orig) => ({ ...(await orig<typeof import('@/src/lib/format')>()), formatRelativeTime: (iso: string | null) => (iso ? '2 hours ago' : '—') }));
+vi.mock('@/src/lib/relativeTime', async (orig) => ({ ...(await orig<typeof import('@/src/lib/relativeTime')>()), formatRelativeTime: (iso: string | null) => (iso ? '2 hours ago' : '—') }));
 
 import { OdooCaseStatus } from './OdooCaseStatus';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';

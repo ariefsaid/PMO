@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { SelectField } from '@/src/components/blocks/fields';
 import { useMasterRecords, useMasterSummary } from '@/src/hooks/useOdoo';
-import { formatRelativeTime } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import type { MirrorKind, MasterRecord } from '@/src/lib/repositories/types';
 
 const STALE_AFTER_MS = 24 * 3_600_000;

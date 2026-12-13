@@ -1,12 +1,3 @@
-import { enUS } from 'date-fns/locale/en-US';
-import { id as idLocale } from 'date-fns/locale/id';
-import type { Locale as DateFnsLocale } from 'date-fns';
-// ⚑ Deep locale imports, NOT the `date-fns/locale` barrel (unit-speed, #1584
-// scope 4, profiled 2026-10-31): the barrel executes ~380 locale modules on
-// every import, and under Vitest's per-file isolation EVERY test file pays it
-// — 824 ms/file measured (vs 49 ms deep) — because setup.ts pins the locale
-// per file. Deep paths are the same objects the barrel re-exports; the app
-// build already tree-shook this; only the module graph changes.
 import {
   FALLBACK_LOCALE,
   FALLBACK_TIMEZONE,
@@ -45,12 +36,6 @@ export function canonicalizeLocale(tag: string): string {
   if (!tag) return DEFAULT_REGION[FALLBACK_LOCALE];
   return tag.includes('-') ? tag : (DEFAULT_REGION[tag] ?? tag);
 }
-
-/**
- * date-fns takes a locale OBJECT, not a BCP-47 tag — `formatRelativeTime` is English PROSE
- * ("5 minutes ago"), not an Intl format, so it needs its own map. date-fns@4.4.0 ships `locale/id`.
- */
-const DATE_FNS_LOCALES: Record<string, DateFnsLocale> = { en: enUS, id: idLocale };
 
 const FALLBACK: ResolvedLocale = {
   locale: FALLBACK_LOCALE,
@@ -125,12 +110,6 @@ export function getDateLocale(): string {
  */
 export function getNumberLocale(): string {
   return canonicalizeLocale(active.numberLocale);
-}
-
-/** The date-fns locale object for `formatRelativeTime`, keyed off the UI language. */
-export function getDateFnsLocale(): DateFnsLocale {
-  const base = active.locale.split('-')[0];
-  return DATE_FNS_LOCALES[base] ?? enUS;
 }
 
 /**

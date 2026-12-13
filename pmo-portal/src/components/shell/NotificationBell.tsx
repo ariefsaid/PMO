@@ -26,9 +26,10 @@ import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeCont
 import { repositories } from '@/src/lib/repositories';
 import { supabase } from '@/src/lib/supabase/client';
 import type { NotificationCursor, NotificationListItem as NotificationRow } from '@/src/lib/db/notifications';
-import { NotificationItem } from './NotificationItem';
 import { entityRoute, readMetadata } from './notificationEntity';
 import { useAfterFirstData } from './afterFirstDataContext';
+
+const NotificationItem = React.lazy(() => import('./NotificationItem').then((module) => ({ default: module.NotificationItem })));
 
 type InboxState =
   | { status: 'idle' }
@@ -263,7 +264,9 @@ export const NotificationBell: React.FC = () => {
           )}
           {inbox.status === 'ready' && inbox.rows.length > 0 && (
             <ul aria-label={t('shell.notifications.listLabel', 'Notifications')} className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
-              {inbox.rows.map((row) => <NotificationItem key={row.id} row={row} onSelect={(r) => void handleSelect(r)} />)}
+              <React.Suspense fallback={<li className="px-2.5 py-3 text-control text-muted-foreground" role="status">{t('shell.notifications.loading', 'Loading notifications…')}</li>}>
+                {inbox.rows.map((row) => <NotificationItem key={row.id} row={row} onSelect={(r) => void handleSelect(r)} />)}
+              </React.Suspense>
               {inbox.nextCursor && (
                 <li>
                   <p aria-live="polite" className="px-2.5 py-1 text-control text-muted-foreground">

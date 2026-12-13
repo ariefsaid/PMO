@@ -13,7 +13,8 @@ import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPi
 import { ListState } from '@/src/components/blocks/ListState';
 import { useEntityForm } from '@/src/components/blocks/form';
 import { displayedConnection } from '@/src/lib/adapterSeam/odoo/connectionState';
-import { formatDay, formatRelativeTime } from '@/src/lib/format';
+import { formatDay } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { useOdooConnect, useOdooConnection, useOdooDisconnect, useOdooSetup } from '@/src/hooks/useOdoo';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';

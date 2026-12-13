@@ -23,7 +23,7 @@ import type {
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { getDateFnsLocale } from '@/src/lib/locale/activeLocale';
+import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { formatDay } from '@/src/lib/format';
 import type { MilestoneDate } from '@/src/lib/db/milestones';
 import type { TaskPatch } from '@/src/lib/db/tasks';
