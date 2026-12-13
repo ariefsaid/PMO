@@ -65,6 +65,7 @@ describe('DistributionGrid (#1472 B1)', () => {
     expect(within(grid).getByRole('combobox', { name: 'Custom method for Labor' })).toHaveFocus();
     await user.tab();
     const input = within(grid).getByRole('textbox', { name: 'Labor input for 2026' });
+    expect(input).toHaveAttribute('data-slot', 'input');
     expect(input).toHaveFocus();
     await user.keyboard('100');
     expect(input).toHaveValue('100');
@@ -84,6 +85,7 @@ describe('DistributionGrid (#1472 B1)', () => {
     await userEvent.click(within(row).getByRole('checkbox', { name: 'Use custom distribution for Labor' }));
     await userEvent.click(within(row).getByText('Fiscal-year distribution'));
     const input = within(row).getByRole('textbox', { name: 'Labor input for 2026' });
+    expect(input).toHaveAttribute('data-slot', 'input');
     await userEvent.type(input, '100');
     expect(input).toHaveValue('100');
   });
@@ -93,6 +95,7 @@ describe('DistributionGrid (#1472 B1)', () => {
     const { onSave } = renderGrid();
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Distribution method' }), 'percent_by_year');
+    expect(screen.getByRole('textbox', { name: 'Shared input for 2026' })).toHaveAttribute('data-slot', 'input');
     await userEvent.type(screen.getByRole('textbox', { name: 'Shared input for 2026' }), '100');
     await userEvent.click(screen.getByRole('button', { name: 'Preview distribution' }));
 

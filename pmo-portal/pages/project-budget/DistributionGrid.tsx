@@ -1,4 +1,5 @@
 import { Table } from '@/src/components/shadcn/table';
+import { Input } from '@/src/components/shadcn/input';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -371,7 +372,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                     const issue = fieldIssue('shared', year.name);
                     const errorId = `distribution-shared-error-${versionId}-${year.name}`;
                     return <>
-                  <input
+                  <Input
                     id={`distribution-shared-${versionId}-${year.name}`}
                     aria-label={t('projectDetail.budget.sharedInputForYear', 'Shared input for {{year}}', { year: year.name })}
                     aria-invalid={issue || visibleGroupIssues.some((groupIssue) => groupIssue.scope === 'shared') ? true : undefined}
@@ -381,7 +382,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                     value={globalValues[year.name] ?? ''}
                     disabled={controlsDisabled}
                     onChange={(event) => setGlobalInput(year.name, event.target.value)}
-                    className="h-11 w-full rounded-md border border-input bg-background px-3 text-right text-control tabular-nums text-foreground"
+                    className="h-11 text-right tabular-nums"
                   />
                     {issue && <p id={errorId} className="text-sm text-destructive-text">{validationMessage(issue)}</p>}
                     </>;
@@ -456,7 +457,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                               <label className="sr-only" htmlFor={`distribution-override-${versionId}-${category.category}-${year.name}`}>
                                 {t('projectDetail.budget.customInputForYear', '{{category}} input for {{year}}', { category: budgetCategoryLabel(category.category, t), year: year.name })}
                               </label>
-                              <input
+                              <Input
                                 id={`distribution-override-${versionId}-${category.category}-${year.name}`}
                                 aria-label={t('projectDetail.budget.customInputForYear', '{{category}} input for {{year}}', { category: budgetCategoryLabel(category.category, t), year: year.name })}
                                 aria-invalid={issue || categoryGroupIssue ? true : undefined}
@@ -466,7 +467,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                                 value={override.inputs[year.name] ?? ''}
                                 disabled={controlsDisabled}
                                 onChange={(event) => setOverride(category.category, { ...override, inputs: { ...override.inputs, [year.name]: event.target.value } })}
-                                className="h-11 w-full rounded-md border border-input bg-background px-2 text-right text-control tabular-nums text-foreground"
+                                className="h-11 text-right tabular-nums"
                               />
                               {issue && <p id={errorId} className="mt-1 text-sm text-destructive-text">{validationMessage(issue)}</p>}
                               </>
@@ -556,7 +557,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                               <label className="text-control font-medium" htmlFor={`distribution-override-${versionId}-${category.category}-${year.name}-phone`}>
                                 {year.name}
                               </label>
-                              <input
+                              <Input
                                 id={`distribution-override-${versionId}-${category.category}-${year.name}-phone`}
                                 aria-label={t('projectDetail.budget.customInputForYear', '{{category}} input for {{year}}', { category: categoryName, year: year.name })}
                                 aria-invalid={issue || categoryGroupIssue ? true : undefined}
@@ -566,7 +567,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                                 value={override.inputs[year.name] ?? ''}
                                 disabled={controlsDisabled}
                                 onChange={(event) => setOverride(category.category, { ...override, inputs: { ...override.inputs, [year.name]: event.target.value } })}
-                                className="touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-right text-control tabular-nums text-foreground"
+                                className="touch-target h-11 text-right tabular-nums"
                               />
                               {issue && <p id={errorId} className="text-sm text-destructive-text">{validationMessage(issue)}</p>}
                             </div>
