@@ -5,9 +5,6 @@
   "pmo-portal/pages/finance/receivables/ReceivablesLayout.tsx": {
     "<div className={cn('flex min-w-0 flex-col', framed && 'md:rounded-xl md:border md:border-border md:bg-card md:px-5 md:pt-5 md:[--data-grid-surface:var(--card)]')}>": 1
   },
-  "pmo-portal/pages/incidents/ClosingTimeReport.tsx": {
-    "className={`min-h-11 px-3 py-1 text-control font-medium rounded-sm transition-colors ${\n                    preset === p\n                      ? 'bg-card text-foreground shadow-xs'\n                      : 'text-muted-foreground hover:text-foreground'\n                  }`}": 1
-  },
   "pmo-portal/pages/procurement/PaymentCaptureFields.tsx": {
     "<div data-testid=\"payment-selected-invoice-identity\" className=\"mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2\">": 1
   },
