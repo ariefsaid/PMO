@@ -107,10 +107,12 @@ it('starts the requested Won scope even before secondary reads', () => {
 });
 
 describe('a Project Manager runs the sales pipeline list', () => {
-  it('keeps the pipeline title and list inside the same page card', async () => {
+  it('heads the dashboard page above the list card, which holds the table', async () => {
     mount();
     const table = await screen.findByRole('table');
-    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toContainElement(table);
+    // The sales pipeline is a dashboard page: its title and figures sit on the page, the list sits in a card.
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    expect(table.closest('[data-slot="card"]')).not.toBeNull();
   });
   it('finds a deal by what they know about it, and narrows the list to the deals waiting on them', async () => {
     mount();

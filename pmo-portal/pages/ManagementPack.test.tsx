@@ -50,10 +50,12 @@ const renderPage = () => {
 };
 
 describe('Management pack money display (#1260, #1437)', () => {
-  it('keeps the reports title and project table in the same page card', async () => {
+  it('heads the reports page above the card that holds the project table', async () => {
     renderPage();
     const table = await screen.findByRole('table', { name: 'Project' });
-    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toContainElement(table);
+    // Reports is a dashboard page: its title sits on the page, the table sits in its own card.
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByTestId('management-pack-table-card')).toContainElement(table);
   });
   it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
     vi.mocked(useManagementPackEarned).mockClear();

@@ -91,8 +91,8 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/projects', ['projects']],
     // PH1 "one home at every width": / is the phone's landing route too, and its bottom bar
     // labels (PhoneNavBar) come from `home`, so the dashboard's first paint needs that catalogue.
-    ['/', ['dashboard', 'home', 'waitingList']],
-    ['/procurement', ['procurement', 'procurementList']],
+    ['/', ['dashboard', 'home', 'waitingList', 'commonPages', 'status', 'materialRequests', 'workOrders', 'myHome', 'lostReason', 'workInHand']],
+    ['/procurement', ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status']],
     ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
     ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks']],  // #3194: the Task templates section
     ['/settings/profile', ['profilePreferences']],
@@ -189,8 +189,8 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
     expect(detail[1].preload).toBe(create[1].preload);
   });
 
-  it('project detail navigation loads only the page chunk', () => {
-    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toHaveLength(1);
+  it('project detail navigation loads the page chunk and the Overview chunk it opens on', () => {
+    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toHaveLength(2);
   });
 
   it('a deep-linked lazy tab pulls the tab chunks in the same batch', () => {

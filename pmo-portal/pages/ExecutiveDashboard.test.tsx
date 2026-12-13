@@ -206,13 +206,15 @@ describe('company home — executive (one question: is the company OK, what wait
     expect(waits.getByRole('link', { name: /1\s*task due today/ })).toHaveAttribute('href', '/my-tasks');
   });
 
-  it('AC-DASH-1403-01: reads Waits on you, then Projects off track, then the position figures, then Sales', async () => {
+  it('AC-DASH-1403-01: reads the position figures under the header, then Waits on you, then Projects off track, then Sales', async () => {
     await renderPage();
-    const order = ['Waits on you', 'Projects off track', 'Sales'].map((name) => screen.getByRole('heading', { name }));
-    for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(figures().compareDocumentPosition(screen.getByRole('heading', { name: 'Sales' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Projects off track' }).compareDocumentPosition(figures()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const follows = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const [waits, offTrack, sales] = ['Waits on you', 'Projects off track', 'Sales'].map((name) => screen.getByRole('heading', { name }));
+    expect(follows(figures(), waits)).toBe(true);
+    expect(follows(waits, offTrack)).toBe(true);
+    expect(follows(offTrack, sales)).toBe(true);
   });
+
 
   it('shows no explanatory sentence under the title and exactly one help control on the page', async () => {
     await renderPage();

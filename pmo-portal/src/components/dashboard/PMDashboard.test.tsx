@@ -269,7 +269,7 @@ describe('Project Manager home (one question: what needs me, which of my project
     expect(within(waitsRegion()).queryByRole('link', { name: /0 tasks/ })).not.toBeInTheDocument();
   });
 
-  it('leads with what waits on me, then my projects, then my contract value, with working destinations and one help control', () => {
+  it('shows my contract value under the header, then what waits on me, then my projects, with working destinations and one help control', () => {
     renderDashboard();
     expect(screen.getByRole('heading', { level: 1, name: 'My dashboard' })).toBeInTheDocument();
     // Refresh matches the other homes' compact button; what matters is its touch target, not its height token.
@@ -288,8 +288,9 @@ describe('Project Manager home (one question: what needs me, which of my project
     expect(tile).toHaveTextContent('3 projects');
     expect(within(tile).getByRole('link')).toHaveAttribute('href', '/projects?filter=delivery&pm=pm-1');
 
+    // The figure strip sits under the header, ahead of both lists.
+    expect(tile.compareDocumentPosition(waitsRegion()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(waitsRegion().compareDocumentPosition(projectsRegion()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(projectsRegion().compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(projectsRegion()).getByRole('link', { name: 'All 3 projects' })).toHaveAttribute('href', '/projects?filter=delivery&pm=pm-1');
   });
 
