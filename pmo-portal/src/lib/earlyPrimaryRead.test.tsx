@@ -4,13 +4,14 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
 vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
 vi.mock('@/src/lib/repositories/companies', () => ({ sessionDirectoryReads: { companies: (_client: unknown, input: unknown) => reads.companies(input), contacts: (_client: unknown, input: unknown) => reads.contacts(input) } }));
 vi.mock('@/src/lib/repositories/timesheets', () => ({ sessionTimesheetReads: { list: (_client: unknown, user: string, opts: unknown) => reads.timesheets(user, opts) } }));
+vi.mock('@/src/lib/repositories/tasks', () => ({ sessionTaskReads: { listByAssignee: (_client: unknown, id: string) => reads.myTasks(id) } }));
 vi.mock('@/src/lib/repositories/dashboard', () => ({ sessionDashboardReads: { executive: () => reads.dashboard() } }));
 vi.mock('@/src/lib/repositories/workOrders', () => ({ sessionWorkOrderReads: { listAll: () => reads.workOrders(), get: (_client: unknown, id: string) => reads.workOrder(id) } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => auth.value }));
@@ -211,4 +212,30 @@ it('does not start the initial Home read for a signed-out or unsettled session',
   rerender(<InitialHomeRead />);
   expect(reads.dashboard).not.toHaveBeenCalled();
   expect(client.getQueryCache().getAll()).toHaveLength(0);
+});
+
+
+it('starts the Engineer Home four-week timesheet read before the routed app, then reuses it', async () => {
+  const { InitialHomeRead } = await import('./InitialHomeRead');
+  const { timesheetWindowFloor, timesheetsQuery } = await import('./routeQueries/useTimesheets');
+  reads.timesheets.mockReset().mockResolvedValue([{ id: 'sheet-1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  auth.value = { loading: false, profileError: null, role: 'Engineer', currentUser: { id: 'user-1', org_id: 'org-1', role: 'Engineer' }, session: { access_token: token, user: { id: 'user-1', user_metadata: {} } } };
+  window.history.replaceState({}, '', '/');
+  render(<QueryClientProvider client={client}><InitialHomeRead /></QueryClientProvider>);
+  const floor = timesheetWindowFloor(new Date(), 4);
+  await waitFor(() => expect(reads.timesheets).toHaveBeenCalledWith('user-1', { fromWeek: floor }));
+  await client.fetchQuery(timesheetsQuery('org-1', 'user-1', floor));
+  expect(reads.timesheets).toHaveBeenCalledTimes(1);
+});
+
+
+it('starts Engineer Home tasks before route catalogues and shares the result', async () => {
+  reads.myTasks.mockReset().mockResolvedValue([{ id: 'task-1' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  await waitFor(() => expect(reads.myTasks).toHaveBeenCalledWith('user-1'));
+  const { myTasksQuery } = await import('./routeQueries/useMyTasks');
+  await client.fetchQuery(myTasksQuery('org-1', 'user-1'));
+  expect(reads.myTasks).toHaveBeenCalledTimes(1);
 });

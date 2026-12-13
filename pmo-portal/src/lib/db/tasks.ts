@@ -661,8 +661,8 @@ export interface MyTask {
  * (`.is('tombstoned_at', null)`, AC-CUA-002/C5c) — a ClickUp-native delete (C3) must not
  * remain in the cross-project My Tasks list either.
  */
-export async function listMyTasks(userId: string): Promise<MyTask[]> {
-  const data = await fetchAllPages((from, to) => supabase
+export async function listMyTasks(userId: string, client: typeof supabase = supabase): Promise<MyTask[]> {
+  const data = await fetchAllPages((from, to) => client
     .from('tasks')
     .select('id, name, status, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
     .eq('assignee_id', userId)

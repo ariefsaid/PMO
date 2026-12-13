@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import type { MyTask, TaskStatus } from '@/src/lib/db/tasks';
 import { repositories } from '@/src/lib/repositories';
+import { myTasksQuery } from '@/src/lib/routeQueries/useMyTasks';
 import { toAppError } from '@/src/lib/appError';
 export type { MyTask } from '@/src/lib/db/tasks';
 
@@ -16,8 +17,7 @@ export function useMyTasks(enabled = true) {
   const userId = currentUser?.id;
   const orgId = currentUser?.org_id;
   return useQuery<MyTask[]>({
-    queryKey: ['my-tasks', orgId, userId],
-    queryFn: () => repositories.task.listByAssignee(userId!),
+    ...myTasksQuery(orgId, userId),
     enabled: enabled && Boolean(userId) && Boolean(orgId),
   });
 }
