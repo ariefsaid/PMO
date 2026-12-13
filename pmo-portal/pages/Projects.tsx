@@ -76,7 +76,7 @@ const Projects: React.FC = () => {
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
-    all, filtered, page, pageSize, setPage, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, page, pageSize, setPage, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filtersActive, clearFilters } = model;
   const projectScopeRead = isEngineer && filter === 'My Projects';
   const riskScopeRead = filter === 'at-risk' && all.length > 0;
@@ -174,7 +174,7 @@ const Projects: React.FC = () => {
   };
 
   const { tableColumns, actualHiddenReason, absenceNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
-    filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
+    filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
   const columnVisibility = useColumnVisibility('projects-list', tableColumns, currentUser?.id);
