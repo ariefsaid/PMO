@@ -4,6 +4,11 @@ import { render, screen } from '@testing-library/react';
 import { StatusNotice } from './StatusNotice';
 
 describe('StatusNotice', () => {
+  it('keeps recovery controls in the foreground', () => {
+    render(<StatusNotice tone="neutral" foreground><button>Retry</button></StatusNotice>);
+    expect(screen.getByRole('button', { name: 'Retry' }).parentElement).toHaveClass('text-foreground');
+  });
+
   it('keeps a compact warning and its recovery controls together', () => {
     render(<StatusNotice tone="warning" density="tight" role="status"><p>Quantities are kept.</p><button>Retry</button></StatusNotice>);
     const notice = screen.getByRole('status');

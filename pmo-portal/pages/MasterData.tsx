@@ -137,7 +137,7 @@ export default function MasterDataPage() {
 
           <div role="tabpanel" id={tabPanelId('odoo-master', kind)} aria-labelledby={tabId('odoo-master', kind)}>
             {reasons.length > 0 ? (
-              <StatusNotice tone="warning" density="roomy" layout="row" role="status" className="mt-3 text-foreground">
+              <StatusNotice tone="warning" density="roomy" layout="row" foreground role="status" className="mt-3">
                 <Icon name="alert" className="mt-px size-[17px] shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-semibold">{t('administration:odoo.master.unavailable', 'Odoo is missing an app this list needs')}</div>
