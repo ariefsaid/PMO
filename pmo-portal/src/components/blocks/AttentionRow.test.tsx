@@ -5,6 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { AttentionRow, QueueSummary } from './AttentionRow';
 
 describe('AttentionRow', () => {
+  it('keeps an inline status and its action together', () => {
+    render(<AttentionRow layout="inline" data-testid="inline"><span>Waiting</span><button>Confirm</button></AttentionRow>);
+    expect(screen.getByTestId('inline')).toHaveClass('rounded-md', 'border', 'p-2.5');
+    expect(screen.getByTestId('inline')).toContainElement(screen.getByRole('button', { name: 'Confirm' }));
+  });
+
   it('keeps queue counts and actions together in a waiting summary', () => {
     render(<QueueSummary tone="waiting" layout="split" data-testid="summary"><span>3 waiting</span><button>Review</button></QueueSummary>);
     const summary = screen.getByTestId('summary');

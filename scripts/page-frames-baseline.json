@@ -131,9 +131,6 @@
   "pmo-portal/pages/project-detail/tabs/TasksGrid.tsx": {
     "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
   },
-  "pmo-portal/pages/project-detail/tabs/WorkOrderCustomerOrderCard.tsx": {
-    "<div className=\"flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5\" data-testid={`bast-pending-${row.id}`}>": 1
-  },
   "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
     "<p className=\"rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground\" data-testid=\"qcr-billing-note\">": 1
   },

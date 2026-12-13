@@ -2,9 +2,9 @@ import React from 'react';
 import { cn } from '@/src/lib/ui/cn';
 
 /** A compact row pairing a person's details with a status or recovery action. */
-export function AttentionRow({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function AttentionRow({ layout = 'spread', className, ...props }: React.HTMLAttributes<HTMLDivElement> & { layout?: 'spread' | 'inline' }) {
   return <div className={cn(
-    'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5',
+    layout === 'inline' ? 'flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5' : 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5',
     className,
   )} {...props} />;
 }
