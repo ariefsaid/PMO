@@ -15,6 +15,7 @@ import { timesheetWeek, timesheetWindowFloor, timesheetWindowForWeek, timesheets
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
 import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
+import { expensePageQuery } from './routeQueries/useExpenseClaims';
 import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
@@ -55,6 +56,15 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (path === '/expenses') {
+    if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {
+      if (!identity.isCurrent()) return;
+      const { filters, page } = expenseRouteFilters(url.searchParams);
+      prefetch(client, identity, { ...expensePageQuery(identity.orgId, filters, page), queryFn: () => import('./repositories/expenseClaims').then(({ sessionExpenseReads }) => sessionExpenseReads.page(sessionClient(), filters, page)) });
+    }).catch(() => undefined);
+    return;
+  }
   if (path === '/stock') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
     if (!features || !(features.display.stock ?? FEATURE_ENV_DEFAULT.stock) || url.searchParams.get('belowReorder') === '1') return;

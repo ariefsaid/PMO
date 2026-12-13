@@ -4,13 +4,14 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), projectPicker: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), positions: vi.fn(), stockPage: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), projectPicker: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), positions: vi.fn(), stockPage: vi.fn(), expenses: vi.fn(), procurement: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
 vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), listPickerOptions: () => reads.projectPicker(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
 vi.mock('@/src/lib/repositories/companies', () => ({ sessionDirectoryReads: { companies: (_client: unknown, input: unknown) => reads.companies(input), contacts: (_client: unknown, input: unknown) => reads.contacts(input) } }));
 vi.mock('@/src/lib/repositories/timesheets', () => ({ sessionTimesheetReads: { list: (_client: unknown, user: string, opts: unknown) => reads.timesheets(user, opts) } }));
+vi.mock('@/src/lib/repositories/expenseClaims', () => ({ sessionExpenseReads: { page: (_client: unknown, filters: unknown, page: number) => reads.expenses(filters, page) } }));
 vi.mock('@/src/lib/repositories/stock', () => ({ sessionStockReads: { onHandPage: (_client: unknown, filters: unknown) => reads.stockPage(filters) } }));
 vi.mock('@/src/lib/repositories/projectMoney', () => ({ sessionProjectMoneyReads: { budgetPositions: (_client: unknown, ids: string[]) => reads.positions(ids) } }));
 vi.mock('@/src/lib/repositories/procurement', () => ({ sessionProcurementReads: { list: (_client: unknown, input: unknown) => reads.procurement(input) } }));
@@ -341,4 +342,14 @@ it('starts the stock page with its URL filters only when the stock feature is en
   const filters = { warehouseId: 'w1', includeZero: true, search: 'steel', tag: 't1', page: 2, pageSize: 25 };
   await waitFor(() => expect(reads.stockPage).toHaveBeenCalledWith(filters));
   expect(client.getQueryState(['stock-on-hand', 'org-1', 'page', filters])).toBeDefined();
+});
+
+
+it('starts the expenses page with the same filtered cache key', async () => {
+  reads.expenses.mockReset().mockResolvedValue({ rows: [], truncated: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/expenses?status=Rejected&kind=claim&category=Travel&q= kit &page=2', identity);
+  const filters = { status: 'Rejected', kind: 'claim', budgetCategory: 'Travel', search: 'kit' };
+  await waitFor(() => expect(reads.expenses).toHaveBeenCalledWith(filters, 2));
+  expect(client.getQueryState(['expense-claims', 'org-1', filters, 'pages', 2])).toBeDefined();
 });

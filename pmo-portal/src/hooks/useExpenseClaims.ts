@@ -1,3 +1,4 @@
+import { expensePageQuery } from '@/src/lib/routeQueries/useExpenseClaims';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   repositories,
@@ -35,8 +36,7 @@ export function useExpenseClaims(filters: ExpenseClaimFilters = {}) {
 export function useExpenseClaimPages(filters: ExpenseClaimFilters = {}, page = 1) {
   const orgId = useOrgId();
   const pages = useQuery({
-    queryKey: ['expense-claims', orgId, filters, 'pages', page],
-    queryFn: () => repositories.expenseClaim.page(filters, page),
+    ...expensePageQuery(orgId, filters, page),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId),
   });
