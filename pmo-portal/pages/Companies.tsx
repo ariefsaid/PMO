@@ -195,12 +195,12 @@ const Companies: React.FC = () => {
       exportValue: (c) => c.type,
     },
     {
-      key: 'contacts', header: t('crm:companies.columns.contacts', 'Contacts'), keepWhenBlank: true,
+      key: 'contacts', header: t('crm:companies.columns.contacts', 'Contacts'), kind: 'number', keepWhenBlank: true,
       cell: (c) => detailsByCompany.get(c.id)?.contacts.length ?? null,
       exportValue: (c) => detailsByCompany.get(c.id)?.contacts.length ?? '',
     },
     {
-      key: 'projects', header: t('crm:companies.columns.projects', 'Active projects'), keepWhenBlank: true,
+      key: 'projects', header: t('crm:companies.columns.projects', 'Active projects'), kind: 'number', keepWhenBlank: true,
       cell: (c) => detailsByCompany.get(c.id)?.projects ?? null,
       exportValue: (c) => detailsByCompany.get(c.id)?.projects ?? '',
     },
