@@ -1,3 +1,4 @@
+import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -222,11 +223,11 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
         {status === 'client_accepted' && <p className="text-foreground" data-testid="qcr-accepted">{t('detail.acceptedNote', 'The client accepted. The contract quantities and allocations below now hold the new figures.')}</p>}
 
         {workOrder && status !== 'client_declined' && status !== 'withdrawn' && (
-          <p className="rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground" data-testid="qcr-billing-note">
+          <DecisionSurface as="p" tone="neutral" className="text-foreground" data-testid="qcr-billing-note">
             {workOrder.status === 'Draft'
               ? t('billing.draftNote', 'This work order is still a draft: accepting this request raises its value by the value change.')
               : t('billing.issuedNote', 'This work order is issued: its value is fixed, so the extra quantity can be billed only after the work order is cancelled and re-issued with the new value.')}
-          </p>
+          </DecisionSurface>
         )}
 
         <RecordSection title={t('lines.title', 'Lines')} data-testid="qcr-lines">

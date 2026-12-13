@@ -65,9 +65,6 @@
   "pmo-portal/pages/project-detail/tabs/TasksGrid.tsx": {
     "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
   },
-  "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
-    "<p className=\"rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground\" data-testid=\"qcr-billing-note\">": 1
-  },
   "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
     "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
   },

@@ -4,6 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { DecisionNotice, DecisionSurface } from './DecisionNotice';
 
 describe('DecisionNotice', () => {
+  it('keeps a neutral decision explanation as a paragraph', () => {
+    render(<DecisionSurface as="p" tone="neutral" data-testid="explanation">The work order is issued.</DecisionSurface>);
+    const explanation = screen.getByTestId('explanation');
+    expect(explanation.tagName).toBe('P');
+    expect(explanation).toHaveClass('bg-surface', 'rounded-lg');
+  });
+
   it('keeps a roomy decision and its controls together', () => {
     render(<DecisionSurface tone="waiting" roomy data-testid="decision"><button>Return</button></DecisionSurface>);
     const panel = screen.getByTestId('decision');
