@@ -1,7 +1,4 @@
 {
-  "pmo-portal/pages/procurement/VendorQuotesTab.tsx": {
-    "className=\"inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed border-input bg-secondary/50 px-2.5 text-sm text-muted-foreground\"": 1
-  },
   "pmo-portal/pages/project-detail/MilestoneStrip.tsx": {
     "className={`relative min-w-0 rounded-md border bg-background/60 p-3 ${\n        isCurrent ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border'\n      }`}": 1
   },
