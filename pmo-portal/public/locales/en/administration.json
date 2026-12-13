@@ -292,7 +292,6 @@
     "description": "A Feedback button in the header and, at most every 30 days, a short survey. Never while filling in a form."
   },
   "integrations": {
-    "setupStatusReadOnly": "Setup status is not available to you. Ask an administrator to check setup.",
     "companyAccounts": {
       "accountsAction": "Set company accounts",
       "accountsDialog": "Company accounts",

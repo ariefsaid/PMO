@@ -294,7 +294,6 @@
     "description": "Tombol Masukan di header dan, paling sering tiap 30 hari, survei singkat. Tidak pernah saat mengisi formulir."
   },
   "integrations": {
-    "setupStatusReadOnly": "Status penyiapan tidak tersedia untuk Anda. Minta administrator memeriksa penyiapan.",
     "companyAccounts": {
       "accountsAction": "Atur akun perusahaan",
       "accountsDialog": "Akun perusahaan",
