@@ -1,5 +1,8 @@
 {
-  "receiptActivity": { "description": "Tanggal yang tersedia pada catatan ini.", "date": "Tanggal pembayaran" },
+  "receiptActivity": {
+    "description": "Tanggal yang tersedia pada catatan ini.",
+    "date": "Tanggal pembayaran"
+  },
   "budgetCategoryCount_one": "{{count}} kategori anggaran",
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
@@ -1221,7 +1224,8 @@
     "emptySub": "Klaim muncul di sini setelah memiliki langkah penagihan. Buka klaim di tab Kontrak proyek, lalu tambahkan langkahnya.",
     "entryLink": "Papan penagihan",
     "columnTotal": "Total {{amount}}",
-    "countLine_other": "{{count}} klaim"
+    "countLine_other": "{{count}} klaim",
+    "countLine_one": "{{count}} klaim"
   },
   "billingPlan": {
     "countLine_other": "{{count}} baris untuk ditagih",
@@ -1288,7 +1292,8 @@
     "overLimit_one": "Melewati batas {{count}} hari",
     "overLimit_other": "Melewati batas {{count}} hari",
     "overCount_one": "{{count}} baris melewati batas hari",
-    "overCount_other": "{{count}} baris melewati batas hari"
+    "overCount_other": "{{count}} baris melewati batas hari",
+    "countLine_one": "{{count}} baris untuk ditagih"
   },
   "workOrderReference": "$t(common:terms.clientWorkOrder)",
   "invoiceProject": {

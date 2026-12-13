@@ -1,5 +1,9 @@
 {
-  "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "created": "Aset ditambahkan" },
+  "recordActivity": {
+    "title": "Aktivitas",
+    "description": "Tanggal yang tersedia pada catatan ini.",
+    "created": "Aset ditambahkan"
+  },
   "recordFrame": {
     "allocations": "Penggunaan dan biaya yang dialokasikan ke proyek.",
     "costing": "Perhitungan biaya saat ini dan riwayatnya.",
@@ -249,7 +253,8 @@
     "files": "Berkas",
     "noDownDays": "Tidak ada hari rusak pada periode ini",
     "statusCol": "Keadaan",
-    "loadedScope": "{{count}} mesin dari halaman peralatan yang dimuat. Muat halaman peralatan berikutnya untuk mencari mesin lain."
+    "loadedScope": "{{count}} mesin dari halaman peralatan yang dimuat. Muat halaman peralatan berikutnya untuk mencari mesin lain.",
+    "countLine_one": "{{count}} mesin"
   },
   "basis": {
     "actual_cost": "Biaya aktual menurut pemakaian",
