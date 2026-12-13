@@ -17,9 +17,6 @@
   "pmo-portal/pages/project-detail/TimeAndMaterials.tsx": {
     "&& <div className=\"mt-3 rounded-md border border-border bg-secondary/40 p-3\">": 1
   },
-  "pmo-portal/pages/project-detail/tabs/TasksGrid.tsx": {
-    "<div className=\"min-w-0 rounded-t-xl border-t bg-card\">": 1
-  },
   "pmo-portal/pages/work-order-detail/ConsumablePlanSection.tsx": {
     "<p role=\"status\" className=\"mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control\" data-testid=\"consumable-out-of-date\">": 1
   }

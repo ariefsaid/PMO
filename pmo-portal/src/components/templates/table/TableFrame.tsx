@@ -7,10 +7,12 @@ export const TableFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
   clip?: boolean;
   /** Standalone table surfaces have a complete border rather than a toolbar seam. */
   inset?: boolean;
-}>(function TableFrame({ framed = true, clip = false, inset = false, className, ...props }, ref) {
+  /** A top seam under a list heading, enclosing controls and rows. */
+  topSeam?: boolean;
+}>(function TableFrame({ framed = true, clip = false, inset = false, topSeam = false, className, ...props }, ref) {
   return <div ref={ref} className={cn(
     className,
-    framed && (inset ? 'rounded-md border border-border' : 'rounded-b-lg border border-border bg-card'),
+    framed && (topSeam ? 'rounded-t-xl border-t bg-card' : inset ? 'rounded-md border border-border' : 'rounded-b-lg border border-border bg-card'),
     clip && 'overflow-hidden',
   )} {...props} />;
 });

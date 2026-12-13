@@ -4,6 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { StickyRowHeader, StickyTableHeader, TableFrame } from '../TableFrame';
 
 describe('TableFrame', () => {
+  it('keeps a list toolbar and rows inside a top-seamed surface', () => {
+    render(<TableFrame topSeam data-testid="surface"><button>Filter</button><p>Tasks</p></TableFrame>);
+    expect(screen.getByTestId('surface')).toHaveClass('rounded-t-xl', 'border-t', 'bg-card');
+    expect(screen.getByTestId('surface')).toContainElement(screen.getByRole('button', { name: 'Filter' }));
+  });
+
   it('retains the content, accessible attributes and ref of a seamed list frame', () => {
     const ref = React.createRef<HTMLDivElement>();
     render(<TableFrame ref={ref} data-testid="document-rows" clip><button>Open record</button></TableFrame>);
