@@ -1155,9 +1155,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         </div>
       )}
 
-      {canViewBudgetEnforcement && <details className="rounded-lg border border-border bg-card p-3 sm:p-4"
-        onToggle={(event) => { if (event.currentTarget.open) setEnforcementOpened(true); }}>
-        <summary className="touch-target cursor-pointer text-sm font-semibold">{t('projectDetail.budget.sourcesEnforcement', 'Sources and budget enforcement')}</summary>
+      {canViewBudgetEnforcement && <details className="rounded-lg border border-border bg-card p-3 sm:p-4">
+        <summary className="touch-target cursor-pointer text-sm font-semibold" onClick={() => setEnforcementOpened(true)}>{t('projectDetail.budget.sourcesEnforcement', 'Sources and budget enforcement')}</summary>
         <div className="mt-3 space-y-3">
           <p className="text-sm text-muted-foreground">{t('projectDetail.budget.sourceDescription', 'Budget totals come from version line items. Spent comes from project finance. Commitments come from qualifying procurement records. Forecasts use the ERP ledger and estimates for the selected client fiscal year.')}</p>
           {enforcementOpened && <BudgetErpNotice

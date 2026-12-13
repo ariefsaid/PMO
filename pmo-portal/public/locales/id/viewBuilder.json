@@ -64,6 +64,7 @@
   },
   "renderer": {
     "searchRows": "Cari hasil",
+    "resultCount_one": "{{count}} hasil",
     "resultCount_other": "{{count}} hasil",
     "loadErrorTitle": "Tampilan ini tidak bisa dimuat.",
     "loadErrorSub": "Terjadi gangguan jaringan atau server. Coba lagi.",
