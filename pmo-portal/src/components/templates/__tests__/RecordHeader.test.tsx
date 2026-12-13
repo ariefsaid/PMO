@@ -22,12 +22,21 @@ describe('RecordHeader', () => {
     expect(title).not.toHaveClass('max-sm:basis-full');
     expect(screen.getByText('Owned').parentElement).toHaveClass('max-sm:shrink-0');
   });
+  it('shows a clamped name as plain heading text, with no focus stop, at desktop width', () => {
+    render(<RecordHeader name="A long asset name" status="Owned" clampNameOnMobile />);
+    expect(screen.queryByRole('button', { name: 'A long asset name' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'A long asset name' })).toBeInTheDocument();
+  });
   it('makes a clamped name keyboard accessible for expansion', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
     render(<RecordHeader name="A long asset name" status="Owned" clampNameOnMobile />);
     const name = screen.getByRole('button', { name: 'A long asset name' });
     expect(name).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(name);
     expect(name).toHaveAttribute('aria-expanded', 'true');
+    } finally { window.matchMedia = original; }
   });
   it('allows a long status to wrap without squeezing the record title', () => {
     render(<RecordHeader name="Invoice INV-1" status={<span>Waiting for a long list of approvers</span>} />);

@@ -199,7 +199,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                 : 'flex-[0_1_auto] truncate',
               clampNameOnMobile && 'max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7',
               !isDrawer && 'sm:truncate',
-            )}>{clampNameOnMobile ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left max-sm:cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'max-sm:line-clamp-2')}>{name}</button> : name}</Heading>
+            )}>{clampNameOnMobile && !desktop ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'line-clamp-2')}>{name}</button> : name}</Heading>
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               'min-w-0 self-baseline [overflow-wrap:anywhere]',
