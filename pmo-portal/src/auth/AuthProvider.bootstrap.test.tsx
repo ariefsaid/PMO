@@ -100,6 +100,8 @@ describe('shell start-up in one read', () => {
     state.boot = { ...BOOT, hide_prices_enabled: false, may_see_prices: undefined, features: undefined, plan: undefined };
     render(<AuthProvider><Probe /></AuthProvider>);
     await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(state.from).not.toHaveBeenCalled();
     expect(seeded([HIDE_PRICES_ENABLED_KEY, ORG])).toBe(false);
     expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
     expect(seeded(orgFeatureQueryKey(ORG))).toBe('NOT SEEDED');

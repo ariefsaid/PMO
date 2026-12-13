@@ -30,8 +30,10 @@ describe('versioned language catalogues', () => {
     const a = tmpLocales({ 'en/common.json': '{"a":"1"}', 'id/common.json': '{"a":"satu"}' });
     const same = tmpLocales({ 'en/common.json': '{"a":"1"}', 'id/common.json': '{"a":"satu"}' });
     const changed = tmpLocales({ 'en/common.json': '{"a":"2"}', 'id/common.json': '{"a":"satu"}' });
+    const changedIndonesian = tmpLocales({ 'en/common.json': '{"a":"1"}', 'id/common.json': '{"a":"dua"}' });
     expect(catalogueBase(a)).toBe(catalogueBase(same));
     expect(catalogueBase(a)).not.toBe(catalogueBase(changed));
+    expect(catalogueBase(a)).not.toBe(catalogueBase(changedIndonesian));
     expect(catalogueBase(a)).toMatch(/^\/catalogues\/[0-9a-f]{12}$/);
   });
 

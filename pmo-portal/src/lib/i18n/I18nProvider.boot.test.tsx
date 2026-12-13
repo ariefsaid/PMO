@@ -215,6 +215,7 @@ describe('P3 boot language ordering and single-wave overview catalogue preload',
     for (const ns of ['common', 'project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'notifications', 'home']) {
       expect(waves[0]).toContain(`/locales/id/${ns}.json`);
     }
+    expect(new Set(waves[0]).size).toBe(waves[0].length);
 
     // Complete wave 1 and verify mounted overview + shell consumers trigger ZERO further Indonesian waves.
     await act(async () => {
