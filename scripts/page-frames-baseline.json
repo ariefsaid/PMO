@@ -253,8 +253,6 @@
     "<div className=\"flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5\" data-testid={`bast-pending-${row.id}`}>": 1
   },
   "pmo-portal/pages/quantityChanges/QuantityChangeDetail.tsx": {
-    "<div role=\"status\" className=\"rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"qcr-returned\">": 1,
-    "<div role=\"status\" className=\"rounded-lg border border-border bg-surface px-3.5 py-3\" data-testid=\"qcr-withdrawn\">": 1,
     "<p className=\"rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground\" data-testid=\"qcr-billing-note\">": 1
   },
   "pmo-portal/pages/quantityChanges/RaiseQuantityChangeDialog.tsx": {
@@ -272,9 +270,6 @@
   },
   "pmo-portal/pages/siteReports/SiteCheckpoints.tsx": {
     "<div className=\"mt-2 space-y-3 rounded-md border border-border p-3\" data-testid=\"checkpoint-record-panel\">": 1
-  },
-  "pmo-portal/pages/siteReports/SiteReportDetail.tsx": {
-    "<div role=\"status\" className=\"rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"dsr-returned\">": 1
   },
   "pmo-portal/pages/siteReports/SiteReportStock.tsx": {
     "<div role=\"alert\" className=\"mt-2 rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3\" data-testid=\"dsr-stock-warning\">": 1
