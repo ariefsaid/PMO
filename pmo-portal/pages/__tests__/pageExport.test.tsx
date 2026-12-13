@@ -256,7 +256,7 @@ describe('Page-level Export button integration (AC-EXP-008)', () => {
   it('AC-EXP-008: Projects page renders a live (enabled) Export button in Export and import', async () => {
     wrap(<ProjectsPage />);
     await userEvent.setup().click(screen.getByRole('button', { name: /^Export and import/i }));
-    const btn = screen.getByRole('button', { name: /^export$/i });
+    const btn = await screen.findByRole('button', { name: /^export$/i });
     expect(btn).toBeInTheDocument();
     expect(btn).not.toBeDisabled();
   });

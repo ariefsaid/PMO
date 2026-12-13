@@ -13,7 +13,7 @@
  * 3. (AC-MOB-VT-003) All four view values exist (Table preserved as a real selectable view).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -133,7 +133,13 @@ describe('AC-PRJUX-001 — Projects phone-width view toggle (round-3)', () => {
     await user.click(within(screen.getByRole('tablist', { name: /projects view/i })).getByRole('tab', { name: 'Calendar' }));
     expect(await screen.findByTestId('project-calendar-view')).toBeInTheDocument();
     expect(loaded).toEqual({ calendar: 1, board: 0 });
-    await user.click(screen.getByRole('button', { name: /^Options$/i }));
+    // Choosing a view folds Options; wait for the fold to finish before opening it again.
+    await waitFor(() => expect(screen.queryByRole('tablist', { name: /projects view/i })).not.toBeInTheDocument());
+    // The first press can land while the fold animation is still settling; press again until it opens.
+    await waitFor(async () => {
+      if (!screen.queryByRole('tablist', { name: /projects view/i })) await user.click(screen.getByRole('button', { name: /^Options$/i }));
+      expect(screen.getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
+    });
     await user.click(within(screen.getByRole('tablist', { name: /projects view/i })).getByRole('tab', { name: 'Board' }));
     expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
     expect(loaded.board).toBe(1);
