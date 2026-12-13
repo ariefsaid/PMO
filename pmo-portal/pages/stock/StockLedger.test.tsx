@@ -307,7 +307,7 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     expect(screen.queryByText('Ledger 1')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-8')).toBeInTheDocument();
-    expect(screen.getAllByText(/Showing 1.2 of 2/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Showing 1 to 2 of 2/).length).toBeGreaterThan(0);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('2');
   });
 
