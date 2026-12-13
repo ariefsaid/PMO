@@ -1,6 +1,6 @@
 import { FramedList } from '@/src/components/blocks/FramedList';
 import { Table } from '@/src/components/shadcn/table';
-import { TableFrame } from '@/src/components/templates/table';
+import { StickyRowHeader, TableFrame } from '@/src/components/templates/table';
 import { Input } from '@/src/components/shadcn/input';
 import { SelectField } from '@/src/components/blocks/fields';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -415,7 +415,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
                   const categoryGroupErrorId = `distribution-category-group-error-${versionId}-${category.category}`;
                   return (
                     <tr key={category.category} className="border-t border-border align-top">
-                      <th scope="row" className="sticky left-0 z-[1] bg-card px-3 py-2 text-left font-medium text-foreground">{budgetCategoryLabel(category.category, t)}</th>
+                      <StickyRowHeader>{budgetCategoryLabel(category.category, t)}</StickyRowHeader>
                       <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatMoney(formatExactCents(category.cents))}</td>
                       <td className="min-w-48 px-3 py-2">
                         <label className="inline-flex min-h-11 items-center gap-2.5">
@@ -483,7 +483,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
               {review && (
                 <tfoot className="border-t border-border bg-muted/50 font-semibold">
                   <tr>
-                    <th scope="row" className="sticky left-0 bg-muted px-3 py-2 text-left">{t('financeCopy.total', 'Total')}</th>
+                    <StickyRowHeader surface="muted">{t('financeCopy.total', 'Total')}</StickyRowHeader>
                     <td className="px-3 py-2 text-right tabular-nums">{formatMoney(formatExactCents(resolved.categories.reduce((sum, category) => sum + category.cents, 0n)))}</td>
                     <td className="px-3 py-2">{t('projectDetail.budget.previewReconciled', 'Reconciled')}</td>
                     {resolved.years.map((year) => <td key={year.name} className="px-3 py-2 text-right tabular-nums">{formatMoney(formatExactCents(previewTotals.get(year.name) ?? 0n))}</td>)}

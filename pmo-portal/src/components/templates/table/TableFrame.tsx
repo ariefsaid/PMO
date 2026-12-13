@@ -19,3 +19,8 @@ export const TableFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
 export const StickyTableHeader: React.FC<React.HTMLAttributes<HTMLTableSectionElement> & { surface?: 'card' | 'muted' }> = ({ surface = 'card', className, ...props }) => (
   <thead className={cn('sticky top-0', surface === 'card' ? 'bg-card' : 'bg-muted', className)} {...props} />
 );
+
+/** A row heading that stays visible while a wide table scrolls horizontally. */
+export const StickyRowHeader: React.FC<React.ThHTMLAttributes<HTMLTableCellElement> & { surface?: 'card' | 'muted' }> = ({ surface = 'card', className, ...props }) => (
+  <th scope="row" className={cn('sticky left-0 px-3 py-2 text-left', surface === 'card' ? 'z-[1] bg-card font-medium text-foreground' : 'bg-muted', className)} {...props} />
+);

@@ -111,8 +111,7 @@
     "<div className=\"flex items-start gap-2 rounded-md border border-border p-3 text-sm\">": 1
   },
   "pmo-portal/pages/project-budget/DistributionGrid.tsx": {
-    "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1,
-    "<th scope=\"row\" className=\"sticky left-0 z-[1] bg-card px-3 py-2 text-left font-medium text-foreground\">{budgetCategoryLabel(category.category, t)}</th>": 1
+    "<section aria-label={t('projectDetail.budget.distributionTitle', 'Fiscal-year distribution')} className=\"min-w-0 space-y-3 rounded-md border border-border bg-card p-[var(--panel-inset)]\" data-testid=\"budget-distribution-grid\">": 1
   },
   "pmo-portal/pages/project-detail/ClaimRaiseFigures.tsx": {
     "<dl data-testid=\"raise-figures\" className=\"rounded-md border border-border text-sm\">": 1

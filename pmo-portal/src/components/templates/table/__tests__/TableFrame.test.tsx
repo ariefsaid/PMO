@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { StickyTableHeader, TableFrame } from '../TableFrame';
+import { StickyRowHeader, StickyTableHeader, TableFrame } from '../TableFrame';
 
 describe('TableFrame', () => {
   it('retains the content, accessible attributes and ref of a seamed list frame', () => {
@@ -23,6 +23,12 @@ describe('TableFrame', () => {
   it('keeps a preview table and its caption together in an inset frame', () => {
     render(<TableFrame inset className="max-h-64 overflow-auto"><table><caption>Cost preview</caption><tbody><tr><td>Materials</td></tr></tbody></table></TableFrame>);
     expect(screen.getByRole('table', { name: 'Cost preview' })).toContainElement(screen.getByText('Materials'));
+  });
+
+  it('keeps row names and totals as sticky row headers', () => {
+    render(<table><tbody><tr><StickyRowHeader>Labor</StickyRowHeader><td>100</td></tr></tbody><tfoot><tr><StickyRowHeader surface="muted">Total</StickyRowHeader><td>100</td></tr></tfoot></table>);
+    expect(screen.getByRole('rowheader', { name: 'Labor' })).toHaveClass('sticky', 'left-0', 'bg-card');
+    expect(screen.getByRole('rowheader', { name: 'Total' })).toHaveClass('sticky', 'left-0', 'bg-muted');
   });
 
   it('keeps review column headings in a sticky table header', () => {
