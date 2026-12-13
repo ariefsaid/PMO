@@ -10,6 +10,10 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { figureAgreementFixture } from '@/src/test/fixtures/figureAgreement';
 import { projectTableColumns } from '../projects/projectTableColumns';
 import type { TFunction } from 'i18next';
+import { OverviewContent } from '../project-detail/lazyProjectChunks';
+
+// The project overview is a lazily loaded part; load it before the tests so the first render is not cold (#3524).
+await OverviewContent.preload();
 
 vi.unmock('@/src/hooks/useProjectsMoneyCollection');
 
