@@ -292,8 +292,8 @@ export function breadcrumbForPath(
       i18nKey: 'financeHub:hub.title' }];
   }
   const financeSpecialPages: Record<string, { label: string; i18nKey: string }> = {
-    '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' },
-    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' },
+    '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb
+    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb
     '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' }, // i18n-exempt: translated from i18nKey by Breadcrumb
   };
   if (financeSpecialPages[pathname]) {
