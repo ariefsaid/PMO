@@ -67,7 +67,7 @@ const badgeVariants = cva(
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "secondary",
       size: "default",
       radius: "default",
     },

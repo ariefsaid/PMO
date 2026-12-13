@@ -213,7 +213,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         'grid grid-cols-2',
         // N-col equal-width grid per the columns prop once the container fits it
         smColsClass,
-        alignRows ? 'gap-x-4 gap-y-0' : 'gap-4',
+        'gap-4',
         className,
       )}
     >
@@ -231,7 +231,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),
-              alignRows && 'row-span-3 grid grid-rows-subgrid content-start',
+              alignRows && 'row-span-3 grid grid-rows-subgrid content-start gap-y-0',
             )}
           >
             <div className={cn('mb-0.5 text-label font-medium text-muted-foreground', alignRows && 'self-end')}>{t.label}</div>

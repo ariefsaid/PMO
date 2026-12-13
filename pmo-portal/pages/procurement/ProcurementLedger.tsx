@@ -641,7 +641,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
                   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   active
                     ? 'border-border bg-secondary text-foreground'
-                    : 'border-input bg-background text-muted-foreground hover:text-foreground',
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground',
                 ]
                   .filter(Boolean)
                   .join(' ')}

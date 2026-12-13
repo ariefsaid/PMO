@@ -407,7 +407,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
                 (kindKey === k.key
                   ? 'border-border bg-secondary text-foreground'
-                  : 'border-input bg-background text-muted-foreground hover:text-foreground')
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground')
               }
             >
               {filters[k.key] ?? k.label}

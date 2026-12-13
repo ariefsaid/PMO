@@ -66,7 +66,7 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
               (filter === value
                 ? 'border-border bg-secondary text-foreground'
-                : 'border-input bg-background text-muted-foreground hover:text-foreground')
+                : 'border-border bg-background text-muted-foreground hover:text-foreground')
             }
           >
             {label}

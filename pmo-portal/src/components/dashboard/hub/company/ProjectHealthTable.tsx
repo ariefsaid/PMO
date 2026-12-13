@@ -5,9 +5,8 @@ import { useTable, type ColumnDef } from '@tanstack/react-table';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
-import { Badge } from '@/src/components/reui/badge';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/src/components/shadcn/card';
-import { statusLabel, statusTone } from '@/src/lib/status/statusMap';
 import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
@@ -99,8 +98,7 @@ export const ProjectHealthTable: React.FC<{
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       )),
       column('status', t('home.colStatus', 'Status'), 170, (row) => {
-        const tone = statusTone('project', row.status);
-        return <Badge variant={tone === 'exception' ? 'destructive-light' : tone === 'waiting' ? 'warning-light' : tone === 'done' ? 'success-light' : 'primary-light'}>{statusLabel('project', row.status, ts)}</Badge>;
+        return <StatusPill record="project" state={row.status} />;
       }),
     ];
   }, [budgetLinkOnOverBudget, delivery, t, ts]);

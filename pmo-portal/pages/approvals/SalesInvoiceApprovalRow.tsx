@@ -175,7 +175,7 @@ export const SalesInvoiceApprovalRow: React.FC<{ inv: SalesInvoiceRow; onApprove
         <InlinePreviewPanel id={panelId}>
           <SalesInvoiceApprovalPreview inv={inv} />
           <div className="mt-3 flex justify-end">
-            <Button variant="primary" size="sm" className="max-sm:min-h-11" onClick={() => onApprove(inv)}>
+            <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => onApprove(inv)}>
               <Icon name="check" />
               {t('financeCopy.approve', 'Approve')}
             </Button>

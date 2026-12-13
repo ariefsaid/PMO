@@ -64,7 +64,7 @@ export function FilterBar({ searchKey, searchLabel, searchPlaceholder, filters, 
     {showClear && active && <button type="button" onClick={onClear} className="min-h-11 rounded-md px-3 text-control text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[var(--control-height-sm)]">{labels?.clear ?? t('ui.filterBar.clear', 'Clear all')}</button>}
   </div>;
   return <div className={`flex flex-wrap items-center justify-between gap-2 w-full ${className ?? ''}`}>
-    {narrow ? <><button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-md border border-input bg-background px-3 text-control text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{filterLabel}</button><Drawer open={open} onClose={() => setOpen(false)} title={filterLabel}>{controls}</Drawer></> : controls}
+    {narrow ? <><button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-md border border-border bg-background px-3 text-control text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{filterLabel}</button><Drawer open={open} onClose={() => setOpen(false)} title={filterLabel}>{controls}</Drawer></> : controls}
     {/* #2345 row 11: the default reads the catalogue (`ui.listPage.showingOf`) — a hard-coded
         template here bypassed the id translation every caller without `labels.count` rendered. */}
     {total !== undefined && <span aria-live="polite" className="ml-auto shrink-0 text-control text-muted-foreground">{labels?.count?.(shown, total) ?? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: shown, total })}</span>}
