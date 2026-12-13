@@ -1305,7 +1305,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">{t('procurement.noLineItems', 'No line items recorded.')}</p>
+                <ListState variant="empty" quiet title={t('procurement.noLineItems', 'No line items recorded.')} />
               )}
             </section>
           </div>

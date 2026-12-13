@@ -42,7 +42,7 @@ export const ProjectHealthTable: React.FC<{
       cell: ({ row }) => cell(row.original, row.index),
     });
     return [
-      column('project', t('home.colProject', 'Project'), 280, (row) => {
+      column('project', t('home.colProject', 'Project'), 240, (row) => {
         const name = projectDisplayName(row);
         const href = budgetLinkOnOverBudget && overBudget(row) ? `/projects/${row.id}/budget` : `/projects/${row.id}`;
         return (
@@ -52,7 +52,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 250, (row, rowIndex) => {
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 230, (row, rowIndex) => {
         const tasks = overdueTaskCount(row);
         const wrong = [
           tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -78,7 +78,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }),
-      column('budget', t('home.healthColBudget', 'Budget and delivery'), 340, (row) => {
+      column('budget', t('home.healthColBudget', 'Budget and delivery'), 300, (row) => {
         const deliveredPct = delivery?.[row.id] ?? null;
         const bullet = bulletFor(row, deliveredPct);
         const currency = row.budget_currency ?? row.currency;
@@ -95,12 +95,12 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }),
-      column('contract', t('home.healthColContract', 'Contract'), 120, (row) => (
+      column('contract', t('home.healthColContract', 'Contract'), 110, (row) => (
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       )),
-      column('status', t('home.colStatus', 'Status'), 170, (row) => {
+      column('status', t('home.colStatus', 'Status'), 200, (row) => {
         const tone = statusTone('project', row.status);
-        return <Badge variant={tone === 'exception' ? 'destructive-light' : tone === 'waiting' ? 'warning-light' : tone === 'done' ? 'success-light' : 'primary-light'}>{statusLabel('project', row.status, ts)}</Badge>;
+        return <Badge className="h-auto min-h-5 max-w-full whitespace-normal text-left" variant={tone === 'exception' ? 'destructive-light' : tone === 'waiting' ? 'warning-light' : tone === 'done' ? 'success-light' : 'primary-light'}>{statusLabel('project', row.status, ts)}</Badge>;
       }),
     ];
   }, [budgetLinkOnOverBudget, delivery, t, ts]);

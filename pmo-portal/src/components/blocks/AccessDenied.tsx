@@ -70,7 +70,7 @@ const AccessDeniedView: React.FC<AccessDeniedProps> = ({
         {backLabel}
       </Link>
     ) : (
-      <Button type="button" variant="default" size="sm" onClick={onBack} className="touch-target mt-1">
+      <Button type="button" variant="default" onClick={onBack} className="touch-target mt-1">
         <Icon name="back" />
         {backLabel}
       </Button>

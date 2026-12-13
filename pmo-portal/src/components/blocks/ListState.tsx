@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/src/components/blocks/Icon';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
-  <p className={cn('rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground', className)} {...props} />
+  <p className={cn('rounded-lg border border-border bg-muted/30 px-4 py-6 text-center text-control text-muted-foreground', className)} {...props} />
 );
 
 /** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
@@ -429,7 +429,7 @@ export const ListState: React.FC<ListStateProps> = ({
       {title && (titleAsPageHeading ? <h1 className="text-group font-semibold">{title}</h1> : <div className="text-group font-semibold">{title}</div>)}
       {sub && <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>}
       {action && (
-        <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
+        <Button variant={actionVariant} onClick={action.onClick} className="mt-1">
           {action.label}
         </Button>
       )}

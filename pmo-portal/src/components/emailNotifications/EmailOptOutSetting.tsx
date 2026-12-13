@@ -40,7 +40,7 @@ export const EmailOptOutSetting: React.FC = () => {
     );
   };
   return (
-    <section className="mt-6 rounded-card border border-border bg-card px-4 py-3" aria-labelledby="email-optout-title">
+    <section className="rounded-xl border border-border bg-card px-4 py-3" aria-labelledby="email-optout-title">
       <h2 id="email-optout-title" className="text-control font-medium">{t('optOut.title', 'Email notifications')}</h2>
       <div className="mt-1 flex items-center justify-between gap-3">
         <p id="email-optout-desc" className="text-control text-muted-foreground">

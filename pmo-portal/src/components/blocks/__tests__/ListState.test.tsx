@@ -15,7 +15,7 @@ import idCommon from '../../../../public/locales/id/common.json';
 describe('ListState', () => {
   it('renders an inline empty message without losing its content', () => {
     render(<InlineEmptyState>No activity logged yet.</InlineEmptyState>);
-    expect(screen.getByText('No activity logged yet.')).toHaveClass('border-dashed', 'text-center');
+    expect(screen.getByText('No activity logged yet.')).toHaveClass('border-border', 'text-center');
   });
   it('partial: announces an incomplete result and keeps its recovery action available', async () => {
     const onLoadMore = vi.fn();
