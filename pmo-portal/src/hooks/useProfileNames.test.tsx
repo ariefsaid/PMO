@@ -22,3 +22,12 @@ it('shares one narrow name lookup between multiple consumers', async () => {
   await waitFor(() => expect(result.current.map((query) => query.data)).toEqual([renamed, renamed]));
   expect(h.names).toHaveBeenCalledTimes(2);
 });
+
+it('does not read names while the caller does not show them', () => {
+  h.names.mockClear();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useProfileNames(false), { wrapper });
+  expect(result.current.fetchStatus).toBe('idle');
+  expect(h.names).not.toHaveBeenCalled();
+});
