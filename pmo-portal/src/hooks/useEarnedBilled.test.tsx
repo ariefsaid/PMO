@@ -53,6 +53,15 @@ it.each([2, 200])('AC-Q9-001: reads %i project margins with one repository reque
   expect(h.projectsPlanVsActual).toHaveBeenCalledTimes(1);
 });
 
+it('shares the pack rollup read between two consumers of the same projects', async () => {
+  const ids = ['p1', 'p2'];
+  h.projectsPlanVsActual.mockResolvedValue({ p1: { earned: 1 }, p2: { earned: 2 } });
+  const { result } = renderHook(() => [usePackRollups(ids, true), usePackRollups(ids, true)], { wrapper: wrapper() });
+  await waitFor(() => expect(result.current.every((rows) => rows.every((row) => row.isSuccess))).toBe(true));
+  expect(h.projectsPlanVsActual).toHaveBeenCalledExactlyOnceWith(ids);
+  expect(h.projectPlanVsActual).not.toHaveBeenCalled();
+});
+
 it('AC-Q9-012: one shared request error retries all projects together', async () => {
   h.projectsPlanVsActual.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ p1: { earned: 1 }, p2: { earned: 2 } });
   const { result } = renderHook(() => usePackRollups(['p1','p2'], true), { wrapper: wrapper() });

@@ -355,6 +355,7 @@ describe('attendance tick screen (#2528)', () => {
   it('#1128 the screen reads the placements of the chosen day and the names of those people only', async () => {
     renderAt();
     await screen.findByRole('combobox', { name: /Add someone from another crew/ });
+    expect(h.placementReads.length).toBeGreaterThan(0);
     expect(h.placementReads.every((r) => r.date === '2026-11-18' && r.enabled)).toBe(true);
     // The ended placement and the unplaced person are never asked for.
     const asked = new Set(h.workerReads.filter((r) => r.enabled).flatMap((r) => r.ids));

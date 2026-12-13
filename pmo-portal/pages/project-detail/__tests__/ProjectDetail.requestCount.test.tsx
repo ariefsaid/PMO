@@ -421,6 +421,9 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
       ].sort(),
     );
     expect(endpointLabels()).toHaveLength(9);
+    for (const endpoint of ['read:sales_invoices', 'read:procurements', 'read:tasks', 'read:organizations']) {
+      expect(endpointLabels().filter((label) => label === endpoint)).toHaveLength(1);
+    }
   });
 
   it('starts no statement catalogue or ledger-mode reads on the Engineer delivery overview', async () => {
@@ -444,6 +447,17 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(screen.queryByRole('tablist', { name: /project sections/i })).not.toBeInTheDocument();
     stub.releaseFirstReads();
     await settleRequests();
+  });
+
+  it('starts the Tasks tab read while the project record is still loading', async () => {
+    stub.blockFirstReads();
+    const client = renderProjectDetail('/tasks');
+    await waitFor(() => expect(endpointLabels()).toContain('read:projects'));
+    await waitFor(() => expect(client.getQueryState(['tasks', 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', 'tab'])?.fetchStatus).toBe('fetching'));
+    expect(screen.queryByRole('tablist', { name: /project sections/i })).not.toBeInTheDocument();
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(endpointLabels().filter((label) => label === 'read:projects')).toHaveLength(2);
   });
 
   it('shares one position read when switching from Overview to Budget even after the reading becomes stale', async () => {

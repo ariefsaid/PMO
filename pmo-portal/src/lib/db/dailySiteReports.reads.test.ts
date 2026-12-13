@@ -16,6 +16,7 @@ it('reads the report, its project and its five child lists in one request', asyn
   });
   const result = await getReport('report');
   expect(h.from).toHaveBeenCalledTimes(1);
+  expect(h.from).toHaveBeenCalledWith('daily_site_reports');
   expect(h.selects[0]).toContain('project:projects!daily_site_reports_project_id_fkey');
   for (const child of ['progress:dsr_progress_lines', 'idle:dsr_idle_periods', 'consumables:dsr_consumables', 'photos:dsr_photos', 'events:dsr_events']) expect(h.selects[0]).toContain(child);
   expect(h.orders).toContainEqual(['at', { referencedTable: 'events' }]);
