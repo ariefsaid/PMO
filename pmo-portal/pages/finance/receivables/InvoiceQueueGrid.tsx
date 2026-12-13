@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
-import { Button } from '@/src/components/shadcn/button';
+import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
+import type { Tone } from '@/src/components/blocks/tone';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
 import { useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
@@ -65,6 +66,8 @@ const DOT: Record<QueueGroup<unknown>['tone'], string> = {
   green: 'bg-success',
   grey: 'bg-muted-foreground/50',
 };
+/** The next-step button takes the colour of its group's state. */
+const GROUP_TONE: Record<QueueGroup<unknown>['tone'], Tone> = { amber: 'warning', violet: 'accent', green: 'positive', grey: 'neutral' };
 const SELECT = '__select';
 const STEP = '__next-step';
 const MENU = '__row-menu';
@@ -102,6 +105,8 @@ export function InvoiceQueueGrid<Row>({
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
   const grouped = groups.some((group) => group.label !== '');
   const allIds = useMemo(() => selectionRows ? selectionRows.map(rowId) : groups.flatMap((group) => group.rows.map(rowId)), [groups, selectionRows, rowId]);
+
+  const groupToneById = useMemo(() => new Map(groups.flatMap((group) => group.rows.map((row) => [rowId(row), group.tone] as const))), [groups, rowId]);
 
   const data = useMemo<Datum<Row>[]>(() => {
     const leaves = (rows: Row[]): Datum<Row>[] => rows.map((row) => ({ kind: 'row', id: rowId(row), row }));
@@ -224,9 +229,9 @@ export function InvoiceQueueGrid<Row>({
         const record = row.original.row;
         const action = nextStep(record);
         return action ? (
-          <Button variant="outline" size="sm" aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
+          <NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
             {action.label}
-          </Button>
+          </NextStepButton>
         ) : null;
       },
     }, {
@@ -244,7 +249,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, contentWidths, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, nextStep, nextStepHeader, rowMenu, t]);
+  }, [columns, contentWidths, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,

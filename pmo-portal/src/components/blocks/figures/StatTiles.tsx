@@ -1,6 +1,5 @@
 import React from 'react';
 import { cn } from './cn';
-import { Card } from '@/src/components/shadcn/card';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
@@ -42,7 +41,7 @@ export interface StatTilesProps {
   columns?: number;
   className?: string;
   /**
-   * Visual treatment:
+   * Retained for callers: both values now draw the same separate bordered tiles. Was:
    *  • `framed` (default) — the hairline-gap strip in a bordered card frame.
    *  • `bare`              — borderless: the KPIs sit directly on the canvas,
    *                          separated by whitespace. Used on record-page finance
@@ -84,6 +83,12 @@ const CONTAINER_COLS_CLASS: Record<number, string> = {
 };
 
 /** The 3-col layout for wide figures: see `wideFigures`. Static class so Tailwind's JIT sees it. */
+/** A tinted tile carries a thin border of its own hue. */
+const HIGHLIGHT_LINE: Record<Tone, string> = {
+  neutral: 'border-hl-badge-neutral-line', positive: 'border-hl-badge-positive-line', warning: 'border-hl-badge-warning-line',
+  danger: 'border-hl-badge-danger-line', info: 'border-hl-badge-info-line', accent: 'border-hl-badge-accent-line',
+};
+
 const WIDE_FIGURES_3_COLS = '@[52rem]:grid-cols-3';
 const WIDE_FIGURES_3_SPAN_RESET = '@[52rem]:col-span-1';
 
@@ -126,16 +131,10 @@ const isWideFigure = (tile: StatTile, units = WIDE_FIGURE_UNITS) =>
  * strip is a quiet row of KPIs on the canvas — fewer boxes, more air. Layout + clip
  * behavior is identical to `framed`.
  */
-const FramedGrid = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...rest }, ref) => (
-  <Card ref={ref} className={cn('gap-0 py-0', className)} {...rest} />
-));
-FramedGrid.displayName = 'FramedGrid';
-
 export const StatTiles: React.FC<StatTilesProps> = ({
   tiles: allTiles,
   columns = 4,
   className,
-  variant = 'framed',
   wideFigures = false,
   alignRows = false,
   figureTier = 'tile',
@@ -161,7 +160,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
       <div className={cn('@container min-w-0', frameClassName)}>
         <div data-testid="stat-tiles" className={cn('grid grid-cols-2 gap-3', columns >= 4 ? '@3xl:grid-cols-4' : columns === 3 ? '@xl:grid-cols-3' : '', className)}>
           {tiles.map((t, i) => (
-            <div key={i} data-testid={t.testId ?? 'stat-tile'} data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-lg p-3', FIGURE_TONE[t.highlight ?? 'neutral'])}>
+            <div key={i} data-testid={t.testId ?? 'stat-tile'} data-tone={t.highlight} className={cn('flex min-w-0 flex-col gap-2 rounded-xl border p-3', FIGURE_TONE[t.highlight ?? 'neutral'], HIGHLIGHT_LINE[t.highlight ?? 'neutral'])}>
               <div className="flex min-w-0 items-center gap-2">
                 {t.icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[t.highlight ?? 'neutral'])}>{t.icon}</span>}
                 <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
@@ -195,9 +194,8 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   if (col === 1) rowSpan[tiles.length - 1] = true;
   // alignRows: each tile's label, figure and caption share row tracks with its neighbours (subgrid), so labels and
   // figures in a row sit on one line whatever wraps; figures step down below @md so two fit abreast.
-  const isBare = variant === 'bare';
-  // The framed strip is a library Card holding the grid; the bare strip sits on the canvas.
-  const Grid = (isBare ? 'div' : FramedGrid) as React.ElementType;
+  // One look for every figure: separate bordered tiles with a gap, on the canvas or in a panel.
+  const Grid = 'div' as React.ElementType;
   return (
     // The frame is the container the grid's column queries measure: a container query never resolves against the
     // element that declares it, so `@container` on the grid itself left every strip at two columns (#2805).
@@ -211,10 +209,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
         'grid grid-cols-2',
         // N-col equal-width grid per the columns prop once the container fits it
         smColsClass,
-        // framed = the hairline-gap card strip; bare = borderless on the canvas
-        isBare
-          ? alignRows ? 'gap-x-[var(--space-group)]' : 'gap-[var(--space-group)]'
-          : 'gap-0 bg-card',
+        alignRows ? 'gap-x-3 gap-y-0' : 'gap-3',
         className,
       )}
     >
@@ -228,13 +223,11 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             key={i}
             data-testid={t.testId ?? 'stat-tile'}
             className={cn(
-              isBare
-                ? 'py-1'
-                : 'bg-card px-3 py-2 shadow-[0_0_0_0.5px_hsl(var(--border))]',
+              'rounded-xl border border-border bg-card p-3',
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),
-              alignRows && 'row-span-3 grid grid-rows-subgrid content-start pb-[var(--space-group)]',
+              alignRows && 'row-span-3 grid grid-rows-subgrid content-start',
             )}
           >
             <div className={cn('mb-0.5 text-label font-medium text-muted-foreground', alignRows && 'self-end')}>{t.label}</div>

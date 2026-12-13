@@ -1,14 +1,15 @@
 /** The six highlight tones. Each one maps to the `--hl-*` roles in index.css, never to a colour of its own. */
 export type Tone = 'neutral' | 'positive' | 'warning' | 'danger' | 'info' | 'accent';
 
+// A badge is a light fill, a thin border of the same hue and the tone's ink; the caller adds `border`.
 // Class names are written whole so Tailwind finds them.
 export const BADGE_TONE: Record<Tone, string> = {
-  neutral: 'bg-hl-badge-neutral text-hl-badge-neutral-ink',
-  positive: 'bg-hl-badge-positive text-hl-badge-positive-ink',
-  warning: 'bg-hl-badge-warning text-hl-badge-warning-ink',
-  danger: 'bg-hl-badge-danger text-hl-badge-danger-ink',
-  info: 'bg-hl-badge-info text-hl-badge-info-ink',
-  accent: 'bg-hl-badge-accent text-hl-badge-accent-ink',
+  neutral: 'border-hl-badge-neutral-line bg-hl-badge-neutral text-hl-badge-neutral-ink',
+  positive: 'border-hl-badge-positive-line bg-hl-badge-positive text-hl-badge-positive-ink',
+  warning: 'border-hl-badge-warning-line bg-hl-badge-warning text-hl-badge-warning-ink',
+  danger: 'border-hl-badge-danger-line bg-hl-badge-danger text-hl-badge-danger-ink',
+  info: 'border-hl-badge-info-line bg-hl-badge-info text-hl-badge-info-ink',
+  accent: 'border-hl-badge-accent-line bg-hl-badge-accent text-hl-badge-accent-ink',
 };
 
 export const FIGURE_TONE: Record<Tone, string> = {
