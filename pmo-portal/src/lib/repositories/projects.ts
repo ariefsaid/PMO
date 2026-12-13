@@ -20,6 +20,13 @@ import { getOpportunity, getOpportunitiesByIds } from '@/src/lib/db/opportunity'
 import { getProjectWinEligibility, transitionProject, listPipelineStageConfig } from '@/src/lib/db/projectTransitions';
 import { wrap } from './repositoryErrors';
 import type { ProjectRepository } from './contracts/projects';
+import type { supabase } from '@/src/lib/supabase/client';
+
+/** The same project projections for an explicitly scoped read client. */
+export const sessionProjectReads = {
+  list: (client: typeof supabase, orgId?: string) => wrap(() => listProjects(undefined, client, orgId)),
+  getWithRefs: (client: typeof supabase, id: string, orgId?: string) => wrap(() => getProject(id, client, orgId)),
+};
 
 export const projectRepository: ProjectRepository = {
   list: (params) => wrap(() => listProjects(params)),
