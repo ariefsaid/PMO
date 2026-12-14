@@ -9,6 +9,8 @@ import { formatClockTime, formatDay } from '@/src/lib/format';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { SectionHeader } from '@/src/components/blocks/SectionHeader';
 import { CommentComposer } from './CommentComposer';
+import { classifyReadError } from '@/src/lib/analytics/openAttribution';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 export interface CommentsSectionProps {
   entityType: CommentEntityType;
@@ -32,15 +34,29 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, en
   const { remove } = useCommentMutations(entityType, entityId);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
-  const state = comments.isPending ? 'pending' : comments.isError ? 'error' : 'ready';
+  // The viewer who received the comments on screen. A later viewer never inherits them.
+  const viewerId = currentUser?.id;
+  const [received, setReceived] = useState({ at: comments.dataUpdatedAt, viewerId });
+  if (received.at !== comments.dataUpdatedAt) setReceived({ at: comments.dataUpdatedAt, viewerId });
+  // A re-read of the same view failed for a passing reason (network, timeout, server): the comments this viewer
+  // already received stay, with a retry beside them. A sign-in or permission refusal keeps nothing.
+  const failure = comments.isError ? classifyReadError(comments.error) : null;
+  const keptAfterFailure = comments.isError && comments.data !== undefined
+    && received.at === comments.dataUpdatedAt && received.viewerId === viewerId
+    && failure !== 'auth' && failure !== 'rls';
+  const failed = comments.isError && !keptAfterFailure;
+  const retry = () => void comments.refetch();
+  const loadError = t('comments.loadError', "Couldn't load comments. Try again shortly.");
+
+  const state = comments.isPending ? 'pending' : failed ? 'error' : 'ready';
 
   return (
     <section aria-label={t('comments.title', 'Comments')} data-testid="comments-section" data-first-content={firstContent ? state : undefined}>
       {!hideTitle && <SectionHeader title={t('comments.title', 'Comments')} />}
       {comments.isPending ? (
         <ListState variant="loading" rows={2} loadingLabel={t('comments.loading', 'Loading comments…')} />
-      ) : comments.isError ? (
-        <ListState variant="error" quiet title={t('comments.loadError', "Couldn't load comments. Try again shortly.")} onRetry={() => void comments.refetch()} />
+      ) : failed ? (
+        <ListState variant="error" quiet title={loadError} onRetry={retry} />
       ) : (comments.data ?? []).length === 0 ? (
         <p className="mb-4 text-sm text-muted-foreground">{t('comments.empty', 'No comments yet.')}</p>
       ) : (
@@ -67,6 +83,13 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, en
           })}
         </ul>
       )}
+      {/* Sits in the gap under the comments, so it moves nothing when it appears. */}
+      {!comments.isPending && !failed && (
+        <div className="relative">
+          <p role="status" className="absolute bottom-0 left-0 text-control text-muted-foreground">{comments.isFetching ? loadingCopy().updating : null}</p>
+        </div>
+      )}
+      {keptAfterFailure && <ListState variant="error" quiet title={loadError} onRetry={retry} />}
 
       {hideComposer ? remove.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p> : <CommentComposer entityType={entityType} entityId={entityId} deleteError={remove.isError} />}
 
