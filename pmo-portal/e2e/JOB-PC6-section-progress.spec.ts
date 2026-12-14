@@ -5,6 +5,7 @@ import { seedWorkOrder } from './support/crewJourney';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupAll } from './support/jobFixtures';
 import { signIn } from './helpers';
+import { revealDeferredSlots } from './support/contractWork';
 
 async function removePaperPhotos(db: ReturnType<typeof serviceClient>, reportId: string) {
   if (!reportId) return;
@@ -34,7 +35,8 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     if (line.error) throw line.error;
     await planner.signIn(page);
     await page.goto(`/work-orders/${wo.workOrderId}`);
-    await page.getByTestId('wo-area-scope').locator('[data-near-viewport]').nth(0).scrollIntoViewIfNeeded();
+    // The first deferred slot is now the zero-height site-location slot (never visible), so scroll until every slot has mounted.
+    await revealDeferredSlots(page);
     for (const code of ['A', 'B']) {
       await page.getByRole('button', { name: /add section/i }).click();
       await page.getByRole('dialog').getByRole('textbox', { name: 'Code', exact: true }).fill(code);
@@ -71,7 +73,8 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated');
     await planner.signIn(page);
     await page.goto(`/work-orders/${wo.workOrderId}`);
-    await page.getByTestId('wo-area-scope').locator('[data-near-viewport]').nth(0).scrollIntoViewIfNeeded();
+    // The first deferred slot is now the zero-height site-location slot (never visible), so scroll until every slot has mounted.
+    await revealDeferredSlots(page);
     const sectionA = page.getByTestId('wo-section-A');
     const sectionB = page.getByTestId('wo-section-B');
     const remainder = page.getByTestId('wo-section-remainder');
