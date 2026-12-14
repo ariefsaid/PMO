@@ -50,6 +50,21 @@ describe('Approvals badge starts after the first screen\'s data', () => {
   beforeEach(() => { vi.useFakeTimers(); reads.started = 0; });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+  it('keeps badge work out of the first paint and rechecks a marker that went pending between frames', async () => {
+    mount(new QueryClient(), <h1 data-first-content="ready">Tasks</h1>);
+    const heading = screen.getByRole('heading');
+    await advance(16);
+    expect(reads.started).toBe(0);
+    heading.dataset.firstContent = 'pending';
+    await advance(64);
+    expect(reads.started).toBe(0);
+    heading.dataset.firstContent = 'ready';
+    await advance(16);
+    expect(reads.started).toBe(0);
+    await advance(16);
+    expect(reads.started).toBe(2);
+  });
+
   it('checks a pending marker once per frame across a burst of cache updates and DOM changes', async () => {
     const client = new QueryClient();
     mount(client, <h1 data-first-content="pending">Project</h1>);

@@ -38,7 +38,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       return firstVisibleMarker(main);
     };
     let expired = false;
-    const contentReady = () => {
+    const readyContent = (): Element | boolean => {
       const main = document.querySelector('main');
       const firstContent = marker(main);
       if (firstContent) {
@@ -53,9 +53,9 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
             document.addEventListener('scroll', check, { capture: true, passive: true });
             window.addEventListener('resize', check);
           }
-          return inView;
+          return inView && firstContent;
         }
-        return true;
+        return firstContent;
       }
       if (!main?.querySelector('h1:not(.sr-only)')) return false;
       if (expired) return !queryClient.isFetching();
@@ -64,14 +64,22 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     };
     // Seeding a screen notifies the cache once per query and can also change the DOM.
     // Read visibility once at the next frame, using the latest marker and fetch state.
+    // A marked result may arrive while the screen is still busy. Let that
+    // same result paint before releasing background work. Unmarked screens
+    // already wait for the whole screen to settle.
+    let candidate: Element | false = false;
     const check = () => {
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        if (contentReady()) {
+        const current = readyContent();
+        if (current === true || (current && current === candidate)) {
           stop();
           setReady(true);
+          return;
         }
+        candidate = current;
+        if (current) check();
       });
     };
     const ceiling = setTimeout(() => {
