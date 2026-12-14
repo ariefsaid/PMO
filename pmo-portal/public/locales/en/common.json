@@ -232,9 +232,6 @@
       "title": "You don't have access to this page",
       "sub": "This area is limited to roles that need it. If you think this is a mistake, contact your administrator."
     },
-    "loadingPage": {
-      "label": "Loading page"
-    },
     "stepState": {
       "done": "done",
       "current": "current",
