@@ -127,7 +127,34 @@ export function expectedOutcome(route, role) {
     && ['engineer', 'field'].includes(role) ? 'denied' : 'content';
 }
 
-export function screenReady(outcome = 'content') {
+export function screenReady(expected = 'content') {
+  const options = typeof expected === 'object' && expected !== null ? expected : { outcome: expected };
+  const outcome = options.outcome ?? 'content';
+  const activityMarkerViewport = options.activityMarkerViewport !== false;
+  const activityRoute = /^\/projects\/[^/]+\/(?:activity|history)\/?$/u.test(globalThis.location?.pathname ?? '');
+  if (activityRoute) {
+    const visible = (el, requireViewport = true) => {
+      if (!el || el.isConnected === false) return false;
+      for (let node = el; node; node = node.parentElement) {
+        if (node.hidden || node.inert || node.hasAttribute?.('hidden') || node.hasAttribute?.('inert')
+          || node.getAttribute?.('aria-hidden') === 'true') return false;
+        const style = globalThis.getComputedStyle?.(node);
+        if (style?.display === 'none' || ['hidden', 'collapse'].includes(style?.visibility)
+          || (style?.opacity !== '' && Number(style?.opacity) === 0)) return false;
+      }
+      const rect = el.getBoundingClientRect();
+      const right = rect.right ?? rect.left + rect.width;
+      const bottom = rect.bottom ?? rect.top + rect.height;
+      const width = globalThis.innerWidth ?? globalThis.document?.documentElement?.clientWidth ?? Infinity;
+      const height = globalThis.innerHeight ?? globalThis.document?.documentElement?.clientHeight ?? Infinity;
+      return rect.width > 0 && rect.height > 0 && (!requireViewport
+        || (right > 0 && bottom > 0 && rect.left < width && rect.top < height));
+    };
+    const dialogs = globalThis.document?.querySelectorAll?.('[role="dialog"]') ?? [];
+    return [...dialogs].some((dialog) => visible(dialog)
+      && [...dialog.querySelectorAll('[data-testid="record-history"]')].some((history) =>
+        visible(history, activityMarkerViewport) && history.getAttribute('data-first-content') === 'ready'));
+  }
   const root = document.querySelector('main') ?? document.body;
   if (!root) return false;
   const visible = (el) => el.getBoundingClientRect().height >= 2 && el.getBoundingClientRect().width >= 2;
@@ -201,10 +228,38 @@ export async function measurePairs(pairs, measure) {
   return { results, failures };
 }
 
-/** Walk rendered scroll surfaces; one-pixel assistive text is not a scroll surface. */
+/** Walk rendered scroll surfaces; Activity walks its ready dialog, not the page behind it. */
 export function scrollPage() {
+  const activityRoute = /^\/projects\/[^/]+\/(?:activity|history)\/?$/u.test(globalThis.location?.pathname ?? '');
+  let surfaces;
+  if (activityRoute) {
+    const visible = (el, requireViewport = true) => {
+      if (!el || el.isConnected === false) return false;
+      for (let node = el; node; node = node.parentElement) {
+        if (node.hidden || node.inert || node.hasAttribute?.('hidden') || node.hasAttribute?.('inert')
+          || node.getAttribute?.('aria-hidden') === 'true') return false;
+        const style = globalThis.getComputedStyle?.(node);
+        if (style?.display === 'none' || ['hidden', 'collapse'].includes(style?.visibility)
+          || (style?.opacity !== '' && Number(style?.opacity) === 0)) return false;
+      }
+      const rect = el.getBoundingClientRect();
+      const right = rect.right ?? rect.left + rect.width;
+      const bottom = rect.bottom ?? rect.top + rect.height;
+      const width = globalThis.innerWidth ?? document.documentElement?.clientWidth ?? Infinity;
+      const height = globalThis.innerHeight ?? document.documentElement?.clientHeight ?? Infinity;
+      return rect.width > 0 && rect.height > 0 && (!requireViewport
+        || (right > 0 && bottom > 0 && rect.left < width && rect.top < height));
+    };
+    const dialog = [...document.querySelectorAll('[role="dialog"]')].find((candidate) => visible(candidate)
+      && [...candidate.querySelectorAll('[data-testid="record-history"]')].some((history) =>
+        visible(history, false) && history.getAttribute('data-first-content') === 'ready'));
+    if (!dialog) return false;
+    surfaces = [dialog, ...dialog.querySelectorAll('*')];
+  } else {
+    surfaces = [document.scrollingElement, ...document.querySelectorAll('main, main *, body, body *')];
+  }
   let changed = false;
-  for (const el of new Set([document.scrollingElement, ...document.querySelectorAll('main, main *, body, body *')])) {
+  for (const el of new Set(surfaces)) {
     if (!el || el.clientHeight < 2 || el.scrollHeight <= el.clientHeight) continue;
     const before = el.scrollTop;
     el.scrollTop += Math.max(1, el.clientHeight * 0.8);
@@ -216,6 +271,7 @@ export function scrollPage() {
 /** Fail on incomplete loads; never turn a timeout into a misleading low count. */
 export async function measureReads(page, url, apiOrigin, outcome = 'content') {
   if (!['content', 'denied'].includes(outcome)) throw new Error(`invalid expected outcome: ${outcome}`);
+  const activityRoute = /^\/projects\/[^/]+\/(?:activity|history)\/?$/u.test(new URL(url).pathname);
   await page.addInitScript(`(${installReadObserver.toString()})(${JSON.stringify(apiOrigin)}, ${JSON.stringify(outcome)}, ${screenReady.toString()}, ${readName.toString()});`);
   const reads = [];
   let walkSteps = 0;
@@ -233,7 +289,8 @@ export async function measureReads(page, url, apiOrigin, outcome = 'content') {
     const deadline = Date.now() + 30000;
     while (Date.now() < deadline) {
       const ready = await page.evaluate(() => window.__readBudget?.first !== null && window.__readBudget?.first !== undefined);
-      if (ready && reads.length && !pending.size && Date.now() - last >= 800) return;
+      const outcomeReady = !activityRoute || await page.evaluate(screenReady, { outcome, activityMarkerViewport: false });
+      if (ready && outcomeReady && reads.length && !pending.size && Date.now() - last >= 800) return;
       await page.waitForTimeout(100);
     }
     const shell = await page.evaluate(() => document.querySelector('main')?.innerText.slice(0, 300) ?? 'no main').catch(() => '?');
