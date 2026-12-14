@@ -50,6 +50,31 @@ describe('Approvals badge starts after the first screen\'s data', () => {
   beforeEach(() => { vi.useFakeTimers(); reads.started = 0; });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+  it('checks a pending marker once per frame across a burst of cache updates and DOM changes', async () => {
+    const client = new QueryClient();
+    mount(client, <h1 data-first-content="pending">Project</h1>);
+    await advance(50);
+    const heading = screen.getByRole('heading');
+    const style = vi.spyOn(window, 'getComputedStyle');
+    const checks = () => style.mock.calls.filter(([node]) => node === heading).length;
+    try {
+      for (let i = 0; i < 40; i++) client.setQueryData(['seed', i], i);
+      heading.setAttribute('data-first-content', 'ready');
+      await advance(1);
+      heading.setAttribute('data-first-content', 'pending');
+      await advance(1);
+      expect(checks()).toBe(0);
+      await advance(16);
+      expect(checks()).toBe(1);
+      expect(reads.started).toBe(0);
+      heading.setAttribute('data-first-content', 'ready');
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      style.mockRestore();
+    }
+  });
+
   it('waits for visible drawer content even when the page behind it is ready or a retry is needed', async () => {
     mount(new QueryClient(), <>
       <h1 data-first-content="ready">Overview</h1>

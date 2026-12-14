@@ -14,8 +14,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
   const [ready, setReady] = useState(!queryClient);
   useEffect(() => {
     if (!queryClient || ready) return;
-    let frame = 0;
-    const open = () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); setReady(true); };
+    let frame: number | undefined;
     const visible = (element: Element) => {
       if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
       for (let node: Element | null = element; node; node = node.parentElement) {
@@ -63,37 +62,43 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
       return !queryClient.isFetching() && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
     };
+    // Seeding a screen notifies the cache once per query and can also change the DOM.
+    // Read visibility once at the next frame, using the latest marker and fetch state.
     const check = () => {
-      if (!contentReady()) return;
-      cancelAnimationFrame(frame);
+      if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
-        if (contentReady()) open();
+        frame = undefined;
+        if (contentReady()) {
+          stop();
+          setReady(true);
+        }
       });
     };
     const ceiling = setTimeout(() => {
       expired = true;
-      if (contentReady()) open();
+      check();
     }, MAX_WAIT_MS);
     const onVisibilityTransition = (event: Event) => {
       const target = event.target;
       if (target instanceof Element && target.closest('main, [role="dialog"]')) check();
     };
-    const unsubscribe = queryClient.getQueryCache().subscribe(() => check());
+    const unsubscribe = queryClient.getQueryCache().subscribe(check);
     const observer = new MutationObserver(check);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     document.addEventListener('transitionend', onVisibilityTransition, true);
     document.addEventListener('transitioncancel', onVisibilityTransition, true);
-    check();
-    return () => {
+    function stop() {
       unsubscribe();
       observer.disconnect();
       document.removeEventListener('scroll', check, true);
       window.removeEventListener('resize', check);
       document.removeEventListener('transitionend', onVisibilityTransition, true);
       document.removeEventListener('transitioncancel', onVisibilityTransition, true);
-      cancelAnimationFrame(frame);
+      if (frame !== undefined) cancelAnimationFrame(frame);
       clearTimeout(ceiling);
-    };
+    }
+    check();
+    return stop;
   }, [queryClient, ready]);
   return <AfterFirstDataContext.Provider value={ready}>{children}</AfterFirstDataContext.Provider>;
 };
